@@ -1,4 +1,3 @@
-import { SAMPLE_DECKS } from "./samples.js";
 
 const SUPABASE_ESM = "./vendor/supabase.js";
 const ANTHROPIC_ESM = "./vendor/anthropic.js";
@@ -167,9 +166,16 @@ function matchFilter(d, f) {
   if (f.src?.length && !f.src.includes(t.src)) return false;
   return true;
 }
-const isFilterDeck = deckId => !!get(deckId)?.data.filter;
+// 项目（project）= 由多个题库组成、用来刷题；题库（bank）= 实际存放题目的 deck
+const isProjectDeck = d => !!d?.data.project;
+const isBankDeck = d => !!d && !d.data.project && !d.data.filter && d.id !== VOCAB_DECK_ID;
+const banks = () => all("deck").filter(isBankDeck).sort((a, b) => a.data.name.localeCompare(b.data.name, "zh", { numeric: true }));
+const isFilterDeck = deckId => { const d = get(deckId)?.data; return !!(d?.filter || d?.project); };
+const cardSort = (a, b) => { const x = tagsOf(a.data), y = tagsOf(b.data); return (x?.src || "").localeCompare(y?.src || "") || (x?.no ?? 0) - (y?.no ?? 0) || (a.data.order ?? 0) - (b.data.order ?? 0); };
 const cardsOf = deckId => {
-  const f = get(deckId)?.data.filter;
+  const dk = get(deckId)?.data;
+  if (dk?.project) { const src = new Set(dk.sources || []); return all("card").filter(c => src.has(c.data.deckId)).sort(cardSort); }
+  const f = dk?.filter;
   if (f) return all("card").filter(c => matchFilter(c.data, f)).sort((a, b) => { const x = tagsOf(a.data), y = tagsOf(b.data); return (x.src || "").localeCompare(y.src || "") || (x.no ?? 0) - (y.no ?? 0); });
   return all("card").filter(c => c.data.deckId === deckId).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
 };
@@ -227,6 +233,7 @@ async function syncNow(manual = false) {
     }
     setDot("ok");
     if (manual) toast("同步完成");
+    if (changed) housekeeping();
     if (changed && !document.body.classList.contains("studying")) route();
   } catch (e) {
     console.error(e); setDot("err"); if (manual) toast("同步失败：" + (e.message || e));
@@ -553,34 +560,93 @@ function bindVocabularySelection() {
 }
 
 function homeView() {
-  setBar("刷题卡片"); setTab("home");
-  const decks = all("deck").filter(d => d.id !== VOCAB_DECK_ID).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.updated_at - b.updated_at);
-  view().innerHTML = (decks.length ? decks.map(d => {
-    const s = deckStats(d.id); const r = roundProgress(d.id);
-    const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
-    return `<div class="card deck" data-deck="${d.id}">
-      <div class="deck-head"><h3>${esc(d.data.name)}</h3><a class="more" href="#/deck/${d.id}" aria-label="管理">⋯</a></div>
-      <div class="deck-bar"><div style="width:${pct}%"></div></div>
-      <div class="stats"><span>${r.round > 1 ? `第 ${r.round} 轮 · ` : ""}进度 <b>${r.done}</b> / ${r.total}</span><span class="bad"><b>${s.book}</b> 错题</span></div></div>`;
-  }).join("") : `<div class="empty">还没有 session，点下面新建一个</div>`) +
-    `<button id="new-deck" style="width:100%">＋ 新建 session</button>`;
-  view().insertAdjacentHTML("afterbegin", '<div class="row" style="margin-bottom:10px"><a class="btn secondary" href="#/vocabulary">单词本</a></div>');
-  $("#new-deck").onclick = () => { location.hash = "#/deck-edit/new"; };
-  view().querySelectorAll("[data-deck]").forEach(el => el.onclick = e => { if (e.target.closest(".more")) return; startDeck(el.dataset.deck); });
+  setBar("刷题"); setTab("home");
+  const decks = all("deck").filter(d => d.data.project || d.data.filter).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.updated_at - b.updated_at);
+  view().innerHTML = `<div class="row" style="margin-bottom:10px"><a class="btn secondary" href="#/vocabulary">单词本</a></div>` +
+    (decks.length ? decks.map(d => {
+      const s = deckStats(d.id); const r = roundProgress(d.id);
+      const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+      const more = d.data.project ? `#/project/${d.id}` : `#/deck/${d.id}`;
+      return `<div class="card deck" data-deck="${d.id}">
+        <div class="deck-head"><h3>${esc(d.data.name)}</h3><a class="more" href="${more}" aria-label="设置">⋯</a></div>
+        <div class="deck-bar"><div style="width:${pct}%"></div></div>
+        <div class="stats"><span>${r.round > 1 ? `第 ${r.round} 轮 · ` : ""}进度 <b>${r.done}</b> / ${r.total}</span><span class="bad"><b>${s.book}</b> 错题</span></div></div>`;
+    }).join("") : `<div class="empty">还没有项目<br>新建一个项目，再在右边 ⋯ 里选要放进来的题库</div>`) +
+    `<button id="new-proj" style="width:100%">＋ 新建项目</button>`;
+  $("#new-proj").onclick = () => { location.hash = "#/project/new"; };
+  view().querySelectorAll("[data-deck]").forEach(el => el.onclick = e => {
+    if (e.target.closest(".more")) return;
+    const d = get(el.dataset.deck);
+    if (d?.data.project && !cardsOf(d.id).length) { location.hash = `#/project/${d.id}`; return toast("先在这里勾选要放进来的题库"); }
+    startDeck(el.dataset.deck);
+  });
+}
+
+// 项目设置：名称 + 勾选题库
+function projectView(id) {
+  const proj = id === "new" ? null : get(id);
+  if (id !== "new" && !proj) { location.hash = "#/"; return; }
+  const d = proj?.data || { name: "", project: true, sources: [] };
+  setBar(proj ? d.name : "新建项目", "#/"); setTab("home");
+  const bs = banks(); const on = new Set(d.sources || []);
+  const s = proj ? deckStats(id) : null; const r = proj ? roundProgress(id) : null;
+  view().innerHTML = `${proj ? `
+    <button id="go" style="width:100%;font-size:18px" ${s.total ? "" : "disabled"}>${r.done ? `继续刷题（${r.done} / ${r.total}）` : "开始刷题"}</button>
+    <div class="row" style="margin-top:8px">
+      <button id="go-wrong" class="secondary" ${s.book ? "" : "disabled"}>练错题（${s.book}）</button>
+      <button id="go-reset" class="secondary" ${r.done ? "" : "disabled"}>从头再来一轮</button>
+    </div><div style="height:14px"></div>` : ""}
+    <div class="card">
+      <label>项目名称</label><input id="p-name" value="${esc(d.name)}" placeholder="例如：N1 真题">
+      <label>放进这个项目的题库</label>
+      ${bs.length ? bs.map(b => `<label class="chk"><input type="checkbox" value="${b.id}" ${on.has(b.id) ? "checked" : ""}> ${esc(b.data.name)} <span class="muted">${cardsOf(b.id).length} 题</span></label>`).join("")
+        : `<div class="muted">还没有题库，先到底部「题库」里新建或导入。</div>`}
+      <div class="muted" style="margin-top:6px">刷题时会把勾选的题库里所有题混在一起随机出。</div>
+    </div>
+    <button id="save" style="width:100%">保存</button>
+    ${proj ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">删除这个项目</button>
+      <div class="muted" style="margin-top:6px;text-align:center">只删项目，题库里的题和错题记录都会保留</div>` : ""}`;
+  const read = () => {
+    const name = $("#p-name").value.trim();
+    const sources = [...view().querySelectorAll(".chk input:checked")].map(x => x.value);
+    return { ...d, project: true, name, sources };
+  };
+  $("#save").onclick = () => {
+    const data = read(); if (!data.name) return toast("请填写项目名称");
+    const nid = proj ? id : uid(); if (!proj) data.order = all("deck").filter(x => x.data.project).length;
+    put("deck", nid, data); toast("已保存"); location.hash = "#/";
+  };
+  if (proj) {
+    $("#go").onclick = () => { const data = read(); if (data.name) put("deck", id, data); startDeck(id); };
+    $("#go-wrong").onclick = () => startStudy(id, "wrong");
+    $("#go-reset").onclick = () => { if (!confirm("清空本轮进度，重新打乱从头开始？（错题本不受影响）")) return; const old = sessOf(id); put("sess", "s_" + id, freshRound(id, (old?.round || 1) + 1)); startDeck(id); };
+    $("#del").onclick = () => { if (!confirm(`删除项目「${d.name}」？（题库和做题记录都会保留）`)) return; remove([id, "s_" + id].filter(x => items.has(x))); location.hash = "#/"; };
+  }
+}
+
+// 题库列表
+function banksView() {
+  setBar("题库"); setTab("banks");
+  const bs = banks();
+  view().innerHTML = (bs.length ? `<div class="card">${bs.map(b => `<a class="list-item" href="#/deck/${b.id}" style="color:inherit;text-decoration:none"><span class="grow">${esc(b.data.name)}</span><span class="tag">${cardsOf(b.id).length} 题</span></a>`).join("")}</div>`
+    : `<div class="empty">还没有题库</div>`) +
+    `<button id="new-bank" style="width:100%">＋ 新建题库</button>
+     <div class="muted" style="margin:8px 4px">题库用来存题（可以导入）。要刷题，到「刷题」里建项目，再把题库勾进去。</div>`;
+  $("#new-bank").onclick = () => { location.hash = "#/deck-edit/new"; };
 }
 
 function deckEditView(id) {
   const deck = id === "new" ? null : get(id);
   const d = deck?.data || { name: "", subject: "", newPerDay: 20, sessionSize: 20 };
-  setBar(deck ? "编辑 session" : "新建 session", deck ? `#/deck/${id}` : "#/"); setTab("home");
+  setBar(deck ? "编辑题库" : "新建题库", deck ? `#/deck/${id}` : "#/banks"); setTab(d.filter ? "home" : "banks");
   view().innerHTML = `<div class="card">
     <label>名称</label><input id="f-name" value="${esc(d.name)}" placeholder="例如：N1 文法">
     <label>科目说明（给 AI 看，让解析更准确）</label><input id="f-subject" value="${esc(d.subject || "")}" placeholder="例如：日语 JLPT N1 文法">
-    <label>这个 session 的 AI 提示词（可选，会加在通用提示词后面）</label><textarea id="f-prompt" style="min-height:90px;font-family:inherit;font-size:15px" placeholder="例如：重点讲接续方式和近义文法的区别；例句尽量用新闻、商务场景">${esc(d.prompt || "")}</textarea>
+    <label>这个题库的 AI 提示词（可选，会加在通用提示词后面）</label><textarea id="f-prompt" style="min-height:90px;font-family:inherit;font-size:15px" placeholder="例如：重点讲接续方式和近义文法的区别；例句尽量用新闻、商务场景">${esc(d.prompt || "")}</textarea>
     </div>
-    ${filterBox(d.filter, !deck || !!d.filter)}
+    ${filterBox(d.filter, !!d.filter)}
     <button id="save" style="width:100%">保存</button>
-    ${deck ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">删除这个 session（含所有卡片）</button>` : ""}`;
+    ${deck ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">${d.filter ? "删除这个筛选 session" : "删除这个题库（含所有题目）"}</button>` : ""}`;
   $("#save").onclick = () => {
     const name = $("#f-name").value.trim(); if (!name) return toast("请填写名称");
     const data = { ...d, name, subject: $("#f-subject").value.trim(), prompt: $("#f-prompt").value.trim() };
@@ -589,11 +655,12 @@ function deckEditView(id) {
     put("deck", nid, data); location.hash = `#/deck/${nid}`;
   };
   wireFilterBox();
+  const back = d.filter ? "#/" : "#/banks";
   if (deck) $("#del").onclick = () => {
-    if (d.filter) { if (!confirm(`确定删除「${d.name}」吗？（只删这个筛选 session，题库里的题目和做题记录都保留）`)) return; remove([id, "s_" + id].filter(x => items.has(x))); location.hash = "#/"; return; }
+    if (d.filter) { if (!confirm(`确定删除「${d.name}」吗？（只删这个筛选 session，题库里的题目和做题记录都保留）`)) return; remove([id, "s_" + id].filter(x => items.has(x))); location.hash = back; return; }
     if (!confirm(`确定删除「${d.name}」和里面的所有卡片吗？`)) return;
     const cs = cardsOf(id).map(c => c.id);
-    remove([id, ...cs, ...cs.map(c => "p_" + c).filter(p => items.has(p))]); location.hash = "#/";
+    remove([id, "s_" + id, ...cs, ...cs.map(c => "p_" + c)].filter(x => items.has(x))); location.hash = back;
   };
 }
 
@@ -636,7 +703,9 @@ function filterDesc(f) {
 
 function deckView(id) {
   const deck = get(id); if (!deck) { location.hash = "#/"; return; }
-  setBar(deck.data.name, "#/"); setTab("home");
+  if (deck.data.project) return projectView(id);
+  const fromBanks = isBankDeck(deck);
+  setBar(deck.data.name, fromBanks ? "#/banks" : "#/"); setTab(fromBanks ? "banks" : "home");
   const s = deckStats(id); const cards = cardsOf(id);
   const r = roundProgress(id);
   view().innerHTML = `
@@ -775,10 +844,17 @@ function roundProgress(deckId) {
 }
 function saveS() { if (S?.id) { const { back, ...data } = S; put("sess", S.id, data); } }
 function startDeck(deckId) {
-  if (!cardsOf(deckId).length) { location.hash = `#/deck/${deckId}`; return toast("这个 session 还没有卡片，先添加或导入"); }
+  if (!cardsOf(deckId).length) { location.hash = `#/deck/${deckId}`; return toast("这里还没有题，先添加或导入"); }
   let s = sessOf(deckId);
   if (!s) s = freshRound(deckId);
   s = JSON.parse(JSON.stringify(s));
+  // 已经不在这个项目里的题（比如取消勾选了题库）从本轮移除
+  const inNow = new Set(cardsOf(deckId).map(c => c.id));
+  if (s.queue.some(id => !inNow.has(id))) {
+    const q = [], ans = {}; let idx = 0;
+    s.queue.forEach((id, i) => { if (!inNow.has(id)) return; if (s.ans[i]) ans[q.length] = s.ans[i]; if (i < s.idx) idx++; q.push(id); });
+    s.queue = q; s.ans = ans; s.idx = Math.min(idx, q.length);
+  }
   // 后来新加的卡片随机插进还没做的部分
   const have = new Set(s.queue);
   for (const c of cardsOf(deckId)) if (!have.has(c.id)) { const at = s.idx + Math.floor(Math.random() * (s.queue.length - s.idx + 1)); s.queue.splice(at, 0, c.id); shiftAns(s, at); }
@@ -1328,6 +1404,8 @@ function route() {
   window.scrollTo(0, 0);
   switch (h[0]) {
     case "deck": return deckView(h[1]);
+    case "project": return projectView(h[1]);
+    case "banks": return banksView();
     case "deck-edit": return deckEditView(h[1]);
     case "card": return cardEditView(h[1], h[2]);
     case "import": return importView(h[1]);
@@ -1339,14 +1417,25 @@ function route() {
   }
 }
 
-async function seed() {
-  const list = [];
-  SAMPLE_DECKS.forEach((d, di) => {
-    if (items.has(d.id)) return;
-    list.push({ kind: "deck", id: d.id, data: { name: d.name, subject: d.subject, newPerDay: 20, sessionSize: 20, order: di } });
-    d.cards.forEach((c, i) => list.push({ kind: "card", id: `${d.id}-${i}`, data: { ...c, note: c.note || "", deckId: d.id, order: i } }));
-  });
-  putMany(list);
+// 启动时整理数据：删示例题库、给没有题库记录的题补上题库、第一次自动建 N1 项目
+function housekeeping() {
+  const del = [];
+  for (const it of items.values()) {
+    if (it.deleted) continue;
+    const dk = it.data?.deckId || "";
+    if (/^(sample-|p_sample-|s_sample-)/.test(it.id) || (it.kind === "card" && dk.startsWith("sample-")) || (it.kind === "prog" && dk.startsWith("sample-"))) del.push(it.id);
+  }
+  if (del.length) remove(del);
+  const missing = new Map();
+  for (const c of all("card")) { const dk = c.data.deckId; if (dk && dk !== VOCAB_DECK_ID && !items.has(dk)) { if (!missing.has(dk)) missing.set(dk, tagsOf(c.data)); } }
+  if (missing.size) putMany([...missing].map(([id, t]) => ({ kind: "deck", id, data: { name: t?.src ? `${t.exam} 真题 ${t.src}` : "未分类题库" } })));
+  const mig = get("conf_migrate")?.data || {};
+  if (!mig.projects1 && banks().length) {
+    const n1 = banks().filter(b => cardsOf(b.id).some(c => tagsOf(c.data)?.exam === "N1")).map(b => b.id);
+    const list = [{ kind: "conf", id: "conf_migrate", data: { ...mig, projects1: true } }];
+    if (n1.length && !get("proj-n1")) list.push({ kind: "deck", id: "proj-n1", data: { name: "JLPT N1 真题", project: true, sources: n1, order: 0 } });
+    putMany(list);
+  }
 }
 
 async function main() {
@@ -1354,7 +1443,7 @@ async function main() {
   for (const it of await idbAll()) items.set(it.id, it);
   await initSupabase();
   if (sb && sbUser) await syncNow();
-  if (![...items.values()].some(it => it.kind === "deck")) await seed();
+  housekeeping();
   window.addEventListener("hashchange", route);
   bindVocabularySelection();
   route();
