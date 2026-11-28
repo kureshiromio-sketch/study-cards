@@ -1,4 +1,3 @@
-import { SAMPLE_DECKS } from "./samples.js";
 
 const SUPABASE_ESM = "./vendor/supabase.js";
 const ANTHROPIC_ESM = "./vendor/anthropic.js";
@@ -13,6 +12,37 @@ const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); retur
 function toast(msg, ms = 2200) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
+}
+let audioCtx;
+function playSound(kind) {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    audioCtx ||= new AudioContext();
+    const runSound = () => {
+    const sounds = {
+      click: [[720, 0, 0.04, 0.08]],
+      correct: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
+      wrong: [[220, 0.05, 0.13, 0.11], [165, 0.20, 0.17, 0.11]], flip: [[520, 0, 0.06, 0.07]], navigate: [[440, 0, 0.045, 0.045]], done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+    };
+    const now = audioCtx.currentTime;
+    for (const [frequency, delay, duration, volume] of sounds[kind] || []) {
+      const oscillator = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, now + delay);
+      gain.gain.setValueAtTime(0.0001, now + delay);
+      gain.gain.exponentialRampToValueAtTime(volume * (settings.soundVolume ?? 30) / 30, now + delay + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
+      oscillator.connect(gain);
+      gain.connect(audioCtx.destination);
+      oscillator.start(now + delay);
+      oscillator.stop(now + delay + duration + 0.01);
+    }
+      };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(runSound).catch(() => {});
+    else runSound();
+} catch {}
 }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // ＿词＿ 或 <u>词</u> 显示为下划线
@@ -45,7 +75,7 @@ function md(s) {
 
 // ---------- settings (per device) ----------
 const SETTINGS_KEY = "sc_settings";
-const defaults = { provider: "claude", keys: {}, models: {}, customBase: "", apiKey: "", model: "claude-opus-5-5", effort: "low", supabaseUrl: "", supabaseKey: "", shuffleOptions: true };
+const defaults = { provider: "claude", keys: {}, models: {}, customBase: "", apiKey: "", model: "claude-opus-5-5", effort: "low", supabaseUrl: "", supabaseKey: "", shuffleOptions: true, soundVolume: 30 };
 let settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch {}
 // 旧版本只存了 Claude 的 key
@@ -54,7 +84,7 @@ const PROVIDERS = {
   claude: { name: "Claude（Anthropic）", keyHint: "sk-ant-…", keyUrl: "https://console.anthropic.com",
     models: [["claude-opus-5-5", "Claude Opus 5.5（最准确）"], ["claude-sonnet-5-5", "Claude Sonnet 5.5（便宜一半）"], ["claude-haiku-5-5", "Claude Haiku 5.5（最便宜最快）"]] },
   deepseek: { name: "DeepSeek", base: "https://api.deepseek.com/v1", keyHint: "sk-…", keyUrl: "https://platform.deepseek.com",
-    models: [["deepseek-chat", "deepseek-chat（快）"], ["deepseek-reasoner", "deepseek-reasoner（会先思考，慢一些）"]] },
+    models: [["deepseek-chat", "Flash（快速）"], ["deepseek-reasoner", "Flash（思考）"], ["deepseek-flash", "deepseek-flash"], ["deepseek-v4-pro", "deepseek-v4-pro"]] },
   qwen: { name: "通义千问（阿里云百炼）", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", keyHint: "sk-…", keyUrl: "https://bailian.console.aliyun.com",
     models: [["qwen-plus", "qwen-plus（推荐）"], ["qwen-max", "qwen-max（最强）"], ["qwen-turbo", "qwen-turbo（最便宜）"]] },
   custom: { name: "其他（OpenAI 兼容接口）", keyHint: "API Key", models: [] },
@@ -136,9 +166,16 @@ function matchFilter(d, f) {
   if (f.src?.length && !f.src.includes(t.src)) return false;
   return true;
 }
-const isFilterDeck = deckId => !!get(deckId)?.data.filter;
+// 项目（project）= 由多个题库组成、用来刷题；题库（bank）= 实际存放题目的 deck
+const isProjectDeck = d => !!d?.data.project;
+const isBankDeck = d => !!d && !d.data.project && !d.data.filter && d.id !== VOCAB_DECK_ID;
+const banks = () => all("deck").filter(isBankDeck).sort((a, b) => a.data.name.localeCompare(b.data.name, "zh", { numeric: true }));
+const isFilterDeck = deckId => { const d = get(deckId)?.data; return !!(d?.filter || d?.project); };
+const cardSort = (a, b) => { const x = tagsOf(a.data), y = tagsOf(b.data); return (x?.src || "").localeCompare(y?.src || "") || (x?.no ?? 0) - (y?.no ?? 0) || (a.data.order ?? 0) - (b.data.order ?? 0); };
 const cardsOf = deckId => {
-  const f = get(deckId)?.data.filter;
+  const dk = get(deckId)?.data;
+  if (dk?.project) { const src = new Set(dk.sources || []); return all("card").filter(c => src.has(c.data.deckId)).sort(cardSort); }
+  const f = dk?.filter;
   if (f) return all("card").filter(c => matchFilter(c.data, f)).sort((a, b) => { const x = tagsOf(a.data), y = tagsOf(b.data); return (x.src || "").localeCompare(y.src || "") || (x.no ?? 0) - (y.no ?? 0); });
   return all("card").filter(c => c.data.deckId === deckId).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
 };
@@ -201,6 +238,7 @@ async function syncNow(manual = false) {
     }
     setDot("ok");
     if (manual) toast("同步完成");
+    if (changed) housekeeping();
     if (changed && !document.body.classList.contains("studying")) route();
   } catch (e) {
     console.error(e); setDot("err"); if (manual) toast("同步失败：" + (e.message || e));
@@ -294,6 +332,7 @@ async function explain(card, userPick, onText) {
   return { ...res, q, chat: [] };
 }
 async function explainClaude(system, messages, onText) {
+  const account = sbUser ? { client: sb, userId: sbUser.id } : null;
   if (!AnthropicCtor) AnthropicCtor = (await import(ANTHROPIC_ESM)).default;
   const client = new AnthropicCtor({ apiKey: aiKey(), dangerouslyAllowBrowser: true });
   const model = aiModel() || "claude-opus-5-5";
@@ -309,6 +348,12 @@ async function explainClaude(system, messages, onText) {
   });
   stream.on("text", t => onText(t));
   const msg = await stream.finalMessage();
+  const usage = msg.usage;
+  const cacheRead = usage?.cache_read_input_tokens;
+  const cacheWrite = usage?.cache_creation_input_tokens;
+  void saveCloudUsage(account, "claude", msg.model || model,
+    usage?.input_tokens == null ? null : usage.input_tokens + (cacheRead ?? 0) + (cacheWrite ?? 0),
+    usage?.output_tokens, cacheRead, cacheWrite);
   if (msg.stop_reason === "refusal") throw new Error("AI 拒绝回答这道题");
   const text = msg.content.filter(b => b.type === "text").map(b => b.text).join("");
   return { text, model: msg.model, at: Date.now() };
@@ -318,31 +363,38 @@ async function explainOpenAICompat(prov, system, messages, onText) {
   const base = (prov === "custom" ? settings.customBase : PROVIDERS[prov].base || "").replace(/\/+$/, "");
   if (!base) throw new Error("请在设置里填写接口地址（Base URL）");
   const model = aiModel(); if (!model) throw new Error("请在设置里填写模型名称");
+  const account = sbUser ? { client: sb, userId: sbUser.id } : null;
+  const deepSeek = prov === "deepseek" ? deepSeekModel(model) : null;
+  let actualModel = deepSeek?.model ?? model;
   let res;
   try {
     res = await fetch(base + "/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey() },
-      body: JSON.stringify({ model, stream: true, max_tokens: 4000, messages: [{ role: "system", content: system }, ...messages] }),
+      body: JSON.stringify({ model, stream: true, ...(prov !== "custom" ? { stream_options: { include_usage: true } } : {}), ...deepSeek, max_tokens: 4000, messages: [{ role: "system", content: system }, ...messages] }),
     });
   } catch (e) { throw new Error("连不上接口（网络问题，或这个服务不允许网页直接调用）"); }
   if (!res.ok) {
     let msg = ""; try { const j = await res.json(); msg = j.error?.message || j.message || JSON.stringify(j); } catch {}
     const err = new Error(`${res.status} ${msg}`.trim()); err.status = res.status; throw err;
   }
-  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "", text = "";
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "", text = "", usage;
   for (;;) {
-    const { value, done } = await reader.read(); if (done) break;
-    buf += dec.decode(value, { stream: true });
+    const { value, done } = await reader.read();
+    buf += done ? dec.decode() + "\n" : dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim(); if (data === "[DONE]") continue;
-      try { const t = JSON.parse(data).choices?.[0]?.delta?.content; if (t) { text += t; onText(t); } } catch {}
+      try { const chunk = JSON.parse(data); usage = chunk.usage || usage; actualModel = chunk.model || actualModel; const t = chunk.choices?.[0]?.delta?.content; if (t) { text += t; onText(t); } } catch {}
     }
+    if (done) break;
   }
+  void saveCloudUsage(account, prov, actualModel, usage?.prompt_tokens, usage?.completion_tokens,
+    usage?.prompt_cache_hit_tokens ?? usage?.prompt_tokens_details?.cached_tokens);
   if (!text) throw new Error("接口没有返回内容");
+  recordUsage(prov, base, model, usage);
   return { text, model, at: Date.now() };
 }
 
@@ -433,34 +485,173 @@ function setBar(title, backHref) {
 }
 function setTab(t) { document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 
+const VOCAB_DECK_ID = "vocabulary-book";
+
+function vocabularyTerm(value) {
+  const term = value.normalize("NFC").replace(/\s+/g, " ").trim();
+  return term.length <= 120 && /\p{L}/u.test(term) ? term : "";
+}
+
+function addVocabulary(value, meaning = "") {
+  const term = vocabularyTerm(value);
+  if (!term) return toast("请选择单词或短语（最多 120 字）");
+  const id = "vocab_" + encodeURIComponent(term);
+  if (get(id)) return toast("已在单词本");
+  const card = { kind: "card", id, data: {
+    type: "flash", q: term, a: meaning, deckId: VOCAB_DECK_ID, order: Date.now(),
+  } };
+  if (get(VOCAB_DECK_ID)) put(card.kind, card.id, card.data);
+  else putMany([
+    { kind: "deck", id: VOCAB_DECK_ID, data: { name: "单词本", subject: "词汇", newPerDay: 20, sessionSize: 20 } },
+    card,
+  ]);
+  toast("已加入单词本");
+  if (location.hash === "#/vocabulary" || location.hash === "#/deck/" + VOCAB_DECK_ID) deckView(VOCAB_DECK_ID);
+}
+
+function vocabularyView() {
+  if (get(VOCAB_DECK_ID)) return deckView(VOCAB_DECK_ID);
+  setBar("单词本", "#/"); setTab("home");
+  view().innerHTML = '<div class="card empty">单词本还是空的。选中 App 内的单词或短语即可加入。</div>';
+}
+
+function wrongAnswerVocabulary(card) {
+  const d = card.data;
+  if (d.deckId === VOCAB_DECK_ID) return;
+  const highlighted = [...d.q.matchAll(/＿([^＿\n]+)＿|<u>(.*?)<\/u>/gi)];
+  const candidate = d.type === "flash" ? d.q
+    : highlighted.length === 1 ? highlighted[0][1] ?? highlighted[0][2] : d.options[d.answer];
+  const term = vocabularyTerm(candidate || "");
+  const row = document.createElement("div");
+  row.className = "row";
+  row.style.marginTop = "8px";
+  const button = document.createElement("button");
+  button.className = "small secondary";
+  button.textContent = "加入单词本";
+  button.onclick = () => {
+    const value = window.prompt("要加入单词本的单词或短语", term);
+    if (value == null || !vocabularyTerm(value)) return;
+    addVocabulary(value, d.type === "flash" && vocabularyTerm(value) === term ? d.a || "" : "");
+    button.textContent = "已收入单词本";
+  };
+  row.append(button);
+  $("#after").append(row);
+}
+
+function bindVocabularySelection() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "small secondary";
+  button.textContent = "＋ 加入单词本";
+  button.style.cssText = "display:none;position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:20";
+  document.body.append(button);
+
+  let term = "";
+  document.addEventListener("selectionchange", () => {
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    term = range && !range.collapsed && view().contains(range.commonAncestorContainer)
+      ? vocabularyTerm(selection.toString()) : "";
+    button.style.display = term ? "inline-flex" : "none";
+  });
+  button.addEventListener("pointerdown", e => e.preventDefault());
+  button.addEventListener("click", () => {
+    if (!term) return;
+    addVocabulary(term);
+    window.getSelection()?.removeAllRanges();
+    button.style.display = "none";
+  });
+  window.addEventListener("hashchange", () => { term = ""; button.style.display = "none"; });
+}
+
 function homeView() {
-  setBar("刷题卡片"); setTab("home");
-  const decks = all("deck").sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.updated_at - b.updated_at);
-  view().innerHTML = (decks.length ? decks.map(d => {
-    const s = deckStats(d.id); const r = roundProgress(d.id);
-    const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
-    return `<div class="card deck" data-deck="${d.id}">
-      <div class="deck-head"><h3>${esc(d.data.name)}</h3><a class="more" href="#/deck/${d.id}" aria-label="管理">⋯</a></div>
-      <div class="deck-bar"><div style="width:${pct}%"></div></div>
-      <div class="stats"><span>${r.round > 1 ? `第 ${r.round} 轮 · ` : ""}进度 <b>${r.done}</b> / ${r.total}</span><span class="bad"><b>${s.book}</b> 错题</span></div></div>`;
-  }).join("") : `<div class="empty">还没有 session，点下面新建一个</div>`) +
-    `<button id="new-deck" style="width:100%">＋ 新建 session</button>`;
-  $("#new-deck").onclick = () => { location.hash = "#/deck-edit/new"; };
-  view().querySelectorAll("[data-deck]").forEach(el => el.onclick = e => { if (e.target.closest(".more")) return; startDeck(el.dataset.deck); });
+  setBar("刷题"); setTab("home");
+  const decks = all("deck").filter(d => d.data.project || d.data.filter).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.updated_at - b.updated_at);
+  view().innerHTML = `<div class="row" style="margin-bottom:10px"><a class="btn secondary" href="#/vocabulary">单词本</a></div>` +
+    (decks.length ? decks.map(d => {
+      const s = deckStats(d.id); const r = roundProgress(d.id);
+      const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+      const more = d.data.project ? `#/project/${d.id}` : `#/deck/${d.id}`;
+      return `<div class="card deck" data-deck="${d.id}">
+        <div class="deck-head"><h3>${esc(d.data.name)}</h3><a class="more" href="${more}" aria-label="设置">⋯</a></div>
+        <div class="deck-bar"><div style="width:${pct}%"></div></div>
+        <div class="stats"><span>${r.round > 1 ? `第 ${r.round} 轮 · ` : ""}进度 <b>${r.done}</b> / ${r.total}</span><span class="bad"><b>${s.book}</b> 错题</span></div></div>`;
+    }).join("") : `<div class="empty">还没有项目<br>新建一个项目，再在右边 ⋯ 里选要放进来的题库</div>`) +
+    `<button id="new-proj" style="width:100%">＋ 新建项目</button>`;
+  $("#new-proj").onclick = () => { location.hash = "#/project/new"; };
+  view().querySelectorAll("[data-deck]").forEach(el => el.onclick = e => {
+    if (e.target.closest(".more")) return;
+    const d = get(el.dataset.deck);
+    if (d?.data.project && !cardsOf(d.id).length) { location.hash = `#/project/${d.id}`; return toast("先在这里勾选要放进来的题库"); }
+    startDeck(el.dataset.deck);
+  });
+}
+
+// 项目设置：名称 + 勾选题库
+function projectView(id) {
+  const proj = id === "new" ? null : get(id);
+  if (id !== "new" && !proj) { location.hash = "#/"; return; }
+  const d = proj?.data || { name: "", project: true, sources: [] };
+  setBar(proj ? d.name : "新建项目", "#/"); setTab("home");
+  const bs = banks(); const on = new Set(d.sources || []);
+  const s = proj ? deckStats(id) : null; const r = proj ? roundProgress(id) : null;
+  view().innerHTML = `${proj ? `
+    <button id="go" style="width:100%;font-size:18px" ${s.total ? "" : "disabled"}>${r.done ? `继续刷题（${r.done} / ${r.total}）` : "开始刷题"}</button>
+    <div class="row" style="margin-top:8px">
+      <button id="go-wrong" class="secondary" ${s.book ? "" : "disabled"}>练错题（${s.book}）</button>
+      <button id="go-reset" class="secondary" ${r.done ? "" : "disabled"}>从头再来一轮</button>
+    </div><div style="height:14px"></div>` : ""}
+    <div class="card">
+      <label>项目名称</label><input id="p-name" value="${esc(d.name)}" placeholder="例如：N1 真题">
+      <label>放进这个项目的题库</label>
+      ${bs.length ? bs.map(b => `<label class="chk"><input type="checkbox" value="${b.id}" ${on.has(b.id) ? "checked" : ""}> ${esc(b.data.name)} <span class="muted">${cardsOf(b.id).length} 题</span></label>`).join("")
+        : `<div class="muted">还没有题库，先到底部「题库」里新建或导入。</div>`}
+      <div class="muted" style="margin-top:6px">刷题时会把勾选的题库里所有题混在一起随机出。</div>
+    </div>
+    <button id="save" style="width:100%">保存</button>
+    ${proj ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">删除这个项目</button>
+      <div class="muted" style="margin-top:6px;text-align:center">只删项目，题库里的题和错题记录都会保留</div>` : ""}`;
+  const read = () => {
+    const name = $("#p-name").value.trim();
+    const sources = [...view().querySelectorAll(".chk input:checked")].map(x => x.value);
+    return { ...d, project: true, name, sources };
+  };
+  $("#save").onclick = () => {
+    const data = read(); if (!data.name) return toast("请填写项目名称");
+    const nid = proj ? id : uid(); if (!proj) data.order = all("deck").filter(x => x.data.project).length;
+    put("deck", nid, data); toast("已保存"); location.hash = "#/";
+  };
+  if (proj) {
+    $("#go").onclick = () => { const data = read(); if (data.name) put("deck", id, data); startDeck(id); };
+    $("#go-wrong").onclick = () => startStudy(id, "wrong");
+    $("#go-reset").onclick = () => { if (!confirm("清空本轮进度，重新打乱从头开始？（错题本不受影响）")) return; const old = sessOf(id); put("sess", "s_" + id, freshRound(id, (old?.round || 1) + 1)); startDeck(id); };
+    $("#del").onclick = () => { if (!confirm(`删除项目「${d.name}」？（题库和做题记录都会保留）`)) return; remove([id, "s_" + id].filter(x => items.has(x))); location.hash = "#/"; };
+  }
+}
+
+// 题库列表
+function banksView() {
+  setBar("题库"); setTab("banks");
+  const bs = banks();
+  view().innerHTML = (bs.length ? `<div class="card">${bs.map(b => `<a class="list-item" href="#/deck/${b.id}" style="color:inherit;text-decoration:none"><span class="grow">${esc(b.data.name)}</span><span class="tag">${cardsOf(b.id).length} 题</span></a>`).join("")}</div>`
+    : `<div class="empty">还没有题库</div>`) +
+    `<button id="new-bank" style="width:100%">＋ 新建题库</button>
+     <div class="muted" style="margin:8px 4px">题库用来存题（可以导入）。要刷题，到「刷题」里建项目，再把题库勾进去。</div>`;
+  $("#new-bank").onclick = () => { location.hash = "#/deck-edit/new"; };
 }
 
 function deckEditView(id) {
   const deck = id === "new" ? null : get(id);
   const d = deck?.data || { name: "", subject: "", newPerDay: 20, sessionSize: 20 };
-  setBar(deck ? "编辑 session" : "新建 session", deck ? `#/deck/${id}` : "#/"); setTab("home");
+  setBar(deck ? "编辑题库" : "新建题库", deck ? `#/deck/${id}` : "#/banks"); setTab(d.filter ? "home" : "banks");
   view().innerHTML = `<div class="card">
     <label>名称</label><input id="f-name" value="${esc(d.name)}" placeholder="例如：N1 文法">
     <label>科目说明（给 AI 看，让解析更准确）</label><input id="f-subject" value="${esc(d.subject || "")}" placeholder="例如：日语 JLPT N1 文法">
-    <label>这个 session 的 AI 提示词（可选，会加在通用提示词后面）</label><textarea id="f-prompt" style="min-height:90px;font-family:inherit;font-size:15px" placeholder="例如：重点讲接续方式和近义文法的区别；例句尽量用新闻、商务场景">${esc(d.prompt || "")}</textarea>
+    <label>这个题库的 AI 提示词（可选，会加在通用提示词后面）</label><textarea id="f-prompt" style="min-height:90px;font-family:inherit;font-size:15px" placeholder="例如：重点讲接续方式和近义文法的区别；例句尽量用新闻、商务场景">${esc(d.prompt || "")}</textarea>
     </div>
-    ${filterBox(d.filter, !deck || !!d.filter)}
+    ${filterBox(d.filter, !!d.filter)}
     <button id="save" style="width:100%">保存</button>
-    ${deck ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">删除这个 session（含所有卡片）</button>` : ""}`;
+    ${deck ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">${d.filter ? "删除这个筛选 session" : "删除这个题库（含所有题目）"}</button>` : ""}`;
   $("#save").onclick = () => {
     const name = $("#f-name").value.trim(); if (!name) return toast("请填写名称");
     const data = { ...d, name, subject: $("#f-subject").value.trim(), prompt: $("#f-prompt").value.trim() };
@@ -469,11 +660,12 @@ function deckEditView(id) {
     put("deck", nid, data); location.hash = `#/deck/${nid}`;
   };
   wireFilterBox();
+  const back = d.filter ? "#/" : "#/banks";
   if (deck) $("#del").onclick = () => {
-    if (d.filter) { if (!confirm(`确定删除「${d.name}」吗？（只删这个筛选 session，题库里的题目和做题记录都保留）`)) return; remove([id, "s_" + id].filter(x => items.has(x))); location.hash = "#/"; return; }
+    if (d.filter) { if (!confirm(`确定删除「${d.name}」吗？（只删这个筛选 session，题库里的题目和做题记录都保留）`)) return; remove([id, "s_" + id].filter(x => items.has(x))); location.hash = back; return; }
     if (!confirm(`确定删除「${d.name}」和里面的所有卡片吗？`)) return;
     const cs = cardsOf(id).map(c => c.id);
-    remove([id, ...cs, ...cs.map(c => "p_" + c).filter(p => items.has(p))]); location.hash = "#/";
+    remove([id, "s_" + id, ...cs, ...cs.map(c => "p_" + c)].filter(x => items.has(x))); location.hash = back;
   };
 }
 
@@ -516,7 +708,9 @@ function filterDesc(f) {
 
 function deckView(id) {
   const deck = get(id); if (!deck) { location.hash = "#/"; return; }
-  setBar(deck.data.name, "#/"); setTab("home");
+  if (deck.data.project) return projectView(id);
+  const fromBanks = isBankDeck(deck);
+  setBar(deck.data.name, fromBanks ? "#/banks" : "#/"); setTab(fromBanks ? "banks" : "home");
   const s = deckStats(id); const cards = cardsOf(id);
   const r = roundProgress(id);
   view().innerHTML = `
@@ -655,10 +849,17 @@ function roundProgress(deckId) {
 }
 function saveS() { if (S?.id) { const { back, ...data } = S; put("sess", S.id, data); } }
 function startDeck(deckId) {
-  if (!cardsOf(deckId).length) { location.hash = `#/deck/${deckId}`; return toast("这个 session 还没有卡片，先添加或导入"); }
+  if (!cardsOf(deckId).length) { location.hash = `#/deck/${deckId}`; return toast("这里还没有题，先添加或导入"); }
   let s = sessOf(deckId);
   if (!s) s = freshRound(deckId);
   s = JSON.parse(JSON.stringify(s));
+  // 已经不在这个项目里的题（比如取消勾选了题库）从本轮移除
+  const inNow = new Set(cardsOf(deckId).map(c => c.id));
+  if (s.queue.some(id => !inNow.has(id))) {
+    const q = [], ans = {}; let idx = 0;
+    s.queue.forEach((id, i) => { if (!inNow.has(id)) return; if (s.ans[i]) ans[q.length] = s.ans[i]; if (i < s.idx) idx++; q.push(id); });
+    s.queue = q; s.ans = ans; s.idx = Math.min(idx, q.length);
+  }
   // 后来新加的卡片随机插进还没做的部分
   const have = new Set(s.queue);
   for (const c of cardsOf(deckId)) if (!have.has(c.id)) { const at = s.idx + Math.floor(Math.random() * (s.queue.length - s.idx + 1)); s.queue.splice(at, 0, c.id); shiftAns(s, at); }
@@ -676,7 +877,7 @@ function shiftAns(s, at) {
   const n = {}; for (const [k, v] of Object.entries(s.ans)) n[+k >= at ? +k + 1 : k] = v; s.ans = n;
 }
 function go(step) {
-  const to = S.idx + step;
+  playSound("navigate"); const to = S.idx + step;
   if (to < 0) return toast("已经是第一题");
   if (to > S.queue.length) return;
   S.idx = to; saveS();
@@ -703,6 +904,7 @@ function studyView() {
   const navRow = `<div class="row"><button class="ghost" id="prev" ${pos === 0 ? "disabled" : ""}>← 上一题</button><button id="next">${S.idx === S.queue.length - 1 ? "完成" : "下一题 →"}</button></div>`;
 
   const answer = ok => {
+    playSound(ok ? "correct" : "wrong");
     grade(card, ok);
     S.ans[pos] = { pick: rec?.pick ?? null, ok, ...S.ans[pos] };
     if (!ok) { // 本轮内过几题再出一次
@@ -719,6 +921,7 @@ function studyView() {
     view().querySelectorAll(".opt").forEach(x => { const i = +x.dataset.i; x.disabled = true; if (i === d.answer) x.classList.add("right"); else if (i === pick) x.classList.add("wrong"); });
     $("#after").innerHTML = `<div class="verdict ${ok ? "ok" : "bad"}">${ok ? "✓ 正确" : "✗ 错了，已加入错题本"}</div>${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}<div class="ai" id="ai"></div>`;
     $("#actions").innerHTML = `<div class="row"><button id="ai-btn" class="secondary">查看解析</button></div>${navRow}`;
+    if (!ok) wrongAnswerVocabulary(card);
     $("#ai-btn").onclick = () => runAI(card, pick);
     bindNav();
     if (fresh) setTimeout(() => $("#after").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
@@ -733,6 +936,7 @@ function studyView() {
     view().querySelectorAll(".opt").forEach(b => b.onclick = () => {
       if (S.ans[pos]) return;
       const pick = +b.dataset.i; S.ans[pos] = { pick };
+      playSound("click");
       answer(pick === d.answer); showChoiceResult(pick, true);
     });
   };
@@ -743,9 +947,11 @@ function studyView() {
       : `<div class="row"><button id="forgot" class="danger">✗ 不记得</button><button id="knew" style="background:var(--ok)">✓ 记得</button></div>`) +
       `<div class="row"><button id="ai-btn" class="secondary">查看解析</button></div>${r ? navRow : ""}`;
     $("#ai-btn").onclick = () => runAI(card, null);
-    if (r) bindNav();
-    else {
-      $("#forgot").onclick = () => { answer(false); go(1); };
+    if (r) {
+      if (!r.ok) wrongAnswerVocabulary(card);
+      bindNav();
+    } else {
+      $("#forgot").onclick = () => { answer(false); if (d.deckId === VOCAB_DECK_ID) go(1); else flipped(); };
       $("#knew").onclick = () => { answer(true); go(1); };
     }
   };
@@ -753,7 +959,7 @@ function studyView() {
     view().innerHTML = `${head}<div class="card"><div class="flash-front">${richQ(d.q)}</div><div id="after"></div></div><div class="study-actions" id="actions"><button id="flip" style="width:100%">显示答案</button>${navRow.replace("下一题 →", "跳过 →")}</div>`;
     bindNav();
     if (rec) return flipped();
-    $("#flip").onclick = flipped;
+    $("#flip").onclick = () => { playSound("flip"); flipped(); };
   };
   if (d.type === "choice") renderChoice(); else renderFlash();
 }
@@ -770,7 +976,7 @@ function bindNav() {
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
   }, { passive: true });
   document.addEventListener("touchend", e => {
-    if (x0 == null || !S) return;
+    if (x0 == null || !S || window.getSelection()?.isCollapsed === false) { x0 = null; return; }
     const t = e.changedTouches[0]; const dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.7 || Date.now() - t0 > 800) return;
     if (dx < 0) { if (S.idx < S.queue.length) go(1); } else go(-1);
@@ -788,6 +994,7 @@ async function runAI(card, pick) {
   const cached = get(card.id)?.data.ai;
   if (cached?.text) { btn.style.display = "none"; return renderChat(card, pick); }
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> AI 正在解析…';
+  const usageAccount = currentUsageAccount();
   let acc = ""; box.innerHTML = "";
   try {
     const res = await explain(card, pick, t => { acc += t; box.innerHTML = md(acc); });
@@ -797,6 +1004,8 @@ async function runAI(card, pick) {
     console.error(e);
     box.innerHTML = `<div class="note" style="color:var(--bad)">解析失败：${esc(aiErrMsg(e))}</div>`;
     btn.disabled = false; btn.textContent = "重试解析";
+  } finally {
+    void showRequestUsage(box, usageAccount);
   }
 }
 // 解析 + 追问对话
@@ -820,6 +1029,7 @@ function renderChat(card, pick) {
     if (!quick) input.value = ""; input.disabled = true; $("#ask-go").disabled = true; box.querySelectorAll(".chip").forEach(b => b.disabled = true);
     const live = $("#chat-live");
     live.innerHTML = `<div class="bubble me">${esc(label || question)}</div><div class="bubble" id="live-ans"><span class="spinner"></span></div>`;
+    const usageAccount = currentUsageAccount();
     let acc = "";
     try {
       const res = await callAI(history, t => { acc += t; $("#live-ans").innerHTML = md(acc); });
@@ -831,13 +1041,15 @@ function renderChat(card, pick) {
       console.error(e);
       $("#live-ans").innerHTML = `<span style="color:var(--bad)">失败：${esc(aiErrMsg(e))}</span>`;
       input.disabled = false; if (!quick) input.value = question; $("#ask-go").disabled = false; box.querySelectorAll(".chip").forEach(b => b.disabled = false);
+    } finally {
+      void showRequestUsage(box, usageAccount);
     }
   };
   $("#ask-go").onclick = () => send();
   box.querySelectorAll(".chip").forEach(b => b.onclick = () => send(QUICK_ASKS[card.data.type === "choice" ? "choice" : "flash"][+b.dataset.q]));
   $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } });
 }
-function studyDone() {
+function studyDone() { playSound("done");
   const vals = Object.values(S.ans); const right = vals.filter(x => x.ok).length, wrong = vals.length - right;
   const rate = vals.length ? Math.round((right / vals.length) * 100) : 0;
   const skipped = S.queue.length - vals.length;
@@ -895,14 +1107,14 @@ function settingsView() {
     <div class="card" id="ai-card"></div>
     <div class="section-title">AI 提示词</div>
     <div class="card" id="prompt-card"></div>
-    <div class="section-title">刷题</div>
+    <div class="section-title">音效</div><div class="card"><label style="display:flex;justify-content:space-between">音效音量 <span id="sound-volume-value">${settings.soundVolume ?? 30}%</span></label><input id="sound-volume" type="range" min="0" max="100" step="1" value="${settings.soundVolume ?? 30}" style="width:100%"></div><div class="section-title">刷题</div>
     <div class="card"><label style="display:flex;gap:10px;align-items:center;color:var(--text);margin:0"><input id="shuf" type="checkbox" style="width:22px;height:22px" ${settings.shuffleOptions ? "checked" : ""}> 打乱选择题选项顺序</label></div>
     <div class="section-title">备份</div>
     <div class="card"><div class="row"><button id="export" class="secondary">导出备份</button><label class="btn secondary" style="margin:0">恢复备份<input id="restore" type="file" accept=".json" hidden></label></div></div>
     <div class="muted" style="text-align:center;margin-top:16px">刷题卡片 v1</div>`;
   $("#sb-save").onclick = async () => { settings.supabaseUrl = $("#sb-url").value.trim(); settings.supabaseKey = $("#sb-key").value.trim(); saveSettings(); await initSupabase(); settingsView(); toast("已保存"); };
   renderAISettings(); renderPromptSettings();
-  $("#shuf").onchange = e => { settings.shuffleOptions = e.target.checked; saveSettings(); };
+  $("#shuf").onchange = e => { settings.shuffleOptions = e.target.checked; saveSettings(); }; $("#sound-volume").oninput = e => { settings.soundVolume = +e.target.value; $("#sound-volume-value").textContent = settings.soundVolume + "%"; saveSettings(); };
   const auth = async (kind) => {
     const email = $("#em").value.trim(), password = $("#pw").value;
     if (!email || password.length < 6) return toast("请填写邮箱和至少 6 位密码");
@@ -958,6 +1170,224 @@ function renderPromptSettings() {
   $("#pr-save").onclick = save;
   $("#prompt-card").querySelectorAll("[data-reset]").forEach(a => a.onclick = e => { e.preventDefault(); $("#pr-" + a.dataset.reset).value = DEFAULT_PROMPTS[a.dataset.reset]; save(); });
 }
+function usageKey(provider, base, model) {
+  return JSON.stringify([provider, base.replace(/\/+$/, ""), model]);
+}
+
+async function saveCloudUsage(account, provider, model, input, output, cacheRead, cacheWrite) {
+  if (!account?.client || !Number.isSafeInteger(input) || !Number.isSafeInteger(output)
+      || input < 0 || output < 0 || input + output === 0) return;
+  try {
+    const { error } = await account.client.from("ai_token_usage").insert({
+      user_id: account.userId,
+      provider,
+      model,
+      input_tokens: input,
+      output_tokens: output,
+      cache_read_input_tokens: cacheRead ?? null,
+      cache_write_input_tokens: cacheWrite ?? null,
+    });
+    if (error) console.warn("Token usage insert failed", error.code);
+  } catch {
+    console.warn("Token usage insert failed");
+  }
+}
+
+function recordUsage(provider, base, model, usage) {
+  const input = usage?.prompt_tokens;
+  const output = usage?.completion_tokens;
+  if (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0 || input + output === 0) return;
+  const key = usageKey(provider, base, model);
+  const history = settings.usageHistory ||= {};
+  history[key] = [...(history[key] || []).slice(-19), { input, output }];
+  saveSettings();
+}
+
+async function fetchDeepSeekBalances(token) {
+  if (!token) throw new Error("请先保存 DeepSeek API Key");
+  let response;
+  try {
+    response = await fetch("https://api.deepseek.com/user/balance", {
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
+    });
+} catch {
+  throw new Error("余额查询失败，请检查网络或前往 DeepSeek 控制台查看");
+}
+if (!response.ok) throw new Error("余额查询失败（HTTP " + response.status + "）");
+const data = await response.json();
+if (!Array.isArray(data.balance_infos)) throw new Error("服务商没有返回余额");
+return data.balance_infos.map(b => ({ currency: b.currency, amount: Number(b.total_balance) }));
+}
+
+function deepSeekModel(model) {
+  switch (model) {
+    case "deepseek-chat": return { model: "deepseek-flash", thinking: { type: "disabled" } };
+    case "deepseek-reasoner": return { model: "deepseek-flash", thinking: { type: "enabled" } };
+    case "deepseek-v4-flash":
+    case "deepseek-v4-flash-vision-exp": return { model: "deepseek-flash" };
+    default: return { model };
+  }
+}
+
+function estimateBalances(balances, provider, model, key, currency, cost) {
+  // DeepSeek peak prices per million tokens. Assume no cache discount.
+  const pricedModel = provider === "deepseek" ? deepSeekModel(model).model : "";
+  const modelRates = Object.hasOwn(DEEPSEEK_ESTIMATE_RATES, pricedModel)
+    ? DEEPSEEK_ESTIMATE_RATES[pricedModel] : null;
+  const history = settings.usageHistory?.[key] || [];
+  const sample = history.length ? history : [{ input: 1500, output: 1000 }];
+  const valid = balances.filter(b => ["CNY", "USD"].includes(b.currency) && Number.isFinite(b.amount) && b.amount >= 0);
+  if (!valid.length) throw new Error("服务商没有返回可用余额");
+  return valid.map(b => {
+    const manual = b.currency === currency && cost > 0;
+    const rates = modelRates?.[b.currency];
+    const average = manual ? cost : rates
+      ? sample.reduce((sum, u) => sum + (u.input * rates[0] + u.output * rates[1]) / 1e6, 0) / sample.length
+      : 0;
+    const basis = manual ? "按填写的单次成本" : history.length ? "近期用量，按高峰无缓存价格" : "按典型用量和高峰无缓存价格";
+    return { ...b, remaining: average > 0 ? Math.floor(b.amount / average) : null, basis };
+  });
+}
+
+function formatBalance(balance) {
+  return balance.currency + " " + balance.amount.toLocaleString("zh-CN", { maximumFractionDigits: 6 });
+}
+
+const DEEPSEEK_TOP_UP = "https://platform.deepseek.com/top_up";
+const balanceLevels = new Map();
+
+function currentUsageAccount() {
+  const provider = PROVIDERS[settings.provider] ? settings.provider : "claude";
+  const base = provider === "custom" ? settings.customBase : PROVIDERS[provider].base || "";
+  return { provider, base, model: aiModel(), token: aiKey() };
+}
+
+function selectProgressBalance(balances, currency) {
+  const preferred = balances.find(b => b.currency === currency);
+  return (preferred?.amount > 0 ? preferred : balances.find(b => b.amount > 0)) ?? preferred ?? balances[0];
+}
+
+async function showRequestUsage(box, { provider, base, model, token }) {
+  if (!box.isConnected) return;
+  box.querySelector("[data-request-usage]")?.remove();
+  const footer = document.createElement("div");
+  footer.dataset.requestUsage = "";
+  footer.className = "muted";
+  footer.style.marginTop = "10px";
+  const status = document.createElement("div");
+  status.setAttribute("role", "status");
+  footer.append(status);
+  box.append(footer);
+
+  const official = provider === "deepseek";
+  const account = settings.manualBalances?.[usageKey(provider, base, "")];
+  const key = usageKey(provider, base, model);
+  const currency = account?.currency || "USD";
+  if (!official && (account?.amount == null || account.amount === "")) {
+    status.textContent = "余额与剩余次数可在「设置 → AI 解析」中手动估算";
+    return;
+  }
+
+  let recharge;
+  if (official) {
+    recharge = document.createElement("a");
+    recharge.href = DEEPSEEK_TOP_UP;
+    recharge.target = "_blank";
+    recharge.rel = "noopener noreferrer";
+    recharge.style.display = "block";
+    recharge.textContent = "前往 DeepSeek 充值 ↗";
+    footer.append(recharge);
+    status.textContent = "正在刷新余额…";
+  }
+
+  try {
+    const balances = official
+      ? await fetchDeepSeekBalances(token)
+      : [{ currency, amount: Number(account.amount) }];
+    if (!footer.isConnected || token !== aiKey() || provider !== currentUsageAccount().provider) return;
+    const estimates = estimateBalances(balances, provider, model, key, currency, settings.manualCosts?.[key]);
+    status.textContent = estimates.map(b =>
+      (official ? "余额 " : "手动填写的余额 ") + formatBalance(b) +
+      (b.remaining == null ? " · 未知单次成本，可在设置中填写" : " · 预计还能生成 " + b.remaining.toLocaleString("zh-CN") + " 次解说")
+    ).join("；");
+
+    if (recharge) {
+      const b = selectProgressBalance(estimates, currency);
+      const levelKey = JSON.stringify([token, b.currency]);
+      const previous = balanceLevels.get(levelKey);
+      // Start a new scale when a balance increase is observed.
+      const max = !previous || b.amount > previous.amount ? b.amount : previous.max;
+      balanceLevels.set(levelKey, { amount: b.amount, max });
+      const progress = document.createElement("progress");
+      progress.max = max || 1;
+      progress.value = b.amount;
+      progress.style.cssText = "display:block;width:100%;cursor:pointer";
+      progress.title = b.currency + " 余额进度";
+      progress.setAttribute("aria-label", progress.title);
+      recharge.prepend(progress);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+function renderAPIUsage(box, provider, model) {
+  const base = provider === "custom" ? settings.customBase : PROVIDERS[provider].base || "";
+  const account = usageKey(provider, base, "");
+  const key = usageKey(provider, base, model);
+  const manualBalances = settings.manualBalances ||= {};
+  const manualCosts = settings.manualCosts ||= {};
+  const saved = manualBalances[account] || {};
+  const official = provider === "deepseek";
+  const button = box.querySelector("#usage-refresh");
+  const result = box.querySelector("#usage-result");
+  const costInput = box.querySelector("#usage-cost");
+  const currencyInput = box.querySelector("#usage-currency");
+  const balanceInput = box.querySelector("#usage-balance");
+  costInput.value = manualCosts[key] ?? "";
+  currencyInput.value = saved.currency || "USD";
+  if (balanceInput) balanceInput.value = saved.amount ?? "";
+  button.onclick = async () => {
+    if (!costInput.reportValidity() || (balanceInput && !balanceInput.reportValidity())) return;
+    const cost = costInput.valueAsNumber;
+    const currency = currencyInput.value;
+    if (Number.isFinite(cost) && cost > 0) manualCosts[key] = cost;
+    else delete manualCosts[key];
+    if (balanceInput) manualBalances[account] = { amount: balanceInput.value, currency };
+    else manualBalances[account] = { currency };
+    saveSettings();
+    button.disabled = true;
+    result.textContent = official ? "正在查询…" : "";
+    try {
+      let balances;
+      if (official) {
+        const token = aiKey();
+        balances = await fetchDeepSeekBalances(token);
+      } else {
+        if (!balanceInput.value) throw new Error("此服务商尚未接入余额查询，请输入控制台余额");
+        balances = [{ currency, amount: balanceInput.valueAsNumber }];
+      }
+      result.textContent = estimateBalances(balances, provider, model, key, currency, cost).map(b => {
+        const label = official ? "账户余额" : "手动填写的余额";
+        const estimate = b.remaining == null ? "，填写同币种的单次成本即可估算"
+          : "，预计约 " + b.remaining.toLocaleString("zh-CN") + " 次（" + b.basis + "）";
+        return label + " " + formatBalance(b) + estimate;
+      }).join("；");
+    } catch (error) {
+      result.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+const DEEPSEEK_ESTIMATE_RATES = {
+  "deepseek-flash": { USD: [0.3, 1.2], CNY: [2, 8] },
+  "deepseek-v4-pro": { USD: [1.32, 3.96], CNY: [9, 27] },
+};
+
 function renderAISettings() {
   const box = $("#ai-card"); const prov = PROVIDERS[settings.provider] ? settings.provider : "claude"; const P = PROVIDERS[prov];
   const cur = aiModel();
@@ -972,7 +1402,15 @@ function renderAISettings() {
     <input id="model-txt" value="${esc(preset ? "" : cur)}" placeholder="模型名称，例如 qwen-plus" style="margin-top:6px;${P.models.length && preset ? "display:none" : ""}">
     ${prov === "claude" ? `<label>思考深度</label><select id="effort">${[["low", "快速（推荐）"], ["medium", "标准"], ["high", "深入（更慢）"]].map(([v, t]) => `<option value="${v}" ${settings.effort === v ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}
     <div class="muted" style="margin-top:8px">同一道题的解析会被保存，第二次查看不再花钱。</div>
-    <button id="key-save" style="width:100%;margin-top:10px">保存</button>`;
+    <button id="key-save" style="width:100%;margin-top:10px">保存</button>
+    <label>API 余额与预计剩余请求</label>
+    <div class="muted">按已保存的模型查询。实际消耗随题目长度和回答长度变化。</div>
+    <label for="usage-currency">手动估算币种</label><select id="usage-currency"><option>USD</option><option>CNY</option></select>
+    ${prov === "deepseek" ? "" : `<label for="usage-balance">控制台余额</label><input id="usage-balance" type="number" min="0" step="any" inputmode="decimal">`}
+    <label for="usage-cost">单次成本（可手动填写）</label><input id="usage-cost" type="number" min="0" step="any" inputmode="decimal">
+    <button id="usage-refresh" style="width:100%;margin-top:10px">${prov === "deepseek" ? "查询余额并估算" : "计算剩余次数"}</button>
+    <div id="usage-result" class="muted" role="status" style="margin-top:8px"></div>`;
+  renderAPIUsage(box, prov, cur);
   $("#prov").onchange = e => { settings.provider = e.target.value; saveSettings(); renderAISettings(); };
   $("#model")?.addEventListener("change", e => { $("#model-txt").style.display = e.target.value === "__other" ? "" : "none"; });
   $("#key-save").onclick = () => {
@@ -981,7 +1419,7 @@ function renderAISettings() {
     settings.models = { ...(settings.models || {}), [prov]: m };
     if (prov === "custom") settings.customBase = $("#base").value.trim();
     if ($("#effort")) settings.effort = $("#effort").value;
-    saveSettings(); toast("已保存");
+    saveSettings(); renderAISettings(); toast("已保存");
   };
 }
 
@@ -992,24 +1430,38 @@ function route() {
   window.scrollTo(0, 0);
   switch (h[0]) {
     case "deck": return deckView(h[1]);
+    case "project": return projectView(h[1]);
+    case "banks": return banksView();
     case "deck-edit": return deckEditView(h[1]);
     case "card": return cardEditView(h[1], h[2]);
     case "import": return importView(h[1]);
     case "study": return studyView();
     case "wrong": return wrongView();
+    case "vocabulary": return vocabularyView();
     case "settings": return settingsView();
     default: return homeView();
   }
 }
 
-async function seed() {
-  const list = [];
-  SAMPLE_DECKS.forEach((d, di) => {
-    if (items.has(d.id)) return;
-    list.push({ kind: "deck", id: d.id, data: { name: d.name, subject: d.subject, newPerDay: 20, sessionSize: 20, order: di } });
-    d.cards.forEach((c, i) => list.push({ kind: "card", id: `${d.id}-${i}`, data: { ...c, note: c.note || "", deckId: d.id, order: i } }));
-  });
-  putMany(list);
+// 启动时整理数据：删示例题库、给没有题库记录的题补上题库、第一次自动建 N1 项目
+function housekeeping() {
+  const del = [];
+  for (const it of items.values()) {
+    if (it.deleted) continue;
+    const dk = it.data?.deckId || "";
+    if (/^(sample-|p_sample-|s_sample-)/.test(it.id) || (it.kind === "card" && dk.startsWith("sample-")) || (it.kind === "prog" && dk.startsWith("sample-"))) del.push(it.id);
+  }
+  if (del.length) remove(del);
+  const missing = new Map();
+  for (const c of all("card")) { const dk = c.data.deckId; if (dk && dk !== VOCAB_DECK_ID && !items.has(dk)) { if (!missing.has(dk)) missing.set(dk, tagsOf(c.data)); } }
+  if (missing.size) putMany([...missing].map(([id, t]) => ({ kind: "deck", id, data: { name: t?.src ? `${t.exam} 真题 ${t.src}` : "未分类题库" } })));
+  const mig = get("conf_migrate")?.data || {};
+  if (!mig.projects1 && banks().length) {
+    const n1 = banks().filter(b => cardsOf(b.id).some(c => tagsOf(c.data)?.exam === "N1")).map(b => b.id);
+    const list = [{ kind: "conf", id: "conf_migrate", data: { ...mig, projects1: true } }];
+    if (n1.length && !get("proj-n1")) list.push({ kind: "deck", id: "proj-n1", data: { name: "JLPT N1 真题", project: true, sources: n1, order: 0 } });
+    putMany(list);
+  }
 }
 
 async function main() {
@@ -1017,8 +1469,9 @@ async function main() {
   for (const it of await idbAll()) items.set(it.id, it);
   await initSupabase();
   if (sb && sbUser) await syncNow();
-  if (![...items.values()].some(it => it.kind === "deck")) await seed();
+  housekeeping();
   window.addEventListener("hashchange", route);
+  bindVocabularySelection();
   route();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncNow(); else scheduleSync(500); });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
