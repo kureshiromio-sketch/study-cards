@@ -325,15 +325,18 @@ function buildPrompt(card, userPick) {
   return content;
 }
 // messages: [{role:'user'|'assistant', content}]
-function callAI(messages, onText) {
+// 题库可设解析语言 deck.data.aiLang："zh"（默认）/ "ja"
+const AI_LANG_NOTE = { ja: "\n\n【语言要求，优先于上面的设定】这个题库的解析请全部用日语（日本語）回答，包括讲解、释义和例句说明，不要用中文。" };
+const aiLangOf = card => get(card?.data.deckId)?.data.aiLang || "zh";
+function callAI(messages, onText, card) {
   const prov = PROVIDERS[settings.provider] ? settings.provider : "claude";
   if (!aiKey()) return Promise.reject(new Error(`还没有填写 ${PROVIDERS[prov].name} 的 API Key（设置 → AI 解析）`));
-  const system = prompts().system;
+  const system = prompts().system + (AI_LANG_NOTE[aiLangOf(card)] || "");
   return prov === "claude" ? explainClaude(system, messages, onText) : explainOpenAICompat(prov, system, messages, onText);
 }
 async function explain(card, userPick, onText) {
   const q = buildPrompt(card, userPick);
-  const res = await callAI([{ role: "user", content: q }], onText);
+  const res = await callAI([{ role: "user", content: q }], onText, card);
   return { ...res, q, chat: [] };
 }
 async function explainClaude(system, messages, onText) {
@@ -665,13 +668,14 @@ function deckEditView(id) {
     <label>名称</label><input id="f-name" value="${esc(d.name)}" placeholder="例如：N1 文法">
     <label>科目说明（给 AI 看，让解析更准确）</label><input id="f-subject" value="${esc(d.subject || "")}" placeholder="例如：日语 JLPT N1 文法">
     <label>这个题库的 AI 提示词（可选，会加在通用提示词后面）</label><textarea id="f-prompt" style="min-height:90px;font-family:inherit;font-size:15px" placeholder="例如：重点讲接续方式和近义文法的区别；例句尽量用新闻、商务场景">${esc(d.prompt || "")}</textarea>
+    <label>AI 解析用什么语言</label><select id="f-lang"><option value="zh" ${d.aiLang !== "ja" ? "selected" : ""}>中文</option><option value="ja" ${d.aiLang === "ja" ? "selected" : ""}>日本語</option></select>
     </div>
     ${filterBox(d.filter, !!d.filter)}
     <button id="save" style="width:100%">保存</button>
     ${deck ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">${d.filter ? "删除这个筛选 session" : "删除这个题库（含所有题目）"}</button>` : ""}`;
   $("#save").onclick = () => {
     const name = $("#f-name").value.trim(); if (!name) return toast("请填写名称");
-    const data = { ...d, name, subject: $("#f-subject").value.trim(), prompt: $("#f-prompt").value.trim() };
+    const data = { ...d, name, subject: $("#f-subject").value.trim(), prompt: $("#f-prompt").value.trim(), aiLang: $("#f-lang").value };
     const f = readFilter(); if (f) data.filter = f; else delete data.filter;
     const nid = deck ? id : uid(); if (!deck) data.order = all("deck").length;
     put("deck", nid, data); location.hash = `#/deck/${nid}`;
@@ -1049,7 +1053,7 @@ function renderChat(card, pick) {
     const usageAccount = currentUsageAccount();
     let acc = "";
     try {
-      const res = await callAI(history, t => { acc += t; $("#live-ans").innerHTML = md(acc); });
+      const res = await callAI(history, t => { acc += t; $("#live-ans").innerHTML = md(acc); }, c);
       const c2 = get(card.id);
       put("card", card.id, { ...c2.data, ai: { ...c2.data.ai, chat: [...(c2.data.ai.chat || []), { role: "user", content: question, ...(label ? { label } : {}) }, { role: "assistant", content: res.text }] } });
       renderChat(card, pick);
