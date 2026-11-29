@@ -293,25 +293,35 @@ let AnthropicCtor = null;
 const DEFAULT_PROMPTS = {
   system: "你是语言考试辅导老师，学生是中文母语者。用简体中文回答，外语原文保留。回答尽量简短，只讲被问到的内容，不要开场白、不要总结、不要重复题目。",
   choice: "只解析正确选项：为什么选它（1～2 句，附中文意思）。不要分析其他选项，不要给例句。",
+  tf: "这是判断题。说明这句话为什么正确或错误（1～3 句）；如果错误，指出错在哪里并给出正确的说法。",
   flash: "只给三部分：\n- 释义（读音、词性、中文意思）\n- 语源或词根（一句话）\n- 3 个用法不同的例句（附翻译）",
 };
 // 追问框的快捷按钮：[按钮文字, 实际发给 AI 的话]
 const QUICK_ASKS = {
   choice: [["知识点解析", "讲解这道题考查的知识点（正确选项的单词或文法）：\n- 释义（读音、词性、中文意思）\n- 语源或词根（一句话）\n- 3 个用法不同的例句（附翻译）"], ["各项解析", "逐个分析每个选项：意思，以及为什么对或不对，各一句。"], ["判断要点", "这类题怎么快速判断？给出解题的关键线索。"], ["记忆要点", "给一个好记的记忆方法或要点。"]],
+  tf: [["相关知识点", "讲解这句话涉及的概念或知识点，简要说明背景。"], ["易错点", "这类判断题常见的陷阱是什么？怎么快速判断？"], ["记忆要点", "给一个好记的记忆方法或要点。"]],
   flash: [["易混词", "列出容易混淆的词，各用一句话说明区别。"], ["常见搭配", "列出这个词最常见的搭配，附中文。"], ["记忆要点", "给一个好记的记忆方法或要点。"]],
 };
+// 判断题：type "choice" + qtype "tf"，options 固定 ["正确","错误"]，answer 0=正确 1=错误
+const isTF = d => d?.type === "choice" && d.qtype === "tf";
+const askKind = d => isTF(d) ? "tf" : d.type === "choice" ? "choice" : "flash";
 // 自定义提示词存在云端（kind 'conf'），留空就用默认
 function prompts() { const c = get("conf_prompts")?.data || {}; const o = {}; for (const k in DEFAULT_PROMPTS) o[k] = (c[k] || "").trim() || DEFAULT_PROMPTS[k]; return o; }
 function buildPrompt(card, userPick) {
   const deck = get(card.data.deckId);
   const d = card.data;
   let content;
-  if (d.type === "choice") {
+  if (isTF(d)) {
+    content = `科目：${deck?.data.subject || deck?.data.name || ""}\n\n判断题：\n${d.q}\n\n正确答案：${d.options[d.answer]}` +
+      (userPick != null && userPick !== d.answer ? `\n我选了：${d.options[userPick]}（错了）` : "") +
+      (d.note ? `\n\n题库自带的解析：${d.note}` : "") +
+      `\n\n${prompts().tf}`;
+  } else if (d.type === "choice") {
     const opts = d.options.map((o, i) => `${i + 1}. ${o}`).join("\n");
     content = `科目：${deck?.data.subject || deck?.data.name || ""}\n\n题目：\n${d.q}\n\n选项：\n${opts}\n\n正确答案：${d.answer + 1}. ${d.options[d.answer]}` +
       (userPick != null && userPick !== d.answer ? `\n我选了：${userPick + 1}. ${d.options[userPick]}（错了）` : "") +
       (d.note ? `\n\n题库自带的解析：${d.note}` : "") +
-      `\n\n${prompts().choice}`;
+      `\n\n${isTF(d) ? prompts().tf : prompts().choice}`;
   } else {
     content = `科目：${deck?.data.subject || deck?.data.name || ""}\n\n单词/卡片正面：${d.q}\n背面：${d.a || ""}` + (d.note ? `\n补充：${d.note}` : "") +
       `\n\n${prompts().flash}`;
@@ -320,15 +330,18 @@ function buildPrompt(card, userPick) {
   return content;
 }
 // messages: [{role:'user'|'assistant', content}]
-function callAI(messages, onText) {
+// 题库可设解析语言 deck.data.aiLang："zh"（默认）/ "ja"
+const AI_LANG_NOTE = { ja: "\n\n【语言要求，优先于上面的设定】这个题库的解析请全部用日语（日本語）回答，包括讲解、释义和例句说明，不要用中文。" };
+const aiLangOf = card => get(card?.data.deckId)?.data.aiLang || "zh";
+function callAI(messages, onText, card) {
   const prov = PROVIDERS[settings.provider] ? settings.provider : "claude";
   if (!aiKey()) return Promise.reject(new Error(`还没有填写 ${PROVIDERS[prov].name} 的 API Key（设置 → AI 解析）`));
-  const system = prompts().system;
+  const system = prompts().system + (AI_LANG_NOTE[aiLangOf(card)] || "");
   return prov === "claude" ? explainClaude(system, messages, onText) : explainOpenAICompat(prov, system, messages, onText);
 }
 async function explain(card, userPick, onText) {
   const q = buildPrompt(card, userPick);
-  const res = await callAI([{ role: "user", content: q }], onText);
+  const res = await callAI([{ role: "user", content: q }], onText, card);
   return { ...res, q, chat: [] };
 }
 async function explainClaude(system, messages, onText) {
@@ -425,12 +438,24 @@ function answerIndex(ans, options) {
   return options.findIndex(o => o === s);
 }
 function normalizeCard(o) {
+  const c = normalizeCardBody(o);
+  if (c && !c.error) for (const k of ["exam", "src", "no", "mondai"]) if (o[k] != null && o[k] !== "") c[k] = o[k];
+  return c;
+}
+function normalizeCardBody(o) {
   let q = o.q ?? o.question ?? o.front ?? o.word ?? o["题目"] ?? o["问题"] ?? o["正面"];
   const stem = o.stem ?? o.instruction ?? o["题干"];
   if (q && stem) q = `${stem}\n\n${q}`;
   const note = o.note ?? o.explanation ?? o["解析"] ?? o["备注"] ?? "";
   const options = o.options ?? o.choices ?? o["选项"];
   if (!q) return null;
+  const qtype = o.qtype ?? o.type ?? o["题型"];
+  if (qtype === "tf" || qtype === "判断" || qtype === "判断题") {
+    const v = o.answer ?? o.ans ?? o["答案"];
+    const answer = [true, 1, "1", "正确", "对", "○", "◯", "T", "t", "true", "True"].includes(v) ? 0 : [false, 0, 2, "0", "2", "错误", "错", "×", "✗", "F", "f", "false", "False"].includes(v) ? 1 : -1;
+    if (answer < 0) return { error: `「${String(q).slice(0, 20)}」的答案无法识别（判断题写 true / false）` };
+    return { type: "choice", qtype: "tf", q: String(q), options: ["正确", "错误"], answer, note: String(note || "") };
+  }
   if (Array.isArray(options) && options.length >= 2) {
     const opts = options.map(String);
     const answer = answerIndex(o.answer ?? o.ans ?? o["答案"], opts);
@@ -648,13 +673,14 @@ function deckEditView(id) {
     <label>名称</label><input id="f-name" value="${esc(d.name)}" placeholder="例如：N1 文法">
     <label>科目说明（给 AI 看，让解析更准确）</label><input id="f-subject" value="${esc(d.subject || "")}" placeholder="例如：日语 JLPT N1 文法">
     <label>这个题库的 AI 提示词（可选，会加在通用提示词后面）</label><textarea id="f-prompt" style="min-height:90px;font-family:inherit;font-size:15px" placeholder="例如：重点讲接续方式和近义文法的区别；例句尽量用新闻、商务场景">${esc(d.prompt || "")}</textarea>
+    <label>AI 解析用什么语言</label><select id="f-lang"><option value="zh" ${d.aiLang !== "ja" ? "selected" : ""}>中文</option><option value="ja" ${d.aiLang === "ja" ? "selected" : ""}>日本語</option></select>
     </div>
     ${filterBox(d.filter, !!d.filter)}
     <button id="save" style="width:100%">保存</button>
     ${deck ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">${d.filter ? "删除这个筛选 session" : "删除这个题库（含所有题目）"}</button>` : ""}`;
   $("#save").onclick = () => {
     const name = $("#f-name").value.trim(); if (!name) return toast("请填写名称");
-    const data = { ...d, name, subject: $("#f-subject").value.trim(), prompt: $("#f-prompt").value.trim() };
+    const data = { ...d, name, subject: $("#f-subject").value.trim(), prompt: $("#f-prompt").value.trim(), aiLang: $("#f-lang").value };
     const f = readFilter(); if (f) data.filter = f; else delete data.filter;
     const nid = deck ? id : uid(); if (!deck) data.order = all("deck").length;
     put("deck", nid, data); location.hash = `#/deck/${nid}`;
@@ -733,7 +759,7 @@ function deckView(id) {
     $("#clist").innerHTML = shown.slice(0, 300).map(c => {
       const p = progOf(c.id);
       const t = tagsOf(c.data);
-      return `<a class="list-item" href="#/card/${c.data.deckId}/${c.id}" style="color:inherit;text-decoration:none"><span class="grow">${esc(qBody(c.data.q).replace(/\s+/g, " "))}</span>${p?.inBook ? '<span class="tag bad">错题</span>' : ""}<span class="tag">${t?.mondai ? esc(t.mondai) : c.data.type === "choice" ? "选择" : "卡片"}</span></a>`;
+      return `<a class="list-item" href="#/card/${c.data.deckId}/${c.id}" style="color:inherit;text-decoration:none"><span class="grow">${esc(qBody(c.data.q).replace(/\s+/g, " "))}</span>${p?.inBook ? '<span class="tag bad">错题</span>' : ""}<span class="tag">${t?.mondai ? esc(t.mondai) : isTF(c.data) ? "判断" : c.data.type === "choice" ? "选择" : "卡片"}</span></a>`;
     }).join("") + (shown.length > 300 ? `<div class="muted">只显示前 300 张，请用搜索</div>` : "");
   };
   renderList();
@@ -900,7 +926,7 @@ function studyView() {
   const vals = Object.values(S.ans); const nR = vals.filter(x => x.ok).length, nW = vals.length - nR;
   const head = `<div class="progress"><div style="width:${pct}%"></div></div>
     <div class="q-meta"><span>${pos + 1} / ${S.queue.length}</span><span>${p?.inBook ? '<span class="tag bad">错题本</span> ' : ""}✓${nR} ✗${nW}</span></div>`;
-  const order = d.type === "choice" ? (settings.shuffleOptions ? shuffle(d.options.map((_, i) => i)) : d.options.map((_, i) => i)) : [];
+  const order = d.type === "choice" ? (settings.shuffleOptions && !isTF(d) ? shuffle(d.options.map((_, i) => i)) : d.options.map((_, i) => i)) : [];
   const navRow = `<div class="row"><button class="ghost" id="prev" ${pos === 0 ? "disabled" : ""}>← 上一题</button><button id="next">${S.idx === S.queue.length - 1 ? "完成" : "下一题 →"}</button></div>`;
 
   const answer = ok => {
@@ -1016,7 +1042,7 @@ function renderChat(card, pick) {
   box.innerHTML = md(ai.text) +
     chat.map(m => m.role === "user" ? `<div class="bubble me">${esc(m.label || m.content)}</div>` : `<div class="bubble">${md(m.content)}</div>`).join("") +
     `<div id="chat-live"></div>
-     <div class="chips">${QUICK_ASKS[card.data.type === "choice" ? "choice" : "flash"].map(([l], i) => `<button class="chip" data-q="${i}">${l}</button>`).join("")}</div>
+     <div class="chips">${QUICK_ASKS[askKind(card.data)].map(([l], i) => `<button class="chip" data-q="${i}">${l}</button>`).join("")}</div>
      <div class="ask-row"><input id="ask" placeholder="继续追问，比如：再给两个例句" enterkeyhint="send"><button id="ask-go" class="small">发送</button></div>
      <div class="muted" style="margin-top:6px;display:flex;gap:14px"><a href="#" id="regen">重新生成解析</a>${chat.length ? `<a href="#" id="clear-chat">清空追问</a>` : ""}</div>`;
   $("#regen").onclick = e => { e.preventDefault(); if (chat.length && !confirm("重新生成会清空追问记录，确定吗？")) return; const c = get(card.id); const nd = { ...c.data }; delete nd.ai; put("card", card.id, nd); runAI(card, pick); };
@@ -1032,7 +1058,7 @@ function renderChat(card, pick) {
     const usageAccount = currentUsageAccount();
     let acc = "";
     try {
-      const res = await callAI(history, t => { acc += t; $("#live-ans").innerHTML = md(acc); });
+      const res = await callAI(history, t => { acc += t; $("#live-ans").innerHTML = md(acc); }, c);
       const c2 = get(card.id);
       put("card", card.id, { ...c2.data, ai: { ...c2.data.ai, chat: [...(c2.data.ai.chat || []), { role: "user", content: question, ...(label ? { label } : {}) }, { role: "assistant", content: res.text }] } });
       renderChat(card, pick);
@@ -1046,7 +1072,7 @@ function renderChat(card, pick) {
     }
   };
   $("#ask-go").onclick = () => send();
-  box.querySelectorAll(".chip").forEach(b => b.onclick = () => send(QUICK_ASKS[card.data.type === "choice" ? "choice" : "flash"][+b.dataset.q]));
+  box.querySelectorAll(".chip").forEach(b => b.onclick = () => send(QUICK_ASKS[askKind(card.data)][+b.dataset.q]));
   $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } });
 }
 function studyDone() { playSound("done");
@@ -1160,6 +1186,7 @@ function renderPromptSettings() {
   $("#prompt-card").innerHTML = `<div class="muted">AI 讲解时会按这里的要求来。每个 session 还可以在 ⋯ → 设置 里单独加要求。</div>
     ${field("system", "AI 的角色和总体要求", 120)}
     ${field("choice", "选择题怎么讲", 90)}
+    ${field("tf", "判断题怎么讲", 90)}
     ${field("flash", "单词卡怎么讲", 90)}
     <button id="pr-save" style="width:100%;margin-top:10px">保存提示词</button>
     <div class="muted" style="margin-top:6px">改了提示词后，已经生成过的解析不会自动变，可以在解析下面点"重新生成"。</div>`;
