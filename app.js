@@ -584,27 +584,112 @@ function bindVocabularySelection() {
   window.addEventListener("hashchange", () => { term = ""; button.style.display = "none"; });
 }
 
+// 主页分组：group 数据 { name, members: [项目 id], collapsed, order }，和项目一样通过 Supabase 同步
+const homeDecks = () => all("deck").filter(d => d.data.project || d.data.filter);
+const byOrder = (a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.updated_at - b.updated_at;
+// 主页上一行一个条目：没分组的项目，或一个分组（带它的成员）
+function homeEntries() {
+  const decks = homeDecks(); const byId = new Map(decks.map(d => [d.id, d])); const used = new Set();
+  const groups = all("group").sort(byOrder).map(g => {
+    const ms = (g.data.members || []).filter(id => byId.has(id) && !used.has(id)).map(id => byId.get(id));
+    ms.forEach(m => used.add(m.id)); return { group: g, members: ms };
+  }).filter(e => e.members.length);
+  const rest = decks.filter(d => !used.has(d.id)).map(d => ({ deck: d }));
+  return [...groups, ...rest].sort((a, b) => byOrder(a.group || a.deck, b.group || b.deck));
+}
+const nextHomeOrder = () => Math.max(-1, ...[...homeDecks(), ...all("group")].map(x => x.data.order ?? 0)) + 1;
+let homeSel = null; // 多选模式下选中的条目 id（项目 id 或分组 id）；null = 不在多选模式
+
 function homeView() {
   setBar("刷题"); setTab("home");
-  const decks = all("deck").filter(d => d.data.project || d.data.filter).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.updated_at - b.updated_at);
-  view().innerHTML = `<div class="row" style="margin-bottom:10px"><a class="btn secondary" href="#/vocabulary">单词本</a></div>` +
-    (decks.length ? decks.map(d => {
-      const s = deckStats(d.id); const r = roundProgress(d.id);
-      const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
-      const more = d.data.project ? `#/project/${d.id}` : `#/deck/${d.id}`;
-      return `<div class="card deck" data-deck="${d.id}">
-        <div class="deck-head"><h3>${esc(d.data.name)}</h3><a class="more" href="${more}" aria-label="设置">⋯</a></div>
-        <div class="deck-bar"><div style="width:${pct}%"></div></div>
-        <div class="stats"><span>${r.round > 1 ? `第 ${r.round} 轮 · ` : ""}进度 <b>${r.done}</b> / ${r.total}</span><span class="bad"><b>${s.book}</b> 错题</span></div></div>`;
-    }).join("") : `<div class="empty">还没有项目<br>新建一个项目，再在右边 ⋯ 里选要放进来的题库</div>`) +
-    `<button id="new-proj" style="width:100%">＋ 新建项目</button>`;
-  $("#new-proj").onclick = () => { location.hash = "#/project/new"; };
+  const entries = homeEntries(); const sel = homeSel;
+  const deckCard = (d, inGroup) => {
+    const s = deckStats(d.id); const r = roundProgress(d.id);
+    const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+    const more = d.data.project ? `#/project/${d.id}` : `#/deck/${d.id}`;
+    const pick = sel && !inGroup;
+    return `<div class="card deck${pick && sel.has(d.id) ? " picked" : ""}" data-${pick ? "pick" : "deck"}="${d.id}">
+      <div class="deck-head">${pick ? `<span class="tick"></span>` : ""}<h3>${esc(d.data.name)}</h3>${pick ? "" : `<a class="more" href="${more}" aria-label="设置">⋯</a>`}</div>
+      <div class="deck-bar"><div style="width:${pct}%"></div></div>
+      <div class="stats"><span>${r.round > 1 ? `第 ${r.round} 轮 · ` : ""}进度 <b>${r.done}</b> / ${r.total}</span><span class="bad"><b>${s.book}</b> 错题</span></div></div>`;
+  };
+  const groupCard = ({ group: g, members }) => {
+    let done = 0, total = 0, book = 0;
+    for (const m of members) { const r = roundProgress(m.id); done += r.done; total += r.total; book += deckStats(m.id).book; }
+    const pct = total ? Math.round((done / total) * 100) : 0; const open = !g.data.collapsed && !sel;
+    return `<div class="card group${open ? " open" : ""}${sel && sel.has(g.id) ? " picked" : ""}" ${sel ? `data-pick="${g.id}"` : `data-group="${g.id}"`}>
+      <div class="group-head">${sel ? `<span class="tick"></span>` : `<span class="chev">›</span>`}<h3>${esc(g.data.name)}</h3><span class="muted">${members.length} 个项目</span>${sel ? "" : `<a class="more" href="#/group/${g.id}" aria-label="分组设置">⋯</a>`}</div>
+      ${open ? "" : `<div class="deck-bar"><div style="width:${pct}%"></div></div><div class="stats"><span>进度 <b>${done}</b> / ${total}</span><span class="bad"><b>${book}</b> 错题</span></div>`}
+      ${open ? `<div class="group-body">${members.map(m => deckCard(m, true)).join("")}</div>` : ""}</div>`;
+  };
+  view().innerHTML = `<div class="row" style="margin-bottom:10px"><a class="btn secondary" href="#/vocabulary">单词本</a>${entries.length > 1 || sel ? `<button id="sel-toggle" class="secondary">${sel ? "取消" : "多选合并"}</button>` : ""}</div>` +
+    (entries.length ? entries.map(e => e.group ? groupCard(e) : deckCard(e.deck)).join("") : `<div class="empty">还没有项目<br>新建一个项目，再在右边 ⋯ 里选要放进来的题库</div>`) +
+    (sel ? `<div id="sel-bar" class="card"><div class="muted">已选 ${sel.size} 个${[...sel].some(id => get(id)?.kind === "group") ? "（选中的分组会合并成一个）" : ""}</div>
+        <div class="ask-row"><input id="sel-name" placeholder="分组名称"><button id="sel-merge" ${sel.size >= 2 || [...sel].some(id => get(id)?.kind === "group") && sel.size ? "" : "disabled"}>合并为分组</button></div></div>`
+      : `<button id="new-proj" style="width:100%">＋ 新建项目</button>`);
+  $("#new-proj")?.addEventListener("click", () => { location.hash = "#/project/new"; });
+  $("#sel-toggle")?.addEventListener("click", () => { homeSel = sel ? null : new Set(); homeView(); });
+  view().querySelectorAll("[data-pick]").forEach(el => el.onclick = () => {
+    const id = el.dataset.pick; sel.has(id) ? sel.delete(id) : sel.add(id);
+    const nm = $("#sel-name").value; homeView(); $("#sel-name").value = nm;
+  });
+  $("#sel-merge")?.addEventListener("click", () => mergeIntoGroup(entries, sel, $("#sel-name").value.trim()));
+  view().querySelectorAll("[data-group]").forEach(el => el.onclick = e => {
+    if (e.target.closest(".more") || e.target.closest(".group-body")) return;
+    const g = get(el.dataset.group); put("group", g.id, { ...g.data, collapsed: !g.data.collapsed }); homeView();
+  });
   view().querySelectorAll("[data-deck]").forEach(el => el.onclick = e => {
     if (e.target.closest(".more")) return;
     const d = get(el.dataset.deck);
     if (d?.data.project && !cardsOf(d.id).length) { location.hash = `#/project/${d.id}`; return toast("先在这里勾选要放进来的题库"); }
     startDeck(el.dataset.deck);
   });
+}
+
+// 把选中的项目 / 分组合并成一个分组，放在第一个选中条目的位置
+function mergeIntoGroup(entries, sel, name) {
+  const picked = entries.filter(e => sel.has((e.group || e.deck).id));
+  const groupsPicked = picked.filter(e => e.group);
+  const target = groupsPicked[0]?.group;
+  if (!target && picked.length < 2) return toast("至少选 2 个");
+  if (!target && !name) { $("#sel-name").focus(); return toast("请填写分组名称"); }
+  const members = picked.flatMap(e => e.group ? e.members.map(m => m.id) : [e.deck.id]);
+  const gid = target ? target.id : uid();
+  const gdata = { ...(target?.data || {}), name: name || target.data.name, members, collapsed: false };
+  // 按现在的显示顺序重新编号
+  const firstIdx = entries.findIndex(e => sel.has((e.group || e.deck).id));
+  const order = entries.filter((e, i) => i === firstIdx || !sel.has((e.group || e.deck).id));
+  const list = [], drop = groupsPicked.slice(target ? 1 : 0).map(e => e.group.id);
+  order.forEach((e, i) => {
+    if (e === entries[firstIdx]) { list.push({ kind: "group", id: gid, data: { ...gdata, order: i } }); return; }
+    const it = e.group || e.deck; if ((it.data.order ?? 0) !== i) list.push({ kind: it.kind, id: it.id, data: { ...it.data, order: i } });
+  });
+  putMany(list); if (drop.length) remove(drop);
+  homeSel = null; toast(`已合并为「${gdata.name}」`); homeView();
+}
+
+// 分组设置：改名、移出 / 加入项目、解散
+function groupView(id) {
+  const g = get(id); if (!g || g.kind !== "group") { location.hash = "#/"; return; }
+  setBar(g.data.name, "#/"); setTab("home");
+  const entries = homeEntries(); const mine = entries.find(e => e.group?.id === id)?.members || [];
+  const free = entries.filter(e => e.deck).map(e => e.deck);
+  const chk = (d, on) => `<label class="chk"><input type="checkbox" value="${d.id}" ${on ? "checked" : ""}> ${esc(d.data.name)}</label>`;
+  view().innerHTML = `<div class="card">
+      <label>分组名称</label><input id="g-name" value="${esc(g.data.name)}">
+      <label>组里的项目（取消勾选 = 移出分组）</label>${mine.map(d => chk(d, true)).join("")}
+      ${free.length ? `<label>加进这个分组</label>${free.map(d => chk(d, false)).join("")}` : ""}
+    </div>
+    <button id="save" style="width:100%">保存</button><div style="height:10px"></div>
+    <button id="ungroup" class="danger" style="width:100%">解散分组</button>
+    <div class="muted" style="margin-top:6px;text-align:center">解散后项目回到主页，项目和做题记录都不受影响</div>`;
+  $("#save").onclick = () => {
+    const name = $("#g-name").value.trim(); if (!name) return toast("请填写分组名称");
+    const members = [...view().querySelectorAll(".chk input:checked")].map(x => x.value);
+    if (!members.length) remove([id]); else put("group", id, { ...g.data, name, members });
+    toast("已保存"); location.hash = "#/";
+  };
+  $("#ungroup").onclick = () => { if (!confirm(`解散分组「${g.data.name}」？（里面的项目会回到主页）`)) return; remove([id]); location.hash = "#/"; };
 }
 
 // 项目设置：名称 + 勾选题库
@@ -638,7 +723,7 @@ function projectView(id) {
   };
   $("#save").onclick = () => {
     const data = read(); if (!data.name) return toast("请填写项目名称");
-    const nid = proj ? id : uid(); if (!proj) data.order = all("deck").filter(x => x.data.project).length;
+    const nid = proj ? id : uid(); if (!proj) data.order = nextHomeOrder();
     put("deck", nid, data); toast("已保存"); location.hash = "#/";
   };
   if (proj) {
@@ -1428,10 +1513,12 @@ function renderAISettings() {
 function route() {
   const h = location.hash.replace(/^#\/?/, "").split("/");
   if (h[0] !== "study") document.body.classList.remove("studying");
+  if (h[0]) homeSel = null;
   window.scrollTo(0, 0);
   switch (h[0]) {
     case "deck": return deckView(h[1]);
     case "project": return projectView(h[1]);
+    case "group": return groupView(h[1]);
     case "banks": return banksView();
     case "deck-edit": return deckEditView(h[1]);
     case "card": return cardEditView(h[1], h[2]);
