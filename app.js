@@ -174,7 +174,10 @@ const isFilterDeck = deckId => { const d = get(deckId)?.data; return !!(d?.filte
 const cardSort = (a, b) => { const x = tagsOf(a.data), y = tagsOf(b.data); return (x?.src || "").localeCompare(y?.src || "") || (x?.no ?? 0) - (y?.no ?? 0) || (a.data.order ?? 0) - (b.data.order ?? 0); };
 const cardsOf = deckId => {
   const dk = get(deckId)?.data;
-  if (dk?.project) { const src = new Set(dk.sources || []); return all("card").filter(c => src.has(c.data.deckId)).sort(cardSort); }
+  if (dk?.project) {
+    const src = new Set(dk.sources || []); const ch = dk.chapters?.length ? new Set(dk.chapters) : null;
+    return all("card").filter(c => src.has(c.data.deckId) && (!ch || ch.has(tagsOf(c.data)?.src))).sort(cardSort);
+  }
   const f = dk?.filter;
   if (f) return all("card").filter(c => matchFilter(c.data, f)).sort((a, b) => { const x = tagsOf(a.data), y = tagsOf(b.data); return (x.src || "").localeCompare(y.src || "") || (x.no ?? 0) - (y.no ?? 0); });
   return all("card").filter(c => c.data.deckId === deckId).sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
@@ -621,20 +624,43 @@ function projectView(id) {
       <button id="go-wrong" class="secondary" ${s.book ? "" : "disabled"}>练错题（${s.book}）</button>
       <button id="go-reset" class="secondary" ${r.done ? "" : "disabled"}>从头再来一轮</button>
     </div><div style="height:14px"></div>` : ""}
+    <div id="chbox"></div>
     <div class="card">
       <label>项目名称</label><input id="p-name" value="${esc(d.name)}" placeholder="例如：N1 真题">
       <label>放进这个项目的题库</label>
-      ${bs.length ? bs.map(b => `<label class="chk"><input type="checkbox" value="${b.id}" ${on.has(b.id) ? "checked" : ""}> ${esc(b.data.name)} <span class="muted">${cardsOf(b.id).length} 题</span></label>`).join("")
+      ${bs.length ? bs.map(b => `<label class="chk"><input type="checkbox" data-bank value="${b.id}" ${on.has(b.id) ? "checked" : ""}> ${esc(b.data.name)} <span class="muted">${cardsOf(b.id).length} 题</span></label>`).join("")
         : `<div class="muted">还没有题库，先到底部「题库」里新建或导入。</div>`}
       <div class="muted" style="margin-top:6px">刷题时会把勾选的题库里所有题混在一起随机出。</div>
     </div>
     <button id="save" style="width:100%">保存</button>
     ${proj ? `<div style="height:10px"></div><button id="del" class="danger" style="width:100%">删除这个项目</button>
       <div class="muted" style="margin-top:6px;text-align:center">只删项目，题库里的题和错题记录都会保留</div>` : ""}`;
+  // 按章节 / 出处挑题：列出勾选题库里所有题的 src，不勾 = 全部
+  const pickedBanks = () => [...view().querySelectorAll("[data-bank]:checked")].map(x => x.value);
+  const pickedCh = () => [...view().querySelectorAll("[data-ch]:checked")].map(x => x.value);
+  const renderCh = keep => {
+    const srcSet = new Set(pickedBanks());
+    const tags = all("card").filter(c => srcSet.has(c.data.deckId)).map(c => tagsOf(c.data)?.src).filter(Boolean);
+    const cnt = {}; tags.forEach(t => cnt[t] = (cnt[t] || 0) + 1);
+    const srcs = Object.keys(cnt).sort((a, b) => a.localeCompare(b, "ja", { numeric: true }));
+    const sel = new Set(keep.filter(k => cnt[k]));
+    $("#chbox").innerHTML = srcs.length < 2 ? "" : `<div class="card">
+      <label>只刷这些章节（不勾 = 全部）</label>
+      ${srcs.map(v => `<label class="chk"><input type="checkbox" data-ch value="${esc(v)}" ${sel.has(v) ? "checked" : ""}> ${esc(v)} <span class="muted">${cnt[v]}</span></label>`).join("")}
+      <div class="row" style="margin-top:6px"><button id="ch-clear" class="secondary">全部取消</button></div>
+      <div class="muted" id="ch-sum" style="margin-top:6px"></div></div>`;
+    const sum = () => { const c = pickedCh(); const n = c.length ? c.reduce((a, k) => a + cnt[k], 0) : tags.length; if ($("#ch-sum")) $("#ch-sum").textContent = `当前范围：${c.length ? `${c.length} 个章节，` : "全部，"}共 ${n} 题。勾好后点上面「开始刷题」。`; };
+    view().querySelectorAll("[data-ch]").forEach(x => x.onchange = sum);
+    if ($("#ch-clear")) $("#ch-clear").onclick = () => { view().querySelectorAll("[data-ch]").forEach(x => x.checked = false); sum(); };
+    sum();
+  };
+  renderCh(d.chapters || []);
+  view().querySelectorAll("[data-bank]").forEach(x => x.onchange = () => renderCh(pickedCh()));
   const read = () => {
     const name = $("#p-name").value.trim();
-    const sources = [...view().querySelectorAll(".chk input:checked")].map(x => x.value);
-    return { ...d, project: true, name, sources };
+    const data = { ...d, project: true, name, sources: pickedBanks() };
+    const ch = pickedCh(); if (ch.length) data.chapters = ch; else delete data.chapters;
+    return data;
   };
   $("#save").onclick = () => {
     const data = read(); if (!data.name) return toast("请填写项目名称");
