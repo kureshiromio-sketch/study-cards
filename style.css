@@ -70,7 +70,7 @@ textarea { min-height: 140px; font-size: 14px; font-family: ui-monospace, Menlo,
 .progress { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-bottom: 12px; }
 .progress div { height: 100%; background: var(--accent); transition: width .2s; }
 .q-meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-.q-text { font-size: 20px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.q-text { font-size: var(--q-size, 20px); line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
 .q-text u, .q-text .ul { text-decoration: underline; text-underline-offset: 4px; }
 .flash-front { font-size: 30px; text-align: center; padding: 26px 0; white-space: pre-wrap; }
 .flash-back { font-size: 18px; text-align: center; padding: 8px 0 14px; white-space: pre-wrap; border-top: 1px dashed var(--line); }
