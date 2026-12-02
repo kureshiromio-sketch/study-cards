@@ -92,6 +92,9 @@ const PROVIDERS = {
 const aiKey = () => (settings.keys || {})[settings.provider] || "";
 const aiModel = () => (settings.models || {})[settings.provider] || PROVIDERS[settings.provider]?.models[0]?.[0] || "";
 const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} };
+// 题目字号（设置 → 刷题）
+const applyQSize = () => document.documentElement.style.setProperty("--q-size", (settings.qSize || 20) + "px");
+applyQSize();
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 
@@ -1148,12 +1151,15 @@ function settingsView() {
     <div class="section-title">AI 提示词</div>
     <div class="card" id="prompt-card"></div>
     <div class="section-title">音效</div><div class="card"><label style="display:flex;justify-content:space-between">音效音量 <span id="sound-volume-value">${settings.soundVolume ?? 30}%</span></label><input id="sound-volume" type="range" min="0" max="100" step="1" value="${settings.soundVolume ?? 30}" style="width:100%"></div><div class="section-title">刷题</div>
+    <div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">题目字号 <span id="qsize-value">${settings.qSize || 20}</span></label><input id="qsize" type="range" min="14" max="32" step="1" value="${settings.qSize || 20}" style="width:100%">
+      <div class="q-text" style="margin-top:6px">日本の報道機関は…（预览）</div></div>
     <div class="card"><label style="display:flex;gap:10px;align-items:center;color:var(--text);margin:0"><input id="shuf" type="checkbox" style="width:22px;height:22px" ${settings.shuffleOptions ? "checked" : ""}> 打乱选择题选项顺序</label></div>
     <div class="section-title">备份</div>
     <div class="card"><div class="row"><button id="export" class="secondary">导出备份</button><label class="btn secondary" style="margin:0">恢复备份<input id="restore" type="file" accept=".json" hidden></label></div></div>
     <div class="muted" style="text-align:center;margin-top:16px">刷题卡片 v1</div>`;
   $("#sb-save").onclick = async () => { settings.supabaseUrl = $("#sb-url").value.trim(); settings.supabaseKey = $("#sb-key").value.trim(); saveSettings(); await initSupabase(); settingsView(); toast("已保存"); };
   renderAISettings(); renderPromptSettings();
+  $("#qsize").oninput = e => { settings.qSize = +e.target.value; $("#qsize-value").textContent = settings.qSize; applyQSize(); saveSettings(); };
   $("#shuf").onchange = e => { settings.shuffleOptions = e.target.checked; saveSettings(); }; $("#sound-volume").oninput = e => { settings.soundVolume = +e.target.value; $("#sound-volume-value").textContent = settings.soundVolume + "%"; saveSettings(); };
   const auth = async (kind) => {
     const email = $("#em").value.trim(), password = $("#pw").value;
