@@ -148,3 +148,4 @@ label.chk .muted { margin-left: auto; font-size: 13px; }
 .picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .picked .tick { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--card); }
 #sel-bar { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+.ai-btn { width: 100%; margin-top: 12px; }
