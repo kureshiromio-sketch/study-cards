@@ -974,8 +974,8 @@ function studyView() {
   const showChoiceResult = (pick, fresh) => {
     const ok = pick === d.answer;
     view().querySelectorAll(".opt").forEach(x => { const i = +x.dataset.i; x.disabled = true; if (i === d.answer) x.classList.add("right"); else if (i === pick) x.classList.add("wrong"); });
-    $("#after").innerHTML = `<div class="verdict ${ok ? "ok" : "bad"}">${ok ? "✓ 正确" : "✗ 错了，已加入错题本"}</div>${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}<div class="ai" id="ai"></div>`;
-    $("#actions").innerHTML = `<div class="row"><button id="ai-btn" class="secondary">查看解析</button></div>${navRow}`;
+    $("#after").innerHTML = `<div class="verdict ${ok ? "ok" : "bad"}">${ok ? "✓ 正确" : "✗ 错了，已加入错题本"}</div>${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}<button id="ai-btn" class="secondary ai-btn">查看解析</button><div class="ai" id="ai"></div>`;
+    $("#actions").innerHTML = navRow;
     if (!ok) wrongAnswerVocabulary(card);
     $("#ai-btn").onclick = () => runAI(card, pick);
     bindNav();
@@ -996,11 +996,11 @@ function studyView() {
     });
   };
   const flipped = () => {
-    $("#after").innerHTML = `<div class="flash-back">${esc(d.a || "")}</div>${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}<div class="ai" id="ai"></div>`;
+    $("#after").innerHTML = `<div class="flash-back">${esc(d.a || "")}</div>${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}<button id="ai-btn" class="secondary ai-btn">查看解析</button><div class="ai" id="ai"></div>`;
     const r = S.ans[pos];
     $("#actions").innerHTML = (r ? `<div class="verdict ${r.ok ? "ok" : "bad"}" style="text-align:center;margin:0 0 4px">${r.ok ? "✓ 记得" : "✗ 不记得（已加入错题本）"}</div>`
       : `<div class="row"><button id="forgot" class="danger">✗ 不记得</button><button id="knew" style="background:var(--ok)">✓ 记得</button></div>`) +
-      `<div class="row"><button id="ai-btn" class="secondary">查看解析</button></div>${r ? navRow : ""}`;
+      (r ? navRow : "");
     $("#ai-btn").onclick = () => runAI(card, null);
     if (r) {
       if (!r.ok) wrongAnswerVocabulary(card);
