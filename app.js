@@ -1013,6 +1013,7 @@ function freshRound(deckId, round = 1) {
 function roundProgress(deckId) {
   const total = cardsOf(deckId).length; const s = sessOf(deckId);
   if (!s) return { done: 0, total };
+  if (s.submitted) return { done: 0, total, round: (s.round || 1) + 1 };
   const ids = new Set(Object.keys(s.ans).map(p => s.queue[p]).filter(id => get(id)));
   return { done: Math.min(ids.size, total), total, round: s.round || 1 };
 }
@@ -1020,7 +1021,8 @@ function saveS() { if (S?.id) { const { back, ...data } = S; put("sess", S.id, d
 function startDeck(deckId) {
   if (!cardsOf(deckId).length) { location.hash = `#/deck/${deckId}`; return toast("这里还没有题，先添加或导入"); }
   let s = sessOf(deckId);
-  if (!s) s = freshRound(deckId);
+  // 上一套已经交卷了：再点就开新的一轮（否则交卷后剩下的题会变成每题马上出答案）
+  if (!s || s.submitted) s = freshRound(deckId, s ? (s.round || 1) + 1 : 1);
   s = JSON.parse(JSON.stringify(s));
   // 已经不在这个项目里的题（比如取消勾选了题库）从本轮移除
   const inNow = new Set(cardsOf(deckId).map(c => c.id));
