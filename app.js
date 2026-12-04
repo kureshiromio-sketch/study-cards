@@ -978,7 +978,20 @@ function askSubmit() {
   if (!confirm(left ? `还有 ${left} 题没答（没答的算错）。确定交卷吗？` : "确定交卷吗？交卷后就不能再改答案了。")) return;
   submitExam();
 }
+// 答题卡页：左上角返回和手机侧滑返回都回到上一题（而不是回主页）
+let sheetEntry = false, skipPop = false, sheetFrom = null;
+// 回到进答题卡之前那一题（从最后一题点「下一题」进来就是最后一题）
+function sheetBack() { const to = sheetFrom ?? S.queue.length - 1; sheetFrom = null; if (to < 0) return; playSound("navigate"); jumpTo(to); }
+window.addEventListener("popstate", () => {
+  if (skipPop) { skipPop = false; return; }
+  if (!sheetEntry) return;
+  sheetEntry = false;
+  if (S && location.hash === "#/study" && S.idx >= S.queue.length) sheetBack();
+});
+function leaveSheetEntry() { if (sheetEntry) { sheetEntry = false; skipPop = true; history.back(); } }
 function examSheetView() {
+  if (!sheetEntry) { history.pushState({ sheet: 1 }, "", location.href); sheetEntry = true; }
+  $("#back").onclick = () => history.back();
   const n = S.queue.length; const done = Object.values(S.ans).length; const left = n - done;
   view().innerHTML = `<h2 style="text-align:center;margin:8px 0">答题卡</h2>
     <div class="card"><div class="stats" style="justify-content:center;font-size:15px"><span>已答 <b>${done}</b> / ${n}</span>${left ? `<span class="bad">未答 <b>${left}</b></span>` : ""}</div>
@@ -988,15 +1001,17 @@ function examSheetView() {
     <div class="row"><button id="back-last" class="ghost">← 回到上一题</button><button id="done" class="secondary">先退出（进度会保存）</button></div>`;
   bindSheet();
   $("#submit").onclick = askSubmit;
-  $("#back-last").onclick = () => go(-1);
-  $("#done").onclick = () => { location.hash = S.back; };
+  $("#back-last").onclick = () => history.back();
+  $("#done").onclick = () => { sheetEntry = false; location.hash = S.back; };
 }
 function studyView() {
   if (!S) { location.hash = "#/"; return; }
   document.body.classList.add("studying");
   const deckName = get(S.deckId)?.data.name || "刷题";
   setBar(S.mode === "wrong" ? "错题练习" : S.mode === "random" ? "随机练习" : deckName, S.back);
-  if (S.idx >= S.queue.length) return examOn() ? examSheetView() : studyDone();
+  if (S.idx >= S.queue.length && examOn()) return examSheetView();
+  leaveSheetEntry(); sheetFrom = null;
+  if (S.idx >= S.queue.length) return studyDone();
   const card = get(S.queue[S.idx]);
   if (!card) { S.queue.splice(S.idx, 1); const n = {}; for (const [k, v] of Object.entries(S.ans)) { if (+k < S.idx) n[k] = v; else if (+k > S.idx) n[+k - 1] = v; } S.ans = n; saveS(); return studyView(); }
   const d = card.data; const p = progOf(card.id);
@@ -1079,7 +1094,7 @@ function studyView() {
       <div class="opts">${order.map((oi, k) => `<button class="opt${rec?.pick === oi ? " picked" : ""}" data-i="${oi}"><span class="n">${k + 1}</span><span>${esc(d.options[oi])}</span></button>`).join("")}</div>
       <div class="muted" style="margin-top:10px">考试模式：交卷后统一出答案，可以随时回来改</div></div>
       <div class="study-actions" id="actions"><div class="row"><button class="ghost" id="prev" ${pos === 0 ? "disabled" : ""}>← 上一题</button><button id="next">${last ? "提交答案" : "下一题 →"}</button></div></div>`;
-    const wireMeta = () => { $("#to-sheet").onclick = e => { e.preventDefault(); jumpTo(n); }; };
+    const wireMeta = () => { $("#to-sheet").onclick = e => { e.preventDefault(); sheetFrom = pos; jumpTo(n); }; };
     wireMeta(); bindNav();
     if (last) $("#next").onclick = askSubmit;
     view().querySelectorAll(".opt").forEach(b => b.onclick = () => {
