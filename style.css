@@ -133,6 +133,21 @@ pre.fmt { white-space: pre-wrap; font-size: 12px; background: var(--bg); padding
 label.chk { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--text); font-size: 15px; }
 label.chk input { width: 20px; height: 20px; flex: 0 0 20px; margin: 0; }
 label.chk .muted { margin-left: auto; font-size: 13px; }
+/* 主页分组 */
+.group { cursor: pointer; }
+.group-head { display: flex; align-items: center; gap: 8px; }
+.group-head h3 { flex: 1; margin: 0; font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-head .muted { font-size: 13px; flex: 0 0 auto; }
+.group .more { color: var(--muted); text-decoration: none; font-size: 22px; line-height: 1; padding: 2px 4px 8px 14px; }
+.group .chev { color: var(--muted); font-size: 22px; line-height: 1; width: 14px; transition: transform .2s; }
+.group.open .chev { transform: rotate(90deg); }
+.group-body { margin-top: 12px; }
+.group-body .card { background: var(--bg); margin-bottom: 8px; }
+.group-body .card:last-child { margin-bottom: 0; }
+.tick { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); }
+.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.picked .tick { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--card); }
+#sel-bar { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); box-shadow: 0 4px 20px rgba(0,0,0,.12); }
 .ai-btn { width: 100%; margin-top: 12px; }
 /* 考试模式 */
 .opt.picked { border-color: var(--accent); background: var(--accent-soft); }
@@ -148,3 +163,11 @@ label.chk .muted { margin-left: auto; font-size: 13px; }
 .result-row { color: inherit; text-decoration: none; }
 .result-row .tag { flex: 0 0 auto; }
 #to-sheet, #to-result { color: var(--accent); }
+#bar-more { font-size: 26px; text-decoration: none; padding: 0 8px 6px; color: var(--muted); }
+/* 错题本：每个题库一条 */
+.wgroup { cursor: pointer; }
+.wgroup .chev { color: var(--muted); font-size: 22px; line-height: 1; width: 14px; transition: transform .2s; }
+.wgroup.open .chev { transform: rotate(90deg); }
+.wgroup .bad-n { color: var(--bad); }
+.more-btn { background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 4px 8px 10px; min-height: 0; }
+.wmenu { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
