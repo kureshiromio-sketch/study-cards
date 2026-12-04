@@ -513,6 +513,14 @@ const view = () => $("#view");
 function setBar(title, backHref) {
   $("#title").textContent = title;
   const b = $("#back"); b.style.visibility = backHref ? "visible" : "hidden"; b.onclick = () => { location.hash = backHref; };
+  $("#bar-more").style.display = "none";
+}
+// 刷题页右上角 ⋯ 进设置；从那里返回或保存后回到刷题
+let studyReturn = null;
+function resumeStudy(id) {
+  studyReturn = null;
+  if (S && S.id === "s_" + id && S.mode === "round") return startDeck(id);
+  location.hash = S ? "#/study" : "#/";
 }
 function setTab(t) { document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 
@@ -709,6 +717,7 @@ function projectView(id) {
   if (id !== "new" && !proj) { location.hash = "#/"; return; }
   const d = proj?.data || { name: "", project: true, sources: [] };
   setBar(proj ? d.name : "新建项目", "#/"); setTab("home");
+  if (proj && studyReturn === id) $("#back").onclick = () => resumeStudy(id);
   const bs = banks(); const on = new Set(d.sources || []);
   const s = proj ? deckStats(id) : null; const r = proj ? roundProgress(id) : null;
   view().innerHTML = `${proj ? `
@@ -759,7 +768,9 @@ function projectView(id) {
   $("#save").onclick = () => {
     const data = read(); if (!data.name) return toast("请填写项目名称");
     const nid = proj ? id : uid(); if (!proj) data.order = nextHomeOrder();
-    put("deck", nid, data); toast("已保存"); location.hash = "#/";
+    put("deck", nid, data); toast("已保存");
+    if (proj && studyReturn === id) return resumeStudy(id);
+    location.hash = "#/";
   };
   if (proj) {
     $("#go").onclick = () => { const data = read(); if (data.name) put("deck", id, data); startDeck(id); };
@@ -785,6 +796,7 @@ function deckEditView(id) {
   const deck = id === "new" ? null : get(id);
   const d = deck?.data || { name: "", subject: "", newPerDay: 20, sessionSize: 20 };
   setBar(deck ? "编辑题库" : "新建题库", deck ? `#/deck/${id}` : "#/banks"); setTab(d.filter ? "home" : "banks");
+  if (deck && studyReturn === id) $("#back").onclick = () => resumeStudy(id);
   view().innerHTML = `<div class="card">
     <label>名称</label><input id="f-name" value="${esc(d.name)}" placeholder="例如：N1 文法">
     <label>科目说明（给 AI 看，让解析更准确）</label><input id="f-subject" value="${esc(d.subject || "")}" placeholder="例如：日语 JLPT N1 文法">
@@ -799,7 +811,9 @@ function deckEditView(id) {
     const data = { ...d, name, subject: $("#f-subject").value.trim(), prompt: $("#f-prompt").value.trim(), aiLang: $("#f-lang").value };
     const f = readFilter(); if (f) data.filter = f; else delete data.filter;
     const nid = deck ? id : uid(); if (!deck) data.order = all("deck").length;
-    put("deck", nid, data); location.hash = `#/deck/${nid}`;
+    put("deck", nid, data);
+    if (deck && studyReturn === id) { toast("已保存"); return resumeStudy(id); }
+    location.hash = `#/deck/${nid}`;
   };
   wireFilterBox();
   const back = d.filter ? "#/" : "#/banks";
@@ -1094,6 +1108,11 @@ function studyView() {
   document.body.classList.add("studying");
   const deckName = get(S.deckId)?.data.name || "刷题";
   setBar(S.mode === "wrong" ? "错题练习" : S.mode === "random" ? "随机练习" : deckName, S.back);
+  const sDeck = get(S.deckId);
+  if (sDeck && S.deckId !== VOCAB_DECK_ID) {
+    const m = $("#bar-more"); m.style.display = "";
+    m.onclick = e => { e.preventDefault(); studyReturn = S.deckId; location.hash = sDeck.data.project ? `#/project/${S.deckId}` : `#/deck-edit/${S.deckId}`; };
+  }
   if (S.idx >= S.queue.length && examOn()) return examSheetView();
   leaveSheetEntry(); sheetFrom = null;
   if (S.idx >= S.queue.length) return studyDone();
@@ -1672,6 +1691,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, "").split("/");
   if (h[0] !== "study") document.body.classList.remove("studying");
   if (h[0]) homeSel = null;
+  if (!["project", "deck-edit", "study"].includes(h[0])) studyReturn = null;
   window.scrollTo(0, 0);
   switch (h[0]) {
     case "deck": return deckView(h[1]);
