@@ -149,3 +149,17 @@ label.chk .muted { margin-left: auto; font-size: 13px; }
 .picked .tick { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--card); }
 #sel-bar { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); box-shadow: 0 4px 20px rgba(0,0,0,.12); }
 .ai-btn { width: 100%; margin-top: 12px; }
+/* 考试模式 */
+.opt.picked { border-color: var(--accent); background: var(--accent-soft); }
+.opt.picked .n { color: var(--accent); }
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+.sheet button { min-height: 40px; padding: 0; font-size: 15px; background: var(--bg); color: var(--muted); border: 1.5px solid var(--line); }
+.sheet button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.sheet button.ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+.sheet button.bad { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.score-big { font-size: 48px; font-weight: 700; color: var(--accent); margin: 4px 0 8px; }
+.score-big small { font-size: 18px; font-weight: 500; }
+.tag.okt { background: var(--ok-soft); color: var(--ok); }
+.result-row { color: inherit; text-decoration: none; }
+.result-row .tag { flex: 0 0 auto; }
+#to-sheet, #to-result { color: var(--accent); }

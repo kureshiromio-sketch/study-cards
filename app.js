@@ -717,6 +717,7 @@ function projectView(id) {
       <button id="go-wrong" class="secondary" ${s.book ? "" : "disabled"}>练错题（${s.book}）</button>
       <button id="go-reset" class="secondary" ${r.done ? "" : "disabled"}>从头再来一轮</button>
     </div><div style="height:14px"></div>` : ""}
+    ${proj ? examToggle(d) : ""}
     <div id="chbox"></div>
     <div class="card">
       <label>项目名称</label><input id="p-name" value="${esc(d.name)}" placeholder="例如：N1 真题">
@@ -751,7 +752,7 @@ function projectView(id) {
   view().querySelectorAll("[data-bank]").forEach(x => x.onchange = () => renderCh(pickedCh()));
   const read = () => {
     const name = $("#p-name").value.trim();
-    const data = { ...d, project: true, name, sources: pickedBanks() };
+    const data = { ...(proj ? get(id)?.data || d : d), project: true, name, sources: pickedBanks() };
     const ch = pickedCh(); if (ch.length) data.chapters = ch; else delete data.chapters;
     return data;
   };
@@ -764,6 +765,7 @@ function projectView(id) {
     $("#go").onclick = () => { const data = read(); if (data.name) put("deck", id, data); startDeck(id); };
     $("#go-wrong").onclick = () => startStudy(id, "wrong");
     $("#go-reset").onclick = () => { if (!confirm("清空本轮进度，重新打乱从头开始？（错题本不受影响）")) return; const old = sessOf(id); put("sess", "s_" + id, freshRound(id, (old?.round || 1) + 1)); startDeck(id); };
+    wireExamToggle(id);
     $("#del").onclick = () => { if (!confirm(`删除项目「${d.name}」？（题库和做题记录都会保留）`)) return; remove([id, "s_" + id].filter(x => items.has(x))); location.hash = "#/"; };
   }
 }
@@ -861,6 +863,7 @@ function deckView(id) {
       <button id="go-wrong" class="secondary" ${s.book ? "" : "disabled"}>练错题（${s.book}）</button>
       <button id="go-reset" class="secondary" ${r.done ? "" : "disabled"}>从头再来一轮</button>
     </div>
+    <div style="height:12px"></div>${examToggle(deck.data)}
     <div class="section-title">卡片</div>
     ${deck.data.filter ? `<div class="muted" style="margin:0 4px 8px">筛选条件：${esc(filterDesc(deck.data.filter))}</div><div class="row"><a class="btn secondary" href="#/deck-edit/${id}">修改筛选 / 设置</a></div>`
       : `<div class="row"><a class="btn secondary" href="#/card/${id}/new">＋ 添加</a><a class="btn secondary" href="#/import/${id}">批量导入</a><a class="btn secondary" href="#/deck-edit/${id}">设置</a></div>`}
@@ -879,6 +882,7 @@ function deckView(id) {
   renderList();
   $("#search")?.addEventListener("input", e => renderList(e.target.value.trim()));
   $("#go").onclick = () => startDeck(id);
+  wireExamToggle(id);
   $("#go-wrong").onclick = () => startStudy(id, "wrong");
   $("#go-reset").onclick = () => { if (!confirm("清空本轮进度，重新打乱从头开始？（错题本不受影响）")) return; const old = sessOf(id); put("sess", "s_" + id, freshRound(id, (old?.round || 1) + 1)); startDeck(id); };
 }
@@ -972,6 +976,16 @@ function importView(deckId) {
   $("#copy-prompt").onclick = async () => { try { await navigator.clipboard.writeText(AI_PROMPT); toast("已复制"); } catch { prompt("复制下面的文字", AI_PROMPT); } };
 }
 
+// 考试模式开关（项目 ⋯ 页 / 题库页）：整套做完再统一出答案、算分
+function examToggle(d) {
+  return `<div class="card"><label class="chk" style="font-weight:600"><input type="checkbox" id="exam-on" ${d.examMode ? "checked" : ""}> 整套做完再出答案（考试模式）</label>
+    <div class="muted">打开后，答题时不马上显示对错，可以前后翻题、随时改答案；全部做完点「交卷」统一出分数和每题对错、解析。关掉 = 每题答完马上出答案。</div></div>`;
+}
+function wireExamToggle(id) {
+  const x = $("#exam-on"); if (!x) return;
+  x.onchange = () => { const dk = get(id); if (!dk) return; const data = { ...dk.data }; if (x.checked) data.examMode = true; else delete data.examMode; put("deck", id, data); toast(x.checked ? "已打开：整套做完再出答案" : "已关闭：每题答完马上出答案"); };
+}
+
 // ---------- study ----------
 // S = { id, deckId, mode, queue:[cardId], idx, ans:{pos:{pick,ok}}, round, back }
 let S = null;
@@ -1024,11 +1038,64 @@ function go(step) {
   const v = view(); v.classList.remove("slide-l", "slide-r"); void v.offsetWidth; v.classList.add(step > 0 ? "slide-l" : "slide-r");
   window.scrollTo(0, 0); studyView();
 }
+// 考试模式：只用于正常刷一轮；交卷前的作答记为 { pick, pending: true }
+// 中途关掉开关时，已经开始的这一套照样要交卷才出答案
+function examOn() {
+  if (!S || S.mode !== "round" || S.submitted) return false;
+  return !!get(S.deckId)?.data.examMode || Object.values(S.ans).some(x => x.pending);
+}
+function jumpTo(i) { S.idx = i; saveS(); window.scrollTo(0, 0); studyView(); }
+function submitExam() {
+  const pend = Object.entries(S.ans).filter(([, x]) => x.pending);
+  for (const [k, x] of pend) {
+    const card = get(S.queue[k]); if (!card) { delete S.ans[k]; continue; }
+    const ok = x.pick === card.data.answer; grade(card, ok); S.ans[k] = { pick: x.pick, ok };
+  }
+  S.submitted = true; S.idx = S.queue.length; saveS(); window.scrollTo(0, 0); studyView();
+}
+// 答题卡：每题一个格子，点了跳到那题
+function sheetGrid(cls) {
+  return `<div class="sheet">${S.queue.map((_, i) => `<button class="${cls(S.ans[i])}" data-jump="${i}">${i + 1}</button>`).join("")}</div>`;
+}
+function bindSheet() { view().querySelectorAll("[data-jump]").forEach(b => b.onclick = e => { e.preventDefault(); jumpTo(+b.dataset.jump); }); }
+function askSubmit() {
+  const left = S.queue.length - Object.keys(S.ans).length;
+  if (!confirm(left ? `还有 ${left} 题没答（没答的算错）。确定交卷吗？` : "确定交卷吗？交卷后就不能再改答案了。")) return;
+  submitExam();
+}
+// 答题卡页：左上角返回和手机侧滑返回都回到上一题（而不是回主页）
+let sheetEntry = false, skipPop = false, sheetFrom = null;
+// 回到进答题卡之前那一题（从最后一题点「下一题」进来就是最后一题）
+function sheetBack() { const to = sheetFrom ?? S.queue.length - 1; sheetFrom = null; if (to < 0) return; playSound("navigate"); jumpTo(to); }
+window.addEventListener("popstate", () => {
+  if (skipPop) { skipPop = false; return; }
+  if (!sheetEntry) return;
+  sheetEntry = false;
+  if (S && location.hash === "#/study" && S.idx >= S.queue.length) sheetBack();
+});
+function leaveSheetEntry() { if (sheetEntry) { sheetEntry = false; skipPop = true; history.back(); } }
+function examSheetView() {
+  if (!sheetEntry) { history.pushState({ sheet: 1 }, "", location.href); sheetEntry = true; }
+  $("#back").onclick = () => history.back();
+  const n = S.queue.length; const done = Object.values(S.ans).length; const left = n - done;
+  view().innerHTML = `<h2 style="text-align:center;margin:8px 0">答题卡</h2>
+    <div class="card"><div class="stats" style="justify-content:center;font-size:15px"><span>已答 <b>${done}</b> / ${n}</span>${left ? `<span class="bad">未答 <b>${left}</b></span>` : ""}</div>
+    <div class="muted" style="text-align:center;margin:6px 0 10px">点题号可以回去看或改答案</div>
+    ${sheetGrid(r => r ? "on" : "")}</div>
+    <button id="submit" style="width:100%;font-size:18px">交卷，看分数</button><div style="height:8px"></div>
+    <div class="row"><button id="back-last" class="ghost">← 回到上一题</button><button id="done" class="secondary">先退出（进度会保存）</button></div>`;
+  bindSheet();
+  $("#submit").onclick = askSubmit;
+  $("#back-last").onclick = () => history.back();
+  $("#done").onclick = () => { sheetEntry = false; location.hash = S.back; };
+}
 function studyView() {
   if (!S) { location.hash = "#/"; return; }
   document.body.classList.add("studying");
   const deckName = get(S.deckId)?.data.name || "刷题";
   setBar(S.mode === "wrong" ? "错题练习" : S.mode === "random" ? "随机练习" : deckName, S.back);
+  if (S.idx >= S.queue.length && examOn()) return examSheetView();
+  leaveSheetEntry(); sheetFrom = null;
   if (S.idx >= S.queue.length) return studyDone();
   const card = get(S.queue[S.idx]);
   if (!card) { S.queue.splice(S.idx, 1); const n = {}; for (const [k, v] of Object.entries(S.ans)) { if (+k < S.idx) n[k] = v; else if (+k > S.idx) n[+k - 1] = v; } S.ans = n; saveS(); return studyView(); }
@@ -1039,6 +1106,7 @@ function studyView() {
   const pct = Math.min(100, Math.round((answeredIds.size / totalU) * 100));
   const vals = Object.values(S.ans); const nR = vals.filter(x => x.ok).length, nW = vals.length - nR;
   const head = `<div class="progress"><div style="width:${pct}%"></div></div>
+    ${S.submitted ? `<a href="#" id="to-result" class="muted" style="display:inline-block;margin-bottom:8px">← 回成绩单</a>` : ""}
     <div class="q-meta"><span>${pos + 1} / ${S.queue.length}</span><span>${p?.inBook ? '<span class="tag bad">错题本</span> ' : ""}✓${nR} ✗${nW}</span></div>`;
   const order = d.type === "choice" ? (settings.shuffleOptions && !isTF(d) ? shuffle(d.options.map((_, i) => i)) : d.options.map((_, i) => i)) : [];
   const navRow = `<div class="row"><button class="ghost" id="prev" ${pos === 0 ? "disabled" : ""}>← 上一题</button><button id="next">${S.idx === S.queue.length - 1 ? "完成" : "下一题 →"}</button></div>`;
@@ -1101,7 +1169,30 @@ function studyView() {
     if (rec) return flipped();
     $("#flip").onclick = () => { playSound("flip"); flipped(); };
   };
-  if (d.type === "choice") renderChoice(); else renderFlash();
+  const renderExam = () => {
+    const sq = splitQ(d.q); const n = S.queue.length;
+    const doneN = () => Object.keys(S.ans).length;
+    const meta = () => `<span>${pos + 1} / ${n}</span><span>已答 ${doneN()} / ${n} · <a href="#" id="to-sheet">答题卡</a></span>`;
+    const last = pos === n - 1;
+    view().innerHTML = `<div class="progress"><div style="width:${Math.round(doneN() / n * 100)}%"></div></div><div class="q-meta">${meta()}</div>
+      <div class="card">${sq.stem ? `<div class="q-stem">${richQ(sq.stem)}</div>` : ""}<div class="q-text">${richQ(sq.body)}</div>
+      <div class="opts">${order.map((oi, k) => `<button class="opt${rec?.pick === oi ? " picked" : ""}" data-i="${oi}"><span class="n">${k + 1}</span><span>${esc(d.options[oi])}</span></button>`).join("")}</div>
+      <div class="muted" style="margin-top:10px">考试模式：交卷后统一出答案，可以随时回来改</div></div>
+      <div class="study-actions" id="actions"><div class="row"><button class="ghost" id="prev" ${pos === 0 ? "disabled" : ""}>← 上一题</button><button id="next">${last ? "提交答案" : "下一题 →"}</button></div></div>`;
+    const wireMeta = () => { $("#to-sheet").onclick = e => { e.preventDefault(); sheetFrom = pos; jumpTo(n); }; };
+    wireMeta(); bindNav();
+    if (last) $("#next").onclick = askSubmit;
+    view().querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      const pick = +b.dataset.i; playSound("click");
+      S.ans[pos] = { pick, pending: true }; saveS();
+      view().querySelectorAll(".opt").forEach(x => x.classList.toggle("picked", x === b));
+      $(".q-meta").innerHTML = meta(); wireMeta();
+      $(".progress div").style.width = Math.round(doneN() / n * 100) + "%";
+    });
+  };
+  if (d.type === "choice" && (rec?.pending || (!rec && examOn()))) renderExam();
+  else if (d.type === "choice") renderChoice(); else renderFlash();
+  $("#to-result")?.addEventListener("click", e => { e.preventDefault(); jumpTo(S.queue.length); });
 }
 function bindNav() {
   const p = $("#prev"), n = $("#next");
@@ -1193,11 +1284,20 @@ function studyDone() { playSound("done");
   const vals = Object.values(S.ans); const right = vals.filter(x => x.ok).length, wrong = vals.length - right;
   const rate = vals.length ? Math.round((right / vals.length) * 100) : 0;
   const skipped = S.queue.length - vals.length;
-  view().innerHTML = `<div class="done-big">🎉</div><h2 style="text-align:center;margin:8px 0">${S.mode === "round" ? `第 ${S.round || 1} 轮完成了` : "这一轮完成了"}</h2>
-    <div class="card" style="text-align:center"><div class="stats" style="justify-content:center;font-size:16px"><span>答对 <b>${right}</b></span><span class="bad">答错 <b>${wrong}</b></span><span>正确率 <b>${rate}%</b></span>${skipped > 0 ? `<span>跳过 <b>${skipped}</b></span>` : ""}</div></div>
+  const n = S.queue.length; const score = n ? Math.round(right / n * 100) : 0;
+  view().innerHTML = (S.submitted ? `<h2 style="text-align:center;margin:8px 0">交卷成绩</h2>
+    <div class="card" style="text-align:center"><div class="score-big">${score}<small> 分</small></div>
+    <div class="stats" style="justify-content:center;font-size:16px"><span>答对 <b>${right}</b> / ${n}</span><span class="bad">答错 <b>${wrong}</b></span>${skipped > 0 ? `<span>未答 <b>${skipped}</b></span>` : ""}</div>
+</div>
+    <div class="section-title">每题结果（点开看原题和解析）</div>
+    <div class="card">${S.queue.map((cid, i) => { const r = S.ans[i]; const c = get(cid);
+      return `<a class="list-item result-row" href="#" data-jump="${i}"><span class="tag ${!r ? "" : r.ok ? "okt" : "bad"}">${!r ? "未答" : r.ok ? "✓ 正确" : "✗ 错误"}</span><span class="grow"><b>${i + 1}.</b> ${esc(qBody(c?.data.q || "").replace(/\s+/g, " "))}</span><span class="muted">›</span></a>`; }).join("")}</div>`
+    : `<div class="done-big">🎉</div><h2 style="text-align:center;margin:8px 0">${S.mode === "round" ? `第 ${S.round || 1} 轮完成了` : "这一轮完成了"}</h2>
+    <div class="card" style="text-align:center"><div class="stats" style="justify-content:center;font-size:16px"><span>答对 <b>${right}</b></span><span class="bad">答错 <b>${wrong}</b></span><span>正确率 <b>${rate}%</b></span>${skipped > 0 ? `<span>跳过 <b>${skipped}</b></span>` : ""}</div></div>`) + `
     ${S.mode === "round" ? `<button id="again" style="width:100%">再来一轮（重新打乱）</button><div style="height:8px"></div>` : ""}
     <div class="row"><button id="back-last" class="ghost">← 回到上一题</button><button id="done" class="secondary">返回</button></div>`;
   $("#again")?.addEventListener("click", newRound);
+  bindSheet();
   $("#back-last").onclick = () => go(-1);
   $("#done").onclick = () => { location.hash = S.back; };
   syncNow();
