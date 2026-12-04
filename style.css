@@ -171,3 +171,7 @@ label.chk .muted { margin-left: auto; font-size: 13px; }
 .wgroup .bad-n { color: var(--bad); }
 .more-btn { background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 4px 8px 10px; min-height: 0; }
 .wmenu { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+.modal { background: var(--card); border-radius: 16px; padding: 20px 18px 16px; width: 100%; max-width: 380px; }
+.modal h3 { margin: 0 0 10px; font-size: 19px; text-align: center; }
+.modal-msg { font-size: 16px; line-height: 1.6; margin-bottom: 16px; text-align: center; }
