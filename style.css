@@ -164,3 +164,10 @@ label.chk .muted { margin-left: auto; font-size: 13px; }
 .result-row .tag { flex: 0 0 auto; }
 #to-sheet, #to-result { color: var(--accent); }
 #bar-more { font-size: 26px; text-decoration: none; padding: 0 8px 6px; color: var(--muted); }
+/* 错题本：每个题库一条 */
+.wgroup { cursor: pointer; }
+.wgroup .chev { color: var(--muted); font-size: 22px; line-height: 1; width: 14px; transition: transform .2s; }
+.wgroup.open .chev { transform: rotate(90deg); }
+.wgroup .bad-n { color: var(--bad); }
+.more-btn { background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 0 4px 8px 10px; min-height: 0; }
+.wmenu { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }

@@ -282,6 +282,7 @@ function buildQueue(deckId, mode) {
     const ids = all("prog").filter(p => p.data.inBook && (!deckId || (inDeck ? inDeck.has(p.data.cardId) : p.data.deckId === deckId))).map(p => p.data.cardId).filter(id => get(id));
     return shuffle(ids);
   }
+  if (mode === "wrongall") return shuffle(all("prog").filter(p => (p.data.wrong || 0) > 0 && p.data.deckId === deckId).map(p => p.data.cardId).filter(id => get(id)));
   const cards = cardsOf(deckId);
   if (mode === "random") return shuffle(cards.map(c => c.id)).slice(0, size);
   const due = [], fresh = [];
@@ -1038,7 +1039,7 @@ function newRound() { S = { ...freshRound(S.deckId, (S.round || 1) + 1), id: S.i
 function startStudy(deckId, mode) {
   const queue = buildQueue(deckId, mode);
   if (!queue.length) return toast("没有需要刷的题");
-  S = { id: null, deckId, mode, queue, idx: 0, ans: {}, round: 1, back: deckId ? `#/deck/${deckId}` : "#/wrong" };
+  S = { id: null, deckId, mode, queue, idx: 0, ans: {}, round: 1, back: deckId && location.hash !== "#/wrong" ? `#/deck/${deckId}` : "#/wrong" };
   location.hash = "#/study";
 }
 function shiftAns(s, at) {
@@ -1107,7 +1108,7 @@ function studyView() {
   if (!S) { location.hash = "#/"; return; }
   document.body.classList.add("studying");
   const deckName = get(S.deckId)?.data.name || "刷题";
-  setBar(S.mode === "wrong" ? "错题练习" : S.mode === "random" ? "随机练习" : deckName, S.back);
+  setBar(S.mode === "wrong" ? "错题练习" : S.mode === "wrongall" ? "错过的题重刷" : S.mode === "random" ? "随机练习" : deckName, S.back);
   const sDeck = get(S.deckId);
   if (sDeck && S.deckId !== VOCAB_DECK_ID) {
     const m = $("#bar-more"); m.style.display = "";
@@ -1321,19 +1322,39 @@ function studyDone() { playSound("done");
   $("#done").onclick = () => { location.hash = S.back; };
   syncNow();
 }
+// 错题本：每个题库一条，点开展开；展开后列出还没刷掉的错题。⋯ 里可以刷这个题库所有错过的题（含已移出的）
+const WRONG_OPEN_KEY = "wrongOpen";
+const wrongOpen = () => { try { return new Set(JSON.parse(localStorage.getItem(WRONG_OPEN_KEY) || "[]")); } catch { return new Set(); } };
+const saveWrongOpen = s => { try { localStorage.setItem(WRONG_OPEN_KEY, JSON.stringify([...s])); } catch {} };
 function wrongView() {
   setBar("错题本"); setTab("wrong");
-  const book = all("prog").filter(p => p.data.inBook && get(p.data.cardId));
-  const byDeck = {};
-  for (const p of book) (byDeck[p.data.deckId] ||= []).push(p);
-  view().innerHTML = book.length ? `<button id="all" style="width:100%">练习全部错题（${book.length}）</button>
-    <div class="muted" style="margin:8px 4px">答错的题会自动放进来，之后连续答对 2 次会自动移出。</div>` +
-    Object.entries(byDeck).map(([did, ps]) => `<div class="section-title">${esc(get(did)?.data.name || "已删除")}</div><div class="card">
-      <button class="small secondary" data-deck="${did}" style="width:100%;margin-bottom:6px">只练这个（${ps.length}）</button>
-      ${ps.sort((a, b) => b.data.wrong - a.data.wrong).map(p => { const c = get(p.data.cardId); return `<div class="list-item"><a class="grow" href="#/card/${did}/${c.id}" style="color:inherit;text-decoration:none">${esc(qBody(c.data.q).replace(/\s+/g, " "))}</a><span class="tag bad">错${p.data.wrong}次</span><button class="small ghost" data-out="${p.id}">移出</button></div>`; }).join("")}</div>`).join("")
+  const ever = all("prog").filter(p => (p.data.wrong || 0) > 0 && get(p.data.cardId));
+  const book = ever.filter(p => p.data.inBook);
+  const byDeck = new Map();
+  for (const p of ever) { const g = byDeck.get(p.data.deckId) || { pend: [], all: [] }; g.all.push(p); if (p.data.inBook) g.pend.push(p); byDeck.set(p.data.deckId, g); }
+  const decks = [...byDeck].sort((a, b) => b[1].pend.length - a[1].pend.length || (get(a[0])?.data.name || "").localeCompare(get(b[0])?.data.name || "", "zh", { numeric: true }));
+  const open = wrongOpen();
+  view().innerHTML = ever.length ? `<button id="all" style="width:100%" ${book.length ? "" : "disabled"}>练习全部错题（${book.length}）</button>
+    <div class="muted" style="margin:8px 4px">答错的题会自动放进来，之后连续答对 2 次会自动移出。点右边 ⋯ 可以把这个题库所有错过的题再刷一遍。</div>` +
+    decks.map(([did, g]) => { const isOpen = open.has(did); return `<div class="card wgroup${isOpen ? " open" : ""}" data-wg="${did}">
+      <div class="group-head"><span class="chev">›</span><h3>${esc(get(did)?.data.name || "已删除")}</h3>
+        <span class="muted">待刷 <b class="bad-n">${g.pend.length}</b> · 错过 ${g.all.length}</span><button class="more-btn" data-menu="${did}" aria-label="更多">⋯</button></div>
+      <div class="wmenu" data-menu-of="${did}" style="display:none">
+        <button class="small secondary" data-go="${did}" ${g.pend.length ? "" : "disabled"}>练待刷错题（${g.pend.length}）</button>
+        <button class="small secondary" data-goall="${did}">刷所有错过的题（${g.all.length}）</button>
+      </div>
+      ${isOpen ? `<div class="group-body">${g.pend.length ? `<button class="small secondary" data-go="${did}" style="width:100%;margin-bottom:6px">只练这个（${g.pend.length}）</button>` +
+        g.pend.sort((a, b) => b.data.wrong - a.data.wrong).map(p => { const c = get(p.data.cardId); return `<div class="list-item"><a class="grow" href="#/card/${did}/${c.id}" style="color:inherit;text-decoration:none">${esc(qBody(c.data.q).replace(/\s+/g, " "))}</a><span class="tag bad">错${p.data.wrong}次</span><button class="small ghost" data-out="${p.id}">移出</button></div>`; }).join("")
+        : `<div class="muted">这个题库的错题都刷掉了。点 ⋯ 可以把错过的 ${g.all.length} 题再刷一遍。</div>`}</div>` : ""}</div>`; }).join("")
     : `<div class="empty">📕<br>错题本是空的<br>刷题时答错的题会自动放进来</div>`;
   $("#all")?.addEventListener("click", () => startStudy(null, "wrong"));
-  view().querySelectorAll("[data-deck]").forEach(b => b.onclick = () => startStudy(b.dataset.deck, "wrong"));
+  view().querySelectorAll("[data-wg]").forEach(el => el.onclick = e => {
+    if (e.target.closest(".group-body, .wmenu, .more-btn")) return;
+    const s = wrongOpen(); const id = el.dataset.wg; s.has(id) ? s.delete(id) : s.add(id); saveWrongOpen(s); wrongView();
+  });
+  view().querySelectorAll("[data-menu]").forEach(b => b.onclick = e => { e.stopPropagation(); const m = view().querySelector(`[data-menu-of="${b.dataset.menu}"]`); m.style.display = m.style.display === "none" ? "" : "none"; });
+  view().querySelectorAll("[data-go]").forEach(b => b.onclick = () => startStudy(b.dataset.go, "wrong"));
+  view().querySelectorAll("[data-goall]").forEach(b => b.onclick = () => startStudy(b.dataset.goall, "wrongall"));
   view().querySelectorAll("[data-out]").forEach(b => b.onclick = () => { const p = get(b.dataset.out); put("prog", p.id, { ...p.data, inBook: false }); wrongView(); });
 }
 
