@@ -7,7 +7,7 @@
 //   rbg  查词记录  id rbg_<书id>       { g: { "句id|开始位置": { w, r, pos, base, def, note } } }
 //   rbp  阅读位置  id rbp_<书id>       { sid, at }
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.01a";
+const VERSION = "1.01b";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -601,7 +601,7 @@ function paintTr(sid) {
   const el = rowEl(sid); if (!el) return;
   const tr = $(".tr", el); const v = trOf(reader.id, sid); const b = get("rb_" + reader.id);
   if (v != null) { tr.textContent = v; tr.classList.remove("wait"); }
-  else { tr.textContent = b && needTr(b) ? "译文生成中…" : ""; tr.classList.add("wait"); }
+  else { tr.textContent = b && needTr(b) ? (settings.autoTr ? "译文生成中…" : "（自动翻译已关闭）") : ""; tr.classList.add("wait"); }
 }
 function paintReadStatus() {
   const el = $("#rstat"); if (!el) return;
@@ -612,7 +612,7 @@ function paintReadStatus() {
   else if (trState.err && done < n) { el.innerHTML = `翻译暂停 <a href="#" id="retry">重试</a>`; $("#retry").onclick = e => { e.preventDefault(); trState.err = ""; kickTranslate(0); paintReadStatus(); }; }
   else el.textContent = done >= n ? `${n} 句` : `译文 ${done}/${n}`;
   if (trState.err && !trState.noKey) el.title = trState.err;
-  $$(".tr.wait").forEach(t => { if (!needTr(b)) t.textContent = ""; else t.textContent = trState.noKey ? "（填 AI Key 后显示译文）" : trState.err ? "（翻译暂停）" : "译文生成中…"; });
+  $$(".tr.wait").forEach(t => { if (!needTr(b)) t.textContent = ""; else t.textContent = !settings.autoTr ? "（自动翻译已关闭）" : trState.noKey ? "（填 AI Key 后显示译文）" : trState.err ? "（翻译暂停）" : "译文生成中…"; });
 }
 async function tokenizeRow(sid) {
   if (reader.toks.has(sid)) return;
@@ -639,21 +639,38 @@ async function onSentClick(e) {
   reader.selSid = sid;
   if (e.target.closest(".say")) return speakOne(sid);
   if (e.target.closest(".smore")) return sentMenu(sid);
+  if (e.target.closest(".addv")) {
+    const sel = reader.sel; if (!sel || sel.sid !== sid) return;
+    const tok = reader.toks.get(sid)?.[sel.i]; if (!tok) return;
+    return addVocab(tok, glossesOf(reader.id)[`${sid}|${tok.start}`], reader.sent.get(sid)[1]);
+  }
   const tEl = e.target.closest(".t");
   if (!tEl) { if (e.target.closest(".src,.tr,.rd")) speakOne(sid); return; }
   const i = Number(tEl.dataset.i); const tok = reader.toks.get(sid)?.[i]; if (!tok) return;
   reader.sel = { sid, i }; markSel();
   showGloss(sid, tok);
 }
+// 加入单词本：和刷题 App 的「单词本」是同一个题库（deck vocabulary-book，卡片 id vocab_<词>）
+const VOCAB_DECK_ID = "vocabulary-book";
+function addVocab(tok, g, sentence) {
+  const term = String(g?.base || tok.base || tok.t).normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!term || term.length > 120) return toast("这个词不能加入");
+  const id = "vocab_" + encodeURIComponent(term);
+  if (get(id)) return toast("已在单词本");
+  if (!get(VOCAB_DECK_ID)) put("deck", VOCAB_DECK_ID, { name: "单词本", subject: "词汇", newPerDay: 20, sessionSize: 20 });
+  const r = g?.r || tok.r || "";
+  put("card", id, { type: "flash", q: term, a: [r, g?.pos ? `【${g.pos}】` : "", g?.def || ""].filter(Boolean).join(" "), note: sentence, deckId: VOCAB_DECK_ID, order: Date.now(), from: "书读" });
+  toast("已加入单词本（刷题 App 里可以背）");
+}
 function glossHTML(tok, g) {
-  return `<span class="w">${esc(g?.base && g.base !== tok.t ? `${tok.t}（${g.base}）` : tok.t)}</span>${g?.pos ? `<span class="pos">${esc(g.pos)}</span>` : ""}${esc(g?.def || "")}${g?.note ? `<span class="gnote">${esc(g.note)}</span>` : ""}`;
+  return `<button class="addv small ghost">＋单词本</button><span class="w">${esc(g?.base && g.base !== tok.t ? `${tok.t}（${g.base}）` : tok.t)}</span>${g?.pos ? `<span class="pos">${esc(g.pos)}</span>` : ""}${esc(g?.def || "")}${g?.note ? `<span class="gnote">${esc(g.note)}</span>` : ""}`;
 }
 async function showGloss(sid, tok) {
   const row = rowEl(sid); const rd = $(".rd", row), gl = $(".gl", row);
   const key = `${sid}|${tok.start}`; const cached = glossesOf(reader.id)[key];
   rd.textContent = tok.r || cached?.r || "";
   if (cached) { gl.innerHTML = glossHTML(tok, cached); return; }
-  gl.innerHTML = `<span class="w">${esc(tok.t)}</span>${tok.pos ? `<span class="pos">${esc(tok.pos.split(",")[0])}</span>` : ""}<span class="muted"> 查询中…</span>`;
+  gl.innerHTML = `<button class="addv small ghost">＋单词本</button><span class="w">${esc(tok.t)}</span>${tok.pos ? `<span class="pos">${esc(tok.pos.split(",")[0])}</span>` : ""}<span class="muted"> 查询中…</span>`;
   try {
     const s = reader.sent.get(sid);
     const g = await aiGloss(reader.lang, s[1], tok);
