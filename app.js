@@ -1,5 +1,5 @@
 
-import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner } from "./shared/db-guard.js";
+import { createStore } from "./shared/store.js";
 const SUPABASE_ESM = "./vendor/supabase.js";
 const ANTHROPIC_ESM = "./vendor/anthropic.js";
 const DAY = 86400000;
@@ -99,60 +99,30 @@ applyQSize();
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 
-// ---------- local store (IndexedDB) ----------
-// item: { id, kind: 'deck'|'card'|'prog', data, updated_at, deleted, dirty }
-const items = new Map();
-let idb;
-function openDB() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open("study-cards", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
-function idbPutMany(list) {
-  if (!list.length) return Promise.resolve();
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("items", "readwrite"); const st = tx.objectStore("items");
-    for (const it of list) st.put(it);
-    tx.oncomplete = () => { broadcast({ type: "items", ids: list.map(it => it.id) }); res(); }; tx.onerror = () => rej(tx.error);
-  });
-}
-// 同时开着的另一个页面（知万物或另一个标签）写了数据库 → 读进内存，避免用旧数据覆盖
-onBroadcast(async msg => {
-  if (!idb) return;
-  if (msg.type === "wipe") { items.clear(); for (const it of await idbAll()) items.set(it.id, it); if (!document.body.classList.contains("studying")) route(); return; }
-  if (msg.type !== "items") return;
-  for (const it of await idbGetMany(idb, msg.ids)) { const cur = items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) items.set(it.id, it); }
+// ---------- local store + 账号 + 同步：统一走 shared/store.js（与知万物、书读、单词go 同一套）----------
+// item: { id, kind: 'deck'|'card'|'prog', data, updated_at, deleted, dirty, local? }
+let sb = null, sbUser = null, pwRecovery = false, booted = false;
+const setDot = s => { const d = $("#sync-dot"); d.className = s || ""; };
+const store = createStore({
+  app: "root", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
+  onSyncState: setDot,
+  onAccount: () => { sbUser = store.user; if (booted && !document.body.classList.contains("studying")) route(); },
+  onData: info => {
+    if (!booted) return;
+    if (info?.pulled) housekeeping();
+    if (!document.body.classList.contains("studying") && (!info || info.pulled)) route();
+  },
 });
-// 登录的账号和本机数据归属不一致 → 本机数据已清空，重新载入
-async function checkOwner() { if (sbUser && await ensureOwner(idb, sbUser.id)) { items.clear(); for (const it of await idbAll()) items.set(it.id, it); toast("已切换账号，本机数据已换成这个账号的", 3500); } }
-function idbAll() {
-  return new Promise((res, rej) => { const r = idb.transaction("items").objectStore("items").getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-}
-function meta(key, val) {
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("meta", val === undefined ? "readonly" : "readwrite"); const st = tx.objectStore("meta");
-    const r = val === undefined ? st.get(key) : st.put(val, key);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
+const items = store.items;
 const live = it => it && !it.deleted;
-function all(kind) { const out = []; for (const it of items.values()) if (it.kind === kind && live(it)) out.push(it); return out; }
-function get(id) { const it = items.get(id); return live(it) ? it : null; }
-function put(kind, id, data) {
-  const it = { id, kind, data, updated_at: Date.now(), deleted: false, dirty: true };
-  items.set(id, it); idbPutMany([it]); scheduleSync(); return it;
-}
-function putMany(list) { // [{kind,id,data}]
-  const now = Date.now(); const its = list.map(x => ({ id: x.id, kind: x.kind, data: x.data, updated_at: now, deleted: false, dirty: true }));
-  its.forEach(it => items.set(it.id, it)); idbPutMany(its); scheduleSync(); return its;
-}
-function remove(ids) {
-  const now = Date.now(); const its = [];
-  for (const id of ids) { const old = items.get(id); if (!old) continue; const it = { ...old, deleted: true, updated_at: now, dirty: true }; items.set(id, it); its.push(it); }
-  idbPutMany(its); scheduleSync();
-}
+const all = kind => store.all(kind);
+const get = id => store.get(id);
+// ctx：AI 解析等延迟任务开始时的 store.ctx()，账号换过就写不进去
+const put = (kind, id, data, ctx) => store.put(kind, id, data, { ctx });
+const putMany = list => store.putMany(list); // [{kind,id,data}]
+const remove = ids => store.removeMany(ids);
+const syncNow = manual => store.syncNow(manual);
+const scheduleSync = delay => store.schedule(delay);
 // ---------- 题库标签：考试 / 年份 / 题型 ----------
 // 卡片可带 exam("N1") src("2021-12") no(题号) mondai("問題1")；没有时从题目开头的【2021年12月 N1 問1】解析
 const MONDAI_NAMES = { N1: { "問題1": "漢字読み", "問題2": "文脈規定", "問題3": "言い換え類義", "問題4": "用法", "問題5": "文法形式の判断", "問題6": "文の組み立て", "問題7": "文章の文法" } };
@@ -197,75 +167,16 @@ const cardsOf = deckId => {
 };
 const progOf = cardId => get("p_" + cardId)?.data;
 
-// ---------- cloud sync (Supabase) ----------
-let sb = null, sbUser = null, syncing = false, syncTimer = null, pwRecovery = false;
-const setDot = s => { const d = $("#sync-dot"); d.className = s || ""; };
-async function initSupabase() {
-  if (!sbUrl() || !sbKey()) { sb = null; sbUser = null; setDot(""); return; }
-  try {
-    const h = location.hash;
-    if (/type=recovery/.test(h)) pwRecovery = true;
-    const urlErr = /error_description=([^&]+)/.exec(h);
-    const { createClient } = await import(SUPABASE_ESM);
-    sb = createClient(sbUrl(), sbKey(), { auth: { persistSession: true, autoRefreshToken: true } });
-    const { data } = await sb.auth.getSession();
-    sbUser = data.session?.user || null;
-    sb.auth.onAuthStateChange((e, session) => { sbUser = session?.user || null; if (e === "PASSWORD_RECOVERY") pwRecovery = true; });
+// ---------- cloud sync (Supabase)：见 shared/store.js ----------
+// 处理邮件链接（重设密码 / 链接失效），在 store.start() 之前读 URL
+function readAuthHash() {
+  const h = location.hash;
+  if (/type=recovery/.test(h)) pwRecovery = true;
+  const urlErr = /error_description=([^&]+)/.exec(h);
+  return () => {
     if (/access_token=|error_description=/.test(location.hash)) history.replaceState(null, "", location.pathname + (pwRecovery ? "#/settings" : "#/"));
     if (urlErr) setTimeout(() => toast("链接无效或已过期，请重新点「忘记密码」：" + decodeURIComponent(urlErr[1].replace(/\+/g, " ")), 6000), 500);
-  } catch (e) { console.error(e); sb = null; setDot("err"); }
-}
-function scheduleSync(delay = 4000) { if (!sb || !sbUser) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), delay); }
-async function syncNow(manual = false) {
-  if (!sb || !sbUser) { if (manual) toast("请先在设置里登录云同步"); return; }
-  if (syncing) return;
-  // 同一时间只让一个页面同步（新旧版共用同步游标）
-  const r = await withSyncLock(() => doSync(manual));
-  if (r === false && manual) toast("另一个页面正在同步，稍后再试");
-}
-async function doSync(manual) {
-  syncing = true; setDot("busy");
-  try {
-    await checkOwner();
-    const metaKey = "lastPull_" + sbUser.id;
-    let since = (await meta(metaKey)) || "1970-01-01T00:00:00Z";
-    // pull
-    let changed = false;
-    for (;;) {
-      const { data, error } = await sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").gt("server_ts", since).order("server_ts").limit(1000);
-      if (error) throw error;
-      const toSave = [];
-      for (const r of data) {
-        const cur = items.get(r.id);
-        const ru = Number(r.updated_at);
-        if (!cur || !cur.dirty || ru >= cur.updated_at) {
-          const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: r.deleted, dirty: false };
-          items.set(r.id, it); toSave.push(it); changed = true;
-        }
-        since = r.server_ts;
-      }
-      await idbPutMany(toSave);
-      if (data.length < 1000) break;
-    }
-    await meta(metaKey, since);
-    // push
-    const dirty = [...items.values()].filter(it => it.dirty);
-    for (let i = 0; i < dirty.length; i += 500) {
-      const chunk = dirty.slice(i, i + 500);
-      const rows = chunk.map(it => ({ user_id: sbUser.id, id: it.id, kind: it.kind, data: it.data, updated_at: it.updated_at, deleted: it.deleted }));
-      const { error } = await sb.from("items").upsert(rows, { onConflict: "user_id,id" });
-      if (error) throw error;
-      const saved = [];
-      for (const it of chunk) { const cur = items.get(it.id); if (cur && cur.updated_at === it.updated_at) { cur.dirty = false; saved.push(cur); } }
-      await idbPutMany(saved);
-    }
-    setDot("ok");
-    if (manual) toast("同步完成");
-    if (changed) housekeeping();
-    if (changed && !document.body.classList.contains("studying")) route();
-  } catch (e) {
-    console.error(e); setDot("err"); if (manual) toast("同步失败：" + (e.message || e));
-  } finally { syncing = false; }
+  };
 }
 
 // ---------- spaced repetition ----------
@@ -1280,8 +1191,9 @@ async function runAI(card, pick) {
   const usageAccount = currentUsageAccount();
   let acc = ""; box.innerHTML = "";
   try {
+    const ctx = store.ctx(); // 账号在解析期间换了，结果不写进新账号
     const res = await explain(card, pick, t => { acc += t; box.innerHTML = md(acc); });
-    const c = get(card.id); if (c) put("card", card.id, { ...c.data, ai: res });
+    const c = get(card.id); if (c) put("card", card.id, { ...c.data, ai: res }, ctx);
     btn.style.display = "none"; renderChat(card, pick);
   } catch (e) {
     console.error(e);
@@ -1312,12 +1224,12 @@ function renderChat(card, pick) {
     if (!quick) input.value = ""; input.disabled = true; $("#ask-go").disabled = true; box.querySelectorAll(".chip").forEach(b => b.disabled = true);
     const live = $("#chat-live");
     live.innerHTML = `<div class="bubble me">${esc(label || question)}</div><div class="bubble" id="live-ans"><span class="spinner"></span></div>`;
-    const usageAccount = currentUsageAccount();
+    const usageAccount = currentUsageAccount(); const ctx = store.ctx();
     let acc = "";
     try {
       const res = await callAI(history, t => { acc += t; $("#live-ans").innerHTML = md(acc); }, c);
-      const c2 = get(card.id);
-      put("card", card.id, { ...c2.data, ai: { ...c2.data.ai, chat: [...(c2.data.ai.chat || []), { role: "user", content: question, ...(label ? { label } : {}) }, { role: "assistant", content: res.text }] } });
+      const c2 = get(card.id); if (!c2) return;
+      put("card", card.id, { ...c2.data, ai: { ...c2.data.ai, chat: [...(c2.data.ai.chat || []), { role: "user", content: question, ...(label ? { label } : {}) }, { role: "assistant", content: res.text }] } }, ctx);
       renderChat(card, pick);
       setTimeout(() => $("#ask")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
     } catch (e) {
@@ -1453,7 +1365,7 @@ function settingsView() {
     <div class="section-title">新版</div>
     <div class="card"><a href="learn/" style="color:var(--accent);text-decoration:none;font-weight:600">打开「知万物」（新版，试用中）›</a><div class="muted">学习项目：章节讲解、小练习、课后练习、模拟考。用同一个账号，旧版照常可用。</div></div>
     <div class="muted" style="text-align:center;margin-top:16px">刷题卡片 v1</div>`;
-  $("#sb-save").onclick = async () => { settings.supabaseUrl = $("#sb-url").value.trim(); settings.supabaseKey = $("#sb-key").value.trim(); saveSettings(); await initSupabase(); settingsView(); toast("已保存"); };
+  $("#sb-save").onclick = async () => { settings.supabaseUrl = $("#sb-url").value.trim(); settings.supabaseKey = $("#sb-key").value.trim(); saveSettings(); toast("已保存，正在重新载入"); setTimeout(() => location.reload(), 600); };
   renderAISettings(); renderPromptSettings();
   $("#qsize").oninput = e => { settings.qSize = +e.target.value; $("#qsize-value").textContent = settings.qSize; applyQSize(); saveSettings(); };
   $("#shuf").onchange = e => { settings.shuffleOptions = e.target.checked; saveSettings(); }; $("#sound-volume").oninput = e => { settings.soundVolume = +e.target.value; $("#sound-volume-value").textContent = settings.soundVolume + "%"; saveSettings(); };
@@ -1464,7 +1376,7 @@ function settingsView() {
     const { data, error } = await fn;
     if (error) return toast((kind === "signup" ? "注册失败：" : "登录失败：") + error.message, 4000);
     if (!data.session) return toast("请到邮箱点确认链接，然后回来登录", 5000);
-    sbUser = data.session.user; await checkOwner(); toast("登录成功，正在同步…"); await syncNow(); settingsView();
+    await store.setSession(data.session); toast("登录成功，正在同步…"); settingsView();
   };
   $("#login")?.addEventListener("click", () => auth("login"));
   $("#signup")?.addEventListener("click", () => auth("signup"));
@@ -1483,7 +1395,8 @@ function settingsView() {
     if (error) return toast("修改失败：" + error.message, 5000);
     pwRecovery = false; toast("新密码已保存，请记好"); settingsView();
   });
-  $("#logout")?.addEventListener("click", async () => { await sb.auth.signOut(); sbUser = null; setDot(""); settingsView(); });
+  // 退出：先尽量上传，再把本机数据换成「未登录」；没上传的记录按账号保管在这台设备上，不删除
+  $("#logout")?.addEventListener("click", async () => { const kept = await store.logout(); toast(kept ? `已退出。${kept} 条没上传的记录保管在这台设备上，下次登录这个账号会自动上传` : "已退出", 4500); settingsView(); });
   $("#export").onclick = () => {
     const blob = new Blob([JSON.stringify([...items.values()].filter(live), null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `刷题备份-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -1791,6 +1704,7 @@ function route() {
 
 // 启动时整理数据：删示例题库、给没有题库记录的题补上题库、第一次自动建 N1 项目
 function housekeeping() {
+  if (store.locked) return; // 数据属于别的账号、没登录：不做任何自动写入
   const del = [];
   for (const it of items.values()) {
     if (it.deleted) continue;
@@ -1811,16 +1725,18 @@ function housekeeping() {
 }
 
 async function main() {
-  idb = await openDB();
-  for (const it of await idbAll()) items.set(it.id, it);
-  await initSupabase();
-  await checkOwner();
-  if (sb && sbUser) await syncNow();
+  // 先确认会话和本机数据归属，再读进内存（shared/store.js）
+  const afterAuth = readAuthHash();
+  await store.start();
+  sb = store.sb; sbUser = store.user; booted = true;
+  afterAuth();
+  if (sb) sb.auth.onAuthStateChange(e => { if (e === "PASSWORD_RECOVERY") pwRecovery = true; });
+  if (sb && sbUser && !store.locked) await syncNow();
   housekeeping();
   window.addEventListener("hashchange", route);
   bindVocabularySelection();
   route();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncNow(); else scheduleSync(500); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncNow(); });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});

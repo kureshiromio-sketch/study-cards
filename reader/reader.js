@@ -7,9 +7,9 @@
 //   rbg  查词      id rbg_<书>_<目标语言>_<句id>_<词开始位置>  { w, r, pos, base, def, note, h, ai }
 //   rbp  阅读位置  id rbp_<书>                    { sid, idx, at }
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
-import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner, wipeLocal, syncItems } from "../shared/db-guard.js";
+import { createStore } from "../shared/store.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.01d";
+const VERSION = "1.01e";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -67,116 +67,36 @@ const maskKey = k => (k ? "…" + k.slice(-4) : "无");
 const applySize = () => document.documentElement.style.setProperty("--r-size", (settings.size || 20) + "px");
 applySize();
 
-// ---------- local store（与刷题 App 共用 IndexedDB）----------
-const items = new Map();
-let idb;
-function openDB() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open("study-cards", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
-// 一次事务写入，写完通知其他同时打开的页面
-function idbWrite(list) {
-  if (!list.length) return Promise.resolve();
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("items", "readwrite"); const st = tx.objectStore("items");
-    for (const it of list) st.put(it);
-    tx.oncomplete = () => { broadcast({ type: "items", ids: list.map(it => it.id) }); res(); };
-    tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("写入被中止"));
-  });
-}
-const idbAll = () => new Promise((res, rej) => { const r = idb.transaction("items").objectStore("items").getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-function meta(key, val) {
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("meta", val === undefined ? "readonly" : "readwrite"); const st = tx.objectStore("meta");
-    const r = val === undefined ? st.get(key) : st.put(val, key);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
-const live = it => it && !it.deleted;
-function all(kind) { const out = []; for (const it of items.values()) if (it.kind === kind && live(it)) out.push(it); return out; }
-function get(id) { const it = items.get(id); return live(it) ? it : null; }
-const mk = (kind, id, data) => ({ id, kind, data, updated_at: Date.now(), deleted: false, dirty: true });
-function putMany(list, delay) {
-  const its = list.map(x => mk(x.kind, x.id, x.data));
-  its.forEach(it => items.set(it.id, it));
-  idbWrite(its).catch(e => toast("保存失败：" + (e?.message || e), 4000));
-  scheduleSync(delay); return its;
-}
-const put = (kind, id, data, delay) => putMany([{ kind, id, data }], delay)[0];
-function remove(ids) {
-  const now = Date.now(); const its = [];
-  for (const id of ids) { const old = items.get(id); if (!old || old.deleted) continue; const it = { ...old, data: {}, deleted: true, updated_at: now, dirty: true }; items.set(id, it); its.push(it); }
-  idbWrite(its).catch(e => toast("保存失败：" + (e?.message || e), 4000)); scheduleSync();
-}
-async function reloadItems() { items.clear(); for (const it of await idbAll()) items.set(it.id, it); }
-// 别的页面（刷题 App、知万物、另一个书读）写了本地数据库 → 读进内存
-onBroadcast(async msg => {
-  if (!idb) return;
-  if (msg.type === "wipe") { await reloadItems(); stopSpeech(); route(); return; }
-  if (msg.type !== "items") return;
-  const fresh = await idbGetMany(idb, msg.ids); let changed = false;
-  for (const it of fresh) { const cur = items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) { items.set(it.id, it); if (/^rb/.test(it.kind) && it.kind !== "rbp") changed = true; } }
-  if (changed) dataChanged();
-});
-
-// ---------- 云同步（和刷题 App 相同的 items 表）----------
+// ---------- local store + 账号 + 同步：统一走 shared/store.js（与另外三个 App 同一套）----------
+// 「只存在这台设备」的书：由共享层按书 id 给书和它的正文、译文、查词、位置打 local 标记，任何 App 同步都不会上传。
 const sbUrl = () => scSettings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => scSettings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
-let sb = null, sbUser = null, syncing = false, syncTimer = null;
+let sb = null, sbUser = null, booted = false;
 const setDot = s => { $("#sync-dot").className = s || ""; };
-async function initSupabase() {
-  if (!sbUrl() || !sbKey()) return;
-  try {
-    const { createClient } = await import(SUPABASE_ESM);
-    sb = createClient(sbUrl(), sbKey(), { auth: { persistSession: true, autoRefreshToken: true } });
-    const { data } = await sb.auth.getSession();
-    sbUser = data.session?.user || null;
-    sb.auth.onAuthStateChange((e, session) => { const was = sbUser?.id; sbUser = session?.user || null; if (sbUser && was && sbUser.id !== was) checkOwner().then(() => syncNow()); });
-  } catch (e) { console.error(e); sb = null; setDot("err"); }
-}
-// 本机数据和登录的账号对不上 → 换成这个账号的（没上传的改动按账号暂存，不会丢）
-async function checkOwner() {
-  if (!sbUser || !idb) return;
-  const changed = await ensureOwner(idb, sbUser.id, {
-    confirmClaim: async n => confirm(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的记录（可能包括书读的文章）。\n要把它们归入账号 ${sbUser.email || ""} 吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。`),
-  });
-  if (changed) { await reloadItems(); stopSpeech(); trCancel(); toast("已切换账号，本机数据已换成这个账号的", 3500); route(); }
-}
-function scheduleSync(delay = 4000) { if (!sb || !sbUser) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), delay); }
-// 只存在这台设备的书（导入时勾选「不上传云端」）不参与同步
-function localOnlyIds() { const s = new Set(); for (const b of all("rb")) if (b.data.localOnly) s.add(b.id.slice(3)); return s; }
-const bookIdOf = id => { const m = /^rb[a-z]?_([0-9a-z]{12})/.exec(id); return m ? m[1] : null; };
-async function syncNow(manual = false) {
-  if (!sb || !sbUser) { if (manual) toast("请先登录"); return false; }
-  if (syncing) { scheduleSync(); return false; }
-  const r = await withSyncLock(() => doSync(manual));
-  if (r === false && !syncing) { if (manual) toast("另一个页面正在同步，稍后再试"); else scheduleSync(); }
-  return r;
-}
-async function doSync(manual) {
-  syncing = true; setDot("busy");
-  const user = sbUser; // 整次同步固定在这个账号上，中途换账号就作废
-  let changed = false;
-  try {
-    await checkOwner();
-    if (sbUser?.id !== user.id) throw new Error("账号已切换，本次同步作废");
-    const local = localOnlyIds();
-    const r = await syncItems({
-      sb, idb, userId: user.id, memory: items,
-      isCurrent: () => sbUser?.id === user.id,
-      skip: it => it.kind.startsWith("rb") && local.has(bookIdOf(it.id)), // 只存本机的书不上传
-    });
-    if (r.stale) throw new Error("账号已切换，本次同步作废");
-    changed = r.pulled.some(it => /^rb/.test(it.kind) && it.kind !== "rbp");
-    setDot("ok"); if (manual) toast("同步完成");
-    if (changed) dataChanged();
-  } catch (e) { console.error(e); setDot("err"); if (manual) toast("同步失败：" + (e.message || e)); }
-  finally { syncing = false; }
-  return changed;
-}
+const store = createStore({
+  app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
+  onSyncState: setDot,
+  confirmClaim: async n => confirm(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的记录（可能包括书读的文章）。\n要把它们归入账号 ${store.user?.email || ""} 吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。\n（「只存在这台设备」的书归入后也不会上传。）`),
+  onCancel: () => { try { stopSpeech(); trCancel("idle"); } catch {} },
+  onAccount: () => { sbUser = store.user; if (booted) route(); },
+  onData: info => {
+    if (!booted) return;
+    if (!info) { route(); return; }
+    if (info.items.some(it => /^rb/.test(it.kind) && it.kind !== "rbp")) dataChanged();
+  },
+});
+const items = store.items;
+const live = it => it && !it.deleted;
+const all = kind => store.all(kind);
+const get = id => store.get(id);
+const mk = (kind, id, data) => ({ id, kind, data, updated_at: Date.now(), deleted: false, dirty: true });
+// ctx：AI 等延迟任务开始时的 store.ctx()，账号换过就写不进去
+function putMany(list, delay, ctx) { const its = store.putMany(list, { delay, ctx }); return its; }
+const put = (kind, id, data, delay, ctx) => putMany([{ kind, id, data }], delay, ctx)[0];
+function remove(ids) { store.removeMany(ids, { clear: true }); }
+const reloadItems = () => store.reload();
+const syncNow = manual => store.syncNow(manual);
+const scheduleSync = delay => store.schedule(delay);
 function dataChanged() {
   if (view.name === "home") route();
   else if (view.name === "read") refreshReaderData();
@@ -201,11 +121,12 @@ function idsOfBook(id, prefixes = ["rb_", "rbt_", "rbp_", "rbx_", "rbg_"]) {
   for (const [k, it] of items) if (live(it) && prefixes.some(p => k === p + id || k.startsWith(p + id + "_"))) out.push(k);
   return out;
 }
-function addUsage(bookId, u) {
+function addUsage(bookId, u, ctx) {
   const b = get("rb_" + bookId); if (!b || !u) return;
+  if (ctx && (ctx.owner !== store.owner || ctx.epoch !== store.epoch)) return;
   const us = { ...(b.data.usage || { in: 0, out: 0, req: 0 }) };
   us.in += u.in || 0; us.out += u.out || 0; us.req += 1;
-  put("rb", b.id, { ...b.data, usage: us }, 15000);
+  put("rb", b.id, { ...b.data, usage: us }, 15000, ctx);
 }
 const usedTokens = b => (b?.data.usage?.in || 0) + (b?.data.usage?.out || 0);
 const budgetOf = b => b?.data.budget || settings.budget;
@@ -369,8 +290,8 @@ async function createBook({ title, text, lang, src, trMode, localOnly }, onProgr
     mk("rbt", "rbt_" + id, { s, nx: s.length, v: 0 }),
     mk("rb", "rb_" + id, { title: title || s[0][1].slice(0, 20), lang, n: s.length, src, createdAt: now, openedAt: now, trMode, localOnly: !!localOnly, usage: { in: 0, out: 0, req: 0 } }),
   ];
-  await idbWrite(its); // 正文和书在同一个事务里写入，失败就都不写
-  its.forEach(it => items.set(it.id, it)); scheduleSync();
+  // 正文和书在同一个事务里写入，失败就都不写；只存本机的书由共享层打上 local 标记
+  if (!(await store.write(its))) throw new Error("没有保存（账号已切换或未登录）");
   return id;
 }
 
@@ -556,14 +477,14 @@ async function translateLoop() {
       // 一次最多 20 句、约 2000 字
       const batch = []; let len = 0;
       for (const [sid, txt] of list) { if (batch.length && (batch.length >= 20 || len + txt.length > 2000)) break; batch.push([sid, txt]); len += txt.length; }
-      const gen = tr.gen, id = reader.id, tgt = settings.target, lang = b.data.lang;
+      const gen = tr.gen, id = reader.id, tgt = settings.target, lang = b.data.lang, ctx = store.ctx();
       batch.forEach(([sid]) => tr.inflight.add(sid));
       if (tr.state !== "retry") tr.state = "running";
       paintAllTr();
       tr.ctrl = new AbortController();
       try {
         const { out, usage } = await aiTranslate(lang, batch, tgt, tr.ctrl.signal);
-        addUsage(id, usage); // 作废的请求也已经花了，照样记用量
+        addUsage(id, usage, ctx); // 作废的请求也已经花了，照样记用量（账号换过就不记）
         if (gen !== tr.gen || !get("rb_" + id)) continue;
         // 只写仍然存在、原文没变的句子
         const cur = new Map(textOf(id).s.map(s => [s[0], s[1]]));
@@ -573,10 +494,10 @@ async function translateLoop() {
           if (typeof v === "string" && cur.get(sid) === txt) rows.push({ kind: "rbx", id: trId(id, tgt, sid), data: { t: v, h: hash(txt) } });
         }
         if (!rows.length) throw Object.assign(new Error("AI 没有返回译文"), { retry: true });
-        putMany(rows, 8000); tr.fails = 0; tr.state = "running";
+        putMany(rows, 8000, ctx); tr.fails = 0; tr.state = "running";
         batch.forEach(([sid]) => tr.manual.delete(sid));
       } catch (e) {
-        if (e.usage) addUsage(id, e.usage);
+        if (e.usage) addUsage(id, e.usage, ctx);
         if (e.cancelled || gen !== tr.gen) continue;
         console.error(e);
         tr.fails++;
@@ -755,6 +676,7 @@ function importView() {
     <label>翻译方式</label>
     <select id="trmode">${Object.entries(TR_MODES).map(([k, [n, d]]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}：${d}</option>`).join("")}</select>
     <label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="localonly" style="width:auto"> 只保存在这台设备（不上传到云端）</label>
+    <div class="muted" style="font-size:13px;margin:2px 0 6px 28px">不上传到云端，刷题 App、知万物、单词go 同步时也不会上传。但翻译、查词要用 AI 时，相关句子仍会发给你设置的 AI 服务商；不想发送可把翻译方式选「只看原文」或在设置里关闭 AI。</div>
     <button id="go" style="width:100%;margin-top:12px">导入并开始阅读</button>
   </div>
   <p class="muted">老式 .doc 请先在 Word 里另存为 .docx；PDF 请复制文字后粘贴。<br>文章默认会同步到你的云端账号（只有你能看到）。用 AI 释义和翻译时，用到的句子会发给你在设置里选的 AI 服务商。</p>`;
@@ -1012,10 +934,12 @@ function addVocab(tok, g, sentence, btn) {
   const list = [];
   if (!get(VOCAB_DECK_ID)) list.push({ kind: "deck", id: VOCAB_DECK_ID, data: { name: "单词本", subject: "词汇", newPerDay: 20, sessionSize: 20 } });
   const r = g?.r || tok.r || "";
-  list.push({ kind: "card", id, data: { type: "flash", q: term, a: [r, g?.pos ? `【${g.pos}】` : "", g?.def || ""].filter(Boolean).join(" "), note: sentence, deckId: VOCAB_DECK_ID, order: Date.now(), from: "书读" } });
+  // 单词本会同步到云端；「只存在这台设备」的书里的原句不放进去（只放词和释义）
+  const bk = items.get("rb_" + reader.id); const priv = !!(bk && (bk.local || bk.data?.localOnly));
+  list.push({ kind: "card", id, data: { type: "flash", q: term, a: [r, g?.pos ? `【${g.pos}】` : "", g?.def || ""].filter(Boolean).join(" "), ...(priv ? {} : { note: sentence }), deckId: VOCAB_DECK_ID, order: Date.now(), from: "书读" } });
   putMany(list);
   if (btn) { btn.textContent = "已在单词本"; btn.disabled = true; }
-  toast("已加入单词本（刷题 App 里可以背）");
+  toast(priv ? "已加入单词本（这本书只存本机，原句没有放进单词本）" : "已加入单词本（刷题 App 里可以背）");
 }
 function glossHTML(tok, g, loading) {
   const inBook = !!get("vocab_" + encodeURIComponent(vocabTerm(tok, g)));
@@ -1027,7 +951,7 @@ function glossHTML(tok, g, loading) {
 const glossInflight = new Map(); // 同一个词同时只发一个请求
 async function showGloss(sid, tok) {
   // 发请求时就把书、句、词位置、原文、目标语言固定下来
-  const id = reader.id, tgt = settings.target, s = reader.sent.get(sid), lang = reader.lang;
+  const id = reader.id, tgt = settings.target, s = reader.sent.get(sid), lang = reader.lang, ctx = store.ctx();
   const key = glId(id, tgt, sid, tok.start);
   const row = rowEl(sid); if (!row) return;
   const rd = $(".rd", row), gl = $(".gl", row);
@@ -1041,11 +965,11 @@ async function showGloss(sid, tok) {
     if (!p) {
       p = (async () => {
         const { g, usage } = await aiGloss(lang, s[1], tok, tgt);
-        addUsage(id, usage);
-        // 书还在、这句原文没变，才保存
+        addUsage(id, usage, ctx);
+        // 书还在、这句原文没变、账号没换，才保存
         if (!get("rb_" + id) || textOf(id).s.find(x => x[0] === sid)?.[1] !== s[1]) return null;
         const rec = { w: tok.t, r: tok.r || String(g.reading || ""), pos: String(g.pos || ""), base: String(g.base || ""), def: String(g.def || ""), note: String(g.note || ""), h: hash(s[1]), ai: 1 };
-        put("rbg", key, rec, 8000);
+        put("rbg", key, rec, 8000, ctx);
         return rec;
       })().finally(() => glossInflight.delete(key));
       glossInflight.set(key, p);
@@ -1205,13 +1129,15 @@ function settingsView() {
   $("#test-say").onclick = () => { const b = books()[0]; say(b ? textOf(b.id.slice(3)).s[0]?.[1] || "こんにちは" : "こんにちは。今日はいい天気ですね。", b?.data.lang || "ja", (ok, err) => { if (!ok) toast("朗读出错：" + err); }); };
   $("#sync")?.addEventListener("click", () => syncNow(true));
   $("#logout")?.addEventListener("click", async () => {
-    await syncNow(); // 退出前先把能上传的上传；上传不了的会暂存给这个账号
-    await sb.auth.signOut(); sbUser = null; await wipeLocal(idb); await reloadItems(); setDot(""); settingsView();
+    // 退出前先把能上传的上传；上传不了的、只存本机的书，都按这个账号保管在这台设备上
+    const kept = await store.logout();
+    toast(kept ? `已退出。${kept} 条记录（没上传的修改、只存本机的书）保管在这台设备上，下次登录这个账号会放回。` : "已退出", 5000);
+    settingsView();
   });
   $("#login")?.addEventListener("click", async () => {
-    const { data, error } = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value });
+    const { error } = await store.login($("#em").value.trim(), $("#pw").value);
     if (error) return toast("登录失败：" + error.message, 4000);
-    sbUser = data.session.user; await checkOwner(); toast("登录成功，正在同步…"); await syncNow(); settingsView();
+    toast("登录成功，正在同步…"); settingsView();
   });
 }
 
@@ -1233,22 +1159,18 @@ function route() {
 }
 
 (async function boot() {
-  try {
-    idb = await openDB();
-    await reloadItems();
-  } catch (e) { console.error(e); toast("本地数据库打不开：" + e.message, 5000); }
+  // 先确认这台设备上的数据属于谁（会话 + 本机归属），再读进内存、显示出来
+  try { await store.start(); } catch (e) { console.error(e); toast("本地数据库打不开：" + e.message, 5000); }
+  sb = store.sb; sbUser = store.user; booted = true;
   window.addEventListener("hashchange", route);
-  window.addEventListener("online", () => { syncNow(); if (tr.state === "offline") trResume(); });
+  window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });
   window.addEventListener("pagehide", () => { if (view.name === "read") savePos(); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && view.name === "read") savePos(); if (document.visibilityState === "visible") syncNow(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && view.name === "read") savePos(); });
   route();
-  await initSupabase();
-  await checkOwner();
-  if (sbUser) { await syncNow(); } else setDot("");
-  if (view.name === "home" || view.name === "settings") route();
+  if (sbUser && !store.locked) syncNow(); else setDot("");
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
   }
 })();
 // 测试用：只在本机调试时暴露内部状态
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__shudu = { items, tr, reader, speech, settings, idbAll: () => idbAll() };
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__shudu = { items, tr, reader, speech, settings, store, idbAll: () => store.G.idbAll(store.idb), addVocab: (...a) => addVocab(...a) };

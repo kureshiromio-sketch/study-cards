@@ -14,9 +14,9 @@
 //   lpos 阅读位置  id = lpos  { hash, point, at, proj:{项目id:{hash,point}} }
 // 题目 Q = { id, type, q, options?, answer, note, match?, tol?, unit?, rubric?, partial?, flag? }
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
-import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner, wipeLocal } from "../shared/db-guard.js";
+import { createStore } from "../shared/store.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.01a";
+const VERSION = "1.01b";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -99,124 +99,41 @@ function renderMath(root) {
   katexP.then(k => els.forEach(el => { if (el.dataset.done) return; try { k.render(el.dataset.tex, el, { throwOnError: false, displayMode: el.classList.contains("math-block") }); el.dataset.done = 1; } catch {} })).catch(() => {});
 }
 
-// ---------- local store（与旧版共用 IndexedDB）----------
-const items = new Map();
-let idb;
-function openDB() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open("study-cards", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
-// 一次事务写入（新增/修改 + 删除），写完通知其他同时打开的页面
-function idbWrite(list) {
-  if (!list.length) return Promise.resolve();
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("items", "readwrite"); const st = tx.objectStore("items");
-    for (const it of list) st.put(it);
-    tx.oncomplete = () => { broadcast({ type: "items", ids: list.map(it => it.id) }); res(); }; tx.onerror = () => rej(tx.error);
-  });
-}
-const idbAll = () => new Promise((res, rej) => { const r = idb.transaction("items").objectStore("items").getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-function meta(key, val) {
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("meta", val === undefined ? "readonly" : "readwrite"); const st = tx.objectStore("meta");
-    const r = val === undefined ? st.get(key) : st.put(val, key);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
+// ---------- local store + 账号 + 同步：统一走 shared/store.js（与另外三个 App 同一套）----------
+const settings = (() => { try { return JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch { return {}; } })();
+const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
+const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
+let sb = null, sbUser = null, booted = false;
+const setDot = s => { $("#sync-dot").className = s || ""; };
+const store = createStore({
+  app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
+  onSyncState: setDot,
+  // 换账号、退出、别的页面清库：放弃进行中的练习状态（考试计时按记录里的时间算，不会替新账号交卷）
+  onCancel: () => { P = null; },
+  onAccount: () => { sbUser = store.user; if (booted && !guard) route(true); },
+  onData: info => {
+    if (!booted) return;
+    if (!info) { if (!guard) route(true); return; }
+    // 正在答题或编辑时不刷新页面，免得打断
+    if (info.items.some(it => /^l/.test(it.kind)) && !document.body.classList.contains("busy") && !guard) route(true);
+  },
+});
+const items = store.items;
 const live = it => it && !it.deleted;
-function all(kind) { const out = []; for (const it of items.values()) if (it.kind === kind && live(it)) out.push(it); return out; }
-function get(id) { const it = items.get(id); return live(it) ? it : null; }
-// puts: [{kind,id,data}]，dels: [id]，一起写
+const all = kind => store.all(kind);
+const get = id => store.get(id);
+// puts: [{kind,id,data}]，dels: [id]，一起写（同一个事务；账号换过就整体不写并提示）
 function writeBatch(puts = [], dels = [], delay) {
   const now = Date.now(); const its = [];
   for (const x of puts) its.push({ id: x.id, kind: x.kind, data: x.data, updated_at: now, deleted: false, dirty: true });
   for (const id of dels) { const old = items.get(id); if (old && !old.deleted) its.push({ ...old, deleted: true, updated_at: now, dirty: true }); }
-  its.forEach(it => items.set(it.id, it));
-  const p = idbWrite(its); scheduleSync(delay); return p;
+  return store.write(its, { delay });
 }
 const put = (kind, id, data, delay) => writeBatch([{ kind, id, data }], [], delay);
 const remove = ids => writeBatch([], ids);
-
-// 其他页面（旧版或另一个标签）写了数据库 → 读进内存
-onBroadcast(async msg => {
-  if (!idb) return;
-  if (msg.type === "wipe") { await reloadItems(); P = null; if (!guard) route(true); return; }
-  if (msg.type !== "items") return;
-  const fresh = await idbGetMany(idb, msg.ids); let changed = false;
-  for (const it of fresh) { const cur = items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) { items.set(it.id, it); if (/^l/.test(it.kind)) changed = true; } }
-  if (changed && !document.body.classList.contains("busy") && !guard) route(true);
-});
-
-// ---------- cloud sync（和旧版相同的 items 表）----------
-const settings = (() => { try { return JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch { return {}; } })();
-const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
-const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
-let sb = null, sbUser = null, syncing = false, syncTimer = null;
-const setDot = s => { $("#sync-dot").className = s || ""; };
-async function initSupabase() {
-  if (!sbUrl() || !sbKey()) return;
-  try {
-    const { createClient } = await import(SUPABASE_ESM);
-    sb = createClient(sbUrl(), sbKey(), { auth: { persistSession: true, autoRefreshToken: true } });
-    const { data } = await sb.auth.getSession();
-    sbUser = data.session?.user || null;
-    sb.auth.onAuthStateChange((e, session) => { sbUser = session?.user || null; });
-  } catch (e) { console.error(e); sb = null; setDot("err"); }
-}
-async function reloadItems() { items.clear(); for (const it of await idbAll()) items.set(it.id, it); }
-// 登录的账号和本机数据的归属不一致 → 清空本机数据后重新从云端拉
-async function checkOwner() { if (sbUser && await ensureOwner(idb, sbUser.id)) { await reloadItems(); P = null; toast("已切换账号，本机数据已换成这个账号的", 3500); } }
-function scheduleSync(delay = 4000) { if (!sb || !sbUser) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), delay); }
-async function syncNow(manual = false) {
-  if (!sb || !sbUser) { if (manual) toast("请先登录"); return false; }
-  if (syncing) return false;
-  const r = await withSyncLock(() => doSync(manual));
-  if (r === false && manual && !syncing) toast("另一个页面正在同步，稍后再试");
-  return r;
-}
-async function doSync(manual) {
-  syncing = true; setDot("busy");
-  let changed = false;
-  try {
-    await checkOwner();
-    const metaKey = "lastPull_" + sbUser.id;
-    let since = (await meta(metaKey)) || "1970-01-01T00:00:00Z";
-    for (;;) {
-      const { data, error } = await sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").gt("server_ts", since).order("server_ts").limit(1000);
-      if (error) throw error;
-      const toSave = [];
-      for (const r of data) {
-        const cur = items.get(r.id); const ru = Number(r.updated_at);
-        if (!cur || !cur.dirty || ru >= cur.updated_at) {
-          const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: r.deleted, dirty: false };
-          items.set(r.id, it); toSave.push(it); if (/^l/.test(r.kind)) changed = true;
-        }
-        since = r.server_ts;
-      }
-      await idbWrite(toSave);
-      if (data.length < 1000) break;
-    }
-    await meta(metaKey, since);
-    const dirty = [...items.values()].filter(it => it.dirty);
-    for (let i = 0; i < dirty.length; i += 500) {
-      const chunk = dirty.slice(i, i + 500);
-      const rows = chunk.map(it => ({ user_id: sbUser.id, id: it.id, kind: it.kind, data: it.data, updated_at: it.updated_at, deleted: it.deleted }));
-      const { error } = await sb.from("items").upsert(rows, { onConflict: "user_id,id" });
-      if (error) throw error;
-      const saved = [];
-      for (const it of chunk) { const cur = items.get(it.id); if (cur && cur.updated_at === it.updated_at) { cur.dirty = false; saved.push(cur); } }
-      await idbWrite(saved);
-    }
-    setDot("ok"); if (manual) toast("同步完成");
-    // 正在答题或编辑时不刷新页面，免得打断
-    if (changed && !document.body.classList.contains("busy") && !guard) route(true);
-  } catch (e) { console.error(e); setDot("err"); if (manual) toast("同步失败：" + (e.message || e)); }
-  finally { syncing = false; }
-  return changed;
-}
+const reloadItems = () => store.reload();
+const syncNow = manual => store.syncNow(manual);
+const scheduleSync = delay => store.schedule(delay);
 
 // ---------- 题型 ----------
 // ui：答题界面。以后的新学科只要在项目里定义题型、选一个 ui，不用改代码
@@ -1350,16 +1267,16 @@ function settingsView() {
     <div class="card"><div>知万物 ${VERSION}</div><div class="muted">旧版刷题 App：<a href="../">打开旧版</a></div></div>`);
   $("#sync", pg)?.addEventListener("click", () => syncNow(true));
   $("#logout", pg)?.addEventListener("click", async () => {
-    if ([...items.values()].some(it => it.dirty)) await syncNow();
-    const left = [...items.values()].filter(it => it.dirty).length;
-    if (!await confirmBox("退出登录", `退出后这台设备上的学习数据会清掉，下次登录再从云端取回。${left ? `\n还有 ${left} 条修改没同步上去（可能没网），会先存在这台设备上，下次用这个账号登录时再上传。` : ""}`, "退出", "取消")) return;
-    await sb.auth.signOut(); sbUser = null; await wipeLocal(idb); await reloadItems(); P = null; setDot(""); settingsView();
+    const left = [...items.values()].filter(it => it.dirty && !it.local).length;
+    if (!await confirmBox("退出登录", `退出后这台设备上的学习数据会清掉，下次登录再从云端取回。${left ? `\n还有 ${left} 条修改没同步上去，会先尝试上传；传不上去的会存在这台设备上，下次用这个账号登录时再上传。` : ""}`, "退出", "取消")) return;
+    await store.logout(); P = null; settingsView();
   });
   $("#login", pg)?.addEventListener("click", async () => {
-    const { data, error } = await sb.auth.signInWithPassword({ email: $("#em", pg).value.trim(), password: $("#pw", pg).value });
+    const { error } = await store.login($("#em", pg).value.trim(), $("#pw", pg).value);
     if (error) return toast("登录失败：" + error.message, 4000);
-    sbUser = data.session.user; await checkOwner(); toast("登录成功，正在同步…"); await syncNow(); settingsView();
+    toast("登录成功，正在同步…"); settingsView();
   });
+
   $("#fs", pg).oninput = e => { localStorage.setItem("zw_fs", e.target.value); $("#fs-v", pg).textContent = e.target.value; applySize(); };
 }
 const readSize = () => +(localStorage.getItem("zw_fs") || 17);
@@ -1445,10 +1362,9 @@ const DEMO = {
 // ---------- 启动 ----------
 async function main() {
   applySize();
-  idb = await openDB();
-  await reloadItems();
-  await initSupabase();
-  await checkOwner();
+  // 先确认会话和本机数据归属，再读进内存（shared/store.js）
+  await store.start();
+  sb = store.sb; sbUser = store.user; booted = true;
   // 启动时没有指定页面 → 回到上次看到的地方
   const startHash = location.hash.replace(/^#\/?/, "");
   const before = lastPos();
@@ -1456,13 +1372,13 @@ async function main() {
   window.addEventListener("hashchange", onHashChange);
   route();
   setInterval(tickExams, 1000); tickExams();
-  if (sb && sbUser) {
+  if (sb && sbUser && !store.locked) {
     await syncNow();
     // 另一台设备上看到了更新的位置：首次同步后跳过去
     const after = get("lpos")?.data;
     if (!startHash && after && after.at > (before?.at || 0) + 1000 && after.hash && after.hash !== "#/" && !guard) location.hash = posUrl(after);
   }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncNow(); else { tickExams(); scheduleSync(500); } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncNow(); else tickExams(); });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
   }

@@ -1,0 +1,250 @@
+// 四个 App 共用的账号 + 数据 + 同步服务（auth coordinator / repository / sync service）。
+// 每个 App 只做界面：读 store.items，写用 store.put / putMany / remove，登录退出用 store.login / logout，同步用 store.syncNow。
+// 规则：
+// - 启动时先确认会话和本机数据归属，再把数据读进内存。数据属于某个账号但这台设备没有这个账号的会话：锁住（不显示、不写），
+//   提示重新登录；也可以选择「不登录使用」，那个账号的数据会保管好（stash），不会删除。
+// - 已认证离线：这台设备保存着该账号的登录凭据（没有退出），网络不通时仍可查看和修改，联网后由 Supabase 验证；
+//   凭据被服务器判定失效会触发 SIGNED_OUT，立即锁住。
+// - 所有写入带上「读数据时的账号和代次」（ctx）；账号换过就拒绝，内存回滚并提示，不会显示保存成功。
+//   AI 之类的延迟任务要在开始时 const t = store.ctx()，写结果时 store.put(..., { ctx: t })。
+// - 同步：统一走 db-guard.syncItems，同一时间一个页面；失败按 5s、10s、20s… 最多 5 分钟退避重试。
+import * as G from "./db-guard.js";
+export { G };
+// 新 store.js 必须配第三版 db-guard.js；离线时缓存里可能混着旧版文件，混用会出错，直接停下来提示联网刷新
+export const STORE_VERSION = 3;
+if (G.GUARD_VERSION !== STORE_VERSION) throw new Error("App 文件版本不一致（共享数据模块是旧版缓存），请联网后刷新页面");
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+// 跟账号走的本机缓存（localStorage），换账号时清掉。设备级设置（字号、AI Key 等）不在这里。
+const ACCOUNT_LS = [/^zw_(?!fs$)/, /^wrongOpen$/, /^study-cards-sync-lease$/];
+function clearAccountLS() { try { for (const k of Object.keys(localStorage)) if (ACCOUNT_LS.some(r => r.test(k))) localStorage.removeItem(k); } catch {} }
+function dropStoredSession(url) { try { const ref = new URL(url).hostname.split(".")[0]; localStorage.removeItem(`sb-${ref}-auth-token`); } catch {} }
+function storedSessionUser(url) {
+  try {
+    const ref = new URL(url).hostname.split(".")[0];
+    const raw = localStorage.getItem(`sb-${ref}-auth-token`); if (!raw) return null;
+    const s = JSON.parse(raw); return s?.user?.id ? s.user : (s?.currentSession?.user || null);
+  } catch { return null; }
+}
+
+export function createStore(o) {
+  const S = {
+    items: new Map(), idb: null, sb: null, user: null, owner: null, epoch: 0, locked: false, offlineAuth: false, ready: false,
+    syncing: false, fails: 0, gen: 0, G,
+  };
+  const toast = (m, ms) => o.toast?.(m, ms);
+  const dot = s => o.onSyncState?.(s);
+  let chain = Promise.resolve(), syncTimer = null, banner = null;
+  const serial = fn => (chain = chain.then(fn, fn));
+  // 作废所有进行中的任务（AI、计时器、旧同步）：换账号/退出/别的页面清库时先调用，再换数据
+  const cancel = () => { S.gen++; clearTimeout(syncTimer); try { o.onCancel?.(); } catch (e) { console.error(e); } };
+
+  S.ctx = () => ({ owner: S.owner, epoch: S.epoch });
+  S.live = it => it && !it.deleted;
+  S.get = id => { const it = S.items.get(id); return S.live(it) ? it : null; };
+  S.all = kind => { const out = []; for (const it of S.items.values()) if (it.kind === kind && S.live(it)) out.push(it); return out; };
+
+  async function reload() {
+    const st = await G.getState(S.idb);
+    S.owner = st.owner; S.epoch = st.epoch;
+    S.locked = !!S.owner && S.user?.id !== S.owner;
+    S.items.clear();
+    if (!S.locked) for (const it of await G.idbAll(S.idb)) S.items.set(it.id, it);
+    paintBanner();
+  }
+  S.reload = reload;
+
+  function paintBanner() {
+    if (o.banner === false || typeof document === "undefined") return;
+    if (!S.locked) { banner?.remove(); banner = null; return; }
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.setAttribute("role", "alert");
+      banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fff8e1;color:#5d4037;border:1px solid #ffcc80;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+      banner.innerHTML = `<div>这台设备上的学习数据属于一个已登录过的账号，需要重新登录才能查看和修改。</div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-k="login" style="padding:4px 10px">去登录</button><button data-k="anon" style="padding:4px 10px">不登录使用（那个账号的数据会保管好）</button></div>`;
+      banner.addEventListener("click", async e => {
+        const k = e.target?.dataset?.k;
+        if (k === "login") location.hash = o.settingsHash || "#/settings";
+        if (k === "anon") { await S.enterAnon(); toast("已进入未登录状态；原账号的数据保管在这台设备上，重新登录后会回来", 5000); }
+      });
+      document.body.appendChild(banner);
+    }
+  }
+
+  // 按当前会话确认本机数据归属（串行执行）
+  const adopt = () => serial(async () => {
+    const before = S.user?.id || null;
+    if (S.ready && (before !== S.owner || S.locked)) cancel();
+    const uid = S.user?.id || null;
+    let r = null;
+    if (uid) {
+      try { await G.migrate(S.idb); } catch (e) { console.error(e); } // 别的旧版页面刚写入的旧暂存键（可重复执行）
+      r = await G.switchOwner(S.idb, uid);
+      if (r.changed) clearAccountLS();
+      const n = await G.unclaimedCount(S.idb);
+      if (n) {
+        const ask = o.confirmClaim || (k => Promise.resolve(confirm(`这台设备上有 ${k} 条登录前（或旧版本）产生、还没上传的记录。\n要把它们归入账号 ${S.user?.email || ""} 吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。`)));
+        if (await ask(n)) { const st = await G.getState(S.idb); if (st.owner === uid) await G.claimUnclaimed(S.idb, st); }
+      }
+    }
+    await reload();
+    o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: !!(r && (r.changed || r.restored)) });
+    if (r?.changed && S.ready) toast("本机数据已换成这个账号的", 3000);
+  });
+
+  async function initAuth() {
+    const url = o.sbUrl?.(), key = o.sbKey?.();
+    if (!url || !key) return;
+    try {
+      // 路径按页面地址解析（不是按本模块的位置）
+      const { createClient } = await import(new URL(o.supabaseEsm, location.href).href);
+      S.sb = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } });
+      try {
+        const { data, error } = await withTimeout(S.sb.auth.getSession(), 8000);
+        if (error) throw error;
+        S.user = data.session?.user || null;
+      } catch (e) {
+        // 网络不通或超时：设备上还保存着登录凭据 → 已认证离线
+        const u = storedSessionUser(url);
+        if (u) { S.user = u; S.offlineAuth = true; }
+      }
+      S.sb.auth.onAuthStateChange((ev, session) => {
+        const u = session?.user || null;
+        if (ev === "INITIAL_SESSION") return;
+        if (u) S.offlineAuth = false;
+        if ((u?.id || null) !== (S.user?.id || null)) { S.user = u; if (S.ready) adopt().then(() => { o.onData?.(null); if (S.user) S.syncNow(); }); }
+        else if (u) S.user = u;
+      });
+    } catch (e) { console.error(e); S.sb = null; dot("err"); }
+  }
+
+  S.start = async () => {
+    S.idb = await G.openDB();
+    try { await G.migrate(S.idb); } catch (e) { console.error("迁移失败（已回滚，数据未改动）", e); toast("本地数据升级失败，已保持原样：" + (e.message || e), 5000); }
+    await initAuth();
+    await adopt();
+    S.ready = true;
+    G.onBroadcast(onMsg);
+    addEventListener("online", () => S.syncNow());
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") S.schedule(500); });
+    return S;
+  };
+
+  async function onMsg(msg) {
+    if (!S.idb || !S.ready) return;
+    if (msg.type === "wipe") {
+      cancel();
+      // 别的页面退出或换了账号：重新读这台设备上保存的会话，避免用已退出的账号又把数据换回来
+      if (S.sb) { try { const { data } = await withTimeout(S.sb.auth.getSession(), 5000); S.user = data.session?.user || null; } catch { S.user = storedSessionUser(o.sbUrl?.()); } }
+      await serial(reload); o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: true, remote: true }); o.onData?.(null); return; }
+    if (msg.type !== "items" || S.locked) return;
+    if ((msg.owner ?? S.owner) !== S.owner || (msg.epoch ?? S.epoch) !== S.epoch) { const st = await G.getState(S.idb); if (st.owner !== S.owner || st.epoch !== S.epoch) { await serial(reload); o.onData?.(null); } return; }
+    const fresh = await G.idbGetMany(S.idb, msg.ids); const changed = [];
+    for (const it of fresh) { const cur = S.items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) { S.items.set(it.id, it); changed.push(it); } }
+    if (changed.length) o.onData?.({ items: changed, remote: true });
+  }
+
+  // ---------- 写入 ----------
+  // 内存先更新（界面马上有反应），数据库事务核对账号和代次；被拒绝时内存回滚、提示，并返回 false
+  S.write = (its, opts = {}) => {
+    const c = opts.ctx || S.ctx();
+    if (S.locked) { toast("请先登录，这台设备上的数据属于另一个账号", 3500); return Promise.resolve(false); }
+    if (c.owner !== S.owner || c.epoch !== S.epoch) { toast("账号已经切换，这次修改没有保存", 4000); return Promise.resolve(false); }
+    for (const it of its) S.items.set(it.id, it);
+    const p = G.writeItems(S.idb, c, its).then(async saved => {
+      if (!saved) { toast("账号已经切换，这次修改没有保存", 4000); await serial(reload); o.onData?.(null); return false; }
+      for (const it of saved) { const m = S.items.get(it.id); if (m === undefined || m.updated_at <= it.updated_at) S.items.set(it.id, it); }
+      if (saved.some(it => it.dirty && !it.local)) S.schedule(opts.delay);
+      return true;
+    }, async e => { console.error(e); toast("保存失败：" + (e?.message || e), 4000); await serial(reload); o.onData?.(null); return false; });
+    return p;
+  };
+  const mk = (kind, id, data, extra) => ({ id, kind, data, updated_at: Date.now(), deleted: false, dirty: true, ...(extra || {}) });
+  S.putMany = (list, opts = {}) => { const its = list.map(x => mk(x.kind, x.id, x.data, x.local ? { local: true } : null)); its.saved = S.write(its, opts); return its; };
+  S.put = (kind, id, data, opts = {}) => S.putMany([{ kind, id, data, local: opts.local }], opts)[0];
+  // opts.clear：删除标记里不保留内容（书读、单词go 的做法）
+  S.removeMany = (ids, opts = {}) => {
+    const now = Date.now(); const its = [];
+    for (const id of ids) { const old = S.items.get(id); if (!old || old.deleted) continue; its.push({ ...old, ...(opts.clear ? { data: {} } : {}), deleted: true, updated_at: now, dirty: true }); }
+    its.saved = S.write(its, opts); return its;
+  };
+  // 已经组好的记录（例如批量导入、恢复备份）
+  S.putItems = (its, opts = {}) => S.write(its.map(it => ({ ...it, updated_at: it.updated_at || Date.now(), dirty: true })), opts);
+
+  // ---------- 账号 ----------
+  S.login = async (email, password) => {
+    if (!S.sb) return { error: new Error("云同步没有配置") };
+    const { data, error } = await S.sb.auth.signInWithPassword({ email, password });
+    if (error) return { error };
+    return S.setSession(data.session);
+  };
+  S.setSession = async session => {
+    if (!session?.user) return { user: null };
+    S.user = session.user; S.offlineAuth = false;
+    await adopt(); o.onData?.(null);
+    S.syncNow();
+    return { user: S.user };
+  };
+  // 退出：先尽量上传（最多 8 秒），再退出，再把本机数据换成「未登录」（未上传和本机专属的记录按账号保管）
+  S.logout = async () => {
+    if (S.user && !S.locked) { try { await withTimeout(S.syncNow(), 8000); } catch {} }
+    cancel();
+    S.user = null;
+    // 没网时 supabase 的 signOut 会返回错误且不删本机凭据：这里手动删掉，保证本机确实退出（服务器上的刷新令牌到期前仍有效，见报告）
+    let outErr = null;
+    try { const r = await withTimeout(S.sb?.auth.signOut() || Promise.resolve({}), 8000); outErr = r?.error || null; } catch (e) { outErr = e; }
+    if (outErr) { console.error(outErr); dropStoredSession(o.sbUrl?.()); }
+    const r = await serial(() => G.switchOwner(S.idb, null));
+    if (r.changed) clearAccountLS();
+    await serial(reload);
+    o.onAccount?.({ user: null, owner: S.owner, locked: S.locked, changed: true }); o.onData?.(null);
+    return r.stashed;
+  };
+  S.enterAnon = async () => {
+    cancel();
+    const r = await serial(() => G.switchOwner(S.idb, null));
+    if (r.changed) clearAccountLS();
+    await serial(reload);
+    o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: true }); o.onData?.(null);
+    return r;
+  };
+
+  // ---------- 同步 ----------
+  S.schedule = (delay = 4000) => { if (!S.sb || !S.user || S.locked) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => S.syncNow(), delay); };
+  const retryLater = () => { S.fails++; S.schedule(Math.min(300000, 5000 * 2 ** (S.fails - 1)) + Math.floor(Math.random() * 1000)); };
+  // 返回 { ok, pulled, pushed, left } 或 { ok:false, reason }
+  S.syncNow = async (manual = false) => {
+    if (!S.sb || !S.user || S.locked) { if (manual) toast(S.locked ? "请先重新登录" : "请先登录"); return { ok: false, reason: "no-user" }; }
+    if (S.syncing) { S.schedule(2000); return { ok: false, reason: "busy" }; }
+    const r = await G.withSyncLock(held => run(manual, held), S.idb);
+    if (r === false) { S.schedule(5000 + Math.floor(Math.random() * 3000)); if (manual) toast("另一个页面正在同步，稍后会自动再试"); return { ok: false, reason: "locked" }; }
+    return r;
+  };
+  async function run(manual, held) {
+    S.syncing = true; dot("busy");
+    const uid = S.user.id; const c = S.ctx(); const gen = S.gen;
+    try {
+      if (c.owner !== uid) { await adopt(); throw new Error("本机数据刚换了账号，稍后重新同步"); }
+      const r = await G.syncItems({
+        sb: S.sb, idb: S.idb, userId: uid, ctx: c, held, memory: S.items,
+        isCurrent: () => S.gen === gen && S.epoch === c.epoch && S.user?.id === uid,
+        onPulled: list => o.onData?.({ items: list, pulled: true }),
+      });
+      if (r.stale || r.lost) { dot(""); S.schedule(3000); return { ok: false, reason: r.stale ? "stale" : "lost-lock" }; }
+      S.fails = 0;
+      if (r.left) S.schedule(2000);
+      dot(r.left ? "busy" : "ok");
+      if (manual) toast(r.left ? `已同步，还有 ${r.left} 条刚修改的稍后上传` : "同步完成");
+      return { ok: true, ...r };
+    } catch (e) {
+      console.error(e); dot("err");
+      if (manual) toast("同步失败：" + (e.message || e), 4000);
+      retryLater();
+      return { ok: false, reason: "error", error: e };
+    } finally { S.syncing = false; }
+  }
+
+  if (typeof location !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) (window.__stores ||= {})[o.app || "app"] = S;
+  return S;
+}
