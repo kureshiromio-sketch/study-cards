@@ -1,4 +1,5 @@
 
+import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner } from "./shared/db-guard.js";
 const SUPABASE_ESM = "./vendor/supabase.js";
 const ANTHROPIC_ESM = "./vendor/anthropic.js";
 const DAY = 86400000;
@@ -114,9 +115,18 @@ function idbPutMany(list) {
   return new Promise((res, rej) => {
     const tx = idb.transaction("items", "readwrite"); const st = tx.objectStore("items");
     for (const it of list) st.put(it);
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    tx.oncomplete = () => { broadcast({ type: "items", ids: list.map(it => it.id) }); res(); }; tx.onerror = () => rej(tx.error);
   });
 }
+// 同时开着的另一个页面（知万物或另一个标签）写了数据库 → 读进内存，避免用旧数据覆盖
+onBroadcast(async msg => {
+  if (!idb) return;
+  if (msg.type === "wipe") { items.clear(); if (!document.body.classList.contains("studying")) route(); return; }
+  if (msg.type !== "items") return;
+  for (const it of await idbGetMany(idb, msg.ids)) { const cur = items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) items.set(it.id, it); }
+});
+// 登录的账号和本机数据归属不一致 → 本机数据已清空，重新载入
+async function checkOwner() { if (sbUser && await ensureOwner(idb, sbUser.id)) { items.clear(); for (const it of await idbAll()) items.set(it.id, it); toast("已切换账号，本机数据已换成这个账号的", 3500); } }
 function idbAll() {
   return new Promise((res, rej) => { const r = idb.transaction("items").objectStore("items").getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 }
@@ -208,8 +218,15 @@ async function initSupabase() {
 function scheduleSync(delay = 4000) { if (!sb || !sbUser) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), delay); }
 async function syncNow(manual = false) {
   if (!sb || !sbUser) { if (manual) toast("请先在设置里登录云同步"); return; }
-  if (syncing) return; syncing = true; setDot("busy");
+  if (syncing) return;
+  // 同一时间只让一个页面同步（新旧版共用同步游标）
+  const r = await withSyncLock(() => doSync(manual));
+  if (r === false && manual) toast("另一个页面正在同步，稍后再试");
+}
+async function doSync(manual) {
+  syncing = true; setDot("busy");
   try {
+    await checkOwner();
     const metaKey = "lastPull_" + sbUser.id;
     let since = (await meta(metaKey)) || "1970-01-01T00:00:00Z";
     // pull
@@ -1422,7 +1439,7 @@ function settingsView() {
     const { data, error } = await fn;
     if (error) return toast((kind === "signup" ? "注册失败：" : "登录失败：") + error.message, 4000);
     if (!data.session) return toast("请到邮箱点确认链接，然后回来登录", 5000);
-    sbUser = data.session.user; toast("登录成功，正在同步…"); await syncNow(); settingsView();
+    sbUser = data.session.user; await checkOwner(); toast("登录成功，正在同步…"); await syncNow(); settingsView();
   };
   $("#login")?.addEventListener("click", () => auth("login"));
   $("#signup")?.addEventListener("click", () => auth("signup"));
@@ -1772,6 +1789,7 @@ async function main() {
   idb = await openDB();
   for (const it of await idbAll()) items.set(it.id, it);
   await initSupabase();
+  await checkOwner();
   if (sb && sbUser) await syncNow();
   housekeeping();
   window.addEventListener("hashchange", route);
