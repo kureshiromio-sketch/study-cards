@@ -22,7 +22,7 @@ body.reading main { padding-top: 0; }
 
 /* 每句一栏 */
 .sent { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 8px; margin-bottom: 8px;
-  content-visibility: auto; contain-intrinsic-size: auto 130px; scroll-margin-top: 110px; }
+  scroll-margin-top: var(--head-h, 110px); }
 .sent.para { margin-top: 18px; }
 .sent.playing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .sent .rd { min-height: 20px; font-size: 13px; line-height: 20px; color: var(--accent); padding-right: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -48,3 +48,7 @@ body.reading main { padding-top: 0; }
 .kv { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .kv input[type=range] { flex: 1; }
 .sent .gl .addv { float: right; margin: 0 0 4px 8px; padding: 2px 8px; font-size: 12px; }
+.preview { white-space: pre-wrap; font-size: 14px; max-height: 160px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.sentinel { height: 1px; }
+.sent .gl .ai-mark { font-size: 11px; opacity: .7; }
+.sent .tr.wait:empty { min-height: 0; }
