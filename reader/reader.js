@@ -6,6 +6,8 @@
 //   rbx  译文      id rbx_<书id>_<k>   { tr: { 句id: 译文 } }   句id 每 100 个一组（k = floor(句id/100)）
 //   rbg  查词记录  id rbg_<书id>       { g: { "句id|开始位置": { w, r, pos, base, def, note } } }
 //   rbp  阅读位置  id rbp_<书id>       { sid, at }
+// 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
+const VERSION = "1.01a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -740,7 +742,7 @@ function settingsView() {
   <div class="section-title">云同步</div>
   <div class="card">${!sb ? `<p class="muted">云同步没有配置。</p>` : sbUser ? `<p>已登录：${esc(sbUser.email)}</p><div class="row"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
     `<p class="muted">用刷题 App 的同一个账号登录。</p><label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:10px">登录</button>`}</div>
-  <p class="muted" style="text-align:center">书读 · 和刷题 App 共用账号和数据 · <a href="../">打开刷题 App</a></p>`;
+  <p class="muted" style="text-align:center">书读 ${VERSION} · 和刷题 App 共用账号和数据 · <a href="../">打开刷题 App</a></p>`;
   $("#prov").onchange = e => { settings.provider = e.target.value; saveSettings(); settingsView(); };
   const save = () => {
     const k = $("#key").value.trim(); if (k) settings.keys[p] = k; else delete settings.keys[p];
