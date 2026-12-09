@@ -19,5 +19,14 @@ for (const f of files) {
     for (const name of m[1].split(",").map(x => x.trim().split(/\s+as\s+/)[0]).filter(Boolean)) { n++; if (!ex.has(name)) { console.log(`FAIL ${f}: ${m[2]} 没有导出 ${name}`); bad++; } }
   }
 }
+// import * as X from "…"：检查 X.名字 的用法
+for (const f of files) {
+  const src = readFileSync(resolve(root, f), "utf8");
+  for (const m of src.matchAll(/import\s*\*\s*as\s+(\w+)\s+from\s*["'](\.[^"'?]+)[^"']*["']/g)) {
+    const target = resolve(root, dirname(f), m[2]); if (!existsSync(target)) { console.log(`FAIL ${f}: 找不到 ${m[2]}`); bad++; continue; }
+    const ex = exportsOf(target);
+    for (const u of new Set([...src.matchAll(new RegExp("\\b" + m[1] + "\\.([A-Za-z_$][\\w$]*)", "g"))].map(x => x[1]))) { n++; if (!ex.has(u)) { console.log(`FAIL ${f}: ${m[2]} 没有导出 ${u}（${m[1]}.${u}）`); bad++; } }
+  }
+}
 console.log(bad ? `FAIL 导入检查：${bad} 处不匹配（共 ${n} 个名字）` : `PASS 导入检查：${files.length} 个文件、${n} 个导入名字全部存在`);
 process.exit(bad ? 1 : 0);

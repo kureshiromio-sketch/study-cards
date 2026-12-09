@@ -1,0 +1,17 @@
+name: integration-tests
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: bash tests/run-all.sh logs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: test-logs, path: logs }

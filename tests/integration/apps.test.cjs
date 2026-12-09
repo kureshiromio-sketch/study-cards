@@ -161,6 +161,7 @@ T('IT24', '原刷题主流程（登录、刷题、错题、移出、同步、导
   await p.click('.opt:not([data-i="0"])'); await sleep(800);
   const prog = await idb(p, api => api.all().then(l => l.filter(x => x.kind === 'prog')));
   await p.goto(L.BASE + '#/wrong'); await sleep(800);
+  await p.click('[data-wg] .group-head').catch(() => {}); await sleep(500); // 展开题库分组
   const inWrong = /题目/.test(await p.innerText('body'));
   await p.click('[data-out]').catch(() => {}); await sleep(500);
   const prog2 = await idb(p, api => api.all().then(l => l.filter(x => x.kind === 'prog')));
@@ -206,6 +207,7 @@ T('IT07', '换账号后旧页面写入被拒绝并提示，不显示保存成功
   const p2 = await open(ctx, 'learn');
   // 让 p2 的广播晚到：直接在 p2 里拿旧 ctx 写
   const ctxA = await p2.evaluate(() => window.__stores.learn.ctx());
+  await p1.evaluate(() => window.__stores.root.logout());
   await login(p1, B.email, B.pw); await sleep(1500);
   const r = await p2.evaluate(async c => { const S = window.__stores.learn; const its = S.putMany([{ kind: 'lp', id: 'lp-late', data: { name: '迟到的写入' } }], { ctx: c }); const ok = await its.saved; return { ok, toast: document.querySelector('#toast')?.textContent || '' }; }, ctxA);
   await sleep(500);
