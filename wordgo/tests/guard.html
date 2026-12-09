@@ -1,0 +1,106 @@
+<!doctype html><meta charset="utf-8"><title>db-guard 测试</title><pre id="out"></pre>
+<script type="module">
+// 共享模块 shared/db-guard.js 的浏览器测试：用独立的测试数据库和模拟的 Supabase 客户端，不碰真实账号和数据
+import * as G from "../../shared/db-guard.js";
+const out = []; const log = (name, ok, info = "") => { out.push({ name, ok, info }); document.getElementById("out").textContent += `${ok ? "PASS" : "FAIL"}  ${name} ${info}\n`; };
+let n = 0;
+function openDB() { return new Promise((res, rej) => { const r = indexedDB.open("guard-test-" + (++n) + "-" + Date.now(), 1); r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+const tx = (db, stores, mode, fn) => new Promise((res, rej) => { const t = db.transaction(stores, mode); const r = fn(t); t.oncomplete = () => res(r && r.result !== undefined ? r.result : r); t.onerror = () => rej(t.error); });
+const putItems = (db, list) => tx(db, "items", "readwrite", t => { for (const it of list) t.objectStore("items").put(it); });
+const getAllItems = db => new Promise(res => { const r = db.transaction("items").objectStore("items").getAll(); r.onsuccess = () => res(r.result); });
+const metaSet = (db, k, v) => tx(db, "meta", "readwrite", t => { t.objectStore("meta").put(v, k); });
+const metaGet = (db, k) => new Promise(res => { const r = db.transaction("meta").objectStore("meta").get(k); r.onsuccess = () => res(r.result); });
+const it = (id, dirty, u = 1) => ({ id, kind: "wgw", data: { v: id }, updated_at: u, deleted: false, dirty });
+
+// 模拟 Supabase：同一个 server_ts 可以有很多行
+function fakeSb(rows, hooks = {}) {
+  return { rows, upserts: [], from() { const st = { f: [], lim: 1000 }; const b = {
+    select() { return b; }, eq(c, v) { st.uid = v; return b; }, gt(c, v) { st.gt = v; return b; },
+    or(s) { const m = s.match(/^server_ts\.gt\."([^"]+)",and\(server_ts\.eq\."([^"]+)",id\.gt\."((?:\\"|[^"])*)"\)$/); st.or = { ts: m[1], id: m[3].replace(/\\"/g, '"') }; return b; },
+    order() { return b; }, limit(n) { st.lim = n; return b; },
+    then(res) { let d = rows.slice().sort((a, b) => a.server_ts < b.server_ts ? -1 : a.server_ts > b.server_ts ? 1 : a.id < b.id ? -1 : 1);
+      if (st.gt) d = d.filter(r => r.server_ts > st.gt); if (st.or) d = d.filter(r => r.server_ts > st.or.ts || (r.server_ts === st.or.ts && r.id > st.or.id));
+      res({ data: d.slice(0, st.lim), error: null }); },
+    async upsert(list) { await hooks.onUpsert?.(list); this_.upserts.push(...list); return { error: null }; },
+  }; const this_ = this; return b; } };
+}
+
+(async () => {
+  // T01：A 离线时有未上传记录 → 退出（清库）→ B 登录 → A 再登录：A 的记录回来、仍待上传，B 看不到
+  { const db = await openDB(); await metaSet(db, "owner", "A"); await putItems(db, [it("a1", true), it("a2", true), it("c1", false)]);
+    const kept = await G.wipeLocal(db); const after = await getAllItems(db);
+    log("T01 退出时未上传的 2 条被保管、本机清空", kept === 2 && after.length === 0, `kept=${kept}`);
+    await G.ensureOwner(db, "B", { confirmClaim: async () => true });
+    log("T01 换成 B 后看不到 A 的记录", (await getAllItems(db)).length === 0 && (await metaGet(db, "owner")) === "B");
+    await putItems(db, [it("b1", true)]);
+    await G.ensureOwner(db, "A", { confirmClaim: async () => true });
+    const back = await getAllItems(db);
+    log("T01 A 再登录：A 的 2 条回来且待上传，B 的未上传记录被保管", back.length === 2 && back.every(x => x.dirty && x.id.startsWith("a")) && ((await metaGet(db, "stash:B")) || []).length === 1, back.map(x => x.id).join(","));
+    // 浏览器重启：保管区在 IndexedDB 里，重新打开仍在
+    log("T01 保管区在本地数据库里（重启后仍在）", ((await metaGet(db, "stash:B")) || []).length === 1); }
+
+  // T02/T22：旧数据没有归属 → 先问；选「先不要」不删也不并入；选「归入」才并入
+  { const db = await openDB(); await putItems(db, [it("old1", true), it("old2", false)]);
+    let asked = 0; await G.ensureOwner(db, "A", { confirmClaim: async n => { asked = n; return false; } });
+    log("T02 归属不明的未上传记录先问用户（1 条）", asked === 1);
+    log("T02 选「先不要」：不并入当前账号、不删除", (await getAllItems(db)).length === 0 && (await G.unclaimedCount(db)) === 1);
+    await G.ensureOwner(db, "A", { confirmClaim: async () => true });
+    log("T02 下次登录选「归入」：并入且待上传", (await getAllItems(db)).some(x => x.id === "old1" && x.dirty) && (await G.unclaimedCount(db)) === 0); }
+
+  // T03：本机已换账号后，旧任务的写入被拒绝
+  { const db = await openDB(); await metaSet(db, "owner", "B");
+    const okWrite = await G.putIfOwner(db, "A", [it("late", true)]);
+    log("T03 旧账号 A 的迟到写入不会进 B 的本机数据", okWrite === false && (await getAllItems(db)).length === 0); }
+
+  // T05：同一个 server_ts 有 2500 行（超过一页 1000）→ 全部拉到，不漏
+  { const db = await openDB(); await metaSet(db, "owner", "A");
+    const rows = []; for (let i = 0; i < 2500; i++) rows.push({ id: "r" + String(i).padStart(5, "0"), kind: "wgw", data: {}, updated_at: 5, deleted: false, server_ts: "2026-12-10T00:00:00.000000+00:00" });
+    rows.push({ id: "z", kind: "wgw", data: {}, updated_at: 5, deleted: false, server_ts: "2026-12-10T00:00:01.000000+00:00" });
+    const sb = fakeSb(rows);
+    const r = await G.syncItems({ sb, idb: db, userId: "A" });
+    log("T05 相同时间戳跨页：2501 行全部拉到", r.pulled.length === 2501 && (await getAllItems(db)).length === 2501, `pulled=${r.pulled.length}`);
+    const r2 = await G.syncItems({ sb, idb: db, userId: "A" });
+    log("T05 再同步不重复拉", r2.pulled.length === 0); }
+
+  // T04：上传读的是本地数据库（别的页面写的也传）；上传期间被改的记录保持待上传；本地更新的记录不被云端旧数据覆盖
+  { const db = await openDB(); await metaSet(db, "owner", "A");
+    await putItems(db, [it("x1", true, 10), it("x2", true, 10), it("x3", true, 50)]);
+    const sb = fakeSb([{ id: "x3", kind: "wgw", data: { v: "old" }, updated_at: 20, deleted: false, server_ts: "2026-12-10T00:00:00Z" }],
+      { onUpsert: async () => { await putItems(db, [it("x2", true, 11)]); } }); // 上传中途另一个页面改了 x2
+    const r = await G.syncItems({ sb, idb: db, userId: "A" });
+    const all = await getAllItems(db); const m = Object.fromEntries(all.map(x => [x.id, x]));
+    log("T04 别的页面写进本地库的记录也上传", sb.upserts.length === 3);
+    log("T04 上传期间被改的记录保持待上传", m.x2.dirty === true && m.x2.updated_at === 11 && m.x1.dirty === false);
+    log("T04 本地较新的记录不被云端旧版本覆盖", m.x3.data.v === "x3" && r.left === 1); }
+
+  // T04：锁争用 → 第二个拿不到（调用方稍后重试）；没有 Web Locks 时用租约，同样互斥
+  { let release; const p1 = G.withSyncLock(() => new Promise(r => { release = r; }));
+    await new Promise(r => setTimeout(r, 50));
+    const second = await G.withSyncLock(async () => "ran");
+    release(true); await p1;
+    const third = await G.withSyncLock(async () => "ran");
+    log("T04 Web Locks：同时只有一个在同步，释放后能再拿到", second === false && third === "ran");
+    const saved = Object.getOwnPropertyDescriptor(Navigator.prototype, "locks");
+    Object.defineProperty(navigator, "locks", { value: undefined, configurable: true });
+    // 模拟另一个标签正拿着租约
+    localStorage.setItem("study-cards-sync-lease", JSON.stringify({ tab: "other-tab", until: Date.now() + 60000 }));
+    const q2 = await G.withSyncLock(async () => "ran");
+    // 租约过期（那个标签被关掉了）→ 能拿到
+    localStorage.setItem("study-cards-sync-lease", JSON.stringify({ tab: "other-tab", until: Date.now() - 1 }));
+    const q3 = await G.withSyncLock(async () => "ran");
+    const leftover = localStorage.getItem("study-cards-sync-lease");
+    delete navigator.locks; if (saved) Object.defineProperty(Navigator.prototype, "locks", saved);
+    log("T04 没有 Web Locks：别的标签拿着租约时不同步，过期后能拿到，用完释放", q2 === false && q3 === "ran" && !leftover, `second=${q2}`); }
+
+  // 同步中途账号变了 → 立即停止，不写
+  { const db = await openDB(); await metaSet(db, "owner", "A");
+    const sb = fakeSb([{ id: "s1", kind: "wgw", data: {}, updated_at: 1, deleted: false, server_ts: "2026-12-10T00:00:00Z" }]);
+    const r = await G.syncItems({ sb, idb: db, userId: "A", isCurrent: () => false });
+    log("T03 同步过程中账号变了：停止且不写入", r.stale === true && (await getAllItems(db)).length === 0);
+    await metaSet(db, "owner", "B");
+    let threw = false; try { await G.syncItems({ sb, idb: db, userId: "A" }); } catch { threw = true; }
+    log("T03 本机数据不属于这个账号时拒绝同步", threw); }
+
+  window.__results = out;
+})().catch(e => { window.__results = [{ name: "脚本出错", ok: false, info: e.message + e.stack }]; });
+</script>

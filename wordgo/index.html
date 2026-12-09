@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>单词go</title>
+<meta name="theme-color" content="#0d9488">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="单词go">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="wordgo.css?v=1.01b">
+<script src="../config.js"></script>
+</head>
+<body>
+<header id="bar">
+  <button id="back" class="icon-btn" aria-label="返回">‹</button>
+  <h1 id="title">单词go</h1>
+  <span id="sync-dot" title="同步状态"></span>
+</header>
+<main id="view"></main>
+<nav id="tabs">
+  <a href="#/" data-tab="home">🏠<span>背单词</span></a>
+  <a href="#/books" data-tab="books">📒<span>单词本</span></a>
+  <a href="#/settings" data-tab="settings">⚙️<span>设置</span></a>
+</nav>
+<div id="toast"></div>
+<script type="module" src="wordgo.js?v=1.01b"></script>
+</body>
+</html>

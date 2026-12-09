@@ -1,0 +1,91 @@
+// 单词go 纯逻辑测试：node wordgo/tests/core.test.mjs
+// 不联网、不调用 AI；词汇量测验用固定种子模拟不同水平的用户
+import * as C from "../core.js";
+import { readFileSync } from "node:fs";
+const D = JSON.parse(readFileSync(new URL("../data/en.json", import.meta.url)));
+const fakes = JSON.parse(readFileSync(new URL("../data/en-fake.json", import.meta.url)));
+const byWord = new Map(), forms = new Map();
+for (const [w, , , , rank, pos, f] of D.rows) { byWord.set(w, { rank, pos }); for (const x of f ? f.split(" ") : []) { if (!forms.has(x)) forms.set(x, []); forms.get(x).push(w); } }
+const IRREG = { am: "be", are: "be", is: "be", was: "be", were: "be", has: "have", had: "have", did: "do", children: "child", people: "person" };
+for (const [f, w] of Object.entries(IRREG)) { if (!forms.has(f)) forms.set(f, []); forms.get(f).unshift(w); }
+const lex = { has: w => byWord.has(w), forms: w => forms.get(w) || [] };
+const pools = C.BANDS.map(([a, b]) => D.rows.filter(r => r[4] >= a && r[4] <= b && r[0].length > 2 && !r[0].includes("-") && !["abbr", "int", "art"].includes(r[5])).map(r => r[0]));
+
+let pass = 0, fail = 0; const fails = [];
+function ok(name, cond, info = "") { if (cond) pass++; else { fail++; fails.push(name + (info ? "：" + info : "")); } console.log(`${cond ? "PASS" : "FAIL"}  ${name}${info ? "  " + info : ""}`); }
+
+// ---------- T19 词形、大小写、缩写、连字符、子串 ----------
+const knownTop = w => (byWord.get(w)?.rank ?? 1e9) <= 3000;
+const chk = (s, t) => C.checkSentence(s, t, lex, knownTop);
+ok("T19 不规则变化命中目标词 ran→run", chk("She ran to the shop.", "run").hit);
+ok("T19 复数命中 apples→apple", chk("I bought three apples.", "apple").hit);
+ok("T19 缩写 don't 不算生词", chk("I don't like it.", "like").extra === 0, JSON.stringify(chk("I don't like it.", "like").unknown));
+ok("T19 子串不误命中 cat ≠ category", !chk("This category is new.", "cat").hit);
+ok("T19 连字符目标 well-known 命中并只标一段", (() => { const r = chk("He is a well-known man.", "well-known"); return r.hit && r.spans.length === 1; })());
+ok("T19 短语目标 give up 命中 gave up", chk("She gave up too soon.", "give up").hit);
+ok("T19 句中专名算生词（不自动当会）", chk("We met Zorblax at the park.", "park").extra === 1);
+ok("T19 句首大写普通词按普通词判断", chk("Yesterday we went home.", "home").extra === 0, JSON.stringify(chk("Yesterday we went home.", "home").unknown));
+ok("T19 星期不算生词", chk("We meet on Monday.", "meet").extra === 0);
+ok("T19 难词被检出 ostentatious", chk("She wore an ostentatious hat.", "hat").unknown.includes("ostentatious"));
+ok("T19 单个字母（除 a/I）算生词", chk("Press x now.", "press").unknown.includes("x"));
+ok("T19 不是「任一候选认识就过」：用最可信原形判断", (() => { const c = C.lemmaCandidates("found", lex); return c[0] === "found"; })(), JSON.stringify(C.lemmaCandidates("found", lex)));
+
+// ---------- T10/T09 干扰项 ----------
+ok("T09 近义释义被排除", C.pickDistractors(["放弃，抛弃"], ["抛弃，丢弃", "桌子", "快速的", "苹果", "跑"]).every(d => !d.includes("抛弃")));
+ok("T09 选项互不重叠（包含关系也算）", (() => { const d = C.pickDistractors(["红色"], ["桌子", "小桌子", "椅子", "苹果"]); return !(d.includes("桌子") && d.includes("小桌子")); })());
+ok("T09 不足 3 个时如实返回（调用方换题型）", C.pickDistractors(["a"], ["a", "a"]).length < 3);
+
+// ---------- T06 复习 ----------
+let p = C.nextProg(null, 3, 0); ok("T06 第一次认识：间隔 1 天", p.iv === 1 && p.n === 1);
+p = C.nextProg(p, 3, 1); ok("T06 第二次认识：间隔 3 天", p.iv === 3);
+p = C.nextProg(p, 1, 2); ok("T06 忘了：间隔归零、忘记次数+1", p.iv === 0 && p.lap === 1 && p.due === 2 + 600000);
+
+// ---------- T13 词汇量测验模拟 ----------
+function simulate(profile, seed) {
+  const r = C.rng(seed * 977 + 13);
+  const truth = new Map(); // 每个词这个人真的认不认识（固定）
+  const knows = w => { if (!truth.has(w)) truth.set(w, r() < profile.p(byWord.get(w).rank)); return truth.get(w); };
+  const T = C.newTest(pools, fakes, seed);
+  let it, n = 0;
+  while ((it = C.nextTestItem(T, pools)) && n++ < 400) {
+    if (it.fake) { C.answerTest(T, it, r() < profile.fa); continue; }
+    const k = knows(it.w);
+    const say = profile.guess != null ? r() < profile.guess : k || r() < (profile.lie || 0);
+    let ver;
+    if (say && r() < C.TEST.verifyP) ver = k ? r() < 0.95 : r() < 0.25;
+    C.answerTest(T, it, say, ver);
+  }
+  const est = C.estimate(T);
+  // 真实词汇量：词库每段里按同样概率认识的期望数
+  let trueN = 0; pools.forEach(pool => { for (const w of pool) trueN += profile.p(byWord.get(w).rank); });
+  return { est, trueN, answered: T.ans.length, fakesShown: T.ans.filter(a => a.fake).length };
+}
+const logistic = (c, w) => rank => 1 / (1 + Math.exp((rank - c) / w));
+const profiles = {
+  初学者: { p: r => r <= 1000 ? 0.95 : r >= 4000 ? 0 : 0.95 * (4000 - r) / 3000, fa: 0.02 },
+  中级: { p: r => 0.97 * logistic(5000, 1200)(r), fa: 0.05 },
+  高级: { p: r => 0.98 * logistic(15000, 4000)(r), fa: 0.05 },
+  偏科: { p: r => r >= 10001 && r <= 12000 ? 0.7 : 0.97 * logistic(5000, 1200)(r), fa: 0.05 },
+  乱点: { p: r => 0.97 * logistic(3000, 800)(r), fa: 0.5, guess: 0.5 },
+  全部认识: { p: () => 1, fa: 0 },
+  全不认识: { p: () => 0, fa: 0 },
+};
+console.log("\n词汇量测验模拟（每种 200 次，固定种子 1..200）");
+console.log("类型     真实期望  估计中位  平均绝对误差  相对误差  90%区间覆盖率  平均题数  可靠性标记");
+for (const [name, pr] of Object.entries(profiles)) {
+  const runs = []; for (let s = 1; s <= 200; s++) runs.push(simulate(pr, s));
+  const trueN = runs[0].trueN;
+  const ests = runs.map(r => r.est.est).sort((a, b) => a - b);
+  const mae = runs.reduce((s, r) => s + Math.abs(r.est.est - trueN), 0) / runs.length;
+  const cover = runs.filter(r => r.est.lo <= trueN && trueN <= r.est.hi).length / runs.length;
+  const len = runs.reduce((s, r) => s + r.answered, 0) / runs.length;
+  const flag = runs.filter(r => r.est.quality !== "ok").length / runs.length;
+  const fakesAll = runs.every(r => r.fakesShown === C.TEST.fakes);
+  console.log(`${name.padEnd(6, "　")}  ${String(Math.round(trueN)).padStart(7)}  ${String(ests[100]).padStart(7)}  ${String(Math.round(mae)).padStart(10)}  ${(mae / Math.max(trueN, 1) * 100).toFixed(0).padStart(6)}%  ${(cover * 100).toFixed(0).padStart(10)}%  ${len.toFixed(0).padStart(7)}  ${(flag * 100).toFixed(0)}% 标为不可靠`);
+  if (name === "乱点") ok("T13 乱点：多数结果被标为不可靠", flag >= 0.8, (flag * 100).toFixed(0) + "%");
+  else if (name !== "全不认识") ok(`T13 ${name}：90% 区间覆盖率 ≥ 75%`, cover >= 0.75, (cover * 100).toFixed(0) + "%");
+  ok(`T13 ${name}：8 个假词都出过`, fakesAll);
+  ok(`T13 ${name}：题数 ≤ 110`, len <= 110, len.toFixed(0));
+}
+console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
+if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }
