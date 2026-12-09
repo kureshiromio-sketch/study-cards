@@ -85,7 +85,8 @@ T('IT03', 'A 退出、B 登录：四 App 无 A 数据显示、写入或上传到
   await root.goto(L.BASE + '#/settings'); await sleep(600);
   await idb(root, (api, x) => api.put([x]), it('a-dirty', 'deck', { name: 'A没上传' }));
   st.offline = true; // 让 A 的待上传记录来不及上传
-  await root.click('#logout'); await sleep(2500);
+  await root.click('#logout');
+  await root.waitForSelector('#login', { timeout: 25000 }).catch(() => {}); await sleep(800); // 等退出流程走完（没网时先尝试上传，最多 8 秒）
   st.offline = false;
   const left = (await idb(root, api => api.all())).map(x => x.id);
   const aVisible = [];
@@ -145,6 +146,125 @@ T('IT13', '上传中退出/换账号：无错账号上传、A 记录不丢', asy
   const kept = (m['stash:' + AID] || []).filter(x => /^up-/.test(x.id)).length;
   await ctx.close();
   return { ok: bRows === 0 && aRows + kept >= 30, info: { uploadedUnderB: bRows, uploadedUnderA: aRows, keptForA: kept } };
+});
+
+
+// IT24 原刷题主流程：登录 → 拉取题库 → 刷题答错 → 错题本 → 移出 → 同步上传 → 导出备份
+T('IT24', '原刷题主流程（登录、刷题、错题、移出、同步、导出）无回归', async b => {
+  const { ctx, st } = await newCtx(b);
+  st.put(AID, { id: 'bank-x', kind: 'deck', data: { name: '测试题库' }, updated_at: 1 });
+  st.put(AID, { id: 'proj-x', kind: 'deck', data: { name: '测试项目', project: true, sources: ['bank-x'] }, updated_at: 1 });
+  for (let i = 0; i < 3; i++) st.put(AID, { id: 'cx' + i, kind: 'card', data: { type: 'choice', q: '题目' + i, options: ['对', '错A', '错B', '错C'], answer: 0, deckId: 'bank-x', order: i }, updated_at: 1 });
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw);
+  await p.goto(L.BASE + '#/project/proj-x'); await sleep(800);
+  await p.click('#go'); await sleep(800);
+  await p.click('.opt:not([data-i="0"])'); await sleep(800);
+  const prog = await idb(p, api => api.all().then(l => l.filter(x => x.kind === 'prog')));
+  await p.goto(L.BASE + '#/wrong'); await sleep(800);
+  const inWrong = /题目/.test(await p.innerText('body'));
+  await p.click('[data-out]').catch(() => {}); await sleep(500);
+  const prog2 = await idb(p, api => api.all().then(l => l.filter(x => x.kind === 'prog')));
+  await clickSync(p);
+  const up = st.rowsOf(AID).filter(r => r.kind === 'prog');
+  await p.goto(L.BASE + '#/settings'); await sleep(500);
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.click('#export')]);
+  await ctx.close();
+  const ok = prog.length === 1 && prog[0].data.inBook && inWrong && prog2[0]?.data.inBook === false && up.length === 1 && up[0].data.inBook === false && !!dl;
+  return { ok, info: { prog: prog.length, inWrong, removed: prog2[0]?.data.inBook === false, uploaded: up.length, download: !!dl } };
+});
+
+// IT02 + IT16 共享单词本：书读加词 → 单词go 能用 → 刷题单词本能看；本机文章的原句不进单词本、不上传
+T('IT02/IT16', 'A 登录后共享单词本互通；本机文章原句不进单词本', async b => {
+  const { ctx, st } = await newCtx(b);
+  const r = await open(ctx, 'reader'); await login(r, A.email, A.pw, 'reader');
+  await idb(r, (api, list) => api.put(list), seedBooks());
+  await r.goto(L.BASE + 'reader/#/'); await r.reload(); await sleep(1000);
+  const res = await r.evaluate(async ([LB, NB]) => {
+    const S = window.__shudu; const out = {};
+    S.reader.id = LB; S.addVocab({ t: '機密', start: 0 }, { def: '秘密', base: '機密' }, '機密本文SECRET-SENTENCE', null);
+    S.reader.id = NB; S.addVocab({ t: '普通', start: 0 }, { def: '一般', base: '普通' }, '普通的例句', null);
+    await new Promise(r => setTimeout(r, 300));
+    const it1 = S.items.get('vocab_' + encodeURIComponent('機密')), it2 = S.items.get('vocab_' + encodeURIComponent('普通'));
+    return { privNote: it1?.data.note ?? null, normNote: it2?.data.note ?? null };
+  }, [LB, NB]);
+  await clickSync(r);
+  const up = st.uploads().filter(x => /^vocab_/.test(x.id));
+  const secret = /SECRET-SENTENCE/.test(JSON.stringify(st.log.map(x => x.body)));
+  const w = await open(ctx, 'wordgo', '#/books'); await sleep(1500);
+  const wg = /我的单词本/.test(await w.innerText('body'));
+  const root = await open(ctx, 'root', '#/vocabulary'); await sleep(1000);
+  const rt = await root.innerText('body');
+  await ctx.close();
+  const ok = res.privNote === null && res.normNote === '普通的例句' && up.length === 2 && !secret && wg && /機密/.test(rt) && /普通/.test(rt);
+  return { ok, info: { ...res, uploadedVocab: up.length, secretInPayload: secret, wordgoShowsBook: wg, rootShows: /機密/.test(rt) && /普通/.test(rt) } };
+});
+
+// IT07 写入被拒绝要提示：别的标签换了账号后，旧页面的修改不保存，并提示
+T('IT07', '换账号后旧页面写入被拒绝并提示，不显示保存成功', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p1 = await open(ctx, 'root'); await login(p1, A.email, A.pw);
+  const p2 = await open(ctx, 'learn');
+  // 让 p2 的广播晚到：直接在 p2 里拿旧 ctx 写
+  const ctxA = await p2.evaluate(() => window.__stores.learn.ctx());
+  await login(p1, B.email, B.pw); await sleep(1500);
+  const r = await p2.evaluate(async c => { const S = window.__stores.learn; const its = S.putMany([{ kind: 'lp', id: 'lp-late', data: { name: '迟到的写入' } }], { ctx: c }); const ok = await its.saved; return { ok, toast: document.querySelector('#toast')?.textContent || '' }; }, ctxA);
+  await sleep(500);
+  const all = await idb(p1, api => api.all());
+  const m = await idb(p1, api => api.meta());
+  await ctx.close();
+  return { ok: r.ok === false && /没有保存|账号/.test(r.toast) && !all.some(x => x.id === 'lp-late') && !st.rowsOf(BID).some(x => x.id === 'lp-late'), info: { ...r, owner: m.owner === BID } };
+});
+
+// IT10 两个标签同时同步：不并行上传（锁），拿不到锁的稍后自动重试，不静默丢
+T('IT10', '两标签同时同步：不并行写云端，拿不到锁的自动重试', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p1 = await open(ctx, 'root'); await login(p1, A.email, A.pw);
+  const p2 = await open(ctx, 'wordgo');
+  await idb(p1, (api, list) => api.put(list), Array.from({ length: 450 }, (_, i) => it('lk' + i, 'deck', { name: 'x' + i })));
+  st.upsertDelay = 800;
+  await Promise.all([p1.evaluate(() => window.__stores.root.syncNow(true)), p2.evaluate(() => window.__stores.wordgo.syncNow(true))]);
+  await sleep(9000);
+  st.upsertDelay = 0;
+  // 检查 upsert 请求在时间上没有重叠（假服务端记录了开始时间；每个请求至少 800ms）
+  const ups = st.log.filter(x => x.method === 'POST' && x.path.startsWith('/rest/v1/items')).map(x => x.at).sort((a, b) => a - b);
+  let overlap = 0; for (let i = 1; i < ups.length; i++) if (ups[i] - ups[i - 1] < 700) overlap++;
+  const rows = st.rowsOf(AID).filter(r => /^lk\d+$/.test(r.id)).length;
+  const left = (await idb(p1, api => api.all())).filter(x => /^lk/.test(x.id) && x.dirty).length;
+  await ctx.close();
+  return { ok: overlap === 0 && rows === 450 && left === 0, info: { requests: ups.length, overlap, uploaded: rows, stillDirty: left } };
+});
+
+// IT21 AI：书读「只看原文」、单词go「不用 AI」时不发任何 AI 请求；首页不发请求
+T('IT21', 'AI 关闭时零请求，首页零请求', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'root');
+  await p.evaluate(() => { localStorage.setItem('wg_settings', JSON.stringify({ keyMode: 'off' })); localStorage.setItem('sd_settings', JSON.stringify({ aiOn: false, trMode: 'none', keys: { openai: 'sk-test' } })); localStorage.setItem('sc_settings', JSON.stringify({ keys: { openai: 'sk-test', claude: 'sk-ant-test' } })); });
+  await idb(p, (api, list) => api.put(list), seedBooks());
+  for (const app of Object.keys(L.APPS)) { const q = await open(ctx, app); await sleep(800); await q.close(); }
+  const r = await open(ctx, 'reader', '#/read/' + NB); await sleep(2500);
+  const w = await open(ctx, 'wordgo', '#/learn'); await sleep(2500);
+  const ai = st.log.filter(x => /^AI /.test(x.path));
+  await ctx.close();
+  return { ok: ai.length === 0, info: { aiRequests: ai.length } };
+});
+
+// IT22 四个 App 各自安装 Service Worker、断网能打开、互不删除缓存
+T('IT22', '四 App 独立 PWA 缓存：断网可打开、互不删除', async b => {
+  const { ctx, st } = await newCtx(b, { sw: true });
+  const pages = {};
+  for (const app of Object.keys(L.APPS)) { const p = await open(ctx, app); await p.evaluate(() => navigator.serviceWorker.ready).catch(() => {}); await sleep(1500); pages[app] = p; }
+  // 再访问一次，让 SW 接管后缓存模块
+  for (const p of Object.values(pages)) { await p.reload(); await sleep(1200); }
+  const keys = await pages.root.evaluate(() => caches.keys());
+  await ctx.setOffline(true);
+  const off = {};
+  for (const [app, p] of Object.entries(pages)) { await p.reload().catch(() => {}); await sleep(1500); off[app] = (await p.innerText('body').catch(() => '')).length > 20 && !(await p.innerText('body').catch(() => '')).includes('启动失败'); }
+  await ctx.setOffline(false);
+  const keys2 = await pages.root.evaluate(() => caches.keys());
+  const errs = ctx.errors.filter(e => /module|import|SyntaxError|版本不一致/.test(e));
+  await ctx.close();
+  const need = ['study-cards-v27', 'zhiwanwu-1.01b', 'shudu-1.01e', 'wordgo-1.01c'];
+  return { ok: need.every(k => keys.includes(k) && keys2.includes(k)) && Object.values(off).every(Boolean) && !errs.length, info: { caches: keys2, offline: off, errs: errs.slice(0, 2) } };
 });
 
 (async () => {

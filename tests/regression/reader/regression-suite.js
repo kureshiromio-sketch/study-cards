@@ -1,0 +1,280 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+// 用法：在仓库根目录起服务器 python3 -m http.server 8765，然后 FIX=<fixtures 目录>/ node regression-suite.js
+// big.txt（21MB 的 a）不放在这里，运行前会自动生成
+const FIX = process.env.FIX || __dirname + '/fixtures/';
+if (!fs.existsSync(FIX + 'big.txt')) fs.writeFileSync(FIX + 'big.txt', Buffer.alloc(21 * 1024 * 1024, 97));
+const BASE = process.env.BASE ? process.env.BASE + 'reader/' : 'http://localhost:8765/reader/';
+const results = [];
+const ok = (id, pass, detail) => { results.push({ id, pass, detail }); console.log((pass ? 'PASS ' : 'FAIL ') + id + ' ' + (detail || '')); };
+let browser;
+async function fresh(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
+  const ai = { calls: [], mode: 'ok', delay: 0, gate: null };
+  await ctx.route('https://api.openai.com/**', async r => {
+    const body = JSON.parse(r.request().postData()); const u = body.messages[1].content; ai.calls.push(u);
+    if (ai.gate) await ai.gate;
+    if (ai.delay) await new Promise(res => setTimeout(res, ai.delay));
+    if (ai.mode.startsWith('status:')) return r.fulfill({ status: +ai.mode.slice(7), json: { error: { message: 'mock error' } } });
+    if (ai.mode === 'badjson') return r.fulfill({ json: { choices: [{ message: { content: 'not json at all' } }], usage: { prompt_tokens: 10, completion_tokens: 5 } } });
+    let out;
+    if (u.includes('逐句翻译')) { const arr = JSON.parse(u.slice(u.lastIndexOf('\n') + 1)); const tgt = /翻译成(\S+?)，/.exec(u)[1]; out = Object.fromEntries(arr.map(([id, t]) => [id, `[${tgt}]` + t.slice(0, 6)])); }
+    else { const tgt = /这句话里的(\S+?)意思/.exec(u)?.[1]; out = { reading: 'よみ', pos: '名词', base: 'B', def: `[${tgt}]释义`, note: '' }; }
+    await r.fulfill({ json: { choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } } });
+  });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('dialog', d => d.accept().catch(() => {}));
+  pg.on('pageerror', e => errs.push(e.message));
+  await pg.goto(BASE);
+  await pg.evaluate(s => localStorage.setItem('sd_settings', JSON.stringify(s)), Object.assign({ provider: 'openai', keys: { openai: 'sk-test' }, keySrc: { openai: 'own' }, models: {}, target: 'zh', trMode: 'ondemand', budget: 200000, aiOn: true }, opts.settings || {}));
+  if (opts.sc) await pg.evaluate(s => localStorage.setItem('sc_settings', JSON.stringify(s)), opts.sc);
+  await pg.reload(); await pg.waitForTimeout(300);
+  return { ctx, pg, ai, errs };
+}
+async function importText(pg, text, { mode, title } = {}) {
+  await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200);
+  await pg.fill('#paste', text); if (title) await pg.fill('#ttl', title);
+  if (mode) await pg.selectOption('#trmode', mode);
+  await pg.click('#go'); await pg.waitForURL(/#\/read\//); await pg.waitForTimeout(300);
+  return pg.url().split('/').pop();
+}
+const items = pg => pg.evaluate(() => window.__shudu.idbAll());
+const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です。`).join('');
+(async () => {
+  browser = await chromium.launch();
+  // ---- T01 account isolation (db-guard v2) ----
+  { const { ctx, pg } = await fresh();
+    const r = await pg.evaluate(async () => {
+      const g = await import('/shared/db-guard.js');
+      const idb = await new Promise(res => { const q = indexedDB.open('study-cards', 1); q.onsuccess = () => res(q.result); });
+      const put = (list) => new Promise(res => { const tx = idb.transaction('items', 'readwrite'); list.forEach(i => tx.objectStore('items').put(i)); tx.oncomplete = res; });
+      const all = async () => (await new Promise(res => { const q = idb.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); })).map(i => i.id + (i.dirty ? '*' : '')).sort();
+      const out = {};
+      await put([{ id: 'rb_anonanonanon', kind: 'rb', data: {}, updated_at: 1, dirty: true }]);
+      await g.ensureOwner(idb, 'A', { confirmClaim: async () => false }); out.afterA = await all();
+      await put([{ id: 'rb_aaaaaaaaaaaa', kind: 'rb', data: {}, updated_at: 2, dirty: true }, { id: 'rb_asyncedaaaa', kind: 'rb', data: {}, updated_at: 2, dirty: false }]);
+      await g.ensureOwner(idb, 'B', { confirmClaim: async () => false }); out.afterB = await all();
+      await put([{ id: 'rb_bbbbbbbbbbbb', kind: 'rb', data: {}, updated_at: 3, dirty: true }]);
+      await g.ensureOwner(idb, 'A', { confirmClaim: async () => false }); out.backA = await all();
+      await g.wipeLocal(idb); out.logout = await all();
+      await g.ensureOwner(idb, 'B', { confirmClaim: async () => true }); out.B2 = await all();
+      return out;
+    });
+    const pass = r.afterA.length === 0 && r.afterB.length === 0 && JSON.stringify(r.backA) === '["rb_aaaaaaaaaaaa*"]' && r.logout.length === 0 && r.B2.includes('rb_bbbbbbbbbbbb*') && r.B2.includes('rb_anonanonanon*');
+    ok('T01 账号隔离/暂存恢复（db-guard 第二版）', pass, JSON.stringify(r)); await ctx.close(); }
+  // ---- T03 encodings ----
+  { const { ctx, pg } = await fresh(); const exp = JSON.parse(fs.readFileSync(FIX + 'expected.json'));
+    const bad = [];
+    for (const [f, t] of Object.entries(exp)) {
+      await pg.goto(BASE + '#/import'); await pg.waitForTimeout(150);
+      await pg.setInputFiles('#file', FIX + f); await pg.waitForTimeout(300);
+      const pv = await pg.textContent('#pv'); const enc = await pg.isVisible('#encrow') ? await pg.inputValue('#enc') : '';
+      if (pv.replace('…', '') !== t.slice(0, 400)) bad.push(`${f}→${enc}:${pv.slice(0, 15)}`);
+    }
+    // manual switch
+    await pg.goto(BASE + '#/import'); await pg.waitForTimeout(150);
+    await pg.setInputFiles('#file', FIX + 'zh_gb.txt'); await pg.waitForTimeout(300);
+    await pg.selectOption('#enc', 'big5'); const wrong = await pg.textContent('#pv'); await pg.selectOption('#enc', 'gb18030'); const right = await pg.textContent('#pv');
+    ok('T03 编码识别 10 个样本', !bad.length, bad.join(' | ') || 'all correct');
+    ok('T03 手动切换编码', wrong !== right && right.startsWith('我们'), right.slice(0, 10));
+    // docx order
+    await pg.goto(BASE + '#/import'); await pg.waitForTimeout(150);
+    await pg.setInputFiles('#file', FIX + 'neko.docx'); await pg.waitForTimeout(400);
+    ok('T03 docx 段落顺序', (await pg.textContent('#pv')).startsWith('吾輩は猫である。名前はまだ無い。\n「どこで'));
+    await ctx.close(); }
+  // ---- T04 bad files ----
+  { const { ctx, pg } = await fresh(); const msgs = {};
+    for (const f of ['empty.txt', 'broken.docx', 'big.txt', 'noimg.docx']) {
+      await pg.goto(BASE + '#/import'); await pg.waitForTimeout(150);
+      await pg.setInputFiles('#file', FIX + f); await pg.waitForTimeout(500);
+      msgs[f] = await pg.textContent('#toast');
+    }
+    // double click import
+    await pg.goto(BASE + '#/import'); await pg.waitForTimeout(150); await pg.fill('#paste', 'Hello world. Second line.');
+    await pg.evaluate(() => { document.querySelector('#go').click(); document.querySelector('#go').click(); document.querySelector('#go').click(); });
+    await pg.waitForTimeout(800);
+    const books = (await items(pg)).filter(i => i.kind === 'rb').length;
+    ok('T04 空/损坏/超大/无文字文件', /空/.test(msgs['empty.txt']) && /损坏/.test(msgs['broken.docx']) && /太大/.test(msgs['big.txt']) && /没有读到文字/.test(msgs['noimg.docx']), JSON.stringify(msgs));
+    ok('T04 连点导入只建一本', books === 1, 'books=' + books);
+    await ctx.close(); }
+  // ---- T05 gloss dedupe, switch book ----
+  { const { ctx, pg, ai } = await fresh({ settings: { trMode: 'none' } });
+    const A = await importText(pg, '今日はいい天気ですね。明日も晴れるでしょう。', { mode: 'none', title: 'A' });
+    await pg.waitForSelector('.sent .t'); ai.delay = 1500;
+    const t = pg.locator('.sent[data-sid="0"] .t').nth(3);
+    for (let i = 0; i < 5; i++) await t.click();
+    await pg.waitForTimeout(2000);
+    const n1 = ai.calls.length;
+    await t.click(); await pg.waitForTimeout(300); const n2 = ai.calls.length;
+    ok('T05 同一个词连点 5 次只发 1 个请求，之后用缓存', n1 === 1 && n2 === 1, `${n1},${n2}`);
+    // click word in A, switch to B before reply
+    await pg.locator('.sent[data-sid="1"] .t').nth(0).click();
+    const B = await importText(pg, '吾輩は猫である。名前はまだ無い。', { mode: 'none', title: 'B' });
+    await pg.waitForTimeout(2500);
+    const its = await items(pg);
+    const bG = its.filter(i => i.id.startsWith('rbg_' + B)); const aG = its.filter(i => i.id.startsWith('rbg_' + A));
+    const glText = await pg.textContent('.sent[data-sid="1"] .gl');
+    ok('T05 换书后旧响应不写入新书、不显示', bG.length === 0 && aG.length === 2 && !glText.includes('释义'), `B=${bG.length} A=${aG.length} gl="${glText}"`);
+    await ctx.close(); }
+  // ---- T06 target language ----
+  { const { ctx, pg, ai } = await fresh();
+    const id = await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(1500);
+    const zh = await pg.textContent('.sent[data-sid="0"] .tr');
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.target = 'en'; localStorage.sd_settings = JSON.stringify(s); });
+    await pg.reload(); await pg.waitForTimeout(1500);
+    const en = await pg.textContent('.sent[data-sid="0"] .tr');
+    const c1 = ai.calls.length;
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.target = 'zh'; localStorage.sd_settings = JSON.stringify(s); });
+    await pg.reload(); await pg.waitForTimeout(1500);
+    const zh2 = await pg.textContent('.sent[data-sid="0"] .tr');
+    ok('T06 中/英译文分开缓存，切回不重复请求', zh.startsWith('[简体中文]') && en.startsWith('[英语]') && zh2 === zh && ai.calls.length === c1, `${zh} | ${en} | ${zh2} calls ${c1}->${ai.calls.length}`);
+    await ctx.close(); }
+  // ---- T07 modes & budget ----
+  { const { ctx, pg, ai } = await fresh();
+    await importText(pg, JA, { mode: 'none' }); await pg.waitForTimeout(1500);
+    ok('T07 只看原文：0 个请求', ai.calls.length === 0, 'calls=' + ai.calls.length);
+    const id2 = await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(2000);
+    const tr1 = (await items(pg)).filter(i => i.id.startsWith('rbx_' + id2)).length;
+    ok('T07 按需：只翻译可见附近', tr1 > 0 && tr1 < 60, 'translated=' + tr1 + ' calls=' + ai.calls.length);
+    const c0 = ai.calls.length;
+    const id3 = await importText(pg, JA, { mode: 'manual' }); await pg.waitForTimeout(1000);
+    const cm = ai.calls.length - c0;
+    await pg.click('.sent[data-sid="2"] .tr'); await pg.waitForTimeout(800);
+    const m2 = (await items(pg)).filter(i => i.id.startsWith('rbx_' + id3)).map(i => i.id.split('_').pop());
+    ok('T07 手动：不点不翻，点哪句翻哪句', cm === 0 && m2.length === 1 && m2[0] === '2', `before=${cm} got=${m2}`);
+    const c1 = ai.calls.length;
+    const id4 = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(3000);
+    const full = (await items(pg)).filter(i => i.id.startsWith('rbx_' + id4)).length;
+    ok('T07 全文：确认后全部翻译', full === 60, 'translated=' + full + ' reqs=' + (ai.calls.length - c1));
+    // budget: each request reports 150 tokens; budget 300 → 2 requests
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.budget = 300; localStorage.sd_settings = JSON.stringify(s); });
+    await pg.reload(); await pg.waitForTimeout(300);
+    const c2 = ai.calls.length;
+    const id5 = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(3000);
+    const st = await pg.textContent('#rstat');
+    ok('T07 预算到了就停', ai.calls.length - c2 === 2 && /已到上限/.test(st), `reqs=${ai.calls.length - c2} stat=${st}`);
+    // pause
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.budget = 1e9; localStorage.sd_settings = JSON.stringify(s); });
+    await pg.reload(); await pg.waitForTimeout(300); ai.delay = 800;
+    const c3 = ai.calls.length;
+    const id6 = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(500);
+    await pg.click('#trctl'); await pg.click('.menu button:has-text("暂停翻译")'); await pg.waitForTimeout(2500);
+    ok('T07 暂停后不再开新批次', ai.calls.length - c3 === 1 && /已暂停/.test(await pg.textContent('#rstat')), 'reqs=' + (ai.calls.length - c3));
+    await ctx.close(); }
+  // ---- T08 errors ----
+  for (const [mode, expect, maxReq] of [['status:401', /Key 不对/, 1], ['status:429', /429/, 3], ['status:500', /500/, 3], ['badjson', /格式不对/, 3]]) {
+    const { ctx, pg, ai } = await fresh(); ai.mode = mode;
+    await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(10000);
+    const st = await pg.getAttribute('#rstat', 'title'); const n = ai.calls.length;
+    await pg.waitForTimeout(3000);
+    ok(`T08 ${mode}：可读错误、有限重试`, expect.test(st) && n === maxReq && ai.calls.length === n, `title=${st} reqs=${n}`);
+    await ctx.close();
+  }
+  { const { ctx, pg, ai } = await fresh();
+    await ctx.setOffline(true); await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(800);
+    const st = await pg.textContent('#rstat'); ok('T08 离线：不请求、显示离线', ai.calls.length === 0 && /离线/.test(st), st);
+    await ctx.setOffline(false); await pg.evaluate(() => dispatchEvent(new Event('online'))); await pg.waitForTimeout(1500);
+    ok('T08 恢复联网后继续', ai.calls.length > 0, 'calls=' + ai.calls.length);
+    await ctx.close(); }
+  // ---- T09 delete / edit during translate ----
+  { const { ctx, pg, ai } = await fresh(); ai.delay = 1500;
+    const id = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(400);
+    await pg.goto(BASE + '#/'); await pg.click(`.book-row[data-id="${id}"] .more-btn`); await pg.click('.menu button:has-text("删除")');
+    await pg.waitForTimeout(2500);
+    const left = (await items(pg)).filter(i => i.id.includes(id) && !i.deleted);
+    ok('T09 翻译中删书：不留孤立记录', left.length === 0, 'live=' + left.map(i => i.id).join(','));
+    ai.delay = 1500;
+    const id2 = await importText(pg, 'One. Two. Three. Four.', { mode: 'full' }); await pg.waitForTimeout(300);
+    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("和下一句合并")');
+    await pg.waitForTimeout(4000);
+    const its = (await items(pg)).filter(i => i.id.startsWith('rbx_' + id2) && !i.deleted).map(i => i.id.split('_').pop()).sort();
+    ok('T09 翻译中合并句子：旧句不写入，新句重新翻译', JSON.stringify(its) === JSON.stringify(['2', '3', '4']), its.join(','));
+    await ctx.close(); }
+  // ---- T10 edit re-render, position ----
+  { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });
+    const id = await importText(pg, JA, { mode: 'none' }); await pg.waitForSelector('.sent[data-sid="0"] .t');
+    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("和下一句合并")'); await pg.waitForTimeout(800);
+    const clickable = await pg.locator('.sent').first().locator('.t').count();
+    ok('T10 编辑后重渲染，词仍可点', clickable > 0, 'tokens=' + clickable);
+    await pg.locator('.sent').nth(30).scrollIntoViewIfNeeded(); await pg.evaluate(() => window.scrollBy(0, 100)); await pg.waitForTimeout(1500);
+    const top = await pg.evaluate(() => window.__shudu.reader.topSid);
+    const B = await importText(pg, 'Alpha. Beta. Gamma.', { mode: 'none' });
+    const bTop = await pg.evaluate(() => window.__shudu.reader.topSid);
+    await pg.goto(BASE + '#/read/' + id); await pg.waitForTimeout(800);
+    const back = await pg.evaluate(() => window.__shudu.reader.topSid);
+    await pg.reload(); await pg.waitForTimeout(1200);
+    const afterReload = await pg.evaluate(() => window.__shudu.reader.topSid);
+    ok('T10 各书独立续读（含刷新）', bTop === 0 && back === top && afterReload === top && top > 20, `A=${top} B=${bTop} back=${back} reload=${afterReload}`);
+    await pg.goto(BASE + '#/'); await pg.waitForTimeout(300);
+    const pct = await pg.$$eval('.book-row', r => r.map(x => x.querySelector('.rp').textContent + '|' + x.querySelector('.trp').textContent));
+    ok('T16 书架：阅读进度和翻译分开', pct.some(p => p.startsWith('0%')) && pct.some(p => !p.startsWith('0%')), pct.join(' ; '));
+    await ctx.close(); }
+  // ---- T11 key inherit / disable ----
+  { const { ctx, pg, ai } = await fresh({ settings: { keys: {}, keySrc: {}, provider: 'openai' }, sc: { keys: { openai: 'sk-fromsc1234' }, models: { openai: 'gpt-from-sc' } } });
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300);
+    const eff = await pg.textContent('#ai-eff');
+    await pg.selectOption('#ksrc', 'own'); await pg.click('#ai-save'); await pg.waitForTimeout(200);
+    const eff2 = await pg.textContent('#ai-eff');
+    await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(1200);
+    const n1 = ai.calls.length;
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); await pg.selectOption('#ksrc', 'inherit'); await pg.uncheck('#aion'); await pg.click('#ai-save');
+    await pg.goto(BASE + '#/'); await pg.click('.book'); await pg.waitForTimeout(1200);
+    const n2 = ai.calls.length;
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); await pg.check('#aion'); await pg.click('#ai-test'); await pg.waitForTimeout(800);
+    const n3 = ai.calls.length; const testMsg = await pg.textContent('#ai-msg');
+    ok('T11 沿用旧版 Key 时显示来源和模型', /沿用刷题 App/.test(eff) && /gpt-from-sc/.test(eff) && /1234/.test(eff), eff);
+    ok('T11 改成自己填但留空 → 不调用', /没有填写/.test(eff2) && n1 === 0, `${eff2} calls=${n1}`);
+    ok('T11 关闭 AI → 不调用；测试只发 1 个请求', n2 === 0 && n3 === 1 && /可以用/.test(testMsg), `n2=${n2} n3=${n3}`);
+    await ctx.close(); }
+  // ---- T12 speech mock ----
+  { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });
+    await pg.addInitScript(() => {});
+    await importText(pg, 'One. Two. Three.', { mode: 'none' });
+    const r = await pg.evaluate(async () => {
+      const log = []; let failAt = 1, n = 0;
+      window.speechSynthesis.speak = u => { const i = n++; log.push(u.text); setTimeout(() => { if (i === failAt) u.onerror({ error: 'synthesis-failed' }); else u.onend(); }, 50); };
+      window.speechSynthesis.cancel = () => {};
+      document.querySelector('#play').click();
+      await new Promise(r => setTimeout(r, 500));
+      const afterFail = { btn: document.querySelector('#play').textContent, toast: document.querySelector('#toast').textContent, playing: document.querySelectorAll('.sent.playing').length };
+      failAt = -1; document.querySelector('#play').click();
+      await new Promise(r => setTimeout(r, 500));
+      return { log, afterFail, end: document.querySelector('#toast').textContent };
+    });
+    ok('T12 朗读出错会暂停并提示，可继续', /继续/.test(r.afterFail.btn) && /出错/.test(r.afterFail.toast) && r.afterFail.playing === 0 && JSON.stringify(r.log) === '["One.","Two.","Two.","Three."]' && /读完/.test(r.end), JSON.stringify(r));
+    await ctx.close(); }
+  // ---- T13 perf ----
+  { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });
+    await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200);
+    await pg.setInputFiles('#file', FIX + 'long_ja.txt'); await pg.waitForTimeout(300);
+    await pg.selectOption('#trmode', 'none');
+    const t0 = Date.now(); await pg.click('#go'); await pg.waitForURL(/#\/read\//); await pg.waitForSelector('.sent'); const tImport = Date.now() - t0;
+    const n = await pg.evaluate(() => window.__shudu.reader.order.length);
+    const dom = await pg.$$eval('.sent', e => e.length);
+    const t1 = Date.now();
+    for (let i = 0; i < 40; i++) { await pg.mouse.wheel(0, 3000); await pg.waitForTimeout(60); }
+    const tScroll = Date.now() - t1;
+    const dom2 = await pg.$$eval('.sent', e => e.length); const top = await pg.evaluate(() => window.__shudu.reader.topSid);
+    const mem = await pg.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1);
+    await pg.click('#close'); await pg.click('.book'); await pg.waitForTimeout(800);
+    const back = await pg.evaluate(() => window.__shudu.reader.topSid);
+    ok('T13 1.2 万句：导入、分段渲染、滚动、续读', n === 12000 && dom <= 400 && dom2 <= 400 && top > 100 && back === top, `sents=${n} import=${tImport}ms dom=${dom}/${dom2} scroll40=${tScroll}ms top=${top} back=${back} heap=${mem}MB`);
+    await ctx.close(); }
+  // ---- T14 main app still loads ----
+  { const ctx = await browser.newContext(); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto('http://localhost:8765/'); await pg.waitForTimeout(1500);
+    ok('T14 刷题 App 首页无报错', errs.length === 0 && (await pg.textContent('#title')).length > 0, errs.join(';'));
+    await ctx.close(); }
+  // ---- vocab ----
+  { const { ctx, pg } = await fresh();
+    await importText(pg, '今日はいい天気ですね。', { mode: 'none' }); await pg.waitForSelector('.sent .t');
+    await pg.locator('.sent .t').nth(3).click(); await pg.waitForTimeout(400); await pg.click('.addv'); await pg.waitForTimeout(200);
+    await pg.locator('.sent .t').nth(0).click(); await pg.locator('.sent .t').nth(3).click(); await pg.waitForTimeout(300);
+    const btn = await pg.textContent('.addv');
+    const v = (await items(pg)).filter(i => i.id.startsWith('vocab_'));
+    ok('T16 单词本：加入、去重、显示已收录', v.length === 1 && /已在单词本/.test(btn), v.map(i => i.id + ':' + i.data.q).join());
+    await ctx.close(); }
+  await browser.close();
+  fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
+  console.log(`\n${results.filter(r => r.pass).length}/${results.length} passed`);
+})();
