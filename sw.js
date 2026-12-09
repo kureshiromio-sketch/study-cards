@@ -6,8 +6,8 @@ self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
-  // 子 App（reader/ 等）由它们自己的 service worker 处理
-  if (url.origin === location.origin && /\/(reader|learn)\//.test(url.pathname)) return;
+  // 子 App（单词go 等）由它们自己的 service worker 处理
+  if (url.origin === location.origin && /\/(reader|learn|wordgo)\//.test(url.pathname)) return;
   if (url.origin === location.origin) {
     // 先用网络拿最新版，失败再用缓存
     e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));

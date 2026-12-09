@@ -7,9 +7,9 @@
 //   rbg  查词      id rbg_<书>_<目标语言>_<句id>_<词开始位置>  { w, r, pos, base, def, note, h, ai }
 //   rbp  阅读位置  id rbp_<书>                    { sid, idx, at }
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
-import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner, enterAnon } from "../shared/db-guard.js";
+import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner, wipeLocal, syncItems } from "../shared/db-guard.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.01c";
+const VERSION = "1.01d";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -141,7 +141,7 @@ async function initSupabase() {
 async function checkOwner() {
   if (!sbUser || !idb) return;
   const changed = await ensureOwner(idb, sbUser.id, {
-    confirmClaim: async () => !books().length || confirm(`这台设备上有未登录时导入的 ${books().length} 篇文章，要并入账号 ${sbUser.email || ""} 吗？\n选「取消」的话，它们会先收起来，退出登录后还能看到。`),
+    confirmClaim: async n => confirm(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的记录（可能包括书读的文章）。\n要把它们归入账号 ${sbUser.email || ""} 吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。`),
   });
   if (changed) { await reloadItems(); stopSpeech(); trCancel(); toast("已切换账号，本机数据已换成这个账号的", 3500); route(); }
 }
@@ -160,47 +160,17 @@ async function doSync(manual) {
   syncing = true; setDot("busy");
   const user = sbUser; // 整次同步固定在这个账号上，中途换账号就作废
   let changed = false;
-  const stillSame = () => { if (sbUser?.id !== user.id) throw new Error("账号已切换，本次同步作废"); };
   try {
-    await checkOwner(); stillSame();
-    if ((await meta("owner")) !== user.id) throw new Error("本机数据归属未确认");
-    const metaKey = "lastPull_" + user.id;
-    let since = (await meta(metaKey)) || "1970-01-01T00:00:00Z";
-    for (;;) {
-      const { data, error } = await sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").gt("server_ts", since).order("server_ts").limit(1000);
-      if (error) throw error; stillSame();
-      const toSave = [];
-      for (const r of data) {
-        const cur = items.get(r.id); const ru = Number(r.updated_at);
-        if (!cur || !cur.dirty || ru >= cur.updated_at) {
-          const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: r.deleted, dirty: false };
-          items.set(r.id, it); toSave.push(it); if (/^rb/.test(r.kind) && r.kind !== "rbp") changed = true;
-        }
-        since = r.server_ts;
-      }
-      await idbWrite(toSave);
-      if (data.length < 1000) break;
-    }
-    await meta(metaKey, since);
+    await checkOwner();
+    if (sbUser?.id !== user.id) throw new Error("账号已切换，本次同步作废");
     const local = localOnlyIds();
-    const dirty = [...items.values()].filter(it => it.dirty && !(it.kind.startsWith("rb") && local.has(bookIdOf(it.id))));
-    // 按大小分批上传（单次请求约 1MB 以内）
-    let chunk = [], size = 0;
-    const flush = async () => {
-      if (!chunk.length) return; stillSame();
-      const rows = chunk.map(it => ({ user_id: user.id, id: it.id, kind: it.kind, data: it.data, updated_at: it.updated_at, deleted: it.deleted }));
-      const { error } = await sb.from("items").upsert(rows, { onConflict: "user_id,id" });
-      if (error) throw error;
-      const saved = [];
-      for (const it of chunk) { const cur = items.get(it.id); if (cur && cur.updated_at === it.updated_at) { cur.dirty = false; saved.push(cur); } }
-      await idbWrite(saved); chunk = []; size = 0;
-    };
-    for (const it of dirty) {
-      const n = JSON.stringify(it.data).length;
-      if (chunk.length && (size + n > 1_000_000 || chunk.length >= 300)) await flush();
-      chunk.push(it); size += n;
-    }
-    await flush();
+    const r = await syncItems({
+      sb, idb, userId: user.id, memory: items,
+      isCurrent: () => sbUser?.id === user.id,
+      skip: it => it.kind.startsWith("rb") && local.has(bookIdOf(it.id)), // 只存本机的书不上传
+    });
+    if (r.stale) throw new Error("账号已切换，本次同步作废");
+    changed = r.pulled.some(it => /^rb/.test(it.kind) && it.kind !== "rbp");
     setDot("ok"); if (manual) toast("同步完成");
     if (changed) dataChanged();
   } catch (e) { console.error(e); setDot("err"); if (manual) toast("同步失败：" + (e.message || e)); }
@@ -1186,7 +1156,7 @@ function settingsView() {
   <div class="section-title">云同步</div>
   <div class="card">${!sb ? `<p class="muted">云同步没有配置。</p>` : sbUser ? `<p>已登录：${esc(sbUser.email)}</p><div class="row"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
     `<p class="muted">用刷题 App 的同一个账号登录。</p><label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:10px">登录</button>`}
-    <p class="muted">换账号登录时，这台设备上的数据会换成新账号的；上一个账号还没上传的改动会先收好，那个账号再登录时放回去。</p></div>
+    <p class="muted">换账号或退出登录时，这台设备上的数据会换成新账号的；上一个账号还没上传的改动会单独保管（不删除），那个账号再登录时自动放回去。</p></div>
   <p class="muted" style="text-align:center">书读 ${VERSION} · 和刷题 App 共用账号和数据 · <a href="../">打开刷题 App</a></p>`;
   const showEff = () => {
     const why = aiReady();
@@ -1236,7 +1206,7 @@ function settingsView() {
   $("#sync")?.addEventListener("click", () => syncNow(true));
   $("#logout")?.addEventListener("click", async () => {
     await syncNow(); // 退出前先把能上传的上传；上传不了的会暂存给这个账号
-    await sb.auth.signOut(); sbUser = null; await enterAnon(idb); await reloadItems(); setDot(""); settingsView();
+    await sb.auth.signOut(); sbUser = null; await wipeLocal(idb); await reloadItems(); setDot(""); settingsView();
   });
   $("#login")?.addEventListener("click", async () => {
     const { data, error } = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value });
