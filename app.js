@@ -121,7 +121,7 @@ function idbPutMany(list) {
 // 同时开着的另一个页面（知万物或另一个标签）写了数据库 → 读进内存，避免用旧数据覆盖
 onBroadcast(async msg => {
   if (!idb) return;
-  if (msg.type === "wipe") { items.clear(); if (!document.body.classList.contains("studying")) route(); return; }
+  if (msg.type === "wipe") { items.clear(); for (const it of await idbAll()) items.set(it.id, it); if (!document.body.classList.contains("studying")) route(); return; }
   if (msg.type !== "items") return;
   for (const it of await idbGetMany(idb, msg.ids)) { const cur = items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) items.set(it.id, it); }
 });

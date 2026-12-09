@@ -14,7 +14,7 @@
 //   lpos 阅读位置  id = lpos  { hash, point, at, proj:{项目id:{hash,point}} }
 // 题目 Q = { id, type, q, options?, answer, note, match?, tol?, unit?, rubric?, partial?, flag? }
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
-import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner, wipeLocal } from "../shared/db-guard.js";
+import { broadcast, onBroadcast, idbGetMany, withSyncLock, ensureOwner, enterAnon } from "../shared/db-guard.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "1.01a";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -143,7 +143,7 @@ const remove = ids => writeBatch([], ids);
 // 其他页面（旧版或另一个标签）写了数据库 → 读进内存
 onBroadcast(async msg => {
   if (!idb) return;
-  if (msg.type === "wipe") { items.clear(); P = null; route(true); return; }
+  if (msg.type === "wipe") { await reloadItems(); P = null; if (!guard) route(true); return; }
   if (msg.type !== "items") return;
   const fresh = await idbGetMany(idb, msg.ids); let changed = false;
   for (const it of fresh) { const cur = items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) { items.set(it.id, it); if (/^l/.test(it.kind)) changed = true; } }
@@ -1352,8 +1352,8 @@ function settingsView() {
   $("#logout", pg)?.addEventListener("click", async () => {
     if ([...items.values()].some(it => it.dirty)) await syncNow();
     const left = [...items.values()].filter(it => it.dirty).length;
-    if (!await confirmBox("退出登录", `退出后这台设备上的学习数据会清掉，下次登录再从云端取回。${left ? `\n注意：还有 ${left} 条修改没同步上去（可能没网），退出会丢失。` : ""}`, "退出", "取消", !!left)) return;
-    await sb.auth.signOut(); sbUser = null; await wipeLocal(idb); items.clear(); P = null; setDot(""); settingsView();
+    if (!await confirmBox("退出登录", `退出后这台设备上的学习数据会清掉，下次登录再从云端取回。${left ? `\n还有 ${left} 条修改没同步上去（可能没网），会先存在这台设备上，下次用这个账号登录时再上传。` : ""}`, "退出", "取消")) return;
+    await sb.auth.signOut(); sbUser = null; await enterAnon(idb); await reloadItems(); P = null; setDot(""); settingsView();
   });
   $("#login", pg)?.addEventListener("click", async () => {
     const { data, error } = await sb.auth.signInWithPassword({ email: $("#em", pg).value.trim(), password: $("#pw", pg).value });
