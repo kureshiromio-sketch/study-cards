@@ -5,7 +5,10 @@
 //   lc   章节      id = lc_<项目id>_<键>  { projectId, key, order, title, intro, practice:[Q] }
 //   lk   知识点    id = lk_<项目id>_<键>  { projectId, chapterId, key, order, title, body, quiz:[Q], flag }
 //   lst  学习记录  id = lst_<项目id>  { seen:{知识点id:ts}, done:{章节id:ts}, prac:{章节id:{last,total,best,at}},
-//                                       q:{题id:{ok,ng,streak,last,at}}, star:{题id:1}, mini:{题id:作答}, exams:[{id,at,score,total,secs}] }
+//                                       mini:{题id:作答}, exams:[{id,at,score,total,secs}] }
+//   prog 错题与掌握记录：和旧版刷题 App 共用同一种数据（一个账号一个错题本）
+//        id = p_lq_<项目id>_<题id>  { src:"zw", cardId:"lq_<项目id>_<题id>", deckId:项目id, qid, chapterId, pointId,
+//                                    box, seen, right, wrong, streak, inBook, firstAt, lastAt, due, star }
 //   lex  进行中的模拟考  id = lex_<项目id>  { id, qs:[题目快照], ans, marks, idx, startedAt, deadline, submitted, score, secs, self }
 //   lexh 考过的试卷快照  id = lexh_<项目id>_<考试id>（同 lex，已交卷），最多保留 20 份
 //   lpos 阅读位置  id = lpos  { hash, point, at, proj:{项目id:{hash,point}} }
@@ -233,7 +236,7 @@ const byOrder = (a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.updated
 const projects = () => all("lp").sort(byOrder);
 const chaptersOf = pid => all("lc").filter(c => c.data.projectId === pid).sort(byOrder);
 const pointsOf = cid => all("lk").filter(k => k.data.chapterId === cid).sort(byOrder);
-const emptyStat = () => ({ seen: {}, done: {}, prac: {}, q: {}, star: {}, mini: {}, exams: [] });
+const emptyStat = () => ({ seen: {}, done: {}, prac: {}, mini: {}, exams: [] });
 const statOf = pid => ({ ...emptyStat(), ...clone(get("lst_" + pid)?.data || {}) });
 const saveStat = (pid, s, delay) => put("lst", "lst_" + pid, s, delay);
 // 项目里全部题目：Map(题id → {q, chapterId, pointId?})
@@ -316,10 +319,24 @@ function pickHTML(p, q, pick) {
     default: return esc(pick);
   }
 }
-function recordAnswer(s, qid, score) {
-  const r = s.q[qid] || { ok: 0, ng: 0, streak: 0 }; const ok = score === 1;
-  ok ? r.ok++ : r.ng++; r.streak = ok ? (r.streak || 0) + 1 : 0; r.last = ok ? 1 : 0; r.at = Date.now(); s.q[qid] = r;
+// ---------- 错题记录（和旧版共用 prog，规则也相同：答错进错题本，连续答对 2 次移出）----------
+const DAY = 86400000, INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64].map(d => d * DAY);
+const progId = (pid, qid) => `p_lq_${pid}_${qid}`;
+const qrec = (pid, qid) => get(progId(pid, qid))?.data || null;
+function progEntry(pid, q, score, extra = {}) {
+  const now = Date.now(); const v = questionsOf(pid).get(q.id);
+  const r = { ...(qrec(pid, q.id) || { src: "zw", cardId: `lq_${pid}_${q.id}`, deckId: pid, qid: q.id, box: 0, seen: 0, right: 0, wrong: 0, streak: 0, inBook: false, firstAt: now }) };
+  r.chapterId = v?.chapterId || q.chapterId || r.chapterId || ""; r.pointId = v?.pointId || q.pointId || r.pointId || "";
+  Object.assign(r, extra);
+  if (score != null) {
+    r.seen++; r.lastAt = now;
+    if (score === 1) { r.right++; r.streak++; r.box = Math.min(r.box + 1, INTERVALS.length - 1); r.due = now + INTERVALS[r.box]; if (r.inBook && r.streak >= 2) r.inBook = false; }
+    else { r.wrong++; r.streak = 0; r.box = 0; r.due = now + 10 * 60000; r.inBook = true; }
+  }
+  return { kind: "prog", id: progId(pid, q.id), data: r };
 }
+const recordQ = (pid, q, score, delay = 8000) => { const e = progEntry(pid, q, score); return put(e.kind, e.id, e.data, delay); };
+const isWrongOpen = r => !!(r?.wrong && r.inBook);
 
 // ---------- 答题组件 ----------
 // mode：instant 当场判分（小练习、课后练习）/ exam 只记作答 / review 看结果
@@ -493,14 +510,14 @@ let curHash = location.hash;
 function progressOf(pid) {
   const cs = chaptersOf(pid), st = statOf(pid);
   const pts = cs.flatMap(c => pointsOf(c.id));
-  const qm = questionsOf(pid); const ans = [...qm.keys()].filter(id => st.q[id]);
+  const qm = questionsOf(pid); const ans = [...qm.keys()].filter(id => qrec(pid, id)?.seen);
   const pracCh = cs.filter(c => practiceOf(c).length);
   return {
     seen: pts.filter(k => st.seen[k.id]).length, points: pts.length,
     pracDone: pracCh.filter(c => st.prac[c.id]).length, pracTotal: pracCh.length,
-    mastered: ans.filter(id => mastered(st.q[id])).length, questions: qm.size,
+    mastered: ans.filter(id => mastered(qrec(pid, id))).length, questions: qm.size,
     done: cs.filter(c => st.done[c.id]).length, chapters: cs.length,
-    wrong: [...qm.keys()].filter(id => st.q[id]?.ng && !mastered(st.q[id])).length,
+    wrong: [...qm.keys()].filter(id => isWrongOpen(qrec(pid, id))).length,
   };
 }
 function posLabel(pid, pos) {
@@ -589,7 +606,7 @@ function chapterView(pid, cid, focus) {
       ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">下一章：${esc(next.data.title)} ›</a>` : `<a class="btn secondary" href="#/p/${pid}">回到章节目录</a>`}
       ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">＋ 添加知识点</a><a class="btn secondary" href="#/ce/${pid}/${cid}">编辑课后练习</a></div>` : `<button class="ghost" id="ed-on">管理本章内容（修改、添加、排序）</button>`}
     </div>`);
-  bindInstant(pg, p, id => qmap.get(id), (q, pick, sc) => { const s = statOf(pid); s.mini[q.id] = pick; recordAnswer(s, q.id, sc); saveStat(pid, s, 8000); });
+  bindInstant(pg, p, id => qmap.get(id), (q, pick, sc) => { const s = statOf(pid); s.mini[q.id] = pick; saveStat(pid, s, 8000); recordQ(pid, q, sc); });
   $("#redo-mini", pg)?.addEventListener("click", () => { const s = statOf(pid); for (const id of qmap.keys()) delete s.mini[id]; saveStat(pid, s); chapterView(pid, cid, cur); });
   $("#mark-done", pg).onclick = () => { const s = statOf(pid); if (s.done[cid]) delete s.done[cid]; else s.done[cid] = Date.now(); saveStat(pid, s); chapterView(pid, cid, cur); };
   $("#go-prac", pg)?.addEventListener("click", () => { location.hash = `#/prac/${pid}/${cid}`; });
@@ -656,7 +673,7 @@ function practiceView(pid, key, restart) {
       <button id="next" ${answered ? "" : "disabled"}>${P.idx + 1 < P.qids.length ? "下一题" : "看结果"}</button></div></div>`);
   bindInstant($("#qwrap", pg), p, id => qm.get(id), (q, pick, sc) => {
     P.ans[q.id] = pick; saveP();
-    const s = statOf(pid); recordAnswer(s, q.id, sc); saveStat(pid, s, 8000);
+    recordQ(pid, q, sc);
     $("#next", pg).disabled = false;
   });
   $("#prev", pg).onclick = () => { P.idx--; saveP(); practiceView(pid, key); };
@@ -776,10 +793,10 @@ function submitExam(pid, reason) {
   ex.secs = Math.round((Math.min(Date.now(), ex.deadline || Infinity) - ex.startedAt) / 1000);
   const s = statOf(pid);
   s.exams = [...s.exams, { id: ex.id, at: Date.now(), score: ex.score, total: ex.qs.length, secs: ex.secs }];
-  for (const q of ex.qs) { const sc = grade(p, q, ex.ans[q.id]); if (sc != null) recordAnswer(s, q.id, sc); }
+  const progs = []; for (const q of ex.qs) { const sc = grade(p, q, ex.ans[q.id]); if (sc != null) progs.push(progEntry(pid, q, sc)); }
   // 试卷快照：最多保留 20 份
   const old = s.exams.slice(0, -20).map(e => `lexh_${pid}_${e.id}`); s.exams = s.exams.slice(-20);
-  writeBatch([{ kind: "lex", id: "lex_" + pid, data: ex }, { kind: "lexh", id: `lexh_${pid}_${ex.id}`, data: ex }, { kind: "lst", id: "lst_" + pid, data: s }], old);
+  writeBatch([{ kind: "lex", id: "lex_" + pid, data: ex }, { kind: "lexh", id: `lexh_${pid}_${ex.id}`, data: ex }, { kind: "lst", id: "lst_" + pid, data: s }, ...progs], old);
   document.body.classList.remove("busy");
   if (reason === "timeout") toast("时间到，已自动交卷", 3500);
   if (location.hash.startsWith(`#/exam/${pid}`) || reason === "manual") { guard = null; const target = `#/exam/${pid}/result`; if (location.hash === target) route(); else location.hash = target; }
@@ -807,8 +824,8 @@ function examResult(p, ex) {
     const qid = boxEl.dataset.qid; const open = new Set([...pg.querySelectorAll("details[open]")].map(d => +d.dataset.i));
     const nex = clone(ex); nex.self = { ...(nex.self || {}), [qid]: self };
     nex.score = nex.qs.reduce((s, q) => s + (grade(p, q, pickOf(nex, q)) || 0), 0);
-    const s = statOf(pid); const e2 = s.exams.find(x => x.id === nex.id); if (e2) e2.score = nex.score; recordAnswer(s, qid, self);
-    const puts = [{ kind: "lexh", id: `lexh_${pid}_${nex.id}`, data: nex }, { kind: "lst", id: "lst_" + pid, data: s }];
+    const s = statOf(pid); const e2 = s.exams.find(x => x.id === nex.id); if (e2) e2.score = nex.score;
+    const puts = [{ kind: "lexh", id: `lexh_${pid}_${nex.id}`, data: nex }, { kind: "lst", id: "lst_" + pid, data: s }, progEntry(pid, nex.qs.find(q => q.id === qid), self)];
     if (get("lex_" + pid)?.data.id === nex.id) puts.push({ kind: "lex", id: "lex_" + pid, data: nex });
     writeBatch(puts);
     examResult(p, nex);
@@ -819,7 +836,7 @@ function examSetup(p, old) {
   document.body.classList.remove("busy");
   const pid = p.id, cs = chaptersOf(pid), st = statOf(pid), cfg = p.data.examCfg || {};
   const qm = questionsOf(pid);
-  const pool = scope => [...qm.entries()].filter(([id, v]) => scope === "read" ? st.done[v.chapterId] || pointsOf(v.chapterId).some(k => st.seen[k.id]) : scope === "wrong" ? st.q[id]?.ng && !mastered(st.q[id]) : scope === "all" ? true : v.chapterId === scope);
+  const pool = scope => [...qm.entries()].filter(([id, v]) => scope === "read" ? st.done[v.chapterId] || pointsOf(v.chapterId).some(k => st.seen[k.id]) : scope === "wrong" ? isWrongOpen(qrec(pid, id)) : scope === "all" ? true : v.chapterId === scope);
   const hist = `${old?.submitted ? `<a class="btn ghost" style="display:block" href="#/exam/${pid}/result">查看上次成绩（${fmtScore(old.score)}/${old.qs.length}）</a>` : ""}
     ${st.exams.length ? `<div class="section-title">考试记录（点开看当时的试卷）</div><div class="card">${st.exams.slice().reverse().map(e => `<a class="list-item link" href="#/exam/${pid}/h/${esc(e.id)}"><span class="grow">${fmtDate(e.at)}</span><b>${fmtScore(e.score)}/${e.total}</b><span class="muted">${fmtTime(e.secs || 0)} ›</span></a>`).join("")}</div>` : ""}`;
   if (!qm.size) { render(`<div class="empty">这个项目还没有题目。</div>${hist}`); return; }
@@ -851,23 +868,25 @@ function wrongView(pid, filter = sessionStorage.getItem("zw_wf") || "open") {
   const p = get(pid); if (!p) return homeView();
   setBar("错题本", `#/p/${pid}`); setTab("home");
   const st = statOf(pid), qm = questionsOf(pid), cs = chaptersOf(pid);
-  const list = [...qm.entries()].filter(([id]) => filter === "star" ? st.star[id] : st.q[id]?.ng && (filter === "all" || !mastered(st.q[id])));
-  list.sort((a, b) => (st.q[b[0]]?.ng || 0) - (st.q[a[0]]?.ng || 0) || (st.q[b[0]]?.at || 0) - (st.q[a[0]]?.at || 0));
+  const R = id => qrec(pid, id) || {};
+  const list = [...qm.entries()].filter(([id]) => filter === "star" ? R(id).star : filter === "all" ? R(id).wrong > 0 : isWrongOpen(R(id)));
+  list.sort((a, b) => (R(b[0]).wrong || 0) - (R(a[0]).wrong || 0) || (R(b[0]).lastAt || 0) - (R(a[0]).lastAt || 0));
   const pg = render(`
     <div class="seg">${[["open", "未掌握"], ["all", "做错过的全部"], ["star", "收藏"]].map(([k, v]) => `<button class="${filter === k ? "on" : ""}" data-f="${k}">${v}</button>`).join("")}</div>
-    <div class="muted" style="margin:8px 2px">连续答对 2 次算掌握，会从「未掌握」里移走，做错的记录保留。</div>
+    <div class="muted" style="margin:8px 2px">答错的题自动放进来，连续答对 2 次移出，做错的记录保留。这和旧版刷题 App 是同一个错题本，在那边也能看到、移出。</div>
     ${list.length ? `<button id="drill" style="width:100%">只练这 ${list.length} 题</button>
     <div class="card res-list">${list.map(([id, v]) => {
-      const r = st.q[id] || {}; const ci = cs.findIndex(c => c.id === v.chapterId); const k = v.pointId && get(v.pointId);
-      return `<details class="res ${mastered(r) ? "ok" : r.ng ? "bad" : ""}"><summary><span class="mark">${mastered(r) ? "✓" : r.ng ? "✗" : "★"}</span>${esc(plain(v.q.q).slice(0, 24))}</summary>
-        <div class="muted">错 ${r.ng || 0} 次 · 对 ${r.ok || 0} 次${r.at ? ` · 最近 ${fmtDate(r.at)}` : ""} · 第${ci + 1}章${k ? `「${esc(k.data.title)}」` : " 课后练习"}</div>
+      const r = R(id); const ci = cs.findIndex(c => c.id === v.chapterId); const k = v.pointId && get(v.pointId);
+      return `<details class="res ${r.wrong && !r.inBook ? "ok" : r.wrong ? "bad" : ""}"><summary><span class="mark">${r.wrong && !r.inBook ? "✓" : r.wrong ? "✗" : "★"}</span>${esc(plain(v.q.q).slice(0, 24))}</summary>
+        <div class="muted">错 ${r.wrong || 0} 次 · 对 ${r.right || 0} 次${r.lastAt ? ` · 最近 ${fmtDate(r.lastAt)}` : ""} · 第${ci + 1}章${k ? `「${esc(k.data.title)}」` : " 课后练习"}</div>
         <div class="q-text md">${md(v.q.q)}</div>
         ${["choice", "multi"].includes(qui(p, v.q)) ? `<ol class="opt-list" type="A">${v.q.options.map(o => `<li>${inline(o)}</li>`).join("")}</ol>` : ""}
         <div class="ans"><span class="muted">正确答案：</span>${answerHTML(p, v.q)}</div>${v.q.note ? `<div class="note md">${md(v.q.note)}</div>` : ""}
-        <div class="row" style="margin-top:8px"><a class="btn small secondary" href="#/c/${pid}/${v.chapterId}${k ? "/" + k.id : ""}">看知识点</a><button class="small ghost" data-star="${esc(id)}">${st.star[id] ? "★ 已收藏" : "☆ 收藏"}</button></div></details>`;
+        <div class="row" style="margin-top:8px"><a class="btn small secondary" href="#/c/${pid}/${v.chapterId}${k ? "/" + k.id : ""}">看知识点</a><button class="small ghost" data-star="${esc(id)}">${r.star ? "★ 已收藏" : "☆ 收藏"}</button>${r.inBook ? `<button class="small ghost" data-out="${esc(id)}">移出</button>` : ""}</div></details>`;
     }).join("")}</div>` : `<div class="empty">${filter === "star" ? "还没有收藏的题。" : "没有错题，继续保持！"}</div>`}`);
   pg.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { sessionStorage.setItem("zw_wf", b.dataset.f); wrongView(pid, b.dataset.f); });
-  pg.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const s = statOf(pid); const id = b.dataset.star; if (s.star[id]) delete s.star[id]; else s.star[id] = 1; saveStat(pid, s); b.textContent = s.star[id] ? "★ 已收藏" : "☆ 收藏"; });
+  pg.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; const e = progEntry(pid, qm.get(id).q, null, { star: !R(id).star }); put(e.kind, e.id, e.data); b.textContent = e.data.star ? "★ 已收藏" : "☆ 收藏"; });
+  pg.querySelectorAll("[data-out]").forEach(b => b.onclick = () => { const id = b.dataset.out; const e = progEntry(pid, qm.get(id).q, null, { inBook: false }); put(e.kind, e.id, e.data); wrongView(pid, filter); });
   $("#drill", pg)?.addEventListener("click", () => {
     sessionStorage.setItem("zw_wrongset_" + pid, JSON.stringify(shuffle(list.map(([id]) => id))));
     localStorage.removeItem(practiceKey(pid, "wrong")); P = null;
@@ -936,7 +955,7 @@ function projectMenuView(pid) {
 }
 // 清空项目的学习状态（含本机练习缓存、内存里的练习、阅读位置、试卷快照）；withContent = 连内容一起删
 function resetProjectState(pid, withContent) {
-  const dels = ["lst_" + pid, "lex_" + pid, ...all("lexh").filter(x => x.id.startsWith(`lexh_${pid}_`)).map(x => x.id)];
+  const dels = ["lst_" + pid, "lex_" + pid, ...all("lexh").filter(x => x.id.startsWith(`lexh_${pid}_`)).map(x => x.id), ...all("prog").filter(x => x.data.src === "zw" && x.data.deckId === pid).map(x => x.id)];
   if (withContent) dels.push(pid, ...all("lc").filter(c => c.data.projectId === pid).map(c => c.id), ...all("lk").filter(k => k.data.projectId === pid).map(k => k.id));
   writeBatch([], dels);
   try { for (const k of Object.keys(localStorage)) if (k.startsWith(`zw_prac_${pid}_`) || k.startsWith(`zw_draft_${pid}_`)) localStorage.removeItem(k); } catch {}
