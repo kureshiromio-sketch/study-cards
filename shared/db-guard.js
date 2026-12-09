@@ -108,7 +108,8 @@ export async function ensureOwner(idb, userId, opts = {}) {
 // 拉取游标用 (server_ts, id) 两个字段，避免同一时间戳的记录跨页时漏掉。
 // sb: supabase 客户端；userId: 开始同步时的账号（全程固定）；isCurrent(): 账号或页面代次变了就返回 false，立即停止
 // memory: 页面内存里的 Map（可选），同步结果写回它；onPulled(list): 拉到新记录时回调
-export async function syncItems({ sb, idb, userId, isCurrent = () => true, memory, onPulled }) {
+// skip(it): 可选，返回 true 的待上传记录这次不上传（书读「只保存在这台设备」的书），仍保持待上传、换账号时照样暂存
+export async function syncItems({ sb, idb, userId, isCurrent = () => true, memory, onPulled, skip }) {
   const stale = () => !isCurrent();
   if ((await getOwner(idb)) !== userId) throw new Error("本机数据不属于当前账号，已停止同步");
   const curKey = "cursor2_" + userId;
@@ -138,7 +139,7 @@ export async function syncItems({ sb, idb, userId, isCurrent = () => true, memor
   }
   if (pulled.length) { broadcast({ type: "items", ids: pulled.map(it => it.id) }); onPulled?.(pulled); }
   // 上传：从本地数据库（而不是页面内存）读待上传记录，别的页面写的也一起传
-  const dirty = await dirtyItems(idb);
+  const dirty = (await dirtyItems(idb)).filter(it => !skip?.(it));
   let pushed = 0;
   for (let i = 0; i < dirty.length; i += 200) {
     if (stale()) return { stale: true, pulled, pushed };
