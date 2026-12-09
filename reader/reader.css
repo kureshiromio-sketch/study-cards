@@ -1,0 +1,54 @@
+/* 书读 */
+:root { --accent: #c2410c; --accent-soft: #ffedd5; --r-size: 20px; }
+@media (prefers-color-scheme: dark) { :root { --accent: #fb923c; --accent-soft: #431407; } }
+body.reading #tabs { display: none; }
+body.reading { padding-bottom: env(safe-area-inset-bottom); }
+body.reading main { padding-top: 0; }
+
+.book { display: block; color: inherit; text-decoration: none; }
+.book h3 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 8px; align-items: center; }
+.book .lang { font-size: 12px; padding: 1px 7px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.book-row { display: flex; gap: 8px; align-items: flex-start; }
+.book-row .book { flex: 1; min-width: 0; }
+.book-row .more-btn { border: 0; background: none; color: var(--muted); font-size: 22px; padding: 0 4px; cursor: pointer; min-height: 0; }
+.bar-mini { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+.bar-mini div { height: 100%; background: var(--accent); }
+
+/* 阅读工具条 */
+.rtools { position: sticky; top: var(--bar-h, 52px); z-index: 4; display: flex; gap: 8px; align-items: center;
+  background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.rtools button { min-height: 38px; padding: 6px 12px; font-size: 15px; border-radius: 10px; }
+.rtools .grow { flex: 1; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 每句一栏 */
+.sent { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 8px; margin-bottom: 8px;
+  scroll-margin-top: var(--head-h, 110px); }
+.sent.para { margin-top: 18px; }
+.sent.playing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.sent .rd { min-height: 20px; font-size: 13px; line-height: 20px; color: var(--accent); padding-right: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sent .src { font-size: var(--r-size); line-height: 1.6; word-break: break-word; }
+.sent .src .t { cursor: pointer; border-radius: 4px; padding: 0 1px; }
+.sent .src .t:active { background: var(--accent-soft); }
+.sent .src .t.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.sent .gl { min-height: 24px; font-size: 14px; line-height: 1.5; padding-top: 4px; border-top: 1px dashed var(--line); margin-top: 4px; }
+.sent .gl .w { font-weight: 600; }
+.sent .gl .pos { font-size: 12px; color: var(--muted); margin: 0 4px; }
+.sent .gl .gnote { display: block; font-size: 13px; color: var(--muted); }
+.sent .tr { min-height: 22px; font-size: 14px; line-height: 1.5; color: var(--muted); padding-top: 2px; }
+.sent .tr.wait { font-size: 12px; opacity: .6; }
+.sent .ops { position: absolute; top: 2px; right: 6px; display: flex; gap: 2px; }
+.sent .ops button { background: none; color: var(--muted); font-size: 16px; padding: 2px 6px; min-height: 0; border-radius: 8px; }
+.sent .ops button.say { color: var(--accent); }
+.hide-tr .sent .tr { display: none; }
+
+.menu { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
+.menu .box { background: var(--card); width: 100%; max-width: 640px; border-radius: 16px 16px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
+.menu .box .muted { padding: 2px 4px 6px; }
+.importbox .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); }
+.kv { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.kv input[type=range] { flex: 1; }
+.sent .gl .addv { float: right; margin: 0 0 4px 8px; padding: 2px 8px; font-size: 12px; }
+.preview { white-space: pre-wrap; font-size: 14px; max-height: 160px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.sentinel { height: 1px; }
+.sent .gl .ai-mark { font-size: 11px; opacity: .7; }
+.sent .tr.wait:empty { min-height: 0; }
