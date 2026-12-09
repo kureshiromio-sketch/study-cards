@@ -1408,6 +1408,8 @@ function settingsView() {
     <div class="card"><label style="display:flex;gap:10px;align-items:center;color:var(--text);margin:0"><input id="shuf" type="checkbox" style="width:22px;height:22px" ${settings.shuffleOptions ? "checked" : ""}> 打乱选择题选项顺序</label></div>
     <div class="section-title">备份</div>
     <div class="card"><div class="row"><button id="export" class="secondary">导出备份</button><label class="btn secondary" style="margin:0">恢复备份<input id="restore" type="file" accept=".json" hidden></label></div></div>
+    <div class="section-title">新版</div>
+    <div class="card"><a href="learn/" style="color:var(--accent);text-decoration:none;font-weight:600">打开「知万物」（新版，试用中）›</a><div class="muted">学习项目：章节讲解、小练习、课后练习、模拟考。用同一个账号，旧版照常可用。</div></div>
     <div class="muted" style="text-align:center;margin-top:16px">刷题卡片 v1</div>`;
   $("#sb-save").onclick = async () => { settings.supabaseUrl = $("#sb-url").value.trim(); settings.supabaseKey = $("#sb-key").value.trim(); saveSettings(); await initSupabase(); settingsView(); toast("已保存"); };
   renderAISettings(); renderPromptSettings();
