@@ -290,12 +290,13 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const rows = await pg.$$eval('.set-row', r => r.map(x => x.textContent.replace('›', '').trim()));
     const hub = await pg.textContent('#view');
     const pages = {};
-    for (const sub of ['ai', 'reading', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { title: await pg.textContent('#title'), text: await pg.textContent('#view') }; }
+    for (const sub of ['ai', 'reading', 'display', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { back: await pg.isVisible('#back'), text: await pg.textContent('#view') }; }
     await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200); const imp = await pg.textContent('#view');
     const all = hub + Object.values(pages).map(p => p.text).join('') + imp;
-    const banned = ['当前生效', '用哪家', 'Key 来源', '用什么语言', '翻译方式', '只发一个', '版本', '1.0', '刷题 App', '打开刷题', '识别为', '只存', '说明'].filter(w => all.includes(w));
-    ok('T17 设置首页只有三个入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '阅读与朗读', '账号与同步']), JSON.stringify(rows));
-    ok('T17 二级页面标题正确', pages.ai.title === 'AI 服务' && pages.reading.title === '阅读与朗读' && pages.account.title === '账号与同步', JSON.stringify(Object.values(pages).map(p => p.title)));
+    const banned = ['当前生效', '同步状态', '用哪家', 'Key 来源', '用什么语言', '翻译方式', '只发一个', '版本', '1.0', '刷题 App', '打开刷题', '识别为', '只存', '说明'].filter(w => all.includes(w));
+    ok('T17 设置首页只有分类入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '阅读与朗读', '显示', '账号与同步']), JSON.stringify(rows));
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); const hubBack = await pg.isVisible('#back');
+    ok('T17 无标题栏、无同步状态点；二级页面有返回图标，首页没有', !(await pg.$('#bar')) && !(await pg.$('#sync-dot')) && !hubBack && Object.values(pages).every(p => p.back), JSON.stringify({ hubBack, sub: Object.values(pages).map(p => p.back) }));
     ok('T17 无口语/说明/版本号/跨 App 链接', banned.length === 0 && errs.length === 0, 'found=' + banned.join(',') + ' errs=' + errs.join(';'));
     await ctx.close(); }
   // ---- T18 sound effects ----
@@ -321,6 +322,26 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const muted = await pg.evaluate(() => window.__snd.length);
     ok('T18 导入完成/点词/加入单词本有音效', afterImport.includes(1040) && tap.join() === '520' && add.join() === '660,880', JSON.stringify({ afterImport, tap, add }));
     ok('T18 音量为 0 时不发声', muted === 0 && errs.length === 0, 'muted=' + muted + ' errs=' + errs.join(';'));
+    await ctx.close(); }
+  // ---- T19 ☰ 菜单、显示设置、禁用下拉刷新 ----
+  { const { ctx, pg, errs } = await fresh({ settings: { trMode: 'none' } });
+    await importText(pg, 'One. Two. Three.', { mode: 'none' }); await pg.waitForSelector('.sent');
+    const ob = await pg.evaluate(() => getComputedStyle(document.body).overscrollBehaviorY);
+    await pg.click('#qbtn'); await pg.waitForTimeout(200);
+    const open1 = await pg.isVisible('#qmenu');
+    await pg.evaluate(() => { const r = document.querySelector('#q-size'); r.value = 26; r.dispatchEvent(new Event('input')); });
+    await pg.click('#q-tr');
+    const st1 = await pg.evaluate(() => ({ size: getComputedStyle(document.documentElement).getPropertyValue('--r-size').trim(), hide: document.querySelector('#sents').classList.contains('hide-tr'), saved: JSON.parse(localStorage.sd_settings) }));
+    await pg.mouse.click(200, 700); await pg.waitForTimeout(150); const closedOut = !(await pg.isVisible('#qmenu'));
+    await pg.click('#qbtn'); await pg.waitForTimeout(150); await pg.click('#close'); await pg.waitForTimeout(300); const closedNav = !(await pg.isVisible('#qmenu'));
+    await pg.goto(BASE + '#/settings/display'); await pg.waitForTimeout(300);
+    await pg.selectOption('#theme', 'dark'); await pg.selectOption('#font', 'serif');
+    await pg.evaluate(() => { const r = document.querySelector('#bright'); r.value = 60; r.dispatchEvent(new Event('input')); });
+    await pg.reload(); await pg.waitForTimeout(400);
+    const st2 = await pg.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, serif: document.body.classList.contains('font-serif'), dim: document.querySelector('#dim').style.opacity }));
+    ok('T19 禁用下拉刷新', ob === 'none', ob);
+    ok('T19 ☰ 菜单：打开、改字号/译文立即生效并保存、点外面或换页关闭', open1 && st1.size === '26px' && st1.hide && st1.saved.size === 26 && st1.saved.showTr === false && closedOut && closedNav, JSON.stringify({ open1, st1: { size: st1.size, hide: st1.hide }, closedOut, closedNav }));
+    ok('T19 显示：主题/字体/亮度生效且重开后保留', st2.theme === 'dark' && st2.bg === 'rgb(0, 0, 0)' && st2.serif && st2.dim === '0.4' && errs.length === 0, JSON.stringify(st2) + ' errs=' + errs.join(';'));
     await ctx.close(); }
   await browser.close();
   fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
