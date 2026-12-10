@@ -87,5 +87,18 @@ for (const [name, pr] of Object.entries(profiles)) {
   ok(`T13 ${name}：8 个假词都出过`, fakesAll);
   ok(`T13 ${name}：题数 ≤ 110`, len <= 110, len.toFixed(0));
 }
+// 词性缩写和四选一选项格式
+ok("POS 缩写：a.→adj.、ad.→adv.、interj.→int.，其他不变", C.normPos("a. 好的\nad. 很快地\nvt. 放弃\ninterj. 哎呀\nn. 苹果") === "adj. 好的\nadv. 很快地\nvt. 放弃\nint. 哎呀\nn. 苹果", C.normPos("a. 好的\nad. 很快地"));
+ok("POS 缩写：只改行首的词性，不改释义里的字母", C.normPos("n. a.m. 上午") === "n. a.m. 上午" && C.normPos("a.m. 上午") === "a.m. 上午", C.normPos("n. a.m. 上午"));
+ok("POS 缩写：连写的词性都改（a. ad. → adj. adv.）", C.normPos("a. ad. 快") === "adj. adv. 快", C.normPos("a. ad. 快"));
+ok("四选一正确项：取和本句意思对应的那一行，带词性", C.rightLine("n. 裂缝，爆裂声\nv. 爆裂，裂开\nadj. 第一流的", "裂开") === "v. 爆裂，裂开");
+ok("四选一正确项：本句意思对不上时用第一行", C.rightLine("n. 裂缝\nv. 爆裂", "完全无关") === "n. 裂缝");
+{ const ds = C.choiceDistractors("adj. 快的", ["adj. 快的"], ["n. 桌子\nadj. 红色的", "adj. 高的", "v. 跑\nadj. 冷的", "n. 苹果", "adj. 迅速的，快的"]);
+  ok("四选一干扰项：都带和正确项相同的词性", ds.length === 3 && ds.every(d => C.posTag(d) === "adj"), JSON.stringify(ds));
+  ok("四选一干扰项：和正确项意思重叠的不选", !ds.some(d => d.includes("快的"))); }
+{ const ds = C.choiceDistractors("vt. 放弃", ["vt. 放弃"], ["n. 桌子", "n. 椅子", "vt. 打开", "n. 苹果"]);
+  ok("四选一干扰项：同词性不够时用其他带词性的行补足，仍然都带词性", ds.length === 3 && ds.every(d => C.posTag(d)), JSON.stringify(ds)); }
+{ const ds = C.choiceDistractors("放弃", ["放弃"], ["n. 桌子", "椅子", "vt. 打开"]);
+  ok("四选一干扰项：正确项没有词性时，干扰项也都不带", ds.length === 3 && ds.every(d => !C.posTag(d)), JSON.stringify(ds)); }
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }

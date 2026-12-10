@@ -12,8 +12,8 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.04a";
-const VERSION = "1.04a";
+import * as C from "./core.js?v=1.04b";
+const VERSION = "1.04b";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -206,7 +206,7 @@ function loadDict() {
   return dictPromise ||= (async () => {
     const [d, f] = await Promise.all([fetch("data/en.json").then(r => { if (!r.ok) throw new Error("词库下载失败（" + r.status + "）"); return r.json(); }), fetch("data/en-fake.json").then(r => { if (!r.ok) throw new Error("词库下载失败"); return r.json(); })]);
     for (const [w, ph, mean, tags, rank, pos, forms] of d.rows) {
-      const e = { w, ph, mean, tags, rank, pos, forms: forms ? forms.split(" ") : [] };
+      const e = { w, ph, mean: C.normPos(mean), tags, rank, pos, forms: forms ? forms.split(" ") : [] };
       dict.byWord.set(w, e); dict.list.push(e);
       for (const fm of e.forms) { if (!dict.forms.has(fm)) dict.forms.set(fm, []); dict.forms.get(fm).push(w); }
     }
@@ -288,7 +288,7 @@ function boldTarget(text, target) {
   for (const [a, b] of spans) { html += esc(text.slice(last, a)) + "<b>" + esc(text.slice(a, b)) + "</b>"; last = b; }
   return html + esc(text.slice(last));
 }
-const glossOf = l => { const e = dict.byWord.get(l); return [l, e ? shortMean(e).replace(/^[a-z]+\.\s*/, "").split("，").slice(0, 2).join("，") : "（无释义）"]; };
+const glossOf = l => { const e = dict.byWord.get(l); return [l, e ? shortMean(e).replace(/^(?:[a-z]+\.\s*)+/, "").split("，").slice(0, 2).join("，") : "（无释义）"]; };
 const sentencesOf = w => get(`wgs_${LANG}_${w}`)?.data.s || [];
 // 读取时按当前掌握情况和难度设置重新校验：变难了的句子不再当作合格句显示（不会自动去重新生成整库）
 function validSentences(w) {
@@ -610,12 +610,13 @@ const QTYPES = {
     name: "释义选择",
     render(ctx) {
       const e = entry(ctx.w);
-      const right = ctx.s?.m || shortMean(e);
+      // 四个选项都取词典释义的一行（同一来源、同一格式、都带词性）；本句的意思答题后在单词卡片里显示
+      const right = C.rightLine(e.mean, ctx.s?.m);
       if (!right) return false;
-      const rights = [right, ...(e.mean || "").split("\n")];
+      const rights = [right, ctx.s?.m || "", ...(e.mean || "").split("\n")].filter(Boolean);
       const near = shuffle(bookWords(conf().book).filter(w => w !== ctx.w && dict.byWord.has(w) && (e.virtual || entry(w).pos === e.pos)).slice(0, 4000)).slice(0, 40);
       if (near.length < 20) near.push(...shuffle(dict.list.filter(x => x.w !== ctx.w && (e.virtual || x.pos === e.pos) && Math.abs(x.rank - Math.min(e.rank, 30000)) < 4000).map(x => x.w)).slice(0, 40));
-      const ds = C.pickDistractors(rights, near.map(w => shortMean(entry(w))));
+      const ds = C.choiceDistractors(right, rights, near.map(w => entry(w).mean));
       if (ds.length < 3) return false;
       const opts = shuffle([right, ...ds]);
       ctx.el.innerHTML = `<div class="ask">选择加粗单词的释义</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>

@@ -429,6 +429,31 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     const prompt = st.bodies[0]?.messages[1].content || '';
     ok('T29 补句请求要求避开已用句并换用法', prompt.includes(S3[0]) && /different meaning, usage or collocation/.test(prompt));
     await c.close(); }
+  // T30 四选一：四个选项同一来源、同一格式（都带标准词性）；全 App 不再出现 a. / ad. 这类缩写
+  { const { c, p } = await ctx({ items: [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book: 'tag:cet4', round: 6, qtypes: { choice: true, rate: false }, maxExtra: 0 })] });
+    await p.goto(BASE + '#/learn');
+    let bad = [], seen = 0, rightOk = true;
+    for (let i = 0; i < 6; i++) {
+      await p.waitForSelector('#qbox .opt, #qbox button[data-g]', { timeout: 20000 });
+      const opts = await p.$$eval('#qbox .opt span:last-child', a => a.map(x => x.textContent));
+      if (opts.length === 4) {
+        seen++;
+        const tags = opts.map(o => (o.match(/^([a-z]+)\.\s/) || [])[1] || '');
+        if (!tags.every(Boolean) && tags.some(Boolean)) bad.push('混用：' + JSON.stringify(opts));
+        if (opts.some(o => /^(a|ad|interj)\.\s/.test(o))) bad.push('旧缩写：' + JSON.stringify(opts));
+        await p.click('#qbox [data-x="dunno"]'); await p.waitForSelector('#next');
+        const right = await p.$$eval('#qbox .opt.right span:last-child', a => a.map(x => x.textContent));
+        const mean = await p.textContent('.ws-mean .mean');
+        if (right.length !== 1 || !mean.replace(/\s+/g, '').includes(right[0].replace(/\s+/g, ''))) rightOk = false;
+      } else { await p.click('#qbox button[data-g="3"]'); await p.waitForSelector('#next'); }
+      await p.click('#next');
+    }
+    ok('T30 四选一出现过，且每题四个选项格式一致、都带标准词性', seen >= 3 && bad.length === 0, `seen=${seen} ${bad.join(' | ').slice(0, 300)}`);
+    ok('T30 正确项就是词典释义里的一行（和干扰项同一来源）', rightOk);
+    await p.goto(BASE + '#/book/tag%3Acet4'); await p.waitForSelector('.wl .list-item');
+    const list = await p.$$eval('.wl .list-item .muted', a => a.map(x => x.textContent));
+    ok('T30 单词本列表不再出现 a. / ad. 缩写，有 adj. / adv.', !list.some(x => /^(a|ad)\.\s/.test(x)) && list.some(x => /^adj\.\s/.test(x)), list.slice(0, 5).join(' / '));
+    await c.close(); }
   // T23 小屏布局：没有横向溢出
   { const { c, p } = await ctx({ items: base([], 1) });
     for (const h of ['', '#/books', '#/learn', '#/settings', '#/settings/study', '#/settings/ai', '#/settings/account']) { await p.goto(BASE + h); await p.waitForTimeout(1500); const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); if (ov) { ok('T23 小屏无横向溢出 ' + h, false); } }

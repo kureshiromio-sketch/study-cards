@@ -192,6 +192,35 @@ export function overlaps(a, b) {
   for (const x of A) for (const y of B) { if (x === y) return true; if (x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x))) return true; }
   return false;
 }
+// ---------- 词性缩写：词库（ECDICT）里的 a. / ad. 等改成通用写法，全 App 统一 ----------
+export const POS_MAP = { a: "adj", ad: "adv", interj: "int", vbl: "v", na: "n" };
+const POS_HEAD = /^((?:[a-z]+\.(?:\s+|$))+)/; // 词性后面必须有空格（释义里的 a.m. 之类不算）
+export function normPos(mean) {
+  return String(mean || "").split("\n").map(l => l.replace(POS_HEAD, h => h.replace(/([a-z]+)\./g, (m, t) => (POS_MAP[t] || t) + "."))).join("\n");
+}
+export const posTag = line => { const m = String(line || "").match(/^([a-z]+)\.(?:\s|$)/); return m ? m[1] : ""; };
+const stripPos = line => String(line || "").replace(POS_HEAD, "").trim();
+// 四选一的正确项：词典释义里和「本句意思」最接近的一行（带词性）；对不上就用第一行
+export function rightLine(mean, ctxMeaning) {
+  const lines = String(mean || "").split("\n").filter(Boolean);
+  if (!lines.length) return "";
+  if (ctxMeaning) { const hit = lines.find(l => overlaps(l, ctxMeaning)); if (hit) return hit; }
+  return lines[0];
+}
+// 四选一的干扰项：和正确项同一来源（词典释义的一行）、同一格式（正确项带词性就都带同一种词性；不带就都不带）
+export function choiceDistractors(right, rightMeanings, candMeans, n = 3) {
+  const tag = posTag(right);
+  const same = [], other = [];
+  for (const mean of candMeans) {
+    const lines = String(mean || "").split("\n").filter(Boolean);
+    if (!lines.length) continue;
+    if (!tag) { other.push(stripPos(lines[0])); continue; }
+    const hit = lines.find(l => posTag(l) === tag);
+    if (hit) same.push(hit); else if (posTag(lines[0])) other.push(lines[0]);
+  }
+  const ds = pickDistractors(rightMeanings, same, n);
+  return ds.length >= n ? ds : pickDistractors(rightMeanings, [...same, ...other], n);
+}
 export function pickDistractors(rightMeanings, candidates, n = 3) {
   const out = [];
   for (const m of candidates) {
