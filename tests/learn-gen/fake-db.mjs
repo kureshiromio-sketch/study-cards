@@ -117,7 +117,7 @@ export async function createHarness(opts = {}) {
   };
   handle = createHandler({
     getUser: async token => (token.startsWith("user:") ? { id: token.slice(5) } : null),
-    rpc: db.rpc, fetch: fetchImpl, internalKey: "secret-key", selfUrl: SELF, allowedOrigins: opts.allowedOrigins || [], log: opts.log || (() => {}),
+    rpc: db.rpc, fetch: fetchImpl, internalKey: "secret-key", selfUrl: SELF, allowedOrigins: opts.allowedOrigins || [], log: opts.log || (() => {}), checkBase: opts.checkBase,
   });
   const call = async (action, body, { user = "u-a", internal = false, origin = "https://app.test" } = {}) => {
     const headers = { "content-type": "application/json", origin };

@@ -272,6 +272,23 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
   const j = h.db.st.jobs.get(r.json.job.id);
   ok(j.status === "error" && /跳转/.test(j.error) && h.ai.log.every(x => x.opts?.redirect === "manual" || x.redirect === "manual"), "上游跳转：请求带 redirect: manual，遇 3xx 直接出错", `${j.status} ${j.error}`);
 }
+// ---- 自定义接口地址：请求前检查（deps.checkBase）；没有检查时拒绝 ----
+{
+  const mk = async checkBase => { const h = await createHarness(checkBase === undefined ? {} : { checkBase }); seed(h.db, { chars: 3000 }); h.db.st.keys[U] = { custom: { key: "sk-c-1234", base: "https://llm.example.com/v1" } }; h.db.st.prefs[U] = { provider: "custom", models: { custom: "m1" } }; return h; };
+  let h = await mk(undefined);
+  let r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  let j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "error" && /接口地址检查不可用/.test(j.error) && h.ai.log.length === 0, "自定义接口：没有接入地址检查时拒绝，不发请求", j.error);
+  const seen = [];
+  h = await mk(async base => { seen.push(base); return "接口地址须为公网地址"; });
+  r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "error" && j.error === "接口地址须为公网地址" && h.ai.log.length === 0 && seen[0] === "https://llm.example.com/v1", "自定义接口：检查不通过 → 出错，不发请求", j.error);
+  h = await mk(async () => "");
+  r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.phase === "chapters_review" && h.ai.log.every(x => x.url.startsWith("https://llm.example.com/v1/")), "自定义接口：检查通过 → 正常生成", `${j.phase}`);
+}
 // 讲解开头与标题重复的一行去掉
 ok(stripTitle("## 借方和贷方\n\n正文开始", "借方和贷方") === "正文开始" && stripTitle("**借方和贷方：**\n正文", "借方和贷方") === "正文", "stripTitle：去掉开头的同名标题行");
 ok(stripTitle("借方是左边。\n贷方是右边。", "借方和贷方") === "借方是左边。\n贷方是右边。" && stripTitle("", "x") === "", "stripTitle：不同内容不动");

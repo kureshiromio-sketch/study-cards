@@ -112,7 +112,7 @@
 ### 检查与证据
 | 检查 | 结果 |
 |---|---|
-| `node tests/learn-gen/handler.test.mjs`（新增 replace：失败保留、成功替换、之后正常跑完、部分失败后重跑不重复替换；上游跳转不跟随） | 64 / 64 PASS |
+| `node tests/learn-gen/handler.test.mjs`（新增 replace：失败保留、成功替换、之后正常跑完、部分失败后重跑不重复替换；上游跳转不跟随；自定义接口地址检查） | 67 / 67 PASS |
 | `node tests/regression/learn/gen.test.cjs`（新增：粘贴编号、完成后重选语言题型、启动失败内容和模拟考不动、生成出错旧内容仍在、成功后作废模拟考、新章节写入时替换） | 45 / 45 PASS，退出码 0 |
 | `node tests/regression/learn/ui.test.cjs`（新增：空白处滑动 ×2、确认框不叠加、☰ 不压内容 390/320 × 首页/设置、320 宽按钮一行） | 31 / 31 PASS，退出码 0 |
 | `node tests/regression/learn/t2.js` | 退出码 0，FAILS 0 |
@@ -121,7 +121,8 @@
 
 ### 架构统一线程提出的地址检查（SEC-004）
 - 已做：调用上游时 `redirect: "manual"`，遇到 3xx 直接出错（测试 1 项）。
-- 待做：请求前用 ai-proxy 的 checkBaseUrl + DNS 解析 + isPublicIp 检查自定义接口地址，打包同一份代码。这两个函数在架构统一线程的提交 8dd4343，尚未推送到远端；推送后接入。
+- 已做：自定义接口（provider=custom）每次请求前调用注入的 `deps.checkBase(base)`；没有注入时一律拒绝（「接口地址检查不可用」），不发请求。测试 3 项（无检查拒绝、检查不通过拒绝、通过后正常生成）。
+- 待做：`tools/build-learn-gen.mjs` 生成 index.ts 时，从 `ai-proxy/handler.js` 原样内联 checkBaseUrl、isPublicIp，并用 Deno.resolveDns（A、AAAA，解析不到也拒绝）组成 checkBase。这两个函数在架构统一线程的分支（094db76），还没进 main；直接合并那条分支会把 37 个文件、四处冲突带进本 PR，所以等它进 main 后合并 main 再接。在此之前，部署的 learn-gen 不能用「其他（OpenAI 兼容接口）」，OpenAI、Claude、DeepSeek、通义千问不受影响。
 
 ### 未验证
 真机手势；真实 Supabase 下 replace 的单条写入与 001 版本触发器的组合（本地 PostgreSQL 测试未新增此用例，lg_items_put 本身未改）。
