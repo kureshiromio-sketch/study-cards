@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 在真实 PostgreSQL 上验证 supabase/migrations/003-ai-hardening.sql（每小时/每日上限、失败退还、并发上限、限流、地址校验、翻译额度、回滚）。
+# 在真实 PostgreSQL 上验证 supabase/migrations/004-ai-hardening.sql（每小时/每日上限、失败退还、并发上限、限流、地址校验、翻译额度、回滚）。
 # 用法：PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test" bash tests/pg/ai-hardening.sh
-# 前提：已执行 tests/pg/supabase-shim.sql；本脚本先执行 vault-shim.sql、002、003。不能代替真实 Supabase。
+# 前提：已执行 tests/pg/supabase-shim.sql；本脚本先执行 vault-shim.sql、002、004。不能代替真实 Supabase。
 set -uo pipefail
 P=${PSQL:-psql}
 DIR=$(cd "$(dirname "$0")/../.." && pwd)
@@ -30,8 +30,8 @@ run() { $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$1"; }
 run "$DIR/tests/pg/vault-shim.sql" || { echo "Vault 模拟执行失败"; exit 1; }
 run "$DIR/supabase/migrations/002-ai-keys.sql" || { echo "002 执行失败"; exit 1; }
 $P -q -c "delete from public.ai_prefs; insert into public.ai_prefs (user_id, daily_requests) values ('$B', 200), ('$A', 50);" >/dev/null
-run "$DIR/supabase/migrations/003-ai-hardening.sql" || { echo "003 执行失败"; exit 1; }
-run "$DIR/supabase/migrations/003-ai-hardening.sql" >/dev/null 2>&1 && ok H00 "003 可重复执行" || no H00 "第二次执行失败"
+run "$DIR/supabase/migrations/004-ai-hardening.sql" || { echo "004 执行失败"; exit 1; }
+run "$DIR/supabase/migrations/004-ai-hardening.sql" >/dev/null 2>&1 && ok H00 "004 可重复执行" || no H00 "第二次执行失败"
 
 r=$($P -qAt -c "select (select daily_requests from public.ai_prefs where user_id='$B')||','||(select daily_requests from public.ai_prefs where user_id='$A')||','||(select hourly_requests from public.ai_prefs where user_id='$A')")
 [ "$r" = "2000,50,400" ] && ok H01 "旧默认 200 改为 2000，用户自设的 50 保留，每小时默认 400：$r" || no H01 "$r"
@@ -121,15 +121,17 @@ r=$(as $A "select base from public.ai_key_set('custom', 'sk-custom-12345678', 'h
 r2=$(as $A "select base from public.ai_key_set('custom', 'sk-custom-12345678', 'https://openrouter.ai/api/v1')")
 [ "$r" = "https://api.example.com:443/v1" ] && [ "$r2" = "https://openrouter.ai/api/v1" ] && ok H21 "合法的第三方 HTTPS 地址照常保存" || no H21 "$r / $r2"
 
+r=$(as $A "select provider||':'||last4||':'||key_len from public.ai_key_status() where provider='custom'")
+[ "$r" = "custom:5678:18" ] && ok H25 "密钥状态带长度（18），不带内容：$r" || no H25 "$r"
 r=$(as svc "select ok||','||daily_requests||','||requests from public.ai_usage_begin(p_user => '$A')")
 case $r in true,2000,*) ok H22 "兼容旧版函数：只传 p_user 也能占用（返回列和 002 兼容）：$r";; *) no H22 "$r";; esac
 
-# 回滚：执行 rollback 后重新执行 002，旧函数可用；再重新执行 003 恢复
-run "$DIR/supabase/migrations/003-ai-hardening.rollback.sql" >/dev/null && run "$DIR/supabase/migrations/002-ai-keys.sql" >/dev/null
+# 回滚：执行 rollback 后重新执行 002，旧函数可用；再重新执行 004 恢复
+run "$DIR/supabase/migrations/004-ai-hardening.rollback.sql" >/dev/null && run "$DIR/supabase/migrations/002-ai-keys.sql" >/dev/null
 r=$(as svc "select ok from public.ai_usage_begin('$A')"); k=$(q "select count(*) from public.ai_keys")
 c=$($P -qAt -c "select count(*) from information_schema.columns where table_name='ai_prefs' and column_name='hourly_requests'")
 [ "$r" = "t" ] && [ "$c" = "0" ] && [ "$k" != "0" ] && ok H23 "回滚 + 重新执行 002：恢复 002 函数，已保存的密钥还在（$k 条）" || no H23 "$r / $c / $k"
-run "$DIR/supabase/migrations/003-ai-hardening.sql" >/dev/null && ok H24 "回滚后可再次执行 003" || no H24 "失败"
+run "$DIR/supabase/migrations/004-ai-hardening.sql" >/dev/null && ok H24 "回滚后可再次执行 004" || no H24 "失败"
 
 echo "共 $((pass+fail)) 项：PASS $pass / FAIL $fail"
 [ $fail = 0 ]

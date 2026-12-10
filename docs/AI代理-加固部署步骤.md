@@ -1,18 +1,18 @@
 # AI 代理安全加固：Supabase 后台部署步骤
 
-这次要在服务器端做 3 件事：执行数据库脚本 003、更新云端函数 ai-proxy、（可选）设置机器翻译密钥。
+这次要在服务器端做 3 件事：执行数据库脚本 004、更新云端函数 ai-proxy、（可选）设置机器翻译密钥。
 全程在电脑浏览器里操作，大约 10 分钟。已有的密钥、题库、书、单词数据都不受影响。
 
 顺序：先做第 1 步，再做第 2 步。第 1 步做完、第 2 步还没做的这段时间，旧的函数照常能用。
 
 ---
 
-## 第 1 步：执行数据库脚本 003
+## 第 1 步：执行数据库脚本 004
 
 1. 打开 https://supabase.com/dashboard ，进入 App 用的项目。
 2. 左侧菜单点 **SQL Editor** → **New query**。
 3. 打开这个文件，点右上角的「Copy raw file」复制全部内容：
-   https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/migrations/003-ai-hardening.sql
+   https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/migrations/004-ai-hardening.sql
 4. 粘贴到 SQL Editor，点 **Run**。如果弹出「Potential issue detected」提示，点 **Run query**（脚本里的 drop 只针对这次新加或替换的函数和规则，不删数据）。
 5. 看到 `Success. No rows returned` 就完成了。
 
@@ -54,7 +54,7 @@ https://cymouumznkfprjzrlhlp.supabase.co/functions/v1/ai-proxy/health
 
 1. 函数：Edge Functions → ai-proxy → Code，粘贴旧版本（上一版 main 里的 index.ts，我会提供链接），Deploy updates。
 2. 数据库：SQL Editor 依次执行
-   https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/migrations/003-ai-hardening.rollback.sql
+   https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/migrations/004-ai-hardening.rollback.sql
    和
    https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/migrations/002-ai-keys.sql
    （002 可以重复执行，不会删除已保存的密钥）。必须先换回旧函数，再回滚数据库。

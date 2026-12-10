@@ -28,8 +28,8 @@ SQL
 ) && echo "$out" || echo "ERR:$(echo "$out" | grep -o 'ERROR: .*' | head -1)"
 }
 $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/tests/pg/vault-shim.sql" || { echo "Vault 模拟执行失败"; exit 1; }
-# 本脚本只测 002：数据库里如果已经执行过 003（例如先跑过 ai-hardening.sh），先回滚 003
-[ -n "$($P -qAt -c "select to_regclass('public.ai_inflight')")" ] && $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/supabase/migrations/003-ai-hardening.rollback.sql"
+# 本脚本只测 002：数据库里如果已经执行过 004（例如先跑过 ai-hardening.sh），先回滚 004
+[ -n "$($P -qAt -c "select to_regclass('public.ai_inflight')")" ] && $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/supabase/migrations/004-ai-hardening.rollback.sql"
 $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/supabase/migrations/002-ai-keys.sql" || { echo "迁移执行失败"; exit 1; }
 # 可重复执行
 $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/supabase/migrations/002-ai-keys.sql" >/dev/null 2>&1 && ok K00 "迁移可重复执行" || no K00 "第二次执行失败"

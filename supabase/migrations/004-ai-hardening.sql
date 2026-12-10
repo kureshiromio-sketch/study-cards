@@ -1,4 +1,4 @@
--- 003：AI 代理加固（在 002 之后执行；可重复执行）。回滚：003-ai-hardening.rollback.sql，然后重新执行 002。
+-- 004：AI 代理加固（在 002 之后执行；可重复执行）。回滚：004-ai-hardening.rollback.sql，然后重新执行 002。
 --   1. 上限只在云端一处：每小时请求数（默认 400）+ 每日请求数（默认 2000）+ 每日 token（默认 0 = 不限）。
 --      请求前在同一个事务里锁住该用户当天和当小时的计数行，检查并占用一次（并发请求不会超出上限）。
 --   2. 失败不计次：每次占用生成一条进行中记录（ai_inflight）；上游网络失败、超时、出错时 ai_usage_end 退还这一次。
@@ -146,7 +146,15 @@ begin
   return query select true, c, lim;
 end $$;
 
--- 写入密钥：自定义接口地址加强校验（其余同 002）
+-- 密钥长度（界面按实际长度显示圆点 + 末四位；不是密钥内容）
+alter table public.ai_keys add column if not exists key_len int;
+drop function if exists public.ai_key_status();
+create or replace function public.ai_key_status()
+  returns table (provider text, last4 text, base text, updated_at timestamptz, key_len int)
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select k2.provider, k2.last4, k2.base, k2.updated_at, k2.key_len from public.ai_keys k2 where k2.user_id = auth.uid() order by k2.provider $$;
+
+-- 写入密钥：自定义接口地址加强校验，记录长度（其余同 002）
 create or replace function public.ai_key_set(p_provider text, p_key text, p_base text default null)
   returns table (provider text, last4 text, base text, updated_at timestamptz)
   language plpgsql security definer set search_path = public, pg_temp as $$
@@ -176,10 +184,10 @@ begin
   select k2.secret_id into sid from public.ai_keys k2 where k2.user_id = uid and k2.provider = p_provider for update;
   if sid is not null then
     perform vault.update_secret(sid, k);
-    update public.ai_keys k2 set last4 = right(k, 4), base = b, updated_at = now() where k2.user_id = uid and k2.provider = p_provider;
+    update public.ai_keys k2 set last4 = right(k, 4), key_len = length(k), base = b, updated_at = now() where k2.user_id = uid and k2.provider = p_provider;
   else
     sid := vault.create_secret(k, 'ai_key/' || uid || '/' || p_provider || '/' || gen_random_uuid(), 'AI API key');
-    insert into public.ai_keys (user_id, provider, secret_id, last4, base) values (uid, p_provider, sid, right(k, 4), b);
+    insert into public.ai_keys (user_id, provider, secret_id, last4, base, key_len) values (uid, p_provider, sid, right(k, 4), b, length(k));
   end if;
   return query select k2.provider, k2.last4, k2.base, k2.updated_at from public.ai_keys k2 where k2.user_id = uid and k2.provider = p_provider;
 end $$;
@@ -194,8 +202,8 @@ create or replace function public.ai_usage_now()
          coalesce((select u.chars from public.ai_usage u where u.user_id = auth.uid() and u.day = public.ai_today()), 0) $$;
 
 revoke all on function public.ai_rate_hit(text, int, int), public.ai_usage_begin(uuid, int), public.ai_usage_end(uuid, uuid, boolean, bigint),
-  public.ai_translate_use(uuid, int), public.ai_key_set(text, text, text), public.ai_usage_now() from public, anon, authenticated;
-grant execute on function public.ai_key_set(text, text, text), public.ai_usage_now() to authenticated;
+  public.ai_translate_use(uuid, int), public.ai_key_set(text, text, text), public.ai_usage_now(), public.ai_key_status() from public, anon, authenticated;
+grant execute on function public.ai_key_set(text, text, text), public.ai_usage_now(), public.ai_key_status() to authenticated;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.ai_rate_hit(text, int, int), public.ai_usage_begin(uuid, int), public.ai_usage_end(uuid, uuid, boolean, bigint),

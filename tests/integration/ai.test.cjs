@@ -8,6 +8,7 @@ const AID = '11111111-1111-4111-8111-111111111111';
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 const tests = []; const T = (id, name, fn) => tests.push({ id, name, fn });
 const KEY = 'sk-live-SECRET-key-for-test-7788';
+const MASK = '•'.repeat(KEY.length - 4) + '7788'; // 按实际长度显示圆点 + 末四位（待推送清单第 12 项）
 const AI_APPS = { root: '#/settings', reader: '#/settings/ai', wordgo: '#/settings/ai' };
 const NB = 'bbbbbbbbbbbb';
 const book = () => [
@@ -47,7 +48,7 @@ T('AI02', '书读填写密钥：只显示末四位，本机任何地方都没有
   const all = await visible(p);
   await ctx.close();
   const server = st.ai.keys[AID]?.openai?.key;
-  const ok = server === KEY && ph === '••••7788' && val === '' && ph2 === '••••7788' && !all.includes(KEY) && !all.includes('SECRET-key');
+  const ok = server === KEY && ph === MASK && val === '' && ph2 === MASK && !all.includes(KEY) && !all.includes('SECRET-key');
   return { ok, info: { server: server === KEY, ph, val, ph2, leak: all.includes(KEY) } };
 });
 
@@ -63,7 +64,7 @@ T('AI03', '一处填写，三个 App 和另一台设备登录后都显示已设�
   const q2 = await ctx2.newPage(); await q2.goto(L.BASE + 'wordgo/'); await sleep(800); await login(q2, A.email, A.pw, 'wordgo');
   await q2.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500); out.device2 = await q2.getAttribute('#ai-key', 'placeholder').catch(() => null);
   await ctx.close(); await ctx2.close();
-  return { ok: Object.values(out).every(v => v === '••••7788'), info: out };
+  return { ok: Object.values(out).every(v => v === MASK), info: out };
 });
 
 // AI04 书读翻译经代理：浏览器不直接连服务商；浏览器发出的请求里没有密钥；服务商收到的是服务器端的密钥
@@ -138,7 +139,7 @@ T('AI07', '退出登录后 AI 不可用、缓存清除；账号 B 看不到 A �
   await login(p, B.email, B.pw, 'wordgo'); await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500);
   const bPh = await p.getAttribute('#ai-key', 'placeholder').catch(() => null);
   await ctx.close();
-  const ok = a === '••••7788' && cache === null && outText && bPh !== '••••7788' && /sk-/.test(bPh || '');
+  const ok = a === MASK && cache === null && outText && bPh !== MASK && /sk-/.test(bPh || '');
   return { ok, info: { a, cache, outText, bPh } };
 });
 

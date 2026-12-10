@@ -1,6 +1,6 @@
 # AI 代理安全加固报告（任务书 SEC-001～006、AC-01～10；清单第 5、8 项）
 
-范围：`supabase/functions/ai-proxy/handler.js`（→ 生成 `index.ts`）、`supabase/migrations/003-ai-hardening.sql`（+ rollback）、`supabase/config.toml`、`shared/ai.js`（错误提示、上限字段、翻译接口）、测试和部署文档。
+范围：`supabase/functions/ai-proxy/handler.js`（→ 生成 `index.ts`）、`supabase/migrations/004-ai-hardening.sql`（+ rollback）、`supabase/config.toml`、`shared/ai.js`（错误提示、上限字段、翻译接口）、测试和部署文档。
 限流数值按待推送清单第 5 项：每小时 400、每日 2000、token 默认不限；任务书附录写的 200/1000 以清单为准。
 
 ## 1. 修复前风险清单和处理结果
@@ -44,7 +44,7 @@
 - `node tests/ai/proxy.test.mjs`：48/48（含新增 S01–S27）
 - `bash tests/ai/deno-run.sh`：12/12（真实 Deno 运行 index.ts 的测试副本，对假 Supabase 和本机 HTTPS 假 AI 服务）
 - `bash tests/pg/ai-hardening.sh`：30/30（本地 PostgreSQL 16 + Supabase 兼容层 + 不加密的 Vault 模拟）
-- `bash tests/pg/ai-keys.sh`：29/29（002 回归，先回滚 003）
+- `bash tests/pg/ai-keys.sh`：29/29（002 回归，先回滚 004）
 - `node tests/ai/client.test.mjs`：19/19
 - `node tests/integration/ai.test.cjs`：10/10；`apps.test.cjs`：19/19
 - `node tools/build-ai-proxy.mjs --check`：index.ts 与 handler.js 一致

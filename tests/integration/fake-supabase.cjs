@@ -142,13 +142,13 @@ async function install(context, st) {
       return route.fulfill({ status: r.status, headers: { ...r.headers, 'access-control-allow-origin': '*' }, body: r.body });
     }
     // AI 偏好、密钥状态、用量（模拟 002 的表和函数；RLS：只能读写自己的）
-    if (url.pathname.startsWith('/rest/v1/rpc/ai_key_') || ['/rest/v1/ai_prefs', '/rest/v1/ai_usage'].includes(url.pathname)) {
+    if (url.pathname.startsWith('/rest/v1/rpc/ai_key_') || url.pathname === '/rest/v1/rpc/ai_usage_now' || ['/rest/v1/ai_prefs', '/rest/v1/ai_usage'].includes(url.pathname)) {
       if (!sub) return json(401, { code: 'PGRST301', message: 'JWT invalid' });
       if (st.ai.missing) return json(404, { code: 'PGRST202', message: 'Could not find the function' });
       const one = /vnd\.pgrst\.object/.test(req.headers()['accept'] || '');
       const out = (rows) => one ? (rows.length ? json(200, rows[0]) : json(406, { code: 'PGRST116', message: 'no rows' })) : json(200, rows);
       const mine = (st.ai.keys[sub] ||= {});
-      if (url.pathname === '/rest/v1/rpc/ai_key_status') return json(200, Object.entries(mine).map(([provider, k]) => ({ provider, last4: k.last4, base: k.base, updated_at: '2026-01-01T00:00:00Z' })));
+      if (url.pathname === '/rest/v1/rpc/ai_key_status') return json(200, Object.entries(mine).map(([provider, k]) => ({ provider, last4: k.last4, base: k.base, updated_at: '2026-01-01T00:00:00Z', key_len: k.key.length })));
       if (url.pathname === '/rest/v1/rpc/ai_key_set') {
         const k = String(body.p_key || '').trim(); if (k.length < 8) return json(400, { code: '22023', message: 'API 密钥格式无效' });
         let b = body.p_provider === 'custom' ? String(body.p_base || '').replace(/\/+$/, '') : null;
@@ -156,6 +156,7 @@ async function install(context, st) {
         mine[body.p_provider] = { key: k, last4: k.slice(-4), base: b }; st.ai.sets = (st.ai.sets || 0) + 1;
         return json(200, [{ provider: body.p_provider, last4: k.slice(-4), base: b, updated_at: '2026-01-01T00:00:00Z' }]);
       }
+      if (url.pathname === '/rest/v1/rpc/ai_usage_now') { const u = st.ai.usage[sub] || {}; return json(200, [{ day_requests: u.requests || 0, day_tokens: u.tokens || 0, hour_requests: u.hour || 0, day_chars: u.chars || 0 }]); }
       if (url.pathname === '/rest/v1/rpc/ai_key_delete') { const had = !!mine[body.p_provider]; delete mine[body.p_provider]; return json(200, had); }
       if (url.pathname === '/rest/v1/ai_prefs') {
         if (method === 'GET') return out(st.ai.prefs[sub] ? [st.ai.prefs[sub]] : []);
