@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
+const fake = require('../../integration/fake-supabase.cjs');
 // 用法：在仓库根目录起服务器 python3 -m http.server 8765，然后 FIX=<fixtures 目录>/ node regression-suite.js
 // big.txt（21MB 的 a）不放在这里，运行前会自动生成
 const FIX = process.env.FIX || __dirname + '/fixtures/';
@@ -11,7 +12,13 @@ let browser;
 async function fresh(opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
   const ai = { calls: [], mode: 'ok', delay: 0, gate: null };
-  await ctx.route('https://api.openai.com/**', async r => {
+  // AI 必须登录、经云端代理（shared/ai.js）：装上假 Supabase（含真实的 ai-proxy handler），预先登录 a@test 并在服务器上放好密钥；
+  // 下面的「服务商」回答逻辑不变，只是由代理调用（st.aiRoute），不再拦截浏览器直连 api.openai.com
+  const st = fake.createState(); await fake.install(ctx, st);
+  if (!opts.noKey) st.aiKey('a@test', 'openai', 'sk-test-server-key');
+  if (!opts.anon) await ctx.addInitScript(s => { const k = 'sb-cymouumznkfprjzrlhlp-auth-token'; if (!localStorage.getItem(k) && !sessionStorage.getItem('__out')) localStorage.setItem(k, s); }, JSON.stringify(st.session('a@test')));
+  await ctx.route(/api\.(openai|anthropic)\.com/, r => { ai.direct = (ai.direct || 0) + 1; r.fulfill({ status: 500, body: 'direct AI request blocked' }); });
+  st.aiRoute = async r => {
     const body = JSON.parse(r.request().postData()); const u = body.messages[1].content; ai.calls.push(u);
     if (ai.gate) await ai.gate;
     if (ai.delay) await new Promise(res => setTimeout(res, ai.delay));
@@ -21,15 +28,15 @@ async function fresh(opts = {}) {
     if (u.includes('逐句翻译')) { const arr = JSON.parse(u.slice(u.lastIndexOf('\n') + 1)); const tgt = /翻译成(\S+?)，/.exec(u)[1]; out = Object.fromEntries(arr.map(([id, t]) => [id, `[${tgt}]` + t.slice(0, 6)])); }
     else { const tgt = /这句话里的(\S+?)意思/.exec(u)?.[1]; out = { reading: 'よみ', pos: '名词', base: 'B', def: `[${tgt}]释义`, note: '' }; }
     await r.fulfill({ json: { choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } } });
-  });
+  };
   const pg = await ctx.newPage(); const errs = [];
   pg.on('dialog', d => d.accept().catch(() => {}));
   pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(BASE);
-  await pg.evaluate(s => localStorage.setItem('sd_settings', JSON.stringify(s)), Object.assign({ provider: 'openai', keys: { openai: 'sk-test' }, keySrc: { openai: 'own' }, models: {}, target: 'zh', trMode: 'ondemand', budget: 200000, aiOn: true }, opts.settings || {}));
+  await pg.evaluate(s => localStorage.setItem('sd_settings', JSON.stringify(s)), Object.assign({ target: 'zh', trMode: 'ondemand', budget: 200000, aiOn: true }, opts.settings || {}));
   if (opts.sc) await pg.evaluate(s => localStorage.setItem('sc_settings', JSON.stringify(s)), opts.sc);
   await pg.reload(); await pg.waitForTimeout(300);
-  return { ctx, pg, ai, errs };
+  return { ctx, pg, ai, errs, st };
 }
 async function importText(pg, text, { mode, title } = {}) {
   await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200);
@@ -43,7 +50,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
 (async () => {
   browser = await chromium.launch();
   // ---- T01 account isolation (db-guard v2) ----
-  { const { ctx, pg } = await fresh();
+  { const { ctx, pg } = await fresh({ anon: true }); // 直接测 db-guard：页面不登录，免得 App 自己的归属切换干扰
     const r = await pg.evaluate(async () => {
       const g = await import('/shared/db-guard.js');
       const idb = await new Promise(res => { const q = indexedDB.open('study-cards'); q.onsuccess = () => res(q.result); });
@@ -209,21 +216,25 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const pct = await pg.$$eval('.book-row', r => r.map(x => x.querySelector('.rp').textContent + '|' + x.querySelector('.trp').textContent));
     ok('T16 书架：阅读进度和翻译分开', pct.some(p => p.startsWith('0%')) && pct.some(p => !p.startsWith('0%')), pct.join(' ; '));
     await ctx.close(); }
-  // ---- T11 key inherit / disable ----
-  { const { ctx, pg, ai } = await fresh({ settings: { keys: {}, keySrc: {}, provider: 'openai' }, sc: { keys: { openai: 'sk-fromsc1234' }, models: { openai: 'gpt-from-sc' } } });
-    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(300);
-    const eff = await pg.textContent('#ksrc option[value="inherit"]');
-    await pg.selectOption('#ksrc', 'own'); await pg.click('#ai-save'); await pg.waitForTimeout(200);
+  // ---- T11 密钥只写不读：旧版本机密钥登录后上传并删除明文；删除密钥 / 关闭 AI → 不调用 ----
+  { const { ctx, pg, ai, st } = await fresh({ noKey: true, sc: { keys: { openai: 'sk-fromsc1234' }, models: { openai: 'gpt-from-sc' } } });
+    await pg.waitForTimeout(1500); // 启动后询问上传（对话框自动接受）
+    const up = st.ai.keys['11111111-1111-4111-8111-111111111111']?.openai?.key;
+    const local = await pg.evaluate(() => localStorage.getItem('sc_settings'));
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(800);
+    const eff = { ph: await pg.getAttribute('#ai-key', 'placeholder'), val: await pg.inputValue('#ai-key'), ksrc: await pg.$('#ksrc') };
+    await pg.click('#ai-del'); await pg.waitForTimeout(600);
     await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(1200);
     const n1 = ai.calls.length; const eff2 = await pg.textContent('#rstat');
-    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(200); await pg.selectOption('#ksrc', 'inherit'); await pg.uncheck('#aion'); await pg.click('#ai-save');
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(600); await pg.fill('#ai-key', 'sk-new5678abcd'); await pg.click('#ai-box #ai-save'); await pg.waitForTimeout(600);
+    await pg.uncheck('#aion'); await pg.waitForTimeout(300);
     await pg.goto(BASE + '#/'); await pg.click('.book'); await pg.waitForTimeout(1200);
     const n2 = ai.calls.length;
-    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(200); await pg.check('#aion'); await pg.click('#ai-test'); await pg.waitForTimeout(800);
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(400); await pg.check('#aion'); await pg.click('#ai-test'); await pg.waitForTimeout(1200);
     const n3 = ai.calls.length; const testMsg = await pg.textContent('#toast');
-    ok('T11 沿用刷题卡片密钥时显示末四位', /刷题卡片/.test(eff) && /1234/.test(eff), eff);
-    ok('T11 改成单独设置但留空 → 不调用', /未设置/.test(eff2) && n1 === 0, `${eff2} calls=${n1}`);
-    ok('T11 关闭 AI → 不调用；测试只发 1 个请求', n2 === 0 && n3 === 1 && /连接成功/.test(testMsg), `n2=${n2} n3=${n3}`);
+    ok('T11 旧版刷题卡片的密钥登录后上传到账号，本机明文删除；设置页只显示末四位，没有「密钥来源」选项', up === 'sk-fromsc1234' && !local.includes('sk-fromsc1234') && eff.ph === '••••1234' && eff.val === '' && !eff.ksrc, JSON.stringify({ up, ph: eff.ph, ksrc: !!eff.ksrc }));
+    ok('T11 删除密钥 → 不调用', /未设置/.test(eff2) && n1 === 0, `${eff2} calls=${n1}`);
+    ok('T11 关闭 AI → 不调用；测试只发 1 个请求；浏览器从不直连服务商', n2 === 0 && n3 === 1 && /连接成功/.test(testMsg) && !ai.direct, `n2=${n2} n3=${n3} direct=${ai.direct || 0}`);
     await ctx.close(); }
   // ---- T12 speech mock ----
   { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });

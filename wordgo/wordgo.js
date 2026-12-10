@@ -10,8 +10,9 @@
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
-import * as C from "./core.js?v=1.02";
-const VERSION = "1.02";
+import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
+import * as C from "./core.js?v=1.03a";
+const VERSION = "1.03a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -95,29 +96,15 @@ const ownerKey = () => curOwner || "guest";
 
 // ---------- 设置（每台设备各自保存：AI Key、朗读、用量）----------
 const SET_KEY = "wg_settings";
-const otherApps = () => [readLS("sd_settings"), readLS("sc_settings")]; // 书读、刷题 App（每次现读，别的页面改了也能拿到）
-const APP_NAMES = ["书读", "刷题 App"];
-const PROVIDERS = {
-  openai: { name: "OpenAI", base: "https://api.openai.com/v1", keyHint: "sk-…", models: ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"], json: true },
-  claude: { name: "Anthropic Claude", keyHint: "sk-ant-…", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"] },
-  deepseek: { name: "DeepSeek", base: "https://api.deepseek.com/v1", keyHint: "sk-…", models: ["deepseek-chat"], json: true },
-  qwen: { name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", keyHint: "sk-…", models: ["qwen-plus", "qwen-turbo", "qwen-max"], json: true },
-  custom: { name: "自定义（OpenAI 兼容）", keyHint: "", models: [] },
-};
-// keyMode：inherit 先用自己的、没有就沿用书读/刷题 App 的；own 只用单词go 里填的；off 不用 AI
-const settings = Object.assign({ provider: "openai", keys: {}, models: {}, customBase: "", keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: false, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
-const saveSettings = () => writeLS(SET_KEY, settings);
-function aiConf(p = settings.provider) {
-  if (!PROVIDERS[p]) p = "openai";
+// AI：密钥只存在服务器（只写不读），请求经云端函数代发；服务商、模型、每日上限是账号的 AI 偏好（shared/ai.js）。
+// keyMode 只剩 off（不用 AI）和其他（启用）；旧版的服务商、密钥等字段等待上传，单词go 自己不再读写
+const PROVIDERS = AI_PROVIDERS;
+const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: false, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
+stripAI(settings);
+const saveSettings = () => saveAppSettings(SET_KEY, settings);
+function aiConf(p = ai.provider()) {
   if (settings.keyMode === "off") return { off: true, p };
-  const apps = settings.keyMode === "inherit" ? otherApps() : [];
-  let key = settings.keys[p] || "", keyFrom = key ? "单词go" : "";
-  if (!key) { const i = apps.findIndex(s => (s.keys || {})[p]); if (i >= 0) { key = apps[i].keys[p]; keyFrom = APP_NAMES[i]; } }
-  let model = settings.models[p] || "", modelFrom = model ? "单词go" : "";
-  if (!model) { const i = apps.findIndex(s => (s.models || {})[p]); if (i >= 0) { model = apps[i].models[p]; modelFrom = APP_NAMES[i]; } }
-  if (!model) { model = PROVIDERS[p].models[0] || ""; modelFrom = "默认"; }
-  const base = p === "custom" ? settings.customBase || apps.map(s => s.customBase).find(Boolean) || "" : PROVIDERS[p].base || "";
-  return { p, key, keyFrom, model, modelFrom, base: base.replace(/\/+$/, "") };
+  return { p, model: ai.model(p), why: ai.ready(p) };
 }
 // 用量（按账号、按天，存本机；服务商不提供余额查询接口，这里只记实际发生的请求和 token）
 const usageKey = () => `wg_usage_${ownerKey()}`;
@@ -139,7 +126,7 @@ const store = createStore({
     bumpEpoch(); closeBoxes();
     if (booted) { try { V().innerHTML = ""; } catch {} if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
   },
-  onAccount: () => { sbUser = store.user; curOwner = store.owner; locked = store.locked; knownCache = null; wordsCache.clear(); if (booted) route(); },
+  onAccount: () => { sbUser = store.user; curOwner = store.owner; locked = store.locked; knownCache = null; wordsCache.clear(); if (booted) { route(); refreshAI(); } },
   onData: info => {
     if (!info) { knownCache = null; wordsCache.clear(); if (booted && ["home", "books", "book", "settings"].includes(view.name)) route(); return; }
     let changed = false;
@@ -147,6 +134,11 @@ const store = createStore({
     if (changed && info.pulled && ["home", "books", "book"].includes(view.name)) route();
   },
 });
+const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, "上传", "以后再说") });
+function refreshAI() {
+  ai.refresh().then(() => { gen.err = ""; gen.noKey = false; gen.failed.clear(); if (view.name === "settings" && location.hash === "#/settings/ai") settingsView(view.gen, "ai"); return ai.offerLegacy(); })
+    .catch(e => console.warn("AI 设置读取失败", e?.message || e));
+}
 const items = store.items;
 const live = it => it && !it.deleted;
 const all = kind => store.all(kind);
@@ -284,9 +276,9 @@ function extractJSON(s) {
 async function callAI(system, user, maxTokens = 2500) {
   const A = aiConf();
   if (A.off) throw Object.assign(new Error("AI 未启用"), { noKey: true });
-  if (!A.key) throw Object.assign(new Error("未设置 API 密钥"), { noKey: true });
+  if (A.why) throw Object.assign(new Error(A.why), { noKey: true });
   if (!A.model) throw new Error("未设置模型");
-  if (A.p !== "claude" && !A.base) throw new Error("未设置接口地址");
+  let auth; try { auth = await ai.headers(); } catch (e) { throw Object.assign(e, { noKey: true }); }
   const ep = epoch;
   for (let attempt = 0; ; attempt++) {
     if (usage().req >= settings.dailyCap) throw Object.assign(new Error(`已达到每日请求上限（${settings.dailyCap} 次）`), { budget: true });
@@ -296,13 +288,13 @@ async function callAI(system, user, maxTokens = 2500) {
     let res, err;
     try {
       if (A.p === "claude") {
-        res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ac.signal,
-          headers: { "content-type": "application/json", "x-api-key": A.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        res = await fetch(ai.url("claude") + "/v1/messages", { method: "POST", signal: ac.signal,
+          headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...auth },
           body: JSON.stringify({ model: A.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }) });
       } else {
         const tokenField = A.p === "openai" ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens };
-        res = await fetch(A.base + "/chat/completions", { method: "POST", signal: ac.signal,
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + A.key },
+        res = await fetch(ai.url(A.p) + "/chat/completions", { method: "POST", signal: ac.signal,
+          headers: { "Content-Type": "application/json", ...auth },
           body: JSON.stringify({ model: A.model, ...tokenField, ...(PROVIDERS[A.p].json ? { response_format: { type: "json_object" } } : {}), messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
       }
     } catch (e) { err = e; }
@@ -314,11 +306,10 @@ async function callAI(system, user, maxTokens = 2500) {
       await sleep(2000 * (attempt + 1)); continue;
     }
     if (!res.ok) {
-      let msg = ""; try { const j = await res.json(); msg = j.error?.message || j.message || JSON.stringify(j); } catch {}
+      const e = await aiError(res); // 代理的「请先登录 / 未设置密钥 / 超过每日上限」不重试
       addUsage(0, 0, A.model);
-      if ((res.status === 429 || res.status >= 500) && attempt < 2) { await sleep((res.status === 429 ? 5000 : 2000) * (attempt + 1)); continue; }
-      const hint = res.status === 401 ? "（API 密钥无效）" : res.status === 404 ? "（模型不可用）" : res.status === 429 ? "（请求过于频繁或余额不足）" : res.status === 400 ? "（请求参数不受支持）" : "";
-      throw Object.assign(new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.trim()), { status: res.status });
+      if (e.retry && attempt < 2) { await sleep((res.status === 429 ? 5000 : 2000) * (attempt + 1)); continue; }
+      throw e;
     }
     let j; try { j = await res.json(); } catch { addUsage(0, 0, A.model); throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" }); }
     const text = A.p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
@@ -991,34 +982,21 @@ async function settingsView(g, sub) {
     on("#rate", "oninput", e => { settings.rate = +e.target.value; $("#rate-v").textContent = settings.rate; saveSettings(); });
     on("#autosay", "onchange", e => { settings.autoSay = e.target.checked; saveSettings(); });
   } else if (sub === "ai") {
-    const p = PROVIDERS[settings.provider] ? settings.provider : "openai"; const P = PROVIDERS[p];
-    const A = aiConf(p); const u = usage(); const enabled = settings.keyMode !== "off";
+    const u = usage(); const enabled = settings.keyMode !== "off";
     V().innerHTML = `<div class="card">
       <label class="chk"><input type="checkbox" id="ai-on" ${enabled ? "checked" : ""}> 启用 AI 例句</label>
-      ${enabled ? `
-      <label>服务商</label><select id="prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${v.name}</option>`).join("")}</select>
-      ${p === "custom" ? `<label>接口地址</label><input id="base" value="${esc(settings.customBase)}" placeholder="https://…/v1">` : ""}
-      <label>API 密钥</label><input id="key" type="password" value="${esc(settings.keys[p] || "")}" placeholder="${A.key && !settings.keys[p] ? "••••••••" : esc(P.keyHint)}" autocomplete="off">
-      <label class="chk"><input type="checkbox" id="share" ${settings.keyMode === "inherit" ? "checked" : ""}> 使用其他应用中的 API 密钥</label>
-      <label>模型</label><input id="model" list="models" value="${esc(settings.models[p] || "")}" placeholder="${esc(A.model)}">
-      <datalist id="models">${P.models.map(m => `<option value="${m}">`).join("")}</datalist>
+      ${enabled ? `<div id="ai-box" style="margin-top:8px"></div>` : ""}
+    </div>
+    ${enabled ? `<div class="card">
       <div class="kv"><span>例句预加载数</span><input type="range" id="prefetch" min="0" max="10" value="${settings.prefetch}"><b id="prefetch-v">${settings.prefetch}</b></div>
-      <div class="kv"><span>每日请求上限</span><input type="range" id="cap" min="5" max="200" step="5" value="${settings.dailyCap}"><b id="cap-v">${settings.dailyCap}</b></div>
-      <div class="kv"><span>今日请求次数</span><b>${u.req}</b></div>
-      <button id="ai-save" style="width:100%;margin-top:10px">保存</button>` : ""}
-    </div>`;
-    const save = () => {
-      const k = $("#key")?.value.trim(); if (k) settings.keys[p] = k; else delete settings.keys[p];
-      const m = $("#model")?.value.trim(); if (m) settings.models[p] = m; else delete settings.models[p];
-      if ($("#base")) settings.customBase = $("#base").value.trim();
-      saveSettings(); gen.err = ""; gen.noKey = false; gen.failed.clear();
-    };
-    on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); gen.err = ""; gen.noKey = false; gen.failed.clear(); settingsView(view.gen, "ai"); });
-    on("#share", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "own"; saveSettings(); gen.err = ""; gen.noKey = false; gen.failed.clear(); });
-    on("#prov", "onchange", e => { save(); settings.provider = e.target.value; saveSettings(); settingsView(view.gen, "ai"); });
+      <div class="kv"><span>例句每日请求上限</span><input type="range" id="cap" min="5" max="200" step="5" value="${settings.dailyCap}"><b id="cap-v">${settings.dailyCap}</b></div>
+      <div class="kv"><span>今日例句请求</span><b>${u.req}</b></div>
+    </div>` : ""}`;
+    const reset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); };
+    if (enabled) renderAIBox($("#ai-box"), ai, { toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), onSaved: reset });
+    on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); reset(); settingsView(view.gen, "ai"); });
     on("#prefetch", "oninput", e => { settings.prefetch = +e.target.value; $("#prefetch-v").textContent = settings.prefetch; saveSettings(); });
     on("#cap", "oninput", e => { settings.dailyCap = +e.target.value; $("#cap-v").textContent = settings.dailyCap; saveSettings(); });
-    on("#ai-save", "onclick", () => { save(); toast("已保存"); });
   } else if (sub === "account") {
     V().innerHTML = `<div class="card" id="acc"></div>`;
     renderAccount($("#acc"), store, {
@@ -1072,6 +1050,7 @@ async function route() {
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
   try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
   sb = store.sb; sbUser = store.user; curOwner = store.owner; locked = store.locked;
+  refreshAI();
   booted = true;
   if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
   route();

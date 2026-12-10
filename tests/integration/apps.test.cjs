@@ -245,9 +245,10 @@ T('IT21', 'AI 关闭时零请求，首页零请求', async b => {
   for (const app of Object.keys(L.APPS)) { const q = await open(ctx, app); await sleep(800); await q.close(); }
   const r = await open(ctx, 'reader', '#/read/' + NB); await sleep(2500);
   const w = await open(ctx, 'wordgo', '#/learn'); await sleep(2500);
-  const ai = st.log.filter(x => /^AI /.test(x.path));
+  const ai = st.log.filter(x => /^AI /.test(x.path)); // 浏览器直连服务商
+  const proxy = st.ai.proxyCalls || 0;                 // 经云端代理（shared/ai.js）
   await ctx.close();
-  return { ok: ai.length === 0, info: { aiRequests: ai.length } };
+  return { ok: ai.length === 0 && proxy === 0, info: { aiRequests: ai.length, proxyCalls: proxy } };
 });
 
 // IT22 四个 App 各自安装 Service Worker、断网能打开、互不删除缓存

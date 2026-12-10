@@ -23,6 +23,12 @@ run 9b-round3 env OUT="$OUT/round3.json" node tests/integration/round3.test.cjs
 run 9c-round4 env OUT="$OUT/round4.json" node tests/integration/round4.test.cjs
 run 9d-manifest node tests/integration/manifest.test.cjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
+# AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
+run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs
+run 9f-ai-proxy node tests/ai/proxy.test.mjs
+run 9f-ai-client node tests/ai/client.test.mjs
+run 9g-ai-proxy-build node tools/build-ai-proxy.mjs --check
+run 9h-ai-deno bash tests/ai/deno-run.sh
 # 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
-if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
+if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; run 14-pg-ai-keys bash tests/pg/ai-keys.sh; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
 exit $rc
