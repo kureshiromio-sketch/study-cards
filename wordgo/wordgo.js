@@ -3,7 +3,7 @@
 // 新增的数据种类（items.kind，其他 App 也可以直接读写）：
 //   wgt     词汇量测试结果  id wgt_<语言>        { est, lo, hi, bands:[{a,b,N,n,k,p,lo,hi,tested}], yes:[词], no:[词], verified:[词], fake:{y,n,f}, quality, at, hist:[{at,est}] }
 //   wgw     单词学习进度    id wgw_<语言>_<词>   { n, iv, ef, due, lap, first, last, known?, knownPrev?, want? }（iv 天数；known=手动标为已掌握；want=要学）
-//   wgs     例句            id wgs_<语言>_<词>   { s:[{ en, zh, m, v, src }], hidden:[换掉的句子], short?, shortMax?, at }（m=这句里的意思，v=校验规则版本）
+//   wgs     例句            id wgs_<语言>_<词>   { s:[{ en, zh, m, v, src }], hidden:[换掉或退役的句子], u:{句子: 出现次数}, short?, shortMax?, at }（m=这句里的意思，v=校验规则版本）
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, mem: 记忆方法, src, at }
 //   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=每日新词上限；旧字段 daily 作为 round 的初始值）
@@ -373,7 +373,7 @@ For each target, write ${n} different example sentences:
 Return {"items":[{"word":"...","s":[{"en":"...","zh":"...","m":"..."}]}]}
 
 Targets:
-${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMean(entry(x.w))}` : ""}${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
+${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMean(entry(x.w))}` : ""}${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
 }
 async function aiSentences(list, n) {
   const { text, model } = await callAI(SENT_SYS, sentPrompt(list, n), 600 + 280 * n * list.length);
@@ -417,7 +417,7 @@ async function genFor(words) {
   for (const w of words) {
     const s = pool.get(w).sort((a, b) => a.c.extra - b.c.extra).slice(0, 4);
     const old = wgsOf(w);
-    const data = { s: s.map(toStored), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}) };
+    const data = { s: s.map(toStored), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}), ...(old.u ? { u: old.u } : {}) };
     if (s.length < 3) Object.assign(data, { short: "暂无符合难度要求的例句", shortMax: max });
     put("wgs", `wgs_${LANG}_${w}`, data, 8000);
   }
@@ -967,7 +967,9 @@ async function showCard() {
     ss = validSentences(x.w);
   }
   const p = progOf(x.w);
-  const si = ss.length ? ((p?.n || 0) + (p?.lap || 0) + (sess.tries[x.w] || 0)) % ss.length : -1;
+  // 例句轮换：先出出现次数最少的句子（次数相同按原顺序）
+  const uses = wgsOf(x.w).u || {};
+  const si = ss.length ? ss.reduce((bi, t, i) => ((uses[t.en] || 0) < (uses[ss[bi].en] || 0) ? i : bi), 0) : -1;
   const s = ss[si];
   const store = wgsOf(x.w);
   const why = gen.noKey ? (aiConf().off ? "AI 未启用" : gen.err || "未设置 API 密钥")
@@ -1003,6 +1005,7 @@ function answered(x, g, objective, s, my) {
   sfx(g === 3 ? "correct" : g === 1 ? "wrong" : "click");
   const e = entry(x.w);
   const p = gradeWord(x.w, g);
+  if (s) useSentence(x.w, s.en);
   sess.q.shift();
   sess.tries[x.w] = (sess.tries[x.w] || 0) + 1;
   if (sess.first[x.w] == null) sess.first[x.w] = { g, obj: !!objective };
@@ -1036,6 +1039,19 @@ function answered(x, g, objective, s, my) {
   $("#to-vb").onclick = () => { sfx("click"); addToVocabBook(x.w); };
   $("#next").onclick = () => { sfx("navigate"); showCard(); };
   window.scrollTo(0, 0);
+}
+// 例句出现满 RETIRE_AT 次就退役（移入 hidden，不再出现也不会再生成），合格句不足时在后台补新句，学习时不用等
+const RETIRE_AT = 3;
+function useSentence(w, en) {
+  const d = wgsOf(w); if (!d.s) return;
+  const u = { ...(d.u || {}) }; u[en] = (u[en] || 0) + 1;
+  let ns = d.s, hidden = d.hidden || [];
+  if (u[en] >= RETIRE_AT && validSentences(w).length > 1) { ns = d.s.filter(t => t.en !== en); hidden = [...hidden, en].slice(-20); delete u[en]; }
+  for (const k of Object.keys(u)) if (!ns.some(t => t.en === k)) delete u[k];
+  const data = { ...d, s: ns, hidden, u };
+  if (ns.length !== d.s.length) { delete data.short; delete data.shortMax; } // 退役后重新允许补句
+  put("wgs", `wgs_${LANG}_${w}`, data, 8000);
+  if (ns.length !== d.s.length) wantSentences([w]);
 }
 // 例句列表：换句后用同一个函数重画，按钮都在；回调只更新同一个词、同一张卡
 function renderSentList(w, curEn, my) {

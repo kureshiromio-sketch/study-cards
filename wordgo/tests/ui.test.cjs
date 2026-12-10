@@ -392,6 +392,33 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await p.goto(BASE + '#/learn'); await answerAll(p, 1, 9).catch(() => {}); await p.waitForSelector('#home', { timeout: 20000 });
     ok('T28 固定数量：全部不认识也只出一轮，不自动停止提示', /本轮学习完成/.test(await p.textContent('#view')));
     await c.close(); }
+  // T29 例句轮换：先出出现次数最少的句子；出现满 3 次退役，合格句不足时后台补新句，不等待
+  const rotItems = (sents, u) => [item('wgt', 'wgt_en', wgt(30000)), item('wgconf', 'wgconf', { book: 'tag:zk', daily: 0, round: 0, qtypes: { choice: false, rate: true }, maxExtra: 0 }),
+    item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 }), item('wgs', 'wgs_en_apple', { s: sents.map(en => ({ en, zh: 'x', v: 2 })), u, at: 1 })];
+  const S3 = ['I ate an apple today.', 'This apple is red.', 'She gave me an apple.'];
+  { const { c, p } = await ctx({ items: rotItems(S3, { [S3[0]]: 2, [S3[1]]: 0, [S3[2]]: 1 }), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.sent-card .sent-en');
+    ok('T29 先出出现次数最少的例句', (await p.textContent('.sent-card .sent-en')).includes('This apple is red'), await p.textContent('.sent-card .sent-en'));
+    await answer(p, 3); await p.waitForTimeout(300);
+    const d = (await idbAll(p)).find(x => x.id === 'wgs_en_apple').data;
+    ok('T29 答题后该句出现次数加 1', d.u[S3[1]] === 1, JSON.stringify(d.u));
+    await c.close(); }
+  { const S4 = [...S3, 'We bought an apple there.'];
+    const { c, p } = await ctx({ items: rotItems(S4, { [S4[0]]: 2, [S4[1]]: 2, [S4[2]]: 2, [S4[3]]: 2 }), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.sent-card .sent-en'); await answer(p, 3); await p.waitForTimeout(300);
+    const d = (await idbAll(p)).find(x => x.id === 'wgs_en_apple').data;
+    ok('T29 出现满 3 次的句子退役（移入 hidden，不再出现）', d.s.length === 3 && !d.s.some(x => x.en === S4[0]) && d.hidden.includes(S4[0]), JSON.stringify({ s: d.s.map(x => x.en), h: d.hidden }));
+    await c.close(); }
+  { const { c, p, st } = await ctx({ items: rotItems(S3, { [S3[0]]: 2, [S3[1]]: 2, [S3[2]]: 2 }) });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.sent-card .sent-en');
+    ok('T29 有合格句时直接显示，不等待生成', !(await p.$('#skip-wait')) && st.calls === 0, `calls=${st.calls}`);
+    await answer(p, 3);
+    await p.waitForFunction(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').get('wgs_en_apple'); q.onsuccess = () => res((q.result?.data.s || []).length >= 3 && (q.result.data.s || []).some(x => /again|here|there|soon|too|now|today|often|then/.test(x.en) && /apple/.test(x.en) && !/^(I ate|This apple|She gave)/.test(x.en))); }; }), null, { timeout: 15000 }).catch(() => {});
+    const d = (await idbAll(p)).find(x => x.id === 'wgs_en_apple').data;
+    ok('T29 合格句不足 3 句时后台补新句（仍不超过 4 句，退役句不再生成）', st.calls >= 1 && d.s.length >= 3 && d.s.length <= 4 && !d.s.some(x => x.en === S3[0]), JSON.stringify({ calls: st.calls, s: d.s.map(x => x.en) }));
+    const prompt = st.bodies[0]?.messages[1].content || '';
+    ok('T29 补句请求要求避开已用句并换用法', prompt.includes(S3[0]) && /different meaning, usage or collocation/.test(prompt));
+    await c.close(); }
   // T23 小屏布局：没有横向溢出
   { const { c, p } = await ctx({ items: base([], 1) });
     for (const h of ['', '#/books', '#/learn', '#/settings', '#/settings/study', '#/settings/ai', '#/settings/account']) { await p.goto(BASE + h); await p.waitForTimeout(1500); const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); if (ov) { ok('T23 小屏无横向溢出 ' + h, false); } }
