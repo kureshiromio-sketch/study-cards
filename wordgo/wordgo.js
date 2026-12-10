@@ -3,16 +3,17 @@
 // 新增的数据种类（items.kind，其他 App 也可以直接读写）：
 //   wgt     词汇量测试结果  id wgt_<语言>        { est, lo, hi, bands:[{a,b,N,n,k,p,lo,hi,tested}], yes:[词], no:[词], verified:[词], fake:{y,n,f}, quality, at, hist:[{at,est}] }
 //   wgw     单词学习进度    id wgw_<语言>_<词>   { n, iv, ef, due, lap, first, last, known?, knownPrev?, want? }（iv 天数；known=手动标为已掌握；want=要学）
-//   wgs     例句            id wgs_<语言>_<词>   { s:[{ en, zh, m, v, src }], hidden:[换掉的句子], short?, shortMax?, at }（m=这句里的意思，v=校验规则版本）
+//   wgs     例句            id wgs_<语言>_<词>   { s:[{ en, zh, m, v, src }], hidden:[换掉或退役的句子], u:{句子: 出现次数}, short?, shortMax?, at }（m=这句里的意思，v=校验规则版本）
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
-//   wgconf  单词go 设置     id wgconf            { book, daily, qtypes:{choice,rate}, maxExtra, skipInferred }
+//   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, mem: 记忆方法, src, at }
+//   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=每日新词上限；旧字段 daily 作为 round 的初始值）
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.03a";
-const VERSION = "1.03a";
+import * as C from "./core.js?v=1.03";
+const VERSION = "1.03";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -91,7 +92,7 @@ let epoch = 0;
 let curOwner = null;      // 内存里这些数据属于哪个账号（null = 未登录时的本机数据）
 let locked = false;       // 本机数据属于某个账号，但现在没登录：不显示也不读写
 const aborters = new Set();
-function bumpEpoch() { epoch++; for (const a of aborters) try { a.abort(); } catch {} aborters.clear(); gen.want = []; gen.busy.clear(); gen.failed.clear(); gen.err = ""; gen.noKey = false; sess = null; test = null; knownCache = null; wordsCache.clear(); }
+function bumpEpoch() { epoch++; for (const a of aborters) try { a.abort(); } catch {} aborters.clear(); gen.want = []; gen.busy.clear(); gen.failed.clear(); gen.err = ""; gen.noKey = false; notes.busy.clear(); notes.failed.clear(); sess = null; test = null; knownCache = null; wordsCache.clear(); }
 const ownerKey = () => curOwner || "guest";
 
 // ---------- 设置（每台设备各自保存：AI Key、朗读、用量）----------
@@ -99,9 +100,27 @@ const SET_KEY = "wg_settings";
 // AI：密钥只存在服务器（只写不读），请求经云端函数代发；服务商、模型、每日上限是账号的 AI 偏好（shared/ai.js）。
 // keyMode 只剩 off（不用 AI）和其他（启用）；旧版的服务商、密钥等字段等待上传，单词go 自己不再读写
 const PROVIDERS = AI_PROVIDERS;
-const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: false, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
+const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: true, showZh: true, showGloss: true, showPh: true, showPos: true, showMean: true, showRoot: true, showEty: true, showMem: true, showEx: true, fontScale: 1, fontFamily: "sans", theme: "auto", brightness: 100, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
 stripAI(settings);
 const saveSettings = () => saveAppSettings(SET_KEY, settings);
+// 1.03：自动朗读例句改为默认开启（以前保存过 autoSay:false 的也开启一次，之后按用户的选择）
+if (!settings.autoSayV) { settings.autoSay = true; settings.autoSayV = 1; saveSettings(); }
+// 单词卡片的各部分（「⋯」里可以分别开关）
+const CARD_PARTS = [["Ph", "音标"], ["Pos", "词性"], ["Mean", "释义"], ["Root", "词根"], ["Ety", "词源"], ["Mem", "记忆方法"], ["Ex", "例句"]];
+// 显示设置：主题、亮度、字号、字体、例句翻译和生词释义的显示
+function applyDisplay() {
+  const r = document.documentElement;
+  if (settings.theme === "light" || settings.theme === "dark") r.dataset.theme = settings.theme; else delete r.dataset.theme;
+  r.style.setProperty("--fs", String(settings.fontScale || 1));
+  r.classList.toggle("serif", settings.fontFamily === "serif");
+  r.classList.toggle("no-zh", settings.showZh === false);
+  r.classList.toggle("no-gloss", settings.showGloss === false);
+  for (const k of CARD_PARTS.map(x => x[0])) r.classList.toggle("no-" + k.toLowerCase(), settings["show" + k] === false);
+  let dim = document.getElementById("dim");
+  if (!dim) { dim = document.createElement("div"); dim.id = "dim"; document.body.appendChild(dim); }
+  dim.style.opacity = String(Math.max(0, Math.min(0.6, (100 - (settings.brightness ?? 100)) / 100)));
+}
+applyDisplay();
 function aiConf(p = ai.provider()) {
   if (settings.keyMode === "off") return { off: true, p };
   return { p, model: ai.model(p), why: ai.ready(p) };
@@ -159,7 +178,19 @@ const syncNow = manual => store.syncNow(manual);
 const scheduleSync = delay => store.schedule(delay);
 
 // ---------- 跟账号走、会同步的设置 ----------
-const conf = () => Object.assign({ book: "tag:cet4", daily: 10, qtypes: { choice: true, rate: true }, maxExtra: 0, skipInferred: false }, get("wgconf")?.data || {});
+const conf = () => { const c = Object.assign({ book: "tag:cet4", daily: 10, mode: "fixed", dailyMax: 50, qtypes: { choice: true, rate: true }, maxExtra: 0, skipInferred: false }, get("wgconf")?.data || {}); c.round ??= c.daily; return c; };
+// 自适应学习强度：一轮新词中「不认识」的比例达到该值就停止（「模糊」算半个），且至少 2 个不认识
+const MODES = { fixed: "固定数量", low: "低", mid: "中", high: "高" };
+const STOP_AT = { low: 0.2, mid: 0.3, high: 0.5 };
+function roundVerdict(s) {
+  const c = conf(); const nw = s.newWords || [];
+  let miss = 0;
+  for (const w of nw) { const f = s.first[w]; if (!f) continue; if (f.g === 1) miss += 1; else if (f.g === 2) miss += 0.5; }
+  const ratio = nw.length ? miss / nw.length : 0;
+  const capLeft = Math.max(0, c.dailyMax - todayCounts().fresh);
+  const stop = c.mode !== "fixed" && STOP_AT[c.mode] != null && nw.length > 0 && miss >= 2 && ratio >= STOP_AT[c.mode];
+  return { miss, ratio, n: nw.length, stop, capLeft };
+}
 const setConf = patch => put("wgconf", "wgconf", { ...conf(), ...patch });
 
 // ---------- 词库 ----------
@@ -333,7 +364,7 @@ For each target, write ${n} different example sentences:
 Return {"items":[{"word":"...","s":[{"en":"...","zh":"...","m":"..."}]}]}
 
 Targets:
-${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMean(entry(x.w))}` : ""}${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
+${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMean(entry(x.w))}` : ""}${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
 }
 async function aiSentences(list, n) {
   const { text, model } = await callAI(SENT_SYS, sentPrompt(list, n), 600 + 280 * n * list.length);
@@ -377,7 +408,7 @@ async function genFor(words) {
   for (const w of words) {
     const s = pool.get(w).sort((a, b) => a.c.extra - b.c.extra).slice(0, 4);
     const old = wgsOf(w);
-    const data = { s: s.map(toStored), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}) };
+    const data = { s: s.map(toStored), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}), ...(old.u ? { u: old.u } : {}) };
     if (s.length < 3) Object.assign(data, { short: "暂无符合难度要求的例句", shortMax: max });
     put("wgs", `wgs_${LANG}_${w}`, data, 8000);
   }
@@ -400,6 +431,54 @@ async function replaceSentence(w, en) {
     put("wgs", `wgs_${LANG}_${w}`, { ...latest, s: ns, hidden: hidden.slice(-20), at: Date.now() });
     if (!cands.length) throw new Error("未生成符合要求的例句");
   } finally { swapping.delete(w); }
+}
+
+// 单词解析（词源、词根、记忆方法）：AI 生成，按词缓存为 wgn；只在学习页、打开了其中任一项时请求
+const NOTE_SYS = "You write concise vocabulary notes for Chinese learners of English. Reply with JSON only.";
+const notesOf = w => get(`wgn_${LANG}_${w}`)?.data;
+const notesWanted = () => settings.showEty !== false || settings.showRoot !== false || settings.showMem !== false;
+const notes = { busy: new Set(), failed: new Map() };
+async function genNotes(words) {
+  words = words.filter(w => !notesOf(w) && !notes.busy.has(w) && !notes.failed.has(w)).slice(0, 4);
+  if (!words.length || !notesWanted() || aiConf().off || aiConf().why) return;
+  const ep = epoch;
+  words.forEach(w => notes.busy.add(w));
+  try {
+    const { text, model } = await callAI(NOTE_SYS, `For each English word below, write in Simplified Chinese:
+- "ety": its etymology — origin language and how the meaning developed (at most 60 characters);
+- "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write "单一词根" and the origin of the whole word;
+- "mem": one practical memory tip based on the roots, sound or a vivid image (at most 50 characters).
+Do not invent etymology; if it is unknown, use "".
+Return {"items":[{"word":"...","ety":"...","root":"...","mem":"..."}]}
+
+Words:
+${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(entry(w))}` : ""}`).join("\n")}`, 400 + 260 * words.length);
+    if (ep !== epoch) return;
+    const j = extractJSON(text); const got = new Map();
+    for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(normWord(it.word), it);
+    const str = v => typeof v === "string" ? v.trim().slice(0, 200) : "";
+    for (const w of words) {
+      const it = got.get(w);
+      if (it) put("wgn", `wgn_${LANG}_${w}`, { ety: str(it.ety), root: str(it.root), mem: str(it.mem), src: model, at: Date.now() }, 8000);
+      else notes.failed.set(w, "AI 未返回内容");
+    }
+  } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => notes.failed.set(w, e.message)); } }
+  finally { words.forEach(w => notes.busy.delete(w)); if (ep === epoch) refreshNotes(); }
+}
+function notesHTML(w) {
+  const n = notesOf(w);
+  const sec = (k, t, v) => `<div class="wsec ws-${k}"><span class="wsec-h">${t}</span>${v ? esc(v) : `<span class="muted">—</span>`}</div>`;
+  if (n) return sec("root", "词根", n.root) + sec("ety", "词源", n.ety) + sec("mem", "记忆方法", n.mem);
+  if (!notesWanted()) return "";
+  const msg = aiConf().off || aiConf().why ? "" : notes.busy.has(w) ? "正在生成…" : notes.failed.has(w) ? "生成失败：" + notes.failed.get(w) : "";
+  return msg ? `<div class="wsec ws-notes muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small" id="notes-retry">重试</button>` : ""}</div>` : "";
+}
+function refreshNotes() {
+  const el = $("#wnotes"); if (!el) return;
+  const w = el.dataset.w;
+  if (!notesOf(w) && !notes.busy.has(w) && !notes.failed.has(w) && notesWanted()) { genNotes([w]); }
+  el.innerHTML = notesHTML(w);
+  $("#notes-retry", el)?.addEventListener("click", () => { notes.failed.delete(w); genNotes([w]); refreshNotes(); });
 }
 
 // 生成队列：只在「背单词」页面里、给当前词和设置数量的后续词准备；同一个词同时只生成一次（跨标签也去重）
@@ -575,8 +654,8 @@ function qtypeOrder() {
 
 // ---------- 朗读 ----------
 let curU = null;
-function say(text) {
-  if (!("speechSynthesis" in window)) return toast("此浏览器不支持语音朗读");
+function say(text, auto) {
+  if (!("speechSynthesis" in window)) return auto ? undefined : toast("此浏览器不支持语音朗读");
   try { speechSynthesis.cancel(); } catch {}
   const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = settings.rate || 0.9;
   const vs = speechSynthesis.getVoices(); const v = vs.find(v => v.lang === "en-US" && v.localService) || vs.find(v => v.lang?.startsWith("en"));
@@ -590,6 +669,41 @@ const view = { name: "", gen: 0, filter: null };
 function setBar(title, back) {
   $("#title").textContent = title;
   const b = $("#back"); b.style.visibility = back ? "visible" : "hidden"; b.onclick = back ? () => { location.hash = back; } : null;
+  $("#opts-btn").hidden = true;
+}
+// 学习页右上角「⋯」：学习时常用的朗读和显示设置，改动立即生效
+function openLearnOptions() {
+  if ($(".opts-sheet")) return;
+  const seg = (id, cur, list) => `<div class="seg" id="${id}">${list.map(([v, t]) => `<button data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div>`;
+  const m = document.createElement("div"); m.className = "menu opts-sheet";
+  m.innerHTML = `<div class="box">
+    <label class="chk"><input type="checkbox" id="o-say" ${settings.autoSay ? "checked" : ""}> 自动朗读例句</label>
+    <div class="kv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${settings.rate}</b></div>
+    <label class="chk"><input type="checkbox" id="o-zh" ${settings.showZh !== false ? "checked" : ""}> 显示例句翻译</label>
+    <label class="chk"><input type="checkbox" id="o-gloss" ${settings.showGloss !== false ? "checked" : ""}> 显示生词释义</label>
+    <label>单词卡片</label>
+    <div class="chk-row">${CARD_PARTS.map(([k, t]) => `<label class="chk"><input type="checkbox" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}> ${t}</label>`).join("")}</div>
+    <label>字号</label>${seg("o-fs", settings.fontScale || 1, [[0.85, "小"], [1, "标准"], [1.2, "大"], [1.4, "特大"]])}
+    <label>字体</label>${seg("o-ff", settings.fontFamily || "sans", [["sans", "无衬线"], ["serif", "衬线"]])}
+    <label>主题</label>${seg("o-th", settings.theme || "auto", [["auto", "跟随系统"], ["light", "浅色"], ["dark", "深色"]])}
+    <div class="kv"><span>亮度</span><input type="range" id="o-br" min="40" max="100" step="5" value="${settings.brightness ?? 100}"><b id="o-br-v">${settings.brightness ?? 100}%</b></div>
+    <button id="o-close" class="secondary">完成</button>
+  </div>`;
+  document.body.appendChild(m);
+  const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
+  const close = () => m.remove();
+  m.onclick = e => { if (e.target === m) close(); };
+  $("#o-close", m).onclick = close;
+  $("#o-say", m).onchange = e => set({ autoSay: e.target.checked });
+  $("#o-rate", m).oninput = e => { set({ rate: +e.target.value }); $("#o-rate-v", m).textContent = settings.rate; };
+  $("#o-zh", m).onchange = e => set({ showZh: e.target.checked });
+  $("#o-gloss", m).onchange = e => set({ showGloss: e.target.checked });
+  $$("input[data-show]", m).forEach(i => i.onchange = () => { set({ ["show" + i.dataset.show]: i.checked }); if (i.checked && ["Root", "Ety", "Mem"].includes(i.dataset.show)) refreshNotes(); });
+  $("#o-br", m).oninput = e => { set({ brightness: +e.target.value }); $("#o-br-v", m).textContent = settings.brightness + "%"; };
+  for (const [id, key, num] of [["o-fs", "fontScale", true], ["o-ff", "fontFamily"], ["o-th", "theme"]]) {
+    $("#" + id, m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return;
+      $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ [key]: num ? +b.dataset.v : b.dataset.v }); };
+  }
 }
 function setTab(t) { $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 const V = () => $("#view");
@@ -619,23 +733,23 @@ async function homeView(g) {
     return;
   }
   const c = conf(); const b = bookById(c.book); const st = bookStats(b.id); const tc = todayCounts();
-  const newLeft = Math.max(0, c.daily - tc.fresh);
+  const newLeft = Math.max(0, c.dailyMax - tc.fresh);
   const s = loadSess(b.id);
   V().innerHTML = `
     <div class="card"><div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
       ${t.lo != null ? `<div class="muted small">估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 可信度低" : ""}</div>` : ""}</div>
     <div class="card">
-      <div class="muted">当前单词本</div>
-      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a> <a href="#/books" class="small-link">更换</a></h3>
+      <div class="book-head"><div class="grow"><div class="muted">当前单词本</div>
+      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><a href="#/plan" class="btn ghost small" id="edit-plan">编辑</a></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
       <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span>${st.skip ? `<span>已跳过 <b>${st.skip}</b></span>` : ""}<span>未学习 <b>${st.left}</b></span></div>
     </div>
     <div class="card">
-      <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b> / ${c.daily}</span></div>
-      <button id="go-learn" class="big" ${!s && !tc.due && !newLeft && !st.left ? "disabled" : ""}>${s ? `继续学习（剩余 ${s.q.length}）` : tc.due || newLeft ? "开始学习" : "额外学习 5 个新词"}</button>
+      <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b> / ${c.dailyMax}</span><span>每轮 <b>${c.round}</b></span><span>${c.mode === "fixed" ? MODES.fixed : `自适应 · ${MODES[c.mode]}`}</span></div>
+      <button id="go-learn" class="big" ${!s && !tc.due && (!newLeft || !st.left) ? "disabled" : ""}>${s ? `继续学习（剩余 ${s.q.length}）` : tc.due || (newLeft && st.left) ? "开始学习" : "今日新词已达每日上限"}</button>
       ${s ? `<button id="new-sess" class="ghost small" style="width:100%;margin-top:8px">放弃本轮</button>` : ""}
     </div>`;
-  $("#go-learn").onclick = () => { if (!s && !tc.due && !newLeft) { sess = newSess(b.id, 5); saveSess(b.id, sess); } location.hash = "#/learn"; };
+  $("#go-learn").onclick = () => { location.hash = "#/learn"; };
   $("#new-sess")?.addEventListener("click", () => { saveSess(b.id, null); if (sess?.book === b.id) sess = null; homeView(view.gen); });
 }
 
@@ -792,7 +906,7 @@ function saveSess(book, s) { writeLS(sessKey(book), s); }
 function buildQueue(extraNew = 0) {
   const K = knownInfo(); const c = conf(); const now = Date.now();
   const due = [...K.prog].filter(([, p]) => !p.known && !p.want && p.due <= now + 3600000).sort((a, b) => a[1].due - b[1].due).map(([w]) => ({ w, isNew: false }));
-  const newLeft = Math.max(0, c.daily - todayCounts().fresh) + extraNew;
+  const newLeft = Math.min(c.round, Math.max(0, c.dailyMax - todayCounts().fresh)) + extraNew;
   const fresh = [], later = [];
   if (newLeft) {
     for (const [w, p] of K.prog) if (p.want) fresh.push({ w, isNew: true });
@@ -810,11 +924,12 @@ function buildQueue(extraNew = 0) {
 }
 function newSess(book, extra = 0) {
   const q = buildQueue(extra);
-  return { owner: ownerKey(), book, day: dayKey(), created: Date.now(), q, words: [...new Set(q.map(x => x.w))], tries: {}, first: {}, res: {} };
+  return { owner: ownerKey(), book, day: dayKey(), created: Date.now(), q, words: [...new Set(q.map(x => x.w))], newWords: [...new Set(q.filter(x => x.isNew).map(x => x.w))], tries: {}, first: {}, res: {} };
 }
 let sess = null, cardGen = 0;
 async function learnView(g) {
   setBar("学习", "#/"); setTab("home");
+  const ob = $("#opts-btn"); ob.hidden = false; ob.onclick = openLearnOptions;
   if (!(await needDict(g))) return;
   if (!knownInfo().t) { location.hash = "#/test"; return; }
   document.body.classList.add("studying");
@@ -831,6 +946,7 @@ async function showCard() {
   if (!x) return finishSession();
   // 只给当前词和接下来设置数量的词准备例句
   wantSentences(sess.q.slice(0, 1 + (settings.prefetch | 0)).map(y => y.w));
+  genNotes(sess.q.slice(0, 1 + (settings.prefetch | 0)).map(y => y.w));
   let ss = validSentences(x.w);
   if (!ss.length && needsGen(x.w) && (gen.busy.has(x.w) || gen.want.includes(x.w)) && !gen.err) {
     V().innerHTML = `<div class="empty"><div class="spinner"></div><p>正在生成例句…</p><button id="skip-wait" class="ghost small">跳过</button></div>`;
@@ -842,7 +958,9 @@ async function showCard() {
     ss = validSentences(x.w);
   }
   const p = progOf(x.w);
-  const si = ss.length ? ((p?.n || 0) + (p?.lap || 0) + (sess.tries[x.w] || 0)) % ss.length : -1;
+  // 例句轮换：先出出现次数最少的句子（次数相同按原顺序）
+  const uses = wgsOf(x.w).u || {};
+  const si = ss.length ? ss.reduce((bi, t, i) => ((uses[t.en] || 0) < (uses[ss[bi].en] || 0) ? i : bi), 0) : -1;
   const s = ss[si];
   const store = wgsOf(x.w);
   const why = gen.noKey ? (aiConf().off ? "AI 未启用" : gen.err || "未设置 API 密钥")
@@ -859,10 +977,12 @@ async function showCard() {
     <div id="reveal"></div>`;
   $("#say-s").onclick = () => say(s ? s.en : x.w);
   $("#retry-gen")?.addEventListener("click", () => { gen.failed.delete(x.w); gen.err = ""; showCard(); });
-  if (settings.autoSay) say(s ? s.en : x.w);
+  if (settings.autoSay) say(s ? s.en : x.w, true);
   const ctx = { w: x.w, s, el: $("#qbox"), done: (gr, objective) => answered(x, gr, objective, s, my), skip: () => skipWord(x, my) };
   for (const k of qtypeOrder()) { if (QTYPES[k].render(ctx) !== false) break; }
 }
+// 释义：每行开头的词性（n. v. adj. …）单独标出，可以隐藏
+const meanHTML = mean => (mean || "（无释义）").split("\n").map(l => { const m = l.match(/^((?:[a-z]+\.\s*)+)(.*)$/); return m ? `<span class="pos">${esc(m[1].trim())}</span> ${esc(m[2])}` : esc(l); }).join("<br>");
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(w)}</i> ${esc(m)}</span>`).join("")}</div>` : "";
 function skipWord(x, my) {
   if (my !== cardGen) return;
@@ -876,23 +996,32 @@ function answered(x, g, objective, s, my) {
   sfx(g === 3 ? "correct" : g === 1 ? "wrong" : "click");
   const e = entry(x.w);
   const p = gradeWord(x.w, g);
+  if (s) useSentence(x.w, s.en);
   sess.q.shift();
   sess.tries[x.w] = (sess.tries[x.w] || 0) + 1;
   if (sess.first[x.w] == null) sess.first[x.w] = { g, obj: !!objective };
   if (g === 1 && sess.tries[x.w] < MAX_TRIES) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); // 过几个再出一次
   else sess.res[x.w] = g === 1 ? "weak" : "ok";                                                                      // 出满 3 次还不会：留到下次复习
   saveSess(sess.book, sess);
+  // 答题后一屏显示：收起题目，例句下方显示译文，单词卡紧凑排列，其他例句折叠，操作按钮固定在底部
+  const qb = $("#qbox"); if (qb) qb.hidden = true;
+  // 「标记为已掌握」「加入单词本」放在顶部例句卡片里，远离底部的「下一个」，避免误触
+  $(".sent-card")?.insertAdjacentHTML("beforeend", `${s ? `<div class="sent-zh zh">${esc(s.zh)}</div>` : ""}
+    <div class="word-acts"><button id="too-easy" class="act act-known">✓ 标记为已掌握</button><button id="to-vb" class="act act-vb">＋ 加入单词本</button></div>`);
+  const nSents = validSentences(x.w).length;
+  const result = objective ? (g === 3 ? `<span class="res ok">回答正确</span>` : `<span class="res bad">回答错误</span>`) : "";
   $("#reveal").innerHTML = `<div class="card word-card">
-      <div class="wline"><b class="w">${esc(x.w)}</b>${e.ph ? `<span class="ph">/${esc(e.ph)}/</span>` : ""}<button class="icon-btn" id="say-w">🔊</button></div>
-      ${s?.m ? `<div class="mean"><span class="muted small">本句释义：</span>${esc(s.m)}</div>` : ""}
-      <div class="mean">${esc(e.mean || "（无释义）").replace(/\n/g, "<br>")}</div>
-      ${s ? `<div class="muted">${esc(s.zh)}</div>` : ""}
-      <div class="all-sents"></div>
-      <p class="muted small">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</p>
-      <div class="row"><button class="ghost small" id="too-easy">标记为已掌握</button><button class="ghost small" id="to-vb">加入单词本</button></div>
+      <div class="wline"><b class="w">${esc(x.w)}</b>${e.ph ? `<span class="ph ws-ph">/${esc(e.ph)}/</span>` : ""}<button class="icon-btn" id="say-w" aria-label="朗读">🔊</button></div>
+      <div class="wsec ws-mean">${s?.m ? `<div class="mean-cur"><span class="wsec-h">本句</span>${esc(s.m)}</div>` : ""}<div class="mean"><span class="wsec-h">释义</span><span>${meanHTML(e.mean)}</span></div></div>
+      <div id="wnotes" data-w="${esc(x.w)}"></div>
+      ${nSents ? `<div class="wsec ws-ex"><span class="wsec-h">例句</span><div class="all-sents"></div></div>` : ""}
     </div>
-    <button id="next" class="big">下一个</button>`;
+    <div class="next-bar">
+      <div class="next-info">${result}<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span></div>
+      <button id="next" class="big">下一个</button>
+    </div>`;
   renderSentList(x.w, s?.en, my);
+  refreshNotes();
   $("#say-w").onclick = () => say(x.w);
   $("#too-easy").onclick = () => {
     sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
@@ -900,14 +1029,27 @@ function answered(x, g, objective, s, my) {
   };
   $("#to-vb").onclick = () => { sfx("click"); addToVocabBook(x.w); };
   $("#next").onclick = () => { sfx("navigate"); showCard(); };
-  $("#reveal").scrollIntoView({ behavior: "smooth", block: "start" });
+  window.scrollTo(0, 0);
+}
+// 例句出现满 RETIRE_AT 次就退役（移入 hidden，不再出现也不会再生成），合格句不足时在后台补新句，学习时不用等
+const RETIRE_AT = 3;
+function useSentence(w, en) {
+  const d = wgsOf(w); if (!d.s) return;
+  const u = { ...(d.u || {}) }; u[en] = (u[en] || 0) + 1;
+  let ns = d.s, hidden = d.hidden || [];
+  if (u[en] >= RETIRE_AT && validSentences(w).length > 1) { ns = d.s.filter(t => t.en !== en); hidden = [...hidden, en].slice(-20); delete u[en]; }
+  for (const k of Object.keys(u)) if (!ns.some(t => t.en === k)) delete u[k];
+  const data = { ...d, s: ns, hidden, u };
+  if (ns.length !== d.s.length) { delete data.short; delete data.shortMax; } // 退役后重新允许补句
+  put("wgs", `wgs_${LANG}_${w}`, data, 8000);
+  if (ns.length !== d.s.length) wantSentences([w]);
 }
 // 例句列表：换句后用同一个函数重画，按钮都在；回调只更新同一个词、同一张卡
 function renderSentList(w, curEn, my) {
   const box = $(".all-sents"); if (!box || my !== cardGen) return;
   const ss = validSentences(w);
-  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}"><div>${boldTarget(s.en, w)} <button class="icon-btn mini say1">🔊</button></div><div class="muted">${esc(s.zh)}${s.m ? ` <span class="tag">${esc(s.m)}</span>` : ""}</div>
-    ${glossHTML(s)}<button class="ghost small swap">更换例句</button></div>`).join("") || `<p class="muted">暂无例句</p>`;
+  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}"><div>${boldTarget(s.en, w)} <button class="icon-btn mini say1">🔊</button></div><div class="muted sz"><span class="zh">${esc(s.zh)}</span>${s.m ? ` <span class="tag">${esc(s.m)}</span>` : ""} <button class="linkbtn swap">更换</button></div>
+    ${glossHTML(s)}</div>`).join("") || `<p class="muted">暂无例句</p>`;
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     $(".say1", el).onclick = () => say(s.en);
@@ -920,23 +1062,67 @@ function renderSentList(w, curEn, my) {
   });
 }
 function finishSession() {
+  const s = sess; const v = roundVerdict(s); const c = conf();
+  // 自适应：没到停止线、也没到每日上限，直接进入下一轮
+  if (c.mode !== "fixed" && !v.stop && v.capLeft > 0 && v.n > 0) {
+    const ns = newSess(s.book);
+    if (ns.newWords.length) { sfx("navigate"); sess = ns; saveSess(ns.book, ns); toast(`进入下一轮（${ns.newWords.length} 个新词）`); showCard(); return; }
+  }
   sfx("done");
-  const s = sess; sess = null; saveSess(s.book, null); document.body.classList.remove("studying");
+  sess = null; saveSess(s.book, null); document.body.classList.remove("studying");
   const words = s.words; const first = s.first; const res = s.res;
   const objN = words.filter(w => first[w]?.obj).length, objOk = words.filter(w => first[w]?.obj && first[w].g === 3).length;
   const selfN = words.filter(w => first[w] && !first[w].obj).length;
   const cnt = v => words.filter(w => res[w] === v).length;
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
-  V().innerHTML = `<div class="done-big">🎉</div><div class="card"><h3 class="center">本轮学习完成（${words.length} 个单词）</h3>
+  const head = v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
+  V().innerHTML = `<div class="done-big">🎉</div><div class="card"><h3 class="center">${head}</h3>
+      ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
       <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
       <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
       <div class="kv"><span>已记住</span><b>${cnt("ok")}</b></div>
       <div class="kv"><span>待复习</span><b>${cnt("weak")}</b></div>
       <div class="kv"><span>已跳过</span><b>${cnt("skip")}</b></div>
       <div class="kv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
-    <div class="row"><button id="more" class="secondary">再学 5 个新词</button><button id="home">返回首页</button></div>`;
-  $("#more").onclick = () => { const ns = newSess(conf().book, 5); if (!ns.q.length) return toast("此单词本已无新词"); sess = ns; saveSess(ns.book, ns); route(); };
+    <div class="row">${v.capLeft > 0 ? `<button id="more" class="secondary">继续学习</button>` : ""}<button id="home">返回首页</button></div>`;
+  $("#more")?.addEventListener("click", () => { const ns = newSess(conf().book); if (!ns.q.length) return toast("此单词本已无新词"); sess = ns; saveSess(ns.book, ns); route(); });
   $("#home").onclick = () => { location.hash = "#/"; };
+}
+
+// ---------- 学习计划（首页「编辑」）：单词本、每轮新词数、学习强度、每日新词上限 ----------
+const ROUND_OPTS = [5, 10, 20, 30];
+async function planView(g) {
+  setBar("学习计划", "#/"); setTab("home");
+  if (!(await needDict(g))) return;
+  const c = conf(); const custom = !ROUND_OPTS.includes(c.round);
+  const adaptive = c.mode !== "fixed";
+  V().innerHTML = `<div class="card plan">
+      <label>单词本</label><select id="pl-book">${books().map(b => `<option value="${esc(b.id)}" ${b.id === c.book ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select>
+      <label>每轮新词数</label>
+      <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">自定义</button></div>
+      <input id="pl-round-n" type="number" min="5" max="50" step="1" value="${c.round}" ${custom ? "" : "hidden"}>
+      <label>学习强度</label>
+      <div class="seg" id="pl-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">固定数量</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">自适应</button></div>
+      <div class="seg" id="pl-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>
+      <label>每日新词上限</label>
+      <input id="pl-max" type="number" min="5" max="300" step="5" value="${c.dailyMax}">
+    </div>
+    <a class="btn ghost" href="#/books" style="display:block;text-align:center">管理单词本</a>`;
+  const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
+  $("#pl-book").onchange = e => { setConf({ book: e.target.value }); sfx("click"); };
+  $("#pl-round").onclick = e => {
+    const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-round"), b); sfx("click");
+    if (b.dataset.v === "custom") { $("#pl-round-n").hidden = false; $("#pl-round-n").focus(); return; }
+    $("#pl-round-n").hidden = true; $("#pl-round-n").value = b.dataset.v; setConf({ round: +b.dataset.v });
+  };
+  $("#pl-round-n").onchange = e => { const n = Math.max(5, Math.min(50, Math.round(+e.target.value) || 10)); e.target.value = n; setConf({ round: n }); };
+  $("#pl-mode").onclick = e => {
+    const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-mode"), b); sfx("click");
+    if (b.dataset.v === "fixed") { $("#pl-level").hidden = true; setConf({ mode: "fixed" }); }
+    else { $("#pl-level").hidden = false; const cur = conf().mode; const lv = cur === "fixed" ? "mid" : cur; pick($("#pl-level"), $(`#pl-level button[data-v="${lv}"]`)); setConf({ mode: lv }); }
+  };
+  $("#pl-level").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-level"), b); sfx("click"); setConf({ mode: b.dataset.v }); };
+  $("#pl-max").onchange = e => { const n = Math.max(5, Math.min(300, Math.round(+e.target.value) || 50)); e.target.value = n; setConf({ dailyMax: n }); };
 }
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
@@ -953,7 +1139,7 @@ async function settingsView(g, sub) {
   const c = conf();
   if (sub === "study") {
     V().innerHTML = `<div class="card">
-      <div class="kv"><span>每日新词数</span><input type="range" id="daily" min="5" max="50" step="5" value="${c.daily}"><b id="daily-v">${c.daily}</b></div>
+      <a class="list-item plan-link" href="#/plan"><span class="grow">学习计划</span><span class="chev">›</span></a>
       <label>题型</label>
       ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk"><input type="checkbox" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}> ${esc(q.name)}</label>`).join("")}
       <label>例句生词上限</label>
@@ -961,8 +1147,6 @@ async function settingsView(g, sub) {
       <label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过推测已掌握的单词</label>
     </div>
     <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
-    on("#daily", "oninput", e => { $("#daily-v").textContent = e.target.value; });
-    on("#daily", "onchange", e => setConf({ daily: +e.target.value }));
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = {}; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
       if (!Object.values(q).some(Boolean)) { toast("请至少选择一种题型"); i.checked = true; return; }
@@ -1033,6 +1217,7 @@ async function route() {
     switch (view.name) {
       case "test": await testView(g); break;
       case "books": await booksView(g); break;
+      case "plan": await planView(g); break;
       case "book": await bookView(g, decodeURIComponent(arg || "")); break;
       case "learn": await learnView(g); break;
       case "settings": await settingsView(g, arg); break;
