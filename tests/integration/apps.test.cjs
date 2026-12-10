@@ -265,8 +265,9 @@ T('IT22', '四 App 独立 PWA 缓存：断网可打开、互不删除', async b 
   const keys2 = await pages.root.evaluate(() => caches.keys());
   const errs = ctx.errors.filter(e => /module|import|SyntaxError|版本不一致/.test(e));
   await ctx.close();
-  const need = ['study-cards-v30', 'zhiwanwu-1.01', 'shudu-1.01', 'wordgo-1.01'];
-  return { ok: need.every(k => keys.includes(k) && keys2.includes(k)) && Object.values(off).every(Boolean) && !errs.length, info: { caches: keys2, offline: off, errs: errs.slice(0, 2) } };
+  const need = ['study-cards-v', 'zhiwanwu-', 'shudu-', 'wordgo-1']; // 按前缀检查，各 App 改版本号不用改这里
+  const has = (list, pre) => list.some(k => k.startsWith(pre));
+  return { ok: need.every(k => has(keys, k) && has(keys2, k)) && Object.values(off).every(Boolean) && !errs.length, info: { caches: keys2, offline: off, errs: errs.slice(0, 2) } };
 });
 
 (async () => {
