@@ -412,6 +412,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.fill('#d-br', '60'); await p.dispatchEvent('#d-br', 'input');
     const dim = await p.evaluate(() => ({ o: +getComputedStyle(document.getElementById('dim')).opacity, min: document.querySelector('#d-br').min, z: +getComputedStyle(document.getElementById('dim')).zIndex, tabs: +getComputedStyle(document.getElementById('tabs')).zIndex }));
     ok('T26 设置「显示」页：亮度 60% 时页面变暗；下限 60%，遮罩不盖底栏（R25-12）', Math.abs(dim.o - 0.4) < 0.01 && dim.min === '60' && dim.z < dim.tabs, JSON.stringify(dim));
+    const nb = await p.evaluate(() => { const d = document.createElement('div'); d.className = 'next-bar'; document.getElementById('view').appendChild(d); const z = +getComputedStyle(d).zIndex; d.remove(); return { bar: z, dim: +getComputedStyle(document.getElementById('dim')).zIndex, o: +getComputedStyle(document.getElementById('dim')).opacity }; });
+    ok('R25-16 亮度 60% 时学习页底部按钮栏也被压暗', nb.bar < nb.dim && nb.o > 0.3, JSON.stringify(nb));
     await p.click('#d-ff button[data-v="serif"]');
     await p.screenshot({ path: '/tmp/wordgo-u-display.png' });
     await p.reload(); await p.waitForSelector('#d-th');
@@ -623,6 +625,14 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       if (r.overlap && !r.est) gap.push(h || 'home');
     }
     ok('R25-13 ☰ 不压在设置首页、单词本页的第一张卡片上', gap.length === 0, gap.join(','));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
+    await p.setViewportSize({ width: 320, height: 640 });
+    await p.goto(BASE + '#/books'); await p.waitForSelector('#view .card.empty');
+    const r = await p.evaluate(() => { const m = document.querySelector('#menu-btn').getBoundingClientRect(); const k = document.querySelector('#view .card').getBoundingClientRect(); return { mb: m.bottom, top: k.top, ov: m.bottom > k.top && m.left < k.right }; });
+    ok('R25-13 单词本为空时 ☰ 不压在「暂无单词」卡片上', !r.ov, JSON.stringify(r));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), item('card', 'vocab_apple', { type: 'flash', q: 'apple', a: 'x', deckId: 'vocabulary-book', order: 1 })], 1), settings: { keyMode: 'off' } });
     ok('R25-14 单词本表头写明「N 个单词」', /^1 个单词$/.test((await (async () => { await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-head'); return (await p.textContent('.vb-head')).trim(); })())));
     await c.close(); }
 

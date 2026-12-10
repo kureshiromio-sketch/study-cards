@@ -86,7 +86,7 @@ html.no-gloss .gloss { display: none; }
 .word-card .mean { margin: 4px 0 6px; line-height: 1.45; }
 .mean-cur { margin-top: 2px; }
 .more-sents summary { color: var(--accent); font-size: 14px; cursor: pointer; padding: 4px 0; }
-.next-bar { position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
+.next-bar { position: sticky; bottom: 0; z-index: 3; background: var(--bg); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); }
 .next-info { display: flex; gap: 10px; align-items: center; font-size: 13px; margin-bottom: 6px; }
 .next-info .res.ok { color: var(--ok); font-weight: 600; }
 .next-info .res.bad { color: var(--bad); font-weight: 600; }

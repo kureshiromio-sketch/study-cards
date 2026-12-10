@@ -12,8 +12,8 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.04d";
-const VERSION = "1.04d";
+import * as C from "./core.js?v=1.04e";
+const VERSION = "1.04e";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -1001,7 +1001,7 @@ async function booksView(g) {
   const shown = x => vb.all || vb.open.has(x.w);
   V().innerHTML = list.length ? `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="显示全部释义" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${list.length} 个单词</span></div>
     <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="显示释义" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${esc(x.raw)}</b><span class="vb-m"><span>${esc(x.mean) || "（无释义）"}</span></span></div>`).join("")}</div>`
-    : `<div class="card empty">暂无单词</div>`;
+    : `<div class="card empty top-gap">暂无单词</div>`;
   V().onclick = ev => {
     if (ev.target.closest("#vb-all")) { vb.all = !vb.all; vb.open.clear(); sfx("click"); return booksView(view.gen); }
     const row = ev.target.closest(".vb-row"); if (!row) return;
