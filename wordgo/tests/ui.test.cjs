@@ -248,7 +248,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('.all-sents .retry-gen', { timeout: 60000 });
     const t = await p.textContent('.all-sents');
     ok('T18 429：同一个词自动重试一次（共 2 次请求）后停止', callsFor(st, w) === 2, `calls(${w})=${callsFor(st, w)} all=${st.calls}`);
-    ok('T18 429：提示原因并提供「重试」，仍可继续', /例句生成失败/.test(t) && /429/.test(t) && /请求过于频繁或额度不足/.test(t) && !!(await p.$('#st-next')), t.replace(/\s+/g, ' ').slice(0, 100));
+    ok('T18 429：提示原因并提供「重试」，不带服务商英文原文（R25-8），仍可继续', /例句生成失败/.test(t) && /429/.test(t) && /请求过于频繁或额度不足/.test(t) && !/rate limited/.test(t) && !!(await p.$('#st-next')), t.replace(/\s+/g, ' ').slice(0, 100));
     st.mode = 'normal'; await p.click('.all-sents .retry-gen'); await p.waitForSelector('.all-sents .s', { timeout: 20000 });
     ok('T18 点「重试」后生成成功，例句自动填入', (await p.$$('.all-sents .s')).length === 3);
     await c.close(); }
@@ -337,7 +337,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
     const entries = await p.$$eval('.setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
-    ok('T24 设置首页只有 4 个分类入口', JSON.stringify(entries) === JSON.stringify(['学习', '显示', 'AI 服务', '账户与同步']), JSON.stringify(entries));
+    ok('T24 设置首页只有 4 个分类入口', JSON.stringify(entries) === JSON.stringify(['学习', '显示', 'AI 服务', '账号与同步']), JSON.stringify(entries));
     ok('T24 设置首页没有输入控件', (await p.$$('#view input, #view select')).length === 0);
     let bad = [];
     for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/ai', '#/settings/account', '', '#/books', '#/lex', '#/plan']) {
@@ -410,7 +410,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
     ok('T26 设置「显示」页：深色模式以皇家蓝为底', bg === 'rgb(0, 26, 74)', bg);
     await p.fill('#d-br', '60'); await p.dispatchEvent('#d-br', 'input');
-    ok('T26 设置「显示」页：亮度 60% 时页面变暗', Math.abs(+(await p.evaluate(() => getComputedStyle(document.getElementById('dim')).opacity)) - 0.4) < 0.01);
+    const dim = await p.evaluate(() => ({ o: +getComputedStyle(document.getElementById('dim')).opacity, min: document.querySelector('#d-br').min, z: +getComputedStyle(document.getElementById('dim')).zIndex, tabs: +getComputedStyle(document.getElementById('tabs')).zIndex }));
+    ok('T26 设置「显示」页：亮度 60% 时页面变暗；下限 60%，遮罩不盖底栏（R25-12）', Math.abs(dim.o - 0.4) < 0.01 && dim.min === '60' && dim.z < dim.tabs, JSON.stringify(dim));
     await p.click('#d-ff button[data-v="serif"]');
     await p.screenshot({ path: '/tmp/wordgo-u-display.png' });
     await p.reload(); await p.waitForSelector('#d-th');
@@ -586,6 +587,45 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('R25-4 词典原文里的「...」显示为省略号「…」', r.raw > 0 && r.shown === 0, JSON.stringify(r));
     await c.close(); }
 
+  // R25-6 四选一：例句里 book 是动词时，四个选项都是动词
+  { const items = [item('wgt', 'wgt_en', wgt(30000)), item('wgconf', 'wgconf', { book: 'tag:cet4', round: 0, qtypes: { choice: true, rate: false }, maxExtra: 2 }),
+      item('wgw', 'wgw_en_book', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 }), item('wgs', 'wgs_en_book', { s: [{ en: 'I want to book a room now.', m: '预订', p: 'v', v: 2 }], at: 1 })];
+    let bad = [];
+    for (let i = 0; i < 4; i++) {
+      const { c, p } = await ctx({ items, settings: { keyMode: 'off' } });
+      await p.goto(BASE + '#/review'); await p.waitForSelector('#qbox .opt, #qbox button[data-g]');
+      const opts = await p.$$eval('#qbox .opt span:last-child', a => a.map(x => x.textContent));
+      if (opts.length !== 4 || !opts.every(o => /^v[ti]?\.\s/.test(o))) bad.push(JSON.stringify(opts));
+      await c.close();
+    }
+    ok('R25-6 例句里 book 是动词：四个选项都是动词释义（vt. vi. v.），连续 4 次', bad.length === 0, bad.join(' | ')); }
+  // R25-9 加入单词本后按钮变成「移出单词本」，再点移出
+  { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('#to-vb');
+    await p.click('#to-vb'); const t1 = await p.textContent('#to-vb');
+    const w = await p.textContent('.study-card .w');
+    const has = async () => (await idbAll(p)).some(x => x.id === 'vocab_' + w && !x.deleted);
+    const h1 = await has();
+    await p.click('#to-vb'); const t2 = await p.textContent('#to-vb'); const h2 = await has();
+    ok('R25-9 加入后按钮变成「移出单词本」，再点移出并恢复「加入单词本」', t1 === '移出单词本' && h1 && /加入单词本/.test(t2) && !h2, `${t1}/${h1} → ${t2}/${h2}`);
+    await c.close(); }
+  // R25-10 / R25-13 窄屏：按钮不折行；☰ 不压在第一张卡片上
+  { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), item('card', 'vocab_apple', { type: 'flash', q: 'apple', a: 'x', deckId: 'vocabulary-book', order: 1 })], 1), settings: { keyMode: 'off' } });
+    await p.setViewportSize({ width: 320, height: 640 });
+    await p.goto(BASE + '#/learn'); await answer(p, 3);
+    const lines = await p.$$eval('.word-acts .act', b => b.map(x => Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight || 18))));
+    const one = await p.$$eval('.word-acts .act', b => b.every(x => x.scrollHeight <= x.clientHeight + 1 && getComputedStyle(x).whiteSpace === 'nowrap' && x.scrollWidth <= x.clientWidth + 1));
+    ok('R25-10 320 宽：「✓ 标记为已掌握」「加入单词本」都在一行内', one, JSON.stringify(lines));
+    const gap = [];
+    for (const h of ['#/settings', '#/books', '']) {
+      await p.goto(BASE + h); await p.waitForTimeout(500);
+      const r = await p.evaluate(() => { const m = document.querySelector('#menu-btn').getBoundingClientRect(); const card = document.querySelector('#view .card'); const k = card.getBoundingClientRect(); return { overlap: m.bottom > k.top && m.left < k.right, est: !!card.querySelector('.est') }; });
+      if (r.overlap && !r.est) gap.push(h || 'home');
+    }
+    ok('R25-13 ☰ 不压在设置首页、单词本页的第一张卡片上', gap.length === 0, gap.join(','));
+    ok('R25-14 单词本表头写明「N 个单词」', /^1 个单词$/.test((await (async () => { await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-head'); return (await p.textContent('.vb-head')).trim(); })())));
+    await c.close(); }
+
   // T31 首页整理（第 10 项）
   { const { c, p } = await ctx({ items: base([item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 3) });
     await p.goto(BASE); await p.waitForSelector('#go-learn');
@@ -748,6 +788,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.reload(); await p.waitForSelector('#d-skin');
     ok('T40 重新打开后仍是小狗', (await look()).skin === 'dog' && (await p.$eval('#d-skin button.on', b => b.textContent)) === '小狗');
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('.done-big .mascot');
+    await p.waitForFunction(() => { const i = document.querySelector('.done-big .mascot'); return i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 }).catch(() => {});
     ok('T40 App 内图标（本轮完成页）跟随主题', /icons\/dog\/icon\.svg$/.test(await p.getAttribute('.done-big .mascot', 'src')) && (await p.$eval('.done-big .mascot', i => i.complete && i.naturalWidth > 0)));
     await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th'); await p.click('#d-th button[data-v="dark"]'); await p.waitForTimeout(100);
     const dk = await look();

@@ -69,7 +69,7 @@ button.ok { background: var(--ok-soft); color: var(--ok); }
 .bookrow .btn { white-space: nowrap; flex-shrink: 0; }
 
 /* 1.03：显示设置（主题、亮度、字号、字体）和学习页一屏布局 */
-#dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 1000; }
+#dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 4; } /* 只压暗页面内容，不盖底栏、菜单和提示条 */
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; min-height: 38px; padding: 6px 4px; font-size: 14px; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
 .seg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -149,6 +149,7 @@ html.no-ph .ws-ph, html.no-mean .ws-mean, html.no-ety .ws-ety, html.no-ex .ws-ex
 .round-line { margin-top: 4px; }
 #book-more { flex-shrink: 0; font-size: 26px; color: var(--muted); padding: 0 6px 8px; }
 .study-card .word-acts { margin-top: 10px; }
+.word-acts .act { white-space: nowrap; padding: 6px 4px; font-size: clamp(12px, 3.7vw, 14px); }
 .next-bar .row button { min-height: 50px; font-size: 17px; }
 /* 单词本：每行左侧眼睛开关，右侧释义默认隐藏；红 = 连续答错 3 次以上，黄 = 其他，绿 = 连续答对 3 次以上 */
 .vb-head { display: flex; align-items: center; gap: 10px; min-height: 34px; padding-left: 12px; margin-bottom: 6px; }
@@ -215,8 +216,8 @@ html[data-theme="dark"] #menu-btn { box-shadow: none; background: #143A80; }
 main { padding-top: calc(14px + env(safe-area-inset-top)); }
 body.has-back main { padding-top: calc(56px + env(safe-area-inset-top)); }
 body.has-back #view > .meta-row:first-child { margin: -46px 52px 12px 36px; min-height: 36px; }
-.top-gap { margin-top: 44px; }
-#view > .vb-head { padding-right: 48px; min-height: 40px; }
+.top-gap { margin-top: 54px; }
+#view > .vb-head { padding-right: 48px; min-height: 48px; margin-bottom: 8px; }
 .opts-sheet .box { margin-top: calc(54px + env(safe-area-inset-top)); }
 /* 底部标签栏 */
 #tabs { background: var(--card); border-top: 1px solid var(--line); }

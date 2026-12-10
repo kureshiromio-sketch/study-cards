@@ -104,7 +104,9 @@ ok("词性归组：vt. vi. v. 都是动词；a. 是 adj；ad. 是 adv", C.posGro
   ok("四选一干扰项：都带和正确项相同的词性", ds.length === 3 && ds.every(d => C.posTag(d) === "adj"), JSON.stringify(ds));
   ok("四选一干扰项：和正确项意思重叠的不选", !ds.some(d => d.includes("快的"))); }
 { const ds = C.choiceDistractors("vt. 放弃", ["vt. 放弃"], ["n. 桌子", "n. 椅子", "vt. 打开", "n. 苹果"]);
-  ok("四选一干扰项：同词性不够时用其他带词性的行补足，仍然都带词性", ds.length === 3 && ds.every(d => C.posTag(d)), JSON.stringify(ds)); }
+  ok("四选一干扰项（R25-6）：同词性不够时不混入别的词性，少给（改出别的题型）", ds.length === 1 && ds[0] === "vt. 打开", JSON.stringify(ds)); }
+{ const ds = C.choiceDistractors("v. 登记，预订", ["v. 登记，预订"], ["n. 桌子\nvt. 摆放", "vi. 跑步", "n. 苹果\nv. 吃", "vt. 打开", "n. 书"]);
+  ok("四选一干扰项（R25-6）：正确项是 v. 时，vt. vi. 也算同一词性组，不出现 n.", ds.length === 3 && ds.every(d => C.posGroup(C.posTag(d)) === "v"), JSON.stringify(ds)); }
 { const ds = C.choiceDistractors("放弃", ["放弃"], ["n. 桌子", "椅子", "vt. 打开"]);
   ok("四选一干扰项：正确项没有词性时，干扰项也都不带", ds.length === 3 && ds.every(d => !C.posTag(d)), JSON.stringify(ds)); }
 // 连续答错 / 答对次数（单词本分色、连错 3 次自动加入）

@@ -218,19 +218,22 @@ export function rightLine(mean, ctxMeaning, ctxPos) {
   if (byPos.length) return byPos[0];
   return new Set(lines.map(l => posGroup(posTag(l)))).size > 1 ? "" : lines[0];
 }
-// 四选一的干扰项：和正确项同一来源（词典释义的一行）、同一格式（正确项带词性就都带同一种词性；不带就都不带）
+// 四选一的干扰项：和正确项同一来源（词典释义的一行）、同一格式。
+// 正确项带词性：干扰项都取同一词性组（vt. vi. v. 都算动词）的行，优先缩写完全相同的；凑不够就少给（这一题改出别的题型），不混入别的词性。
+// 正确项不带词性：干扰项都去掉词性
 export function choiceDistractors(right, rightMeanings, candMeans, n = 3) {
-  const tag = posTag(right);
-  const same = [], other = [];
+  const tag = posTag(right), grp = posGroup(tag);
+  const exact = [], group = [], plain = [];
   for (const mean of candMeans) {
     const lines = String(mean || "").split("\n").filter(Boolean);
     if (!lines.length) continue;
-    if (!tag) { other.push(stripPos(lines[0])); continue; }
-    const hit = lines.find(l => posTag(l) === tag);
-    if (hit) same.push(hit); else if (posTag(lines[0])) other.push(lines[0]);
+    if (!tag) { plain.push(stripPos(lines[0])); continue; }
+    const hit = lines.find(l => posTag(l) === tag) || lines.find(l => posGroup(posTag(l)) === grp);
+    if (hit) (posTag(hit) === tag ? exact : group).push(hit);
   }
-  const ds = pickDistractors(rightMeanings, same, n);
-  return ds.length >= n ? ds : pickDistractors(rightMeanings, [...same, ...other], n);
+  if (!tag) return pickDistractors(rightMeanings, plain, n);
+  const ds = pickDistractors(rightMeanings, exact, n);
+  return ds.length >= n ? ds : pickDistractors(rightMeanings, [...exact, ...group], n);
 }
 export function pickDistractors(rightMeanings, candidates, n = 3) {
   const out = [];
