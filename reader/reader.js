@@ -9,7 +9,7 @@
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.01g";
+const VERSION = "1.01h";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -80,6 +80,7 @@ const store = createStore({
   // 换账号、退出、别的标签换了账号：停止朗读和翻译，作废进行中的导入，离开阅读/导入页（R17-01、R17-03）
   onCancel: () => {
     importGen++;
+    try { closeMenus(); } catch {}
     try { stopSpeech(); trCancel("idle"); } catch {}
     if (booted) {
       clearTimeout(reader.posTimer);
@@ -102,9 +103,13 @@ const all = kind => store.all(kind);
 const get = id => store.get(id);
 const mk = (kind, id, data) => ({ id, kind, data, updated_at: Date.now(), deleted: false, dirty: true });
 // ctx：AI 等延迟任务开始时的 store.ctx()，账号换过就写不进去
-function putMany(list, delay, ctx) { const its = store.putMany(list, { delay, ctx }); return its; }
+// opCtx：菜单按钮等用户操作开始时的账号和代次（inCtx 设定）；没有单独给 ctx 的写入都用它，账号换过就写不进去（R4-01）
+let opCtx = null;
+const inCtx = (c, fn) => { const prev = opCtx; opCtx = c; try { return fn(); } finally { opCtx = prev; } };
+const sameCtx = c => !!c && c.owner === store.owner && c.epoch === store.epoch;
+function putMany(list, delay, ctx) { const its = store.putMany(list, { delay, ctx: ctx || opCtx || undefined }); return its; }
 const put = (kind, id, data, delay, ctx) => putMany([{ kind, id, data }], delay, ctx)[0];
-function remove(ids) { store.removeMany(ids, { clear: true }); }
+function remove(ids, ctx) { store.removeMany(ids, { clear: true, ctx: ctx || opCtx || undefined }); }
 const reloadItems = () => store.reload();
 const syncNow = manual => store.syncNow(manual);
 const scheduleSync = delay => store.schedule(delay);
@@ -605,10 +610,24 @@ function setBar(title, back) {
   document.documentElement.style.setProperty("--bar-h", $("#bar").offsetHeight + "px");
 }
 function setTab(t) { $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
+// 应用内菜单（书籍 ⋯、翻译方式、翻译控制、句子菜单）。第四轮 R4-01：
+//   打开时记下账号和代次 c0；换账号、退出、别的标签换了账号（onCancel）时全部关闭（不再显示旧账号的书名）；
+//   点按钮时账号已经变了：只关闭、不执行；执行时整个按钮动作（包括其中的原生确认框/输入框之后的写入）都绑定 c0，
+//   确认框弹出期间换了账号，写入在数据库事务里核对归属被拒绝。
+const openMenus = new Set();
+function closeMenus() { for (const m of openMenus) m.remove(); openMenus.clear(); }
 function menu(title, buttons) {
+  const c0 = opCtx || store.ctx();
   const m = document.createElement("div"); m.className = "menu";
   m.innerHTML = `<div class="box">${title ? `<div class="muted">${esc(title)}</div>` : ""}${buttons.map((b, i) => `<button class="${b.cls || "secondary"}" data-i="${i}">${esc(b.label)}</button>`).join("")}<button class="ghost" data-i="-1">取消</button></div>`;
-  m.onclick = e => { const i = e.target.closest("button")?.dataset.i; if (e.target === m || i != null) { m.remove(); if (i != null && i >= 0) buttons[i].fn(); } };
+  m.onclick = e => {
+    const i = e.target.closest("button")?.dataset.i; if (e.target !== m && i == null) return;
+    m.remove(); openMenus.delete(m);
+    if (i == null || i < 0) return;
+    if (!sameCtx(c0)) { toast("账号已经切换，这个菜单已失效"); return; }
+    inCtx(c0, () => buttons[i].fn());
+  };
+  openMenus.add(m);
   document.body.appendChild(m);
 }
 

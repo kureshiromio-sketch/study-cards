@@ -146,9 +146,14 @@ const keepOnSwitch = it => it.dirty || isLocal(it);
 // 打开数据库后调用一次：旧暂存键迁移 + 给旧数据里本机专属的书补 local 标记。一个事务，可重复执行。
 export const MIGRATION_VERSION = 3;
 const isLegacyKey = k => /^stash_/.test(String(k));
-// 迁移是否还没完成：还留着旧暂存键（迁移失败或别的旧版页面又写了）。依赖迁移的切换、清理、同步都要先看这个（R3-03）
+// 迁移是否还没完成。两个条件任一成立就算没完成（第四轮 R4-02：不能只看旧暂存键）：
+//   1) 还留着旧暂存键 stash_…（迁移失败或别的旧版页面又写了）；
+//   2) 没有迁移完成标记 meta "migrated" ≥ MIGRATION_VERSION。迁移除了搬旧暂存键，还要给旧数据里本机专属书的正文等补 local 标记；
+//      这一步失败时没有任何旧暂存键，但标记不会写下（标记和补标记在同一个事务里，失败一起回滚）。
+// 依赖迁移的切换、清理、同步都先看这个（R3-03、R4-02）；在事务里判断用 pendingIn(keys, marker)
+const pendingIn = (keys, marker) => keys.some(isLegacyKey) || !(Number(marker) >= MIGRATION_VERSION);
 export function migrationPending(idb) {
-  return txRun(idb, ["meta"], "readonly", ({ meta }, done) => { done(true); req(meta.getAllKeys(), keys => done(keys.some(isLegacyKey))); });
+  return txRun(idb, ["meta"], "readonly", ({ meta }, done) => { done(true); req(meta.getAllKeys(), keys => req(meta.get("migrated"), m => done(pendingIn(keys, m)))); });
 }
 export function migrate(idb) {
   return txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
@@ -195,8 +200,8 @@ export function switchOwner(idb, newOwner, opts = {}) {
   const doRestore = opts.restore !== false;
   return txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
     const r = { changed: false, owner: newOwner, epoch: 0, stashed: 0, restored: 0 }; done(r);
-    // 旧暂存键还没迁移完（迁移失败）：不换归属、不清理，整个事务放弃（R3-03）
-    req(meta.getAllKeys(), keys => { if (keys.some(isLegacyKey)) { r.pending = true; return; }
+    // 迁移还没完成（还有旧暂存键，或没有完成标记）：不换归属、不清理，整个事务放弃（R3-03、R4-02）
+    req(meta.getAllKeys(), keys => req(meta.get("migrated"), mig => { if (pendingIn(keys, mig)) { r.pending = true; return; }
     req(meta.get("owner"), owner => req(meta.get("epoch"), epoch => {
       owner = owner || null; r.epoch = epoch || 0;
       const restoreKey = STASH + (newOwner || "unclaimed");
@@ -212,7 +217,9 @@ export function switchOwner(idb, newOwner, opts = {}) {
       if (owner === newOwner && !opts.force) { if (newOwner) restore(); return; }
       r.changed = true; r.epoch = (epoch || 0) + 1;
       req(items.getAll(), all => {
-        const keep = all.filter(keepOnSwitch);
+        // 除了待上传和带 local 标记的，本机专属书（rb.localOnly）的子记录即使还没补上标记也一起保管（与迁移的补标记规则相同，第二道保险）
+        const localBooks = new Set(all.filter(isLocal).map(it => bookIdOf(it.id)).filter(Boolean));
+        const keep = all.filter(it => keepOnSwitch(it) || (it.kind !== "rb" && localBooks.has(bookIdOf(it.id))));
         const stashKey = STASH + (owner || "unclaimed");
         const finish = () => {
           items.clear();
@@ -228,7 +235,7 @@ export function switchOwner(idb, newOwner, opts = {}) {
         req(meta.get(stashKey), cur => { meta.put([...mergeInto(new Map((cur || []).map(it => [it.id, it])), keep).values()], stashKey); r.stashed = keep.length; finish(); });
       });
     }));
-    });
+    }));
   }).then(r => { if (r.pending) throw Object.assign(new Error("本地数据升级（迁移）还没完成，为了保护旧数据，暂不切换账号"), { migrationPending: true }); if (r.changed || r.restored) broadcast({ type: "wipe", owner: r.owner, epoch: r.epoch }); return r; });
 }
 
@@ -318,11 +325,14 @@ const shiftTs = (ts, ms) => { const t = Date.parse(ts); return Number.isFinite(t
 // 内容比较不受键顺序影响（jsonb 会重排键）
 const canon = v => Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : v && typeof v === "object" ? "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}" : JSON.stringify(v);
 const sameContent = (l, r) => !!l.deleted === !!r.deleted && l.kind === r.kind && canon(l.data) === canon(r.data);
-const sameVersion = (l, r) => l && Number(l.updated_at) === Number(r.updated_at) && sameContent(l, r);
-// 本机有未上传修改 l 时，云端行 r 是否应该胜出——与服务端迁移 001 的判定一致（R3-02）：
-//   updated_at 大者胜；相同且内容不同：服务端有 rev 列时 rev 大者胜，没有 rev 列（后写覆盖）时本机上传会覆盖，所以本机胜。
+// 同一版本：updated_at、内容相同，服务端有 rev 列时 rev 也相同
+const sameVersion = (l, r, hasRev) => l && Number(l.updated_at) === Number(r.updated_at) && sameContent(l, r) && (!hasRev || (l.rev || "") === (r.rev || ""));
+// 本机有未上传修改 l 时，云端行 r 是否应该胜出（本机上传会被服务端丢弃）——与服务端迁移 001 的判定一致（R3-02、R4-03）：
+//   updated_at 大者胜；相同时服务端有 rev 列：rev 大者胜（内容相同也一样，版本不倒退），rev 也相同则内容不同时云端胜；
+//   没有 rev 列（后写覆盖）时本机上传会覆盖，所以本机胜。
 const remoteWins = (l, r, hasRev) => { const ru = Number(r.updated_at), lu = Number(l.updated_at);
-  if (ru !== lu) return ru > lu; if (sameContent(l, r)) return false; return hasRev ? !revWins(l.rev, r.rev) : false; };
+  if (ru !== lu) return ru > lu; if (!hasRev) return false;
+  const lr = l.rev || "", rr = r.rev || ""; if (lr !== rr) return revWins(rr, lr); return !sameContent(l, r); };
 const noRevCol = e => e && (e.code === "PGRST204" || e.code === "42703") && /\brev\b/.test(e.message || "");
 // ctx = { owner, epoch }：开始同步时的归属；isCurrent() 为 false（换账号、页面代次变了）就停；held() 为 false（丢锁）就停止上传。
 // onSaved(list)：本地数据库已提交的记录（拉到的、被确认的、取回的权威版本），调用方自己核对代次后再放进内存。
@@ -345,7 +355,7 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
       const out = []; done(out);
       for (const r of data) req(items.get(r.id), l => {
         const ru = Number(r.updated_at);
-        if (l?.local || sameVersion(l, r)) return;
+        if (l?.local || sameVersion(l, r, hasRev)) return;
         // 本机有未上传的修改：只有按服务端规则云端会胜出时才覆盖（重放拉回的旧行不能提前确认或丢掉本机的新 rev）
         if (!l || !l.dirty || remoteWins(l, r, hasRev)) { const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: !!r.deleted, dirty: false, ...(r.rev ? { rev: r.rev } : {}) }; items.put(it); out.push(it); }
       });

@@ -16,7 +16,7 @@
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.01d";
+const VERSION = "1.01e";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
