@@ -1,0 +1,43 @@
+ok   demo added -> project page
+ok   B03 answer counted once (shared prog): {"src":"zw","cardId":"lq_lp-demo-boki3_q1","deckId":"lp-demo-boki3","qid":"q1","box":0,"seen":1,"right":0,"wrong":1,"streak":0,"inBook":true,"firstAt":1796882285449,"chapterId":"lc_lp-demo-boki3_c1","pointId":"lk_lp-demo-boki3_c1-k1","lastAt":1796882285449,"due":1796882885449}
+ok   old app wrong book shows zhiwanwu group
+ok   removed in old app -> gone from zhiwanwu wrong book
+ok   still in all-wrong history
+ok   B10 mini answer shown after re-enter
+ok   redo mini clears
+ok   practice state saved
+ok   B16 practice restarted with 2 q: 第 1/2 题 · 判断题
+ok   B11 leave guard shown
+ok   stayed on editor
+ok   B11 original untouched after leaving
+ok   draft restored
+ok   validation error shown: 第 1 题：选项要有 2~8 个
+ok   B08 practice cache cleared
+ok   B12 default count applied: 10
+ok   B13 answered count updates instantly
+ok   confirm open
+ok   B04 auto-submitted on sheet page
+ok   B05 confirm closed on auto submit
+ok   B05 one exam record: 1
+ok   B09 history shows 3 questions after content deleted
+ok   B07 invalid answers/options rejected: 有 3 个问题，没有导入任何内容：第1章「a」 知识点1「p」 小练习第1题：答案「⑥」无效：写 A~B 或 1~2第1章「a」 知识点1「p」 小练习第2题：选项 options 要是数组，例如 ["甲","乙"]第1章「a」 知识点1「
+ok   B01 duplicate chapter ids rejected
+ok   B15 template valid
+ok   B01 first project chapter intact after importing same ids
+ok   formula rendered: 2
+ok   B06 "1" not accepted for 1/2
+ok   multi partial 50%
+ok   num tolerance
+ok   journal graded
+ok   essay rubric self-grade 50%
+ok   B14 exact match case-sensitive
+ok   update preview diff
+ok   wrong book lists
+ok   drill wrong practice
+ok   B17 other tab sees new project (3 -> 4)
+ok   old app OK 
+ok   B02 owner switch wipes local: {"a":true,"a2":false,"b":true,"n1":31,"n2":0}
+ok   other tab cleared after wipe
+ok   stash restored on re-login; other tab without a session stays locked (31)
+ERRORS []
+FAILS 0
