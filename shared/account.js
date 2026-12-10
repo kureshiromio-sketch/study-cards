@@ -27,6 +27,7 @@ function ensureCss() {
 }
 
 const ERR = [
+  [/link is invalid or has expired|otp_expired|expired/i, "链接无效或已过期，请重新发送"],
   [/Invalid login credentials/i, "邮箱或密码不正确"],
   [/Email not confirmed/i, "邮箱尚未验证，请先点击验证邮件中的链接"],
   [/User already registered/i, "该邮箱已注册"],
@@ -42,8 +43,6 @@ export function renderAccount(el, store, opts = {}) {
   ensureCss();
   const toast = (m, ms) => opts.toast?.(m, ms);
   const done = () => opts.onChange?.();
-  const linkErr = store.takeAuthError?.();
-  if (linkErr) setTimeout(() => toast("登录链接无效或已过期：" + authMessage({ message: linkErr }), 6000), 300);
 
   if (!store.sb) { el.innerHTML = `<div class="acc"><div class="muted">云同步未配置</div></div>`; return; }
 

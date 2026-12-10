@@ -167,7 +167,7 @@ export function createStore(o) {
   function cleanAuthHash(r) {
     if (!r) return;
     let back = ""; try { back = sessionStorage.getItem(RETURN_KEY) || ""; sessionStorage.removeItem(RETURN_KEY); } catch {}
-    const to = S.recovery ? (o.accountHash || o.settingsHash || "#/settings") : back;
+    const to = S.recovery || S.authError ? (o.accountHash || o.settingsHash || "#/settings") : back;
     try { history.replaceState(null, "", location.pathname + location.search + to); } catch {}
   }
 
@@ -211,6 +211,8 @@ export function createStore(o) {
     await adopt(); // 先迁移；失败就锁定（见 ensureMigrated）
     if (S.migrationFailed) toast("本地数据升级失败，已保持原样：" + (S.migrationFailed.message || S.migrationFailed), 5000);
     S.ready = true;
+    // 邮件链接过期、Google 登录被拒绝：回到设置页后提示原因（文字由 shared/account.js 翻译）
+    if (S.authError) { const m = S.authError; S.authError = null; import("./account.js").then(a => toast("登录失败：" + a.authMessage({ message: m }), 6000)).catch(() => toast("登录失败：" + m, 6000)); }
     G.onBroadcast(onMsg);
     addEventListener("online", () => S.syncNow());
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") S.schedule(500); });
@@ -300,7 +302,6 @@ export function createStore(o) {
   };
   // 登录方式（email / google），用于账号页显示
   S.providers = () => { const u = S.user; const l = u?.app_metadata?.providers || (u?.app_metadata?.provider ? [u.app_metadata.provider] : []); return l; };
-  S.takeAuthError = () => { const e = S.authError; S.authError = null; return e || null; };
   S.setSession = async session => {
     if (!session?.user) return { user: null };
     S.user = session.user; S.offlineAuth = false;
