@@ -1,5 +1,5 @@
 {
- "at": "2026-12-10T07:12:15.331Z",
+ "at": "2026-12-10T07:29:07.670Z",
  "summary": {
   "total": 10,
   "PASS": 10,
@@ -36,7 +36,7 @@
    "id": "R4-01-reader-delete-confirm",
    "name": "书读「删除」原生确认框弹出期间另一标签 A→B，再点确定：B 的同 ID 书和正文不被删除",
    "status": "PASS",
-   "info": "{\"dialogs\":[\"删除「A的私人书A_PRIVATE_xm75zw」和它的译文、查词记录？\"],\"B\":{\"owner\":\"B\",\"local\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"cloud\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"leak\":false}}"
+   "info": "{\"dialogs\":[\"删除「A的私人书A_PRIVATE_qpa9rz」和它的译文、查词记录？\"],\"B\":{\"owner\":\"B\",\"local\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"cloud\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"leak\":false}}"
   },
   {
    "id": "R4-01-reader-same",

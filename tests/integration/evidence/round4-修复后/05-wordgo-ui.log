@@ -7,7 +7,7 @@ PASS  T07 最后记住 2、跳过 1、标为已掌握 1、待复习 0
 PASS  T07 四选一没出现时显示「—」，不把自评当正确率  
 PASS  T08 换到 GRE 后，新一轮的词来自 GRE（不混入四级的旧一轮）  scheme
 PASS  T08 换回四级：显示「继续背」，接着上次那一轮  
-PASS  T09 超难句不进合格缓存（s 为空）  {"s":[],"at":1796886146724,"short":"AI 试了 3 轮，只写出 0 句符合「最多 0 个生词」的例句","shortMax":0}
+PASS  T09 超难句不进合格缓存（s 为空）  {"s":[],"at":1796887159760,"short":"AI 试了 3 轮，只写出 0 句符合「最多 0 个生词」的例句","shortMax":0}
 PASS  T09 告诉用户原因、改为只看单词   satisfyAI 试了 3 轮，只写出 0 句符合「最多 0 个生词」的例句，这次只显示单词。 🔊 
 PASS  T09 重写有上限（3 轮 = 3 次请求）  calls=3
 PASS  T11 4 条不同的词都保留（重复的 abandon 合并）  全部 4待学 4学习中 0已掌握 0跳过的 0词库外 3 点一个词可以：撤销「已掌握」、把跳过的词找回来学、标为已掌握。 abandon vt. 放弃，抛弃，遗
@@ -16,13 +16,13 @@ PASS  T11 短语 give up 能学，例句里整段加粗
 PASS  T11 没有脚本错误  
 PASS  T14 换句后「换一句」按钮都还在  4/4
 PASS  T14 连续换两句都生效  ["We can satisfy this today. 🔊","You should satisfy more often. 🔊","I want to satisfy it now there. 🔊","I want to satisfy it now soon. 🔊"]
-PASS  T15 测试刷新后接着做：同一题、已答 6 题  season
+PASS  T15 测试刷新后接着做：同一题、已答 6 题  chance
 PASS  T15 背单词刷新后：首页显示「还剩 2 个」「继续背」  
 PASS  T15 接着背不重复计分（进度记录 1→2 条）  
 PASS  T16 词汇量高时：含 magnificent 的句子合格、显示  
 PASS  T16 词汇量变低后：这些句子不再显示   appleAI 已关闭，只显示单词。 🔊 
 PASS  T16 不自动发起付费请求（AI 关闭时 0 次）  
-PASS  T17 撤销后恢复原来的复习安排（iv=1、不再是已掌握）  {"n":1,"iv":1,"ef":2.5,"lap":0,"first":1796886152173,"due":1796965352173,"last":1796886152173}
+PASS  T17 撤销后恢复原来的复习安排（iv=1、不再是已掌握）  {"n":1,"iv":1,"ef":2.5,"lap":0,"first":1796887165048,"due":1796966365048,"last":1796887165048}
 PASS  T17 刷新后仍是「学习中」  
 PASS  T18 429：最多 3 次请求后停止  calls=3
 PASS  T18 429：提示原因，仍可只看单词继续   satisfy例句没生成出来：AI 出错 429（请求太多或余额不足）：rate limited重试生成例句 🔊 

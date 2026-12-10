@@ -1,25 +1,25 @@
 PostgreSQL 服务端版本：PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
 PASS  V00  触发器顺序：items_a_version_guard,items_touch
-PASS  V01  新插入被返回（客户端可确认）：a:1796886739252
-PASS  V02  较旧的写入被丢弃，RETURNING 不含这一行（客户端不会标为已同步）；云端仍是 first|1796886739252|false
-PASS  V03  较新的写入生效：newer|1796886740252|false
-PASS  V04  内容完全相同的重写照常确认：a:1796886740252
+PASS  V01  新插入被返回（客户端可确认）：a:1796887752414
+PASS  V02  较旧的写入被丢弃，RETURNING 不含这一行（客户端不会标为已同步）；云端仍是 first|1796887752414|false
+PASS  V03  较新的写入生效：newer|1796887753414|false
+PASS  V04  内容完全相同的重写照常确认：a:1796887753414
 PASS  V05  同一毫秒内容不同：rev 大的（Y）胜出，两种到达顺序都收敛到 Y；rev 小的后到被丢弃且不返回
 PASS  V05b  同一毫秒内容相同、rev 更大：照常确认（返回）
-PASS  V05c  同一毫秒：不带 rev 的旧客户端输给带 rev 的版本：new-client|1796886740252|false
-PASS  V05d  rev 按字节比较（collate C）：0000000a.x > 00000009.zzzz：a|1796886740252|false
-PASS  V06  快钟设备（+1 天）的 updated_at 被压回服务器时间：1796886740072（返回值与本机不同 → 客户端会去取权威版本）
-PASS  V07  之后时钟正常的设备再修改可以生效：normal-later|1796886742096|false
-PASS  V08  删除（较新）后，较旧的离线编辑不能把它复活：base|1796886741252|true
-PASS  V09  编辑（较新）后，较旧的删除不生效：edited-later|1796886741252|false
-PASS  V09b  同一毫秒：rev 大的删除胜过编辑：edit|1796886740252|true
-PASS  V09c  同一毫秒：rev 小的编辑不能复活 rev 大的删除：base|1796886740252|true
-PASS  V10  并发：T1（较新）持锁未提交时 T2（较旧）等待，T1 提交后 T2 被丢弃：T1-newer|1796886744252|false
-PASS  V11  并发：T1（较旧）先持锁，T2（较新）等它提交后覆盖：T2-newer|1796886744252|false
-PASS  V12  RLS 仍然有效：别的账号改不了：T2-newer|1796886744252|false
-PASS  V14  复审序列（同一毫秒）：写 A/rev3 → 重放 A/rev1 被丢弃且不返回 → 重放 B/rev2 被丢弃且不返回；云端始终 A/rev3：1796886740252|00000003.c|A|false
-PASS  V15  重复请求（同一版本 A/rev3 连发两次）：都确认，版本不变：1796886740252|00000003.c|A|false
-PASS  V15b  同一计数但随机串更小、以及不带 rev 的同内容旧请求：都丢弃且不返回，版本不变：1796886740252|00000003.c|A|false
+PASS  V05c  同一毫秒：不带 rev 的旧客户端输给带 rev 的版本：new-client|1796887753414|false
+PASS  V05d  rev 按字节比较（collate C）：0000000a.x > 00000009.zzzz：a|1796887753414|false
+PASS  V06  快钟设备（+1 天）的 updated_at 被压回服务器时间：1796887753182（返回值与本机不同 → 客户端会去取权威版本）
+PASS  V07  之后时钟正常的设备再修改可以生效：normal-later|1796887755205|false
+PASS  V08  删除（较新）后，较旧的离线编辑不能把它复活：base|1796887754414|true
+PASS  V09  编辑（较新）后，较旧的删除不生效：edited-later|1796887754414|false
+PASS  V09b  同一毫秒：rev 大的删除胜过编辑：edit|1796887753414|true
+PASS  V09c  同一毫秒：rev 小的编辑不能复活 rev 大的删除：base|1796887753414|true
+PASS  V10  并发：T1（较新）持锁未提交时 T2（较旧）等待，T1 提交后 T2 被丢弃：T1-newer|1796887757414|false
+PASS  V11  并发：T1（较旧）先持锁，T2（较新）等它提交后覆盖：T2-newer|1796887757414|false
+PASS  V12  RLS 仍然有效：别的账号改不了：T2-newer|1796887757414|false
+PASS  V14  复审序列（同一毫秒）：写 A/rev3 → 重放 A/rev1 被丢弃且不返回 → 重放 B/rev2 被丢弃且不返回；云端始终 A/rev3：1796887753414|00000003.c|A|false
+PASS  V15  重复请求（同一版本 A/rev3 连发两次）：都确认，版本不变：1796887753414|00000003.c|A|false
+PASS  V15b  同一计数但随机串更小、以及不带 rev 的同内容旧请求：都丢弃且不返回，版本不变：1796887753414|00000003.c|A|false
 PASS  V16  连续重放与乱序：5 种顺序 × 3 遍共 99 次请求，版本从不倒退，最终都是最大版本（T+2, 00000002.c），返回的行都与云端一致
 PASS  V13  回滚脚本：只剩 items_touch，1 行数据全部保留、rev 列保留；回滚后带/不带 rev 的写入都照常（后写覆盖）
 SUMMARY {"total":23,"PASS":23,"FAIL":0}

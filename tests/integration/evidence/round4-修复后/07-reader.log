@@ -28,7 +28,7 @@ PASS T11 沿用旧版 Key 时显示来源和模型 当前生效：OpenAI（ChatG
 PASS T11 改成自己填但留空 → 不调用 当前生效：OpenAI（ChatGPT） · 模型 gpt-6-luna · Key 书读自己的（无） · ⚠ 还没有填写 OpenAI（ChatGPT） 的 API Key（设置 → AI） calls=0
 PASS T11 关闭 AI → 不调用；测试只发 1 个请求 n2=0 n3=1
 PASS T12 朗读出错会暂停并提示，可继续 {"log":["One.","Two.","Two.","Three."],"afterFail":{"btn":"▶ 继续","toast":"朗读出错（synthesis-failed），已暂停。点 ▶ 继续重试","playing":0},"end":"读完了"}
-PASS T13 1.2 万句：导入、分段渲染、滚动、续读 sents=12000 import=115ms dom=120/400 scroll40=3454ms top=1013 back=1013 heap=150MB
+PASS T13 1.2 万句：导入、分段渲染、滚动、续读 sents=12000 import=144ms dom=120/400 scroll40=3590ms top=1013 back=1013 heap=150MB
 PASS T14 刷题 App 首页无报错 
 PASS T16 单词本：加入、去重、显示已收录 vocab_B:B
 

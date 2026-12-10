@@ -1,5 +1,5 @@
 ok   demo added -> project page
-ok   B03 answer counted once (shared prog): {"src":"zw","cardId":"lq_lp-demo-boki3_q1","deckId":"lp-demo-boki3","qid":"q1","box":0,"seen":1,"right":0,"wrong":1,"streak":0,"inBook":true,"firstAt":1796886186263,"chapterId":"lc_lp-demo-boki3_c1","pointId":"lk_lp-demo-boki3_c1-k1","lastAt":1796886186263,"due":1796886786263}
+ok   B03 answer counted once (shared prog): {"src":"zw","cardId":"lq_lp-demo-boki3_q1","deckId":"lp-demo-boki3","qid":"q1","box":0,"seen":1,"right":0,"wrong":1,"streak":0,"inBook":true,"firstAt":1796887198920,"chapterId":"lc_lp-demo-boki3_c1","pointId":"lk_lp-demo-boki3_c1-k1","lastAt":1796887198920,"due":1796887798920}
 ok   old app wrong book shows zhiwanwu group
 ok   removed in old app -> gone from zhiwanwu wrong book
 ok   still in all-wrong history

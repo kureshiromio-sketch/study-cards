@@ -151,7 +151,7 @@
  {
   "id": "T13 1.2 万句：导入、分段渲染、滚动、续读",
   "pass": true,
-  "detail": "sents=12000 import=115ms dom=120/400 scroll40=3454ms top=1013 back=1013 heap=150MB"
+  "detail": "sents=12000 import=144ms dom=120/400 scroll40=3590ms top=1013 back=1013 heap=150MB"
  },
  {
   "id": "T14 刷题 App 首页无报错",

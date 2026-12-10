@@ -22,7 +22,7 @@ PASS  R3-02c 同一毫秒冲突（本机胜出）：客户端与服务端判定�
 PASS  R3-02d 同一毫秒编辑与删除（本机删除较新（rev 大）对云端编辑）：两边收敛到同一结果  {"final":{"local":"DELETED","cloud":"DELETED","dirty":false},"rounds":2}
 PASS  R3-02d 同一毫秒编辑与删除（本机编辑对云端删除较新（rev 大））：两边收敛到同一结果  {"final":{"local":"DELETED","cloud":"DELETED","dirty":false},"rounds":2}
 PASS  R3-02d 同一毫秒编辑与删除（本机删除对云端编辑较新（rev 大））：两边收敛到同一结果  {"final":{"local":"cloud-edit","cloud":"cloud-edit","dirty":false},"rounds":2}
-PASS  R4-03a 本机待上传的是内容相同但 rev 更小的旧版本（例如重放、另一标签较早的同内容写入）：服务端丢弃后客户端取回 rev 更大的版本，不再待上传，云端 rev 不倒退  {"localRevBefore":"00000001.d4052aac6485","rounds":2,"local":{"rev":"00000003.c","dirty":false},"cloud":{"rev":"00000003.c","v":"S"},"log":[]}
+PASS  R4-03a 本机待上传的是内容相同但 rev 更小的旧版本（例如重放、另一标签较早的同内容写入）：服务端丢弃后客户端取回 rev 更大的版本，不再待上传，云端 rev 不倒退  {"localRevBefore":"00000001.c9a61e0717cd","rounds":2,"local":{"rev":"00000003.c","dirty":false},"cloud":{"rev":"00000003.c","v":"S"},"log":[]}
 PASS  R4-03b 复审序列在客户端：云端 A/rev3，本机依次待上传 A/rev1、B/rev2（同一毫秒），每轮同步后云端版本不倒退，最终两边都是 A/rev3  {"cloudAfterEachRound":["00000003.c/A","00000003.c/A","00000003.c/A"],"local":{"v":"A","rev":"00000003.c","dirty":false},"log":[]}
 PASS  R3-02e 服务端还没有 rev 列（迁移未执行）：客户端自动不带 rev，照常同步（后写覆盖）  {"err":null,"final":{"local":"V_new","cloud":"V_new","dirty":false},"rounds":3}
 PASS  R3-03g 旧暂存键还没迁移时：switchOwner、wipeLocal、syncItems 都拒绝，记录逐条不动  {"errs":["拒绝","拒绝","拒绝"],"kept":true,"owner":"user-b","items":["b-item"],"migrated":3,"back":["x1","x2(删)"]}
