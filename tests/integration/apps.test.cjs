@@ -28,9 +28,11 @@ T('IT01', '四入口启动/刷新/离线启动无 JS 模块错误', async b => {
   const { ctx, st } = await newCtx(b); const out = {};
   for (const app of Object.keys(L.APPS)) { const p = await open(ctx, app); await p.reload(); await sleep(500); await p.close(); }
   const p = await open(ctx, 'root'); await login(p, A.email, A.pw); await p.close();
-  for (const app of Object.keys(L.APPS)) { const p = await open(ctx, app); out[app] = (await p.innerText('body')).length > 20; await p.close(); }
+  // 页面已显示内容（不是空白，也不是一直「正在加载」）；单词go 去掉标题栏后首页文字较少，所以不再用固定字数判断
+  const shown = async p => { const t = (await p.innerText('body')).trim(); return t.length > 12 && !/^正在加载/.test(t); };
+  for (const app of Object.keys(L.APPS)) { const p = await open(ctx, app); out[app] = await shown(p); await p.close(); }
   st.offline = true;
-  for (const app of Object.keys(L.APPS)) { const p = await open(ctx, app); await p.reload(); await sleep(800); out[app + '-offline'] = (await p.innerText('body')).length > 20; await p.close(); }
+  for (const app of Object.keys(L.APPS)) { const p = await open(ctx, app); await p.reload(); await sleep(800); out[app + '-offline'] = await shown(p); await p.close(); }
   const errs = ctx.errors.filter(e => /module|import|export|SyntaxError|ReferenceError|TypeError/i.test(e));
   await ctx.close();
   return { ok: !errs.length && Object.values(out).every(Boolean), info: errs.length ? errs.slice(0, 3) : out };
@@ -261,7 +263,7 @@ T('IT22', '四 App 独立 PWA 缓存：断网可打开、互不删除', async b 
   const keys = await pages.root.evaluate(() => caches.keys());
   await ctx.setOffline(true);
   const off = {};
-  for (const [app, p] of Object.entries(pages)) { await p.reload().catch(() => {}); await sleep(1500); off[app] = (await p.innerText('body').catch(() => '')).length > 20 && !(await p.innerText('body').catch(() => '')).includes('启动失败'); }
+  for (const [app, p] of Object.entries(pages)) { await p.reload().catch(() => {}); await sleep(1500); { const t = (await p.innerText('body').catch(() => '')).trim(); off[app] = t.length > 12 && !/^正在加载/.test(t) && !t.includes('启动失败'); } }
   await ctx.setOffline(false);
   const keys2 = await pages.root.evaluate(() => caches.keys());
   const errs = ctx.errors.filter(e => /module|import|SyntaxError|版本不一致/.test(e));
