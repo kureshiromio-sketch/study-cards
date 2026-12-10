@@ -75,5 +75,38 @@ ok("C13 只删已上传服务商的明文；没上传的其他接口保留；其
   mode = "ok"; sent.length = 0; await ai.savePrefs({ hourly_requests: 77 });
   ok("C21 有这一列时一次保存成功，带上每小时上限", sent.length === 1 && sent[0].hourly_requests === 77);
 }
+{ // R26-6：服务商返回的英文原文不显示给用户（放在 detail 里）；代理自己的中文说明原样显示
+  const up = (st, m) => r(st, { error: { code: "upstream", message: m, status: st } });
+  const a = await aiError(up(401, "Incorrect API key provided: （已隐藏）"));
+  const b = await aiError(up(429, "You exceeded your current quota")), c = await aiError(up(404, "The model `x` does not exist")), d = await aiError(up(400, "max_tokens is too large")), e = await aiError(up(503, "overloaded")), f = await aiError(up(402, "Insufficient Balance"));
+  const msgs = [a, b, c, d, e, f].map(x => x.message);
+  ok("C22 服务商报错：只显示状态和中文说明，没有英文原文；原文在 detail 里", msgs.join("|") === "AI 服务错误 401（API 密钥无效）|AI 服务错误 429（请求过于频繁或额度不足）|AI 服务错误 404（模型不存在）|AI 服务错误 400（请求无效）|AI 服务错误 503（服务商暂时不可用）|AI 服务错误 402（余额不足）" && a.detail.startsWith("Incorrect API key") && !a.retry && b.retry && e.retry && !d.retry, msgs.join("|"));
+  const g = await aiError(r(502, { error: { code: "upstream", message: "无法连接 AI 服务" } })), h = await aiError(r(502, { error: { code: "upstream", message: "AI 服务响应超时" } }));
+  ok("C23 代理自己的说明（连不上、超时）：中文原样显示，可重试", g.message === "无法连接 AI 服务" && h.message === "AI 服务响应超时" && g.retry && g.status === 502, g.message + " / " + h.message);
+  const { createAI } = await import("../../shared/ai.js");
+  const store = { user: { id: "u1" }, locked: false, sb: { auth: { getSession: async () => ({ data: { session: { access_token: "tok-1" } } }) } } };
+  const ai = createAI(store, { sbUrl: () => "https://p.supabase.co/" });
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: "upstream", message: "翻译服务错误：API key not valid", status: 400 } }), { status: 400 });
+  let te; try { await ai.translate(["a"], "zh-CN"); } catch (x) { te = x; }
+  ok("C24 翻译：Google 返回的错误不显示原文", te?.message === "翻译服务错误 400" && te.code === "upstream" && /API key not valid/.test(te.detail), te?.message);
+}
+{ // 网页上的地址检查和服务器端（handler.js 的 checkBaseUrl）是同一套规则
+  const { baseUrlProblem } = await import("../../shared/ai.js"); const { checkBaseUrl } = await import("../../supabase/functions/ai-proxy/handler.js");
+  const urls = ["https://openrouter.ai/api/v1", "https://api.example.com:443/v1", "http://a.example.com", "https://10.0.0.1", "https://192.168.1.10/v1", "https://localhost", "https://x.internal", "https://printer.local/v1", "https://u:p@a.example.com", "https://a.example.com:8443", "https://[::1]", "https://intranet", "https://a.example.com/v1?x=1", "https://a.example.com/v1#f", "not a url", ""];
+  const diff = urls.filter(u => baseUrlProblem(u) !== checkBaseUrl(u));
+  ok("C25 自定义地址：网页上的检查和服务器端逐条一致（16 个地址）", diff.length === 0 && baseUrlProblem(urls[0]) === "" && baseUrlProblem(urls[4]) === "接口地址须为公网域名", diff.join());
+}
+{ // R26-7：发出 AI 请求（取 headers）后，订阅了用量的界面会被通知重新读取；没人订阅时不设定时器
+  const { createAI } = await import("../../shared/ai.js");
+  const store = { user: { id: "u1" }, locked: false, sb: { auth: { getSession: async () => ({ data: { session: { access_token: "tok-1" } } }) } } };
+  const ai = createAI(store, { sbUrl: () => "https://p.supabase.co/" });
+  const realST = globalThis.setTimeout; const timers = []; globalThis.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; };
+  await ai.headers(); const none = timers.length;
+  let pinged = 0; const off = ai.onUsage(() => pinged++);
+  await ai.headers(); const set = timers.length; timers.forEach(([fn]) => fn());
+  off(); const before = pinged; timers.length = 0; await ai.headers();
+  globalThis.setTimeout = realST;
+  ok("C26 用量通知：没人订阅时不设定时器；订阅后每次请求触发 3 次延迟通知；取消订阅后不再触发", none === 0 && set === 3 && before === 3 && timers.length === 0, `${none} ${set} ${before} ${timers.length}`);
+}
 console.log(`SUMMARY {"PASS":${pass},"FAIL":${fail}}`);
 process.exit(fail ? 1 : 0);

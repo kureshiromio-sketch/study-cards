@@ -94,7 +94,7 @@ export function renderAccount(el, store, opts = {}) {
       paintAI();
       const off = opts.ai.subscribe?.(() => {
         if (!box.isConnected) return off?.();
-        if (touched || box.contains(document.activeElement)) return;
+        if (touched || box.contains(document.activeElement) || box.querySelector("#ai-key")?.value) return;
         paintAI();
       });
       if (!opts.ai.fresh?.(5000)) opts.ai.refresh().catch(() => {});

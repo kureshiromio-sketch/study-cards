@@ -93,12 +93,14 @@ export function createAI(store, o = {}) {
       const { data } = await store.sb.auth.getSession();
       const t = data?.session?.access_token;
       if (!t) throw Object.assign(new Error("请先登录"), { noKey: true });
+      if (usageSubs.size) pingUsage(); // 马上要发 AI 请求：过一会儿让开着的「用量」一行重新读取
       return { Authorization: "Bearer " + t, apikey: String(o.sbKey?.() || "") };
     },
     // 从服务器读取偏好和密钥状态（只有末四位）
     // 账号页用：最近 ms 毫秒内是否已为当前账号刷新过；订阅「刷新完成」（返回取消订阅的函数）
     fresh: ms => refreshedFor === uid() && Date.now() - refreshedAt < ms,
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
+    onUsage(fn) { usageSubs.add(fn); return () => usageSubs.delete(fn); },
     refresh() {
       const u = uid();
       if (!store.sb || !u || store.locked) { st = null; return Promise.resolve(null); }
@@ -168,7 +170,11 @@ export function createAI(store, o = {}) {
       } catch { throw Object.assign(new Error("无法连接翻译服务"), { code: "network" }); }
       // 云端函数还是旧版本（没有 /translate，返回 404）或没部署：当作「翻译服务暂不可用」，调用方可以改用别的办法
       if (res.status === 404) throw Object.assign(new Error("翻译服务暂不可用"), { code: "unavailable", status: 404 });
-      if (!res.ok) { const e = await aiError(res); throw Object.assign(e, { code: e.code || "upstream" }); }
+      if (!res.ok) {
+        const e = await aiError(res);
+        if (e.detail != null) e.message = "翻译服务错误 " + e.status; // Google 返回的错误：不显示原文（在 e.detail 里）
+        throw Object.assign(e, { code: e.code || "upstream" });
+      }
       const j = await res.json();
       if (!Array.isArray(j?.translations) || j.translations.length !== list.length) throw Object.assign(new Error("翻译服务返回格式错误"), { code: "upstream" });
       return j.translations;
@@ -198,9 +204,25 @@ export function createAI(store, o = {}) {
   };
   let offered = false, unavailable = "";
   let refreshedAt = 0, refreshedFor = null, inflight = null, inflightFor = null;
-  const subs = new Set();
+  const subs = new Set(), usageSubs = new Set();
+  let usageTimers = [];
+  const pingUsage = () => { usageTimers.forEach(clearTimeout); usageTimers = [2500, 8000, 20000].map(ms => setTimeout(() => { for (const fn of [...usageSubs]) { try { fn(); } catch {} } }, ms)); };
   load();
   return ai;
+}
+
+// 自定义接口地址的格式检查，规则和服务器端一致（supabase/functions/ai-proxy/handler.js 的 checkBaseUrl、迁移 004 的 ai_key_set）。
+// 返回问题说明，空串 = 没问题。这里只是让用户立刻看到原因，真正的把关在服务器端
+const BAD_HOST = /(^|\.)(localhost|local|internal|localdomain|home|lan|corp|intranet)$/;
+export function baseUrlProblem(base) {
+  let u; try { u = new URL(base); } catch { return "接口地址无效"; }
+  if (u.protocol !== "https:") return "接口地址须为 HTTPS";
+  if (u.username || u.password) return "接口地址无效";
+  if (u.port && u.port !== "443") return "接口地址须使用默认端口";
+  if (u.search || u.hash) return "接口地址无效";
+  const h = u.hostname.toLowerCase();
+  if (!h.includes(".") || /^[0-9.]+$/.test(h) || h.startsWith("[") || h.includes(":") || BAD_HOST.test(h)) return "接口地址须为公网域名";
+  return "";
 }
 
 // 读取 ai-proxy 或服务商的错误响应，返回给用户看的文字
@@ -214,17 +236,34 @@ export async function aiError(res) {
   // Supabase 网关自己的拒绝（还没到 ai-proxy）：网关开着旧版 JWT 校验（应关闭，见 supabase/config.toml）、函数还没部署
   if (res.status === 401 && !code && /jwt|token|header/i.test(msg)) return Object.assign(new Error("AI 服务配置错误"), { status: 401, code: "gateway", noKey: true });
   if (res.status === 404 && /function/i.test(msg)) return Object.assign(new Error("AI 服务暂不可用"), { status: 404, noKey: true });
-  const hint = res.status === 401 || res.status === 403 ? "（API 密钥无效）" : res.status === 429 ? "（请求过于频繁或额度不足）" : res.status === 404 ? "（模型不存在）" : "";
-  return Object.assign(new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.replace(/：$/, "")), { status: res.status, retry: res.status === 429 || res.status >= 500 });
+  // 代理自己的说明（连不上、超时、拒绝跳转）：中文原样显示。服务商返回的错误：只显示状态和中文说明，
+  // 服务商的原文（多为英文）不显示给用户，放在 err.detail 里供排查
+  if (code === "upstream" && res.status === 502 && j.error.status == null) return Object.assign(new Error(msg || "无法连接 AI 服务"), { status: res.status, code, retry: true });
+  const st = res.status;
+  const hint = st === 401 || st === 403 ? "（API 密钥无效）" : st === 402 ? "（余额不足）" : st === 429 ? "（请求过于频繁或额度不足）" : st === 404 ? "（模型不存在）" : st === 400 || st === 422 ? "（请求无效）" : st >= 500 ? "（服务商暂时不可用）" : "";
+  return Object.assign(new Error(`AI 服务错误 ${st}${hint}`), { status: st, detail: String(msg).slice(0, 500), retry: st === 429 || st >= 500 });
 }
 
 // 设置页的 AI 服务区（服务商、接口地址、API 密钥、模型、每日上限、今日用量）。各 App 自己的选项放在 opts.extra 里另行渲染。
 // opts: { toast, sound(kind), onSaved, defaultModel(p) }
 // 密钥显示：按实际长度显示圆点 + 末四位（长度未知时 4 个圆点）
-export function maskKey(info) {
+export function maskKey(info, maxDots = 64) {
   if (!info) return "";
-  const n = Math.max(4, Math.min(64, (info.len || 8) - 4));
+  const n = Math.max(4, Math.min(maxDots, (info.len || 8) - 4));
   return "•".repeat(info.len ? n : 4) + (info.last4 || "");
+}
+// 输入框里一行能放下多少个圆点（留出末四位的位置）：密钥很长时圆点封顶，末四位始终看得见（R26-2）。量不出来时按 20 个
+function dotsThatFit(input, last4) {
+  try {
+    const cs = getComputedStyle(input);
+    const w = input.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+    if (!(w > 0)) return 20;
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const dot = ctx.measureText("•").width, tail = ctx.measureText(last4 || "").width;
+    if (!(dot > 0)) return 20;
+    return Math.max(4, Math.floor((w - tail - 4) / dot));
+  } catch { return 20; }
 }
 
 // 设置里的「AI 服务」一节（服务商、接口地址、API 密钥、模型、上限、用量）。放在账号页里（shared/account.js），三个 App 共用。
@@ -249,18 +288,23 @@ export function renderAISettings(el, ai, opts = {}) {
     <label for="ai-model">模型</label>
     <select id="ai-model">${P.models.map(m => `<option value="${esc(m[0])}" ${listed && m[0] === cur ? "selected" : ""}>${esc(m[1])}</option>`).join("")}<option value="" ${listed ? "" : "selected"}>自定义</option></select>
     <input id="ai-model-custom" value="${listed ? "" : esc(cur)}" placeholder="模型名称" autocomplete="off" style="margin-top:6px;${listed ? "display:none" : ""}">
-    <div class="ai-lims" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px">
-      <div><label for="ai-lim">每日请求数</label><input id="ai-lim" type="number" inputmode="numeric" min="1" max="10000" step="1" value="${lim.daily_requests}"></div>
-      <div><label for="ai-hour">每小时请求数</label><input id="ai-hour" type="number" inputmode="numeric" min="1" max="10000" step="1" value="${lim.hourly_requests}"></div>
-      <div><label for="ai-tok">每日 token 数</label><input id="ai-tok" type="number" inputmode="numeric" min="0" max="100000000" step="1000" value="${lim.daily_tokens || ""}" placeholder="—"></div>
+    <div class="ai-lims" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:end;margin-top:6px">
+      ${[["ai-lim", "每日请求数", lim.daily_requests, ""], ["ai-hour", "每小时请求数", lim.hourly_requests, ""], ["ai-tok", "每日 token 数", lim.daily_tokens || "", "—"]].map(([id, t, v, ph]) =>
+        `<div style="min-width:0"><label for="${id}" style="font-size:12px;white-space:nowrap;letter-spacing:-.2px">${t}</label><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v}" placeholder="${ph}" style="width:100%;min-width:0;box-sizing:border-box;padding-left:6px;padding-right:6px"></div>`).join("")}
     </div>
-    <div class="kv" style="display:flex;justify-content:space-between;margin-top:10px"><span>用量</span><b id="ai-used">—</b></div>
+    <div class="kv" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px"><span style="white-space:nowrap">用量</span><b id="ai-used" style="text-align:right;font-size:13px">—</b></div>
     <button id="ai-save" style="width:100%;margin-top:10px">保存</button>`;
   const $ = s => el.querySelector(s);
-  ai.usageToday().then(u => { const b = $("#ai-used"); if (b) b.textContent = `${u.hour == null ? "" : `本小时 ${u.hour} 次 · `}今日 ${u.requests} 次 · ${u.tokens} tokens`; }, () => {});
+  if (info) $("#ai-key").placeholder = maskKey(info, dotsThatFit($("#ai-key"), info.last4));
+  const showUsage = () => ai.usageToday().then(u => { const b = $("#ai-used"); if (b) b.textContent = `${u.hour == null ? "" : `本小时 ${u.hour} 次 · `}今日 ${u.requests} 次 · ${u.tokens} tokens`; }, () => {});
+  showUsage();
+  // 这一页开着的时候发出了 AI 请求（各 App 的请求都先取 ai.headers()）：稍后自动更新用量（R26-7）
+  el._aiOffUsage?.();
+  el._aiOffUsage = ai.onUsage?.(() => { if (!el.isConnected || !$("#ai-used")) { el._aiOffUsage?.(); el._aiOffUsage = null; return; } showUsage(); });
   const rerender = () => renderAISettings(el, ai, opts);
   $("#ai-model").onchange = e => { const c = $("#ai-model-custom"); c.style.display = e.target.value ? "none" : ""; if (!e.target.value) c.focus(); };
-  $("#ai-prov").onchange = async e => { try { await ai.savePrefs({ provider: e.target.value }); rerender(); opts.onSaved?.(); } catch (er) { fail(er); e.target.value = p; } };
+  // 切换服务商：已经填好但还没保存的密钥留在输入框里（R26-4）
+  $("#ai-prov").onchange = async e => { const typed = $("#ai-key").value; try { await ai.savePrefs({ provider: e.target.value }); rerender(); if (typed) { const k = $("#ai-key"); if (k) k.value = typed; } opts.onSaved?.(); } catch (er) { fail(er); e.target.value = p; } };
   $("#ai-up")?.addEventListener("click", async () => { try { await ai.uploadLegacy(); snd("success"); opts.toast?.("已上传"); rerender(); opts.onSaved?.(); } catch (e) { fail("上传失败：" + (e?.message || e)); } });
   $("#ai-del")?.addEventListener("click", async () => { try { await ai.deleteKey(p); snd("success"); opts.toast?.("已删除"); rerender(); opts.onSaved?.(); } catch (e) { fail(e); } });
   $("#ai-save").onclick = async () => {
@@ -268,8 +312,8 @@ export function renderAISettings(el, ai, opts = {}) {
     const reqLim = Math.round(Number($("#ai-lim").value)), hourLim = Math.round(Number($("#ai-hour").value)), tokLim = Math.round(Number($("#ai-tok").value || 0));
     if (!(reqLim >= 1 && reqLim <= 10000)) return fail("每日请求数须在 1–10000 之间");
     if (!(hourLim >= 1 && hourLim <= 10000)) return fail("每小时请求数须在 1–10000 之间");
-    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 数无效");
-    if (p === "custom" && base && !/^https:\/\//.test(base)) return fail("接口地址须为 HTTPS");
+    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 数须在 0–100000000 之间");
+    if (p === "custom" && base) { const bad = baseUrlProblem(base); if (bad) return fail(bad); }
     if (p === "custom" && info && base !== (info.base || "") && !key) return fail("修改接口地址需要重新填写 API 密钥");
     const m = $("#ai-model").value || $("#ai-model-custom").value.trim();
     if (!m) return fail("请填写模型名称");

@@ -152,7 +152,12 @@ async function install(context, st) {
       if (url.pathname === '/rest/v1/rpc/ai_key_set') {
         const k = String(body.p_key || '').trim(); if (k.length < 8) return json(400, { code: '22023', message: 'API 密钥格式无效' });
         let b = body.p_provider === 'custom' ? String(body.p_base || '').replace(/\/+$/, '') : null;
-        if (body.p_provider === 'custom' && !/^https:\/\//.test(b)) return json(400, { code: '22023', message: '接口地址须为 HTTPS' });
+        if (body.p_provider === 'custom') { // 和迁移 004 的 ai_key_set 同样的规则：https、默认端口、公网域名
+          const m = /^https:\/\/([A-Za-z0-9.-]+)(:443)?(\/[^\s?#]*)?$/.exec(b || '');
+          if (!m) return json(400, { code: '22023', message: '接口地址无效（须为 HTTPS 域名地址）' });
+          const host = m[1].toLowerCase();
+          if (!host.includes('.') || /^[0-9.]+$/.test(host) || /(^|\.)(localhost|local|internal|localdomain|home|lan|corp|intranet)$/.test(host) || /\.\./.test(host) || /^[.-]/.test(host) || /[.-]$/.test(host)) return json(400, { code: '22023', message: '接口地址无效（须为公网域名）' });
+        }
         mine[body.p_provider] = { key: k, last4: k.slice(-4), base: b }; st.ai.sets = (st.ai.sets || 0) + 1;
         return json(200, [{ provider: body.p_provider, last4: k.slice(-4), base: b, updated_at: '2026-01-01T00:00:00Z' }]);
       }

@@ -8,7 +8,7 @@
 // - 所有写入带上「读数据时的账号和代次」（ctx）；账号换过就拒绝，内存回滚并提示，不会显示保存成功。
 //   AI 之类的延迟任务要在开始时 const t = store.ctx()，写结果时 store.put(..., { ctx: t })。
 // - 同步：统一走 db-guard.syncItems，同一时间一个页面；失败按 5s、10s、20s… 最多 5 分钟退避重试。
-// - 启动超过 stallMs（默认 8 秒）还没读到数据库：显示「本地数据正被其他页面占用」提示，回调 onStall(true/false)；不跳过等待。
+// - 启动超过 stallMs（默认 8 秒）还没完成、并且探测到数据库确实被别的页面占着：显示「本地数据正被其他页面占用」提示，回调 onStall(true/false)；不跳过等待。
 import * as G from "./db-guard.js";
 export { G };
 // 新 store.js 必须配第三版 db-guard.js；离线时缓存里可能混着旧版文件，混用会出错，直接停下来提示联网刷新
@@ -218,9 +218,31 @@ export function createStore(o) {
     } catch (e) { console.error(e); S.sb = null; dot("err"); cleanAuthHash(fromLink); }
   }
 
+  // 探测数据库是否被占用：发一个只读小事务。别的页面占着 readwrite 事务时它会一直排队；没被占用时立即完成。
+  function idbProbe() {
+    let free; const freed = new Promise(res => { free = res; });
+    try { const t = S.idb.transaction("meta", "readonly"); t.objectStore("meta").get("owner"); t.oncomplete = t.onerror = t.onabort = () => free(); }
+    catch { free(); }
+    return freed;
+  }
+  // 启动迟迟没完成时，只有探测到数据库确实被占用才显示占用提示。
+  // 启动慢还有别的原因（库文件或网络慢、等用户回答确认框），那些情况不能让用户去关别的页面（R26-1）。
   S.start = async () => {
-    const stallTimer = setTimeout(() => stallNotice(true), o.stallMs ?? 8000);
-    try { return await startInner(); } finally { clearTimeout(stallTimer); if (S.stalled || stallEl) stallNotice(false); }
+    const stallMs = o.stallMs ?? 8000, lead = Math.min(1500, stallMs / 2);
+    let over = false, timer = null;
+    const sleep = ms => new Promise(res => { timer = setTimeout(res, ms); });
+    (async () => {
+      await sleep(stallMs - lead);
+      while (!over) {
+        if (!S.idb) { await sleep(1000); continue; } // 数据库还没打开（升级被旧版页面挡住时另有提示）
+        let free = false; const freed = idbProbe().then(() => { free = true; });
+        await sleep(lead);
+        if (over) break;
+        if (!free) { stallNotice(true); await freed; if (!over) stallNotice(false); } // 探测事务一完成 = 占用解除
+        if (!over) await sleep(4000);
+      }
+    })();
+    try { return await startInner(); } finally { over = true; clearTimeout(timer); if (S.stalled || stallEl) stallNotice(false); }
   };
   async function startInner() {
     S.idb = await G.openDB({

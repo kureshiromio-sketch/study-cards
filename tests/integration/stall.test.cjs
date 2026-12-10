@@ -5,6 +5,7 @@ const fake = require('./fake-supabase.cjs');
 const UID = '11111111-1111-4111-8111-111111111111';
 const ROOT = 'http://localhost:8765/';
 const APPS = [['wordgo/', '词汇量测试'], ['learn/', '暂无学习项目'], ['reader/', '书架为空'], ['', '还没有项目']];
+const ONLY = process.env.ONLY || ''; // ONLY=S4 只跑第 3 组
 const results = []; const ok = (n, c, i = '') => { results.push({ n, c }); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}  ${i}`); };
 async function setup(b) {
   const c = await b.newContext({ serviceWorkers: 'block' });
@@ -26,14 +27,14 @@ const text = p => p.evaluate(() => document.body.innerText);
   for (const [app, ready] of APPS) {
     const name = app || 'root';
     // 1) 没有占用：正常打开，不出现提示
-    { const { c } = await setup(b); const p = await c.newPage(); await p.goto(ROOT + app);
+    if (!ONLY) { const { c } = await setup(b); const p = await c.newPage(); await p.goto(ROOT + app);
       await p.waitForFunction(r => document.body.innerText.includes(r), ready, { timeout: 15000 }).catch(() => {});
       await p.waitForTimeout(9000);
       const t = await text(p);
       ok(`S1 ${name} 无占用：正常加载、无占用提示`, t.includes(ready) && !t.includes('正被其他页面占用'));
       await c.close(); }
     // 2) 有占用：8 秒后出现提示，页面停在加载；解除后自动继续，提示消失
-    { const { c, a } = await setup(b); await hold(a); const p = await c.newPage(); await p.goto(ROOT + app);
+    if (!ONLY) { const { c, a } = await setup(b); await hold(a); const p = await c.newPage(); await p.goto(ROOT + app);
       await p.waitForTimeout(10000);
       const t1 = await text(p);
       ok(`S2 ${name} 占用中：显示占用提示、不显示数据`, t1.includes('正被其他页面占用') && !t1.includes(ready));
@@ -41,6 +42,16 @@ const text = p => p.evaluate(() => document.body.innerText);
       const done = await p.waitForFunction(r => document.body.innerText.includes(r), ready, { timeout: 15000 }).then(() => true, () => false);
       const t2 = await text(p);
       ok(`S3 ${name} 解除后：自动继续加载、提示消失`, done && !t2.includes('正被其他页面占用'));
+      await c.close(); }
+    // 3) 没有占用，只是库文件加载慢（R26-1）：不能说「被其他页面占用」；加载完成后正常显示
+    if (!ONLY || ONLY === 'S4') { const { c } = await setup(b);
+      await c.route('**/vendor/supabase.js', async r => { await new Promise(res => setTimeout(res, 12000)); await r.fallback(); });
+      const p = await c.newPage(); await p.goto(ROOT + app);
+      await p.waitForTimeout(10500);
+      const t1 = await text(p);
+      const done = await p.waitForFunction(r => document.body.innerText.includes(r), ready, { timeout: 15000 }).then(() => true, () => false);
+      const t2 = await text(p);
+      ok(`S4 ${name} 库文件 12 秒才加载完、没有别的页面：第 10 秒没有占用提示，加载完成后正常显示`, !t1.includes('正被其他页面占用') && done && !t2.includes('正被其他页面占用'), JSON.stringify({ notice10s: t1.includes('正被其他页面占用'), done }));
       await c.close(); }
   }
   await b.close();
