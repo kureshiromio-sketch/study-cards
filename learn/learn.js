@@ -15,6 +15,7 @@
 // 题目 Q = { id, type, q, options?, answer, note, match?, tol?, unit?, rubric?, partial?, flag? }
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
+import { renderAccount } from "../shared/account.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "1.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -1272,25 +1273,19 @@ function settingsView() {
   setBar("设置"); setTab("settings");
   const pg = render(`
     <div class="section-title">账号与同步</div>
-    <div class="card">${!sb ? `<div class="muted">云同步未配置。</div>` : sbUser ? `<div>已登录：<b>${esc(sbUser.email)}</b></div><div class="muted">和旧版刷题 App 用同一个账号，数据互通。</div>
-      <div class="row" style="margin-top:10px"><button id="sync">立即同步</button><button id="logout" class="ghost">退出登录</button></div>`
-      : `<div class="muted">用旧版刷题 App 的邮箱和密码登录。换另一个账号登录时，这台设备上原来账号的数据会先清掉（云端的不受影响）。</div>
-      <label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password">
-      <button id="login" style="width:100%;margin-top:10px">登录</button><div class="muted" style="margin-top:8px">没有账号或忘记密码：到<a href="../#/settings">旧版的设置</a>里注册或重设。</div>`}</div>
+    <div class="card" id="acc"></div>
     <div class="section-title">阅读</div>
     <div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">正文字号 <span id="fs-v">${readSize()}</span></label><input id="fs" type="range" min="14" max="24" value="${readSize()}" style="width:100%"></div>
     <div class="section-title">关于</div>
     <div class="card"><div>知万物 ${VERSION}</div><div class="muted">旧版刷题 App：<a href="../">打开旧版</a></div></div>`);
-  $("#sync", pg)?.addEventListener("click", () => syncNow(true));
-  $("#logout", pg)?.addEventListener("click", async () => {
-    const left = [...items.values()].filter(it => it.dirty && !it.local).length;
-    if (!await confirmBox("退出登录", `退出后这台设备上的学习数据会清掉，下次登录再从云端取回。${left ? `\n还有 ${left} 条修改没同步上去，会先尝试上传；传不上去的会存在这台设备上，下次用这个账号登录时再上传。` : ""}`, "退出", "取消")) return;
-    await store.logout(); P = null; settingsView();
-  });
-  $("#login", pg)?.addEventListener("click", async () => {
-    const { error } = await store.login($("#em", pg).value.trim(), $("#pw", pg).value);
-    if (error) return toast("登录失败：" + error.message, 4000);
-    toast("登录成功，正在同步…"); settingsView();
+  renderAccount($("#acc", pg), store, {
+    toast, onChange: () => { sbUser = store.user; settingsView(); },
+    onSync: () => syncNow(true),
+    onLogout: async () => {
+      const left = [...items.values()].filter(it => it.dirty && !it.local).length;
+      if (!await confirmBox("退出登录", `退出后将清除本设备上的学习数据，重新登录后从云端恢复。${left ? `\n${left} 条记录尚未同步，将先尝试上传；无法上传的会保留在本设备，重新登录后上传。` : ""}`, "退出", "取消")) return;
+      await store.logout(); sbUser = store.user; P = null; settingsView();
+    },
   });
 
   $("#fs", pg).oninput = e => { localStorage.setItem("zw_fs", e.target.value); $("#fs-v", pg).textContent = e.target.value; applySize(); };

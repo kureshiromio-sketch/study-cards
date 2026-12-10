@@ -9,6 +9,7 @@
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
+import { renderAccount } from "../shared/account.js";
 import * as C from "./core.js?v=1.01";
 const VERSION = "1.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -99,7 +100,7 @@ const sbKey = () => readLS("sc_settings").supabaseKey || window.APP_CONFIG?.SUPA
 let sb = null, sbUser = null;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
-  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false,
+  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false, settingsHash: "#/settings",
   onSyncState: setDot,
   confirmClaim: n => confirmBox(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的学习记录。\n要把它们归入现在登录的账号（${store.user?.email || ""}）吗？\n\n选「先不要」会继续单独保管，不会删除，下次登录时还会再问。`, "归入这个账号", "先不要"),
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
@@ -961,8 +962,7 @@ async function settingsView(g) {
     <p class="muted" id="ai-msg">Key 只存在这台设备的浏览器里，不会同步到云端。网页直接调用 AI，能用这台设备的人都能看到 Key。</p>
   </div>
   <div class="section-title">账号和云同步</div>
-  <div class="card">${!sb ? `<p class="muted">云同步没有配置（或连不上）。</p>` : sbUser ? `<p>已登录：${esc(sbUser.email)}</p><div class="row"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
-    `<p class="muted">用刷题 App 的同一个账号登录，单词本和进度在几个 App 里共用。</p><label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:10px">登录</button>`}</div>
+  <div class="card" id="acc"></div>
   <p class="muted center">单词go ${VERSION} · 词库${offline ? "已可离线使用" : "还没下载完（打开首页会下载）"} · 词库：ECDICT（MIT）<br><a href="../">刷题 App</a> · <a href="../reader/">书读</a> · <a href="../learn/">知万物</a></p>`;
   const on = (sel, ev, fn) => { const el = $(sel); if (el) el[ev] = fn; };
   on("#daily", "oninput", e => { $("#daily-v").textContent = e.target.value; });
@@ -993,18 +993,16 @@ async function settingsView(g) {
     try { await loadDict(); const got = await aiSentences([{ w: "decide" }], 1); const s = got.get("decide")?.[0]; msg.textContent = s ? `可以用 ✓ ${s.en}` : "能连上，但返回的内容格式不对"; }
     catch (e) { msg.textContent = "失败：" + e.message; }
   });
-  $("#sync")?.addEventListener("click", () => syncNow(true));
-  $("#logout")?.addEventListener("click", async () => {
-    // 退出前先尽量上传；没传完的记录由共享模块按账号保管，不删除
-    toast("正在上传还没同步的记录…", 3000);
-    const kept = await store.logout();
-    toast(kept ? `已退出。还有 ${kept} 条没上传（或只存本机）的记录已在这台设备上保管，下次登录这个账号会自动放回。` : "已退出", 5000);
-    settingsView();
-  });
-  $("#login")?.addEventListener("click", async () => {
-    const { error } = await store.login($("#em").value.trim(), $("#pw").value);
-    if (error) return toast("登录失败：" + error.message, 4000);
-    toast("登录成功，正在同步…"); if (view.name === "settings") settingsView();
+  renderAccount($("#acc"), store, {
+    toast, onChange: () => { sbUser = store.user; if (view.name === "settings") settingsView(); },
+    onSync: () => syncNow(true),
+    onLogout: async () => {
+      // 退出前先尽量上传；没传完的记录由共享模块按账号保管，不删除
+      toast("正在上传未同步的记录…", 3000);
+      const kept = await store.logout(); sbUser = store.user;
+      toast(kept ? `已退出。${kept} 条未同步的记录已保留在本设备，重新登录后恢复` : "已退出", 5000);
+      settingsView();
+    },
   });
 }
 

@@ -8,6 +8,7 @@
 //   rbp  阅读位置  id rbp_<书>                    { sid, idx, at }
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
+import { renderAccount } from "../shared/account.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 const VERSION = "1.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -1115,9 +1116,7 @@ function settingsView() {
     <button id="test-say" class="secondary small" style="margin-top:8px">试听</button>
   </div>
   <div class="section-title">云同步</div>
-  <div class="card">${!sb ? `<p class="muted">云同步没有配置。</p>` : sbUser ? `<p>已登录：${esc(sbUser.email)}</p><div class="row"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
-    `<p class="muted">用刷题 App 的同一个账号登录。</p><label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:10px">登录</button>`}
-    <p class="muted">换账号或退出登录时，这台设备上的数据会换成新账号的；上一个账号还没上传的改动会单独保管（不删除），那个账号再登录时自动放回去。</p></div>
+  <div class="card" id="acc"></div>
   <p class="muted" style="text-align:center">书读 ${VERSION} · 和刷题 App 共用账号和数据 · <a href="../">打开刷题 App</a></p>`;
   const showEff = () => {
     const why = aiReady();
@@ -1164,17 +1163,15 @@ function settingsView() {
   };
   paintVoices(); if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { if (view.name === "settings") paintVoices(); };
   $("#test-say").onclick = () => { const b = books()[0]; say(b ? textOf(b.id.slice(3)).s[0]?.[1] || "こんにちは" : "こんにちは。今日はいい天気ですね。", b?.data.lang || "ja", (ok, err) => { if (!ok) toast("朗读出错：" + err); }); };
-  $("#sync")?.addEventListener("click", () => syncNow(true));
-  $("#logout")?.addEventListener("click", async () => {
-    // 退出前先把能上传的上传；上传不了的、只存本机的书，都按这个账号保管在这台设备上
-    const kept = await store.logout();
-    toast(kept ? `已退出。${kept} 条记录（没上传的修改、只存本机的书）保管在这台设备上，下次登录这个账号会放回。` : "已退出", 5000);
-    settingsView();
-  });
-  $("#login")?.addEventListener("click", async () => {
-    const { error } = await store.login($("#em").value.trim(), $("#pw").value);
-    if (error) return toast("登录失败：" + error.message, 4000);
-    toast("登录成功，正在同步…"); settingsView();
+  renderAccount($("#acc"), store, {
+    toast, onChange: () => { sbUser = store.user; settingsView(); },
+    onSync: () => syncNow(true),
+    onLogout: async () => {
+      // 退出前先把能上传的上传；上传不了的、只存本机的书，都按这个账号保管在这台设备上
+      const kept = await store.logout(); sbUser = store.user;
+      toast(kept ? `已退出。${kept} 条记录（未同步的修改、仅存本机的书）已保留在本设备，重新登录后恢复` : "已退出", 5000);
+      settingsView();
+    },
   });
 }
 
