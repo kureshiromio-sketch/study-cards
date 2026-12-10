@@ -70,7 +70,7 @@ T('R01-wordgo', '单词go 背词中另一标签换账号：离开背词，进度
   await p.evaluate(() => localStorage.setItem('wg_settings', JSON.stringify({ keyMode: 'off' })));
   await login(p, A.email, A.pw);
   await idb(p, (api, x) => api.put(x), [it('wgt_en', 'wgt', { est: 3000, lo: 2500, hi: 3500, bands: [], yes: [], no: [], verified: [], quality: 'ok', at: Date.now() })]);
-  const w = await open(ctx, 'wordgo', '#/learn'); const Q = '#qbox button.opt, #qbox button[data-g], #qbox button.reveal';
+  const w = await open(ctx, 'wordgo', '#/learn'); const Q = '#qbox button.opt, #qbox button[data-g], #qbox button.reveal, #st-next, #too-easy';
   await w.waitForSelector(Q, { timeout: 30000 }).catch(() => {});
   const before = await w.evaluate(q => !!document.querySelector(q), Q);
   const view0 = before ? '' : (await w.innerText('body')).slice(0, 160).replace(/\s+/g, ' ');
