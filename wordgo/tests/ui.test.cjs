@@ -10,11 +10,17 @@ const TPL = ['I want to {w} it now.', 'We can {w} this today.', 'They will {w} t
 let browser;
 async function ctx(opts = {}) {
   const c = await browser.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: opts.sw ? 'allow' : 'block' });
-  const st = { calls: 0, mode: opts.mode || 'normal', bodies: [], hold: null };
+  const st = { calls: 0, noteCalls: 0, mode: opts.mode || 'normal', bodies: [], hold: null };
   await c.route('**/*supabase.co/**', r => r.abort());
   await c.route('https://api.openai.com/**', async r => {
-    st.calls++; const body = JSON.parse(r.request().postData()); st.bodies.push(body);
+    const body = JSON.parse(r.request().postData());
     const u = body.messages[1].content; const words = [...u.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1].trim());
+    if (u.includes('"ety"')) { // 单词解析请求：单独计数，不算进例句请求次数
+      st.noteCalls++;
+      const items = words.map(w => ({ word: w, ety: `${w} 的词源`, root: `${w} 的词根`, mem: `${w} 的记忆方法` }));
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }], usage: { prompt_tokens: 50, completion_tokens: 30 } }) });
+    }
+    st.calls++; st.bodies.push(body);
     if (st.hold) await st.hold;
     if (st.mode === '429') return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":{"message":"rate limited"}}' });
     if (st.mode === 'badjson') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: 'not json at all' } }] }) });
@@ -31,7 +37,7 @@ async function ctx(opts = {}) {
     const r = indexedDB.open('study-cards');
     r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
     r.onsuccess = () => { const t = r.result.transaction(['items', 'meta'], 'readwrite'); for (const it of items || []) t.objectStore('items').put(it); for (const [k, v] of Object.entries(meta || {})) t.objectStore('meta').put(v, k); t.oncomplete = () => { r.result.close(); res(); }; };
-  }), { items: opts.items, meta: opts.meta, ls: { wg_settings: { provider: 'openai', keys: { openai: 'sk-test' }, models: {}, keyMode: 'inherit', prefetch: 1, dailyCap: 40, ...(opts.settings || {}) } } });
+  }), { items: opts.items, meta: opts.meta, ls: { wg_settings: { provider: 'openai', keys: { openai: 'sk-test' }, models: {}, keyMode: 'inherit', prefetch: 1, dailyCap: 40, autoSay: false, autoSayV: 1, showEty: false, showRoot: false, showMem: false, ...(opts.settings || {}) } } });
   return { c, p, st };
 }
 const idbAll = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); }; }));
@@ -119,7 +125,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
   // T14 连续换两句：按钮都在，各自生效
   { const { c, p, st } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/learn'); await answer(p, 3);
-    await p.waitForSelector('.all-sents .swap');
+    await p.evaluate(() => { const d = document.querySelector('details.more-sents'); if (d) d.open = true; }); await p.waitForSelector('.all-sents .swap');
     const before = await p.$$eval('.all-sents .s', els => els.map(e => e.firstElementChild.textContent));
     await p.click('.all-sents .s:nth-child(1) .swap'); await p.waitForFunction(() => !document.querySelector('.all-sents .swap[disabled]'), null, { timeout: 15000 });
     const n1 = await p.$$eval('.all-sents .swap', b => b.length);
@@ -281,6 +287,64 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     ok('T25 音效音量为 0 时不播放', (await p.evaluate(() => (window.__sfx || []).length)) === 0);
     await p.goto(BASE + '#/settings/speech'); await p.waitForSelector('#sfxvol');
     ok('T25 「声音」设置页有音效音量', /音效音量/.test(await p.textContent('#view')));
+    await c.close(); }
+  // T26 学习页「⋯」菜单：自动朗读默认开启、例句翻译开关、字号、主题、亮度；答题后一屏显示
+  { const { c, p } = await ctx({ items: base([], 2), settings: { autoSay: false, autoSayV: undefined } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]');
+    const ls = await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')));
+    ok('T26 旧设置里关着的自动朗读：升级后默认开启', ls.autoSay === true && ls.autoSayV === 1, JSON.stringify({ a: ls.autoSay, v: ls.autoSayV }));
+    ok('T26 学习页右上角显示「⋯」', await p.isVisible('#opts-btn'));
+    await p.click('#qbox button[data-g="3"]'); await p.waitForSelector('#next');
+    const fit = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { sent: r('.sent-card').top >= 0, next: r('#next').bottom <= innerHeight, word: r('.word-card').top < innerHeight, qbox: document.querySelector('#qbox').hidden }; });
+    ok('T26 答题后不用滚动：例句、单词卡、「下一个」都在一屏内，题目收起', fit.sent && fit.next && fit.word && fit.qbox, JSON.stringify(fit));
+    ok('T26 例句译文显示在例句下方', await p.isVisible('.sent-card .zh'));
+    const acts = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { inSent: !!document.querySelector('.sent-card #too-easy') && !!document.querySelector('.sent-card #to-vb'), gap: r('#next').top - r('#to-vb').bottom, diff: getComputedStyle(document.querySelector('#too-easy')).color !== getComputedStyle(document.querySelector('#to-vb')).color }; });
+    ok('T26 「标记为已掌握」「加入单词本」在例句卡片里，远离「下一个」，两者颜色不同', acts.inSent && acts.gap > 150 && acts.diff, JSON.stringify(acts));
+    await p.screenshot({ path: '/tmp/wordgo-u-learn-reveal.png' });
+    await p.click('#opts-btn'); await p.waitForSelector('.opts-sheet');
+    await p.screenshot({ path: '/tmp/wordgo-u-opts.png' });
+    await p.uncheck('#o-zh');
+    ok('T26 关闭例句翻译后译文隐藏', !(await p.isVisible('.sent-card .zh')));
+    const fs0 = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sent-en')).fontSize));
+    await p.click('#o-fs button[data-v="1.4"]');
+    const fs1 = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sent-en')).fontSize));
+    ok('T26 字号「特大」生效', fs1 > fs0 * 1.3, `${fs0}→${fs1}`);
+    await p.click('#o-th button[data-v="dark"]');
+    const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    ok('T26 主题切换为深色', bg === 'rgb(0, 0, 0)', bg);
+    await p.fill('#o-br', '60'); await p.dispatchEvent('#o-br', 'input');
+    ok('T26 亮度 60% 时页面变暗', Math.abs(+(await p.evaluate(() => getComputedStyle(document.getElementById('dim')).opacity)) - 0.4) < 0.01);
+    await p.click('#o-close'); await p.reload(); await p.waitForSelector('#qbox button[data-g]');
+    const kept = await p.evaluate(() => ({ th: document.documentElement.dataset.theme, zh: document.documentElement.classList.contains('no-zh') }));
+    ok('T26 重新打开后设置保留', kept.th === 'dark' && kept.zh, JSON.stringify(kept));
+    await p.goto(BASE + '#/'); await p.waitForSelector('#go-learn');
+    ok('T26 「⋯」只在学习页显示', !(await p.isVisible('#opts-btn')));
+    await c.close(); }
+  // T27 单词信息分为释义、词源、词根、记忆方法，各自可开关；词源等由 AI 生成并缓存
+  { const { c, p, st } = await ctx({ items: base([], 2), settings: { showEty: true, showRoot: true, showMem: true } });
+    await p.goto(BASE + '#/learn'); await answer(p, 3);
+    await p.waitForSelector('.ws-mem', { timeout: 15000 });
+    const t = await p.textContent('.word-card');
+    ok('T27 显示释义、词源、词根、记忆方法四部分', /释义/.test(t) && /的词源/.test(t) && /的词根/.test(t) && /的记忆方法/.test(t), t.replace(/\s+/g, ' ').slice(0, 160));
+    const saved = (await idbAll(p)).filter(x => x.kind === 'wgn');
+    ok('T27 解析结果缓存为 wgn 记录', saved.length >= 1 && !!saved[0].data.ety, JSON.stringify(saved[0]?.data).slice(0, 100));
+    await p.click('#opts-btn'); await p.uncheck('.opts-sheet input[data-show="Root"]'); await p.uncheck('.opts-sheet input[data-show="Mean"]');
+    const vis = { root: await p.isVisible('.ws-root'), mean: await p.isVisible('.ws-mean'), ety: await p.isVisible('.ws-ety') };
+    ok('T27 关闭词根、释义后只隐藏这两部分', !vis.root && !vis.mean && vis.ety, JSON.stringify(vis));
+    for (const k of ['Root', 'Mean']) await p.check(`.opts-sheet input[data-show="${k}"]`);
+    const parts = { ph: await p.isVisible('.ws-ph'), pos: await p.isVisible('.word-card .pos'), ex: await p.isVisible('.ws-ex .s') };
+    ok('T27 同一张卡片里有音标、词性、例句', parts.ph && parts.pos && parts.ex && (await p.$$('.word-card .ws-ex .s')).length >= 3, JSON.stringify(parts));
+    await p.uncheck('.opts-sheet input[data-show="Ex"]'); await p.uncheck('.opts-sheet input[data-show="Pos"]');
+    ok('T27 关闭例句、词性后隐藏', !(await p.isVisible('.ws-ex')) && !(await p.isVisible('.word-card .pos')));
+    await p.check('.opts-sheet input[data-show="Ex"]'); await p.check('.opts-sheet input[data-show="Pos"]');
+    await p.click('#o-close');
+    await p.screenshot({ path: '/tmp/wordgo-u-notes.png' });
+    const n1 = st.noteCalls; await p.reload(); await p.waitForSelector('#qbox button[data-g]'); await p.waitForTimeout(800);
+    ok('T27 已缓存的词不再重复请求解析', st.noteCalls === n1, `${n1}→${st.noteCalls}`);
+    await c.close(); }
+  { const { c, p, st } = await ctx({ items: base([], 1) });
+    await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(800);
+    ok('T27 词源、词根、记忆方法都关闭时不请求解析', st.noteCalls === 0 && !(await p.$('.ws-ety')));
     await c.close(); }
   // T23 小屏布局：没有横向溢出
   { const { c, p } = await ctx({ items: base([], 1) });
