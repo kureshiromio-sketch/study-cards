@@ -192,7 +192,7 @@ T('IT02/IT16', 'A 登录后共享单词本互通；本机文章原句不进单�
   const up = st.uploads().filter(x => /^vocab_/.test(x.id));
   const secret = /SECRET-SENTENCE/.test(JSON.stringify(st.log.map(x => x.body)));
   const w = await open(ctx, 'wordgo', '#/books'); await sleep(1500);
-  const wg = /我的单词本/.test(await w.innerText('body'));
+  const wgText = await w.innerText('body'); const wg = /機密/.test(wgText) && /普通/.test(wgText); // 单词go 的「单词本」tab 直接列出共用单词本里的词
   const root = await open(ctx, 'root', '#/vocabulary'); await sleep(1000);
   const rt = await root.innerText('body');
   await ctx.close();
