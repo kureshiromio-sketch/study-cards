@@ -9,8 +9,9 @@
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
-import * as C from "./core.js?v=1.01";
-const VERSION = "1.01";
+import { renderAccount } from "../shared/account.js";
+import * as C from "./core.js?v=1.02";
+const VERSION = "1.02";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -20,6 +21,36 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 12);
 function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms); }
+// 音效（与刷题 App 相同的合成音；音量 settings.soundVolume，0 为关闭）
+let audioCtx = null;
+const SFX = {
+  click: [[720, 0, 0.04, 0.08]],
+  correct: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
+  wrong: [[220, 0.05, 0.13, 0.11], [165, 0.2, 0.17, 0.11]],
+  navigate: [[440, 0, 0.045, 0.045]],
+  done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+};
+function sfx(kind) {
+  try {
+    const vol = (settings.soundVolume ?? 30) / 30;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!vol || !AC || !SFX[kind]) return;
+    audioCtx ||= new AC();
+    const run = () => {
+      const now = audioCtx.currentTime;
+      for (const [f, d, dur, v] of SFX[kind]) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.setValueAtTime(f, now + d);
+        g.gain.setValueAtTime(0.0001, now + d);
+        g.gain.exponentialRampToValueAtTime(v * vol, now + d + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + d + dur);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now + d); o.stop(now + d + dur + 0.01);
+      }
+      window.__sfx = (window.__sfx || []).concat(kind); // 测试用记录
+    };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 const shuffle = a => C.shuffle(a);
 const DAY = C.DAY;
 const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -67,14 +98,14 @@ const SET_KEY = "wg_settings";
 const otherApps = () => [readLS("sd_settings"), readLS("sc_settings")]; // 书读、刷题 App（每次现读，别的页面改了也能拿到）
 const APP_NAMES = ["书读", "刷题 App"];
 const PROVIDERS = {
-  openai: { name: "OpenAI（ChatGPT）", base: "https://api.openai.com/v1", keyHint: "sk-…", models: ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"], json: true },
-  claude: { name: "Claude（Anthropic）", keyHint: "sk-ant-…", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"] },
+  openai: { name: "OpenAI", base: "https://api.openai.com/v1", keyHint: "sk-…", models: ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"], json: true },
+  claude: { name: "Anthropic Claude", keyHint: "sk-ant-…", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"] },
   deepseek: { name: "DeepSeek", base: "https://api.deepseek.com/v1", keyHint: "sk-…", models: ["deepseek-chat"], json: true },
   qwen: { name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", keyHint: "sk-…", models: ["qwen-plus", "qwen-turbo", "qwen-max"], json: true },
-  custom: { name: "其他（OpenAI 兼容接口）", keyHint: "API Key", models: [] },
+  custom: { name: "自定义（OpenAI 兼容）", keyHint: "", models: [] },
 };
 // keyMode：inherit 先用自己的、没有就沿用书读/刷题 App 的；own 只用单词go 里填的；off 不用 AI
-const settings = Object.assign({ provider: "openai", keys: {}, models: {}, customBase: "", keyMode: "inherit", rate: 0.9, autoSay: false, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
+const settings = Object.assign({ provider: "openai", keys: {}, models: {}, customBase: "", keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: false, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
 const saveSettings = () => writeLS(SET_KEY, settings);
 function aiConf(p = settings.provider) {
   if (!PROVIDERS[p]) p = "openai";
@@ -99,9 +130,9 @@ const sbKey = () => readLS("sc_settings").supabaseKey || window.APP_CONFIG?.SUPA
 let sb = null, sbUser = null;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
-  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false,
+  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
-  confirmClaim: n => confirmBox(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的学习记录。\n要把它们归入现在登录的账号（${store.user?.email || ""}）吗？\n\n选「先不要」会继续单独保管，不会删除，下次登录时还会再问。`, "归入这个账号", "先不要"),
+  confirmClaim: n => confirmBox(`此设备上有 ${n} 条未同步的学习记录，是否归入当前账户？`, "归入", "暂不"),
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
   // 换账号、退出、别的标签换了账号：作废所有后台任务和背词/测试会话，离开背词页（R17-01）
   onCancel: () => {
@@ -234,7 +265,7 @@ function boldTarget(text, target) {
   for (const [a, b] of spans) { html += esc(text.slice(last, a)) + "<b>" + esc(text.slice(a, b)) + "</b>"; last = b; }
   return html + esc(text.slice(last));
 }
-const glossOf = l => { const e = dict.byWord.get(l); return [l, e ? shortMean(e).replace(/^[a-z]+\.\s*/, "").split("，").slice(0, 2).join("，") : "（词库里没有）"]; };
+const glossOf = l => { const e = dict.byWord.get(l); return [l, e ? shortMean(e).replace(/^[a-z]+\.\s*/, "").split("，").slice(0, 2).join("，") : "（无释义）"]; };
 const sentencesOf = w => get(`wgs_${LANG}_${w}`)?.data.s || [];
 // 读取时按当前掌握情况和难度设置重新校验：变难了的句子不再当作合格句显示（不会自动去重新生成整库）
 function validSentences(w) {
@@ -247,18 +278,18 @@ function extractJSON(s) {
   try { return JSON.parse(s); } catch {}
   const a = s.search(/[[{]/), b = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]"));
   if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
-  throw Object.assign(new Error("AI 返回的格式不对"), { kind: "format" });
+  throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" });
 }
 // 超时 60 秒；429、5xx、网络错误最多再试 2 次（每次都算进当天请求数）；换账号或离开页面会取消
 async function callAI(system, user, maxTokens = 2500) {
   const A = aiConf();
-  if (A.off) throw Object.assign(new Error("AI 已在设置里关闭"), { noKey: true });
-  if (!A.key) throw Object.assign(new Error(`还没有 ${PROVIDERS[A.p].name} 的 API Key（设置 → AI）`), { noKey: true });
-  if (!A.model) throw new Error("请在设置里填写模型名称");
-  if (A.p !== "claude" && !A.base) throw new Error("请在设置里填写接口地址（Base URL）");
+  if (A.off) throw Object.assign(new Error("AI 未启用"), { noKey: true });
+  if (!A.key) throw Object.assign(new Error("未设置 API 密钥"), { noKey: true });
+  if (!A.model) throw new Error("未设置模型");
+  if (A.p !== "claude" && !A.base) throw new Error("未设置接口地址");
   const ep = epoch;
   for (let attempt = 0; ; attempt++) {
-    if (usage().req >= settings.dailyCap) throw Object.assign(new Error(`今天的 AI 请求已到上限 ${settings.dailyCap} 次（设置里可以改）`), { budget: true });
+    if (usage().req >= settings.dailyCap) throw Object.assign(new Error(`已达到每日请求上限（${settings.dailyCap} 次）`), { budget: true });
     const ac = new AbortController(); aborters.add(ac);
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; ac.abort(); }, 60000);
@@ -279,21 +310,21 @@ async function callAI(system, user, maxTokens = 2500) {
     if (ep !== epoch || (err && err.name === "AbortError" && !timedOut)) throw Object.assign(new Error("已取消"), { cancelled: true });
     if (err) {
       addUsage(0, 0, A.model);
-      if (attempt >= 2) throw Object.assign(new Error(timedOut ? "AI 接口超时（60 秒没有回应）" : "连不上 AI 接口（网络问题，或这个服务不允许网页直接调用）"), { kind: timedOut ? "timeout" : "network" });
+      if (attempt >= 2) throw Object.assign(new Error(timedOut ? "请求超时" : "无法连接 AI 服务"), { kind: timedOut ? "timeout" : "network" });
       await sleep(2000 * (attempt + 1)); continue;
     }
     if (!res.ok) {
       let msg = ""; try { const j = await res.json(); msg = j.error?.message || j.message || JSON.stringify(j); } catch {}
       addUsage(0, 0, A.model);
       if ((res.status === 429 || res.status >= 500) && attempt < 2) { await sleep((res.status === 429 ? 5000 : 2000) * (attempt + 1)); continue; }
-      const hint = res.status === 401 ? "（Key 不对或已失效）" : res.status === 404 ? "（模型名不对，或这家不支持这个模型）" : res.status === 429 ? "（请求太多或余额不足）" : res.status === 400 ? "（参数不被这个接口支持）" : "";
-      throw Object.assign(new Error(`AI 出错 ${res.status}${hint}：${msg}`.trim()), { status: res.status });
+      const hint = res.status === 401 ? "（API 密钥无效）" : res.status === 404 ? "（模型不可用）" : res.status === 429 ? "（请求过于频繁或余额不足）" : res.status === 400 ? "（请求参数不受支持）" : "";
+      throw Object.assign(new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.trim()), { status: res.status });
     }
-    let j; try { j = await res.json(); } catch { addUsage(0, 0, A.model); throw Object.assign(new Error("AI 返回的不是 JSON"), { kind: "format" }); }
+    let j; try { j = await res.json(); } catch { addUsage(0, 0, A.model); throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" }); }
     const text = A.p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
     const u = j.usage || {};
     addUsage(u.prompt_tokens ?? u.input_tokens ?? 0, u.completion_tokens ?? u.output_tokens ?? 0, A.model);
-    if (!text) throw new Error("AI 没有返回内容");
+    if (!text) throw new Error("AI 未返回内容");
     return { text, model: A.model };
   }
 }
@@ -356,14 +387,14 @@ async function genFor(words) {
     const s = pool.get(w).sort((a, b) => a.c.extra - b.c.extra).slice(0, 4);
     const old = wgsOf(w);
     const data = { s: s.map(toStored), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}) };
-    if (s.length < 3) Object.assign(data, { short: `AI 试了 3 轮，只写出 ${s.length} 句符合「最多 ${max} 个生词」的例句`, shortMax: max });
+    if (s.length < 3) Object.assign(data, { short: "暂无符合难度要求的例句", shortMax: max });
     put("wgs", `wgs_${LANG}_${w}`, data, 8000);
   }
 }
 // 换掉一句不自然的（同样的难度规则）
 const swapping = new Set();
 async function replaceSentence(w, en) {
-  if (swapping.has(w)) throw new Error("正在换另一句，请稍等");
+  if (swapping.has(w)) throw new Error("正在更换例句");
   swapping.add(w);
   const ep = epoch;
   try {
@@ -376,7 +407,7 @@ async function replaceSentence(w, en) {
     const ns = (latest.s || []).filter(s => s.en !== en);
     if (cands.length) ns.push(toStored(cands[0].s));
     put("wgs", `wgs_${LANG}_${w}`, { ...latest, s: ns, hidden: hidden.slice(-20), at: Date.now() });
-    if (!cands.length) throw new Error("AI 没写出符合难度要求的新句子，原句已去掉");
+    if (!cands.length) throw new Error("未生成符合要求的例句");
   } finally { swapping.delete(w); }
 }
 
@@ -414,13 +445,13 @@ async function genLoop() {
 }
 const waitGen = () => new Promise(r => gen.waiters.push(r));
 function stopGen() { gen.want = []; for (const a of aborters) try { a.abort(); } catch {} aborters.clear(); }
-function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.busy.size ? `正在准备例句（${[...gen.busy].join(", ")}）…` : gen.err ? "例句生成失败：" + gen.err : ""; }
+function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.busy.size ? "正在生成例句…" : gen.err ? "例句生成失败：" + gen.err : ""; }
 
 // ---------- 单词本 ----------
 const VOCAB_DECK_ID = "vocabulary-book";
 function books() {
   const out = TAGS.map(([t, name], i) => ({ id: "tag:" + t, name: name + "词汇", bit: 1 << i }));
-  if (all("card").some(c => c.data.deckId === VOCAB_DECK_ID)) out.unshift({ id: "my", name: "我的单词本（和刷题 App 共用）" });
+  if (all("card").some(c => c.data.deckId === VOCAB_DECK_ID)) out.unshift({ id: "my", name: "我的单词本" });
   for (const c of all("wgc").sort((a, b) => (b.data.at || 0) - (a.data.at || 0))) out.push({ id: c.id, name: c.data.name, custom: true });
   return out;
 }
@@ -462,7 +493,7 @@ function addToVocabBook(w) {
   if (get(id)) return toast("已在单词本");
   if (!get(VOCAB_DECK_ID)) put("deck", VOCAB_DECK_ID, { name: "单词本", subject: "词汇", newPerDay: 20, sessionSize: 20 });
   put("card", id, { type: "flash", q: w, a: shortMean(entry(w)), deckId: VOCAB_DECK_ID, order: Date.now() });
-  toast("已加入单词本（刷题 App 里也能看到）");
+  toast("已加入单词本");
 }
 // 解析自建单词本的输入：一行一条（可以是短语），「词 = 释义」「词<Tab>释义」「词：释义」都行；只有一行时按逗号、分号拆
 function parseWordList(text) {
@@ -506,7 +537,7 @@ function todayCounts() {
 // render(ctx) 返回 false 表示这个词出不了这种题（比如找不到可靠的干扰项），会换别的题型
 const QTYPES = {
   choice: {
-    name: "释义四选一",
+    name: "释义选择",
     render(ctx) {
       const e = entry(ctx.w);
       const right = ctx.s?.m || shortMean(e);
@@ -517,8 +548,8 @@ const QTYPES = {
       const ds = C.pickDistractors(rights, near.map(w => shortMean(entry(w))));
       if (ds.length < 3) return false;
       const opts = shuffle([right, ...ds]);
-      ctx.el.innerHTML = `<div class="ask">加粗的词${ctx.s?.m ? "在这句里" : ""}是什么意思？</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
-        <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">暂时跳过</button></div>`;
+      ctx.el.innerHTML = `<div class="ask">选择加粗单词的释义</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+        <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">跳过</button></div>`;
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
         const x = ev.target.closest("[data-x]")?.dataset.x;
@@ -532,10 +563,10 @@ const QTYPES = {
     },
   },
   rate: {
-    name: "认识 / 模糊 / 不认识",
+    name: "自我评估",
     render(ctx) {
-      ctx.el.innerHTML = `<div class="ask">你认识加粗的词吗？</div><div class="rate3"><button data-g="3" class="ok">认识</button><button data-g="2" class="secondary">模糊</button><button data-g="1" class="danger">不认识</button></div>
-        <div class="row qx"><button class="ghost small" data-x="skip">暂时跳过</button></div>`;
+      ctx.el.innerHTML = `<div class="ask">是否认识加粗的单词？</div><div class="rate3"><button data-g="3" class="ok">认识</button><button data-g="2" class="secondary">模糊</button><button data-g="1" class="danger">不认识</button></div>
+        <div class="row qx"><button class="ghost small" data-x="skip">跳过</button></div>`;
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
         if (ev.target.closest("[data-x]")) { ctx.el.dataset.done = 1; return ctx.skip(); }
@@ -554,7 +585,7 @@ function qtypeOrder() {
 // ---------- 朗读 ----------
 let curU = null;
 function say(text) {
-  if (!("speechSynthesis" in window)) return toast("这个浏览器不支持朗读");
+  if (!("speechSynthesis" in window)) return toast("此浏览器不支持语音朗读");
   try { speechSynthesis.cancel(); } catch {}
   const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = settings.rate || 0.9;
   const vs = speechSynthesis.getVoices(); const v = vs.find(v => v.lang === "en-US" && v.localService) || vs.find(v => v.lang?.startsWith("en"));
@@ -574,13 +605,13 @@ const V = () => $("#view");
 function loading(msg = "正在加载…") { V().innerHTML = `<div class="empty"><div class="spinner"></div><p>${esc(msg)}</p></div>`; }
 async function needDict(g) {
   if (dict.ready) return true;
-  loading("正在下载词库（第一次约 1.2 MB，之后离线也能用）…");
+  loading("正在下载词库…");
   await loadDict();
   return g === view.gen;
 }
 function lockedView() {
   setBar("单词go"); setTab("home");
-  V().innerHTML = `<div class="card hero"><h2>请先登录</h2><p class="muted">这台设备上的学习记录属于一个已退出的账号。登录同一个账号后才会显示；换别的账号登录，那些记录也不会被删除或混进新账号。</p><a class="btn" href="#/settings" style="display:block;text-align:center">去登录</a><button id="anon" class="ghost" style="width:100%;margin-top:8px">不登录使用（那个账号的记录会保管在这台设备上）</button></div>`;
+  V().innerHTML = `<div class="card hero"><h2>请先登录</h2><a class="btn" href="#/settings/account" style="display:block;text-align:center">登录</a><button id="anon" class="ghost" style="width:100%;margin-top:8px">不登录使用</button></div>`;
   $("#anon").onclick = () => store.enterAnon();
 }
 
@@ -591,9 +622,8 @@ async function homeView(g) {
   const t = knownInfo().t;
   if (!t) {
     const saved = readLS(testKey()).T;
-    V().innerHTML = `<div class="card hero"><h2>先测一下词汇量</h2><p class="muted">大约 3～5 分钟。看到单词，认识就点「认识」，不认识就点「不认识」，不要猜。中间会抽查词义，也会混进几个假词。</p>
-      <p class="muted">结果是估计值，用来安排学习顺序、判断例句难度；不会因为「推测你认识」就把词从单词本里拿掉。</p>
-      <button id="go-test" class="big">${saved ? "继续上次没做完的测试" : "开始测试"}</button></div>`;
+    V().innerHTML = `<div class="card hero"><h2>词汇量测试</h2>
+      <button id="go-test" class="big">${saved ? "继续测试" : "开始测试"}</button></div>`;
     $("#go-test").onclick = () => { location.hash = "#/test"; };
     return;
   }
@@ -601,19 +631,18 @@ async function homeView(g) {
   const newLeft = Math.max(0, c.daily - tc.fresh);
   const s = loadSess(b.id);
   V().innerHTML = `
-    <div class="card"><div class="est"><span>词汇量约</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测</a></div>
-      ${t.lo != null ? `<div class="muted small">可能范围 ${t.lo.toLocaleString()}～${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 这次结果不太可靠，建议重测" : ""}</div>` : `<div class="muted small">旧版测试结果，建议重测一次</div>`}</div>
+    <div class="card"><div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
+      ${t.lo != null ? `<div class="muted small">估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 可信度低" : ""}</div>` : ""}</div>
     <div class="card">
       <div class="muted">当前单词本</div>
-      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a> <a href="#/books" class="small-link">换一本</a></h3>
+      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a> <a href="#/books" class="small-link">更换</a></h3>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
-      <div class="stats"><span>共 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span>${st.skip ? `<span>已会跳过 <b>${st.skip}</b></span>` : ""}<span>待学 <b>${st.left}</b></span></div>
+      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span>${st.skip ? `<span>已跳过 <b>${st.skip}</b></span>` : ""}<span>未学习 <b>${st.left}</b></span></div>
     </div>
     <div class="card">
       <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b> / ${c.daily}</span></div>
-      ${s ? `<p class="muted small">有一轮没背完（还剩 ${s.q.length} 个），点下面继续。</p>` : ""}
-      <button id="go-learn" class="big" ${!s && !tc.due && !newLeft && !st.left ? "disabled" : ""}>${s ? "继续背" : tc.due || newLeft ? "开始背单词" : "今天的任务完成了，再背 5 个"}</button>
-      ${s ? `<button id="new-sess" class="ghost small" style="width:100%;margin-top:8px">放弃这一轮，重新开始</button>` : ""}
+      <button id="go-learn" class="big" ${!s && !tc.due && !newLeft && !st.left ? "disabled" : ""}>${s ? `继续学习（剩余 ${s.q.length}）` : tc.due || newLeft ? "开始学习" : "额外学习 5 个新词"}</button>
+      ${s ? `<button id="new-sess" class="ghost small" style="width:100%;margin-top:8px">放弃本轮</button>` : ""}
     </div>`;
   $("#go-learn").onclick = () => { if (!s && !tc.due && !newLeft) { sess = newSess(b.id, 5); saveSess(b.id, sess); } location.hash = "#/learn"; };
   $("#new-sess")?.addEventListener("click", () => { saveSess(b.id, null); if (sess?.book === b.id) sess = null; homeView(view.gen); });
@@ -630,7 +659,7 @@ async function testView(g) {
     const saved = readLS(testKey());
     if (saved.T && saved.T.sizes?.length === C.BANDS.length) {
       const k = testKey(); // 问之前就定下是哪个账号的进度
-      const cont = await confirmBox(`上次的测试做到第 ${saved.T.ans.length} 题，要接着做吗？`, "接着做", "重新开始");
+      const cont = await confirmBox(`是否继续上次的测试（已完成 ${saved.T.ans.length} 题）？`, "继续", "重新开始");
       if (cont === null || g !== view.gen) return; // 账号换了：确认框作废
       if (cont) test = saved; else writeLS(k, null);
     }
@@ -647,13 +676,12 @@ function showTestItem(it) {
   if (!it) return finishTest();
   test.cur = it; writeLS(testKey(), test);
   V().innerHTML = `<div class="progress"><div style="width:${testProgress()}%"></div></div>
-    <div class="card test-card"><div class="test-word">${esc(it.w)}</div><div id="test-ask"></div></div>
-    <p class="muted center">只点真的认识的；不确定就点「不认识」。已答 ${test.T.ans.length} 题，可以随时离开，下次接着做。</p>`;
+    <div class="card test-card"><div class="test-word">${esc(it.w)}</div><div id="test-ask"></div></div>`;
   const ask = $("#test-ask");
   ask.innerHTML = `<div class="rate2"><button data-y="1" class="ok">认识</button><button data-y="0" class="danger">不认识</button></div>`;
   ask.onclick = ev => {
     const b = ev.target.closest("button[data-y]"); if (!b) return;
-    const yes = b.dataset.y === "1";
+    const yes = b.dataset.y === "1"; sfx("click");
     if (yes && !it.fake && Math.random() < C.TEST.verifyP && verifyTest(it)) return;
     record(it, yes);
   };
@@ -664,8 +692,8 @@ function verifyTest(it) {
   const ds = C.pickDistractors((e.mean || "").split("\n"), cands);
   if (ds.length < 3) return false; // 找不到可靠的干扰项就不抽查
   const opts = shuffle([right, ...ds]); opts.push("不确定");
-  $("#test-ask").innerHTML = `<div class="ask">抽查：它是什么意思？</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>`;
-  $("#test-ask").onclick = ev => { const b = ev.target.closest(".opt"); if (!b) return; record(it, true, opts[+b.dataset.i] === right); };
+  $("#test-ask").innerHTML = `<div class="ask">请选择该单词的释义</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>`;
+  $("#test-ask").onclick = ev => { const b = ev.target.closest(".opt"); if (!b) return; const ok = opts[+b.dataset.i] === right; sfx(ok ? "correct" : "wrong"); record(it, true, ok); };
   return true;
 }
 function record(it, yes, verified) {
@@ -674,6 +702,7 @@ function record(it, yes, verified) {
   showTestItem(C.nextTestItem(test.T, dict.pools));
 }
 function finishTest() {
+  sfx("done");
   const T = test.T; const r = C.estimate(T);
   const old = get("wgt_" + LANG)?.data;
   const data = {
@@ -685,13 +714,10 @@ function finishTest() {
   put("wgt", "wgt_" + LANG, data);
   writeLS(testKey(), null); test = null;
   document.body.classList.remove("studying");
-  const warn = r.quality === "unreliable" ? `<p class="warn">有 ${r.fake.y} 个假词（共 ${r.fake.n} 个）你点了「认识」，这次结果不太可靠，建议过几天重测。</p>`
-    : r.quality === "few-fakes" ? `<p class="warn">这次的假词太少，没法判断有没有乱点。</p>` : r.fake.y ? `<p class="muted">有 ${r.fake.y} 个假词点了「认识」，结果已按比例扣掉。</p>` : "";
-  V().innerHTML = `<div class="card hero center"><div class="muted">你的英语词汇量大约</div><div class="est-big">${r.est.toLocaleString()}</div>
-      <div class="muted">可能范围 ${r.lo.toLocaleString()}～${r.hi.toLocaleString()}（90%）</div>${warn}
-      <p class="muted small">共答 ${r.answered} 题。这是按词频分段抽查得到的估计值，数的是常用词表里你认识的词（按词形），不是精确测量。</p></div>
-    <div class="card"><div class="muted">各词频段的认识率（括号里是认识数/抽查数）</div>${r.bands.map(b => `<div class="band"><span>${b.a.toLocaleString()}–${b.b.toLocaleString()}</span><div class="bar">${b.tested ? `<div style="width:${b.p * 100}%"></div>` : ""}</div><b>${b.tested ? Math.round(b.p * 100) + "%" : "未测"}</b><i>${b.tested ? `(${b.k}/${b.n})` : ""}</i></div>`).join("")}
-      <p class="muted small">「未测」：前面两段都不认识，后面就没再测，估计时按 0 算。认识率 ≥80% 的段里的词只当作「推测已会」：可以出现在例句里，但默认还会排在新词后面学，不会跳过。</p></div>
+  const warn = r.quality !== "ok" ? `<p class="warn">结果可信度低，建议重新测试</p>` : "";
+  V().innerHTML = `<div class="card hero center"><div class="muted">词汇量</div><div class="est-big">${r.est.toLocaleString()}</div>
+      <div class="muted">估计区间 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>${warn}</div>
+    <div class="card"><div class="muted">各词频段认识率</div>${r.bands.map(b => `<div class="band"><span>${b.a.toLocaleString()}–${b.b.toLocaleString()}</span><div class="bar">${b.tested ? `<div style="width:${b.p * 100}%"></div>` : ""}</div><b>${b.tested ? Math.round(b.p * 100) + "%" : "未测试"}</b><i>${b.tested ? `(${b.k}/${b.n})` : ""}</i></div>`).join("")}</div>
     <button id="to-books" class="big">选择单词本</button>`;
   $("#to-books").onclick = () => { location.hash = "#/books"; };
 }
@@ -701,37 +727,36 @@ async function booksView(g) {
   setBar("单词本", knownInfo().t ? "#/" : null); setTab("books");
   if (!(await needDict(g))) return;
   const cur = conf().book;
-  V().innerHTML = `<div class="section-title">选择要背的单词本</div>
-    ${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
-      <div class="grow"><h3>${esc(b.name)} ${b.id === cur ? `<span class="tag">正在背</span>` : ""}</h3>
-      <div class="stats"><span>共 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span>${st.skip ? `<span>已会跳过 <b>${st.skip}</b></span>` : ""}<span>待学 <b>${st.left}</b></span></div></div>
-      <a class="ghost small btn" href="#/book/${encodeURIComponent(b.id)}">查看</a></div>`; }).join("")}
-    <div class="section-title">自建单词本</div>
-    <div class="card"><label>名称</label><input id="cb-name" placeholder="例如：第三单元">
-      <label>单词（一行一个，可以是短语；想自己写释义就写成「词 = 释义」）</label><textarea id="cb-words" rows="5" placeholder="abandon&#10;give up = 放弃&#10;photosynthesis = 光合作用"></textarea>
+  V().innerHTML = `${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
+      <div class="grow"><h3>${esc(b.name)} ${b.id === cur ? `<span class="tag">当前</span>` : ""}</h3>
+      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span>${st.skip ? `<span>已跳过 <b>${st.skip}</b></span>` : ""}<span>未学习 <b>${st.left}</b></span></div></div>
+      <a class="ghost small btn" href="#/book/${encodeURIComponent(b.id)}">详情</a></div>`; }).join("")}
+    <div class="section-title">新建单词本</div>
+    <div class="card"><label>名称</label><input id="cb-name">
+      <label>单词</label><textarea id="cb-words" rows="5" placeholder="abandon&#10;give up = 放弃&#10;photosynthesis = 光合作用"></textarea>
       <button id="cb-add" style="width:100%;margin-top:10px">创建</button><p class="muted" id="cb-msg"></p></div>`;
   V().onclick = ev => {
     if (ev.target.closest("a")) return;
     const row = ev.target.closest(".bookrow"); if (!row) return;
-    if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换（原来那本没背完的一轮会保留，换回去能接着背）", 3000); }
+    if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换"); }
     location.hash = "#/";
   };
   $("#cb-add").onclick = () => {
     const name = $("#cb-name").value.trim() || "我的单词本";
     const { words, m } = parseWordList($("#cb-words").value);
-    if (!words.length) { $("#cb-msg").textContent = "没有读到单词"; return; }
+    if (!words.length) { $("#cb-msg").textContent = "请输入单词"; return; }
     const id = "wgc_" + uid();
     put("wgc", id, { name, lang: LANG, words, m, at: Date.now() });
     const outside = words.filter(w => !dict.byWord.has(toWord(w) || ""));
     setConf({ book: id });
-    toast(`已创建，共 ${words.length} 条${outside.length ? `；其中 ${outside.length} 条不在词库里，已原样保留（释义用你写的，或例句里 AI 给的）` : ""}`, 4500);
+    toast(`已创建（${words.length} 条）`);
     location.hash = "#/book/" + encodeURIComponent(id);
   };
 }
 
 // 单词本详情：浏览、筛选、撤销「已掌握」、把跳过的词找回来学
-const STATUS_NAME = { new: "待学", "new-inferred": "待学·推测已会", learning: "学习中", due: "待复习", mastered: "已掌握", known: "测试认识·跳过", inferred: "推测已会·跳过" };
-const GROUPS = { all: "全部", new: "待学", learning: "学习中", mastered: "已掌握", skip: "跳过的", outside: "词库外" };
+const STATUS_NAME = { new: "未学习", "new-inferred": "未学习", learning: "学习中", due: "待复习", mastered: "已掌握", known: "已跳过", inferred: "已跳过" };
+const GROUPS = { all: "全部", new: "未学习", learning: "学习中", mastered: "已掌握", skip: "已跳过", outside: "词库外" };
 const inGroup = (k, x) => k === "all" || (k === "new" && x.st.startsWith("new")) || (k === "learning" && (x.st === "learning" || x.st === "due")) || (k === "mastered" && x.st === "mastered") || (k === "skip" && (x.st === "known" || x.st === "inferred")) || (k === "outside" && !x.inDict);
 async function bookView(g, id) {
   if (!(await needDict(g))) return;
@@ -740,18 +765,17 @@ async function bookView(g, id) {
   const list = bookEntries(b.id).map(x => ({ ...x, st: wordStatus(x.w) }));
   const shown = list.filter(x => inGroup(filt, x));
   V().innerHTML = `<div class="chips">${Object.entries(GROUPS).map(([k, v]) => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${v} ${list.filter(x => inGroup(k, x)).length}</button>`).join("")}</div>
-    <p class="muted small">点一个词可以：撤销「已掌握」、把跳过的词找回来学、标为已掌握。</p>
-    <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || "（还没有释义）"}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">没有</div>`}
-    ${shown.length > 300 ? `<p class="muted center">只显示前 300 个</p>` : ""}</div>
-    ${b.custom ? `<button id="del-book" class="ghost small">删除这个单词本（已背的进度保留）</button>` : ""}`;
+    <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || "（无释义）"}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">无</div>`}
+    ${shown.length > 300 ? `<p class="muted center">仅显示前 300 条</p>` : ""}</div>
+    ${b.custom ? `<button id="del-book" class="ghost small">删除单词本</button>` : ""}`;
   V().onclick = async ev => {
     const f = ev.target.closest("[data-f]"); if (f) { view.filter = f.dataset.f; bookView(view.gen, id); return; }
     const row = ev.target.closest("[data-w]"); if (!row) return;
     const w = row.dataset.w; const st = wordStatus(w);
     const acts = [];
-    if (st === "mastered" && progOf(w)?.known) acts.push(["撤销「已掌握」", () => unmarkKnown(w)]);
-    if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学这个词", () => relearn(w)]);
-    if (st !== "mastered") acts.push(["标为已掌握，以后不背", () => markKnown(w)]);
+    if (st === "mastered" && progOf(w)?.known) acts.push(["取消已掌握", () => unmarkKnown(w)]);
+    if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学习", () => relearn(w)]);
+    if (st !== "mastered") acts.push(["标记为已掌握", () => markKnown(w)]);
     acts.push(["朗读", () => say(w)]);
     const c0 = store.ctx();
     const i = await menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0]));
@@ -759,7 +783,7 @@ async function bookView(g, id) {
   };
   $("#del-book")?.addEventListener("click", async () => {
     const c0 = store.ctx();
-    if (!(await confirmBox("删除这个单词本？已经背过的词的进度会保留。", "删除"))) return;
+    if (!(await confirmBox("确定删除此单词本？", "删除"))) return;
     inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: "tag:cet4" }); }); location.hash = "#/books";
   });
 }
@@ -799,13 +823,13 @@ function newSess(book, extra = 0) {
 }
 let sess = null, cardGen = 0;
 async function learnView(g) {
-  setBar("背单词", "#/"); setTab("home");
+  setBar("学习", "#/"); setTab("home");
   if (!(await needDict(g))) return;
   if (!knownInfo().t) { location.hash = "#/test"; return; }
   document.body.classList.add("studying");
   const book = conf().book;
   if (!sess || sess.book !== book || sess.owner !== ownerKey()) sess = loadSess(book) || newSess(book);
-  if (!sess.q.length && !Object.keys(sess.res).length) { sess = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty">今天没有要复习的词，这本也没有新词了。<br><a href="#/books">换一本</a></div>`; return; }
+  if (!sess.q.length && !Object.keys(sess.res).length) { sess = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty">暂无待学习的单词<br><a href="#/books">更换单词本</a></div>`; return; }
   saveSess(book, sess);
   showCard();
 }
@@ -818,7 +842,7 @@ async function showCard() {
   wantSentences(sess.q.slice(0, 1 + (settings.prefetch | 0)).map(y => y.w));
   let ss = validSentences(x.w);
   if (!ss.length && needsGen(x.w) && (gen.busy.has(x.w) || gen.want.includes(x.w)) && !gen.err) {
-    V().innerHTML = `<div class="empty"><div class="spinner"></div><p>正在为 <b>${esc(x.w)}</b> 准备例句…</p><p class="muted">第一次会慢一点。</p><button id="skip-wait" class="ghost small">不等了，先看单词</button></div>`;
+    V().innerHTML = `<div class="empty"><div class="spinner"></div><p>正在生成例句…</p><button id="skip-wait" class="ghost small">跳过</button></div>`;
     let skipped = false;
     $("#skip-wait").onclick = () => { skipped = true; gen.waiters.splice(0).forEach(f => f()); };
     await waitGen();
@@ -830,14 +854,14 @@ async function showCard() {
   const si = ss.length ? ((p?.n || 0) + (p?.lap || 0) + (sess.tries[x.w] || 0)) % ss.length : -1;
   const s = ss[si];
   const store = wgsOf(x.w);
-  const why = gen.noKey ? (aiConf().off ? "AI 已关闭，只显示单词。" : gen.err || "还没有设置 AI Key，暂时只显示单词。到「设置」里填好 Key 就会出例句。")
-    : gen.err ? "例句没生成出来：" + gen.err : store.short && store.shortMax === conf().maxExtra ? store.short + "，这次只显示单词。" : "暂时没有例句。";
+  const why = gen.noKey ? (aiConf().off ? "AI 未启用" : gen.err || "未设置 API 密钥")
+    : gen.err ? "例句生成失败：" + gen.err : store.short && store.shortMax === conf().maxExtra ? store.short : "暂无例句";
   const total = sess.words.length, done = Object.keys(sess.res).length;
   V().innerHTML = `<div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
-    <div class="meta-row"><span class="tag ${x.isNew ? "" : "okt"}">${x.isNew ? "新词" : "复习"}${sess.tries[x.w] ? " · 再来一次" : ""}</span><span class="muted">${done} / ${total}${ss.length ? ` · 例句 ${si + 1}/${ss.length}` : ""}</span></div>
+    <div class="meta-row"><span class="tag ${x.isNew ? "" : "okt"}">${x.isNew ? "新词" : "复习"}${sess.tries[x.w] ? " · 重复" : ""}</span><span class="muted">${done} / ${total}${ss.length ? ` · 例句 ${si + 1}/${ss.length}` : ""}</span></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en">${boldTarget(s.en, x.w)}</div>${glossHTML(s)}`
-          : `<div class="sent-en"><b>${esc(x.w)}</b></div><p class="muted">${esc(why)}</p>${gen.failed.has(x.w) && !gen.noKey ? `<button id="retry-gen" class="ghost small">重试生成例句</button>` : ""}`}
+          : `<div class="sent-en"><b>${esc(x.w)}</b></div><p class="muted">${esc(why)}</p>${gen.failed.has(x.w) && !gen.noKey ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
       <button class="icon-btn say-btn" id="say-s" aria-label="朗读">🔊</button>
     </div>
     <div class="card" id="qbox"></div>
@@ -851,12 +875,14 @@ async function showCard() {
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(w)}</i> ${esc(m)}</span>`).join("")}</div>` : "";
 function skipWord(x, my) {
   if (my !== cardGen) return;
+  sfx("navigate");
   sess.q.shift();
   if (!sess.q.some(y => y.w === x.w) && !sess.res[x.w]) sess.res[x.w] = "skip"; // 跳过：不评分，下次复习时间不变
   saveSess(sess.book, sess); showCard();
 }
 function answered(x, g, objective, s, my) {
   if (my !== cardGen) return;
+  sfx(g === 3 ? "correct" : g === 1 ? "wrong" : "click");
   const e = entry(x.w);
   const p = gradeWord(x.w, g);
   sess.q.shift();
@@ -867,22 +893,22 @@ function answered(x, g, objective, s, my) {
   saveSess(sess.book, sess);
   $("#reveal").innerHTML = `<div class="card word-card">
       <div class="wline"><b class="w">${esc(x.w)}</b>${e.ph ? `<span class="ph">/${esc(e.ph)}/</span>` : ""}<button class="icon-btn" id="say-w">🔊</button></div>
-      ${s?.m ? `<div class="mean"><span class="muted small">这句里：</span>${esc(s.m)}</div>` : ""}
-      <div class="mean">${esc(e.mean || "（还没有释义）").replace(/\n/g, "<br>")}</div>
+      ${s?.m ? `<div class="mean"><span class="muted small">本句释义：</span>${esc(s.m)}</div>` : ""}
+      <div class="mean">${esc(e.mean || "（无释义）").replace(/\n/g, "<br>")}</div>
       ${s ? `<div class="muted">${esc(s.zh)}</div>` : ""}
       <div class="all-sents"></div>
-      <p class="muted small">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "过一会儿再出一次。" : "这一轮先到这里，10 分钟后会进待复习。") : `下次复习：${p.iv} 天后`}</p>
-      <div class="row"><button class="ghost small" id="too-easy">太简单，以后不背</button><button class="ghost small" id="to-vb">加入单词本</button></div>
+      <p class="muted small">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</p>
+      <div class="row"><button class="ghost small" id="too-easy">标记为已掌握</button><button class="ghost small" id="to-vb">加入单词本</button></div>
     </div>
     <button id="next" class="big">下一个</button>`;
   renderSentList(x.w, s?.en, my);
   $("#say-w").onclick = () => say(x.w);
   $("#too-easy").onclick = () => {
-    markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
-    toast("已标为掌握（单词本里可以撤销）", 3000); showCard();
+    sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
+    toast("已标记为已掌握"); showCard();
   };
-  $("#to-vb").onclick = () => addToVocabBook(x.w);
-  $("#next").onclick = () => showCard();
+  $("#to-vb").onclick = () => { sfx("click"); addToVocabBook(x.w); };
+  $("#next").onclick = () => { sfx("navigate"); showCard(); };
   $("#reveal").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 // 例句列表：换句后用同一个函数重画，按钮都在；回调只更新同一个词、同一张卡
@@ -890,122 +916,124 @@ function renderSentList(w, curEn, my) {
   const box = $(".all-sents"); if (!box || my !== cardGen) return;
   const ss = validSentences(w);
   box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}"><div>${boldTarget(s.en, w)} <button class="icon-btn mini say1">🔊</button></div><div class="muted">${esc(s.zh)}${s.m ? ` <span class="tag">${esc(s.m)}</span>` : ""}</div>
-    ${glossHTML(s)}<button class="ghost small swap">不自然，换一句</button></div>`).join("") || `<p class="muted">没有合格的例句</p>`;
+    ${glossHTML(s)}<button class="ghost small swap">更换例句</button></div>`).join("") || `<p class="muted">暂无例句</p>`;
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     $(".say1", el).onclick = () => say(s.en);
     $(".swap", el).onclick = async ev => {
-      const b = ev.currentTarget; b.disabled = true; b.textContent = "正在换…";
-      try { await replaceSentence(w, s.en); if (my === cardGen) toast("已换成新句子"); }
+      const b = ev.currentTarget; b.disabled = true; b.textContent = "正在更换…";
+      try { await replaceSentence(w, s.en); if (my === cardGen) toast("已更换"); }
       catch (err) { if (!err.cancelled && my === cardGen) toast(err.message, 4000); }
       renderSentList(w, curEn, my);
     };
   });
 }
 function finishSession() {
+  sfx("done");
   const s = sess; sess = null; saveSess(s.book, null); document.body.classList.remove("studying");
   const words = s.words; const first = s.first; const res = s.res;
   const objN = words.filter(w => first[w]?.obj).length, objOk = words.filter(w => first[w]?.obj && first[w].g === 3).length;
   const selfN = words.filter(w => first[w] && !first[w].obj).length;
   const cnt = v => words.filter(w => res[w] === v).length;
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
-  V().innerHTML = `<div class="done-big">🎉</div><div class="card"><h3 class="center">这一轮完成了（${words.length} 个词）</h3>
-      <div class="kv"><span>四选一第一次就答对</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
-      <div class="kv"><span>自评第一次：认识 / 模糊 / 不认识</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
-      <div class="kv"><span>最后记住了</span><b>${cnt("ok")}</b></div>
-      <div class="kv"><span>还没记住（进待复习）</span><b>${cnt("weak")}</b></div>
-      <div class="kv"><span>跳过</span><b>${cnt("skip")}</b></div>
-      <div class="kv"><span>标为已掌握</span><b>${cnt("known")}</b></div>
-      <p class="muted small">「第一次就答对」只算四选一（客观题）；「认识/模糊/不认识」是自己判断的，分开统计。</p></div>
-    <div class="row"><button id="more" class="secondary">再背 5 个新词</button><button id="home">回首页</button></div>`;
-  $("#more").onclick = () => { const ns = newSess(conf().book, 5); if (!ns.q.length) return toast("这本已经没有新词了"); sess = ns; saveSess(ns.book, ns); route(); };
+  V().innerHTML = `<div class="done-big">🎉</div><div class="card"><h3 class="center">本轮学习完成（${words.length} 个单词）</h3>
+      <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
+      <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
+      <div class="kv"><span>已记住</span><b>${cnt("ok")}</b></div>
+      <div class="kv"><span>待复习</span><b>${cnt("weak")}</b></div>
+      <div class="kv"><span>已跳过</span><b>${cnt("skip")}</b></div>
+      <div class="kv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
+    <div class="row"><button id="more" class="secondary">再学 5 个新词</button><button id="home">返回首页</button></div>`;
+  $("#more").onclick = () => { const ns = newSess(conf().book, 5); if (!ns.q.length) return toast("此单词本已无新词"); sess = ns; saveSess(ns.book, ns); route(); };
   $("#home").onclick = () => { location.hash = "#/"; };
 }
 
-// ---------- 设置 ----------
-async function settingsView(g) {
-  setBar("设置"); setTab("settings");
-  const p = PROVIDERS[settings.provider] ? settings.provider : "openai"; const P = PROVIDERS[p];
-  const A = aiConf(p); const c = conf(); const u = usage();
-  const offline = typeof caches !== "undefined" ? await caches.open("wordgo-data-v1").then(cc => cc.match(new URL("data/en.json", location.href).href, { ignoreSearch: true })).catch(() => null) : null;
-  if (g != null && g !== view.gen) return;
-  V().innerHTML = `
-  ${locked ? `<div class="card warn-card">这台设备上的学习记录属于一个已退出的账号，登录后才显示。</div>` : ""}
-  <div class="section-title">背单词</div>
-  <div class="card">
-    <div class="kv"><span>每天新词</span><input type="range" id="daily" min="5" max="50" step="5" value="${c.daily}"><b id="daily-v">${c.daily}</b></div>
-    <label>出题方式（可多选，随机出；某个词出不了的题型会自动换）</label>
-    ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk"><input type="checkbox" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}> ${esc(q.name)}</label>`).join("")}
-    <label>例句难度：除了要背的词，最多允许几个生词</label>
-    <select id="maxextra">${[[0, "0 个（严格，默认）"], [1, "1 个（附释义）"], [2, "2 个（附释义）"]].map(([v, t]) => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${t}</option>`).join("")}</select>
-    <p class="muted small">严格模式下 AI 有时凑不够 3 句，会少显示几句并说明原因，不会偷偷放宽。专有名词（人名、地名）也算生词。</p>
-    <label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过「推测已会」的词（测试里认识率 ≥80% 的词频段）</label>
-    <div class="kv"><span>朗读速度</span><input type="range" id="rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="rate-v">${settings.rate}</b></div>
-    <label class="chk"><input type="checkbox" id="autosay" ${settings.autoSay ? "checked" : ""}> 出例句时自动朗读</label>
-    <button id="retest" class="ghost small" style="margin-top:8px">重新测词汇量</button>
-  </div>
-  <div class="section-title">AI（生成例句）</div>
-  <div class="card">
-    <label>Key 的来源</label><select id="keymode">${[["inherit", "先用单词go 里填的，没有就沿用书读 / 刷题 App 的"], ["own", "只用单词go 里填的"], ["off", "不用 AI（只看单词）"]].map(([v, t]) => `<option value="${v}" ${settings.keyMode === v ? "selected" : ""}>${t}</option>`).join("")}</select>
-    ${settings.keyMode === "off" ? "" : `
-    <label>用哪家</label><select id="prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${v.name}</option>`).join("")}</select>
-    ${p === "custom" ? `<label>接口地址（Base URL）</label><input id="base" value="${esc(settings.customBase)}" placeholder="https://…/v1">` : ""}
-    <label>API Key</label><input id="key" type="password" value="${esc(settings.keys[p] || "")}" placeholder="${A.keyFrom && A.keyFrom !== "单词go" ? `（沿用${A.keyFrom}的 Key）` : esc(P.keyHint)}" autocomplete="off">
-    <label>模型</label><input id="model" list="models" value="${esc(settings.models[p] || "")}" placeholder="${esc(A.model)}">
-    <datalist id="models">${P.models.map(m => `<option value="${m}">`).join("")}</datalist>
-    <p class="muted small" id="ai-now">现在实际使用：${esc(P.name)} · 模型 ${esc(A.model || "未设置")}（来自${esc(A.modelFrom || "")}）· Key ${A.key ? `来自${esc(A.keyFrom)}` : "没有"}</p>
-    <div class="kv"><span>背单词时提前准备几个词</span><input type="range" id="prefetch" min="0" max="10" value="${settings.prefetch}"><b id="prefetch-v">${settings.prefetch}</b></div>
-    <div class="kv"><span>每天最多请求</span><input type="range" id="cap" min="5" max="200" step="5" value="${settings.dailyCap}"><b id="cap-v">${settings.dailyCap}</b></div>
-    <p class="muted small">今天已用：${u.req} 次请求，输入 ${u.inTok.toLocaleString()} / 输出 ${u.outTok.toLocaleString()} token${u.model ? `（${esc(u.model)}）` : ""}。只在「背单词」页面里才会请求，打开首页不会。服务商没有提供余额查询，这里不显示余额。</p>
-    <div class="row" style="margin-top:10px"><button id="ai-save">保存</button><button id="ai-test" class="secondary">测试一下（用 1 次请求）</button></div>`}
-    <p class="muted" id="ai-msg">Key 只存在这台设备的浏览器里，不会同步到云端。网页直接调用 AI，能用这台设备的人都能看到 Key。</p>
-  </div>
-  <div class="section-title">账号和云同步</div>
-  <div class="card">${!sb ? `<p class="muted">云同步没有配置（或连不上）。</p>` : sbUser ? `<p>已登录：${esc(sbUser.email)}</p><div class="row"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
-    `<p class="muted">用刷题 App 的同一个账号登录，单词本和进度在几个 App 里共用。</p><label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:10px">登录</button>`}</div>
-  <p class="muted center">单词go ${VERSION} · 词库${offline ? "已可离线使用" : "还没下载完（打开首页会下载）"} · 词库：ECDICT（MIT）<br><a href="../">刷题 App</a> · <a href="../reader/">书读</a> · <a href="../learn/">知万物</a></p>`;
+// ---------- 设置：一级只放分类，具体选项在二级页面 ----------
+const SETTING_PAGES = { study: "学习", speech: "声音", ai: "AI 服务", account: "账户与同步" };
+async function settingsView(g, sub) {
+  setTab("settings");
+  if (!SETTING_PAGES[sub]) {
+    setBar("设置");
+    V().innerHTML = `<div class="card setlist">${Object.entries(SETTING_PAGES).map(([k, v]) => `<a class="list-item" href="#/settings/${k}"><span class="grow">${v}</span><span class="chev">›</span></a>`).join("")}</div>`;
+    return;
+  }
+  setBar(SETTING_PAGES[sub], "#/settings");
   const on = (sel, ev, fn) => { const el = $(sel); if (el) el[ev] = fn; };
-  on("#daily", "oninput", e => { $("#daily-v").textContent = e.target.value; });
-  on("#daily", "onchange", e => setConf({ daily: +e.target.value }));
-  $$("input[data-q]").forEach(i => i.onchange = () => {
-    const q = {}; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
-    if (!Object.values(q).some(Boolean)) { toast("至少留一种"); i.checked = true; return; }
-    setConf({ qtypes: q });
-  });
-  on("#maxextra", "onchange", e => setConf({ maxExtra: +e.target.value }));
-  on("#skipinf", "onchange", e => setConf({ skipInferred: e.target.checked }));
-  on("#rate", "oninput", e => { settings.rate = +e.target.value; $("#rate-v").textContent = settings.rate; saveSettings(); });
-  on("#autosay", "onchange", e => { settings.autoSay = e.target.checked; saveSettings(); });
-  on("#retest", "onclick", () => { location.hash = "#/test"; });
-  on("#keymode", "onchange", e => { settings.keyMode = e.target.value; saveSettings(); gen.err = ""; gen.noKey = false; settingsView(); });
-  on("#prov", "onchange", e => { settings.provider = e.target.value; saveSettings(); settingsView(); });
-  on("#prefetch", "oninput", e => { settings.prefetch = +e.target.value; $("#prefetch-v").textContent = settings.prefetch; saveSettings(); });
-  on("#cap", "oninput", e => { settings.dailyCap = +e.target.value; $("#cap-v").textContent = settings.dailyCap; saveSettings(); });
-  const save = () => {
-    const k = $("#key")?.value.trim(); if (k) settings.keys[p] = k; else delete settings.keys[p];
-    const m = $("#model")?.value.trim(); if (m) settings.models[p] = m; else delete settings.models[p];
-    if ($("#base")) settings.customBase = $("#base").value.trim();
-    saveSettings(); gen.err = ""; gen.noKey = false; gen.failed.clear();
-  };
-  on("#ai-save", "onclick", () => { save(); toast("已保存"); settingsView(); });
-  on("#ai-test", "onclick", async () => {
-    save(); const msg = $("#ai-msg"); msg.textContent = "测试中…";
-    try { await loadDict(); const got = await aiSentences([{ w: "decide" }], 1); const s = got.get("decide")?.[0]; msg.textContent = s ? `可以用 ✓ ${s.en}` : "能连上，但返回的内容格式不对"; }
-    catch (e) { msg.textContent = "失败：" + e.message; }
-  });
-  $("#sync")?.addEventListener("click", () => syncNow(true));
-  $("#logout")?.addEventListener("click", async () => {
-    // 退出前先尽量上传；没传完的记录由共享模块按账号保管，不删除
-    toast("正在上传还没同步的记录…", 3000);
-    const kept = await store.logout();
-    toast(kept ? `已退出。还有 ${kept} 条没上传（或只存本机）的记录已在这台设备上保管，下次登录这个账号会自动放回。` : "已退出", 5000);
-    settingsView();
-  });
-  $("#login")?.addEventListener("click", async () => {
-    const { error } = await store.login($("#em").value.trim(), $("#pw").value);
-    if (error) return toast("登录失败：" + error.message, 4000);
-    toast("登录成功，正在同步…"); if (view.name === "settings") settingsView();
-  });
+  const c = conf();
+  if (sub === "study") {
+    V().innerHTML = `<div class="card">
+      <div class="kv"><span>每日新词数</span><input type="range" id="daily" min="5" max="50" step="5" value="${c.daily}"><b id="daily-v">${c.daily}</b></div>
+      <label>题型</label>
+      ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk"><input type="checkbox" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}> ${esc(q.name)}</label>`).join("")}
+      <label>例句生词上限</label>
+      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>
+      <label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过推测已掌握的单词</label>
+    </div>
+    <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
+    on("#daily", "oninput", e => { $("#daily-v").textContent = e.target.value; });
+    on("#daily", "onchange", e => setConf({ daily: +e.target.value }));
+    $$("input[data-q]").forEach(i => i.onchange = () => {
+      const q = {}; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
+      if (!Object.values(q).some(Boolean)) { toast("请至少选择一种题型"); i.checked = true; return; }
+      setConf({ qtypes: q });
+    });
+    on("#maxextra", "onchange", e => setConf({ maxExtra: +e.target.value }));
+    on("#skipinf", "onchange", e => setConf({ skipInferred: e.target.checked }));
+    on("#retest", "onclick", () => { location.hash = "#/test"; });
+  } else if (sub === "speech") {
+    V().innerHTML = `<div class="card">
+      <div class="kv"><span>音效音量</span><input type="range" id="sfxvol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="sfxvol-v">${settings.soundVolume}</b></div>
+      <div class="kv"><span>语速</span><input type="range" id="rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="rate-v">${settings.rate}</b></div>
+      <label class="chk"><input type="checkbox" id="autosay" ${settings.autoSay ? "checked" : ""}> 自动朗读例句</label>
+    </div>`;
+    on("#sfxvol", "oninput", e => { settings.soundVolume = +e.target.value; $("#sfxvol-v").textContent = settings.soundVolume; saveSettings(); });
+    on("#sfxvol", "onchange", () => sfx("correct"));
+    on("#rate", "oninput", e => { settings.rate = +e.target.value; $("#rate-v").textContent = settings.rate; saveSettings(); });
+    on("#autosay", "onchange", e => { settings.autoSay = e.target.checked; saveSettings(); });
+  } else if (sub === "ai") {
+    const p = PROVIDERS[settings.provider] ? settings.provider : "openai"; const P = PROVIDERS[p];
+    const A = aiConf(p); const u = usage(); const enabled = settings.keyMode !== "off";
+    V().innerHTML = `<div class="card">
+      <label class="chk"><input type="checkbox" id="ai-on" ${enabled ? "checked" : ""}> 启用 AI 例句</label>
+      ${enabled ? `
+      <label>服务商</label><select id="prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${v.name}</option>`).join("")}</select>
+      ${p === "custom" ? `<label>接口地址</label><input id="base" value="${esc(settings.customBase)}" placeholder="https://…/v1">` : ""}
+      <label>API 密钥</label><input id="key" type="password" value="${esc(settings.keys[p] || "")}" placeholder="${A.key && !settings.keys[p] ? "••••••••" : esc(P.keyHint)}" autocomplete="off">
+      <label class="chk"><input type="checkbox" id="share" ${settings.keyMode === "inherit" ? "checked" : ""}> 使用其他应用中的 API 密钥</label>
+      <label>模型</label><input id="model" list="models" value="${esc(settings.models[p] || "")}" placeholder="${esc(A.model)}">
+      <datalist id="models">${P.models.map(m => `<option value="${m}">`).join("")}</datalist>
+      <div class="kv"><span>例句预加载数</span><input type="range" id="prefetch" min="0" max="10" value="${settings.prefetch}"><b id="prefetch-v">${settings.prefetch}</b></div>
+      <div class="kv"><span>每日请求上限</span><input type="range" id="cap" min="5" max="200" step="5" value="${settings.dailyCap}"><b id="cap-v">${settings.dailyCap}</b></div>
+      <div class="kv"><span>今日请求次数</span><b>${u.req}</b></div>
+      <button id="ai-save" style="width:100%;margin-top:10px">保存</button>` : ""}
+    </div>`;
+    const save = () => {
+      const k = $("#key")?.value.trim(); if (k) settings.keys[p] = k; else delete settings.keys[p];
+      const m = $("#model")?.value.trim(); if (m) settings.models[p] = m; else delete settings.models[p];
+      if ($("#base")) settings.customBase = $("#base").value.trim();
+      saveSettings(); gen.err = ""; gen.noKey = false; gen.failed.clear();
+    };
+    on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); gen.err = ""; gen.noKey = false; gen.failed.clear(); settingsView(view.gen, "ai"); });
+    on("#share", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "own"; saveSettings(); gen.err = ""; gen.noKey = false; gen.failed.clear(); });
+    on("#prov", "onchange", e => { save(); settings.provider = e.target.value; saveSettings(); settingsView(view.gen, "ai"); });
+    on("#prefetch", "oninput", e => { settings.prefetch = +e.target.value; $("#prefetch-v").textContent = settings.prefetch; saveSettings(); });
+    on("#cap", "oninput", e => { settings.dailyCap = +e.target.value; $("#cap-v").textContent = settings.dailyCap; saveSettings(); });
+    on("#ai-save", "onclick", () => { save(); toast("已保存"); });
+  } else if (sub === "account") {
+    V().innerHTML = `<div class="card" id="acc"></div>`;
+    renderAccount($("#acc"), store, {
+      toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
+      onChange: () => { sbUser = store.user; if (view.name === "settings") settingsView(view.gen, "account"); },
+      onSync: () => syncNow(true),
+      onLogout: async () => {
+        // 退出前先尽量上传；没传完的记录由共享模块按账号保管，不删除
+        toast("正在同步…", 3000);
+        const kept = await store.logout(); sbUser = store.user;
+        toast(kept ? `已退出登录，${kept} 条未同步记录已保存在此设备` : "已退出登录", 4000);
+        settingsView(view.gen, "account");
+      },
+    });
+  }
 }
 
 // ---------- 路由（每次跳转加一个代次，旧页面的异步结果不再改界面）----------
@@ -1023,18 +1051,18 @@ async function route() {
   window.scrollTo(0, 0);
   try {
     if (!booted) { loading(); return; }
-    if (locked && view.name !== "settings") { lockedView(); return; }
+    if (locked && !(view.name === "settings" && (!arg || arg === "account"))) { lockedView(); return; }
     switch (view.name) {
       case "test": await testView(g); break;
       case "books": await booksView(g); break;
       case "book": await bookView(g, decodeURIComponent(arg || "")); break;
       case "learn": await learnView(g); break;
-      case "settings": await settingsView(g); break;
+      case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);
     }
   } catch (e) {
     console.error(e);
-    if (g === view.gen) V().innerHTML = `<div class="card empty">出错了：${esc(e.message)}<br><button onclick="location.reload()" style="margin-top:12px">重新加载</button></div>`;
+    if (g === view.gen) V().innerHTML = `<div class="card empty">发生错误：${esc(e.message)}<br><button onclick="location.reload()" style="margin-top:12px">重新加载</button></div>`;
   }
 }
 
@@ -1042,7 +1070,7 @@ async function route() {
   window.addEventListener("hashchange", route);
   route(); // 先只显示「正在加载」
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
-  try { await store.start(); } catch (e) { console.error(e); toast("本地数据库打不开：" + e.message, 5000); }
+  try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
   sb = store.sb; sbUser = store.user; curOwner = store.owner; locked = store.locked;
   booted = true;
   if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};

@@ -1,0 +1,19 @@
+PASS  刷题 可安装（无错误），id=http://localhost:8765/，scope=http://localhost:8765/，start_url=http://localhost:8765/
+PASS  知万物 可安装（无错误），id=http://localhost:8765/，scope=http://localhost:8765/learn/，start_url=http://localhost:8765/learn/
+PASS  书读 可安装（无错误），id=http://localhost:8765/，scope=http://localhost:8765/reader/，start_url=http://localhost:8765/reader/
+PASS  单词go 可安装（无错误），id=http://localhost:8765/，scope=http://localhost:8765/wordgo/，start_url=http://localhost:8765/wordgo/
+FAIL  四个 App 的 id 互不相同
+FAIL  刷题 的范围不覆盖 知万物 的页面（http://localhost:8765/learn/）
+FAIL  刷题 的范围不覆盖 书读 的页面（http://localhost:8765/reader/）
+FAIL  刷题 的范围不覆盖 单词go 的页面（http://localhost:8765/wordgo/）
+PASS  知万物 的范围不覆盖 刷题 的页面（http://localhost:8765/）
+PASS  知万物 的范围不覆盖 书读 的页面（http://localhost:8765/reader/）
+PASS  知万物 的范围不覆盖 单词go 的页面（http://localhost:8765/wordgo/）
+PASS  书读 的范围不覆盖 刷题 的页面（http://localhost:8765/）
+PASS  书读 的范围不覆盖 知万物 的页面（http://localhost:8765/learn/）
+PASS  书读 的范围不覆盖 单词go 的页面（http://localhost:8765/wordgo/）
+PASS  单词go 的范围不覆盖 刷题 的页面（http://localhost:8765/）
+PASS  单词go 的范围不覆盖 知万物 的页面（http://localhost:8765/learn/）
+PASS  单词go 的范围不覆盖 书读 的页面（http://localhost:8765/reader/）
+FAIL  刷题的 id 显式固定为 /study-cards/（http://localhost:8765/），与上线时的默认 id 相同
+SUMMARY {"FAIL":5}

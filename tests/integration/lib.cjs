@@ -3,6 +3,7 @@ const { chromium } = require('playwright');
 const fake = require('./fake-supabase.cjs');
 const BASE = process.env.BASE || 'http://localhost:8765/';
 const APPS = { root: '', learn: 'learn/', reader: 'reader/', wordgo: 'wordgo/' };
+// 各 App 登录/同步所在的设置页（书读 1.02a 起设置分级，账号在 #/settings/account）
 const results = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function record(id, name, status, info = '') { results.push({ id, name, status, info: typeof info === 'string' ? info : JSON.stringify(info) }); console.log(`${status.padEnd(7)} ${id} ${name} ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
@@ -38,11 +39,12 @@ async function idb(page, fn, arg) {
 }
 async function login(page, email, pw, app = 'root') {
   await page.goto(BASE + APPS[app] + '#/settings'); await sleep(800);
+  if (!(await page.$('#em'))) { await page.goto(BASE + APPS[app] + '#/settings/account'); await sleep(800); } // 账号放在二级页面的 App
   await page.fill('#em', email); await page.fill('#pw', pw); await page.click('#login');
   await page.waitForFunction(() => /已登录|退出登录/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
   await sleep(1500);
 }
-async function clickSync(page) { await page.goto(page.url().replace(/#.*$/, '') + '#/settings'); await sleep(700); const b = await page.$('#sync'); if (b) { await b.click(); await sleep(2500); } return !!b; }
+async function clickSync(page) { const base = page.url().replace(/#.*$/, ''); await page.goto(base + '#/settings'); await sleep(700); let b = await page.$('#sync'); if (!b) { await page.goto(base + '#/settings/account'); await sleep(700); b = await page.$('#sync'); } if (b) { await b.click(); await sleep(2500); } return !!b; }
 const it = (id, kind, data, extra = {}) => ({ id, kind, data, updated_at: extra.updated_at || Date.now(), deleted: !!extra.deleted, dirty: extra.dirty !== false, ...(extra.local ? { local: true } : {}) });
 function summary() {
   const c = s => results.filter(r => r.status === s).length;

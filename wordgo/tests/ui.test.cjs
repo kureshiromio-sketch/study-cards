@@ -55,7 +55,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     for (let i = 0; i < 3; i++) { await answer(p, 1); await p.click('#next'); }
     await p.waitForSelector('.done-big', { timeout: 10000 });
     const txt = await p.textContent('#view');
-    ok('T06 一直答错：出满 3 次后结束这一轮', /还没记住（进待复习）\s*1/.test(txt), txt.replace(/\s+/g, ' ').slice(0, 120));
+    ok('T06 一直答错：出满 3 次后结束这一轮', /待复习\s*1/.test(txt), txt.replace(/\s+/g, ' ').slice(0, 120));
     const prog = (await idbAll(p)).filter(x => x.kind === 'wgw');
     ok('T06 错词保留待复习（due 在 10 分钟内）', prog.length === 1 && prog[0].data.due - Date.now() < 11 * 60000);
     await c.close(); }
@@ -71,9 +71,9 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await answer(p, 3); await p.click('#next');
     await p.waitForSelector('.done-big', { timeout: 10000 });
     const t = (await p.textContent('#view')).replace(/\s+/g, ' ');
-    ok('T07 自评第一次：认识/模糊/不认识 = 1/1/1（先错后对的词仍记为「不认识」）', t.includes('认识 / 模糊 / 不认识1 / 1 / 1'), t.slice(0, 200));
-    ok('T07 最后记住 2、跳过 1、标为已掌握 1、待复习 0', /最后记住了2/.test(t) && /跳过1/.test(t) && /标为已掌握1/.test(t) && /进待复习）0/.test(t));
-    ok('T07 四选一没出现时显示「—」，不把自评当正确率', /第一次就答对—/.test(t));
+    ok('T07 自评第一次：认识/模糊/不认识 = 1/1/1（先错后对的词仍记为「不认识」）', t.includes('首次自评（认识 / 模糊 / 不认识）1 / 1 / 1'), t.slice(0, 200));
+    ok('T07 最后记住 2、跳过 1、标为已掌握 1、待复习 0', /已记住2/.test(t) && /已跳过1/.test(t) && /已标记为已掌握1/.test(t) && /待复习0/.test(t));
+    ok('T07 四选一没出现时显示「—」，不把自评当正确率', /首次选择正确—/.test(t));
     await p.screenshot({ path: '/tmp/wordgo-u-finish.png', fullPage: true });
     await c.close(); }
 
@@ -88,7 +88,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     ok('T08 换到 GRE 后，新一轮的词来自 GRE（不混入四级的旧一轮）', isGre, word);
     await p.goto(BASE + '#/books'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:cet4"]');
     await p.waitForSelector('#go-learn');
-    ok('T08 换回四级：显示「继续背」，接着上次那一轮', (await p.textContent('#go-learn')).includes('继续背'));
+    ok('T08 换回四级：显示「继续学习」，接着上次那一轮', (await p.textContent('#go-learn')).includes('继续学习'));
     await c.close(); }
 
   // T09 AI 只给超难句：一句都不缓存为合格句，明确告诉用户
@@ -97,7 +97,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     const t = await p.textContent('.sent-card');
     const wgs = (await idbAll(p)).filter(x => x.kind === 'wgs');
     ok('T09 超难句不进合格缓存（s 为空）', wgs.length === 1 && wgs[0].data.s.length === 0, JSON.stringify(wgs[0]?.data).slice(0, 120));
-    ok('T09 告诉用户原因、改为只看单词', /只写出 0 句/.test(t), t.replace(/\s+/g, ' ').slice(0, 100));
+    ok('T09 告诉用户原因、改为只看单词', /暂无符合难度要求的例句/.test(t), t.replace(/\s+/g, ' ').slice(0, 100));
     ok('T09 重写有上限（3 轮 = 3 次请求）', st.calls === 3, `calls=${st.calls}`);
     await c.close(); }
 
@@ -136,15 +136,15 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     for (let i = 0; i < 6; i++) { await p.waitForSelector('#test-ask button'); if (await p.$('#test-ask .opt')) await p.click('#test-ask .opt'); else await p.click('#test-ask button[data-y="0"]'); }
     const w = await p.textContent('.test-word');
     await p.reload(); await p.waitForSelector('.menu button');
+    const t = await p.textContent('.menu');
     await p.click('.menu button[data-v="1"]'); await p.waitForSelector('.test-word');
-    const t = await p.textContent('#view');
-    ok('T15 测试刷新后接着做：同一题、已答 6 题', (await p.textContent('.test-word')) === w && /已答 6 题/.test(t), w);
+    ok('T15 测试刷新后接着做：同一题、已完成 6 题', (await p.textContent('.test-word')) === w && /已完成 6 题/.test(t), w + ' | ' + t);
     await c.close(); }
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('#qbox button[data-g]');
     await p.goto(BASE); await p.reload(); await p.waitForSelector('#go-learn');
     const t = await p.textContent('#view');
-    ok('T15 背单词刷新后：首页显示「还剩 2 个」「继续背」', /还剩 2 个/.test(t) && /继续背/.test(t));
+    ok('T15 背单词刷新后：首页显示「继续学习（剩余 2）」', /继续学习（剩余 2）/.test(t));
     const progs = (await idbAll(p)).filter(x => x.kind === 'wgw').length;
     await p.click('#go-learn'); await answer(p, 3); await p.click('#next');
     ok('T15 接着背不重复计分（进度记录 1→2 条）', progs === 1 && (await idbAll(p)).filter(x => x.kind === 'wgw').length === 2);
@@ -185,24 +185,24 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]', { timeout: 60000 });
     const t = await p.textContent('.sent-card');
     ok('T18 429：最多 3 次请求后停止', st.calls === 3, `calls=${st.calls}`);
-    ok('T18 429：提示原因，仍可只看单词继续', /429/.test(t) && /请求太多或余额不足/.test(t), t.replace(/\s+/g, ' ').slice(0, 100));
+    ok('T18 429：提示原因，仍可只看单词继续', /429/.test(t) && /请求过于频繁或余额不足/.test(t), t.replace(/\s+/g, ' ').slice(0, 100));
     await c.close(); }
   { const { c, p, st } = await ctx({ items: base([], 1), mode: 'badjson' });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]', { timeout: 30000 });
-    ok('T18 坏 JSON：1 次后停止并提示', st.calls === 1 && /格式不对/.test(await p.textContent('.sent-card')), `calls=${st.calls}`);
+    ok('T18 坏 JSON：1 次后停止并提示', st.calls === 1 && /AI 返回格式错误/.test(await p.textContent('.sent-card')), `calls=${st.calls}`);
     await c.close(); }
   // 离开页面时取消进行中的请求
   { const { c, p, st } = await ctx({ items: base([], 1) });
     let release; st.hold = new Promise(r => release = r);
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#skip-wait');
-    await p.goto(BASE + '#/settings'); await p.waitForSelector('#keymode'); release(); await p.waitForTimeout(800);
+    await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-on'); release(); await p.waitForTimeout(800);
     ok('T18 离开背单词页：进行中的请求被取消，结果不写入', (await idbAll(p)).filter(x => x.kind === 'wgs').length === 0);
     await c.close(); }
 
   // T20 AI 关闭：不发请求；每日上限：到了就停
   { const { c, p, st } = await ctx({ items: base([], 3), settings: { keyMode: 'off' } });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]');
-    ok('T20 AI 关闭：0 次请求，界面说明只显示单词', st.calls === 0 && /AI 已关闭/.test(await p.textContent('.sent-card')));
+    ok('T20 AI 关闭：0 次请求，界面说明只显示单词', st.calls === 0 && /AI 未启用/.test(await p.textContent('.sent-card')));
     await c.close(); }
   { const { c, p, st } = await ctx({ items: base([], 1), settings: { keyMode: 'own', keys: {} }, ls: {} });
     await p.evaluate(() => localStorage.setItem('sd_settings', JSON.stringify({ keys: { openai: 'sk-from-reader' } })));
@@ -211,9 +211,9 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await c.close(); }
   { const { c, p, st } = await ctx({ items: base([], 1), settings: { dailyCap: 2 }, mode: 'hard' });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]', { timeout: 30000 });
-    ok('T12 每天上限 2 次：第 3 轮不再请求，并提示', st.calls === 2 && /上限/.test(await p.textContent('.sent-card')), `calls=${st.calls}`);
-    await p.goto(BASE + '#/settings'); await p.waitForSelector('#ai-now');
-    ok('T12 设置页显示实际用量（次数、token、模型）', /今天已用：2 次请求/.test(await p.textContent('#view')));
+    ok('T12 每天上限 2 次：第 3 轮不再请求，并提示', st.calls === 2 && /每日请求上限/.test(await p.textContent('.sent-card')), `calls=${st.calls}`);
+    await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save');
+    ok('T12 AI 服务设置页显示今日请求次数', /今日请求次数\s*2/.test(await p.textContent('#view')));
     await p.screenshot({ path: '/tmp/wordgo-u-settings.png', fullPage: true });
     await c.close(); }
 
@@ -232,7 +232,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
   { const { c, p } = await ctx({ items: base([], 1), meta: { owner: 'user-x' } });
     await p.goto(BASE); await p.waitForSelector('.hero');
     const t = await p.textContent('#view');
-    ok('T02 没登录时不显示别的账号的数据，提示先登录', /请先登录/.test(t) && !/词汇量约/.test(t));
+    ok('T02 没登录时不显示别的账号的数据，提示先登录', /请先登录/.test(t) && !/词汇量/.test(t));
     await p.goto(BASE + '#/books'); await p.waitForSelector('.hero');
     ok('T02 其他页面同样锁住', /请先登录/.test(await p.textContent('#view')));
     await c.close(); }
@@ -245,14 +245,47 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await c.setOffline(true);
     await p.reload(); await p.waitForSelector('#go-learn', { timeout: 15000 }).catch(() => {});
     ok('T21 下载过一次后离线打开仍能用', !!(await p.$('#go-learn')));
-    await p.goto(BASE + '#/settings'); await p.waitForSelector('#keymode');
-    ok('T21 设置页显示「词库已可离线使用」', /已可离线使用/.test(await p.textContent('#view')));
     await c.close(); }
 
+  // T24 设置首页只有分类入口；不显示版本号、不放其他 App 的链接
+  { const { c, p } = await ctx({ items: base([], 1) });
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
+    const entries = await p.$$eval('.setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
+    ok('T24 设置首页只有 4 个分类入口', JSON.stringify(entries) === JSON.stringify(['学习', '声音', 'AI 服务', '账户与同步']), JSON.stringify(entries));
+    ok('T24 设置首页没有输入控件', (await p.$$('#view input, #view select')).length === 0);
+    let bad = [];
+    for (const h of ['#/settings', '#/settings/study', '#/settings/speech', '#/settings/ai', '#/settings/account', '', '#/books']) {
+      await p.goto(BASE + h); await p.waitForTimeout(600);
+      const t = await p.evaluate(() => document.body.innerText);
+      if (/1\.0\d[a-z]?|版本|刷题|书读|当前生效|测试一下/.test(t)) bad.push(h);
+      if (await p.$('a[href^="../"]')) bad.push(h + ' link');
+    }
+    ok('T24 各页面不显示版本号、其他 App 名称或跳转链接', bad.length === 0, bad.join(','));
+    await p.screenshot({ path: '/tmp/wordgo-u-settings.png' });
+    await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save'); await p.screenshot({ path: '/tmp/wordgo-u-settings-ai.png', fullPage: true });
+    await c.close(); }
+  // T25 音效：答对、答错、下一题、本轮完成；音量 0 时不发声
+  { const { c, p } = await ctx({ items: base([], 2) });
+    await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(200);
+    let k = await p.evaluate(() => window.__sfx || []);
+    ok('T25 自评「认识」播放正确音效', k.includes('correct'), JSON.stringify(k));
+    await p.click('#next'); await answer(p, 1); await p.waitForTimeout(200);
+    k = await p.evaluate(() => window.__sfx || []);
+    ok('T25 「下一个」播放翻页音效，「不认识」播放错误音效', k.includes('navigate') && k.includes('wrong'), JSON.stringify(k));
+    await p.click('#next'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('#more'); await p.waitForTimeout(500);
+    k = await p.evaluate(() => window.__sfx || []);
+    ok('T25 本轮完成播放完成音效', k.includes('done'), JSON.stringify(k));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: base([], 1), settings: { soundVolume: 0 } });
+    await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(300);
+    ok('T25 音效音量为 0 时不播放', (await p.evaluate(() => (window.__sfx || []).length)) === 0);
+    await p.goto(BASE + '#/settings/speech'); await p.waitForSelector('#sfxvol');
+    ok('T25 「声音」设置页有音效音量', /音效音量/.test(await p.textContent('#view')));
+    await c.close(); }
   // T23 小屏布局：没有横向溢出
   { const { c, p } = await ctx({ items: base([], 1) });
-    for (const h of ['', '#/books', '#/learn', '#/settings']) { await p.goto(BASE + h); await p.waitForTimeout(1500); const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); if (ov) { ok('T23 小屏无横向溢出 ' + h, false); } }
-    ok('T23 小屏（400px）四个页面无横向溢出', true);
+    for (const h of ['', '#/books', '#/learn', '#/settings', '#/settings/study', '#/settings/ai', '#/settings/account']) { await p.goto(BASE + h); await p.waitForTimeout(1500); const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); if (ov) { ok('T23 小屏无横向溢出 ' + h, false); } }
+    ok('T23 小屏（400px）各页面无横向溢出', true);
     await c.close(); }
 
   const f = results.filter(r => !r.c);

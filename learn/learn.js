@@ -15,8 +15,9 @@
 // 题目 Q = { id, type, q, options?, answer, note, match?, tol?, unit?, rubric?, partial?, flag? }
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
+import { renderAccount } from "../shared/account.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.01";
+const VERSION = "1.02";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -101,19 +102,45 @@ function renderMath(root) {
 
 // ---------- local store + 账号 + 同步：统一走 shared/store.js（与另外三个 App 同一套）----------
 const settings = (() => { try { return JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch { return {}; } })();
+// ---------- 音效（与刷题 App 同一套音色，音量存在共用的 sc_settings.soundVolume）----------
+let audioCtx;
+const soundVolume = () => { try { const v = JSON.parse(localStorage.getItem("sc_settings") || "{}").soundVolume; return v ?? 30; } catch { return 30; } };
+const SOUNDS = {
+  click: [[720, 0, 0.04, 0.08]], navigate: [[440, 0, 0.045, 0.045]],
+  correct: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]], part: [[660, 0.05, 0.11, 0.1], [740, 0.18, 0.13, 0.1]],
+  wrong: [[220, 0.05, 0.13, 0.11], [165, 0.2, 0.17, 0.11]], done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+};
+function playSound(kind) {
+  try {
+    const vol = soundVolume(); if (!vol) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    audioCtx ||= new AC();
+    const run = () => {
+      const now = audioCtx.currentTime;
+      for (const [f, delay, dur, v] of SOUNDS[kind] || []) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.setValueAtTime(f, now + delay);
+        g.gain.setValueAtTime(0.0001, now + delay); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * vol / 30), now + delay + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now + delay); o.stop(now + delay + dur + 0.01);
+      }
+    };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
+const scoreSound = sc => playSound(sc >= 1 ? "correct" : sc > 0 ? "part" : "wrong");
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 let sb = null, sbUser = null, booted = false;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
-  app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
+  app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
   // 换账号、退出、别的页面清库：放弃进行中的练习状态（考试计时按记录里的时间算，不会替新账号交卷）
   // 换账号、退出、别的标签换了账号：旧账号的练习、考试页面、编辑草稿一律作废，回到首页（R17-01）
   onCancel: () => {
     P = null; guard = null; document.body.classList.remove("busy");
     closeModals(); clearTimeout(savePos.t); // 旧账号的弹窗、输入框、延迟保存一律作废（R3-01）
-    if (booted) { const v = document.querySelector("#view"); if (v) v.innerHTML = ""; if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
+    if (booted) { const v = document.querySelector("#view"); if (v) v.innerHTML = ""; if (!/^#\/(settings(\/\w+)?)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
   },
   onAccount: () => { sbUser = store.user; if (booted) route(true); },
   onData: info => {
@@ -241,7 +268,7 @@ function pickHTML(p, q, pick) {
     case "multi": return esc(pick.map(i => LETTERS[i]).join("、"));
     case "tf": return esc(tfOptions(q)[pick] ?? "");
     case "journal": return jTable(pick);
-    case "essay": case "self": return typeof pick === "object" ? (pick.text ? `<div class="md">${md(pick.text)}</div>` : "（没有写）") : pick === "ok" ? "自评：会" : "自评：不会";
+    case "essay": case "self": return typeof pick === "object" ? (pick.text ? `<div class="md">${md(pick.text)}</div>` : "未作答") : pick === "ok" ? "自评：正确" : "自评：错误";
     default: return esc(pick);
   }
 }
@@ -269,7 +296,7 @@ const isWrongOpen = r => !!(r?.wrong && r.inBook);
 const multiOrder = arr => [...new Set(arr)].sort((a, b) => a - b);
 function inputHTML(p, q, pick, mode, locked) {
   const u = qui(p, q); const dis = locked ? "disabled" : "";
-  const submit = mode === "instant" && !locked ? `<button class="q-submit">${u === "essay" ? "写完了，看参考答案" : "提交"}</button>` : "";
+  const submit = mode === "instant" && !locked ? `<button class="q-submit">提交</button>` : "";
   switch (u) {
     case "choice": case "tf": case "multi": {
       const opts = u === "tf" ? tfOptions(q) : q.options || [];
@@ -279,30 +306,30 @@ function inputHTML(p, q, pick, mode, locked) {
         if (locked && mode !== "exam") { const right = u === "multi" ? q.answer.includes(i) : i === Number(q.answer); if (right) cls = "right"; else if (picked(i)) cls = "wrong"; }
         else if (picked(i)) cls = "picked";
         return `<button class="opt ${cls}" data-${u === "multi" ? "multi" : "pick"}="${i}" ${dis}>${u === "tf" ? "" : `<span class="n">${LETTERS[i]}</span>`}<span>${inline(o)}</span></button>`;
-      }).join("")}</div>${u === "multi" ? `${locked ? "" : `<div class="muted">可选多项${q.partial ? "，按选对的比例给分" : ""}</div>`}${submit}` : ""}`;
+      }).join("")}</div>${u === "multi" ? submit : ""}`;
     }
     case "fill": return `<div class="fill-row"><input class="a-text" value="${esc(pick ?? "")}" placeholder="输入答案" ${dis} autocomplete="off" autocapitalize="off" enterkeyhint="done"></div>${submit}`;
     case "num": return `<div class="fill-row"><input class="a-text" inputmode="decimal" value="${esc(pick ?? "")}" placeholder="输入数值" ${dis} autocomplete="off">${q.unit ? `<span class="unit">${esc(q.unit)}</span>` : ""}</div>${submit}`;
     case "journal": {
-      if (locked && mode !== "exam") return `<div class="muted" style="margin-top:8px">你的分录：</div>${hasAnswer(p, q, pick) ? jTable(pick) : "未作答"}`;
+      if (locked && mode !== "exam") return `<div class="muted" style="margin-top:8px">我的答案</div>${hasAnswer(p, q, pick) ? jTable(pick) : "未作答"}`;
       const rows = Math.max(pick?.debit?.length || 0, pick?.credit?.length || 0, q.answer?.debit?.length || 0, q.answer?.credit?.length || 0, 1);
       const cell = (side, i, f) => `<input class="j-in" data-side="${side}" data-i="${i}" data-f="${f}" value="${esc(pick?.[side]?.[i]?.[f] ?? "")}" ${f === "amt" ? 'inputmode="numeric"' : ""} placeholder="${f === "amt" ? "金额" : "科目"}" ${dis}>`;
       return `<div class="jin"><div class="jin-head"><span>借方</span><span>贷方</span></div>${Array.from({ length: rows }, (_, i) => `<div class="jin-row">${cell("debit", i, "acct")}${cell("debit", i, "amt")}${cell("credit", i, "acct")}${cell("credit", i, "amt")}</div>`).join("")}
-        ${locked ? "" : `<button class="small ghost j-add">＋ 加一行</button>`}</div>${submit}`;
+        ${locked ? "" : `<button class="small ghost j-add">＋ 添加行</button>`}</div>${submit}`;
     }
     case "essay":
-      if (locked && mode !== "exam") return pick?.text ? `<div class="note"><div class="muted">你的答案</div><div class="md">${md(pick.text)}</div></div>` : "";
-      return `<textarea class="a-essay" placeholder="写下你的答案" ${dis}>${esc(pick?.text ?? "")}</textarea>${submit}`;
+      if (locked && mode !== "exam") return pick?.text ? `<div class="note"><div class="muted">我的答案</div><div class="md">${md(pick.text)}</div></div>` : "";
+      return `<textarea class="a-essay" placeholder="输入答案" ${dis}>${esc(pick?.text ?? "")}</textarea>${submit}`;
     default:
-      if (mode === "exam") return `<textarea class="a-essay" placeholder="作答（可选，交卷后看答案自评）">${esc(pick?.text ?? "")}</textarea>`;
-      return locked ? "" : `<div class="row" style="margin-top:12px"><button class="secondary self-show">看答案</button></div>`;
+      if (mode === "exam") return `<textarea class="a-essay" placeholder="输入答案">${esc(pick?.text ?? "")}</textarea>`;
+      return locked ? "" : `<div class="row" style="margin-top:12px"><button class="secondary self-show">显示答案</button></div>`;
   }
 }
 // 自评：论述题按评分要点打勾，其他题选会/不会
 function selfGradeHTML(p, q) {
   return `<div class="note"><b>参考答案</b><div class="md">${md(q.answer)}</div>${q.note ? `<div class="md">${md(q.note)}</div>` : ""}</div>
-    ${q.rubric?.length ? `<div class="rubric"><div class="muted">对照评分要点，勾选你答到的：</div>${q.rubric.map((r, i) => `<label class="chk"><input type="checkbox" data-r="${i}"> ${inline(r)}</label>`).join("")}<button class="secondary rubric-go">确认自评</button></div>`
-      : `<div class="row" style="margin-top:10px"><button class="secondary self-ok">我做对了</button><button class="ghost self-ng">没做对</button></div>`}`;
+    ${q.rubric?.length ? `<div class="rubric"><div class="muted">评分要点</div>${q.rubric.map((r, i) => `<label class="chk"><input type="checkbox" data-r="${i}"> ${inline(r)}</label>`).join("")}<button class="secondary rubric-go">确认自评</button></div>`
+      : `<div class="row" style="margin-top:10px"><button class="secondary self-ok">正确</button><button class="ghost self-ng">错误</button></div>`}`;
 }
 function verdictHTML(p, q, pick) {
   const sc = grade(p, q, pick);
@@ -344,18 +371,18 @@ function bindInstant(root, p, find, onAnswer) {
     tmp.innerHTML = qHTML(p, q, { pick, mode: "instant", locked: true, num: box.dataset.num, compact: box.classList.contains("compact") });
     const nb = tmp.firstElementChild; box.replaceWith(nb); renderMath(nb);
     const sc = grade(p, q, pick);
-    if (sc == null) nb.dataset.pending = JSON.stringify(pick ?? { text: "", self: null });
-    else onAnswer(q, pick, sc);
+    if (sc == null) { nb.dataset.pending = JSON.stringify(pick ?? { text: "", self: null }); playSound("click"); }
+    else { scoreSound(sc); onAnswer(q, pick, sc); }
   };
   root.addEventListener("click", e => {
     const box = e.target.closest(".qbox[data-mode=instant]"); if (!box) return;
     const q = find(box.dataset.qid); if (!q) return;
     const t = e.target;
-    if (t.closest(".j-add")) return addJournalRow(box);
-    const mb = t.closest("[data-multi]"); if (mb && !mb.disabled) return mb.classList.toggle("picked");
+    if (t.closest(".j-add")) { playSound("click"); return addJournalRow(box); }
+    const mb = t.closest("[data-multi]"); if (mb && !mb.disabled) { playSound("click"); return mb.classList.toggle("picked"); }
     const pb = t.closest("[data-pick]");
     if (pb && !pb.disabled) return finish(box, q, +pb.dataset.pick);
-    if (t.closest(".q-submit")) { const pick = readPick(box, p, q); if (pick === undefined) return toast("先作答"); return finish(box, q, pick); }
+    if (t.closest(".q-submit")) { const pick = readPick(box, p, q); if (pick === undefined) return toast("请先作答"); return finish(box, q, pick); }
     if (t.closest(".self-show")) return finish(box, q, { text: "", self: null });
     if (t.closest(".self-ok, .self-ng, .rubric-go")) {
       const pend = JSON.parse(box.dataset.pending || '{"text":""}');
@@ -477,13 +504,12 @@ function homeView() {
           <div class="muted">${esc(p.data.exam || "")}${p.data.exam ? " · " : ""}${pr.chapters} 章 · 学完 ${pr.done} 章 · 知识点已读 ${pr.seen}/${pr.points}</div>
           <div class="deck-bar"><div style="width:${pr.points ? Math.round(pr.seen / pr.points * 100) : 0}%"></div></div>
         </a>
-        ${pr.chapters ? `<a class="btn cont" href="${esc(lp ? posUrl(lp) : `#/p/${p.id}`)}">${lp ? `继续学习：${esc(posLabel(p.id, lp))}` : "开始学习"} ›</a>` : `<a class="btn secondary cont" href="#/pm/${p.id}">还没有内容，去导入 ›</a>`}
+        ${pr.chapters ? `<a class="btn cont" href="${esc(lp ? posUrl(lp) : `#/p/${p.id}`)}">${lp ? `继续学习：${esc(posLabel(p.id, lp))}` : "开始学习"} ›</a>` : `<a class="btn secondary cont" href="#/pm/${p.id}">导入内容 ›</a>`}
         <div class="quick"><a href="#/p/${p.id}">章节目录</a><a href="#/exam/${p.id}">模拟考试</a><a href="#/wrong/${p.id}">错题本${pr.wrong ? ` <b>${pr.wrong}</b>` : ""}</a><a href="#/pm/${p.id}">设置</a></div>
       </div>`;
-    }).join("") : `<div class="empty">还没有学习项目。<br>可以先看看示例，了解知万物怎么用。</div>`}
+    }).join("") : `<div class="empty">暂无学习项目</div>`}
     <div class="row" style="margin-top:8px"><button id="new-p" class="secondary">＋ 新建学习项目</button><button id="imp" class="secondary">导入项目</button></div>
-    ${ps.some(p => p.id === DEMO_ID) ? "" : `<button id="demo" class="ghost" style="width:100%;margin-top:8px">添加示例项目（簿記3級 入门）</button>`}
-    <div class="muted" style="text-align:center;margin-top:22px">旧版刷题 App 照常可用：<a href="../">打开旧版</a></div>`);
+    ${ps.some(p => p.id === DEMO_ID) ? "" : `<button id="demo" class="ghost" style="width:100%;margin-top:8px">添加示例项目</button>`}`);
   $("#new-p", pg).onclick = async () => { const c = store.ctx(); const name = await promptBox("学习项目名称"); if (!name) return; const id = "lp-" + sid(); if (!(await put("lp", id, { name, exam: "", qtypes: DEFAULT_QTYPES, order: ps.length }, undefined, c))) return; location.hash = `#/pm/${id}`; };
   $("#imp", pg).onclick = () => { location.hash = "#/import"; };
   $("#demo", pg)?.addEventListener("click", async () => { const plan = planImport(DEMO, { pid: DEMO_ID }); if (plan.errors.length) return toast(plan.errors[0], 5000); await applyImport(plan); toast("已添加示例项目"); location.hash = `#/p/${DEMO_ID}`; });
@@ -497,15 +523,15 @@ function projectView(pid) {
   const ex = activeExam(pid);
   render(`
     ${p.data.desc ? `<div class="card md">${md(p.data.desc)}</div>` : ""}
-    ${cs.length ? `<div class="card">${bar("知识点已读", pr.seen, pr.points)}${bar("课后练习完成", pr.pracDone, pr.pracTotal)}${bar("题目已掌握（连续答对 2 次）", pr.mastered, pr.questions)}</div>
-    <div class="row quick-row"><a class="btn" href="#/exam/${pid}">${ex ? "继续模拟考" : "模拟考试"}</a><a class="btn secondary" href="#/wrong/${pid}">错题本${pr.wrong ? `（${pr.wrong}）` : ""}</a></div>
+    ${cs.length ? `<div class="card">${bar("知识点已读", pr.seen, pr.points)}${bar("课后练习完成", pr.pracDone, pr.pracTotal)}${bar("已掌握题目", pr.mastered, pr.questions)}</div>
+    <div class="row quick-row"><a class="btn" href="#/exam/${pid}">${ex ? "继续考试" : "模拟考试"}</a><a class="btn secondary" href="#/wrong/${pid}">错题本${pr.wrong ? `（${pr.wrong}）` : ""}</a></div>
     <div class="section-title">章节</div>
     <div class="card chap-list">${cs.map((c, i) => {
       const ks = pointsOf(c.id), seen = ks.filter(k => st.seen[k.id]).length, prc = st.prac[c.id], done = st.done[c.id];
       return `<a class="chap" href="#/c/${pid}/${c.id}">
         <span class="chap-no ${done ? "done" : ""}">${done ? "✓" : i + 1}</span>
-        <span class="grow"><b>${esc(c.data.title)}</b><span class="muted">知识点 ${seen}/${ks.length} 已读${practiceOf(c).length ? ` · 练习 ${prc ? `${fmtScore(prc.last)}/${prc.total}` : "未做"}` : ""}${done ? " · 已学完" : ""}</span></span><span class="muted">›</span></a>`;
-    }).join("")}</div>` : `<div class="empty">这个项目还没有章节。<br><a href="#/pm/${pid}">去导入内容或添加章节 ›</a></div>`}`);
+        <span class="grow"><b>${esc(c.data.title)}</b><span class="muted">知识点 ${seen}/${ks.length} 已读${practiceOf(c).length ? ` · 练习 ${prc ? `${fmtScore(prc.last)}/${prc.total}` : "未完成"}` : ""}${done ? " · 已完成" : ""}</span></span><span class="muted">›</span></a>`;
+    }).join("")}</div>` : `<div class="empty">暂无章节<br><a href="#/pm/${pid}">导入内容 ›</a></div>`}`);
   savePos(`#/p/${pid}`);
 }
 
@@ -521,7 +547,7 @@ function chapterView(pid, cid, focus) {
   const miniDone = [...qmap.keys()].filter(id => st.mini[id] !== undefined).length;
   let cur = focus || "";
   const pg = render(`
-    ${ed ? `<div class="edit-banner"><span>内容管理模式</span><button class="small" id="ed-off">完成</button></div>` : ""}
+    ${ed ? `<div class="edit-banner"><span>编辑模式</span><button class="small" id="ed-off">完成</button></div>` : ""}
     ${c.data.intro ? `<div class="chap-intro md">${md(c.data.intro)}</div>` : ""}
     ${ks.map((k, j) => `<section class="point" id="k-${esc(k.id)}" data-k="${esc(k.id)}">
       <h2>${i + 1}.${j + 1} ${esc(k.data.title)}${st.seen[k.id] ? ` <span class="seen">已读</span>` : ""}</h2>
@@ -529,22 +555,22 @@ function chapterView(pid, cid, focus) {
       ${ed ? `<div class="ed-row"><a class="btn small secondary" href="#/k/${pid}/${k.id}">修改</a><button class="small ghost" data-mv="${j}" data-d="-1" ${j ? "" : "disabled"}>上移</button><button class="small ghost" data-mv="${j}" data-d="1" ${j < ks.length - 1 ? "" : "disabled"}>下移</button><button class="small danger" data-delk="${k.id}">删除</button></div>` : ""}
       <div class="md body">${md(k.data.body)}</div>
       ${(k.data.quiz || []).length ? `<div class="mini-quiz"><div class="mini-title">小练习</div>${k.data.quiz.map(q => qHTML(p, q, { compact: true, pick: st.mini[q.id], locked: st.mini[q.id] !== undefined })).join("")}</div>` : ""}
-    </section>`).join("") || `<div class="empty">这一章还没有知识点。</div>`}
+    </section>`).join("") || `<div class="empty">暂无知识点</div>`}
     <div class="chap-end">
-      ${miniDone ? `<button class="ghost" id="redo-mini">重做本章小练习</button>` : ""}
-      <button class="${st.done[cid] ? "secondary" : "ghost"}" id="mark-done">${st.done[cid] ? "✓ 本章已学完（点击取消）" : "标记本章已学完"}</button>
-      ${prac.length ? `<button id="go-prac" class="big">进入课后练习（${prac.length} 题）</button>` : `<div class="muted">这一章没有课后练习</div>`}
-      ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">下一章：${esc(next.data.title)} ›</a>` : `<a class="btn secondary" href="#/p/${pid}">回到章节目录</a>`}
+      ${miniDone ? `<button class="ghost" id="redo-mini">重做小练习</button>` : ""}
+      <button class="${st.done[cid] ? "secondary" : "ghost"}" id="mark-done">${st.done[cid] ? "✓ 已完成" : "标记为已完成"}</button>
+      ${prac.length ? `<button id="go-prac" class="big">课后练习（${prac.length} 题）</button>` : ""}
+      ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">下一章：${esc(next.data.title)} ›</a>` : `<a class="btn secondary" href="#/p/${pid}">返回目录</a>`}
       ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">＋ 添加知识点</a><a class="btn secondary" href="#/ce/${pid}/${cid}">编辑课后练习</a></div>` : `<button class="ghost" id="ed-on">管理本章内容（修改、添加、排序）</button>`}
     </div>`);
   bindInstant(pg, p, id => qmap.get(id), (q, pick, sc) => { const s = statOf(pid); s.mini[q.id] = pick; saveStat(pid, s, 8000); recordQ(pid, q, sc); });
   $("#redo-mini", pg)?.addEventListener("click", () => { const s = statOf(pid); for (const id of qmap.keys()) delete s.mini[id]; saveStat(pid, s); chapterView(pid, cid, cur); });
-  $("#mark-done", pg).onclick = () => { const s = statOf(pid); if (s.done[cid]) delete s.done[cid]; else s.done[cid] = Date.now(); saveStat(pid, s); chapterView(pid, cid, cur); };
+  $("#mark-done", pg).onclick = () => { const s = statOf(pid); if (s.done[cid]) { delete s.done[cid]; playSound("click"); } else { s.done[cid] = Date.now(); playSound("done"); } saveStat(pid, s); chapterView(pid, cid, cur); };
   $("#go-prac", pg)?.addEventListener("click", () => { location.hash = `#/prac/${pid}/${cid}`; });
   $("#ed-on", pg)?.addEventListener("click", () => { sessionStorage.setItem("zw_edit", "1"); chapterView(pid, cid, cur); });
   $("#ed-off", pg)?.addEventListener("click", () => { sessionStorage.removeItem("zw_edit"); chapterView(pid, cid, cur); });
   pg.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const j = +b.dataset.mv, d = +b.dataset.d; const list = ks.slice(); [list[j], list[j + d]] = [list[j + d], list[j]]; writeBatch(list.map((k, n) => ({ kind: "lk", id: k.id, data: { ...k.data, order: n } }))); chapterView(pid, cid, ks[j].id); });
-  pg.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => { const c = store.ctx(); const k = get(b.dataset.delk); if (!await confirmBox("删除知识点", `「${k.data.title}」和它的小练习会被删除。`, "删除", "取消", true)) return; if (await remove([k.id], c)) chapterView(pid, cid); });
+  pg.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => { const c = store.ctx(); const k = get(b.dataset.delk); if (!await confirmBox("删除知识点", `确定删除「${k.data.title}」？`, "删除", "取消", true)) return; if (await remove([k.id], c)) chapterView(pid, cid); });
   // 读到哪：知识点在屏幕中部停留 1.5 秒算已读，并记住位置
   readObs?.disconnect();
   const timers = new Map();
@@ -582,8 +608,8 @@ function practiceView(pid, key, restart) {
   if (!valid(P) || restart) {
     if (!restart && valid(saved)) P = saved;
     else {
-      if (!restart && (saved || (P?.pid === pid && P.key === key))) toast("内容有更新，练习重新开始");
-      if (!qs.length) { toast("没有可练的题"); return projectView(pid); }
+      if (!restart && (saved || (P?.pid === pid && P.key === key))) toast("内容已更新，练习已重置");
+      if (!qs.length) { toast("暂无题目"); return projectView(pid); }
       P = { pid, key, qids: qs.map(q => q.id), sig: qs.map(qsig), idx: 0, ans: {} };
     }
   }
@@ -607,15 +633,15 @@ function practiceView(pid, key, restart) {
     recordQ(pid, q, sc);
     $("#next", pg).disabled = false;
   });
-  $("#prev", pg).onclick = () => { P.idx--; saveP(); practiceView(pid, key); };
-  $("#next", pg).onclick = () => { P.idx++; saveP(); window.scrollTo(0, 0); practiceView(pid, key); };
+  $("#prev", pg).onclick = () => { playSound("navigate"); P.idx--; saveP(); practiceView(pid, key); };
+  $("#next", pg).onclick = () => { playSound("navigate"); P.idx++; saveP(); window.scrollTo(0, 0); practiceView(pid, key); };
 }
 function practiceDone(p, key, qm, back) {
   const pid = p.id;
   const res = P.qids.map(id => ({ q: qm.get(id), pick: P.ans[id] })).filter(r => r.q);
   const score = res.reduce((s, r) => s + (grade(p, r.q, r.pick) || 0), 0);
   if (!P.recorded) {
-    P.recorded = true; try { localStorage.setItem(practiceKey(pid, key), JSON.stringify(P)); } catch {}
+    P.recorded = true; playSound("done"); try { localStorage.setItem(practiceKey(pid, key), JSON.stringify(P)); } catch {}
     if (key !== "wrong") {
       const s = statOf(pid); const old = s.prac[key];
       s.prac[key] = { last: score, total: res.length, best: Math.max(score, old?.best || 0), at: Date.now() };
@@ -627,9 +653,9 @@ function practiceDone(p, key, qm, back) {
   const pg = render(`
     <div class="done-big">${score === res.length ? "🎉" : "📝"}</div>
     <h2 style="text-align:center;margin:6px 0">${fmtScore(score)} / ${res.length}</h2>
-    <div class="muted" style="text-align:center">${key === "wrong" ? "错题练习" : "课后练习 · " + esc(get(key).data.title)} · 点每题看解析</div>
+    <div class="muted" style="text-align:center">${key === "wrong" ? "错题练习" : "课后练习 · " + esc(get(key).data.title)}</div>
     ${resultList(p, res)}
-    <div class="row" style="margin-top:14px"><button class="ghost" id="again">再练一次</button>${next ? `<a class="btn" href="#/c/${pid}/${next.id}">下一章 ›</a>` : `<a class="btn" href="${back}">返回</a>`}</div>`);
+    <div class="row" style="margin-top:14px"><button class="ghost" id="again">重新练习</button>${next ? `<a class="btn" href="#/c/${pid}/${next.id}">下一章 ›</a>` : `<a class="btn" href="${back}">返回</a>`}</div>`);
   $("#again", pg).onclick = () => { localStorage.removeItem(practiceKey(pid, key)); P = null; practiceView(pid, key, true); };
 }
 // 结果列表：每题对错，点开看原题、你的答案、正确答案和解析
@@ -673,7 +699,7 @@ function examView(pid, sub, hid) {
   if (ex.submitted) return examResult(p, ex);
   if (ex.deadline && Date.now() >= ex.deadline) { submitExam(pid, "timeout"); return; }
   document.body.classList.add("busy");
-  guard = to => (to.startsWith(`#/exam/${pid}`) ? null : "考试还没交卷。退出后计时继续，可以随时回来接着考。");
+  guard = to => (to.startsWith(`#/exam/${pid}`) ? null : "考试尚未交卷，离开后计时继续。");
   const saveEx = () => put("lex", "lex_" + pid, ex, 10000);
   if (sub === "sheet") {
     const pg = render(`${examStatus(p, ex, pid)}
@@ -687,31 +713,31 @@ function examView(pid, sub, hid) {
   const q = ex.qs[ex.idx], pick = ex.ans[q.id];
   const pg = render(`${examStatus(p, ex, pid)}
     <div id="qwrap">${qHTML(p, q, { pick, mode: "exam" })}</div>
-    <div class="row exam-tools"><button class="small ${ex.marks?.[q.id] ? "" : "ghost"}" id="mark">${ex.marks?.[q.id] ? "★ 已标记待检查" : "☆ 标记待检查"}</button><button class="small ghost" id="clear">清除答案</button></div>
+    <div class="row exam-tools"><button class="small ${ex.marks?.[q.id] ? "" : "ghost"}" id="mark">${ex.marks?.[q.id] ? "★ 待检查" : "☆ 待检查"}</button><button class="small ghost" id="clear">清除答案</button></div>
     <div class="study-actions">
-      <div class="row"><button class="ghost" id="prev" ${ex.idx ? "" : "disabled"}>上一题</button><a class="btn secondary" href="#/exam/${pid}/sheet">答题卡</a><button id="next">${ex.idx + 1 < ex.qs.length ? "下一题" : "去交卷"}</button></div></div>`);
+      <div class="row"><button class="ghost" id="prev" ${ex.idx ? "" : "disabled"}>上一题</button><a class="btn secondary" href="#/exam/${pid}/sheet">答题卡</a><button id="next">${ex.idx + 1 < ex.qs.length ? "下一题" : "交卷"}</button></div></div>`);
   tickExams();
   const box = $(".qbox", pg);
   // 作答后马上更新已答数、进度条
   const refresh = () => { const n = answeredCount(p, ex); $("#es-ans", pg).textContent = n; $("#es-mark", pg).textContent = markCount(ex); $("#es-bar", pg).style.width = n / ex.qs.length * 100 + "%"; };
   const setPick = v => { if (v === undefined) delete ex.ans[q.id]; else ex.ans[q.id] = v; saveEx(); refresh(); };
   box.addEventListener("click", e => {
-    if (e.target.closest(".j-add")) return addJournalRow(box);
-    const m = e.target.closest("[data-multi]"); if (m) { m.classList.toggle("picked"); return setPick(readPick(box, p, q)); }
+    if (e.target.closest(".j-add")) { playSound("click"); return addJournalRow(box); }
+    const m = e.target.closest("[data-multi]"); if (m) { playSound("click"); m.classList.toggle("picked"); return setPick(readPick(box, p, q)); }
     const b = e.target.closest("[data-pick]"); if (!b) return;
-    box.querySelectorAll("[data-pick]").forEach(x => x.classList.toggle("picked", x === b)); setPick(+b.dataset.pick);
+    playSound("click"); box.querySelectorAll("[data-pick]").forEach(x => x.classList.toggle("picked", x === b)); setPick(+b.dataset.pick);
   });
   box.addEventListener("input", () => setPick(readPick(box, p, q)));
-  $("#mark", pg).onclick = () => { ex.marks ||= {}; if (ex.marks[q.id]) delete ex.marks[q.id]; else ex.marks[q.id] = 1; saveEx(); examView(pid); };
+  $("#mark", pg).onclick = () => { playSound("click"); ex.marks ||= {}; if (ex.marks[q.id]) delete ex.marks[q.id]; else ex.marks[q.id] = 1; saveEx(); examView(pid); };
   $("#clear", pg).onclick = () => { setPick(undefined); examView(pid); };
-  $("#prev", pg).onclick = () => { ex.idx--; saveEx(); window.scrollTo(0, 0); examView(pid); };
-  $("#next", pg).onclick = () => { if (ex.idx + 1 < ex.qs.length) { ex.idx++; saveEx(); window.scrollTo(0, 0); examView(pid); } else location.hash = `#/exam/${pid}/sheet`; };
+  $("#prev", pg).onclick = () => { playSound("navigate"); ex.idx--; saveEx(); window.scrollTo(0, 0); examView(pid); };
+  $("#next", pg).onclick = () => { playSound("navigate"); if (ex.idx + 1 < ex.qs.length) { ex.idx++; saveEx(); window.scrollTo(0, 0); examView(pid); } else location.hash = `#/exam/${pid}/sheet`; };
 }
 async function askSubmit(p, pid) {
   const ex = activeExam(pid); if (!ex) return;
   const left = ex.qs.length - answeredCount(p, ex), marks = markCount(ex);
-  const msg = [left ? `还有 ${left} 题没有作答（按 0 分计）。` : "所有题都答了。", marks ? `有 ${marks} 题标记了待检查。` : ""].filter(Boolean).join("\n");
-  if (await confirmBox("确定交卷吗？", msg, "交卷", "再检查一下")) submitExam(pid, "manual");
+  const msg = [left ? `未作答：${left} 题` : "", marks ? `待检查：${marks} 题` : ""].filter(Boolean).join("\n");
+  if (await confirmBox("确认交卷", msg, "交卷", "取消")) submitExam(pid, "manual");
 }
 // 交卷只会生效一次：已交卷就什么也不做；自动交卷时关掉还开着的确认框
 function submitExam(pid, reason) {
@@ -728,7 +754,7 @@ function submitExam(pid, reason) {
   // 试卷快照：最多保留 20 份
   const old = s.exams.slice(0, -20).map(e => `lexh_${pid}_${e.id}`); s.exams = s.exams.slice(-20);
   writeBatch([{ kind: "lex", id: "lex_" + pid, data: ex }, { kind: "lexh", id: `lexh_${pid}_${ex.id}`, data: ex }, { kind: "lst", id: "lst_" + pid, data: s }, ...progs], old);
-  document.body.classList.remove("busy");
+  document.body.classList.remove("busy"); playSound("done");
   if (reason === "timeout") toast("时间到，已自动交卷", 3500);
   if (location.hash.startsWith(`#/exam/${pid}`) || reason === "manual") { guard = null; const target = `#/exam/${pid}/result`; if (location.hash === target) route(); else location.hash = target; }
 }
@@ -743,16 +769,15 @@ function examResult(p, ex) {
   const pg = render(`
     <div class="done-big">${pct >= 80 ? "🎉" : pct >= 60 ? "👍" : "📝"}</div>
     <h2 style="text-align:center;margin:6px 0">${fmtScore(score)} / ${res.length}（${pct}%）</h2>
-    <div class="muted" style="text-align:center">${fmtDate(ex.startedAt)} · 用时 ${fmtTime(ex.secs || 0)}${ex.reason === "timeout" ? " · 时间到自动交卷" : ""}</div>
-    ${pending ? `<div class="card warn-card">有 ${pending} 题需要你对照参考答案自评，展开后打分，总分会更新。</div>` : ""}
-    <div class="muted" style="margin-top:10px">这是交卷时的试卷快照，之后修改或删除题目不会影响这份成绩。</div>
+    <div class="muted" style="text-align:center">${fmtDate(ex.startedAt)} · 用时 ${fmtTime(ex.secs || 0)}${ex.reason === "timeout" ? " · 超时交卷" : ""}</div>
+    ${pending ? `<div class="card warn-card">待自评：${pending} 题</div>` : ""}
     ${resultList(p, res, { selfGrade: true, marks: ex.marks })}
-    <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/p/${pid}">回到目录</a><a class="btn" href="#/exam/${pid}">再考一次</a></div>`);
+    <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/p/${pid}">返回目录</a><a class="btn" href="#/exam/${pid}">再考一次</a></div>`);
   pg.addEventListener("click", e => {
     const t = e.target; const boxEl = t.closest(".self-box"); if (!boxEl || !t.closest(".self-ok, .self-ng, .rubric-go")) return;
     let self = t.closest(".self-ok") ? 1 : 0;
     if (t.closest(".rubric-go")) { const cs = boxEl.querySelectorAll("[data-r]"); self = [...cs].filter(c => c.checked).length / cs.length; }
-    const qid = boxEl.dataset.qid; const open = new Set([...pg.querySelectorAll("details[open]")].map(d => +d.dataset.i));
+    scoreSound(self); const qid = boxEl.dataset.qid; const open = new Set([...pg.querySelectorAll("details[open]")].map(d => +d.dataset.i));
     const nex = clone(ex); nex.self = { ...(nex.self || {}), [qid]: self };
     nex.score = nex.qs.reduce((s, q) => s + (grade(p, q, pickOf(nex, q)) || 0), 0);
     const s = statOf(pid); const e2 = s.exams.find(x => x.id === nex.id); if (e2) e2.score = nex.score;
@@ -768,24 +793,24 @@ function examSetup(p, old) {
   const pid = p.id, cs = chaptersOf(pid), st = statOf(pid), cfg = p.data.examCfg || {};
   const qm = questionsOf(pid);
   const pool = scope => [...qm.entries()].filter(([id, v]) => scope === "read" ? st.done[v.chapterId] || pointsOf(v.chapterId).some(k => st.seen[k.id]) : scope === "wrong" ? isWrongOpen(qrec(pid, id)) : scope === "all" ? true : v.chapterId === scope);
-  const hist = `${old?.submitted ? `<a class="btn ghost" style="display:block" href="#/exam/${pid}/result">查看上次成绩（${fmtScore(old.score)}/${old.qs.length}）</a>` : ""}
-    ${st.exams.length ? `<div class="section-title">考试记录（点开看当时的试卷）</div><div class="card">${st.exams.slice().reverse().map(e => `<a class="list-item link" href="#/exam/${pid}/h/${esc(e.id)}"><span class="grow">${fmtDate(e.at)}</span><b>${fmtScore(e.score)}/${e.total}</b><span class="muted">${fmtTime(e.secs || 0)} ›</span></a>`).join("")}</div>` : ""}`;
-  if (!qm.size) { render(`<div class="empty">这个项目还没有题目。</div>${hist}`); return; }
+  const hist = `${old?.submitted ? `<a class="btn ghost" style="display:block" href="#/exam/${pid}/result">上次成绩（${fmtScore(old.score)}/${old.qs.length}）</a>` : ""}
+    ${st.exams.length ? `<div class="section-title">考试记录</div><div class="card">${st.exams.slice().reverse().map(e => `<a class="list-item link" href="#/exam/${pid}/h/${esc(e.id)}"><span class="grow">${fmtDate(e.at)}</span><b>${fmtScore(e.score)}/${e.total}</b><span class="muted">${fmtTime(e.secs || 0)} ›</span></a>`).join("")}</div>` : ""}`;
+  if (!qm.size) { render(`<div class="empty">暂无题目</div>${hist}`); return; }
   const pg = render(`
     <div class="card">
       <label style="margin-top:0">范围</label>
-      <select id="scope"><option value="all">全部章节</option><option value="read">学过的章节</option><option value="wrong">未掌握的错题</option>${cs.map((c, i) => `<option value="${esc(c.id)}">第${i + 1}章 ${esc(c.data.title)}</option>`).join("")}</select>
+      <select id="scope"><option value="all">全部章节</option><option value="read">已读章节</option><option value="wrong">错题</option>${cs.map((c, i) => `<option value="${esc(c.id)}">第${i + 1}章 ${esc(c.data.title)}</option>`).join("")}</select>
       <label>题数（<span id="pool-n"></span>）</label><input id="count" type="number" min="1" inputmode="numeric">
-      <label>限时（分钟，0 = 不限时）</label><input id="mins" type="number" min="0" inputmode="numeric" value="${cfg.minutes ?? 0}">
+      <label>限时（分钟，0 为不限）</label><input id="mins" type="number" min="0" inputmode="numeric" value="${cfg.minutes ?? 0}">
       <button id="start" style="width:100%;margin-top:14px">开始考试</button>
     </div>${hist}`);
-  const upd = () => { const n = pool($("#scope", pg).value).length; $("#pool-n", pg).textContent = `可出 ${n} 题`; const c = $("#count", pg); c.max = n; c.value = n ? Math.max(1, Math.min(+c.value || cfg.count || 20, n)) : 0; };
+  const upd = () => { const n = pool($("#scope", pg).value).length; $("#pool-n", pg).textContent = `共 ${n} 题`; const c = $("#count", pg); c.max = n; c.value = n ? Math.max(1, Math.min(+c.value || cfg.count || 20, n)) : 0; };
   $("#count", pg).value = cfg.count || 20; upd();
   $("#scope", pg).onchange = () => { $("#count", pg).value = cfg.count || 20; upd(); };
   $("#start", pg).onclick = async () => {
     const list = pool($("#scope", pg).value); const n = Math.floor(+$("#count", pg).value);
-    if (!list.length) return toast("这个范围没有题");
-    if (!(n >= 1 && n <= list.length)) return toast(`题数请填 1 到 ${list.length}`);
+    if (!list.length) return toast("所选范围内没有题目");
+    if (!(n >= 1 && n <= list.length)) return toast(`题数应为 1–${list.length}`);
     const mins = Math.max(0, +$("#mins", pg).value || 0);
     const qs = shuffle(list).slice(0, n).map(([, v]) => ({ ...clone(v.q), chapterId: v.chapterId, pointId: v.pointId }));
     const now = Date.now();
@@ -803,9 +828,8 @@ function wrongView(pid, filter = sessionStorage.getItem("zw_wf") || "open") {
   const list = [...qm.entries()].filter(([id]) => filter === "star" ? R(id).star : filter === "all" ? R(id).wrong > 0 : isWrongOpen(R(id)));
   list.sort((a, b) => (R(b[0]).wrong || 0) - (R(a[0]).wrong || 0) || (R(b[0]).lastAt || 0) - (R(a[0]).lastAt || 0));
   const pg = render(`
-    <div class="seg">${[["open", "未掌握"], ["all", "做错过的全部"], ["star", "收藏"]].map(([k, v]) => `<button class="${filter === k ? "on" : ""}" data-f="${k}">${v}</button>`).join("")}</div>
-    <div class="muted" style="margin:8px 2px">答错的题自动放进来，连续答对 2 次移出，做错的记录保留。这和旧版刷题 App 是同一个错题本，在那边也能看到、移出。</div>
-    ${list.length ? `<button id="drill" style="width:100%">只练这 ${list.length} 题</button>
+    <div class="seg">${[["open", "未掌握"], ["all", "全部"], ["star", "收藏"]].map(([k, v]) => `<button class="${filter === k ? "on" : ""}" data-f="${k}">${v}</button>`).join("")}</div>
+    ${list.length ? `<button id="drill" style="width:100%">练习（${list.length} 题）</button>
     <div class="card res-list">${list.map(([id, v]) => {
       const r = R(id); const ci = cs.findIndex(c => c.id === v.chapterId); const k = v.pointId && get(v.pointId);
       return `<details class="res ${r.wrong && !r.inBook ? "ok" : r.wrong ? "bad" : ""}"><summary><span class="mark">${r.wrong && !r.inBook ? "✓" : r.wrong ? "✗" : "★"}</span>${esc(plain(v.q.q).slice(0, 24))}</summary>
@@ -813,8 +837,8 @@ function wrongView(pid, filter = sessionStorage.getItem("zw_wf") || "open") {
         <div class="q-text md">${md(v.q.q)}</div>
         ${["choice", "multi"].includes(qui(p, v.q)) ? `<ol class="opt-list" type="A">${v.q.options.map(o => `<li>${inline(o)}</li>`).join("")}</ol>` : ""}
         <div class="ans"><span class="muted">正确答案：</span>${answerHTML(p, v.q)}</div>${v.q.note ? `<div class="note md">${md(v.q.note)}</div>` : ""}
-        <div class="row" style="margin-top:8px"><a class="btn small secondary" href="#/c/${pid}/${v.chapterId}${k ? "/" + k.id : ""}">看知识点</a><button class="small ghost" data-star="${esc(id)}">${r.star ? "★ 已收藏" : "☆ 收藏"}</button>${r.inBook ? `<button class="small ghost" data-out="${esc(id)}">移出</button>` : ""}</div></details>`;
-    }).join("")}</div>` : `<div class="empty">${filter === "star" ? "还没有收藏的题。" : "没有错题，继续保持！"}</div>`}`);
+        <div class="row" style="margin-top:8px"><a class="btn small secondary" href="#/c/${pid}/${v.chapterId}${k ? "/" + k.id : ""}">查看知识点</a><button class="small ghost" data-star="${esc(id)}">${r.star ? "★ 已收藏" : "☆ 收藏"}</button>${r.inBook ? `<button class="small ghost" data-out="${esc(id)}">移出</button>` : ""}</div></details>`;
+    }).join("")}</div>` : `<div class="empty">${filter === "star" ? "暂无收藏" : "暂无错题"}</div>`}`);
   pg.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { sessionStorage.setItem("zw_wf", b.dataset.f); wrongView(pid, b.dataset.f); });
   pg.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; const e = progEntry(pid, qm.get(id).q, null, { star: !R(id).star }); put(e.kind, e.id, e.data); b.textContent = e.data.star ? "★ 已收藏" : "☆ 收藏"; });
   pg.querySelectorAll("[data-out]").forEach(b => b.onclick = () => { const id = b.dataset.out; const e = progEntry(pid, qm.get(id).q, null, { inBook: false }); put(e.kind, e.id, e.data); wrongView(pid, filter); });
@@ -834,15 +858,14 @@ function projectMenuView(pid) {
   const pg = render(`
     <div class="section-title">资料与内容</div>
     <div class="card">
-      <a class="list-item link" href="#/import/${pid}"><span class="grow">导入 / 更新内容（JSON，先预览再写入）</span><span class="muted">›</span></a>
-      <a class="list-item link" href="#" id="export"><span class="grow">导出这个项目（JSON，可分享、备份、恢复）</span><span class="muted">›</span></a>
-      <div class="list-item"><span class="grow">上传考纲·教材·真题，AI 生成章节和知识点</span><span class="tag">第二期</span></div>
+      <a class="list-item link" href="#/import/${pid}"><span class="grow">导入内容</span><span class="muted">›</span></a>
+      <a class="list-item link" href="#" id="export"><span class="grow">导出项目</span><span class="muted">›</span></a>
     </div>
     <div class="section-title">基本信息</div>
     <div class="card">
       <label style="margin-top:0">项目名称</label><input id="name" value="${esc(p.data.name)}">
       <label>考试名称</label><input id="exam" value="${esc(p.data.exam || "")}" placeholder="例：日商簿記3級">
-      <label>简介（显示在章节目录上方，可留空）</label><textarea id="desc" class="prose" style="min-height:70px">${esc(p.data.desc || "")}</textarea>
+      <label>简介</label><textarea id="desc" class="prose" style="min-height:70px">${esc(p.data.desc || "")}</textarea>
       <button id="save" class="small" style="margin-top:8px">保存</button>
     </div>
     <div class="section-title">章节</div>
@@ -850,13 +873,13 @@ function projectMenuView(pid) {
       <div class="ch-btns"><button class="ghost" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="上移">↑</button><button class="ghost" data-mv="${i}" data-d="1" ${i < cs.length - 1 ? "" : "disabled"} aria-label="下移">↓</button><button class="ghost" data-ren="${c.id}">改名</button><a class="btn ghost" href="#/ce/${pid}/${c.id}">练习题</a><button class="danger" data-del="${c.id}">删除</button></div></div>`).join("") || `<div class="muted">还没有章节</div>`}
       <button id="add-c" class="secondary" style="width:100%;margin-top:10px">＋ 添加章节</button></div>
     <div class="section-title">题型</div>
-    <div class="card"><div class="muted">每个学习项目自己定义有哪些题型。导入的题目用「代号」标明题型；答题界面决定怎么作答和判分。</div>
+    <div class="card">
       ${qtypesOf(p).map((t, i) => `<div class="qt-row" data-i="${i}"><input class="qt-name" value="${esc(t.name)}" placeholder="名称"><input class="qt-id" value="${esc(t.id)}" placeholder="代号"><select class="qt-ui">${Object.entries(UIS).map(([k, v]) => `<option value="${k}" ${t.ui === k ? "selected" : ""}>${v}</option>`).join("")}</select><button class="small ghost qt-del" aria-label="删除">✕</button></div>`).join("")}
       <div class="row" style="margin-top:8px"><button id="qt-add" class="small secondary">＋ 题型</button><button id="qt-save" class="small">保存题型</button></div></div>
-    <div class="section-title">模拟考默认设置</div>
+    <div class="section-title">模拟考试</div>
     <div class="card"><div class="row"><div><label style="margin-top:0">题数</label><input id="ex-n" type="number" min="1" value="${p.data.examCfg?.count || 20}"></div><div><label style="margin-top:0">限时（分钟）</label><input id="ex-m" type="number" min="0" value="${p.data.examCfg?.minutes || 0}"></div></div>
       <button id="ex-save" class="small" style="margin-top:8px">保存</button></div>
-    <div class="section-title">其他</div>
+    <div class="section-title">数据</div>
     <div class="card"><div class="row"><button id="reset" class="ghost">清空学习记录</button><button id="del" class="danger">删除项目</button></div></div>`);
   const upd = patch => put("lp", pid, { ...get(pid).data, ...patch });
   $("#save", pg).onclick = () => { upd({ name: $("#name", pg).value.trim() || "未命名项目", exam: $("#exam", pg).value.trim(), desc: $("#desc", pg).value }); toast("已保存"); };
@@ -865,24 +888,24 @@ function projectMenuView(pid) {
   $("#add-c", pg).onclick = async () => { const c0 = store.ctx(); const t = await promptBox("章节名称"); if (!t) return; const key = sid(); if (await put("lc", `lc_${pid}_${key}`, { projectId: pid, key, order: (cs.at(-1)?.data.order ?? -1) + 1, title: t, intro: "", practice: [] }, undefined, c0)) projectMenuView(pid); };
   pg.querySelectorAll("[data-ren]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.ren); const t = await promptBox("章节名称", c.data.title); if (!t) return; if (await put("lc", c.id, { ...c.data, title: t }, undefined, c0)) projectMenuView(pid); });
   pg.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const i = +b.dataset.mv, d = +b.dataset.d; const list = cs.slice(); [list[i], list[i + d]] = [list[i + d], list[i]]; writeBatch(list.map((c, j) => ({ kind: "lc", id: c.id, data: { ...c.data, order: j } }))); projectMenuView(pid); });
-  pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.del); if (!await confirmBox("删除章节", `「${c.data.title}」和其中的知识点、练习题都会删除。`, "删除", "取消", true)) return; if (await remove([c.id, ...pointsOf(c.id).map(k => k.id)], c0)) projectMenuView(pid); });
+  pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.del); if (!await confirmBox("删除章节", `确定删除「${c.data.title}」及其中的知识点和练习题？`, "删除", "取消", true)) return; if (await remove([c.id, ...pointsOf(c.id).map(k => k.id)], c0)) projectMenuView(pid); });
   const readQT = () => [...pg.querySelectorAll(".qt-row")].map(r => ({ name: r.querySelector(".qt-name").value.trim(), id: r.querySelector(".qt-id").value.trim(), ui: r.querySelector(".qt-ui").value }));
   $("#qt-add", pg).onclick = () => { const qt = readQT(); qt.push({ id: "type" + (qt.length + 1), name: "新题型", ui: "self" }); upd({ qtypes: qt }); projectMenuView(pid); };
   pg.querySelectorAll(".qt-del").forEach(b => b.onclick = () => b.closest(".qt-row").remove());
   $("#qt-save", pg).onclick = () => {
     const qt = readQT(); const err = validateQtypes(qt); if (err) return toast(err, 4000);
     const used = new Set([...questionsOf(pid).values()].map(v => v.q.type)); const missing = [...used].filter(t => !qt.some(x => x.id === t));
-    if (missing.length) return toast(`还有题目在用这些题型，不能删：${missing.join("、")}`, 4000);
+    if (missing.length) return toast(`以下题型正在使用，无法删除：${missing.join("、")}`, 4000);
     upd({ qtypes: qt }); toast("题型已保存");
   };
   $("#reset", pg).onclick = async () => {
     const c0 = store.ctx();
-    if (!await confirmBox("清空学习记录", "已读、练习成绩、错题、收藏、小练习作答、模拟考记录和试卷都会清空，内容不变。", "清空", "取消", true)) return;
+    if (!await confirmBox("清空学习记录", "确定清空本项目的全部学习记录？", "清空", "取消", true)) return;
     inCtx(c0, () => resetProjectState(pid, false)); toast("已清空");
   };
   $("#del", pg).onclick = async () => {
     const c0 = store.ctx();
-    if (!await confirmBox("删除项目", `「${p.data.name}」的所有章节、知识点和学习记录都会删除，不能恢复。\n建议先「导出这个项目」留个备份。`, "删除", "取消", true)) return;
+    if (!await confirmBox("删除项目", `确定删除「${p.data.name}」及其全部内容和学习记录？此操作无法撤销。`, "删除", "取消", true)) return;
     inCtx(c0, () => resetProjectState(pid, true)); location.hash = "#/";
   };
 }
@@ -934,16 +957,16 @@ function qFormHTML(p, f, i) {
   const u = qtypeOf(p, f.type)?.ui || "self";
   const ta = (cls, val, ph, h = 70) => `<textarea class="${cls} prose" style="min-height:${h}px" placeholder="${esc(ph)}">${esc(val)}</textarea>`;
   let fields = "";
-  if (u === "choice" || u === "multi") fields = `<label>选项（一行一个）</label>${ta("f-opts", f.opts, "选项A\n选项B\n选项C")}
-    <label>${u === "multi" ? "正确选项（可多个，如 A,C）" : "正确选项（A / B / C…）"}</label><input class="f-ans" value="${esc(f.ans)}">
-    ${u === "multi" ? `<label class="chk"><input type="checkbox" class="f-partial" ${f.partial ? "checked" : ""}> 部分得分（按选对的比例给分，选错扣分）</label>` : ""}`;
+  if (u === "choice" || u === "multi") fields = `<label>选项（每行一个）</label>${ta("f-opts", f.opts, "选项A\n选项B\n选项C")}
+    <label>正确选项</label><input class="f-ans" value="${esc(f.ans)}">
+    ${u === "multi" ? `<label class="chk"><input type="checkbox" class="f-partial" ${f.partial ? "checked" : ""}> 部分得分</label>` : ""}`;
   else if (u === "tf") fields = `<label>正确答案</label><select class="f-ans"><option value="">请选择</option><option ${f.ans === "对" ? "selected" : ""}>对</option><option ${f.ans === "错" ? "selected" : ""}>错</option></select>
-    <label>两个按钮的文字（可留空 = 正确 / 错误）</label>${ta("f-opts", f.opts, "○\n×", 50)}`;
-  else if (u === "fill") fields = `<label>可接受的答案（一行一个，任一个都算对）</label>${ta("f-ans", f.ans, "答案", 50)}
-    <label>判分方式</label><select class="f-match"><option value="">跟随题型（默认宽松）</option>${Object.entries(MATCHES).map(([k, v]) => `<option value="${k}" ${f.match === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+    <label>选项文字</label>${ta("f-opts", f.opts, "○\n×", 50)}`;
+  else if (u === "fill") fields = `<label>正确答案（每行一个）</label>${ta("f-ans", f.ans, "答案", 50)}
+    <label>判分方式</label><select class="f-match"><option value="">默认</option>${Object.entries(MATCHES).map(([k, v]) => `<option value="${k}" ${f.match === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
   else if (u === "num") fields = `<div class="row"><div><label>正确数值</label><input class="f-ans" inputmode="decimal" value="${esc(f.ans)}"></div><div><label>允许误差 ±</label><input class="f-tol" inputmode="decimal" value="${esc(f.tol)}" placeholder="0"></div><div><label>单位</label><input class="f-unit" value="${esc(f.unit)}" placeholder="円"></div></div>`;
-  else if (u === "journal") fields = `<label>正确分录（一行一条：借 科目 金额 / 贷 科目 金额）</label>${ta("f-ans", f.ans, "借 仕入 10000\n贷 買掛金 10000")}`;
-  else if (u === "essay") fields = `<label>参考答案</label>${ta("f-ans", f.ans, "")}<label>评分要点（一行一条，自评时逐条打勾）</label>${ta("f-rubric", f.rubric, "要点1\n要点2", 60)}`;
+  else if (u === "journal") fields = `<label>正确分录</label>${ta("f-ans", f.ans, "借 仕入 10000\n贷 買掛金 10000")}`;
+  else if (u === "essay") fields = `<label>参考答案</label>${ta("f-ans", f.ans, "")}<label>评分要点（每行一条）</label>${ta("f-rubric", f.rubric, "要点1\n要点2", 60)}`;
   else fields = `<label>参考答案</label>${ta("f-ans", f.ans, "")}`;
   return `<div class="card qform" data-i="${i}">
     <div class="row" style="align-items:center"><span class="muted" style="flex:0 0 auto">第 ${i + 1} 题</span><select class="f-type">${qtypesOf(p).map(t => `<option value="${esc(t.id)}" ${t.id === f.type ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
@@ -969,7 +992,7 @@ function readForms(root, forms) {
 }
 function formsToQuestions(p, forms) {
   const errors = []; const qt = qtypesOf(p);
-  const out = forms.map((f, i) => { const raw = formToRaw(p, f); if (raw._bad) { errors.push(`第 ${i + 1} 题：分录「${raw._bad}」看不懂，要写成「借 科目 金额」`); return null; } return buildQ(qt, raw, `第 ${i + 1} 题`, errors); });
+  const out = forms.map((f, i) => { const raw = formToRaw(p, f); if (raw._bad) { errors.push(`第 ${i + 1} 题：分录格式错误「${raw._bad}」`); return null; } return buildQ(qt, raw, `第 ${i + 1} 题`, errors); });
   const ids = new Set(); for (const q of out) if (q) { if (ids.has(q.id)) errors.push(`题目 id「${q.id}」重复`); ids.add(q.id); }
   return { questions: out.filter(Boolean), errors };
 }
@@ -979,11 +1002,11 @@ function editorPage({ pid, draftKey, title, back, head, initial, forms, onSave, 
   let state = clone({ ...initial, forms });
   const saved = JSON.stringify(state);
   let dirty = false;
-  try { const d = JSON.parse(localStorage.getItem(draftKey) || "null"); if (d && JSON.stringify(d.state) !== saved) { state = d.state; dirty = true; toast("已恢复上次没保存的草稿", 3000); } } catch {}
+  try { const d = JSON.parse(localStorage.getItem(draftKey) || "null"); if (d && JSON.stringify(d.state) !== saved) { state = d.state; dirty = true; toast("已恢复未保存的草稿", 3000); } } catch {}
   setBar(title, back);
   document.body.classList.add("busy");
   const here = location.hash;
-  guard = to => (dirty && to !== here ? "有修改还没保存。离开的话，草稿会留在这台设备上，下次打开这里时恢复。" : null);
+  guard = to => (dirty && to !== here ? "有未保存的修改，草稿将保留在本设备。" : null);
   const store = () => { dirty = JSON.stringify(state) !== saved; try { if (dirty) localStorage.setItem(draftKey, JSON.stringify({ state, at: Date.now() })); else localStorage.removeItem(draftKey); } catch {} };
   const done = () => { try { localStorage.removeItem(draftKey); } catch {} dirty = false; guard = null; };
   const collect = pg => { pg.querySelectorAll("[data-field]").forEach(el => { state[el.dataset.field] = el.type === "checkbox" ? el.checked : el.value; }); readForms(pg, state.forms); };
@@ -991,9 +1014,9 @@ function editorPage({ pid, draftKey, title, back, head, initial, forms, onSave, 
     const pg = render(`${head(state)}
       <div class="section-title">${esc(label)}（${state.forms.length} 题）</div>
       ${state.forms.map((f, i) => qFormHTML(p, f, i)).join("")}
-      <button id="add-q" class="secondary" style="width:100%">＋ 添加一道题</button>
+      <button id="add-q" class="secondary" style="width:100%">＋ 添加题目</button>
       <div id="ferr" class="err-text"></div>
-      <div class="study-actions"><div class="row">${onDelete ? `<button id="del" class="danger">删除</button>` : ""}<button id="cancel" class="ghost">放弃修改</button><button id="save">保存</button></div></div>`);
+      <div class="study-actions"><div class="row">${onDelete ? `<button id="del" class="danger">删除</button>` : ""}<button id="cancel" class="ghost">放弃</button><button id="save">保存</button></div></div>`);
     pg.addEventListener("input", () => { collect(pg); store(); });
     pg.addEventListener("change", e => { collect(pg); store(); if (e.target.classList.contains("f-type")) draw(); });
     pg.querySelectorAll(".f-del").forEach(b => b.onclick = () => { collect(pg); state.forms.splice(+b.closest(".qform").dataset.i, 1); store(); draw(); });
@@ -1004,7 +1027,7 @@ function editorPage({ pid, draftKey, title, back, head, initial, forms, onSave, 
       collect(pg);
       const r = formsToQuestions(p, state.forms);
       const err = [...(validate?.(state, r.questions) || []), ...r.errors];
-      if (err.length) { $("#ferr", pg).textContent = err.slice(0, 8).join("\n"); $("#ferr", pg).scrollIntoView({ block: "center" }); return toast("有内容需要修改，见下方提示", 3000); }
+      if (err.length) { $("#ferr", pg).textContent = err.slice(0, 8).join("\n"); $("#ferr", pg).scrollIntoView({ block: "center" }); return toast("请修正以下错误", 3000); }
       const to = await onSave(state, r.questions);
       done(); toast("已保存"); location.hash = to;
     };
@@ -1023,11 +1046,11 @@ function pointEditView(pid, kid) {
     pid, draftKey: `zw_draft_${pid}_${isNew ? "new_" + cid : k.id}`, title: isNew ? "添加知识点" : "修改知识点", back: isNew ? `#/c/${pid}/${cid}` : `#/c/${pid}/${cid}/${k.id}`, label: "小练习",
     initial: { title: k.data.title, body: k.data.body, flag: !!k.data.flag }, forms: (k.data.quiz || []).map(q => toForm(p, q)),
     head: s => `<div class="card"><label style="margin-top:0">标题</label><input data-field="title" value="${esc(s.title)}">
-      <label>讲解（支持 **粗体**、- 列表、> 要点、| 表格 |、\`\`\`代码\`\`\`、$公式$、![图](网址)）</label><textarea data-field="body" class="prose" style="min-height:240px">${esc(s.body)}</textarea>
-      <label class="chk"><input type="checkbox" data-field="flag" ${s.flag ? "checked" : ""}> 标记这个知识点有误</label></div>`,
+      <label>正文</label><textarea data-field="body" class="prose" style="min-height:240px">${esc(s.body)}</textarea>
+      <label class="chk"><input type="checkbox" data-field="flag" ${s.flag ? "checked" : ""}> 标记有误</label></div>`,
     validate: (s, qs) => [...(String(s.title).trim() ? [] : ["请填写标题"]), ...(dupIds(pid, qs, k.id) ? [dupIds(pid, qs, k.id)] : [])],
     onSave: async (s, quiz) => { const cur = get(k.id)?.data || k.data; await put("lk", k.id, { ...cur, title: s.title.trim(), body: s.body, quiz, flag: s.flag || undefined }); return `#/c/${pid}/${cid}/${k.id}`; },
-    onDelete: isNew ? null : async () => { const c0 = store.ctx(); if (!await confirmBox("删除知识点", `「${k.data.title}」和它的小练习会被删除。`, "删除", "取消", true)) return null; if (!(await remove([k.id], c0))) return null; return `#/c/${pid}/${cid}`; },
+    onDelete: isNew ? null : async () => { const c0 = store.ctx(); if (!await confirmBox("删除知识点", `确定删除「${k.data.title}」？`, "删除", "取消", true)) return null; if (!(await remove([k.id], c0))) return null; return `#/c/${pid}/${cid}`; },
   });
 }
 function practiceEditView(pid, cid) {
@@ -1035,7 +1058,7 @@ function practiceEditView(pid, cid) {
   editorPage({
     pid, draftKey: `zw_draft_${pid}_prac_${cid}`, title: `课后练习 · ${c.data.title}`, back: `#/c/${pid}/${cid}`, label: "课后练习",
     initial: {}, forms: (c.data.practice || []).map(q => toForm(p, q)),
-    head: () => (c.data.practice || []).length ? "" : `<div class="muted">这一章还没有单独的课后练习，现在课后练习用的是各知识点的小练习。在这里加题后，课后练习就改用这里的题。</div>`,
+    head: () => "",
     validate: (s, qs) => { const d = dupIds(pid, qs, null, cid); return d ? [d] : []; },
     onSave: async (s, practice) => { await put("lc", cid, { ...get(cid).data, practice }); return `#/c/${pid}/${cid}`; },
   });
@@ -1047,7 +1070,7 @@ function dupIds(pid, qs, exceptPointId, exceptPracticeOf) {
     for (const k of pointsOf(c.id)) if (k.id !== exceptPointId) for (const q of k.data.quiz || []) others.add(q.id);
     if (c.id !== exceptPracticeOf) for (const q of c.data.practice || []) others.add(q.id);
   }
-  const d = qs.find(q => others.has(q.id)); return d ? `题目 id「${d.id}」和项目里别的题重复了` : null;
+  const d = qs.find(q => others.has(q.id)); return d ? `题目 id「${d.id}」与项目内其他题目重复` : null;
 }
 
 // ---------- 导入：校验 → 预览 → 一次写入 ----------
@@ -1056,7 +1079,7 @@ function validateQtypes(qt) {
   if (!Array.isArray(qt) || !qt.length) return "题型列表不能为空";
   const seen = new Set();
   for (const [i, t] of qt.entries()) {
-    if (!t || typeof t !== "object") return `题型第 ${i + 1} 项格式不对`;
+    if (!t || typeof t !== "object") return `题型第 ${i + 1} 项格式错误`;
     if (typeof t.id !== "string" || !t.id.trim()) return `题型第 ${i + 1} 项缺少代号 id`;
     if (seen.has(t.id.trim())) return `题型代号「${t.id}」重复`; seen.add(t.id.trim());
     if (!UI_KEYS.includes(t.ui)) return `题型「${t.id}」的 ui 只能是：${UI_KEYS.join(" / ")}`;
@@ -1077,17 +1100,17 @@ const TF_T = [true, "对", "正确", "○", "◯", "T", "true", "True", "TRUE", 
 // 校验一题，返回规范化后的题目；有问题时写进 errors（带位置）并返回 null
 function buildQ(qtypes, o, where, errors) {
   const fail = m => { errors.push(`${where}：${m}`); return null; };
-  if (!o || typeof o !== "object" || Array.isArray(o)) return fail("格式不对，应该是 {…}");
+  if (!o || typeof o !== "object" || Array.isArray(o)) return fail("格式错误，应该是 {…}");
   if (typeof o.q !== "string" || !o.q.trim()) return fail("缺少题目 q");
   const type = o.type == null ? (Array.isArray(o.options) ? "choice" : "") : String(o.type);
   const t = qtypes.find(x => x.id === type); if (!t) return fail(`题型「${type || "（空）"}」不在这个项目的题型列表里`);
-  if (o.note != null && typeof o.note !== "string") return fail("解析 note 要是文字");
-  if (o.id != null && ((typeof o.id !== "string" && typeof o.id !== "number") || !String(o.id).trim())) return fail("id 要是文字");
+  if (o.note != null && typeof o.note !== "string") return fail("解析 note 须为文本");
+  if (o.id != null && ((typeof o.id !== "string" && typeof o.id !== "number") || !String(o.id).trim())) return fail("id 须为文本");
   const q = { id: o.id != null ? String(o.id).trim() : "q-" + sid(), type, q: o.q.trim(), note: (o.note || "").trim() };
   if (o.flag) q.flag = true;
   const a = o.answer, u = t.ui;
   const needOpts = () => {
-    if (!Array.isArray(o.options)) return fail("选项 options 要是数组，例如 [\"甲\",\"乙\"]");
+    if (!Array.isArray(o.options)) return fail("选项 options 须为数组，例如 [\"甲\",\"乙\"]");
     if (o.options.length < 2 || o.options.length > 8) return fail("选项要有 2~8 个");
     if (o.options.some(x => (typeof x !== "string" && typeof x !== "number") || !String(x).trim())) return fail("选项不能为空");
     return o.options.map(x => String(x).trim());
@@ -1110,7 +1133,7 @@ function buildQ(qtypes, o, where, errors) {
   else if (u === "fill") {
     // 多个可接受答案只用数组表示；字符串就是一个答案（里面的 / 不拆开，避免把 1/2 拆成 1 和 2）
     const list = Array.isArray(a) ? a : [a];
-    if (!list.length || list.some(x => (typeof x !== "string" && typeof x !== "number") || !String(x).trim())) return fail("填空题答案要是文字，或者文字数组（多个答案都算对）");
+    if (!list.length || list.some(x => (typeof x !== "string" && typeof x !== "number") || !String(x).trim())) return fail("填空题答案须为文本，或者文字数组（多个答案都算对）");
     q.answer = list.map(x => String(x).trim());
     if (o.match != null && o.match !== "") { if (!MATCHES[o.match]) return fail(`match 只能是：${Object.keys(MATCHES).join(" / ")}`); q.match = o.match; }
   }
@@ -1118,7 +1141,7 @@ function buildQ(qtypes, o, where, errors) {
     const n = typeof a === "number" ? a : parseNum(a); if (!Number.isFinite(n)) return fail(`数值题答案「${a ?? ""}」不是数字`);
     q.answer = n;
     if (o.tol != null && o.tol !== "") { const tl = typeof o.tol === "number" ? o.tol : parseNum(o.tol); if (!Number.isFinite(tl) || tl < 0) return fail("允许误差 tol 要是 0 或正数"); if (tl) q.tol = tl; }
-    if (o.unit != null) { if (typeof o.unit !== "string") return fail("单位 unit 要是文字"); if (o.unit.trim()) q.unit = o.unit.trim(); }
+    if (o.unit != null) { if (typeof o.unit !== "string") return fail("单位 unit 须为文本"); if (o.unit.trim()) q.unit = o.unit.trim(); }
   }
   else if (u === "journal") {
     if (!a || typeof a !== "object" || !Array.isArray(a.debit) || !Array.isArray(a.credit) || !a.debit.length || !a.credit.length) return fail("分录答案要写成 {\"debit\":[{\"acct\":\"仕入\",\"amt\":10000}],\"credit\":[…]}");
@@ -1128,9 +1151,9 @@ function buildQ(qtypes, o, where, errors) {
     q.answer = { debit: d, credit: c };
   }
   else {
-    if (a != null && typeof a !== "string" && typeof a !== "number") return fail("参考答案要是文字");
+    if (a != null && typeof a !== "string" && typeof a !== "number") return fail("参考答案须为文本");
     q.answer = a == null ? "" : String(a);
-    if (u === "essay" && o.rubric != null) { if (!Array.isArray(o.rubric) || o.rubric.some(x => typeof x !== "string" || !x.trim())) return fail("评分要点 rubric 要是文字数组"); if (o.rubric.length) q.rubric = o.rubric.map(x => x.trim()); }
+    if (u === "essay" && o.rubric != null) { if (!Array.isArray(o.rubric) || o.rubric.some(x => typeof x !== "string" || !x.trim())) return fail("评分要点 rubric 须为文本数组"); if (o.rubric.length) q.rubric = o.rubric.map(x => x.trim()); }
   }
   return q;
 }
@@ -1141,14 +1164,14 @@ const safeKey = (k, fallback) => { const s = k == null ? "" : String(k).trim().r
 function planImport(j, opts = {}) {
   const errors = [];
   if (!j || typeof j !== "object" || Array.isArray(j)) return { errors: ["文件最外层要是 { … }（一个学习项目）"] };
-  if (j.name != null && typeof j.name !== "string") errors.push("name 要是文字");
+  if (j.name != null && typeof j.name !== "string") errors.push("name 须为文本");
   if (!Array.isArray(j.chapters)) errors.push("缺少 chapters（章节数组）");
   const pid = opts.pid || "lp-" + sid();
   const raw = items.get(pid); if (raw && !raw.deleted && raw.kind !== "lp") return { errors: ["目标不是学习项目"] };
   const old = get(pid);
   const qtypes = j.qtypes != null ? j.qtypes : old?.data.qtypes || DEFAULT_QTYPES;
   const qtErr = validateQtypes(qtypes); if (qtErr) errors.push(qtErr);
-  if (j.examCfg != null && (typeof j.examCfg !== "object" || (j.examCfg.count != null && !(Number.isInteger(j.examCfg.count) && j.examCfg.count > 0)) || (j.examCfg.minutes != null && !(Number(j.examCfg.minutes) >= 0)))) errors.push("examCfg 格式不对：count 是正整数，minutes 是 0 或正数");
+  if (j.examCfg != null && (typeof j.examCfg !== "object" || (j.examCfg.count != null && !(Number.isInteger(j.examCfg.count) && j.examCfg.count > 0)) || (j.examCfg.minutes != null && !(Number(j.examCfg.minutes) >= 0)))) errors.push("examCfg 格式错误：count 是正整数，minutes 是 0 或正数");
   if (errors.length) return { errors };
   const qt = qtypes.map(t => ({ id: t.id.trim(), name: String(t.name || t.id).trim(), ui: t.ui, ...(t.match ? { match: t.match } : {}) }));
   const pdata = { ...(old?.data || {}), name: (j.name || old?.data.name || "未命名项目").trim(), exam: String(j.exam ?? old?.data.exam ?? ""), desc: String(j.desc ?? old?.data.desc ?? ""), qtypes: qt, examCfg: j.examCfg || old?.data.examCfg || { count: 20, minutes: 0 }, order: old?.data.order ?? projects().length };
@@ -1157,21 +1180,21 @@ function planImport(j, opts = {}) {
   const checkQ = (q, where) => { if (!q) return null; if (qids.has(q.id)) { errors.push(`${where}：题目 id「${q.id}」重复`); return null; } qids.add(q.id); return q; };
   j.chapters.forEach((c, ci) => {
     const cw = `第${ci + 1}章${c?.title ? `「${String(c.title).slice(0, 12)}」` : ""}`;
-    if (!c || typeof c !== "object" || Array.isArray(c)) return errors.push(`${cw}：格式不对`);
+    if (!c || typeof c !== "object" || Array.isArray(c)) return errors.push(`${cw}：格式错误`);
     if (typeof c.title !== "string" || !c.title.trim()) errors.push(`${cw}：缺少标题 title`);
-    if (c.intro != null && typeof c.intro !== "string") errors.push(`${cw}：导语 intro 要是文字`);
-    if (c.points != null && !Array.isArray(c.points)) return errors.push(`${cw}：points 要是数组`);
-    if (c.practice != null && !Array.isArray(c.practice)) return errors.push(`${cw}：practice 要是数组`);
+    if (c.intro != null && typeof c.intro !== "string") errors.push(`${cw}：导语 intro 须为文本`);
+    if (c.points != null && !Array.isArray(c.points)) return errors.push(`${cw}：points 须为数组`);
+    if (c.practice != null && !Array.isArray(c.practice)) return errors.push(`${cw}：practice 须为数组`);
     const ckey = safeKey(c.id, `c${ci + 1}`); if (ckeys.has(ckey)) errors.push(`${cw}：章节 id「${ckey}」重复`); ckeys.add(ckey);
     const cid = `lc_${pid}_${ckey}`;
     const practice = (c.practice || []).map((o, i) => checkQ(buildQ(qt, o, `${cw} 课后练习第${i + 1}题`, errors), `${cw} 课后练习第${i + 1}题`)).filter(Boolean);
     puts.push({ kind: "lc", id: cid, data: { projectId: pid, key: ckey, order: ci, title: String(c.title || "").trim(), intro: String(c.intro || ""), practice } });
     (c.points || []).forEach((k, ki) => {
       const kw = `${cw} 知识点${ki + 1}${k?.title ? `「${String(k.title).slice(0, 12)}」` : ""}`;
-      if (!k || typeof k !== "object" || Array.isArray(k)) return errors.push(`${kw}：格式不对`);
+      if (!k || typeof k !== "object" || Array.isArray(k)) return errors.push(`${kw}：格式错误`);
       if (typeof k.title !== "string" || !k.title.trim()) errors.push(`${kw}：缺少标题 title`);
-      if (k.body != null && typeof k.body !== "string") errors.push(`${kw}：讲解 body 要是文字`);
-      if (k.quiz != null && !Array.isArray(k.quiz)) return errors.push(`${kw}：quiz 要是数组`);
+      if (k.body != null && typeof k.body !== "string") errors.push(`${kw}：讲解 body 须为文本`);
+      if (k.quiz != null && !Array.isArray(k.quiz)) return errors.push(`${kw}：quiz 须为数组`);
       const kkey = safeKey(k.id, `${ckey}-k${ki + 1}`); if (kkeys.has(kkey)) errors.push(`${kw}：知识点 id「${kkey}」重复`); kkeys.add(kkey);
       const quiz = (k.quiz || []).map((o, i) => checkQ(buildQ(qt, o, `${kw} 小练习第${i + 1}题`, errors), `${kw} 小练习第${i + 1}题`)).filter(Boolean);
       puts.push({ kind: "lk", id: `lk_${pid}_${kkey}`, data: { projectId: pid, chapterId: cid, key: kkey, order: ki, title: String(k.title || "").trim(), body: String(k.body || ""), quiz } });
@@ -1199,30 +1222,29 @@ function exportProject(pid) {
 }
 function importView(pid) {
   const p = pid && get(pid);
-  setBar(p ? "导入 / 更新内容" : "导入学习项目", p ? `#/pm/${pid}` : "#/"); setTab("home");
+  setBar(p ? "导入内容" : "导入学习项目", p ? `#/pm/${pid}` : "#/"); setTab("home");
   const pg = render(`
     <div class="card">
-      <div class="muted">${p ? `导入的内容会替换「${esc(p.data.name)}」现在的章节和知识点（学习记录按题目 id 保留）。写入前会先给你看改动预览。` : "导入一个完整的学习项目（也可以导入「导出这个项目」得到的文件）。写入前会先预览。"}</div>
-      <label class="btn secondary" style="display:block;margin-top:10px">选择 JSON 文件<input id="file" type="file" accept=".json,application/json" hidden></label>
-      <label>或者把 JSON 粘贴到这里</label><textarea id="txt" placeholder='{"name":"…","chapters":[…]}'></textarea>
-      <button id="check" style="width:100%;margin-top:10px">检查并预览</button>
+      <label class="btn secondary" style="display:block;margin-top:0">选择 JSON 文件<input id="file" type="file" accept=".json,application/json" hidden></label>
+      <label>或粘贴 JSON</label><textarea id="txt" placeholder='{"name":"…","chapters":[…]}'></textarea>
+      <button id="check" style="width:100%;margin-top:10px">预览</button>
     </div>
     <div id="out"></div>
     <div class="section-title">格式</div>
-    <div class="card"><div class="row"><button id="tpl-dl" class="small secondary">下载模板</button><button id="tpl-use" class="small secondary">把模板填进上面</button></div>
+    <div class="card"><div class="row"><button id="tpl-dl" class="small secondary">下载模板</button><button id="tpl-use" class="small secondary">填入模板</button></div>
       <details style="margin-top:10px"><summary>格式说明</summary><pre class="fmt">${esc(FORMAT_NOTES)}</pre></details>
-      <details style="margin-top:6px"><summary>模板（可以直接导入的 JSON）</summary><pre class="fmt">${esc(JSON.stringify(TEMPLATE, null, 2))}</pre></details></div>`);
+      <details style="margin-top:6px"><summary>模板</summary><pre class="fmt">${esc(JSON.stringify(TEMPLATE, null, 2))}</pre></details></div>`);
   $("#file", pg).onchange = async e => { const f = e.target.files[0]; if (f) $("#txt", pg).value = await f.text(); };
   $("#tpl-dl", pg).onclick = () => download("知万物-模板.json", JSON.stringify(TEMPLATE, null, 2));
   $("#tpl-use", pg).onclick = () => { $("#txt", pg).value = JSON.stringify(TEMPLATE, null, 2); };
   $("#check", pg).onclick = () => {
     const out = $("#out", pg);
-    let j; try { j = JSON.parse($("#txt", pg).value); } catch (e) { out.innerHTML = `<div class="card err-card">JSON 格式不对：${esc(e.message)}</div>`; return; }
+    let j; try { j = JSON.parse($("#txt", pg).value); } catch (e) { out.innerHTML = `<div class="card err-card">JSON 格式错误：${esc(e.message)}</div>`; return; }
     const show = target => {
       const plan = planImport(j, { pid: target || undefined });
-      if (plan.errors.length) { out.innerHTML = `<div class="card err-card"><b>有 ${plan.errors.length} 个问题，没有导入任何内容：</b><ul>${plan.errors.slice(0, 20).map(e => `<li>${esc(e)}</li>`).join("")}</ul>${plan.errors.length > 20 ? `<div>……还有 ${plan.errors.length - 20} 个</div>` : ""}</div>`; return; }
+      if (plan.errors.length) { out.innerHTML = `<div class="card err-card"><b>发现 ${plan.errors.length} 处错误，未导入：</b><ul>${plan.errors.slice(0, 20).map(e => `<li>${esc(e)}</li>`).join("")}</ul>${plan.errors.length > 20 ? `<div>……还有 ${plan.errors.length - 20} 个</div>` : ""}</div>`; return; }
       const d = plan.diff;
-      out.innerHTML = `<div class="card preview"><b>预览：${plan.old ? `更新「${esc(plan.old.data.name)}」` : `新建「${esc(plan.name)}」`}</b>
+      out.innerHTML = `<div class="card preview"><b>${plan.old ? `更新「${esc(plan.old.data.name)}」` : `新建「${esc(plan.name)}」`}</b>
         <div>${plan.chapters} 章 · ${plan.points} 个知识点 · ${plan.questions} 道题</div>
         ${plan.old ? `<table class="diff"><tr><th></th><th>章节</th><th>知识点</th></tr><tr><td>新增</td><td>${d.add.lc}</td><td>${d.add.lk}</td></tr><tr><td>修改</td><td>${d.mod.lc}</td><td>${d.mod.lk}</td></tr><tr><td class="bad">删除</td><td>${d.del.lc}</td><td>${d.del.lk}</td></tr></table><div class="muted">没变的 ${d.same} 项。</div>` : ""}
         <div class="row" style="margin-top:10px"><button class="ghost" id="imp-cancel">取消</button><button id="imp-go">确认导入</button></div></div>`;
@@ -1232,7 +1254,7 @@ function importView(pid) {
     // 文件里带着已有项目的 id（从这里导出的）→ 选更新它，还是导入成新项目
     const match = !p && typeof j?.id === "string" && get(j.id)?.kind === "lp" ? get(j.id) : null;
     if (match) {
-      out.innerHTML = `<div class="card preview"><b>这个文件对应已有的项目「${esc(match.data.name)}」</b><div class="row" style="margin-top:10px"><button class="secondary" id="as-new">导入成新项目</button><button id="as-upd">更新这个项目</button></div></div>`;
+      out.innerHTML = `<div class="card preview"><b>已存在项目「${esc(match.data.name)}」</b><div class="row" style="margin-top:10px"><button class="secondary" id="as-new">作为新项目导入</button><button id="as-upd">更新现有项目</button></div></div>`;
       $("#as-new", out).onclick = () => show(null); $("#as-upd", out).onclick = () => show(match.id);
     } else show(pid || null);
   };
@@ -1258,7 +1280,7 @@ const TEMPLATE = {
   qtypes: [{ id: "choice", name: "选择题", ui: "choice" }, { id: "tf", name: "判断题", ui: "tf" }, { id: "fill", name: "填空题", ui: "fill" }],
   examCfg: { count: 20, minutes: 30 },
   chapters: [{
-    id: "ch1", title: "第1章 标题", intro: "本章导语（可留空）",
+    id: "ch1", title: "第1章 标题", intro: "",
     points: [{ id: "ch1-1", title: "知识点标题", body: "讲解内容。\n\n> 要点：……", quiz: [
       { id: "q1", type: "choice", q: "题目", options: ["甲", "乙", "丙"], answer: "B", note: "解析" },
       { id: "q2", type: "tf", q: "题目", answer: "对", note: "解析" },
@@ -1268,32 +1290,41 @@ const TEMPLATE = {
 };
 
 // ---------- 设置 ----------
-function settingsView() {
+function settingsView(sub) {
+  if (sub === "account") return accountView();
+  if (sub === "read") return readSettingsView();
+  if (sub === "sound") return soundSettingsView();
   setBar("设置"); setTab("settings");
-  const pg = render(`
-    <div class="section-title">账号与同步</div>
-    <div class="card">${!sb ? `<div class="muted">云同步未配置。</div>` : sbUser ? `<div>已登录：<b>${esc(sbUser.email)}</b></div><div class="muted">和旧版刷题 App 用同一个账号，数据互通。</div>
-      <div class="row" style="margin-top:10px"><button id="sync">立即同步</button><button id="logout" class="ghost">退出登录</button></div>`
-      : `<div class="muted">用旧版刷题 App 的邮箱和密码登录。换另一个账号登录时，这台设备上原来账号的数据会先清掉（云端的不受影响）。</div>
-      <label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password">
-      <button id="login" style="width:100%;margin-top:10px">登录</button><div class="muted" style="margin-top:8px">没有账号或忘记密码：到<a href="../#/settings">旧版的设置</a>里注册或重设。</div>`}</div>
-    <div class="section-title">阅读</div>
-    <div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">正文字号 <span id="fs-v">${readSize()}</span></label><input id="fs" type="range" min="14" max="24" value="${readSize()}" style="width:100%"></div>
-    <div class="section-title">关于</div>
-    <div class="card"><div>知万物 ${VERSION}</div><div class="muted">旧版刷题 App：<a href="../">打开旧版</a></div></div>`);
-  $("#sync", pg)?.addEventListener("click", () => syncNow(true));
-  $("#logout", pg)?.addEventListener("click", async () => {
-    const left = [...items.values()].filter(it => it.dirty && !it.local).length;
-    if (!await confirmBox("退出登录", `退出后这台设备上的学习数据会清掉，下次登录再从云端取回。${left ? `\n还有 ${left} 条修改没同步上去，会先尝试上传；传不上去的会存在这台设备上，下次用这个账号登录时再上传。` : ""}`, "退出", "取消")) return;
-    await store.logout(); P = null; settingsView();
+  render(`<div class="card">
+      <a class="list-item link" href="#/settings/account"><span class="grow">账号与同步</span><span class="muted">${sbUser ? esc(sbUser.email) : "未登录"} ›</span></a>
+      <a class="list-item link" href="#/settings/read"><span class="grow">阅读</span><span class="muted">›</span></a>
+      <a class="list-item link" href="#/settings/sound"><span class="grow">音效</span><span class="muted">${soundVolume() ? soundVolume() + "%" : "关闭"} ›</span></a>
+    </div>`);
+}
+function accountView() {
+  setBar("账号与同步", "#/settings"); setTab("settings");
+  const pg = render(`<div class="card" id="acc"></div>`);
+  renderAccount($("#acc", pg), store, {
+    toast, sound: k => playSound(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
+    onChange: () => { sbUser = store.user; accountView(); },
+    onSync: () => syncNow(true),
+    onLogout: async () => {
+      const left = [...items.values()].filter(it => it.dirty && !it.local).length;
+      if (!await confirmBox("退出登录", `退出后将清除本设备上的学习数据。${left ? `\n${left} 条记录尚未同步，将保留在本设备，重新登录后上传。` : ""}`, "退出", "取消")) return;
+      await store.logout(); sbUser = store.user; P = null; accountView();
+    },
   });
-  $("#login", pg)?.addEventListener("click", async () => {
-    const { error } = await store.login($("#em", pg).value.trim(), $("#pw", pg).value);
-    if (error) return toast("登录失败：" + error.message, 4000);
-    toast("登录成功，正在同步…"); settingsView();
-  });
-
+}
+function readSettingsView() {
+  setBar("阅读", "#/settings"); setTab("settings");
+  const pg = render(`<div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">正文字号 <span id="fs-v">${readSize()}</span></label><input id="fs" type="range" min="14" max="24" value="${readSize()}" style="width:100%"></div>`);
   $("#fs", pg).oninput = e => { localStorage.setItem("zw_fs", e.target.value); $("#fs-v", pg).textContent = e.target.value; applySize(); };
+}
+function soundSettingsView() {
+  setBar("音效", "#/settings"); setTab("settings");
+  const pg = render(`<div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">音量 <span id="sv">${soundVolume()}%</span></label><input id="snd" type="range" min="0" max="100" value="${soundVolume()}" style="width:100%"></div>`);
+  $("#snd", pg).oninput = e => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = +e.target.value; localStorage.setItem("sc_settings", JSON.stringify(o)); $("#sv", pg).textContent = e.target.value + "%"; };
+  $("#snd", pg).onchange = () => playSound("correct");
 }
 const readSize = () => +(localStorage.getItem("zw_fs") || 17);
 const applySize = () => document.documentElement.style.setProperty("--read-size", readSize() + "px");
@@ -1305,7 +1336,7 @@ async function onHashChange() {
     const msg = guard(to);
     if (msg) {
       history.replaceState(null, "", curHash);
-      if (!await confirmBox("要离开这个页面吗？", msg, "离开", "留下")) return;
+      if (!await confirmBox("离开此页面？", msg, "离开", "取消")) return;
       guard = null; history.pushState(null, "", to);
     }
   }
@@ -1329,7 +1360,7 @@ function route(fromSync) {
     case "k": pointEditView(h[1], h[2]); break;
     case "ce": practiceEditView(h[1], h[2]); break;
     case "import": importView(h[1]); break;
-    case "settings": settingsView(); break;
+    case "settings": settingsView(h[1]); break;
     default: homeView(); savePos("#/");
   }
   if (keep) window.scrollTo(0, y);
@@ -1339,7 +1370,7 @@ function route(fromSync) {
 const DEMO_ID = "lp-demo-boki3";
 const DEMO = {
   name: "示例：簿記3級 入门", exam: "日商簿記3級",
-  desc: "这是一个示例项目，用来体验知万物的用法：按章节读知识点，做每个知识点下面的小练习，读完一章后滑到底进入课后练习，全部学完再做模拟考。可以在右上角 ⋯ 里删除。",
+  desc: "",
   qtypes: [{ id: "choice", name: "选择题", ui: "choice" }, { id: "tf", name: "判断题", ui: "tf" }, { id: "fill", name: "填空题", ui: "fill" }, { id: "shiwake", name: "仕訳", ui: "journal" }, { id: "calc", name: "计算题", ui: "num" }],
   examCfg: { count: 10, minutes: 10 },
   chapters: [

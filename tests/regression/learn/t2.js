@@ -103,7 +103,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; log('FAIL', m); } else 
   // Import tests
   const imp = async (obj, pid) => { await pg.goto(B + '#/'); await W(100); await pg.goto(B + '#/import' + (pid ? '/' + pid : '')); await pg.screenshot({path:'/tmp/t/dbg.png'}); await W(200); await pg.fill('#txt', typeof obj === 'string' ? obj : JSON.stringify(obj)); await pg.click('#check'); await W(200); return pg.textContent('#out'); };
   let out = await imp({ name: 'X', chapters: [{ title: 'a', points: [{ title: 'p', quiz: [{ type: 'choice', q: 'x', options: ['1', '2'], answer: '⑥' }, { type: 'choice', q: 'y', options: '12', answer: 'A' }, { type: 'choice', q: 'z', options: ['1','2'], answer: 1.5 }] }] }] });
-  ok(/有 3 个问题/.test(out), 'B07 invalid answers/options rejected: ' + out.slice(0, 120));
+  ok(/发现 3 处错误/.test(out), 'B07 invalid answers/options rejected: ' + out.slice(0, 120));
   out = await imp({ name: 'X', chapters: [{ id: 'c', title: 'a' }, { id: 'c', title: 'b' }] });
   ok(/重复/.test(out), 'B01 duplicate chapter ids rejected');
   // B15 template import
@@ -167,7 +167,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; log('FAIL', m); } else 
   // old app in tab also loads and receives
   const pg3 = await ctx.newPage(); const e3 = []; pg3.on('pageerror', e => e3.push(e.message));
   await pg3.goto(ROOT + '#/settings'); await pg3.waitForTimeout(1000);
-  ok(e3.length === 0 && await pg3.locator('text=知万物').count() > 0, 'old app OK ' + e3.join());
+  ok(e3.length === 0 && await pg3.locator('text=知万物').count() === 0, 'old app OK, no shortcut to 知万物 ' + e3.join());
   // B02 owner logic via module
   const r = await pg3.evaluate(async () => {
     const g = await import('/shared/db-guard.js');

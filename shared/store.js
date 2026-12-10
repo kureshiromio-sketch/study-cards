@@ -151,9 +151,30 @@ export function createStore(o) {
     if (r?.changed && S.ready) toast("本机数据已换成这个账号的", 3000);
   });
 
+  // 邮件链接、Google 登录回跳时地址栏带着 #access_token=… 或 #error=…（Supabase 在 createClient 时读取）。
+  // 这里先记下类型，start() 之后清掉地址栏，回到跳转前的页面（App 用 # 做路由）。
+  const RETURN_KEY = "sc_auth_return";
+  function readAuthHash() {
+    let h = ""; try { h = location.hash || ""; } catch {}
+    const p = new URLSearchParams(h.replace(/^#/, ""));
+    const has = p.has("access_token") || p.has("error_description") || p.has("error");
+    if (!has) return null;
+    const r = { type: p.get("type") || "", error: p.get("error_description") || p.get("error") || "" };
+    if (r.type === "recovery") S.recovery = true;
+    if (r.error) S.authError = r.error.replace(/\+/g, " ");
+    return r;
+  }
+  function cleanAuthHash(r) {
+    if (!r) return;
+    let back = ""; try { back = sessionStorage.getItem(RETURN_KEY) || ""; sessionStorage.removeItem(RETURN_KEY); } catch {}
+    const to = S.recovery || S.authError ? (o.accountHash || o.settingsHash || "#/settings") : back;
+    try { history.replaceState(null, "", location.pathname + location.search + to); } catch {}
+  }
+
   async function initAuth() {
     const url = o.sbUrl?.(), key = o.sbKey?.();
     if (!url || !key) return;
+    const fromLink = readAuthHash();
     try {
       // 路径按页面地址解析（不是按本模块的位置）
       const { createClient } = await import(new URL(o.supabaseEsm, location.href).href);
@@ -167,14 +188,16 @@ export function createStore(o) {
         const u = storedSessionUser(url);
         if (u) { S.user = u; S.offlineAuth = true; }
       }
+      cleanAuthHash(fromLink);
       S.sb.auth.onAuthStateChange((ev, session) => {
         const u = session?.user || null;
+        if (ev === "PASSWORD_RECOVERY") S.recovery = true;
         if (ev === "INITIAL_SESSION") return;
         if (u) S.offlineAuth = false;
         if ((u?.id || null) !== (S.user?.id || null)) { S.user = u; if (S.ready) adopt().then(() => { o.onData?.(null); if (S.user) S.syncNow(); }); }
         else if (u) S.user = u;
       });
-    } catch (e) { console.error(e); S.sb = null; dot("err"); }
+    } catch (e) { console.error(e); S.sb = null; dot("err"); cleanAuthHash(fromLink); }
   }
 
   S.start = async () => {
@@ -188,6 +211,8 @@ export function createStore(o) {
     await adopt(); // 先迁移；失败就锁定（见 ensureMigrated）
     if (S.migrationFailed) toast("本地数据升级失败，已保持原样：" + (S.migrationFailed.message || S.migrationFailed), 5000);
     S.ready = true;
+    // 邮件链接过期、Google 登录被拒绝：回到设置页后提示原因（文字由 shared/account.js 翻译）
+    if (S.authError) { const m = S.authError; S.authError = null; import("./account.js").then(a => toast("登录失败：" + a.authMessage({ message: m }), 6000)).catch(() => toast("登录失败：" + m, 6000)); }
     G.onBroadcast(onMsg);
     addEventListener("online", () => S.syncNow());
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") S.schedule(500); });
@@ -242,11 +267,41 @@ export function createStore(o) {
 
   // ---------- 账号 ----------
   S.login = async (email, password) => {
-    if (!S.sb) return { error: new Error("云同步没有配置") };
+    if (!S.sb) return { error: new Error("云同步未配置") };
     const { data, error } = await S.sb.auth.signInWithPassword({ email, password });
     if (error) return { error };
     return S.setSession(data.session);
   };
+  // 跳转到 Google 选择账号；回来后由 Supabase 读出会话，照常走 onAuthStateChange / start() → adopt（归属核对、锁定、暂存规则不变）
+  const backUrl = () => location.origin + location.pathname;
+  S.loginWithGoogle = async () => {
+    if (!S.sb) return { error: new Error("云同步未配置") };
+    try { sessionStorage.setItem(RETURN_KEY, location.hash || ""); } catch {}
+    const { error } = await S.sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: backUrl(), queryParams: { prompt: "select_account" } } });
+    if (error) { try { sessionStorage.removeItem(RETURN_KEY); } catch {} }
+    return { error };
+  };
+  // 返回 { error } 或 { user }（已登录）或 { confirm: true }（需要到邮箱确认）
+  S.signup = async (email, password) => {
+    if (!S.sb) return { error: new Error("云同步未配置") };
+    const { data, error } = await S.sb.auth.signUp({ email, password, options: { emailRedirectTo: backUrl() } });
+    if (error) return { error };
+    if (!data.session) return { confirm: true };
+    return S.setSession(data.session);
+  };
+  S.resetPassword = async email => {
+    if (!S.sb) return { error: new Error("云同步未配置") };
+    const { error } = await S.sb.auth.resetPasswordForEmail(email, { redirectTo: backUrl() });
+    return { error };
+  };
+  S.updatePassword = async password => {
+    if (!S.sb || !S.user) return { error: new Error("请先登录") };
+    const { error } = await S.sb.auth.updateUser({ password });
+    if (!error) S.recovery = false;
+    return { error };
+  };
+  // 登录方式（email / google），用于账号页显示
+  S.providers = () => { const u = S.user; const l = u?.app_metadata?.providers || (u?.app_metadata?.provider ? [u.app_metadata.provider] : []); return l; };
   S.setSession = async session => {
     if (!session?.user) return { user: null };
     S.user = session.user; S.offlineAuth = false;
@@ -258,7 +313,7 @@ export function createStore(o) {
   S.logout = async () => {
     if (S.user && !S.locked) { try { await withTimeout(S.syncNow(), 8000); } catch {} }
     cancel();
-    S.user = null;
+    S.user = null; S.recovery = false;
     // 没网时 supabase 的 signOut 会返回错误且不删本机凭据：这里手动删掉，保证本机确实退出（服务器上的刷新令牌到期前仍有效，见报告）
     let outErr = null;
     try { const r = await withTimeout(S.sb?.auth.signOut() || Promise.resolve({}), 8000); outErr = r?.error || null; } catch (e) { outErr = e; }
