@@ -6,13 +6,13 @@
 //   wgs     例句            id wgs_<语言>_<词>   { s:[{ en, zh, m, v, src }], hidden:[换掉的句子], short?, shortMax?, at }（m=这句里的意思，v=校验规则版本）
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, mem: 记忆方法, src, at }
-//   wgconf  单词go 设置     id wgconf            { book, daily, qtypes:{choice,rate}, maxExtra, skipInferred }
+//   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=每日新词上限；旧字段 daily 作为 round 的初始值）
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
-import * as C from "./core.js?v=1.03a";
-const VERSION = "1.03a";
+import * as C from "./core.js?v=1.03b";
+const VERSION = "1.03b";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -186,7 +186,19 @@ const syncNow = manual => store.syncNow(manual);
 const scheduleSync = delay => store.schedule(delay);
 
 // ---------- 跟账号走、会同步的设置 ----------
-const conf = () => Object.assign({ book: "tag:cet4", daily: 10, qtypes: { choice: true, rate: true }, maxExtra: 0, skipInferred: false }, get("wgconf")?.data || {});
+const conf = () => { const c = Object.assign({ book: "tag:cet4", daily: 10, mode: "fixed", dailyMax: 50, qtypes: { choice: true, rate: true }, maxExtra: 0, skipInferred: false }, get("wgconf")?.data || {}); c.round ??= c.daily; return c; };
+// 自适应学习强度：一轮新词中「不认识」的比例达到该值就停止（「模糊」算半个），且至少 2 个不认识
+const MODES = { fixed: "固定数量", low: "低", mid: "中", high: "高" };
+const STOP_AT = { low: 0.2, mid: 0.3, high: 0.5 };
+function roundVerdict(s) {
+  const c = conf(); const nw = s.newWords || [];
+  let miss = 0;
+  for (const w of nw) { const f = s.first[w]; if (!f) continue; if (f.g === 1) miss += 1; else if (f.g === 2) miss += 0.5; }
+  const ratio = nw.length ? miss / nw.length : 0;
+  const capLeft = Math.max(0, c.dailyMax - todayCounts().fresh);
+  const stop = c.mode !== "fixed" && STOP_AT[c.mode] != null && nw.length > 0 && miss >= 2 && ratio >= STOP_AT[c.mode];
+  return { miss, ratio, n: nw.length, stop, capLeft };
+}
 const setConf = patch => put("wgconf", "wgconf", { ...conf(), ...patch });
 
 // ---------- 词库 ----------
@@ -730,23 +742,23 @@ async function homeView(g) {
     return;
   }
   const c = conf(); const b = bookById(c.book); const st = bookStats(b.id); const tc = todayCounts();
-  const newLeft = Math.max(0, c.daily - tc.fresh);
+  const newLeft = Math.max(0, c.dailyMax - tc.fresh);
   const s = loadSess(b.id);
   V().innerHTML = `
     <div class="card"><div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
       ${t.lo != null ? `<div class="muted small">估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 可信度低" : ""}</div>` : ""}</div>
     <div class="card">
-      <div class="muted">当前单词本</div>
-      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a> <a href="#/books" class="small-link">更换</a></h3>
+      <div class="book-head"><div class="grow"><div class="muted">当前单词本</div>
+      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><a href="#/plan" class="btn ghost small" id="edit-plan">编辑</a></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
       <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span>${st.skip ? `<span>已跳过 <b>${st.skip}</b></span>` : ""}<span>未学习 <b>${st.left}</b></span></div>
     </div>
     <div class="card">
-      <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b> / ${c.daily}</span></div>
-      <button id="go-learn" class="big" ${!s && !tc.due && !newLeft && !st.left ? "disabled" : ""}>${s ? `继续学习（剩余 ${s.q.length}）` : tc.due || newLeft ? "开始学习" : "额外学习 5 个新词"}</button>
+      <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b> / ${c.dailyMax}</span><span>每轮 <b>${c.round}</b></span><span>${c.mode === "fixed" ? MODES.fixed : `自适应 · ${MODES[c.mode]}`}</span></div>
+      <button id="go-learn" class="big" ${!s && !tc.due && (!newLeft || !st.left) ? "disabled" : ""}>${s ? `继续学习（剩余 ${s.q.length}）` : tc.due || (newLeft && st.left) ? "开始学习" : "今日新词已达每日上限"}</button>
       ${s ? `<button id="new-sess" class="ghost small" style="width:100%;margin-top:8px">放弃本轮</button>` : ""}
     </div>`;
-  $("#go-learn").onclick = () => { if (!s && !tc.due && !newLeft) { sess = newSess(b.id, 5); saveSess(b.id, sess); } location.hash = "#/learn"; };
+  $("#go-learn").onclick = () => { location.hash = "#/learn"; };
   $("#new-sess")?.addEventListener("click", () => { saveSess(b.id, null); if (sess?.book === b.id) sess = null; homeView(view.gen); });
 }
 
@@ -903,7 +915,7 @@ function saveSess(book, s) { writeLS(sessKey(book), s); }
 function buildQueue(extraNew = 0) {
   const K = knownInfo(); const c = conf(); const now = Date.now();
   const due = [...K.prog].filter(([, p]) => !p.known && !p.want && p.due <= now + 3600000).sort((a, b) => a[1].due - b[1].due).map(([w]) => ({ w, isNew: false }));
-  const newLeft = Math.max(0, c.daily - todayCounts().fresh) + extraNew;
+  const newLeft = Math.min(c.round, Math.max(0, c.dailyMax - todayCounts().fresh)) + extraNew;
   const fresh = [], later = [];
   if (newLeft) {
     for (const [w, p] of K.prog) if (p.want) fresh.push({ w, isNew: true });
@@ -921,7 +933,7 @@ function buildQueue(extraNew = 0) {
 }
 function newSess(book, extra = 0) {
   const q = buildQueue(extra);
-  return { owner: ownerKey(), book, day: dayKey(), created: Date.now(), q, words: [...new Set(q.map(x => x.w))], tries: {}, first: {}, res: {} };
+  return { owner: ownerKey(), book, day: dayKey(), created: Date.now(), q, words: [...new Set(q.map(x => x.w))], newWords: [...new Set(q.filter(x => x.isNew).map(x => x.w))], tries: {}, first: {}, res: {} };
 }
 let sess = null, cardGen = 0;
 async function learnView(g) {
@@ -1043,23 +1055,67 @@ function renderSentList(w, curEn, my) {
   });
 }
 function finishSession() {
+  const s = sess; const v = roundVerdict(s); const c = conf();
+  // 自适应：没到停止线、也没到每日上限，直接进入下一轮
+  if (c.mode !== "fixed" && !v.stop && v.capLeft > 0 && v.n > 0) {
+    const ns = newSess(s.book);
+    if (ns.newWords.length) { sfx("navigate"); sess = ns; saveSess(ns.book, ns); toast(`进入下一轮（${ns.newWords.length} 个新词）`); showCard(); return; }
+  }
   sfx("done");
-  const s = sess; sess = null; saveSess(s.book, null); document.body.classList.remove("studying");
+  sess = null; saveSess(s.book, null); document.body.classList.remove("studying");
   const words = s.words; const first = s.first; const res = s.res;
   const objN = words.filter(w => first[w]?.obj).length, objOk = words.filter(w => first[w]?.obj && first[w].g === 3).length;
   const selfN = words.filter(w => first[w] && !first[w].obj).length;
   const cnt = v => words.filter(w => res[w] === v).length;
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
-  V().innerHTML = `<div class="done-big">🎉</div><div class="card"><h3 class="center">本轮学习完成（${words.length} 个单词）</h3>
+  const head = v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
+  V().innerHTML = `<div class="done-big">🎉</div><div class="card"><h3 class="center">${head}</h3>
+      ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
       <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
       <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
       <div class="kv"><span>已记住</span><b>${cnt("ok")}</b></div>
       <div class="kv"><span>待复习</span><b>${cnt("weak")}</b></div>
       <div class="kv"><span>已跳过</span><b>${cnt("skip")}</b></div>
       <div class="kv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
-    <div class="row"><button id="more" class="secondary">再学 5 个新词</button><button id="home">返回首页</button></div>`;
-  $("#more").onclick = () => { const ns = newSess(conf().book, 5); if (!ns.q.length) return toast("此单词本已无新词"); sess = ns; saveSess(ns.book, ns); route(); };
+    <div class="row">${v.capLeft > 0 ? `<button id="more" class="secondary">继续学习</button>` : ""}<button id="home">返回首页</button></div>`;
+  $("#more")?.addEventListener("click", () => { const ns = newSess(conf().book); if (!ns.q.length) return toast("此单词本已无新词"); sess = ns; saveSess(ns.book, ns); route(); });
   $("#home").onclick = () => { location.hash = "#/"; };
+}
+
+// ---------- 学习计划（首页「编辑」）：单词本、每轮新词数、学习强度、每日新词上限 ----------
+const ROUND_OPTS = [5, 10, 20, 30];
+async function planView(g) {
+  setBar("学习计划", "#/"); setTab("home");
+  if (!(await needDict(g))) return;
+  const c = conf(); const custom = !ROUND_OPTS.includes(c.round);
+  const adaptive = c.mode !== "fixed";
+  V().innerHTML = `<div class="card plan">
+      <label>单词本</label><select id="pl-book">${books().map(b => `<option value="${esc(b.id)}" ${b.id === c.book ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select>
+      <label>每轮新词数</label>
+      <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">自定义</button></div>
+      <input id="pl-round-n" type="number" min="5" max="50" step="1" value="${c.round}" ${custom ? "" : "hidden"}>
+      <label>学习强度</label>
+      <div class="seg" id="pl-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">固定数量</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">自适应</button></div>
+      <div class="seg" id="pl-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>
+      <label>每日新词上限</label>
+      <input id="pl-max" type="number" min="5" max="300" step="5" value="${c.dailyMax}">
+    </div>
+    <a class="btn ghost" href="#/books" style="display:block;text-align:center">管理单词本</a>`;
+  const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
+  $("#pl-book").onchange = e => { setConf({ book: e.target.value }); sfx("click"); };
+  $("#pl-round").onclick = e => {
+    const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-round"), b); sfx("click");
+    if (b.dataset.v === "custom") { $("#pl-round-n").hidden = false; $("#pl-round-n").focus(); return; }
+    $("#pl-round-n").hidden = true; $("#pl-round-n").value = b.dataset.v; setConf({ round: +b.dataset.v });
+  };
+  $("#pl-round-n").onchange = e => { const n = Math.max(5, Math.min(50, Math.round(+e.target.value) || 10)); e.target.value = n; setConf({ round: n }); };
+  $("#pl-mode").onclick = e => {
+    const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-mode"), b); sfx("click");
+    if (b.dataset.v === "fixed") { $("#pl-level").hidden = true; setConf({ mode: "fixed" }); }
+    else { $("#pl-level").hidden = false; const cur = conf().mode; const lv = cur === "fixed" ? "mid" : cur; pick($("#pl-level"), $(`#pl-level button[data-v="${lv}"]`)); setConf({ mode: lv }); }
+  };
+  $("#pl-level").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-level"), b); sfx("click"); setConf({ mode: b.dataset.v }); };
+  $("#pl-max").onchange = e => { const n = Math.max(5, Math.min(300, Math.round(+e.target.value) || 50)); e.target.value = n; setConf({ dailyMax: n }); };
 }
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
@@ -1076,7 +1132,7 @@ async function settingsView(g, sub) {
   const c = conf();
   if (sub === "study") {
     V().innerHTML = `<div class="card">
-      <div class="kv"><span>每日新词数</span><input type="range" id="daily" min="5" max="50" step="5" value="${c.daily}"><b id="daily-v">${c.daily}</b></div>
+      <a class="list-item plan-link" href="#/plan"><span class="grow">学习计划</span><span class="chev">›</span></a>
       <label>题型</label>
       ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk"><input type="checkbox" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}> ${esc(q.name)}</label>`).join("")}
       <label>例句生词上限</label>
@@ -1084,8 +1140,6 @@ async function settingsView(g, sub) {
       <label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过推测已掌握的单词</label>
     </div>
     <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
-    on("#daily", "oninput", e => { $("#daily-v").textContent = e.target.value; });
-    on("#daily", "onchange", e => setConf({ daily: +e.target.value }));
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = {}; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
       if (!Object.values(q).some(Boolean)) { toast("请至少选择一种题型"); i.checked = true; return; }
@@ -1169,6 +1223,7 @@ async function route() {
     switch (view.name) {
       case "test": await testView(g); break;
       case "books": await booksView(g); break;
+      case "plan": await planView(g); break;
       case "book": await bookView(g, decodeURIComponent(arg || "")); break;
       case "learn": await learnView(g); break;
       case "settings": await settingsView(g, arg); break;
