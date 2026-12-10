@@ -120,11 +120,3 @@ html.no-ety.no-root.no-mem .ws-notes { display: none; }
 .ws-ex .all-sents .sz { font-size: 13px; line-height: 1.4; margin-top: 1px; }
 .ws-ex .all-sents .sz .tag { font-size: 11px; padding: 0 6px; }
 .ws-ex .icon-btn.mini { font-size: 14px; padding: 0 2px; min-height: 0; line-height: 1; vertical-align: baseline; }
-.book-head { display: flex; align-items: flex-start; gap: 10px; }
-.book-head .grow { flex: 1; min-width: 0; }
-#edit-plan { flex-shrink: 0; margin-top: 4px; }
-.plan label { display: block; margin: 12px 0 6px; }
-.plan label:first-child { margin-top: 0; }
-.plan .seg + .seg, .plan .seg + input { margin-top: 8px; }
-.plan-link { padding: 10px 0; color: inherit; text-decoration: none; }
-.seg[hidden], .plan input[hidden] { display: none; }
