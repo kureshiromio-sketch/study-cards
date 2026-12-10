@@ -13,12 +13,15 @@ run 5-wordgo-ui node wordgo/tests/ui.test.cjs
 run 6-learn node tests/regression/learn/t2.js
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/
 run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regression/reader/regression-suite.js
-# 第二轮（R17）专项。R07 需要旧版 main 放在 /old/（同源），没有就记 NOT RUN
-[ -f old/app.js ] || { git fetch -q --depth=1 origin main && git worktree add -q --detach old FETCH_HEAD; } >/dev/null 2>&1 || echo "（旧版 main 副本准备失败，R07 记 NOT RUN）"
+# 第二轮（R17）专项。R07 需要集成前的旧版放在 /old/（同源），没有就记 NOT RUN。
+# 固定用集成前的 main（0674c45，IndexedDB 版本 1）：集成版上线后 origin/main 已经是新版，不能再当「旧版」用
+OLD_SHA=0674c45e957f2625134b155454776593b8d8381f
+[ -f old/app.js ] || { git fetch -q --depth=1 origin $OLD_SHA && git worktree add -q --detach old FETCH_HEAD; } >/dev/null 2>&1 || echo "（旧版 main 副本准备失败，R07 记 NOT RUN）"
 run 8-store env OUT="$OUT/store.json" node tests/integration/store.test.cjs
 run 9-round2 env OUT="$OUT/round2.json" node tests/integration/round2.test.cjs
 run 9b-round3 env OUT="$OUT/round3.json" node tests/integration/round3.test.cjs
 run 9c-round4 env OUT="$OUT/round4.json" node tests/integration/round4.test.cjs
+run 9d-manifest node tests/integration/manifest.test.cjs
 # 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
 if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
 exit $rc
