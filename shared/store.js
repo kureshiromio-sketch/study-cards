@@ -8,6 +8,7 @@
 // - 所有写入带上「读数据时的账号和代次」（ctx）；账号换过就拒绝，内存回滚并提示，不会显示保存成功。
 //   AI 之类的延迟任务要在开始时 const t = store.ctx()，写结果时 store.put(..., { ctx: t })。
 // - 同步：统一走 db-guard.syncItems，同一时间一个页面；失败按 5s、10s、20s… 最多 5 分钟退避重试。
+// - 启动超过 stallMs（默认 8 秒）还没读到数据库：显示「本地数据正被其他页面占用」提示，回调 onStall(true/false)；不跳过等待。
 import * as G from "./db-guard.js";
 export { G };
 // 新 store.js 必须配第三版 db-guard.js；离线时缓存里可能混着旧版文件，混用会出错，直接停下来提示联网刷新
@@ -69,6 +70,23 @@ export function createStore(o) {
     blockedEl.textContent = "检测到旧版本的刷题/学习页面还开着。为了保护数据，请先关掉其他旧版页面（或把它们刷新），这里会自动继续。";
     document.body.appendChild(blockedEl);
   }
+  // 启动卡住提示：同源的另一个页面（别的学习 App、浏览器标签页，或被系统冻结在后台的旧窗口）一直占着数据库事务时，
+  // 这里的读写会一直排队等待。超过 stallMs 还没完成就提示关闭其他页面；占用一解除，启动自动继续，提示随之消失。
+  // 不跳过等待、不改数据：在拿不到数据库的情况下继续运行，可能用过时的数据覆盖账号数据。
+  let stallEl = null;
+  function stallNotice(on) {
+    S.stalled = !!on;
+    try { o.onStall?.(!!on); } catch (e) { console.error(e); }
+    if (typeof document === "undefined") return;
+    if (!on) { stallEl?.remove(); stallEl = null; return; }
+    if (stallEl) return;
+    stallEl = document.createElement("div"); stallEl.setAttribute("role", "alert"); stallEl.dataset.kind = "stall";
+    stallEl.style.cssText = "position:fixed;inset:auto 8px 8px 8px;z-index:10000;background:#fdecea;color:#7f1d1d;border:1px solid #f5c2c0;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+    stallEl.innerHTML = `<div>本地数据正被其他页面占用，暂时无法读取。请关闭其他学习 App 和相关的浏览器标签页，占用解除后会自动继续。</div><div style="margin-top:6px"><button data-k="reload" style="padding:4px 10px">重新加载</button></div>`;
+    stallEl.addEventListener("click", e => { if (e.target?.dataset?.k === "reload") location.reload(); });
+    document.body.appendChild(stallEl);
+  }
+
   function paintBanner() {
     if (o.banner === false || typeof document === "undefined") return;
     if (!S.locked) { banner?.remove(); banner = null; return; }
@@ -201,6 +219,10 @@ export function createStore(o) {
   }
 
   S.start = async () => {
+    const stallTimer = setTimeout(() => stallNotice(true), o.stallMs ?? 8000);
+    try { return await startInner(); } finally { clearTimeout(stallTimer); if (S.stalled || stallEl) stallNotice(false); }
+  };
+  async function startInner() {
     S.idb = await G.openDB({
       // 旧版页面还开着，数据库升级被挡住：提示关掉旧页面（旧版不能再写入，避免绕过保护）
       onBlocked: () => { blockedNotice(true); },
@@ -217,7 +239,7 @@ export function createStore(o) {
     addEventListener("online", () => S.syncNow());
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") S.schedule(500); });
     return S;
-  };
+  }
 
   async function onMsg(msg) {
     if (!S.idb || !S.ready) return;

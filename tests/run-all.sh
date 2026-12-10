@@ -25,6 +25,7 @@ run 9d-manifest node tests/integration/manifest.test.cjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
 # AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
 run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs
+run 9i-stall node tests/integration/stall.test.cjs
 run 9f-ai-proxy node tests/ai/proxy.test.mjs
 run 9f-ai-client node tests/ai/client.test.mjs
 run 9g-ai-proxy-build node tools/build-ai-proxy.mjs --check
