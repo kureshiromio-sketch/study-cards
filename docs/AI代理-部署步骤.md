@@ -10,8 +10,19 @@
 ## 第 1 步：确认 Vault 已开启
 
 1. 打开 https://supabase.com/dashboard ，进入 App 用的项目。
-2. 左侧菜单点 **Database** → **Extensions**。
-3. 在搜索框输入 `vault`，确认 **supabase_vault** 是开启状态（开关是绿色）。新项目默认就是开启的；如果没开，点开关打开。
+2. 左侧菜单点 **SQL Editor** → **New query**，粘贴下面这一行，点 **Run**：
+
+   ```sql
+   select extname, extversion from pg_extension where extname = 'supabase_vault';
+   ```
+
+3. 结果出来一行 `supabase_vault` 就是已开启。结果为空时，再运行下面这一行，然后继续第 2 步：
+
+   ```sql
+   create extension if not exists supabase_vault with schema vault;
+   ```
+
+   （新版后台的 Database → Extensions 列表里搜不到 vault，这是正常的，Vault 已移到 Integrations → Vault。）
 
 ## 第 2 步：建数据库表和函数（SQL）
 
