@@ -1,6 +1,7 @@
 
 import { createStore } from "./shared/store.js";
 import { renderAccount } from "./shared/account.js";
+import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "./shared/ai.js";
 const SUPABASE_ESM = "./vendor/supabase.js";
 const ANTHROPIC_ESM = "./vendor/anthropic.js";
 const DAY = 86400000;
@@ -77,23 +78,19 @@ function md(s) {
 
 // ---------- settings (per device) ----------
 const SETTINGS_KEY = "sc_settings";
-const defaults = { provider: "claude", keys: {}, models: {}, customBase: "", apiKey: "", model: "claude-opus-5-5", effort: "low", supabaseUrl: "", supabaseKey: "", shuffleOptions: true, soundVolume: 30 };
+const defaults = { effort: "low", supabaseUrl: "", supabaseKey: "", shuffleOptions: true, soundVolume: 30 };
 let settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch {}
-// 旧版本只存了 Claude 的 key
-if (settings.apiKey && !settings.keys?.claude) { settings.keys = { ...(settings.keys || {}), claude: settings.apiKey }; settings.models = { ...(settings.models || {}), claude: settings.model }; }
-const PROVIDERS = {
-  claude: { name: "Claude（Anthropic）", keyHint: "sk-ant-…", keyUrl: "https://console.anthropic.com",
-    models: [["claude-opus-5-5", "Claude Opus 5.5（最准确）"], ["claude-sonnet-5-5", "Claude Sonnet 5.5（便宜一半）"], ["claude-haiku-5-5", "Claude Haiku 5.5（最便宜最快）"]] },
-  deepseek: { name: "DeepSeek", base: "https://api.deepseek.com/v1", keyHint: "sk-…", keyUrl: "https://platform.deepseek.com",
-    models: [["deepseek-chat", "Flash（快速）"], ["deepseek-reasoner", "Flash（思考）"], ["deepseek-flash", "deepseek-flash"], ["deepseek-v4-pro", "deepseek-v4-pro"]] },
-  qwen: { name: "通义千问（阿里云百炼）", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", keyHint: "sk-…", keyUrl: "https://bailian.console.aliyun.com",
-    models: [["qwen-plus", "qwen-plus（推荐）"], ["qwen-max", "qwen-max（最强）"], ["qwen-turbo", "qwen-turbo（最便宜）"]] },
-  custom: { name: "其他（OpenAI 兼容接口）", keyHint: "API Key", models: [] },
-};
-const aiKey = () => (settings.keys || {})[settings.provider] || "";
-const aiModel = () => (settings.models || {})[settings.provider] || PROVIDERS[settings.provider]?.models[0]?.[0] || "";
-const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} };
+stripAI(settings);
+// AI：密钥只存在服务器（只写不读），请求经云端函数代发；服务商、模型、每日上限是账号的 AI 偏好。见 shared/ai.js。
+// 旧版存在 sc_settings 里的 provider / keys / models 等字段不再使用：登录后引导上传，成功后删除明文（其他字段保留）。
+const PROVIDERS = AI_PROVIDERS;
+// 用量记录和余额估算按「服务商 + 接口地址 + 模型」分组，沿用旧版的分组键
+const USAGE_BASE = { openai: "https://api.openai.com/v1", deepseek: "https://api.deepseek.com/v1", qwen: "https://dashscope.aliyuncs.com/compatible-mode/v1", claude: "" };
+const usageBase = p => (p === "custom" ? ai.keyInfo("custom")?.base || "" : USAGE_BASE[p] || "");
+const curProv = () => ai.provider();
+const aiModel = () => { const p = curProv(); return ai.model(p, p === "claude" ? "claude-opus-5-5" : undefined); };
+const saveSettings = () => saveAppSettings(SETTINGS_KEY, settings);
 // 题目字号（设置 → 刷题）
 const applyQSize = () => document.documentElement.style.setProperty("--q-size", (settings.qSize || 20) + "px");
 applyQSize();
@@ -113,7 +110,7 @@ const store = createStore({
     document.body.classList.remove("studying");
     if (booted) { const v = view(); if (v) v.innerHTML = ""; if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
   },
-  onAccount: () => { sbUser = store.user; if (booted) route(); },
+  onAccount: () => { sbUser = store.user; if (booted) { route(); refreshAI(); } },
   onData: info => {
     if (!booted) return;
     if (info?.pulled) housekeeping();
@@ -267,8 +264,8 @@ function buildPrompt(card, userPick) {
 const AI_LANG_NOTE = { ja: "\n\n【语言要求，优先于上面的设定】这个题库的解析请全部用日语（日本語）回答，包括讲解、释义和例句说明，不要用中文。" };
 const aiLangOf = card => get(card?.data.deckId)?.data.aiLang || "zh";
 function callAI(messages, onText, card) {
-  const prov = PROVIDERS[settings.provider] ? settings.provider : "claude";
-  if (!aiKey()) return Promise.reject(new Error(`还没有填写 ${PROVIDERS[prov].name} 的 API Key（设置 → AI 解析）`));
+  const prov = curProv();
+  const why = ai.ready(prov); if (why) return Promise.reject(new Error(why));
   const system = prompts().system + (AI_LANG_NOTE[aiLangOf(card)] || "");
   return prov === "claude" ? explainClaude(system, messages, onText) : explainOpenAICompat(prov, system, messages, onText);
 }
@@ -280,7 +277,8 @@ async function explain(card, userPick, onText) {
 async function explainClaude(system, messages, onText) {
   const account = sbUser ? { client: sb, userId: sbUser.id } : null;
   if (!AnthropicCtor) AnthropicCtor = (await import(ANTHROPIC_ESM)).default;
-  const client = new AnthropicCtor({ apiKey: aiKey(), dangerouslyAllowBrowser: true });
+  // 官方 SDK 照常用，只是把地址指到云端代理：密钥由代理在服务器端加上（这里的 apiKey 只是占位）
+  const client = new AnthropicCtor({ apiKey: "proxy", baseURL: ai.url("claude"), defaultHeaders: await ai.headers(), dangerouslyAllowBrowser: true, maxRetries: 1 });
   const model = aiModel() || "claude-opus-5-5";
   // Opus / Sonnet: if a safety filter declines, the server retries on a fallback model automatically
   const fb = model.startsWith("claude-haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
@@ -293,7 +291,9 @@ async function explainClaude(system, messages, onText) {
     messages,
   });
   stream.on("text", t => onText(t));
-  const msg = await stream.finalMessage();
+  let msg;
+  try { msg = await stream.finalMessage(); }
+  catch (e) { const m = e?.error?.error?.message; if (m) throw Object.assign(new Error(m), { status: e.status, code: e.error.error.code }); throw e; }
   const usage = msg.usage;
   const cacheRead = usage?.cache_read_input_tokens;
   const cacheWrite = usage?.cache_creation_input_tokens;
@@ -306,24 +306,20 @@ async function explainClaude(system, messages, onText) {
 }
 // DeepSeek / 通义千问 / 其他：OpenAI 兼容的 /chat/completions 接口（流式）
 async function explainOpenAICompat(prov, system, messages, onText) {
-  const base = (prov === "custom" ? settings.customBase : PROVIDERS[prov].base || "").replace(/\/+$/, "");
-  if (!base) throw new Error("请在设置里填写接口地址（Base URL）");
+  const base = usageBase(prov);
   const model = aiModel(); if (!model) throw new Error("请在设置里填写模型名称");
   const account = sbUser ? { client: sb, userId: sbUser.id } : null;
   const deepSeek = prov === "deepseek" ? deepSeekModel(model) : null;
   let actualModel = deepSeek?.model ?? model;
   let res;
   try {
-    res = await fetch(base + "/chat/completions", {
+    res = await fetch(ai.url(prov) + "/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey() },
-      body: JSON.stringify({ model, stream: true, ...(prov !== "custom" ? { stream_options: { include_usage: true } } : {}), ...deepSeek, max_tokens: 4000, messages: [{ role: "system", content: system }, ...messages] }),
+      headers: { "Content-Type": "application/json", ...(await ai.headers()) },
+      body: JSON.stringify({ model, stream: true, ...(prov !== "custom" ? { stream_options: { include_usage: true } } : {}), ...deepSeek, ...(prov === "openai" ? { max_completion_tokens: 16000 } : { max_tokens: 4000 }), messages: [{ role: "system", content: system }, ...messages] }),
     });
-  } catch (e) { throw new Error("连不上接口（网络问题，或这个服务不允许网页直接调用）"); }
-  if (!res.ok) {
-    let msg = ""; try { const j = await res.json(); msg = j.error?.message || j.message || JSON.stringify(j); } catch {}
-    const err = new Error(`${res.status} ${msg}`.trim()); err.status = res.status; throw err;
-  }
+  } catch (e) { if (e?.noKey) throw e; throw new Error("无法连接 AI 服务"); }
+  if (!res.ok) throw await aiError(res);
   const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "", text = "", usage;
   for (;;) {
     const { value, done } = await reader.read();
@@ -1181,7 +1177,8 @@ function bindNav() {
 })();
 function aiErrMsg(e) {
   let msg = e?.message || String(e);
-  if (e?.status === 401) msg = "API Key 不正确，请到设置里检查";
+  if (e?.noKey || e?.budget || ["auth", "no_key", "no_base", "limit"].includes(e?.code)) return msg; // 代理的提示（请先登录、未设置密钥、超过每日上限）原样显示
+  if (e?.status === 401) msg = "API 密钥无效，请在设置中检查";
   else if (e?.status === 429) msg = "请求太频繁或额度不足，稍后再试";
   else if (e?.status === 402 || /credit|billing|balance|余额|arrearage/i.test(msg)) msg = "AI 账户余额不足，请先充值";
   return msg;
@@ -1428,12 +1425,12 @@ function recordUsage(provider, base, model, usage) {
   saveSettings();
 }
 
-async function fetchDeepSeekBalances(token) {
-  if (!token) throw new Error("请先保存 DeepSeek API Key");
+async function fetchDeepSeekBalances() {
+  const why = ai.ready("deepseek"); if (why) throw new Error(why);
   let response;
   try {
-    response = await fetch("https://api.deepseek.com/user/balance", {
-      headers: { Authorization: "Bearer " + token },
+    response = await fetch(ai.url("deepseek") + "/user/balance", {
+      headers: await ai.headers(),
       cache: "no-store",
       signal: AbortSignal.timeout(12000),
     });
@@ -1484,9 +1481,8 @@ const DEEPSEEK_TOP_UP = "https://platform.deepseek.com/top_up";
 const balanceLevels = new Map();
 
 function currentUsageAccount() {
-  const provider = PROVIDERS[settings.provider] ? settings.provider : "claude";
-  const base = provider === "custom" ? settings.customBase : PROVIDERS[provider].base || "";
-  return { provider, base, model: aiModel(), token: aiKey() };
+  const provider = curProv();
+  return { provider, base: usageBase(provider), model: aiModel() };
 }
 
 function selectProgressBalance(balances, currency) {
@@ -1494,7 +1490,7 @@ function selectProgressBalance(balances, currency) {
   return (preferred?.amount > 0 ? preferred : balances.find(b => b.amount > 0)) ?? preferred ?? balances[0];
 }
 
-async function showRequestUsage(box, { provider, base, model, token }) {
+async function showRequestUsage(box, { provider, base, model }) {
   if (!box.isConnected) return;
   box.querySelector("[data-request-usage]")?.remove();
   const footer = document.createElement("div");
@@ -1529,9 +1525,9 @@ async function showRequestUsage(box, { provider, base, model, token }) {
 
   try {
     const balances = official
-      ? await fetchDeepSeekBalances(token)
+      ? await fetchDeepSeekBalances()
       : [{ currency, amount: Number(account.amount) }];
-    if (!footer.isConnected || token !== aiKey() || provider !== currentUsageAccount().provider) return;
+    if (!footer.isConnected || provider !== currentUsageAccount().provider) return;
     const estimates = estimateBalances(balances, provider, model, key, currency, settings.manualCosts?.[key]);
     status.textContent = estimates.map(b =>
       (official ? "余额 " : "手动填写的余额 ") + formatBalance(b) +
@@ -1559,7 +1555,7 @@ async function showRequestUsage(box, { provider, base, model, token }) {
 }
 
 function renderAPIUsage(box, provider, model) {
-  const base = provider === "custom" ? settings.customBase : PROVIDERS[provider].base || "";
+  const base = usageBase(provider);
   const account = usageKey(provider, base, "");
   const key = usageKey(provider, base, model);
   const manualBalances = settings.manualBalances ||= {};
@@ -1588,8 +1584,7 @@ function renderAPIUsage(box, provider, model) {
     try {
       let balances;
       if (official) {
-        const token = aiKey();
-        balances = await fetchDeepSeekBalances(token);
+        balances = await fetchDeepSeekBalances();
       } else {
         if (!balanceInput.value) throw new Error("此服务商尚未接入余额查询，请输入控制台余额");
         balances = [{ currency, amount: balanceInput.valueAsNumber }];
@@ -1614,38 +1609,19 @@ const DEEPSEEK_ESTIMATE_RATES = {
 };
 
 function renderAISettings() {
-  const box = $("#ai-card"); const prov = PROVIDERS[settings.provider] ? settings.provider : "claude"; const P = PROVIDERS[prov];
-  const cur = aiModel();
-  const preset = P.models.some(m => m[0] === cur);
-  box.innerHTML = `
-    <label>用哪家的 AI</label><select id="prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === prov ? "selected" : ""}>${v.name}</option>`).join("")}</select>
-    ${prov === "custom" ? `<label>接口地址（Base URL，一般以 /v1 结尾）</label><input id="base" value="${esc(settings.customBase)}" placeholder="https://…/v1">` : ""}
-    <label>API Key（只保存在这台设备上）</label><input id="key" type="password" value="${esc(aiKey())}" placeholder="${P.keyHint}">
-    ${P.keyUrl ? `<div class="muted" style="margin-top:4px">在这里申请：${P.keyUrl}</div>` : ""}
-    <label>模型</label>
-    ${P.models.length ? `<select id="model">${P.models.map(([v, t]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${t}</option>`).join("")}<option value="__other" ${!preset && cur ? "selected" : ""}>其他（手动填写）</option></select>` : ""}
-    <input id="model-txt" value="${esc(preset ? "" : cur)}" placeholder="模型名称，例如 qwen-plus" style="margin-top:6px;${P.models.length && preset ? "display:none" : ""}">
-    ${prov === "claude" ? `<label>思考深度</label><select id="effort">${[["low", "快速（推荐）"], ["medium", "标准"], ["high", "深入（更慢）"]].map(([v, t]) => `<option value="${v}" ${settings.effort === v ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}
-    <div class="muted" style="margin-top:8px">同一道题的解析会被保存，第二次查看不再花钱。</div>
-    <button id="key-save" style="width:100%;margin-top:10px">保存</button>
+  const box = $("#ai-card"); if (!box) return;
+  const prov = curProv(); const cur = aiModel();
+  box.innerHTML = `<div id="ai-box"></div>
+    ${prov === "claude" ? `<label>思考深度</label><select id="effort">${[["low", "快速"], ["medium", "标准"], ["high", "深入"]].map(([v, t]) => `<option value="${v}" ${settings.effort === v ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}
     <label>API 余额与预计剩余请求</label>
-    <div class="muted">按已保存的模型查询。实际消耗随题目长度和回答长度变化。</div>
-    <label for="usage-currency">手动估算币种</label><select id="usage-currency"><option>USD</option><option>CNY</option></select>
+    <label for="usage-currency">币种</label><select id="usage-currency"><option>USD</option><option>CNY</option></select>
     ${prov === "deepseek" ? "" : `<label for="usage-balance">控制台余额</label><input id="usage-balance" type="number" min="0" step="any" inputmode="decimal">`}
-    <label for="usage-cost">单次成本（可手动填写）</label><input id="usage-cost" type="number" min="0" step="any" inputmode="decimal">
+    <label for="usage-cost">单次成本</label><input id="usage-cost" type="number" min="0" step="any" inputmode="decimal">
     <button id="usage-refresh" style="width:100%;margin-top:10px">${prov === "deepseek" ? "查询余额并估算" : "计算剩余次数"}</button>
     <div id="usage-result" class="muted" role="status" style="margin-top:8px"></div>`;
+  renderAIBox($("#ai-box"), ai, { toast, sound: k => playSound({ success: "correct", error: "wrong" }[k] || k), onSaved: renderAISettings, defaultModel: p => (p === "claude" ? "claude-opus-5-5" : undefined) });
+  $("#effort")?.addEventListener("change", e => { settings.effort = e.target.value; saveSettings(); });
   renderAPIUsage(box, prov, cur);
-  $("#prov").onchange = e => { settings.provider = e.target.value; saveSettings(); renderAISettings(); };
-  $("#model")?.addEventListener("change", e => { $("#model-txt").style.display = e.target.value === "__other" ? "" : "none"; });
-  $("#key-save").onclick = () => {
-    settings.keys = { ...(settings.keys || {}), [prov]: $("#key").value.trim() };
-    const sel = $("#model")?.value; const m = !sel || sel === "__other" ? $("#model-txt").value.trim() : sel;
-    settings.models = { ...(settings.models || {}), [prov]: m };
-    if (prov === "custom") settings.customBase = $("#base").value.trim();
-    if ($("#effort")) settings.effort = $("#effort").value;
-    saveSettings(); renderAISettings(); toast("已保存");
-  };
 }
 
 // ---------- router ----------
@@ -1693,10 +1669,21 @@ function housekeeping() {
   }
 }
 
+const ai = createAI(store, {
+  sbUrl, sbKey, toast,
+  sound: k => playSound({ success: "correct", error: "wrong" }[k] || k),
+  confirm: m => confirmBox("上传 API 密钥", esc(m), "上传", "以后再说"),
+});
+// 登录状态变化后：读取账号的 AI 偏好和密钥状态（只有末四位），再问一次是否上传本机旧密钥
+function refreshAI() {
+  ai.refresh().then(() => { if (location.hash === "#/settings") renderAISettings(); return ai.offerLegacy(); }).catch(e => console.warn("AI 设置读取失败", e?.message || e));
+}
+
 async function main() {
   // 先确认会话和本机数据归属，再读进内存（shared/store.js）
   await store.start();
   sb = store.sb; sbUser = store.user; booted = true;
+  refreshAI();
   if (sb && sbUser && !store.locked) await syncNow();
   housekeeping();
   window.addEventListener("hashchange", route);

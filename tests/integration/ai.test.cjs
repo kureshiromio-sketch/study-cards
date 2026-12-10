@@ -1,0 +1,213 @@
+// AI 密钥「只写不读」+ 云端代发 的联合测试（Playwright + 假 Supabase + 真实的 ai-proxy handler.js）。
+// 运行：仓库根目录 python3 -m http.server 8765，然后 node tests/integration/ai.test.cjs
+// 假 Supabase 模拟 002 迁移的表和函数；服务商（OpenAI / Anthropic）由测试提供回答。真实 Supabase、真实 Vault、真实 AI 服务不在范围内。
+const L = require('./lib.cjs');
+const { record, newCtx, open, idb, login, sleep, it } = L;
+const A = { email: 'a@test', pw: 'pw-aaaa' }, B = { email: 'b@test', pw: 'pw-bbbb' };
+const AID = '11111111-1111-4111-8111-111111111111';
+const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
+const tests = []; const T = (id, name, fn) => tests.push({ id, name, fn });
+const KEY = 'sk-live-SECRET-key-for-test-7788';
+const AI_APPS = { root: '#/settings', reader: '#/settings/ai', wordgo: '#/settings/ai' };
+const NB = 'bbbbbbbbbbbb';
+const book = () => [
+  it('rb_' + NB, 'rb', { title: '普通书', lang: 'ja', n: 1, localOnly: false, usage: {}, trMode: 'ondemand' }),
+  it('rbt_' + NB, 'rbt', { s: [[0, '今日はいい天気ですね。', 1]], nx: 1, v: 0 }),
+];
+// 浏览器里能看到的一切：页面 HTML、输入框的值、localStorage、IndexedDB
+async function visible(p) {
+  return p.evaluate(async () => {
+    const vals = [...document.querySelectorAll('input,textarea')].map(x => x.value).join('\n');
+    const ls = Object.keys(localStorage).map(k => k + '=' + localStorage.getItem(k)).join('\n');
+    const db = await new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(JSON.stringify(q.result)); }; r.onerror = () => res(''); });
+    return document.documentElement.outerHTML + '\n' + vals + '\n' + ls + '\n' + db;
+  });
+}
+const openaiReply = content => r => r.fulfill({ json: { choices: [{ message: { content: JSON.stringify(content) } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } } });
+const browserAI = st => st.log.filter(x => /^AI /.test(x.path)); // 浏览器直接发给服务商的请求（应为 0）
+
+// AI01 未登录：三个 App 都不能用 AI，设置页提示登录；不发任何 AI 请求
+T('AI01', '未登录：AI 设置页提示登录，没有密钥输入框，不发 AI 请求', async b => {
+  const { ctx, st } = await newCtx(b); const out = {};
+  for (const [app, h] of Object.entries(AI_APPS)) { const p = await open(ctx, app, h); await sleep(800); out[app] = { login: /请先登录/.test(await p.innerText('body')), keyInput: !!(await p.$('#ai-key')) }; await p.close(); }
+  await ctx.close();
+  const ok = Object.values(out).every(x => x.login && !x.keyInput) && !browserAI(st).length && !st.ai.proxyCalls;
+  return { ok, info: out };
+});
+
+// AI02 在书读里填写密钥：只显示末四位；页面、输入框、本机存储里都没有明文；服务器收到密钥
+T('AI02', '书读填写密钥：只显示末四位，本机任何地方都没有明文', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
+  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000);
+  await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
+  const ph = await p.getAttribute('#ai-key', 'placeholder'); const val = await p.inputValue('#ai-key');
+  await p.reload(); await sleep(1500);
+  const ph2 = await p.getAttribute('#ai-key', 'placeholder');
+  const all = await visible(p);
+  await ctx.close();
+  const server = st.ai.keys[AID]?.openai?.key;
+  const ok = server === KEY && ph === '••••7788' && val === '' && ph2 === '••••7788' && !all.includes(KEY) && !all.includes('SECRET-key');
+  return { ok, info: { server: server === KEY, ph, val, ph2, leak: all.includes(KEY) } };
+});
+
+// AI03 同一账号：书读里填的密钥，刷题和单词go 也显示已设置（末四位），换设备（新浏览器）登录也一样
+T('AI03', '一处填写，三个 App 和另一台设备登录后都显示已设置', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
+  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000); await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
+  const out = {};
+  for (const app of ['root', 'wordgo']) { const q = await open(ctx, app, AI_APPS[app]); await sleep(1500); out[app] = await q.getAttribute('#ai-key', 'placeholder').catch(() => null); await q.close(); }
+  // 另一台设备：新的浏览器上下文、同一个假服务器状态
+  const ctx2 = await b.newContext(); await L.fake.install(ctx2, st);
+  const q2 = await ctx2.newPage(); await q2.goto(L.BASE + 'wordgo/'); await sleep(800); await login(q2, A.email, A.pw, 'wordgo');
+  await q2.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500); out.device2 = await q2.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  await ctx.close(); await ctx2.close();
+  return { ok: Object.values(out).every(v => v === '••••7788'), info: out };
+});
+
+// AI04 书读翻译经代理：浏览器不直接连服务商；浏览器发出的请求里没有密钥；服务商收到的是服务器端的密钥
+T('AI04', '书读查词经代理：浏览器请求不含密钥，服务商收到服务器端密钥', async b => {
+  const { ctx, st } = await newCtx(b);
+  st.aiKey(A.email, 'openai', KEY);
+  st.aiRoute = openaiReply({ reading: 'てんき', pos: '名词', base: '天気', def: '[中文]天气', note: '' });
+  const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
+  const sent = []; p.on('request', r => sent.push(r.url() + ' ' + JSON.stringify(r.headers()) + ' ' + (r.postData() || '')));
+  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000); await p.click('#ai-test'); await sleep(2500);
+  const toast = await p.innerText('#toast').catch(() => '');
+  await ctx.close();
+  const up = st.ai.upstream[0];
+  const ok = /连接成功/.test(toast) && up?.url === 'https://api.openai.com/v1/chat/completions' && up.headers.authorization === 'Bearer ' + KEY
+    && !browserAI(st).length && !sent.some(s => s.includes(KEY)) && sent.some(s => s.includes('/functions/v1/ai-proxy/p/openai/chat/completions'));
+  return { ok, info: { toast, upstream: up?.url, browserDirect: browserAI(st).length, leak: sent.some(s => s.includes(KEY)) } };
+});
+
+// AI05 旧版本机明文密钥：登录后询问上传，同意 → 上传、本机明文删除、其他设置保留
+T('AI05', '旧版明文密钥：登录后同意上传 → 服务器有、本机明文删除、其他设置保留', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'root');
+  await p.evaluate(k => {
+    localStorage.setItem('sc_settings', JSON.stringify({ provider: 'deepseek', keys: { deepseek: k + '-ds', claude: k + '-cl' }, models: { deepseek: 'deepseek-v4-pro' }, soundVolume: 55, effort: 'high' }));
+    localStorage.setItem('sd_settings', JSON.stringify({ keys: { openai: k + '-oa' }, keySrc: { openai: 'own' }, target: 'en', trMode: 'manual' }));
+    localStorage.setItem('wg_settings', JSON.stringify({ keys: { qwen: k + '-qw' }, prefetch: 5, keyMode: 'inherit' }));
+  }, KEY);
+  ctx.onDialog = d => d.accept();
+  await login(p, A.email, A.pw); await sleep(500);
+  const modal = await p.$('.modal'); if (modal) { await p.click('.modal [data-a="1"]'); }
+  await sleep(2000);
+  const keys = st.ai.keys[AID] || {}; const prefs = st.ai.prefs[AID];
+  const ls = await p.evaluate(() => ['sc_settings', 'sd_settings', 'wg_settings'].map(k => JSON.parse(localStorage.getItem(k))));
+  const all = await visible(p);
+  await ctx.close();
+  const ok = !!modal && keys.deepseek?.key === KEY + '-ds' && keys.claude?.key === KEY + '-cl' && keys.openai?.key === KEY + '-oa' && keys.qwen?.key === KEY + '-qw'
+    && prefs?.provider === 'deepseek' && prefs?.models?.deepseek === 'deepseek-v4-pro'
+    && !all.includes(KEY) && ls[0].soundVolume === 55 && ls[0].effort === 'high' && ls[1].target === 'en' && ls[1].trMode === 'manual' && ls[2].prefetch === 5;
+  return { ok, info: { asked: !!modal, uploaded: Object.keys(keys), prefs, localLeft: all.includes(KEY), kept: [ls[0].soundVolume, ls[1].target, ls[2].prefetch] } };
+});
+
+// AI06 不同意上传：本机保留，不上传；设置页有「上传到账号」入口，点了才上传
+T('AI06', '旧版明文密钥：暂不上传 → 不上传、本机保留；设置页可再上传', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'reader');
+  await p.evaluate(k => localStorage.setItem('sd_settings', JSON.stringify({ keys: { openai: k }, target: 'zh' })), KEY);
+  ctx.onDialog = d => d.dismiss();
+  await login(p, A.email, A.pw, 'reader'); await sleep(1500);
+  const before = Object.keys(st.ai.keys[AID] || {}).length;
+  const kept = (await p.evaluate(() => localStorage.getItem('sd_settings'))).includes('SECRET');
+  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1200);
+  const btn = !!(await p.$('#ai-up'));
+  if (btn) { await p.click('#ai-up'); await sleep(1500); }
+  const after = st.ai.keys[AID]?.openai?.key;
+  const left = (await p.evaluate(() => localStorage.getItem('sd_settings'))).includes('SECRET');
+  await ctx.close();
+  const ok = (ctx.dialogs || []).some(m => /上传到账号/.test(m)) && before === 0 && kept && btn && after === KEY && !left;
+  return { ok, info: { asked: ctx.dialogs, before, kept, btn, uploaded: after === KEY, left } };
+});
+
+// AI07 退出登录 / 换账号：本机缓存清除，B 看不到 A 的密钥，AI 不可用直到登录
+T('AI07', '退出登录后 AI 不可用、缓存清除；账号 B 看不到 A 的密钥', async b => {
+  const { ctx, st } = await newCtx(b);
+  st.aiKey(A.email, 'openai', KEY);
+  const p = await open(ctx, 'wordgo'); await login(p, A.email, A.pw, 'wordgo');
+  await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1200);
+  const a = await p.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  await p.evaluate(() => window.__stores.wordgo.logout()); await sleep(1500);
+  const cache = await p.evaluate(() => localStorage.getItem('ai_cache'));
+  await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1000);
+  const outText = /请先登录/.test(await p.innerText('body'));
+  await login(p, B.email, B.pw, 'wordgo'); await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500);
+  const bPh = await p.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  await ctx.close();
+  const ok = a === '••••7788' && cache === null && outText && bPh !== '••••7788' && /sk-/.test(bPh || '');
+  return { ok, info: { a, cache, outText, bPh } };
+});
+
+// AI08 每日上限：设成 1，第 2 次请求被代理拒绝并提示
+T('AI08', '每日请求上限：第 2 次被拒绝，提示上限', async b => {
+  const { ctx, st } = await newCtx(b);
+  st.aiKey(A.email, 'openai', KEY); st.aiRoute = openaiReply({ reading: 'x', pos: 'n', base: 'x', def: 'd', note: '' });
+  const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
+  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000);
+  await p.fill('#ai-lim', '1'); await p.click('#ai-box #ai-save'); await sleep(1000);
+  await p.click('#ai-test'); await sleep(1500); const t1 = await p.innerText('#toast').catch(() => '');
+  await p.click('#ai-test'); await sleep(1500); const t2 = await p.innerText('#toast').catch(() => '');
+  await ctx.close();
+  const ok = st.ai.prefs[AID]?.daily_requests === 1 && /连接成功/.test(t1) && /每日请求上限（1 次）/.test(t2) && st.ai.upstream.length === 1;
+  return { ok, info: { t1, t2, upstream: st.ai.upstream.length } };
+});
+
+// AI09 刷题用 Claude 官方 SDK 经代理流式解析
+T('AI09', '刷题：Claude 解析经代理流式返回，密钥不经浏览器', async b => {
+  const { ctx, st } = await newCtx(b);
+  st.put(AID, { id: 'bank-x', kind: 'deck', data: { name: '测试题库' }, updated_at: 1 });
+  st.put(AID, { id: 'proj-x', kind: 'deck', data: { name: '测试项目', project: true, sources: ['bank-x'] }, updated_at: 1 });
+  st.put(AID, { id: 'cx0', kind: 'card', data: { type: 'choice', q: '题目0', options: ['对', '错A', '错B', '错C'], answer: 0, deckId: 'bank-x', order: 0 }, updated_at: 1 });
+  st.aiKey(A.email, 'claude', 'sk-ant-' + KEY); st.ai.prefs[AID] = { provider: 'claude', models: {}, daily_requests: 50, daily_tokens: 0 };
+  const ev = (e, d) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`;
+  st.aiRoute = r => r.fulfill({ contentType: 'text/event-stream', body:
+    ev('message_start', { type: 'message_start', message: { id: 'm1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, usage: { input_tokens: 30, output_tokens: 1 } } }) +
+    ev('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }) +
+    ev('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: '这是代理返回的解析' } }) +
+    ev('content_block_stop', { type: 'content_block_stop', index: 0 }) +
+    ev('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 12 } }) +
+    ev('message_stop', { type: 'message_stop' }) });
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw);
+  const sent = []; p.on('request', r => sent.push(r.url() + ' ' + JSON.stringify(r.headers())));
+  await p.goto(L.BASE + '#/project/proj-x'); await sleep(800); await p.click('#go'); await sleep(800);
+  await p.click('.opt:not([data-i="0"])'); await sleep(600); await p.click('#ai-btn'); await sleep(3000);
+  const text = await p.innerText('#ai').catch(() => '');
+  await ctx.close();
+  const up = st.ai.upstream[0];
+  const ok = /这是代理返回的解析/.test(text) && /api\.anthropic\.com\/v1\/messages/.test(up?.url || '') && up.headers['x-api-key'] === 'sk-ant-' + KEY
+    && !sent.some(s => s.includes(KEY)) && !browserAI(st).length && st.ai.usage[AID]?.tokens === 42;
+  return { ok, info: { text: text.slice(0, 60), upstream: up?.url, tokens: st.ai.usage[AID]?.tokens, leak: sent.some(s => s.includes(KEY)) } };
+});
+
+// AI10 单词go 例句经代理；服务器还没执行迁移时提示「AI 服务暂不可用」而不是「未设置密钥」
+T('AI10', '服务器还没执行迁移：提示「AI 服务暂不可用」，不误报未设置密钥', async b => {
+  const { ctx, st } = await newCtx(b);
+  st.ai.missing = true;
+  const p = await open(ctx, 'wordgo');
+  await p.evaluate(k => localStorage.setItem('wg_settings', JSON.stringify({ keys: { openai: k } })), KEY);
+  await login(p, A.email, A.pw, 'wordgo'); await sleep(1000);
+  const asked = !!(await p.$('.confirm-text')) || (ctx.dialogs || []).length > 0;
+  await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1200);
+  const missing = await p.innerText('body');
+  const kept = (await p.evaluate(() => localStorage.getItem('wg_settings'))).includes(KEY);
+  await ctx.close();
+  const ok = /AI 服务暂不可用/.test(missing) && !(missing.includes('未设置 API 密钥')) && !asked && kept;
+  return { ok, info: { text: missing.slice(0, 120), asked, keptLocal: kept } };
+});
+
+(async () => {
+  const b = await L.chromium.launch();
+  for (const t of tests) {
+    if (ONLY.length && !ONLY.some(o => t.id.startsWith(o))) continue;
+    try { const r = await t.fn(b); record(t.id, t.name, r.status || (r.ok ? 'PASS' : 'FAIL'), r.info); }
+    catch (e) { record(t.id, t.name, 'FAIL', 'exception: ' + (e.message || e).split('\n')[0]); }
+  }
+  await b.close();
+  const s = L.summary(); console.log('SUMMARY', JSON.stringify(s));
+  if (process.env.OUT) require('fs').writeFileSync(process.env.OUT, JSON.stringify({ at: new Date().toISOString(), summary: s, results: L.results }, null, 1));
+  process.exit(s.FAIL ? 1 : 0);
+})();
