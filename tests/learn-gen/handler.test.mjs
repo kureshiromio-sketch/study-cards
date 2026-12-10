@@ -278,7 +278,7 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
   let h = await mk(undefined);
   let r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
   let j = h.db.st.jobs.get(r.json.job.id);
-  ok(j.status === "error" && /接口地址检查不可用/.test(j.error) && h.ai.log.length === 0, "自定义接口：没有接入地址检查时拒绝，不发请求", j.error);
+  ok(j.status === "error" && /暂不支持自定义接口/.test(j.error) && h.ai.log.length === 0, "自定义接口：没有接入地址检查时拒绝，不发请求", j.error);
   const seen = [];
   h = await mk(async base => { seen.push(base); return "接口地址须为公网地址"; });
   r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();

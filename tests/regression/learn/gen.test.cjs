@@ -209,6 +209,8 @@ function makePdf(text) {
   await pg.click('#gretry'); await sleep(1500); await st.lg.settle();
   ok([...st.lg.db.st.jobs.values()].at(-1).phase === 'chapters_review' && !st.rowsOf(UA).some(r => r.kind === 'lc' && !r.deleted && r.id === c1.id), '新章节写入时旧章节一起替换，任务到章节待确认');
   await pg.goto(B + '#/'); await sleep(1500);
+  { const jid = [...st.lg.db.st.jobs.values()].at(-1).id; const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await pg.evaluate(jid => (localStorage.getItem('zw_replaced') || '').includes(jid), jid))) await sleep(500);
+  }
   ok(await pg.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(!g.result || g.result.deleted); }; }), pid), '替换之后：未交卷的模拟考作废');
   const homeBtn1 = await text('.proj .cont');
   ok(/错题本/.test(homeBtn0) && /开始学习/.test(homeBtn1) && !/错题本/.test(homeBtn1), '替换之后：首页主按钮回到「开始学习」，不再指向旧的学习位置', `${homeBtn0} → ${homeBtn1}`);
@@ -217,6 +219,41 @@ function makePdf(text) {
   ok(await waitText(/已完成/, 15000), '重新开始 → 两次确认 → 完成');
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   ok(!(await pg.isChecked('.gqt[value="fill"]')) && await pg.isChecked('.gqt[value="' + (await pg.locator('.gqt').first().getAttribute('value')) + '"]'), '再次重新生成：题型默认沿用上一次任务的选择');
+  // R28-21：设备 A 在替换之后新开模拟考；设备 B（同账号、独立本机存储）第一次打开，不得作废这场考试
+  await pg.goto(B + '#/exam/' + pid); await sleep(600); await pg.click('#start'); await sleep(600);
+  const lexOnServer = () => st.rows.get(UA + '|lex_' + pid);
+  { const t0 = Date.now(); while (Date.now() - t0 < 30000 && !(lexOnServer() && !lexOnServer().deleted && !lexOnServer().data?.submitted)) { await pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await sleep(1000); } }
+  ok(!!lexOnServer() && !lexOnServer().deleted, '设备 A：替换后新开的模拟考已同步到服务器');
+  { const ctx2 = await b.newContext({ viewport: { width: 390, height: 820 } }); await install(ctx2, st);
+    const pg2 = await ctx2.newPage(); pg2.on('pageerror', e => errs.push('B: ' + e.message));
+    await pg2.goto(B + '#/'); await sleep(800); await L.login(pg2, 'a@test', 'pw-aaaa', 'learn'); await sleep(2500);
+    await pg2.goto(B + '#/'); await sleep(3000); await pg2.goto(B + '#/p/' + pid); await sleep(1500); await pg2.goto(B + '#/'); await sleep(1500);
+    await pg2.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await sleep(12000);
+    const local = await pg2.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(g.result ? { deleted: !!g.result.deleted } : null); }; }), pid);
+    ok(local && !local.deleted && !lexOnServer().deleted, '设备 B 打开后：替换之后新开的模拟考在两边都保留', JSON.stringify(local));
+    await ctx2.close(); }
+  await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300); await pg.click('.modal-card .o').catch(() => {}); await sleep(300);
+  // R28-22：已有 AI 生成内容时，任务停止后再开始也按「重新生成」处理（带 replace）
+  st.genAI = kind => (kind === 'chapters' ? { status: 500, body: {} } : null);
+  await pg.goto(B + '#/gen/' + pid); await sleep(1200);
+  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
+  await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
+  ok(/已停止/.test(await body()) && /重新开始生成/.test(await text('#gstart')), '有生成内容时任务停止后：按钮仍是「重新开始生成」');
+  st.genAI = null;
+  await pg.click('#gstart'); await sleep(200);
+  ok(/将被替换/.test(await text('.modal-card')), '停止后重新开始：确认框写明替换');
+  await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  const jr = [...st.lg.db.st.jobs.values()].at(-1);
+  ok(jr.opts.replace === true && jr.phase === 'chapters_review' && jr.plan?.replaced === true, '停止后重新开始：带 replace，生成了新章节', `${jr.phase} ${jr.opts.replace}`);
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
+  await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
+  ok(await waitText(/已完成/, 15000), '停止后重新开始 → 完成');
+  // R28-23：服务商为「其他（OpenAI 兼容接口）」时不能开始，并说明原因
+  st.aiKey('a@test', 'custom', 'sk-custom-1234', 'https://llm.example.com/v1'); st.ai.prefs[UA].provider = 'custom'; st.ai.prefs[UA].models.custom = 'm1';
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
+  ok(await pg.locator('#gstart').isDisabled() && /AI 生成暂不支持自定义接口，请选择其他服务商/.test(await body()), '自定义接口：开始按钮禁用，并提示改用其他服务商');
+  st.ai.prefs[UA].provider = 'openai';
   // 003 没执行：提示暂不可用
   st.lgMissing = true;
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);

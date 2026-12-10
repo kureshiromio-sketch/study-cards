@@ -210,7 +210,7 @@ export function createHandler(deps) {
     // 自定义接口地址：每次请求前做网络安全检查（地址格式、DNS 解析后的每个 IP 都须为公网），和 ai-proxy 用同一份检查代码（deps.checkBase）。
     // 没有接入检查时一律拒绝，不放行。
     if (provider === "custom") {
-      const bad = deps.checkBase ? await deps.checkBase(base) : "接口地址检查不可用";
+      const bad = deps.checkBase ? await deps.checkBase(base) : "AI 生成暂不支持自定义接口，请选择其他服务商";
       if (bad) { const e = new Error(bad); e.fatal = true; throw e; }
     }
     const ask = async (extra) => {

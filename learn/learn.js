@@ -197,9 +197,13 @@ function applyReplaced(list) {
   let changed = false;
   for (const j of list || []) {
     if (!j?.opts?.replace || done[j.id] || ["outline", "chapters"].includes(j.phase)) continue;
+    // 替换时间 = 本任务写入的新章节的时间（服务器时间）；新章节还没同步到本机时下次再处理
+    const t = Math.min(...all("lc").filter(c => c.data.projectId === j.project_id && c.data.gen?.job === j.id).map(c => c.data.gen.at || 0));
+    if (!Number.isFinite(t)) continue;
     done[j.id] = Date.now(); changed = true;
-    if (activeExam(j.project_id)) remove(["lex_" + j.project_id]);
-    forgetProjectPos(j.project_id);
+    // 只作废替换之前开始的考试、只清替换之前的位置：另一台设备上替换之后新开的考试、新学到的位置都保留
+    const ex = activeExam(j.project_id); if (ex && (ex.startedAt || 0) < t) remove(["lex_" + j.project_id]);
+    forgetProjectPos(j.project_id, t);
   }
   if (changed) { const old = Date.now() - 60 * 86400000; for (const k of Object.keys(done)) if (done[k] < old) delete done[k]; try { localStorage.setItem(REPL_KEY, JSON.stringify(done)); } catch {} }
   return changed;
@@ -473,16 +477,20 @@ function lastPos() {
 function savePos(hash, point) {
   const prev = lastPos() || {};
   const pid = (hash.match(/^#\/(?:p|c|prac|exam|wrong)\/([^/]+)/) || [])[1];
-  const proj = { ...(prev.proj || {}) }; if (pid && get(pid)) proj[pid] = { hash, point: point || "" };
+  const proj = { ...(prev.proj || {}) }; if (pid && get(pid)) proj[pid] = { hash, point: point || "", at: Date.now() };
   const pos = { hash, point: point || "", at: Date.now(), proj };
   try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch {}
   const c0 = store.ctx(); // 定时器触发时仍用安排时的账号代次（换过账号就写不进去，onCancel 也会清掉定时器）
   clearTimeout(savePos.t); savePos.t = setTimeout(() => put("lpos", "lpos", pos, 15000, c0), 1500);
 }
-function forgetProjectPos(pid) {
+// before：只清掉这个时间之前记下的位置（之后在别的设备上新学到的位置保留）
+function forgetProjectPos(pid, before = Infinity) {
   const pos = lastPos(); if (!pos) return;
-  if (pos.proj) delete pos.proj[pid];
-  if (pos.hash.includes("/" + pid)) { pos.hash = "#/"; pos.point = ""; }
+  let hit = false;
+  const pp = pos.proj?.[pid];
+  if (pp && (pp.at || 0) < before) { delete pos.proj[pid]; hit = true; }
+  if (pos.hash.includes("/" + pid) && (pos.at || 0) < before) { pos.hash = "#/"; pos.point = ""; hit = true; }
+  if (!hit) return;
   pos.at = Date.now();
   try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch {}
   put("lpos", "lpos", pos);
@@ -1475,10 +1483,12 @@ async function genView(pid) {
   };
   function draw() {
     if (!pg.isConnected) return;
-    const chars = S.sources.reduce((n, x) => n + x.chars, 0), est = estimate(chars), keyWhy = ai.ready();
+    const chars = S.sources.reduce((n, x) => n + x.chars, 0), est = estimate(chars), keyWhy = ai.ready() || (ai.provider() === "custom" ? "AI 生成暂不支持自定义接口，请选择其他服务商" : "");
     const qts = qtypesOf(p).filter(t => ["choice", "multi", "tf", "fill", "num"].includes(t.ui));
     const locked = active() && S.job.status !== "error";
-    const redo = S.job?.status === "done", showGen = !S.job || S.job.status === "cancelled" || redo;
+    // 项目里已有 AI 生成的章节时，一律按「重新生成」处理（否则云端会直接沿用现有章节）
+    const hasGen = chaptersOf(pid).some(c => c.data.gen);
+    const showGen = !S.job || S.job.status === "cancelled" || S.job.status === "done", redo = showGen && hasGen;
     pg.innerHTML = `${jobCard()}
       <div class="section-title">资料</div>
       <div class="card">
