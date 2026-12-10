@@ -8,7 +8,18 @@ const AID = '11111111-1111-4111-8111-111111111111';
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 const tests = []; const T = (id, name, fn) => tests.push({ id, name, fn });
 const KEY = 'sk-live-SECRET-key-for-test-7788';
-const MASK = '•'.repeat(KEY.length - 4) + '7788'; // 按实际长度显示圆点 + 末四位（待推送清单第 12 项）
+// 掩码（待推送清单第 12 项、审核 R26-2）：圆点 + 末四位；一行放得下时圆点数 = 密钥长度 - 4，放不下时是能放下的最多个数。
+// 一行能放几个圆点取决于字体（本机和 CI 的字体不同），所以不和固定字符串比较，而是在页面里按实际排版核对。
+// 正确时返回 MASK，否则返回实际的占位文字（便于在失败信息里看到）。不是掩码的占位文字（如「sk-…」）原样返回。
+const MASK = 'MASK:7788';
+const readMask = (p, sel = '#ai-key') => p.evaluate(({ sel, full }) => {
+  const i = document.querySelector(sel); if (!i) return null;
+  const m = /^(•+)(.{4})$/.exec(i.placeholder); if (!m) return i.placeholder;
+  const cs = getComputedStyle(i), room = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const width = t => { const sp = document.createElement('span'); sp.textContent = t; sp.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};letter-spacing:${cs.letterSpacing}`; document.body.appendChild(sp); const w = sp.getBoundingClientRect().width; sp.remove(); return w; };
+  const n = m[1].length, fits = width(i.placeholder) <= room + 0.5, most = n === full || (n < full && width('•'.repeat(n + 2) + m[2]) > room);
+  return fits && most && n >= 4 ? 'MASK:' + m[2] : `${i.placeholder}（${n} 个圆点，文字 ${Math.round(width(i.placeholder))}px / 可用 ${Math.round(room)}px）`;
+}, { sel, full: KEY.length - 4 });
 const AI_APPS = { root: '#/settings', reader: '#/settings/ai', wordgo: '#/settings/ai' };
 const NB = 'bbbbbbbbbbbb';
 const book = () => [
@@ -42,9 +53,9 @@ T('AI02', '书读填写密钥：只显示末四位，本机任何地方都没有
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
   await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000);
   await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
-  const ph = await p.getAttribute('#ai-key', 'placeholder'); const val = await p.inputValue('#ai-key');
+  const ph = await readMask(p); const val = await p.inputValue('#ai-key');
   await p.reload(); await sleep(1500);
-  const ph2 = await p.getAttribute('#ai-key', 'placeholder');
+  const ph2 = await readMask(p);
   const all = await visible(p);
   await ctx.close();
   const server = st.ai.keys[AID]?.openai?.key;
@@ -58,11 +69,11 @@ T('AI03', '一处填写，三个 App 和另一台设备登录后都显示已设�
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
   await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000); await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
   const out = {};
-  for (const app of ['root', 'wordgo']) { const q = await open(ctx, app, AI_APPS[app]); await sleep(1500); out[app] = await q.getAttribute('#ai-key', 'placeholder').catch(() => null); await q.close(); }
+  for (const app of ['root', 'wordgo']) { const q = await open(ctx, app, AI_APPS[app]); await sleep(1500); out[app] = await readMask(q).catch(() => null); await q.close(); }
   // 另一台设备：新的浏览器上下文、同一个假服务器状态
   const ctx2 = await b.newContext(); await L.fake.install(ctx2, st);
   const q2 = await ctx2.newPage(); await q2.goto(L.BASE + 'wordgo/'); await sleep(800); await login(q2, A.email, A.pw, 'wordgo');
-  await q2.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500); out.device2 = await q2.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  await q2.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500); out.device2 = await readMask(q2).catch(() => null);
   await ctx.close(); await ctx2.close();
   return { ok: Object.values(out).every(v => v === MASK), info: out };
 });
@@ -131,13 +142,13 @@ T('AI07', '退出登录后 AI 不可用、缓存清除；账号 B 看不到 A �
   st.aiKey(A.email, 'openai', KEY);
   const p = await open(ctx, 'wordgo'); await login(p, A.email, A.pw, 'wordgo');
   await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1200);
-  const a = await p.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  const a = await readMask(p).catch(() => null);
   await p.evaluate(() => window.__stores.wordgo.logout()); await sleep(1500);
   const cache = await p.evaluate(() => localStorage.getItem('ai_cache'));
   await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1000);
   const outText = /请先登录/.test(await p.innerText('body'));
   await login(p, B.email, B.pw, 'wordgo'); await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500);
-  const bPh = await p.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  const bPh = await readMask(p).catch(() => null);
   await ctx.close();
   const ok = a === MASK && cache === null && outText && bPh !== MASK && /sk-/.test(bPh || '');
   return { ok, info: { a, cache, outText, bPh } };
@@ -211,7 +222,7 @@ T('AI11', '刷题账号页：服务器响应慢时正在输入的密钥不被重
   await p.fill('#acc #ai-key', KEY); await sleep(2600); // 输入完成后，延迟的读取才返回
   const kept = await p.inputValue('#acc #ai-key').catch(() => null);
   await p.click('#acc #ai-save'); await sleep(1200);
-  const ph = await p.getAttribute('#acc #ai-key', 'placeholder'); const val = await p.inputValue('#acc #ai-key');
+  const ph = await readMask(p, '#acc #ai-key'); const val = await p.inputValue('#acc #ai-key');
   await ctx.close();
   const ok = delayed >= 1 && kept === KEY && st.ai.keys[AID]?.openai?.key === KEY && ph === MASK && val === '';
   return { ok, info: { delayed, kept: kept === KEY, saved: st.ai.keys[AID]?.openai?.key === KEY, ph } };

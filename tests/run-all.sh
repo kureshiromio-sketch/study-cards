@@ -3,7 +3,8 @@
 set -uo pipefail
 OUT=${1:-/tmp/study-cards-test-logs}; mkdir -p "$OUT"
 python3 -m http.server 8765 >/dev/null 2>&1 & SRV=$!; trap 'kill $SRV' EXIT; sleep 1
-rc=0; run() { local name=$1; shift; echo "== $name"; "$@" > "$OUT/$name.log" 2>&1 || rc=1; tail -2 "$OUT/$name.log"; }
+# 每组打印最后两行；有失败时把失败的那几行也打印出来（CI 的日志里直接看得到是哪一项，不用下载日志包）
+rc=0; run() { local name=$1; shift; echo "== $name"; "$@" > "$OUT/$name.log" 2>&1 || { rc=1; grep -E "^(FAIL|not ok|✗)" "$OUT/$name.log" | head -20 | cut -c1-600; }; tail -2 "$OUT/$name.log"; }
 run 0-imports node tests/integration/check-imports.mjs
 run 1-guard env OUT="$OUT/guard.json" node tests/integration/guard.test.cjs
 run 2-apps env OUT="$OUT/apps.json" node tests/integration/apps.test.cjs
