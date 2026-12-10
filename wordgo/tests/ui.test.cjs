@@ -346,6 +346,52 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(800);
     ok('T27 词源、词根、记忆方法都关闭时不请求解析', st.noteCalls === 0 && !(await p.$('.ws-ety')));
     await c.close(); }
+  // T28 学习计划：首页「编辑」、每轮新词数、固定 / 自适应（低 20%、中 30%、高 50%，模糊算半个）、每日新词上限
+  const planItems = cf => [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book: 'tag:cet4', qtypes: { choice: false, rate: true }, maxExtra: 0, ...cf })];
+  const answerAll = async (p, g, n) => { for (let i = 0; i < n; i++) { await answer(p, g); await p.click('#next'); } };
+  { const { c, p } = await ctx({ items: base([], 3) });
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    ok('T28 首页当前单词本右侧有「编辑」，不再单独显示「更换」', !!(await p.$('#edit-plan')) && !(await p.$('.book-name .small-link')));
+    await p.click('#edit-plan'); await p.waitForSelector('#pl-round');
+    await p.click('#pl-round button[data-v="30"]');
+    await p.click('#pl-mode button[data-v="adaptive"]'); await p.click('#pl-level button[data-v="high"]');
+    await p.fill('#pl-max', '80'); await p.dispatchEvent('#pl-max', 'change');
+    await p.selectOption('#pl-book', 'tag:gre');
+    let cf = (await idbAll(p)).find(x => x.id === 'wgconf').data;
+    ok('T28 编辑页保存每轮 30、自适应高、每日上限 80、单词本', cf.round === 30 && cf.mode === 'high' && cf.dailyMax === 80 && cf.book === 'tag:gre', JSON.stringify(cf));
+    await p.click('#pl-round button[data-v="custom"]'); await p.fill('#pl-round-n', '25'); await p.dispatchEvent('#pl-round-n', 'change');
+    await p.click('#pl-mode button[data-v="fixed"]');
+    cf = (await idbAll(p)).find(x => x.id === 'wgconf').data;
+    ok('T28 自定义每轮 25、改回固定数量（强度选项隐藏）', cf.round === 25 && cf.mode === 'fixed' && !(await p.isVisible('#pl-level')), JSON.stringify(cf));
+    await p.screenshot({ path: '/tmp/wordgo-u-plan.png' });
+    await c.close(); }
+  { const { c, p } = await ctx({ items: planItems({ round: 5, mode: 'low' }) });
+    await p.goto(BASE + '#/learn'); await answerAll(p, 2, 5); await p.waitForSelector('#home');
+    const t = await p.textContent('#view');
+    ok('T28 自适应低：一轮全部「模糊」（50%，算 2.5 个）→ 停止并提示已达学习上限', /今日新词已达学习上限/.test(t) && !!(await p.$('#more')), t.replace(/\s+/g, ' ').slice(0, 80));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: planItems({ round: 4, mode: 'high' }) });
+    await p.goto(BASE + '#/learn'); await answerAll(p, 3, 4); await p.waitForSelector('#qbox button[data-g]');
+    const s = await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('wg_sess_')) return JSON.parse(localStorage.getItem(k)); });
+    ok('T28 自适应高：一轮全部认识 → 自动进入下一轮（新的 4 个新词）', s && s.newWords.length === 4 && Object.keys(s.res).length === 0, JSON.stringify(s?.newWords));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: planItems({ round: 5, mode: 'mid' }) });
+    await p.goto(BASE + '#/learn');
+    await answer(p, 2); await p.click('#next'); await answer(p, 3); await p.click('#next'); await answerAll(p, 3, 3);
+    await p.waitForSelector('#qbox button[data-g]');
+    ok('T28 自适应中：只有 1 个模糊（不足 2 个不认识）→ 不停止', !(await p.$('#home')));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: planItems({ round: 3, mode: 'high', dailyMax: 3 }) });
+    await p.goto(BASE + '#/learn'); await answerAll(p, 3, 3); await p.waitForSelector('#home');
+    const t = await p.textContent('#view');
+    ok('T28 达到每日新词上限：停止且不再提供「继续学习」', /今日新词已达每日上限/.test(t) && !(await p.$('#more')), t.replace(/\s+/g, ' ').slice(0, 60));
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    ok('T28 首页按钮显示已达每日上限并禁用', await p.isDisabled('#go-learn') && /已达每日上限/.test(await p.textContent('#go-learn')));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: planItems({ round: 3, mode: 'fixed' }) });
+    await p.goto(BASE + '#/learn'); await answerAll(p, 1, 9).catch(() => {}); await p.waitForSelector('#home', { timeout: 20000 });
+    ok('T28 固定数量：全部不认识也只出一轮，不自动停止提示', /本轮学习完成/.test(await p.textContent('#view')));
+    await c.close(); }
   // T23 小屏布局：没有横向溢出
   { const { c, p } = await ctx({ items: base([], 1) });
     for (const h of ['', '#/books', '#/learn', '#/settings', '#/settings/study', '#/settings/ai', '#/settings/account']) { await p.goto(BASE + h); await p.waitForTimeout(1500); const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); if (ov) { ok('T23 小屏无横向溢出 ' + h, false); } }
