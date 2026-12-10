@@ -1,5 +1,5 @@
 // 知万物的离线缓存（只管 /learn/ 自己的缓存，不动旧版的）
-const CACHE = "zhiwanwu-1.02"; // 跟 learn.js 的 VERSION 一起改
+const CACHE = "zhiwanwu-1.03a"; // 跟 learn.js 的 VERSION 一起改
 const SHELL = ["./", "index.html", "learn.css", "learn.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("zhiwanwu-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -18,12 +18,17 @@ function createState() {
     offline: false, authDelay: 0, failUpsert: 0, upsertDelay: 0, tokenTtl: 3600,
     versionGuard: false,        // 模拟 supabase/migrations/001 的版本保护触发器：较旧的更新被丢弃；同一毫秒内容不同按 rev 定胜负
     revoked: new Set(),
+    // AI（模拟 supabase/migrations/002-ai-keys.sql）：密钥按账号保存，App 只能写、删、看末四位；ai-proxy 用真实的 handler.js 处理
+    ai: { keys: {}, prefs: {}, usage: {}, upstream: [] },
+    aiRoute: null,              // 测试提供的「AI 服务商」：(route 兼容对象) => 调 route.fulfill({status,json|body,contentType})；没有就返回固定回答
   };
   st.ts = () => st.fixedTs || new Date(Date.UTC(2026, 0, 1) + (++st.clock) * 1000).toISOString().replace('Z', '000+00:00');
   st.put = (user_id, r) => { const row = { user_id, id: r.id, kind: r.kind, data: r.data, updated_at: r.updated_at, deleted: !!r.deleted, ...(r.rev !== undefined ? { rev: r.rev } : {}), server_ts: st.ts() }; st.rows.set(user_id + '|' + r.id, row); return row; };
   // 邮件链接 / OAuth 回跳时地址栏里的参数
   st.tokenHash = (email, type) => { const u = st.users[email]; const ttl = st.tokenTtl; return new URLSearchParams({ access_token: jwt(u.id, email, ttl), refresh_token: 'rt-' + email, expires_in: String(ttl), expires_at: String(Math.floor(Date.now() / 1000) + ttl), token_type: 'bearer', ...(type && type !== 'bearer' ? { type } : {}) }).toString(); };
   st.rowsOf = uid => [...st.rows.values()].filter(r => r.user_id === uid);
+  st.aiKey = (email, provider, key, base) => { const uid = st.users[email].id; (st.ai.keys[uid] ||= {})[provider] = { key, last4: key.slice(-4), base: base || null }; };
+  st.session = email => { const u = st.users[email]; const ttl = 36000; return { access_token: jwt(u.id, email, ttl), token_type: 'bearer', expires_in: ttl, expires_at: Math.floor(Date.now() / 1000) + ttl, refresh_token: 'rt-' + email, user: { id: u.id, email, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {} } }; };
   st.uploads = () => st.log.filter(x => x.method === 'POST' && x.path.startsWith('/rest/v1/items')).flatMap(x => x.body || []);
   return st;
 }
@@ -42,6 +47,36 @@ function logic(s, op) { // or=(a,b) and(a,b)
   const inner = s.replace(/^\(/, '').replace(/\)$/, '');
   const parts = splitTop(inner).map(p => /^and\(/.test(p) ? logic(p.slice(3), 'and') : /^or\(/.test(p) ? logic(p.slice(2), 'or') : cond(p));
   return op === 'or' ? r => parts.some(f => f(r)) : r => parts.every(f => f(r));
+}
+
+// ai-proxy：用真实的 supabase/functions/ai-proxy/handler.js，登录核对、密钥、额度用上面的模拟数据，上游交给 st.aiRoute
+let handlerMod = null;
+async function aiProxy(st, req, url, sub) {
+  handlerMod ||= await import(require('path').join(__dirname, '../../supabase/functions/ai-proxy/handler.js'));
+  const handle = handlerMod.createHandler({
+    allowedOrigins: [],
+    getUser: async () => (sub ? { id: sub } : null),
+    rpc: async (fn, a) => {
+      if (fn === 'ai_key_get') { const k = st.ai.keys[a.p_user]?.[a.p_provider]; return { data: k ? [{ key: k.key, base: k.base }] : [], error: null }; }
+      const lim = st.ai.prefs[a.p_user]?.daily_requests ?? 200; const u = (st.ai.usage[a.p_user] ||= { requests: 0, tokens: 0 });
+      if (fn === 'ai_usage_begin') { if (u.requests >= lim) return { data: [{ ok: false, requests: u.requests, tokens: u.tokens, daily_requests: lim, daily_tokens: 0 }] }; u.requests++; return { data: [{ ok: true }] }; }
+      if (fn === 'ai_usage_add_tokens') { u.tokens += a.p_tokens; return { data: null }; }
+    },
+    fetch: (u, o) => new Promise(resolve => {
+      st.ai.upstream.push({ url: u, headers: o.headers, body: o.body });
+      const fakeRoute = {
+        request: () => ({ url: () => u, method: () => o.method, postData: () => o.body, postDataJSON: () => JSON.parse(o.body || 'null'), headers: () => o.headers }),
+        fulfill: ({ status = 200, json, body, contentType, headers } = {}) => { resolve(new Response(json !== undefined ? JSON.stringify(json) : body ?? '', { status, headers: { 'content-type': contentType || (json !== undefined ? 'application/json' : 'text/plain'), ...(headers || {}) } })); return Promise.resolve(); },
+        abort: () => { resolve(Promise.reject(new TypeError('fetch failed'))); return Promise.resolve(); },
+      };
+      if (st.aiRoute) return st.aiRoute(fakeRoute);
+      const claude = /anthropic/.test(u);
+      fakeRoute.fulfill({ json: claude ? { content: [{ type: 'text', text: '{}' }], usage: { input_tokens: 1, output_tokens: 1 } } : { choices: [{ message: { content: '{}' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } } });
+    }),
+  });
+  const headers = req.headers();
+  const r = await handle(new Request(url.href, { method: req.method(), headers, body: ['GET', 'HEAD'].includes(req.method()) ? undefined : req.postData() || '' }));
+  return { status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) };
 }
 
 async function install(context, st) {
@@ -93,6 +128,34 @@ async function install(context, st) {
       const prov = st.users[email]?.pw ? ['email'] : ['google']; return json(200, { id: sub, email, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: prov[0], providers: prov }, user_metadata: {} });
     }
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    if (url.pathname.startsWith('/functions/v1/ai-proxy')) {
+      st.ai.proxyCalls = (st.ai.proxyCalls || 0) + 1;
+      const r = await aiProxy(st, req, url, sub);
+      return route.fulfill({ status: r.status, headers: { ...r.headers, 'access-control-allow-origin': '*' }, body: r.body });
+    }
+    // AI 偏好、密钥状态、用量（模拟 002 的表和函数；RLS：只能读写自己的）
+    if (url.pathname.startsWith('/rest/v1/rpc/ai_key_') || ['/rest/v1/ai_prefs', '/rest/v1/ai_usage'].includes(url.pathname)) {
+      if (!sub) return json(401, { code: 'PGRST301', message: 'JWT invalid' });
+      if (st.ai.missing) return json(404, { code: 'PGRST202', message: 'Could not find the function' });
+      const one = /vnd\.pgrst\.object/.test(req.headers()['accept'] || '');
+      const out = (rows) => one ? (rows.length ? json(200, rows[0]) : json(406, { code: 'PGRST116', message: 'no rows' })) : json(200, rows);
+      const mine = (st.ai.keys[sub] ||= {});
+      if (url.pathname === '/rest/v1/rpc/ai_key_status') return json(200, Object.entries(mine).map(([provider, k]) => ({ provider, last4: k.last4, base: k.base, updated_at: '2026-01-01T00:00:00Z' })));
+      if (url.pathname === '/rest/v1/rpc/ai_key_set') {
+        const k = String(body.p_key || '').trim(); if (k.length < 8) return json(400, { code: '22023', message: 'API 密钥格式无效' });
+        let b = body.p_provider === 'custom' ? String(body.p_base || '').replace(/\/+$/, '') : null;
+        if (body.p_provider === 'custom' && !/^https:\/\//.test(b)) return json(400, { code: '22023', message: '接口地址须为 HTTPS' });
+        mine[body.p_provider] = { key: k, last4: k.slice(-4), base: b }; st.ai.sets = (st.ai.sets || 0) + 1;
+        return json(200, [{ provider: body.p_provider, last4: k.slice(-4), base: b, updated_at: '2026-01-01T00:00:00Z' }]);
+      }
+      if (url.pathname === '/rest/v1/rpc/ai_key_delete') { const had = !!mine[body.p_provider]; delete mine[body.p_provider]; return json(200, had); }
+      if (url.pathname === '/rest/v1/ai_prefs') {
+        if (method === 'GET') return out(st.ai.prefs[sub] ? [st.ai.prefs[sub]] : []);
+        const row = Array.isArray(body) ? body[0] : body; if (row.user_id && row.user_id !== sub) return json(403, { code: '42501', message: 'rls' });
+        st.ai.prefs[sub] = { ...(st.ai.prefs[sub] || {}), ...row, user_id: sub }; return json(201, undefined);
+      }
+      if (url.pathname === '/rest/v1/ai_usage') { const u = st.ai.usage[sub]; return out(u ? [u] : []); }
+    }
     if (url.pathname === '/rest/v1/items') {
       if (!sub) return json(401, { code: 'PGRST301', message: 'JWT invalid' });
       if (method === 'GET') {

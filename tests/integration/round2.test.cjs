@@ -86,7 +86,8 @@ T('R01-wordgo', '单词go 背词中另一标签换账号：离开背词，进度
 T('R03', '书读导入中（确认框打开时）另一标签换账号：导入作废，新账号收不到', async b => {
   const { ctx, st } = await newCtx(b);
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
-  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('sd_settings') || '{}'); s.keys = { openai: 'sk-test' }; s.target = 'zh'; localStorage.setItem('sd_settings', JSON.stringify(s)); });
+  st.aiKey(A.email, 'openai', 'sk-test-server'); // AI 密钥在服务器上（shared/ai.js）
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('sd_settings') || '{}'); s.target = 'zh'; localStorage.setItem('sd_settings', JSON.stringify(s)); });
   await p.reload(); await sleep(800);
   await p.goto(L.BASE + 'reader/#/import'); await sleep(600);
   const text = Array.from({ length: 400 }, (_, i) => `This is imported sentence number ${i} from account A only.`).join(' ');

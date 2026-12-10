@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - uses: denoland/setup-deno@v2   # 用真实 Deno 运行 Edge Function ai-proxy（tests/ai/deno-run.sh）
+        with: { deno-version: v2.x }
       - run: bash tests/run-all.sh logs
       - if: always()
         uses: actions/upload-artifact@v4
@@ -42,6 +44,7 @@ jobs:
       - run: bash tests/pg/r06-late-commit.sh 2>&1 | tee logs/pg-r06.log
       - run: $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql 2>&1 | tee logs/pg-verify-rls-before-migration.log
       - run: bash tests/pg/version-guard.sh 2>&1 | tee logs/pg-version-guard.log
+      - run: bash tests/pg/ai-keys.sh 2>&1 | tee logs/pg-ai-keys.log   # 迁移 002：密钥只写不读、每日上限（Vault 为模拟）
       - name: RLS after migration 001 installed, then rollback
         run: |
           $PSQL -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f supabase/migrations/001-items-version-guard.sql

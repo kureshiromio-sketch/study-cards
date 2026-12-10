@@ -1,0 +1,222 @@
+// 三个 App（刷题、书读、单词go）共用的 AI 接入：密钥「只写不读」，请求经云端函数 ai-proxy 代发。
+// - API 密钥保存在服务器（Supabase Vault，按账号隔离）。App 只能写入、替换、删除，能看到末四位；没有任何读取明文的接口。
+// - 服务商、各家模型、每日上限是账号的 AI 偏好（ai_prefs 表），多台设备、三个 App 共用。
+// - 必须登录才能用 AI；请求带登录凭证发给 ai-proxy，函数在服务器端取密钥再转发给服务商。
+// - 旧版保存在本机的明文密钥（刷题 sc_settings、书读 sd_settings、单词go wg_settings）：登录后引导上传，成功后从本机删除。
+// 服务器端见 supabase/migrations/002-ai-keys.sql 和 supabase/functions/ai-proxy/。
+//
+// 用法：const ai = createAI(store, { sbUrl, toast, sound, confirm });
+//   ai.ready() → "" 或不能用的原因；ai.provider() / ai.model(p, 默认) / ai.url(p) / await ai.headers()
+//   ai.refresh()（登录状态变化后调用）、ai.offerLegacy()（启动或登录后调用一次）、renderAISettings(容器, ai, opts)
+export const PROVIDERS = {
+  openai: { name: "OpenAI", keyHint: "sk-…", models: [["gpt-6-luna", "gpt-6-luna"], ["gpt-6.2-sol", "gpt-6.2-sol"], ["gpt-6.2-astra", "gpt-6.2-astra"], ["gpt-5.4-mini", "gpt-5.4-mini"]], json: true },
+  claude: { name: "Anthropic Claude", keyHint: "sk-ant-…", models: [["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-opus-5-5", "Claude Opus 5.5"]] },
+  deepseek: { name: "DeepSeek", keyHint: "sk-…", models: [["deepseek-chat", "deepseek-chat"], ["deepseek-reasoner", "deepseek-reasoner"], ["deepseek-flash", "deepseek-flash"], ["deepseek-v4-pro", "deepseek-v4-pro"]], json: true },
+  qwen: { name: "通义千问", keyHint: "sk-…", models: [["qwen-plus", "qwen-plus"], ["qwen-max", "qwen-max"], ["qwen-turbo", "qwen-turbo"]], json: true },
+  custom: { name: "其他（OpenAI 兼容接口）", keyHint: "API 密钥", models: [] },
+};
+export const DEFAULT_PROVIDER = "openai";
+const LEGACY = [["wg_settings", "单词go"], ["sd_settings", "书读"], ["sc_settings", "刷题"]]; // 合并顺序：越新的 App 越靠前
+const CACHE = "ai_cache"; // 本机缓存（不含密钥）：{ uid, provider, models, limits, keys:{服务商:{last4,base}} }，换账号时由 store 清除
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const readJSON = k => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; } };
+const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const str = v => (typeof v === "string" ? v.trim() : "");
+
+// 旧版本机设置里的明文密钥（纯函数，便于测试）：返回 { keys:{p:key}, models:{p:model}, base, provider }
+export function legacyKeys(list = LEGACY.map(([k]) => readJSON(k))) {
+  const out = { keys: {}, models: {}, base: "", provider: "" };
+  for (const L of list) {
+    if (!L) continue;
+    const ks = { ...(L.keys || {}) };
+    for (const p of Object.keys(L.keySrc || {})) if (L.keySrc[p] === "inherit") delete ks[p]; // 书读选了「使用刷题的密钥」：生效的是刷题那份
+    if (!str(ks.claude) && str(L.apiKey)) { ks.claude = L.apiKey; if (str(L.model)) out.models.claude ||= str(L.model); }
+    for (const p of Object.keys(PROVIDERS)) {
+      if (!out.keys[p] && str(ks[p])) out.keys[p] = str(ks[p]);
+      if (!out.models[p] && str((L.models || {})[p])) out.models[p] = str(L.models[p]);
+    }
+    if (!out.base && str(L.customBase)) out.base = str(L.customBase).replace(/\/+$/, "");
+  }
+  if (!out.keys.custom || !/^https:\/\//.test(out.base)) delete out.keys.custom; // 其他接口必须有 HTTPS 地址才能上传
+  // 当前服务商：按同样顺序，第一个「选中的服务商最终有密钥」的 App
+  out.provider = list.map(L => L?.provider).find(p => PROVIDERS[p] && out.keys[p]) || "";
+  return out;
+}
+// 各 App 自己的设置对象里不再保存 AI 字段：启动时 stripAI 去掉；保存时 saveAppSettings 把磁盘上旧版留下的 AI 字段原样带回
+// （它们等待上传；上传成功后由 clearLegacyKeys 删掉明文），这样 App 保存别的设置时不会把明文密钥写回去、也不会提前丢掉。
+export const LEGACY_AI_FIELDS = ["provider", "keys", "keySrc", "models", "customBase", "apiKey", "model"];
+export function stripAI(obj) { for (const k of LEGACY_AI_FIELDS) delete obj[k]; return obj; }
+export function saveAppSettings(key, obj) {
+  const disk = readJSON(key) || {}; const keep = {};
+  for (const k of LEGACY_AI_FIELDS) if (k in disk) keep[k] = disk[k];
+  writeJSON(key, { ...keep, ...stripAI({ ...obj }) });
+}
+// 从旧版设置里删掉这些服务商的明文密钥（只删密钥字段，其他设置不动）。没上传的（例如地址不是 HTTPS 的其他接口）保留
+export function clearLegacyKeys(providers) {
+  for (const [k] of LEGACY) {
+    const L = readJSON(k); if (!L) continue;
+    let changed = false;
+    for (const p of providers) {
+      if (L.keys && p in L.keys) { delete L.keys[p]; changed = true; }
+      if (L.keySrc && p in L.keySrc) { delete L.keySrc[p]; changed = true; }
+      if (p === "claude" && L.apiKey) { L.apiKey = ""; changed = true; }
+    }
+    if (changed) writeJSON(k, L);
+  }
+}
+
+export function createAI(store, o = {}) {
+  const sbUrl = () => String(o.sbUrl?.() || "").replace(/\/+$/, "");
+  let st = null; // 当前账号的状态（缓存）
+  const uid = () => store.user?.id || null;
+  const load = () => { const c = readJSON(CACHE); st = c && c.uid && c.uid === uid() ? c : null; return st; };
+  const save = () => { if (st) writeJSON(CACHE, st); };
+  const cur = () => (st && st.uid === uid() ? st : load());
+
+  const ai = {
+    get status() { return cur(); },
+    provider: () => { const s = cur(); return PROVIDERS[s?.provider] ? s.provider : DEFAULT_PROVIDER; },
+    storedModel: (p = ai.provider()) => str(cur()?.models?.[p]),
+    model: (p = ai.provider(), fallback) => ai.storedModel(p) || fallback || PROVIDERS[p]?.models[0]?.[0] || "",
+    keyInfo: (p = ai.provider()) => cur()?.keys?.[p] || null, // { last4, base }
+    limits: () => ({ daily_requests: cur()?.daily_requests ?? 200, daily_tokens: cur()?.daily_tokens ?? 0 }),
+    // 不能用的原因（空串 = 可以用）
+    ready(p = ai.provider()) {
+      if (!store.sb) return "云同步未配置";
+      if (!store.user || store.locked) return "请先登录";
+      if (unavailable) return unavailable;
+      if (cur() && !ai.keyInfo(p)) return "未设置 API 密钥";
+      return "";
+    },
+    url: (p = ai.provider()) => sbUrl() + "/functions/v1/ai-proxy" + (p === "claude" ? "/anthropic" : "/p/" + p),
+    async headers() {
+      const { data } = await store.sb.auth.getSession();
+      const t = data?.session?.access_token;
+      if (!t) throw Object.assign(new Error("请先登录"), { noKey: true });
+      return { Authorization: "Bearer " + t, apikey: String(o.sbKey?.() || "") };
+    },
+    // 从服务器读取偏好和密钥状态（只有末四位）
+    async refresh() {
+      const u = uid();
+      if (!store.sb || !u || store.locked) { st = null; return null; }
+      const [prefs, keys] = await Promise.all([
+        store.sb.from("ai_prefs").select("provider,models,daily_requests,daily_tokens").maybeSingle(),
+        store.sb.rpc("ai_key_status"),
+      ]);
+      const err = prefs.error || keys.error;
+      if (uid() !== u) return null; // 期间换了账号
+      // 服务器还没执行 002 迁移（表或函数不存在）：AI 暂不可用，不当作「没设密钥」
+      unavailable = err && /42P01|42883|PGRST20[25]/.test(String(err.code || "")) ? "AI 服务暂不可用" : "";
+      if (err) throw err;
+      st = { uid: u, provider: prefs.data?.provider || DEFAULT_PROVIDER, models: prefs.data?.models || {}, daily_requests: prefs.data?.daily_requests ?? 200, daily_tokens: prefs.data?.daily_tokens ?? 0, hasPrefs: !!prefs.data, keys: {} };
+      for (const k of keys.data || []) st.keys[k.provider] = { last4: k.last4, base: k.base || "" };
+      save(); o.onChange?.();
+      return st;
+    },
+    async savePrefs(patch) {
+      const s = cur() || {};
+      const row = { provider: patch.provider ?? ai.provider(), models: patch.models ?? s.models ?? {}, daily_requests: patch.daily_requests ?? s.daily_requests ?? 200, daily_tokens: patch.daily_tokens ?? s.daily_tokens ?? 0, updated_at: new Date().toISOString() };
+      const { error } = await store.sb.from("ai_prefs").upsert({ user_id: uid(), ...row }, { onConflict: "user_id" });
+      if (error) throw error;
+      if (st && st.uid === uid()) { Object.assign(st, row, { hasPrefs: true }); save(); }
+    },
+    async setKey(p, key, base) {
+      const { data, error } = await store.sb.rpc("ai_key_set", { p_provider: p, p_key: key, p_base: base || null });
+      if (error) throw error;
+      const r = Array.isArray(data) ? data[0] : data;
+      if (st && st.uid === uid() && r) { st.keys[p] = { last4: r.last4, base: r.base || "" }; save(); }
+    },
+    async deleteKey(p) {
+      const { error } = await store.sb.rpc("ai_key_delete", { p_provider: p });
+      if (error) throw error;
+      if (st && st.uid === uid()) { delete st.keys[p]; save(); }
+    },
+    async usageToday() {
+      const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 东京时间，与服务器 ai_today() 一致
+      const { data } = await store.sb.from("ai_usage").select("requests,tokens").eq("day", d).maybeSingle();
+      return { requests: data?.requests || 0, tokens: data?.tokens || 0 };
+    },
+    // 本机旧版明文密钥：登录后问一次是否上传；上传成功后从本机删除。
+    // 账号里已经有同一家的密钥时以账号为准（不覆盖），本机那份同样删除。
+    legacyCount: () => Object.keys(legacyKeys().keys).length,
+    async uploadLegacy() {
+      const L = legacyKeys(); const ps = Object.keys(L.keys);
+      if (!ps.length) return 0;
+      const s = await ai.refresh(); if (!s) throw new Error("请先登录");
+      let n = 0;
+      for (const p of ps) if (!s.keys[p]) { await ai.setKey(p, L.keys[p], p === "custom" ? L.base : null); n++; }
+      if (!s.hasPrefs) await ai.savePrefs({ provider: L.provider || ps[0], models: L.models });
+      clearLegacyKeys(ps);
+      return n;
+    },
+    async offerLegacy() {
+      if (offered || !store.sb || ai.ready() === "请先登录" || unavailable) return; // 服务器还没就绪时不问，免得上传失败
+      const n = ai.legacyCount(); if (!n) return;
+      offered = true;
+      const yes = await (o.confirm || (m => Promise.resolve(confirm(m))))(`这台设备上保存了 ${n} 个 API 密钥。是否上传到账号？上传后本机不再保存。`);
+      if (!yes) return;
+      try { await ai.uploadLegacy(); o.sound?.("success"); o.toast?.("已上传"); o.onChange?.(); }
+      catch (e) { o.sound?.("error"); o.toast?.("上传失败：" + (e?.message || e), 4000); offered = false; }
+    },
+  };
+  let offered = false, unavailable = "";
+  load();
+  return ai;
+}
+
+// 读取 ai-proxy 或服务商的错误响应，返回给用户看的文字
+export async function aiError(res) {
+  let j = null, t = ""; try { t = await res.text(); j = JSON.parse(t); } catch {}
+  const code = j?.error?.code;
+  const msg = j?.error?.message || j?.message || t || "";
+  if (code && ["auth", "no_key", "no_base", "limit"].includes(code)) return Object.assign(new Error(msg), { status: res.status, noKey: code === "auth" || code === "no_key" || code === "no_base", budget: code === "limit" });
+  // Supabase 网关自己的拒绝（还没到 ai-proxy）：登录过期、函数还没部署
+  if (res.status === 401 && /jwt/i.test(msg)) return Object.assign(new Error("登录已过期，请重新登录"), { status: 401, noKey: true });
+  if (res.status === 404 && /function/i.test(msg)) return Object.assign(new Error("AI 服务暂不可用"), { status: 404, noKey: true });
+  const hint = res.status === 401 || res.status === 403 ? "（API 密钥无效）" : res.status === 429 ? "（请求过于频繁或额度不足）" : res.status === 404 ? "（模型不存在）" : "";
+  return Object.assign(new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.replace(/：$/, "")), { status: res.status, retry: res.status === 429 || res.status >= 500 });
+}
+
+// 设置页的 AI 服务区（服务商、接口地址、API 密钥、模型、每日上限、今日用量）。各 App 自己的选项放在 opts.extra 里另行渲染。
+// opts: { toast, sound(kind), onSaved, defaultModel(p) }
+export function renderAISettings(el, ai, opts = {}) {
+  const snd = k => { try { opts.sound?.(k); } catch {} };
+  const fail = e => { snd("error"); opts.toast?.(typeof e === "string" ? e : "保存失败：" + (e?.message || e), 4000); };
+  const why = ai.ready();
+  if (why === "请先登录" || why === "云同步未配置" || why === "AI 服务暂不可用") { el.innerHTML = `<div class="muted">${why}</div>`; return; }
+  const p = ai.provider(), P = PROVIDERS[p], info = ai.keyInfo(p), lim = ai.limits();
+  const legacy = ai.legacyCount();
+  el.innerHTML = `
+    ${legacy ? `<div class="ai-legacy" style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="flex:1">本机保存了 ${legacy} 个 API 密钥</span><button id="ai-up" class="secondary" style="width:auto">上传到账号</button></div>` : ""}
+    <label>服务商</label><select id="ai-prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
+    ${p === "custom" ? `<label>接口地址</label><input id="ai-base" value="${esc(info?.base || "")}" placeholder="https://…/v1" autocomplete="off">` : ""}
+    <label>API 密钥</label>
+    <input id="ai-key" type="password" value="" placeholder="${info ? "••••" + esc(info.last4) : esc(P.keyHint)}" autocomplete="off">
+    ${info ? `<button id="ai-del" class="secondary" style="width:100%;margin-top:6px">删除密钥</button>` : ""}
+    <label>模型</label><input id="ai-model" list="ai-models" value="${esc(ai.storedModel(p))}" placeholder="${esc(ai.model(p, opts.defaultModel?.(p)))}" autocomplete="off">
+    <datalist id="ai-models">${P.models.map(m => `<option value="${esc(m[0])}">`).join("")}</datalist>
+    <label>每日请求上限</label><input id="ai-lim" type="number" min="1" max="10000" step="1" value="${lim.daily_requests}">
+    <label>每日 token 上限</label><input id="ai-tok" type="number" min="0" max="100000000" step="1000" value="${lim.daily_tokens}" placeholder="0">
+    <div class="kv" style="display:flex;justify-content:space-between;margin-top:10px"><span>今日用量</span><b id="ai-used">—</b></div>
+    <button id="ai-save" style="width:100%;margin-top:10px">保存</button>`;
+  const $ = s => el.querySelector(s);
+  ai.usageToday().then(u => { const b = $("#ai-used"); if (b) b.textContent = `${u.requests} 次 · ${u.tokens} tokens`; }, () => {});
+  const rerender = () => renderAISettings(el, ai, opts);
+  $("#ai-prov").onchange = async e => { try { await ai.savePrefs({ provider: e.target.value }); rerender(); opts.onSaved?.(); } catch (er) { fail(er); e.target.value = p; } };
+  $("#ai-up")?.addEventListener("click", async () => { try { await ai.uploadLegacy(); snd("success"); opts.toast?.("已上传"); rerender(); opts.onSaved?.(); } catch (e) { fail("上传失败：" + (e?.message || e)); } });
+  $("#ai-del")?.addEventListener("click", async () => { try { await ai.deleteKey(p); snd("success"); opts.toast?.("已删除"); rerender(); opts.onSaved?.(); } catch (e) { fail(e); } });
+  $("#ai-save").onclick = async () => {
+    const key = $("#ai-key").value.trim(), base = $("#ai-base")?.value.trim().replace(/\/+$/, "");
+    const reqLim = Math.round(Number($("#ai-lim").value)), tokLim = Math.round(Number($("#ai-tok").value || 0));
+    if (!(reqLim >= 1 && reqLim <= 10000)) return fail("每日请求上限须在 1–10000 之间");
+    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 上限无效");
+    if (p === "custom" && base && !/^https:\/\//.test(base)) return fail("接口地址须为 HTTPS");
+    if (p === "custom" && info && base !== (info.base || "") && !key) return fail("修改接口地址需要重新填写 API 密钥");
+    try {
+      if (key) await ai.setKey(p, key, p === "custom" ? base : null);
+      const models = { ...(ai.status?.models || {}) }; const m = $("#ai-model").value.trim(); if (m) models[p] = m; else delete models[p];
+      await ai.savePrefs({ models, daily_requests: reqLim, daily_tokens: tokLim });
+      snd("success"); opts.toast?.("已保存"); rerender(); opts.onSaved?.();
+    } catch (e) { fail(e); }
+  };
+}

@@ -1,6 +1,9 @@
 // 运行：在仓库根目录 python3 -m http.server 8765，然后 node wordgo/tests/ui.test.cjs（需要 Playwright）
-// 单词go 界面测试：模拟 AI（不发真实请求），Supabase 请求全部拦截（不连真实数据库）
+// 单词go 界面测试：模拟 AI（不发真实请求），Supabase 用假服务器（不连真实数据库）。
+// AI 必须登录、经云端代理（shared/ai.js）：预先登录 a@test，服务器上放好密钥；「服务商」的回答由代理调用下面的 sb.aiRoute
 const { chromium } = require('playwright');
+const fake = require('../../tests/integration/fake-supabase.cjs');
+const UID = '11111111-1111-4111-8111-111111111111';
 const BASE = 'http://localhost:8765/wordgo/';
 const results = []; const ok = (n, c, i = '') => { results.push({ n, c, i }); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}  ${i}`); };
 const BANDS = [[1, 500], [501, 1000], [1001, 2000], [2001, 3000], [3001, 4000], [4001, 5000], [5001, 6000], [6001, 8000], [8001, 10000], [10001, 12000], [12001, 15000], [15001, 20000], [20001, 25000], [25001, 30000]];
@@ -11,8 +14,11 @@ let browser;
 async function ctx(opts = {}) {
   const c = await browser.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: opts.sw ? 'allow' : 'block' });
   const st = { calls: 0, noteCalls: 0, mode: opts.mode || 'normal', bodies: [], hold: null };
-  await c.route('**/*supabase.co/**', r => r.abort());
-  await c.route('https://api.openai.com/**', async r => {
+  const sb = fake.createState(); await fake.install(c, sb);
+  if (!opts.noKey) sb.aiKey('a@test', 'openai', 'sk-test-server-key');
+  st.sb = sb;
+  await c.route(/api\.(openai|anthropic)\.com/, r => { st.direct = (st.direct || 0) + 1; r.fulfill({ status: 500, body: 'direct AI request blocked' }); });
+  sb.aiRoute = async r => {
     const body = JSON.parse(r.request().postData());
     const u = body.messages[1].content; const words = [...u.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1].trim());
     if (u.includes('"ety"')) { // 单词解析请求：单独计数，不算进例句请求次数
@@ -29,7 +35,7 @@ async function ctx(opts = {}) {
       : TPL.map((t, i) => ({ en: t.replace('{w}', w) + (st.calls > 1 ? '' : ''), zh: `译文${i + 1}`, m: `义${i + 1}` })) }));
     if (st.mode === 'normal' && st.calls > 1) items.forEach(x => x.s = x.s.map((s, i) => ({ ...s, en: s.en.replace(/\.$/, ` ${['again', 'here', 'there', 'soon', 'too'][(st.calls + i) % 5]}.`) })));
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } }) });
-  });
+  };
   const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   await p.goto(BASE + 'tests/blank.html');
   await p.evaluate(({ items, meta, ls }) => new Promise(res => {
@@ -37,7 +43,7 @@ async function ctx(opts = {}) {
     const r = indexedDB.open('study-cards');
     r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
     r.onsuccess = () => { const t = r.result.transaction(['items', 'meta'], 'readwrite'); for (const it of items || []) t.objectStore('items').put(it); for (const [k, v] of Object.entries(meta || {})) t.objectStore('meta').put(v, k); t.oncomplete = () => { r.result.close(); res(); }; };
-  }), { items: opts.items, meta: opts.meta, ls: { wg_settings: { provider: 'openai', keys: { openai: 'sk-test' }, models: {}, keyMode: 'inherit', prefetch: 1, dailyCap: 40, autoSay: false, autoSayV: 1, showEty: false, showRoot: false, showMem: false, ...(opts.settings || {}) } } });
+  }), { items: opts.items, meta: { ...(opts.anon ? {} : { owner: UID, migrated: 3 }), ...(opts.meta || {}) }, ls: { ...(opts.anon ? {} : { 'sb-cymouumznkfprjzrlhlp-auth-token': sb.session('a@test') }), wg_settings: { keyMode: 'inherit', prefetch: 1, dailyCap: 40, autoSay: false, autoSayV: 1, showEty: false, showRoot: false, showMem: false, ...(opts.settings || {}) } } });
   return { c, p, st };
 }
 const idbAll = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); }; }));
@@ -191,7 +197,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]', { timeout: 60000 });
     const t = await p.textContent('.sent-card');
     ok('T18 429：最多 3 次请求后停止', st.calls === 3, `calls=${st.calls}`);
-    ok('T18 429：提示原因，仍可只看单词继续', /429/.test(t) && /请求过于频繁或余额不足/.test(t), t.replace(/\s+/g, ' ').slice(0, 100));
+    ok('T18 429：提示原因，仍可只看单词继续', /429/.test(t) && /请求过于频繁或额度不足/.test(t), t.replace(/\s+/g, ' ').slice(0, 100));
     await c.close(); }
   { const { c, p, st } = await ctx({ items: base([], 1), mode: 'badjson' });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]', { timeout: 30000 });
@@ -210,16 +216,20 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]');
     ok('T20 AI 关闭：0 次请求，界面说明只显示单词', st.calls === 0 && /AI 未启用/.test(await p.textContent('.sent-card')));
     await c.close(); }
-  { const { c, p, st } = await ctx({ items: base([], 1), settings: { keyMode: 'own', keys: {} }, ls: {} });
-    await p.evaluate(() => localStorage.setItem('sd_settings', JSON.stringify({ keys: { openai: 'sk-from-reader' } })));
-    await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]');
-    ok('T20 「只用单词go 的 Key」：不借书读的 Key，不发请求', st.calls === 0);
+  { const { c, p, st } = await ctx({ items: base([], 1), noKey: true });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]'); await p.waitForTimeout(800);
+    ok('T20 账号里没有密钥：不发请求，提示未设置 API 密钥', st.calls === 0 && /未设置 API 密钥/.test(await p.textContent('.sent-card')), await p.textContent('.sent-card'));
+    await c.close(); }
+  { const { c, p, st } = await ctx({ items: base([], 1) });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]'); await p.waitForTimeout(1500);
+    const up = st.sb.ai.upstream[0];
+    ok('T20 例句请求经云端代理：浏览器不直连服务商，服务商收到服务器端密钥', st.calls > 0 && !st.direct && up?.headers.authorization === 'Bearer sk-test-server-key', `calls=${st.calls} direct=${st.direct || 0}`);
     await c.close(); }
   { const { c, p, st } = await ctx({ items: base([], 1), settings: { dailyCap: 2 }, mode: 'hard' });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#qbox button[data-g]', { timeout: 30000 });
     ok('T12 每天上限 2 次：第 3 轮不再请求，并提示', st.calls === 2 && /每日请求上限/.test(await p.textContent('.sent-card')), `calls=${st.calls}`);
     await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save');
-    ok('T12 AI 服务设置页显示今日请求次数', /今日请求次数\s*2/.test(await p.textContent('#view')));
+    ok('T12 AI 服务设置页显示今日请求次数', /今日例句请求\s*2/.test(await p.textContent('#view')));
     await p.screenshot({ path: '/tmp/wordgo-u-settings.png', fullPage: true });
     await c.close(); }
 
@@ -235,7 +245,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     await c.close(); }
 
   // T02 本机数据属于已退出的账号：不显示，要求登录
-  { const { c, p } = await ctx({ items: base([], 1), meta: { owner: 'user-x' } });
+  { const { c, p } = await ctx({ items: base([], 1), meta: { owner: 'user-x' }, anon: true });
     await p.goto(BASE); await p.waitForSelector('.hero');
     const t = await p.textContent('#view');
     ok('T02 没登录时不显示别的账号的数据，提示先登录', /请先登录/.test(t) && !/词汇量/.test(t));

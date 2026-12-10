@@ -16,8 +16,8 @@ if (G.GUARD_VERSION !== STORE_VERSION) throw new Error("App 文件版本不一�
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
-// 跟账号走的本机缓存（localStorage），换账号时清掉。设备级设置（字号、AI Key 等）不在这里。
-const ACCOUNT_LS = [/^zw_(?!fs$)/, /^wrongOpen$/, /^study-cards-sync-lease$/];
+// 跟账号走的本机缓存（localStorage），换账号时清掉。设备级设置（字号等）不在这里。AI 密钥只存在服务器（shared/ai.js）。
+const ACCOUNT_LS = [/^zw_(?!fs$)/, /^wrongOpen$/, /^study-cards-sync-lease$/, /^ai_cache$/]; // ai_cache：AI 偏好和密钥末四位（shared/ai.js），不含密钥
 function clearAccountLS() { try { for (const k of Object.keys(localStorage)) if (ACCOUNT_LS.some(r => r.test(k))) localStorage.removeItem(k); } catch {} }
 function dropStoredSession(url) { try { const ref = new URL(url).hostname.split(".")[0]; localStorage.removeItem(`sb-${ref}-auth-token`); } catch {} }
 function storedSessionUser(url) {

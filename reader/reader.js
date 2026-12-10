@@ -9,8 +9,9 @@
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
+import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.02";
+const VERSION = "1.03a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -61,13 +62,8 @@ function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 
 // ---------- 设置（每台设备各自保存）----------
 const SET_KEY = "sd_settings";
 const scSettings = (() => { try { return JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch { return {}; } })();
-const PROVIDERS = {
-  openai: { name: "OpenAI（ChatGPT）", base: "https://api.openai.com/v1", keyHint: "sk-…", models: ["gpt-6-luna", "gpt-6.2-sol", "gpt-5.4-mini"] },
-  claude: { name: "Claude（Anthropic）", keyHint: "sk-ant-…", models: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"] },
-  deepseek: { name: "DeepSeek", base: "https://api.deepseek.com/v1", keyHint: "sk-…", models: ["deepseek-chat", "deepseek-flash", "deepseek-v4-pro"] },
-  qwen: { name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", keyHint: "sk-…", models: ["qwen-plus", "qwen-turbo", "qwen-max"] },
-  custom: { name: "其他（OpenAI 兼容接口）", keyHint: "API Key", models: [] },
-};
+// AI：密钥只存在服务器（只写不读），请求经云端函数代发；服务商、模型、每日上限是账号的 AI 偏好（shared/ai.js）
+const PROVIDERS = AI_PROVIDERS;
 const TR_MODES = {
   ondemand: "按需翻译",
   full: "全文翻译",
@@ -75,25 +71,15 @@ const TR_MODES = {
   none: "不翻译",
 };
 const settings = Object.assign({
-  aiOn: true, provider: "openai", keys: {}, keySrc: {}, models: {}, customBase: "", target: "zh",
+  aiOn: true, target: "zh",
   trMode: "ondemand", budget: 200000, rate: 1, size: 20, showTr: true, follow: true, voices: {}, soundVolume: 30,
 }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY) || "{}"); } catch { return {}; } })());
 if (settings.autoTr === false) settings.trMode = "manual";
 delete settings.autoTr;
-// 第一次打开：没填 OpenAI 的 Key、刷题 App 里填过别家的 Key，就先用那家
-if (!localStorage.getItem(SET_KEY)) {
-  const has = Object.keys(scSettings.keys || {}).find(p => PROVIDERS[p] && scSettings.keys[p]);
-  if (has) settings.provider = has;
-}
-const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch {} };
-const curProv = () => (PROVIDERS[settings.provider] ? settings.provider : "openai");
-// Key 来源：own = 书读里自己填的；inherit = 沿用刷题 App 里同一家的 Key（模型也沿用，除非书读里另填）
-const scKey = p => (scSettings.keys || {})[p] || "";
-const keySrc = (p = curProv()) => settings.keySrc[p] || (settings.keys[p] ? "own" : scKey(p) ? "inherit" : "own");
-const aiKey = (p = curProv()) => (keySrc(p) === "inherit" ? scKey(p) : settings.keys[p] || "");
-const aiModel = (p = curProv()) => settings.models[p] || (keySrc(p) === "inherit" ? (scSettings.models || {})[p] : "") || PROVIDERS[p].models[0] || "";
-const aiBase = (p = curProv()) => (p === "custom" ? (settings.customBase || (keySrc(p) === "inherit" ? scSettings.customBase || "" : "")) : PROVIDERS[p].base || "").replace(/\/+$/, "");
-const maskKey = k => (k ? "…" + k.slice(-4) : "无");
+stripAI(settings); // 旧版的服务商、密钥等字段：等待上传，书读自己不再读写
+const saveSettings = () => saveAppSettings(SET_KEY, settings);
+const curProv = () => ai.provider();
+const aiModel = (p = curProv()) => ai.model(p);
 const applySize = () => document.documentElement.style.setProperty("--r-size", (settings.size || 20) + "px");
 applySize();
 
@@ -120,7 +106,7 @@ const store = createStore({
       if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/");
     }
   },
-  onAccount: () => { sbUser = store.user; if (booted) route(); },
+  onAccount: () => { sbUser = store.user; if (booted) { route(); refreshAI(); } },
   onData: info => {
     if (!booted) return;
     if (!info) { route(); return; }
@@ -420,15 +406,13 @@ function extractJSON(s) {
 }
 function aiReady() {
   if (!settings.aiOn) return "AI 功能已关闭";
-  const p = curProv();
-  if (!aiKey(p)) return "未设置 API 密钥";
-  if (p === "custom") { const b = aiBase(p); if (!b) return "未设置接口地址"; if (!/^https:\/\//.test(b) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(b)) return "接口地址须为 HTTPS"; }
-  return "";
+  return ai.ready();
 }
 // 返回 { text, usage:{in,out} }
 async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 } = {}) {
   const why = aiReady(); if (why) { const e = new Error(why); e.noKey = true; throw e; }
-  const p = curProv(); const key = aiKey(p); const model = aiModel(p);
+  const p = curProv(); const model = aiModel(p);
+  let auth; try { auth = await ai.headers(); } catch (e) { e.noKey = true; throw e; }
   const ctrl = new AbortController(); let reason = "";
   const t = setTimeout(() => { reason = "timeout"; ctrl.abort(); }, timeout);
   const onAbort = () => { reason = "cancel"; ctrl.abort(); };
@@ -436,16 +420,16 @@ async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 
   let res;
   try {
     if (p === "claude") {
-      res = await fetch("https://api.anthropic.com/v1/messages", {
+      res = await fetch(ai.url("claude") + "/v1/messages", {
         method: "POST", signal: ctrl.signal,
-        headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...auth },
         body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
       });
     } else {
       const tokenField = p === "openai" ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens };
-      res = await fetch(aiBase(p) + "/chat/completions", {
+      res = await fetch(ai.url(p) + "/chat/completions", {
         method: "POST", signal: ctrl.signal,
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+        headers: { "Content-Type": "application/json", ...auth },
         body: JSON.stringify({ model, ...tokenField, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
       });
     }
@@ -453,11 +437,7 @@ async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 
     const err = new Error(reason === "timeout" ? "请求超时" : reason === "cancel" ? "已取消" : "无法连接 AI 服务");
     err.cancelled = reason === "cancel"; err.retry = !err.cancelled; throw err;
   } finally { clearTimeout(t); signal?.removeEventListener("abort", onAbort); }
-  if (!res.ok) {
-    let msg = ""; try { const j = await res.json(); msg = j.error?.message || j.message || JSON.stringify(j); } catch {}
-    const hint = res.status === 401 || res.status === 403 ? "（API 密钥无效）" : res.status === 429 ? "（请求过于频繁或额度不足）" : res.status === 404 ? "（模型不存在）" : "";
-    const e = new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.trim()); e.status = res.status; e.retry = res.status === 429 || res.status >= 500; throw e;
-  }
+  if (!res.ok) throw await aiError(res);
   let j; try { j = await res.json(); } catch { const e = new Error("AI 返回内容无法解析"); e.retry = true; throw e; }
   const text = p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
   const u = j.usage || {};
@@ -1123,33 +1103,18 @@ function settingsView(sub) {
 }
 function aiSettingsView() {
   setBar("AI 服务", "#/settings"); setTab("settings");
-  const p = curProv(); const P = PROVIDERS[p]; const src = keySrc(p); const hasSc = !!scKey(p);
-  $("#view").innerHTML = `<div class="card">
-    ${chk("aion", settings.aiOn, "启用 AI 功能")}
-    <label>服务商</label><select id="prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${v.name}</option>`).join("")}</select>
-    ${p === "custom" ? `<label>接口地址</label><input id="base" value="${esc(settings.customBase)}" placeholder="https://">` : ""}
-    <label>API 密钥</label>
-    ${hasSc ? `<select id="ksrc"><option value="inherit" ${src === "inherit" ? "selected" : ""}>使用刷题卡片的密钥（${maskKey(scKey(p))}）</option><option value="own" ${src === "own" ? "selected" : ""}>单独设置</option></select>` : ""}
-    <div id="ownkey" style="${src === "inherit" && hasSc ? "display:none" : ""}"><input id="key" type="password" value="${esc(settings.keys[p] || "")}" placeholder="${esc(P.keyHint)}" autocomplete="off" ${hasSc ? 'style="margin-top:8px"' : ""}></div>
-    <label>模型</label><input id="model" list="models" value="${esc(settings.models[p] || "")}" placeholder="${esc(aiModel(p))}">
-    <datalist id="models">${P.models.map(m => `<option value="${m}">`).join("")}</datalist>
+  $("#view").innerHTML = `<div class="card">${chk("aion", settings.aiOn, "启用 AI 功能")}<div id="ai-box" style="margin-top:8px"></div></div>
+  <div class="card">
     <label>目标语言</label><select id="target">${Object.entries(TARGETS).map(([k, v]) => `<option value="${k}" ${k === settings.target ? "selected" : ""}>${v}</option>`).join("")}</select>
     <label>默认翻译模式</label><select id="trmode">${Object.entries(TR_MODES).map(([k, n]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}</option>`).join("")}</select>
     <label>单本用量上限（tokens）</label><input id="budget" type="number" min="1000" step="10000" value="${settings.budget}">
-    <div class="row" style="margin-top:14px"><button id="ai-save">保存</button><button id="ai-test" class="secondary">测试连接</button></div>
+    <div class="row" style="margin-top:14px"><button id="rd-save">保存</button><button id="ai-test" class="secondary">测试连接</button></div>
   </div>`;
-  $("#prov").onchange = e => { settings.provider = e.target.value; saveSettings(); aiSettingsView(); };
-  $("#ksrc")?.addEventListener("change", e => { $("#ownkey").style.display = e.target.value === "inherit" ? "none" : ""; });
+  const box = $("#ai-box");
+  const paintBox = () => { box.style.display = settings.aiOn ? "" : "none"; if (settings.aiOn) renderAIBox(box, ai, { toast, sound: k => playSound(k), onSaved: () => { if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; } }); };
+  paintBox();
+  $("#aion").onchange = e => { settings.aiOn = e.target.checked; saveSettings(); if (!settings.aiOn) trCancel("idle"); else if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; paintBox(); };
   const save = () => {
-    if ($("#base")) {
-      const b = $("#base").value.trim();
-      if (b && !/^https:\/\//.test(b) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(b)) { toast("接口地址须为 HTTPS", 3000); return false; }
-      settings.customBase = b;
-    }
-    settings.aiOn = $("#aion").checked;
-    settings.keySrc[p] = $("#ksrc") ? $("#ksrc").value : "own";
-    const k = $("#key").value.trim(); if (k) settings.keys[p] = k; else delete settings.keys[p];
-    const m = $("#model").value.trim(); if (m) settings.models[p] = m; else delete settings.models[p];
     const tgt = $("#target").value; const tgtChanged = tgt !== settings.target; settings.target = tgt;
     settings.trMode = $("#trmode").value;
     settings.budget = Math.max(1000, Number($("#budget").value) || 200000);
@@ -1158,7 +1123,7 @@ function aiSettingsView() {
     else if (["nokey", "error"].includes(tr.state)) tr.state = "idle";
     return true;
   };
-  $("#ai-save").onclick = () => { if (save()) { playSound("success"); toast("已保存"); } };
+  $("#rd-save").onclick = () => { if (save()) { playSound("success"); toast("已保存"); } };
   $("#ai-test").onclick = async () => {
     if (!save()) return; toast("正在测试…", 10000);
     try { await aiGloss("ja", "今日はいい天気ですね。", { t: "天気", base: "天気" }, settings.target); playSound("success"); toast("连接成功"); }
@@ -1224,10 +1189,17 @@ function route() {
   }
 }
 
+const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => playSound(k), confirm: m => Promise.resolve(confirm(m)) });
+function refreshAI() {
+  ai.refresh().then(() => { if (view.name === "settings" && location.hash === "#/settings/ai") aiSettingsView(); if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; return ai.offerLegacy(); })
+    .catch(e => console.warn("AI 设置读取失败", e?.message || e));
+}
+
 (async function boot() {
   // 先确认这台设备上的数据属于谁（会话 + 本机归属），再读进内存、显示出来
   try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
   sb = store.sb; sbUser = store.user; booted = true;
+  refreshAI();
   window.addEventListener("hashchange", route);
   document.addEventListener("click", e => { if (e.target.closest("[data-tab], .set-row, #back, a.book, #close")) playSound("navigate"); }, true);
   window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });
