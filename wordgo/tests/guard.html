@@ -15,13 +15,15 @@ const it = (id, dirty, u = 1) => ({ id, kind: "wgw", data: { v: id }, updated_at
 // 模拟 Supabase：同一个 server_ts 可以有很多行
 function fakeSb(rows, hooks = {}) {
   return { rows, upserts: [], from() { const st = { f: [], lim: 1000 }; const b = {
-    select() { return b; }, eq(c, v) { st.uid = v; return b; }, gt(c, v) { st.gt = v; return b; },
+    select() { return b; }, eq(c, v) { st.uid = v; return b; }, gt(c, v) { st.gt = v; return b; }, gte(c, v) { st.gte = v; return b; }, in(c, v) { st.ids = v; return b; },
     or(s) { const m = s.match(/^server_ts\.gt\."([^"]+)",and\(server_ts\.eq\."([^"]+)",id\.gt\."((?:\\"|[^"])*)"\)$/); st.or = { ts: m[1], id: m[3].replace(/\\"/g, '"') }; return b; },
     order() { return b; }, limit(n) { st.lim = n; return b; },
     then(res) { let d = rows.slice().sort((a, b) => a.server_ts < b.server_ts ? -1 : a.server_ts > b.server_ts ? 1 : a.id < b.id ? -1 : 1);
-      if (st.gt) d = d.filter(r => r.server_ts > st.gt); if (st.or) d = d.filter(r => r.server_ts > st.or.ts || (r.server_ts === st.or.ts && r.id > st.or.id));
+      if (st.gt) d = d.filter(r => r.server_ts > st.gt); if (st.gte) d = d.filter(r => r.server_ts >= st.gte); if (st.ids) d = d.filter(r => st.ids.includes(r.id)); if (st.or) d = d.filter(r => r.server_ts > st.or.ts || (r.server_ts === st.or.ts && r.id > st.or.id));
       res({ data: d.slice(0, st.lim), error: null }); },
-    async upsert(list) { await hooks.onUpsert?.(list); this_.upserts.push(...list); return { error: null }; },
+    // 第三版 db-guard 用 upsert(...).select("id,updated_at")：只确认服务端返回的行
+    upsert(list) { const run = (async () => { await hooks.onUpsert?.(list); this_.upserts.push(...list); return { data: list.map(r => ({ id: r.id, updated_at: r.updated_at })), error: null }; })();
+      return { select: () => run, then: (a, b2) => run.then(a, b2) }; },
   }; const this_ = this; return b; } };
 }
 

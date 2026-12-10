@@ -13,4 +13,10 @@ run 5-wordgo-ui node wordgo/tests/ui.test.cjs
 run 6-learn node tests/regression/learn/t2.js
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/
 run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regression/reader/regression-suite.js
+# 第二轮（R17）专项。R07 需要旧版 main 放在 /old/（同源），没有就记 NOT RUN
+[ -f old/app.js ] || { git fetch -q --depth=1 origin main && git worktree add -q --detach old FETCH_HEAD; } >/dev/null 2>&1 || echo "（旧版 main 副本准备失败，R07 记 NOT RUN）"
+run 8-store env OUT="$OUT/store.json" node tests/integration/store.test.cjs
+run 9-round2 env OUT="$OUT/round2.json" node tests/integration/round2.test.cjs
+# 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
+if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
 exit $rc

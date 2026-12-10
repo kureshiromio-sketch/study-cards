@@ -1,0 +1,126 @@
+{
+ "at": "2026-12-10T04:16:08.833Z",
+ "summary": {
+  "total": 19,
+  "PASS": 19,
+  "FAIL": 0,
+  "SKIP": 0,
+  "NOT RUN": 0
+ },
+ "results": [
+  {
+   "id": "IT01",
+   "name": "四入口启动/刷新/离线启动无 JS 模块错误",
+   "status": "PASS",
+   "info": "{\"root\":true,\"learn\":true,\"reader\":true,\"wordgo\":true,\"root-offline\":true,\"learn-offline\":true,\"reader-offline\":true,\"wordgo-offline\":true}"
+  },
+  {
+   "id": "IT08-root",
+   "name": "本机文章在「root」触发同步不上传",
+   "status": "PASS",
+   "info": "{\"leaked\":[],\"secretInPayload\":false,\"normalBookUploaded\":true}"
+  },
+  {
+   "id": "IT08-learn",
+   "name": "本机文章在「learn」触发同步不上传",
+   "status": "PASS",
+   "info": "{\"leaked\":[],\"secretInPayload\":false,\"normalBookUploaded\":true}"
+  },
+  {
+   "id": "IT08-reader",
+   "name": "本机文章在「reader」触发同步不上传",
+   "status": "PASS",
+   "info": "{\"leaked\":[],\"secretInPayload\":false,\"normalBookUploaded\":true}"
+  },
+  {
+   "id": "IT08-wordgo",
+   "name": "本机文章在「wordgo」触发同步不上传",
+   "status": "PASS",
+   "info": "{\"leaked\":[],\"secretInPayload\":false,\"normalBookUploaded\":true}"
+  },
+  {
+   "id": "IT06",
+   "name": "旧暂存键 stash_<账号>/stash_anon 迁移无损、归属正确、可重复",
+   "status": "PASS",
+   "info": "{\"legacyLeft\":[],\"a1\":\"A新\",\"a2deleted\":true,\"anonUploadedToA\":false,\"unclaimed\":[\"anon-1\"],\"bStash\":[\"b-item\"],\"bLeakToA\":false,\"unclaimed2\":[\"anon-1\"]}"
+  },
+  {
+   "id": "IT03",
+   "name": "A 退出、B 登录：四 App 无 A 数据显示、写入或上传到 B",
+   "status": "PASS",
+   "info": "{\"aInLocalAfterLogout\":[],\"aVisible\":[],\"bRows\":[],\"aStashKept\":[\"a-dirty\",\"lpos\"]}"
+  },
+  {
+   "id": "IT04",
+   "name": "会话丢失/过期：不显示上一账号数据（安全阻断）",
+   "status": "PASS",
+   "info": "{\"visibleWhenLoggedIn\":true,\"shownWithoutSession\":[]}"
+  },
+  {
+   "id": "IT11-root",
+   "name": "1500 条同时间戳记录分页拉取（root）",
+   "status": "PASS",
+   "info": "{\"pulled\":1500,\"afterResync\":1500}"
+  },
+  {
+   "id": "IT11-learn",
+   "name": "1500 条同时间戳记录分页拉取（learn）",
+   "status": "PASS",
+   "info": "{\"pulled\":1500,\"afterResync\":1500}"
+  },
+  {
+   "id": "IT11-wordgo",
+   "name": "1500 条同时间戳记录分页拉取（wordgo）",
+   "status": "PASS",
+   "info": "{\"pulled\":1500,\"afterResync\":1500}"
+  },
+  {
+   "id": "IT11-reader",
+   "name": "1500 条同时间戳记录分页拉取（reader）",
+   "status": "PASS",
+   "info": "{\"pulled\":1500,\"afterResync\":1500}"
+  },
+  {
+   "id": "IT13",
+   "name": "上传中退出/换账号：无错账号上传、A 记录不丢",
+   "status": "PASS",
+   "info": "{\"uploadedUnderB\":0,\"uploadedUnderA\":30,\"keptForA\":0}"
+  },
+  {
+   "id": "IT24",
+   "name": "原刷题主流程（登录、刷题、错题、移出、同步、导出）无回归",
+   "status": "PASS",
+   "info": "{\"prog\":1,\"inWrong\":true,\"removed\":true,\"uploaded\":1,\"download\":true}"
+  },
+  {
+   "id": "IT02/IT16",
+   "name": "A 登录后共享单词本互通；本机文章原句不进单词本",
+   "status": "PASS",
+   "info": "{\"privNote\":null,\"normNote\":\"普通的例句\",\"uploadedVocab\":2,\"secretInPayload\":false,\"wordgoShowsBook\":true,\"rootShows\":true}"
+  },
+  {
+   "id": "IT07",
+   "name": "换账号后旧页面写入被拒绝并提示，不显示保存成功",
+   "status": "PASS",
+   "info": "{\"ok\":false,\"toast\":\"账号已经切换，这次修改没有保存\",\"owner\":true}"
+  },
+  {
+   "id": "IT10",
+   "name": "两标签同时同步：不并行写云端，拿不到锁的自动重试",
+   "status": "PASS",
+   "info": "{\"requests\":3,\"overlap\":0,\"uploaded\":450,\"stillDirty\":0}"
+  },
+  {
+   "id": "IT21",
+   "name": "AI 关闭时零请求，首页零请求",
+   "status": "PASS",
+   "info": "{\"aiRequests\":0}"
+  },
+  {
+   "id": "IT22",
+   "name": "四 App 独立 PWA 缓存：断网可打开、互不删除",
+   "status": "PASS",
+   "info": "{\"caches\":[\"study-cards-v28\",\"zhiwanwu-1.01c\",\"shudu-1.01f\",\"wordgo-1.01d\",\"wordgo-data-v1\"],\"offline\":{\"root\":true,\"learn\":true,\"reader\":true,\"wordgo\":true},\"errs\":[]}"
+  }
+ ]
+}

@@ -106,7 +106,13 @@ const setDot = s => { const d = $("#sync-dot"); d.className = s || ""; };
 const store = createStore({
   app: "root", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
   onSyncState: setDot,
-  onAccount: () => { sbUser = store.user; if (booted && !document.body.classList.contains("studying")) route(); },
+  // 换账号、退出、别的标签换了账号：旧账号的刷题会话、页面和进行中的 AI 一律作废（R17-01）
+  onCancel: () => {
+    S = null; sCtx = null; aiGen++;
+    document.body.classList.remove("studying");
+    if (booted) { const v = view(); if (v) v.innerHTML = ""; if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
+  },
+  onAccount: () => { sbUser = store.user; if (booted) route(); },
   onData: info => {
     if (!booted) return;
     if (info?.pulled) housekeeping();
@@ -117,8 +123,10 @@ const items = store.items;
 const live = it => it && !it.deleted;
 const all = kind => store.all(kind);
 const get = id => store.get(id);
-// ctx：AI 解析等延迟任务开始时的 store.ctx()，账号换过就写不进去
-const put = (kind, id, data, ctx) => store.put(kind, id, data, { ctx });
+// ctx：AI 解析等延迟任务开始时的 store.ctx()，账号换过就写不进去。
+// 刷题会话进行中时，所有写入默认绑定会话开始时的账号代次 sCtx（答题、交卷、错题、进度都不会进入别的账号）
+let sCtx = null, aiGen = 0;
+const put = (kind, id, data, ctx) => store.put(kind, id, data, { ctx: ctx || (S ? sCtx : undefined) });
 const putMany = list => store.putMany(list); // [{kind,id,data}]
 const remove = ids => store.removeMany(ids);
 const syncNow = manual => store.syncNow(manual);
@@ -962,14 +970,14 @@ function startDeck(deckId) {
   // 后来新加的卡片随机插进还没做的部分
   const have = new Set(s.queue);
   for (const c of cardsOf(deckId)) if (!have.has(c.id)) { const at = s.idx + Math.floor(Math.random() * (s.queue.length - s.idx + 1)); s.queue.splice(at, 0, c.id); shiftAns(s, at); }
-  S = { ...s, id: "s_" + deckId, back: "#/" };
+  S = { ...s, id: "s_" + deckId, back: "#/" }; sCtx = store.ctx();
   saveS(); location.hash = "#/study";
 }
-function newRound() { S = { ...freshRound(S.deckId, (S.round || 1) + 1), id: S.id, back: S.back }; saveS(); studyView(); }
+function newRound() { S = { ...freshRound(S.deckId, (S.round || 1) + 1), id: S.id, back: S.back }; sCtx = sCtx || store.ctx(); saveS(); studyView(); }
 function startStudy(deckId, mode) {
   const queue = buildQueue(deckId, mode);
   if (!queue.length) return toast("没有需要刷的题");
-  S = { id: null, deckId, mode, queue, idx: 0, ans: {}, round: 1, back: deckId && location.hash !== "#/wrong" ? `#/deck/${deckId}` : "#/wrong" };
+  S = { id: null, deckId, mode, queue, idx: 0, ans: {}, round: 1, back: deckId && location.hash !== "#/wrong" ? `#/deck/${deckId}` : "#/wrong" }; sCtx = store.ctx();
   location.hash = "#/study";
 }
 function shiftAns(s, at) {
@@ -1403,7 +1411,8 @@ function settingsView() {
   };
   $("#restore").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { const list = JSON.parse(await f.text()); putMany(list.filter(x => x.id && x.kind).map(x => ({ kind: x.kind, id: x.id, data: x.data }))); toast(`已恢复 ${list.length} 条`); }
+    const ctx = store.ctx(); // 读文件期间换了账号：不写进新账号
+    try { const list = JSON.parse(await f.text()); const its = store.putMany(list.filter(x => x.id && x.kind).map(x => ({ kind: x.kind, id: x.id, data: x.data })), { ctx }); if (await its.saved) toast(`已恢复 ${list.length} 条`); }
     catch (err) { toast("文件无法识别"); }
   };
 }

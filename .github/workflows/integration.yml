@@ -15,3 +15,25 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: test-logs, path: logs }
+  postgres:
+    # 真实 PostgreSQL 16 引擎上的 R17-06 迟提交复现、001 版本保护迁移检查、RLS 越权检查（不是真实 Supabase）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      pg:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: sc_test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      PGPASSWORD: postgres
+      PSQL: psql -h localhost -U postgres -d sc_test
+    steps:
+      - uses: actions/checkout@v4
+      - run: $PSQL -q -v ON_ERROR_STOP=1 -f tests/pg/supabase-shim.sql && $PSQL -q -v ON_ERROR_STOP=1 -f supabase-setup.sql
+      - run: mkdir -p logs && bash tests/pg/r06-late-commit.sh | tee logs/pg-r06.log
+      - run: bash tests/pg/version-guard.sh | tee logs/pg-version-guard.log
+      - run: $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql | tee logs/pg-verify-rls.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pg-logs, path: logs }

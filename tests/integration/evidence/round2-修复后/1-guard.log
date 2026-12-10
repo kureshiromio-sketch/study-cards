@@ -1,0 +1,18 @@
+PAGEERROR 模拟中断
+PASS  第三版 API 存在  
+PASS  G01 旧暂存键迁移：stash_<账号>→stash:<账号>，stash_anon→stash:unclaimed，同 id 取较新，删除标记保留，可重复  {"r1":{"moved":3,"keys":["stash_anon","stash_user-a"],"flagged":0},"keys":["owner","stash:unclaimed","stash:user-a"]}
+PASS  G02 迁移中断（事务失败）整体回滚，再次启动可完成  {"threw":true,"midKeys":["stash_user-a"],"afterKeys":["stash:user-a"]}
+PASS  G03 原子换账号：本机专属（无论 dirty）和未上传记录按原账号保管，已同步记录清掉，代次加一  {"st":["pending","rb_aaaaaaaaaaaa","rbt_aaaaaaaaaaaa"],"s0":{"owner":"user-a","epoch":1},"s1":{"owner":"user-b","epoch":2}}
+PASS  G04 换账号与并发写：旧代次的写入被拒绝（不会写进新账号），换账号前提交的写入被保管  {"accepted":20,"stashed":20,"lateRejected":true}
+PASS  G05 恢复暂存不覆盖较新的记录；认领要核对归属  {"x":"local-new","y":"stash","wrong":0,"right":1}
+PASS  G06 本机专属规则：子记录自动标记、孤立子记录按本机处理、删除后仍保留标记，同步不上传  {"sent":["rb_bbbbbbbbbbbb","rbx_bbbbbbbbbbbb_zh_1"]}
+PASS  G07 拉取：账号/代次变了整页不写、游标不动；同一时间戳 2500 条分页不漏；重放幂等  {"first":2500,"second":0,"stale":true,"threw":false,"n2":0}
+PASS  G08 旧游标 lastPull_ 迁移：重放边界时间戳，不漏同一时刻的记录  {"pulled":["a","b","c"]}
+PASS  G09 同步中本地再修改：拉取不覆盖较新的本地修改，上传后仍保持待上传  {"v":"local-2","dirty":true,"r":{"pushed":0,"left":1}}
+PASS  G10 上传失败：记录保持待上传，不显示成功  {"threw":true,"dirty":true}
+PASS  G11 IndexedDB 租约锁（没有 Web Locks 时）：两个并发同步互斥，丢锁就停止上传  {"maxInside":1,"rs":[true,false,false],"lost":true,"sent":0}
+PASS  G12 上传中途换账号：后续批次不再上传，已上传批次不在新账号里标记  {"sent":2,"kept":6}
+PASS  R05 同一毫秒内连续修改：上传确认只对应实际上传的那个版本，新修改保持待上传  {"sent":[1],"local":2,"dirty":true,"left":1}
+PASS  R05b 两个连接同一毫秒交替写同一条：最后写入的内容保持待上传  {"firstWinner":"tab2","sent":["tab2"],"local":"tab2-again","dirty":true}
+PASS  R06 迟提交的记录（server_ts 比游标早）在下次同步时补拉到  {"pulledSecond":["x-late-commit"],"local":["x-late-commit","y-early-commit"]}
+SUMMARY {"total":16,"PASS":16,"FAIL":0}

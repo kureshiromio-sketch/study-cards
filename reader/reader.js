@@ -9,7 +9,7 @@
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.01e";
+const VERSION = "1.01f";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -71,13 +71,23 @@ applySize();
 // 「只存在这台设备」的书：由共享层按书 id 给书和它的正文、译文、查词、位置打 local 标记，任何 App 同步都不会上传。
 const sbUrl = () => scSettings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => scSettings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
-let sb = null, sbUser = null, booted = false;
+let sb = null, sbUser = null, booted = false, importGen = 0;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
   app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
   onSyncState: setDot,
   confirmClaim: async n => confirm(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的记录（可能包括书读的文章）。\n要把它们归入账号 ${store.user?.email || ""} 吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。\n（「只存在这台设备」的书归入后也不会上传。）`),
-  onCancel: () => { try { stopSpeech(); trCancel("idle"); } catch {} },
+  // 换账号、退出、别的标签换了账号：停止朗读和翻译，作废进行中的导入，离开阅读/导入页（R17-01、R17-03）
+  onCancel: () => {
+    importGen++;
+    try { stopSpeech(); trCancel("idle"); } catch {}
+    if (booted) {
+      if (view.name === "read") { reader.io?.disconnect(); reader.sio?.disconnect(); document.body.classList.remove("reading"); }
+      reader.id = null; view.name = "home";
+      const v = document.querySelector("#view"); if (v) v.innerHTML = "";
+      if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/");
+    }
+  },
   onAccount: () => { sbUser = store.user; if (booted) route(); },
   onData: info => {
     if (!booted) return;
@@ -278,9 +288,12 @@ function guessEncoding(bytes) {
   return best;
 }
 
-async function createBook({ title, text, lang, src, trMode, localOnly }, onProgress) {
+// ctx：用户点「导入」时的账号代次；gen：当时的 importGen。换过账号就作废，结果不写进别的账号（R17-03）
+async function createBook({ title, text, lang, src, trMode, localOnly, ctx, gen }, onProgress) {
+  const alive = () => gen === undefined || gen === importGen;
   if (text.length > LIMITS.chars) throw new Error(`文字太多（${fmtN(text.length)} 字），一篇最多 ${fmtN(LIMITS.chars)} 字，请分成几篇导入`);
   const sents = await splitSentences(text, lang, onProgress);
+  if (!alive()) throw Object.assign(new Error("账号已切换，导入已取消"), { cancelled: true });
   if (!sents.length) throw new Error("没有读到文字");
   if (sents.length > LIMITS.sents) throw new Error(`句子太多（${fmtN(sents.length)} 句），一篇最多 ${fmtN(LIMITS.sents)} 句，请分成几篇导入`);
   const id = uid();
@@ -291,7 +304,7 @@ async function createBook({ title, text, lang, src, trMode, localOnly }, onProgr
     mk("rb", "rb_" + id, { title: title || s[0][1].slice(0, 20), lang, n: s.length, src, createdAt: now, openedAt: now, trMode, localOnly: !!localOnly, usage: { in: 0, out: 0, req: 0 } }),
   ];
   // 正文和书在同一个事务里写入，失败就都不写；只存本机的书由共享层打上 local 标记
-  if (!(await store.write(its))) throw new Error("没有保存（账号已切换或未登录）");
+  if (!alive() || !(await store.write(its, { ctx }))) throw Object.assign(new Error("没有保存（账号已切换或未登录），导入已取消"), { cancelled: true });
   return id;
 }
 
@@ -707,16 +720,20 @@ function importView() {
     if (!text.trim()) return toast("先选文件或粘贴文字");
     const sel = $("#lang").value; const lang = sel === "auto" ? detectLang(text) : sel;
     let trMode = $("#trmode").value;
+    // 导入从这里开始绑定当前账号：读文件、分句、确认、写入都用这个 ctx；中途换账号就作废
+    const ctx = store.ctx(), gen = importGen;
+    if (store.locked) return toast("请先登录");
     btn.disabled = true; btn.textContent = "处理中…";
     try {
       if (trMode === "full" && lang !== settings.target) {
         const sents = (await splitSentences(text, lang)).map(s => s[0]);
+        if (gen !== importGen) throw Object.assign(new Error("账号已切换，导入已取消"), { cancelled: true });
         if (!confirm(fullMsg(sents, lang, settings.budget) + "\n（选「取消」改为按需翻译）")) trMode = "ondemand";
       }
-      const id = await createBook({ title: $("#ttl").value.trim(), text, lang, src: file ? file.kind : "paste", trMode, localOnly: $("#localonly").checked },
-        p => { btn.textContent = `处理中… ${Math.round(p * 100)}%`; });
+      const id = await createBook({ title: $("#ttl").value.trim(), text, lang, src: file ? file.kind : "paste", trMode, localOnly: $("#localonly").checked, ctx, gen },
+        p => { if (gen === importGen) btn.textContent = `处理中… ${Math.round(p * 100)}%`; });
       toast("导入完成"); location.hash = "#/read/" + id;
-    } catch (err) { console.error(err); toast("导入失败：" + (err.message || err), 4500); btn.disabled = false; btn.textContent = "导入并开始阅读"; }
+    } catch (err) { console.error(err); toast((err.cancelled ? "" : "导入失败：") + (err.message || err), 4500); if (gen === importGen) { btn.disabled = false; btn.textContent = "导入并开始阅读"; } }
   };
 }
 

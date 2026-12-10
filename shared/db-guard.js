@@ -18,11 +18,26 @@ export const DB_NAME = "study-cards";
 export function broadcast(msg) { try { CH?.postMessage({ ...msg, tab: TAB }); } catch {} }
 export function onBroadcast(fn) { CH?.addEventListener("message", e => { if (e.data?.tab !== TAB) fn(e.data); }); }
 
-export function openDB() {
+// 数据库版本 2（集成版起）：旧版代码只会用版本 1 打开，遇到版本 2 会打开失败、启动不了，
+// 因此旧版页面（旧缓存、旧标签重新打开）不能再写入或同步，不会绕过本机专属等保护。
+// 升级不改动任何数据（只升版本号）。旧版标签还开着时升级会被挡住：onBlocked 提示用户关掉旧页面，等它关闭后自动继续。
+export const DB_VERSION = 2;
+export function openDB({ onBlocked, onVersionChange } = {}) {
   return new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("数据库被其他页面占用"));
+    const r = indexedDB.open(DB_NAME, DB_VERSION);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains("items")) db.createObjectStore("items", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
+    };
+    r.onsuccess = () => {
+      const db = r.result;
+      // 以后再升级时，让出连接（页面提示刷新），不挡住新版本
+      db.onversionchange = () => { try { db.close(); } catch {} onVersionChange?.(); };
+      res(db);
+    };
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => onBlocked?.();
   });
 }
 
@@ -45,6 +60,20 @@ export const idbAll = idb => txRun(idb, "items", "readonly", ({ items }, done) =
 export function metaGet(idb, key) { return txRun(idb, "meta", "readonly", ({ meta }, done) => req(meta.get(key), done)); }
 export function metaPut(idb, key, val) { return txRun(idb, "meta", "readwrite", ({ meta }) => { meta.put(val, key); }); }
 export const getOwner = idb => metaGet(idb, "owner");
+// 归属、代次和数据在同一个事务里读出（R17-02）：要么全是切换前的，要么全是切换后的
+export function loadAll(idb) {
+  return txRun(idb, ["items", "meta"], "readonly", ({ items, meta }, done) => {
+    const out = { owner: null, epoch: 0, items: [] }; done(out);
+    req(meta.get("owner"), v => (out.owner = v || null)); req(meta.get("epoch"), v => (out.epoch = v || 0)); req(items.getAll(), v => (out.items = v));
+  });
+}
+export function getManyChecked(idb, ids) {
+  return txRun(idb, ["items", "meta"], "readonly", ({ items, meta }, done) => {
+    const out = { owner: null, epoch: 0, items: [] }; done(out);
+    req(meta.get("owner"), v => (out.owner = v || null)); req(meta.get("epoch"), v => (out.epoch = v || 0));
+    for (const id of ids) req(items.get(id), v => { if (v) out.items.push(v); });
+  });
+}
 export async function getState(idb) {
   return txRun(idb, "meta", "readonly", ({ meta }, done) => { const s = {}; done(s); req(meta.get("owner"), v => (s.owner = v || null)); req(meta.get("epoch"), v => (s.epoch = v || 0)); });
 }
@@ -70,9 +99,11 @@ function markLocal(list, parentGet, then) {
 
 // ---------- 写入（核对账号和代次）----------
 // ctx = { owner, epoch }：调用方读进内存时的归属。返回 true = 已写入；false = 本机数据已换账号，什么都没写
+// 每次写入给记录一个新的修改号 rev（R17-05）：上传确认按 rev 判断，不靠 updated_at（同一毫秒两次修改时间相同）
+export const newRev = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 export function writeItems(idb, ctx, list) {
   if (!list.length) return Promise.resolve(true);
-  const copy = list.map(it => ({ ...it }));
+  const copy = list.map(it => ({ ...it, rev: newRev() }));
   return txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
     done(false);
     req(meta.get("owner"), owner => req(meta.get("epoch"), epoch => {
@@ -250,44 +281,57 @@ export async function withSyncLock(fn, idb, opts = {}) {
 }
 
 // ---------- 同步 ----------
-// 冲突规则（如实说明）：整条记录「最后修改时间较新的为准」（LWW，按各设备自己的时钟）；时间相同时以云端为准。
-// 两台设备同时改同一条记录时，旧的那次修改会被覆盖；设备时钟不准会影响结果。没有字段级合并。
-// 拉取游标 (server_ts, id)，按页在同一个事务里写数据和游标；旧版 lastPull_<账号> 迁移时重放边界时间戳（>=），写入幂等。
+// 冲突规则（如实说明）：整条记录「最后修改时间 updated_at 较新的为准」（LWW，时间来自各设备的时钟）；
+//   - 本机有未上传修改时，拉到的云端版本只有 updated_at >= 本机的才覆盖本机；
+//   - 上传时如果云端部署了版本保护触发器（supabase/migrations/001-items-version-guard.sql），较旧或相同时间的写入被服务端丢弃，
+//     客户端从返回结果里看出哪些没被接受，不标为已同步，改为取回云端权威版本（R17-04）；没部署触发器时服务端无条件覆盖。
+//   - 设备时钟不准会影响结果（触发器会把超前 5 分钟以上的时间压回服务器时间）；没有字段级合并。
+// 增量拉取（R17-06）：游标 (server_ts, id)。server_ts 是 PostgreSQL 事务开始时间，较晚提交的事务可能带着较早的时间戳，
+//   所以每次拉取都从「上次游标 − OVERLAP_MS」开始重放一段（写入幂等：相同版本不重复写），补上这种迟提交的记录。
+//   窗口取 120 秒，远大于 Supabase authenticated 角色的语句超时（默认 8 秒），即单条写入事务的最长存活时间。
+export const OVERLAP_MS = 120000;
+const shiftTs = (ts, ms) => { const t = Date.parse(ts); return Number.isFinite(t) ? new Date(Math.max(0, t - ms)).toISOString() : ts; };
+const sameVersion = (l, r) => l && Number(l.updated_at) === Number(r.updated_at) && !!l.deleted === !!r.deleted && JSON.stringify(l.data) === JSON.stringify(r.data);
 // ctx = { owner, epoch }：开始同步时的归属；isCurrent() 为 false（换账号、页面代次变了）就停；held() 为 false（丢锁）就停止上传。
-export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, held = () => true, memory, onPulled, pageSize = 1000, pushSize = 200 }) {
+// onSaved(list)：本地数据库已提交的记录（拉到的、被确认的、取回的权威版本），调用方自己核对代次后再放进内存。
+export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, held = () => true, memory, onSaved, onPulled, pageSize = 1000, pushSize = 200, overlapMs = OVERLAP_MS }) {
   const s = await getState(idb);
   ctx = ctx || { owner: userId, epoch: s.epoch };
   if (s.owner !== userId || ctx.owner !== userId || s.epoch !== ctx.epoch) throw new Error("本机数据不属于当前账号，已停止同步");
   const stale = () => !isCurrent();
+  const apply = list => { if (!list.length) return; if (onSaved) onSaved(list); else if (memory) for (const it of list) memory.set(it.id, it); };
+  // 在一个事务里核对归属，把云端行合并进本机（本机专属不被覆盖；本机有更新的未上传修改时不覆盖；相同版本不重复写）
+  const mergeRows = (data, extraMeta) => txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
+    done(null);
+    req(meta.get("owner"), o => req(meta.get("epoch"), ep => {
+      if (o !== userId || (ep || 0) !== ctx.epoch) return;
+      const out = []; done(out);
+      for (const r of data) req(items.get(r.id), l => {
+        const ru = Number(r.updated_at);
+        if (l?.local || sameVersion(l, r)) return;
+        if (!l || !l.dirty || ru >= l.updated_at) { const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: !!r.deleted, dirty: false }; items.put(it); out.push(it); }
+      });
+      if (extraMeta) for (const [k, v] of extraMeta) meta.put(v, k);
+    }));
+  });
   const curKey = "cursor2_" + userId;
-  let cur = await metaGet(idb, curKey);
-  if (!cur) { const old = await metaGet(idb, "lastPull_" + userId); cur = { ts: old || "1970-01-01T00:00:00Z", id: "", replay: !!old }; }
+  let hw = await metaGet(idb, curKey);
+  if (!hw) { const old = await metaGet(idb, "lastPull_" + userId); hw = { ts: old || "1970-01-01T00:00:00Z", id: "" }; }
+  // 本次拉取从 hw.ts − overlapMs 开始，页内用 (server_ts, id) 复合游标
+  let cur = { ts: hw.ts === "1970-01-01T00:00:00Z" ? hw.ts : shiftTs(hw.ts, overlapMs), id: null };
   const pulled = [];
   for (;;) {
     let q = sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").eq("user_id", userId);
-    q = cur.id ? q.or(`server_ts.gt."${cur.ts}",and(server_ts.eq."${cur.ts}",id.gt."${cur.id.replace(/"/g, '\\"')}")`) : cur.replay ? q.gte("server_ts", cur.ts) : q.gt("server_ts", cur.ts);
+    q = cur.id != null ? q.or(`server_ts.gt."${cur.ts}",and(server_ts.eq."${cur.ts}",id.gt."${cur.id.replace(/"/g, '\\"')}")`) : q.gte("server_ts", cur.ts);
     const { data, error } = await q.order("server_ts").order("id").limit(pageSize);
     if (error) throw error;
     if (stale()) return { stale: true, pulled };
     if (!data.length) break;
-    const last = data[data.length - 1]; const next = { ts: last.server_ts, id: last.id };
-    // 合并、写入、推进游标：同一个事务；归属或代次不对就整页不写、游标不动
-    const saved = await txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
-      const out = []; done(null);
-      req(meta.get("owner"), o => req(meta.get("epoch"), ep => {
-        if (o !== userId || (ep || 0) !== ctx.epoch) return;
-        done(out);
-        for (const r of data) req(items.get(r.id), l => {
-          const ru = Number(r.updated_at);
-          if (l?.local) return; // 本机专属不会被云端同 id 记录覆盖
-          if (!l || !l.dirty || ru >= l.updated_at) { const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: r.deleted, dirty: false }; items.put(it); out.push(it); }
-        });
-        meta.put(next, curKey);
-      }));
-    });
+    const last = data[data.length - 1]; cur = { ts: last.server_ts, id: last.id };
+    const newHw = String(last.server_ts) > String(hw.ts) ? { ts: last.server_ts, id: last.id } : hw;
+    const saved = await mergeRows(data, [[curKey, newHw]]);
     if (!saved) return { stale: true, pulled };
-    if (memory) for (const it of saved) memory.set(it.id, it);
-    pulled.push(...saved); cur = next;
+    hw = newHw; apply(saved); pulled.push(...saved);
     if (data.length < pageSize) break;
   }
   if (pulled.length) { broadcast({ type: "items", ids: pulled.map(it => it.id), owner: userId, epoch: ctx.epoch }); onPulled?.(pulled); }
@@ -306,7 +350,7 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
       });
     }));
   });
-  let pushed = 0;
+  let pushed = 0, rejected = 0;
   for (let i = 0; i < dirty.length; i += pushSize) {
     if (stale()) return { stale: true, pulled, pushed };
     if (!held()) return { lost: true, pulled, pushed };
@@ -314,19 +358,46 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
     if (now.owner !== userId || now.epoch !== ctx.epoch) return { stale: true, pulled, pushed };
     const chunk = dirty.slice(i, i + pushSize);
     const rows = chunk.map(it => ({ user_id: userId, id: it.id, kind: it.kind, data: it.data, updated_at: it.updated_at, deleted: !!it.deleted }));
-    const { error } = await sb.from("items").upsert(rows, { onConflict: "user_id,id" });
+    // 要求返回实际写入的行：被服务端版本保护丢弃的行不会出现在结果里
+    const { data: acc, error } = await sb.from("items").upsert(rows, { onConflict: "user_id,id" }).select("id,updated_at");
     if (error) throw error;
-    // 上传期间又被改过的（updated_at 变了）保持待上传；账号或代次变了什么都不改
+    const accepted = new Map((acc || []).map(r => [r.id, Number(r.updated_at)]));
+    const ok = chunk.filter(it => accepted.get(it.id) === Number(it.updated_at));
+    const lost = chunk.filter(it => !ok.includes(it));
+    // 被接受的：只有本机仍是刚才上传的那个修改（rev 相同）才清掉待上传标记
     const done = await txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, setOut) => {
       const out = []; setOut(out);
       req(meta.get("owner"), o => req(meta.get("epoch"), ep => {
         if (o !== userId || (ep || 0) !== ctx.epoch) return;
-        for (const it of chunk) req(items.get(it.id), c => { if (c && c.dirty && c.updated_at === it.updated_at && !c.local) { const n = { ...c, dirty: false }; items.put(n); out.push(n); } });
+        for (const it of ok) req(items.get(it.id), c => {
+          const same = c && (c.rev || it.rev ? c.rev === it.rev : c.updated_at === it.updated_at);
+          if (c && c.dirty && same && !c.local) { const n = { ...c, dirty: false }; items.put(n); out.push(n); }
+        });
       }));
     });
-    if (memory) for (const it of done) { const m = memory.get(it.id); if (m && m.updated_at === it.updated_at) m.dirty = false; }
-    pushed += done.length;
+    apply(done); pushed += done.length;
     if (done.length) broadcast({ type: "items", ids: done.map(it => it.id), owner: userId, epoch: ctx.epoch });
+    // 没被接受的：取回云端权威版本（本机在此期间又改过的保持待上传，下次再比）
+    if (lost.length) {
+      rejected += lost.length;
+      const { data: auth, error: e2 } = await sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").eq("user_id", userId).in("id", lost.map(it => it.id));
+      if (e2) throw e2;
+      const fresh = await txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, setOut) => {
+        const out = []; setOut(out);
+        req(meta.get("owner"), o => req(meta.get("epoch"), ep => {
+          if (o !== userId || (ep || 0) !== ctx.epoch) return;
+          const byId = new Map((auth || []).map(r => [r.id, r]));
+          for (const it of lost) req(items.get(it.id), c => {
+            const r = byId.get(it.id); if (!r || !c || c.local) return;
+            if (c.rev !== it.rev) return; // 上传后本机又改了：保留，下次再比
+            const n = { id: r.id, kind: r.kind, data: r.data, updated_at: Number(r.updated_at), deleted: !!r.deleted, dirty: false };
+            items.put(n); out.push(n);
+          });
+        }));
+      });
+      apply(fresh);
+      if (fresh.length) broadcast({ type: "items", ids: fresh.map(it => it.id), owner: userId, epoch: ctx.epoch });
+    }
   }
-  return { pulled, pushed, left: dirty.length - pushed };
+  return { pulled, pushed, rejected, left: dirty.length - pushed - rejected };
 }

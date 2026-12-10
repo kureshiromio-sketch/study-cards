@@ -9,8 +9,8 @@
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
-import * as C from "./core.js?v=1.01c";
-const VERSION = "1.01c";
+import * as C from "./core.js?v=1.01d";
+const VERSION = "1.01d";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -92,7 +92,11 @@ const store = createStore({
   onSyncState: setDot,
   confirmClaim: n => confirmBox(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的学习记录。\n要把它们归入现在登录的账号（${store.user?.email || ""}）吗？\n\n选「先不要」会继续单独保管，不会删除，下次登录时还会再问。`, "归入这个账号", "先不要"),
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
-  onCancel: () => bumpEpoch(),
+  // 换账号、退出、别的标签换了账号：作废所有后台任务和背词/测试会话，离开背词页（R17-01）
+  onCancel: () => {
+    bumpEpoch();
+    if (booted) { try { V().innerHTML = ""; } catch {} if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
+  },
   onAccount: () => { sbUser = store.user; curOwner = store.owner; locked = store.locked; knownCache = null; wordsCache.clear(); if (booted) route(); },
   onData: info => {
     if (!info) { knownCache = null; wordsCache.clear(); if (booted && ["home", "books", "book", "settings"].includes(view.name)) route(); return; }

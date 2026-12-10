@@ -16,7 +16,7 @@
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.01b";
+const VERSION = "1.01c";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -109,8 +109,12 @@ const store = createStore({
   app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
   onSyncState: setDot,
   // 换账号、退出、别的页面清库：放弃进行中的练习状态（考试计时按记录里的时间算，不会替新账号交卷）
-  onCancel: () => { P = null; },
-  onAccount: () => { sbUser = store.user; if (booted && !guard) route(true); },
+  // 换账号、退出、别的标签换了账号：旧账号的练习、考试页面、编辑草稿一律作废，回到首页（R17-01）
+  onCancel: () => {
+    P = null; guard = null; document.body.classList.remove("busy");
+    if (booted) { const v = document.querySelector("#view"); if (v) v.innerHTML = ""; if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
+  },
+  onAccount: () => { sbUser = store.user; if (booted) route(true); },
   onData: info => {
     if (!booted) return;
     if (!info) { if (!guard) route(true); return; }

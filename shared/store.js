@@ -45,21 +45,44 @@ export function createStore(o) {
   S.get = id => { const it = S.items.get(id); return S.live(it) ? it : null; };
   S.all = kind => { const out = []; for (const it of S.items.values()) if (it.kind === kind && S.live(it)) out.push(it); return out; };
 
+  // 归属、代次、数据在同一个事务里读（R17-02）；读完如果期间又发生了作废（gen 变了），结果丢弃，由后面的 reload 处理
   async function reload() {
-    const st = await G.getState(S.idb);
-    S.owner = st.owner; S.epoch = st.epoch;
-    S.locked = !!S.owner && S.user?.id !== S.owner;
+    const gen = S.gen;
+    let snap;
+    try { snap = await G.loadAll(S.idb); } catch (e) { console.error(e); S.locked = true; S.items.clear(); paintBanner(); return; } // 读不出来：默认锁定
+    if (gen !== S.gen) return;
+    S.owner = snap.owner; S.epoch = snap.epoch;
+    S.locked = (!!S.owner && S.user?.id !== S.owner) || !!S.staleAuth;
     S.items.clear();
-    if (!S.locked) for (const it of await G.idbAll(S.idb)) S.items.set(it.id, it);
+    if (!S.locked) for (const it of snap.items) S.items.set(it.id, it);
     paintBanner();
   }
   S.reload = reload;
 
+  let blockedEl = null;
+  function blockedNotice(on) {
+    if (typeof document === "undefined") return;
+    if (!on) { blockedEl?.remove(); blockedEl = null; return; }
+    if (blockedEl) return;
+    blockedEl = document.createElement("div"); blockedEl.setAttribute("role", "alert");
+    blockedEl.style.cssText = "position:fixed;inset:auto 8px 8px 8px;z-index:10000;background:#fdecea;color:#7f1d1d;border:1px solid #f5c2c0;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5";
+    blockedEl.textContent = "检测到旧版本的刷题/学习页面还开着。为了保护数据，请先关掉其他旧版页面（或把它们刷新），这里会自动继续。";
+    document.body.appendChild(blockedEl);
+  }
   function paintBanner() {
     if (o.banner === false || typeof document === "undefined") return;
     if (!S.locked) { banner?.remove(); banner = null; return; }
+    if (banner && banner.dataset.stale !== String(!!S.staleAuth)) { banner.remove(); banner = null; }
+    if (!banner && S.staleAuth) {
+      banner = document.createElement("div"); banner.dataset.stale = "true";
+      banner.setAttribute("role", "alert");
+      banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fff8e1;color:#5d4037;border:1px solid #ffcc80;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+      banner.innerHTML = `<div>账号已在别的页面退出或更换。为了保护数据，这个页面已暂停，请刷新。</div><div style="margin-top:6px"><button data-k="reload" style="padding:4px 10px">刷新页面</button></div>`;
+      banner.addEventListener("click", e => { if (e.target?.dataset?.k === "reload") location.reload(); });
+      document.body.appendChild(banner);
+    }
     if (!banner) {
-      banner = document.createElement("div");
+      banner = document.createElement("div"); banner.dataset.stale = "false";
       banner.setAttribute("role", "alert");
       banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fff8e1;color:#5d4037;border:1px solid #ffcc80;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
       banner.innerHTML = `<div>这台设备上的学习数据属于一个已登录过的账号，需要重新登录才能查看和修改。</div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-k="login" style="padding:4px 10px">去登录</button><button data-k="anon" style="padding:4px 10px">不登录使用（那个账号的数据会保管好）</button></div>`;
@@ -76,7 +99,14 @@ export function createStore(o) {
   const adopt = () => serial(async () => {
     const before = S.user?.id || null;
     if (S.ready && (before !== S.owner || S.locked)) cancel();
-    const uid = S.user?.id || null;
+    let uid = S.user?.id || null;
+    // 这一页内存里的会话可能已经过时（别的页面退出或换了账号，而这页当时被确认框等挡住，事件晚到）。
+    // 以设备上保存的会话为准核对一次：对不上就不改本机数据的归属，锁定并提示刷新（R17-03 复测发现）
+    S.staleAuth = false;
+    if (uid && S.sb) {
+      const su = storedSessionUser(o.sbUrl?.());
+      if ((su?.id || null) !== uid) { console.warn("页面会话与设备保存的会话不一致，不切换归属"); S.staleAuth = true; S.user = null; uid = null; }
+    }
     let r = null;
     if (uid) {
       try { await G.migrate(S.idb); } catch (e) { console.error(e); } // 别的旧版页面刚写入的旧暂存键（可重复执行）
@@ -120,7 +150,12 @@ export function createStore(o) {
   }
 
   S.start = async () => {
-    S.idb = await G.openDB();
+    S.idb = await G.openDB({
+      // 旧版页面还开着，数据库升级被挡住：提示关掉旧页面（旧版不能再写入，避免绕过保护）
+      onBlocked: () => { blockedNotice(true); },
+      onVersionChange: () => { cancel(); S.locked = true; S.items.clear(); toast("App 已在别的页面升级，请刷新这个页面", 8000); o.onData?.(null); },
+    });
+    blockedNotice(false);
     try { await G.migrate(S.idb); } catch (e) { console.error("迁移失败（已回滚，数据未改动）", e); toast("本地数据升级失败，已保持原样：" + (e.message || e), 5000); }
     await initAuth();
     await adopt();
@@ -139,9 +174,13 @@ export function createStore(o) {
       if (S.sb) { try { const { data } = await withTimeout(S.sb.auth.getSession(), 5000); S.user = data.session?.user || null; } catch { S.user = storedSessionUser(o.sbUrl?.()); } }
       await serial(reload); o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: true, remote: true }); o.onData?.(null); return; }
     if (msg.type !== "items" || S.locked) return;
-    if ((msg.owner ?? S.owner) !== S.owner || (msg.epoch ?? S.epoch) !== S.epoch) { const st = await G.getState(S.idb); if (st.owner !== S.owner || st.epoch !== S.epoch) { await serial(reload); o.onData?.(null); } return; }
-    const fresh = await G.idbGetMany(S.idb, msg.ids); const changed = [];
-    for (const it of fresh) { const cur = S.items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) { S.items.set(it.id, it); changed.push(it); } }
+    // 广播只是提示：归属和数据在同一个事务里重新读，核对后才放进内存，不依赖消息到达顺序
+    const gen = S.gen;
+    const snap = await G.getManyChecked(S.idb, msg.ids);
+    if (gen !== S.gen) return;
+    if (snap.owner !== S.owner || snap.epoch !== S.epoch) { await serial(reload); o.onData?.(null); return; }
+    const changed = [];
+    for (const it of snap.items) { const cur = S.items.get(it.id); if (!cur || it.updated_at >= cur.updated_at) { S.items.set(it.id, it); changed.push(it); } }
     if (changed.length) o.onData?.({ items: changed, remote: true });
   }
 
@@ -154,6 +193,7 @@ export function createStore(o) {
     for (const it of its) S.items.set(it.id, it);
     const p = G.writeItems(S.idb, c, its).then(async saved => {
       if (!saved) { toast("账号已经切换，这次修改没有保存", 4000); await serial(reload); o.onData?.(null); return false; }
+      if (S.owner !== c.owner || S.epoch !== c.epoch) return true; // 写入已提交，但页面已换成别的账号：不放进内存
       for (const it of saved) { const m = S.items.get(it.id); if (m === undefined || m.updated_at <= it.updated_at) S.items.set(it.id, it); }
       if (saved.some(it => it.dirty && !it.local)) S.schedule(opts.delay);
       return true;
@@ -227,7 +267,9 @@ export function createStore(o) {
     try {
       if (c.owner !== uid) { await adopt(); throw new Error("本机数据刚换了账号，稍后重新同步"); }
       const r = await G.syncItems({
-        sb: S.sb, idb: S.idb, userId: uid, ctx: c, held, memory: S.items,
+        sb: S.sb, idb: S.idb, userId: uid, ctx: c, held,
+        // 已提交到数据库的同步结果，核对页面仍是这个账号、这一代才放进内存
+        onSaved: list => { if (S.gen !== gen || S.owner !== c.owner || S.epoch !== c.epoch) return; for (const it of list) S.items.set(it.id, it); },
         isCurrent: () => S.gen === gen && S.epoch === c.epoch && S.user?.id === uid,
         onPulled: list => o.onData?.({ items: list, pulled: true }),
       });
