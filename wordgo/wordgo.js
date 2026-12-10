@@ -12,8 +12,8 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.03";
-const VERSION = "1.03";
+import * as C from "./core.js?v=1.04a";
+const VERSION = "1.04a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -1233,7 +1233,10 @@ async function route() {
   window.addEventListener("hashchange", route);
   route(); // 先只显示「正在加载」
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
+  // 本地数据库被其他页面占住（例如后台被冻结的单词go、书读、刷题、知万物窗口）时，启动会一直等待：10 秒后给出提示和重试按钮
+  const slow = setTimeout(() => { if (!booted) V().innerHTML = `<div class="card empty"><p>本地数据库正被其他页面占用</p><p class="muted">请关闭单词go、书读、刷题、知万物的其他窗口后重试</p><button onclick="location.reload()" style="margin-top:12px">重试</button></div>`; }, 10000);
   try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
+  clearTimeout(slow);
   sb = store.sb; sbUser = store.user; curOwner = store.owner; locked = store.locked;
   refreshAI();
   booted = true;
