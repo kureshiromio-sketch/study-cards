@@ -43,5 +43,8 @@ if (ti > 0) {
 if (process.argv.includes("--check")) {
   let cur = ""; try { cur = readFileSync(target, "utf8"); } catch {}
   if (cur !== out) { console.error("index.ts 和 handler.js 不一致：请运行 node tools/build-ai-proxy.mjs"); process.exit(1); }
-  console.log("index.ts 与 handler.js 一致");
+  // 部署步骤文档里写的版本号（用户拿它和 /health 的返回对照）必须是当前版本
+  let doc = ""; try { doc = readFileSync(new URL("../docs/AI代理-加固部署步骤.md", import.meta.url), "utf8"); } catch {}
+  if (!doc.includes(`"build":"${build}"`)) { console.error(`docs/AI代理-加固部署步骤.md 里的版本号不是当前的 ${build}：请更新文档第 4 步`); process.exit(1); }
+  console.log("index.ts 与 handler.js 一致；部署文档里的版本号一致（" + build + "）");
 } else { writeFileSync(target, out); console.log("已生成", target.pathname); }
