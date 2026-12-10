@@ -352,6 +352,32 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     ok('T19 ☰ 菜单：打开、改字号/译文立即生效并保存、点外面或换页关闭', open1 && st1.size === '26px' && st1.hide && st1.saved.size === 26 && st1.saved.showTr === false && closedOut && closedNav, JSON.stringify({ open1, st1: { size: st1.size, hide: st1.hide }, closedOut, closedNav }));
     ok('T19 显示：主题/字体/亮度生效且重开后保留', st2.theme === 'dark' && st2.bg === 'rgb(0, 0, 0)' && st2.serif && st2.dim === '0.3' && errs.length === 0, JSON.stringify(st2) + ' errs=' + errs.join(';'));
     await ctx.close(); }
+  // ---- T20 审核第 2 轮：长文件名、状态分隔、同步失败重试 ----
+  { const { ctx, pg, errs } = await fresh({ settings: { trMode: 'manual' } });
+    for (const w of [412, 320]) {
+      await pg.setViewportSize({ width: w, height: 800 });
+      await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200);
+      await pg.setInputFiles('#file', { name: 'これはとても長いファイル名のテキストファイルでございます_2026年12月11日版.txt', mimeType: 'text/plain', buffer: Buffer.from('今日は晴れです。') });
+      await pg.waitForTimeout(400);
+      const r = await pg.evaluate(() => { const b = document.querySelector('.filepick .btn').getBoundingClientRect(), f = document.querySelector('#fname').getBoundingClientRect(); return { bh: Math.round(b.height), fr: Math.round(f.right), cardR: Math.round(document.querySelector('.importbox').getBoundingClientRect().right) }; });
+      ok(`T20 ${w} 宽长文件名：按钮不竖排、文件名不溢出`, r.bh <= 44 && r.fr <= r.cardR, JSON.stringify(r));
+    }
+    await pg.setViewportSize({ width: 412, height: 860 });
+    await importText(pg, '今日は晴れです。明日は雨です。', { mode: 'manual' }); await pg.waitForSelector('.sent');
+    const stat = await pg.evaluate(() => document.querySelector('#rstat').textContent);
+    ok('T20 状态栏分隔点前后有空格', /^手动翻译 · 1\/2 句 · 译文 0$/.test(stat.replace(/\u00a0/g, ' ')), JSON.stringify(stat));
+    const sync = await pg.evaluate(async () => {
+      const S = window.__shudu; let calls = 0;
+      S.store.syncNow = async () => { calls++; S.setDot('busy'); S.setDot('err'); return { ok: false }; };
+      S.setDot('err');
+      const t = document.querySelector('#toast'); const first = { text: t.textContent, tap: t.classList.contains('tap') };
+      t.click(); await new Promise(r => setTimeout(r, 100));
+      const second = { text: t.textContent, tap: t.classList.contains('tap'), show: t.classList.contains('show') };
+      t.click(); await new Promise(r => setTimeout(r, 100));
+      return { first, second, calls };
+    });
+    ok('T20 同步失败可点按重试，再次失败仍可点按重试', sync.first.text === '同步失败，点按重试' && sync.first.tap && sync.second.text === '同步失败，点按重试' && sync.second.tap && sync.second.show && sync.calls === 2 && errs.length === 0, JSON.stringify(sync));
+    await ctx.close(); }
   await browser.close();
   fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
   console.log(`\n${results.filter(r => r.pass).length}/${results.length} passed`);

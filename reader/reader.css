@@ -71,8 +71,8 @@ body.sub .fab-l { display: flex; }
 #rstat a { flex: none; color: var(--accent); text-decoration: none; }
 #rstat .cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .filepick { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
-.filepick .btn { min-height: 40px; padding: 8px 14px; font-size: 15px; }
-.filepick #fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filepick .btn { flex: none; white-space: nowrap; min-height: 40px; padding: 8px 14px; font-size: 15px; }
+.filepick #fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 #toast.tap { pointer-events: auto; cursor: pointer; }
 .qmenu { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 58px); right: 10px; z-index: 21; width: min(300px, calc(100vw - 20px));

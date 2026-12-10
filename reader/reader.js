@@ -91,7 +91,9 @@ const sbKey = () => scSettings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_K
 let sb = null, sbUser = null, booted = false, importGen = 0;
 // 不显示同步状态点；同步失败时提示一次，恢复正常后再失败才会再提示
 let syncState = "";
-const setDot = s => { if (s === "err" && syncState !== "err") { playSound("error"); toast("同步失败，点按重试", 5000, () => syncNow(true)); } if (s !== "busy") syncState = s || ""; };
+// 点按重试：重新允许提示，再次失败时同样显示可点按的提示（不用共享层的手动同步提示）
+const retrySync = () => { syncState = ""; store.syncNow(false).then(r => { if (r?.ok) toast("同步完成"); }).catch(() => {}); };
+const setDot = s => { if (s === "err" && syncState !== "err") { playSound("error"); toast("同步失败，点按重试", 5000, retrySync); } if (s !== "busy") syncState = s || ""; };
 const store = createStore({
   app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
@@ -931,7 +933,7 @@ function paintStatus() {
   let s = `${fmtN(Math.max(pos, 1))}/${fmtN(n)} 句`;
   if (needTr(b)) {
     const st = { running: "翻译中", retry: "重试中", paused: "已暂停", error: "失败", offline: "离线", nokey: "未设置密钥", budget: "已达上限" }[tr.state] || TR_MODES[trModeOf(b)];
-    s = `<a href="#" id="trctl">${st}</a><span class="cnt"> · ${s} · 译文 ${fmtN(trCount(reader.id))}</span>`;
+    s = `<a href="#" id="trctl">${st}</a><span class="cnt">&nbsp;· ${s} · 译文 ${fmtN(trCount(reader.id))}</span>`;
   }
   el.innerHTML = s; el.title = tr.err || "";
   const c = $("#trctl");
@@ -1257,4 +1259,4 @@ function refreshAI() {
   }
 })();
 // 测试用：只在本机调试时暴露内部状态
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__shudu = { items, tr, reader, speech, settings, store, idbAll: () => store.G.idbAll(store.idb), addVocab: (...a) => addVocab(...a) };
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__shudu = { items, tr, reader, speech, settings, store, setDot, idbAll: () => store.G.idbAll(store.idb), addVocab: (...a) => addVocab(...a) };
