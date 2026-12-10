@@ -100,7 +100,7 @@ const SET_KEY = "wg_settings";
 // AI：密钥只存在服务器（只写不读），请求经云端函数代发；服务商、模型、每日上限是账号的 AI 偏好（shared/ai.js）。
 // keyMode 只剩 off（不用 AI）和其他（启用）；旧版的服务商、密钥等字段等待上传，单词go 自己不再读写
 const PROVIDERS = AI_PROVIDERS;
-const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: true, showZh: true, showGloss: true, showPh: true, showMean: true, showEty: true, showEx: true, fontScale: 1, fontFamily: "sans", theme: "auto", brightness: 100 }, readLS(SET_KEY));
+const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: true, showZh: true, showGloss: true, showPh: true, showMean: true, showEty: true, showEx: true, fontScale: 1, fontFamily: "sans", skin: "gull", theme: "auto", brightness: 100 }, readLS(SET_KEY));
 // 1.04：词性并入释义、词根并入词源，记忆方法取消；例句预加载数和本机每日请求上限取消（上限只在云端）
 for (const k of ["showPos", "showRoot", "showMem", "prefetch", "dailyCap"]) delete settings[k];
 stripAI(settings);
@@ -109,10 +109,26 @@ const saveSettings = () => saveAppSettings(SET_KEY, settings);
 if (!settings.autoSayV) { settings.autoSay = true; settings.autoSayV = 1; saveSettings(); }
 // 单词卡片的各部分（右上角菜单里可以分别开关）
 const CARD_PARTS = [["Ph", "音标"], ["Mean", "词性与释义"], ["Ety", "词根与词源"], ["Ex", "例句"]];
-// 显示设置：主题、亮度、字号、字体、例句翻译和生词释义的显示
+// 显示设置：主题（海鸥 / 小狗）、深色模式、亮度、字号、字体、例句翻译和生词释义的显示
+// 主题切换时配色、样式、App 内图标、favicon、manifest 图标一起换（manifest 只影响下次添加到主屏幕）
+const SKINS = { gull: "海鸥", dog: "小狗" };
+const skin = () => (SKINS[settings.skin] ? settings.skin : "gull");
+const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+const isDark = () => settings.theme === "dark" || (settings.theme !== "light" && !!darkQuery?.matches);
+const mascot = (cls = "") => `<img class="mascot ${cls}" src="icons/${skin()}/icon.svg" alt="">`;
+function applyChrome() { // 浏览器状态栏颜色：跟当前页面顶部的颜色一致
+  const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
+  m.content = isDark() ? "#001A4A" : skin() === "dog" ? "#EAF4FF" : document.body.dataset.page === "home" ? "#0F52BA" : "#F4F9FF";
+}
 function applyDisplay() {
   const r = document.documentElement;
-  if (settings.theme === "light" || settings.theme === "dark") r.dataset.theme = settings.theme; else delete r.dataset.theme;
+  r.dataset.theme = isDark() ? "dark" : "light";
+  r.dataset.skin = skin();
+  const set = (sel, href) => { const el = document.querySelector(sel); if (el && el.getAttribute("href") !== href) el.setAttribute("href", href); };
+  set('link[rel="icon"]', `icons/${skin()}/icon-192.png`);
+  set('link[rel="apple-touch-icon"]', `icons/${skin()}/icon-180.png`);
+  set('link[rel="manifest"]', skin() === "dog" ? "manifest-dog.webmanifest" : "manifest.webmanifest");
+  applyChrome();
   r.style.setProperty("--fs", String(settings.fontScale || 1));
   r.classList.toggle("serif", settings.fontFamily === "serif");
   r.classList.toggle("no-zh", settings.showZh === false);
@@ -123,6 +139,7 @@ function applyDisplay() {
   dim.style.opacity = String(Math.max(0, Math.min(0.6, (100 - (settings.brightness ?? 100)) / 100)));
 }
 applyDisplay();
+darkQuery?.addEventListener?.("change", () => applyDisplay());
 function aiConf(p = ai.provider()) {
   if (settings.keyMode === "off") return { off: true, p };
   return { p, model: ai.model(p), why: ai.ready(p) };
@@ -839,7 +856,7 @@ async function needDict(g) {
 }
 function lockedView() {
   setTop(null); setTab("home");
-  V().innerHTML = `<div class="card hero"><h2>请先登录</h2><a class="btn" href="#/settings/account" style="display:block;text-align:center">登录</a><button id="anon" class="ghost" style="width:100%;margin-top:8px">不登录使用</button></div>`;
+  V().innerHTML = `<div class="card hero center">${mascot()}<h2>请先登录</h2><a class="btn" href="#/settings/account" style="display:block;text-align:center">登录</a><button id="anon" class="ghost" style="width:100%;margin-top:8px">不登录使用</button></div>`;
   $("#anon").onclick = () => store.enterAnon();
 }
 
@@ -850,7 +867,7 @@ async function homeView(g) {
   const t = knownInfo().t;
   if (!t) {
     const saved = readLS(testKey()).T;
-    V().innerHTML = `<div class="card hero"><h2>词汇量测试</h2>
+    V().innerHTML = `<div class="card hero center">${mascot()}<h2>词汇量测试</h2>
       <button id="go-test" class="big">${saved ? "继续测试" : "开始测试"}</button></div>`;
     $("#go-test").onclick = () => { location.hash = "#/test"; };
     return;
@@ -860,7 +877,7 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card"><div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
+    <div class="card est-card"><div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
       ${t.lo != null ? `<div class="muted small">估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 可信度低" : ""}</div>` : ""}</div>
     <div class="card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
@@ -1318,7 +1335,7 @@ function finishSession() {
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
   const more = review ? dueWords().length > 0 : v.capLeft > 0;
   const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
-  V().innerHTML = `<div class="done-big">🎉</div><div class="card"><h3 class="center">${head}</h3>
+  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="card"><h3 class="center">${head}</h3>
       ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
       <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
       <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
@@ -1396,12 +1413,13 @@ async function settingsView(g, sub) {
   } else if (sub === "display") {
     const seg = (id, cur, list) => `<div class="seg" id="${id}">${list.map(([v, t]) => `<button data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div>`;
     V().innerHTML = `<div class="card plan">
+      <label>主题</label>${seg("d-skin", skin(), Object.entries(SKINS))}
+      <label>深色模式</label>${seg("d-th", settings.theme || "auto", [["auto", "跟随系统"], ["light", "浅色"], ["dark", "深色"]])}
       <label>字体</label>${seg("d-ff", settings.fontFamily || "sans", [["sans", "无衬线"], ["serif", "衬线"]])}
-      <label>主题</label>${seg("d-th", settings.theme || "auto", [["auto", "跟随系统"], ["light", "浅色"], ["dark", "深色"]])}
       <label>亮度</label><div class="kv"><input type="range" id="d-br" min="40" max="100" step="5" value="${settings.brightness ?? 100}"><b id="d-br-v">${settings.brightness ?? 100}%</b></div>
     </div>`;
     const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
-    for (const [id, key] of [["d-ff", "fontFamily"], ["d-th", "theme"]]) {
+    for (const [id, key] of [["d-skin", "skin"], ["d-ff", "fontFamily"], ["d-th", "theme"]]) {
       $("#" + id).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; sfx("click");
         $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ [key]: b.dataset.v }); };
     }
@@ -1445,6 +1463,8 @@ async function route() {
   if (view.name === "test" && name !== "test") test = null;
   if (view.name === "book" && name !== "book") view.filter = null;
   view.name = study ? "learn" : name || "home";
+  document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
+  applyChrome();
   $(".opts-sheet")?.remove();
   V().onclick = null;
   window.scrollTo(0, 0);

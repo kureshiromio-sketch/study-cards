@@ -376,7 +376,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('#go-learn');
     const shell = await p.evaluate(() => { const r = document.querySelector('#menu-btn').getBoundingClientRect(); const v = document.querySelector('#view > *').getBoundingClientRect();
       return { bar: !!document.querySelector('#bar, #title, #sync-dot'), fixed: getComputedStyle(document.querySelector('#menu-btn')).position, right: innerWidth - r.right, top: r.top, viewTop: v.top, back: document.querySelector('#back').hidden, osb: getComputedStyle(document.documentElement).overscrollBehaviorY, osb2: getComputedStyle(document.body).overscrollBehaviorY }; });
-    ok('T26 没有标题栏和同步状态点；「☰」固定在右上角，页面内容从顶部开始', !shell.bar && shell.fixed === 'fixed' && shell.right < 12 && shell.top < 8 && shell.viewTop < 20, JSON.stringify(shell));
+    ok('T26 没有标题栏和同步状态点；「☰」固定在右上角，页面内容从顶部开始', !shell.bar && shell.fixed === 'fixed' && shell.right <= 28 && shell.top <= 24 && shell.viewTop < 24, JSON.stringify(shell));
     ok('T26 底部 tab 页不显示返回按钮', shell.back === true);
     ok('T38 禁用浏览器下拉刷新（html、body 都是 overscroll-behavior-y: contain）', shell.osb === 'contain' && shell.osb2 === 'contain', `${shell.osb}/${shell.osb2}`);
     await p.screenshot({ path: '/tmp/wordgo-u-home.png' });
@@ -408,7 +408,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th');
     await p.click('#d-th button[data-v="dark"]');
     const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    ok('T26 设置「显示」页：主题切换为深色', bg === 'rgb(0, 0, 0)', bg);
+    ok('T26 设置「显示」页：深色模式以皇家蓝为底', bg === 'rgb(0, 26, 74)', bg);
     await p.fill('#d-br', '60'); await p.dispatchEvent('#d-br', 'input');
     ok('T26 设置「显示」页：亮度 60% 时页面变暗', Math.abs(+(await p.evaluate(() => getComputedStyle(document.getElementById('dim')).opacity)) - 0.4) < 0.01);
     await p.click('#d-ff button[data-v="serif"]');
@@ -726,6 +726,56 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForFunction(() => [...document.querySelectorAll('.study-card .all-sents .zh')].every(x => /^译：/.test(x.textContent)), null, { timeout: 10000 }).catch(() => {});
     ok('T39 点失败的译文可重试，成功后填入', (await p.$$eval('.study-card .all-sents .zh', a => a.filter(x => /^译：/.test(x.textContent)).length)) === 3);
     await c.close(); }
+
+  // T40 双主题：海鸥（默认）和小狗；配色、底栏、App 内图标、favicon、manifest 一起换；深色以皇家蓝为底
+  { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', theme: 'light' } });
+    const look = () => p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, bg: cs('body').backgroundColor, tabs: cs('#tabs').backgroundColor, tabsR: cs('#tabs').borderRadius, tabsB: cs('#tabs').bottom, on: cs('#tabs a.on').color, icon: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), manifest: document.querySelector('link[rel="manifest"]').getAttribute('href'), tc: document.querySelector('meta[name="theme-color"]').content, btn: document.querySelector('#go-learn') ? cs('#go-learn').backgroundColor : '' }; });
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    const g = await look();
+    ok('T40 默认主题是海鸥：悬浮深蓝底栏、当前页黄色、主按钮亮蓝', g.skin === 'gull' && g.theme === 'light' && g.tabs === 'rgb(0, 35, 102)' && g.tabsR === '32px' && parseFloat(g.tabsB) >= 14 && g.on === 'rgb(255, 197, 49)' && g.btn === 'rgb(30, 144, 255)', JSON.stringify(g));
+    ok('T40 海鸥：favicon、主屏幕图标、manifest 用海鸥图标', /gull\/icon-192/.test(g.icon) && /gull\/icon-180/.test(g.touch) && g.manifest === 'manifest.webmanifest' && g.tc === '#0F52BA', JSON.stringify(g));
+    const hero = await p.evaluate(() => ({ est: getComputedStyle(document.querySelector('.est-card .est b')).color, before: getComputedStyle(document.body, '::before').backgroundImage.slice(0, 20), menu: getComputedStyle(document.querySelector('#menu-btn')).color }));
+    ok('T40 海鸥首页：深蓝顶区（书页弧线），词汇量白字写在顶区上', hero.est === 'rgb(255, 255, 255)' && /^url\(/.test(hero.before) && hero.menu === 'rgb(255, 255, 255)', JSON.stringify(hero));
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-skin');
+    const segs = await p.$$eval('#d-skin button', b => b.map(x => x.textContent + (x.classList.contains('on') ? '*' : '')));
+    ok('T40 设置「显示」页有「主题」：海鸥（当前）、小狗', JSON.stringify(segs) === JSON.stringify(['海鸥*', '小狗']), JSON.stringify(segs));
+    await p.click('#d-skin button[data-v="dog"]'); await p.waitForTimeout(100);
+    const d = await look();
+    ok('T40 切换到小狗：浅蓝白底、普通白色底栏、当前页亮蓝', d.skin === 'dog' && d.bg === 'rgb(234, 244, 255)' && d.tabs === 'rgb(255, 255, 255)' && d.tabsR === '0px' && d.on === 'rgb(30, 144, 255)', JSON.stringify(d));
+    ok('T40 小狗：favicon、主屏幕图标、manifest 一起换成小狗', /dog\/icon-192/.test(d.icon) && /dog\/icon-180/.test(d.touch) && d.manifest === 'manifest-dog.webmanifest' && d.tc === '#EAF4FF', JSON.stringify(d));
+    const files = await p.evaluate(async () => { const out = {}; for (const m of ['manifest.webmanifest', 'manifest-dog.webmanifest']) { const j = await (await fetch(m)).json(); out[m] = { id: j.id, start: j.start_url, icons: [] }; for (const i of j.icons) out[m].icons.push((await fetch(i.src)).status + ' ' + i.src); } for (const f of ['icons/gull/icon.svg', 'icons/dog/icon.svg', 'icons/gull/icon-180.png', 'icons/dog/icon-180.png']) out[f] = (await fetch(f)).status; return out; });
+    ok('T40 两个 manifest 的 id 和入口相同（同一个 App），图标文件都存在', files['manifest.webmanifest'].id === files['manifest-dog.webmanifest'].id && files['manifest.webmanifest'].start === files['manifest-dog.webmanifest'].start && [...files['manifest.webmanifest'].icons, ...files['manifest-dog.webmanifest'].icons].every(x => x.startsWith('200')) && files['icons/gull/icon.svg'] === 200 && files['icons/dog/icon.svg'] === 200 && files['icons/dog/icon-180.png'] === 200, JSON.stringify(files));
+    await p.reload(); await p.waitForSelector('#d-skin');
+    ok('T40 重新打开后仍是小狗', (await look()).skin === 'dog' && (await p.$eval('#d-skin button.on', b => b.textContent)) === '小狗');
+    await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('.done-big .mascot');
+    ok('T40 App 内图标（本轮完成页）跟随主题', /icons\/dog\/icon\.svg$/.test(await p.getAttribute('.done-big .mascot', 'src')) && (await p.$eval('.done-big .mascot', i => i.complete && i.naturalWidth > 0)));
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th'); await p.click('#d-th button[data-v="dark"]'); await p.waitForTimeout(100);
+    const dk = await look();
+    await p.click('#d-skin button[data-v="gull"]'); await p.waitForTimeout(100);
+    const gk = await look();
+    ok('T40 深色模式：两套主题都以皇家蓝 #001A4A 为底，当前页黄色', dk.bg === 'rgb(0, 26, 74)' && gk.bg === 'rgb(0, 26, 74)' && gk.on === 'rgb(255, 197, 49)' && gk.tc === '#001A4A' && gk.skin === 'gull', JSON.stringify({ dk: dk.bg, gk: gk.bg, on: gk.on, tc: gk.tc }));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
+    await c.close();
+    const c2 = await browser.newContext({ viewport: { width: 400, height: 860 }, colorScheme: 'dark', serviceWorkers: 'block' });
+    const p2 = await c2.newPage(); await p2.goto(BASE + 'tests/blank.html'); await p2.goto(BASE);
+    await p2.waitForFunction(() => document.documentElement.dataset.theme);
+    ok('T40 深色模式「跟随系统」：系统是深色时自动用深色', (await p2.evaluate(() => document.documentElement.dataset.theme + '|' + getComputedStyle(document.body).backgroundColor)) === 'dark|rgb(0, 26, 74)');
+    await c2.close(); }
+  // T41 对比度：正文、次要文字、主按钮文字在两套主题、浅色深色下都清晰可读
+  { const lum = c => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const bad = [];
+    for (const [skin, theme] of [['gull', 'light'], ['dog', 'light'], ['gull', 'dark'], ['dog', 'dark']]) {
+      const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin, theme } });
+      await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+      const v = await p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { card: cs('.bookrow').backgroundColor, h3: cs('.bookrow h3').color, muted: cs('.bookrow .stats').color, tag: cs('.bookrow .tag').color, tagBg: cs('.bookrow .tag').backgroundColor, bg: cs('body').backgroundColor, title: cs('.section-title').color }; });
+      const rs = { h3: ratio(v.h3, v.card), muted: ratio(v.muted, v.card), tag: ratio(v.tag, v.tagBg), title: ratio(v.title, v.bg) };
+      for (const [k, r] of Object.entries(rs)) if (r < 4.5) bad.push(`${skin}/${theme} ${k} ${r.toFixed(2)}`);
+      await c.close();
+    }
+    ok('T41 文字对比度都不低于 4.5:1（标题、次要文字、标签、分组标题）', bad.length === 0, bad.join(' ; '));
+  }
 
   // T23 小屏布局：没有横向溢出
   { const { c, p } = await ctx({ items: base([], 1) });
