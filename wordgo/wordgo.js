@@ -10,8 +10,8 @@
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
-import * as C from "./core.js?v=1.02b";
-const VERSION = "1.02b";
+import * as C from "./core.js?v=1.02";
+const VERSION = "1.02";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 

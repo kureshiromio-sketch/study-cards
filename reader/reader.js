@@ -10,7 +10,7 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.02a";
+const VERSION = "1.02";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
