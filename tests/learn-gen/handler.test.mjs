@@ -289,6 +289,16 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
   j = h.db.st.jobs.get(r.json.job.id);
   ok(j.phase === "chapters_review" && h.ai.log.every(x => x.url.startsWith("https://llm.example.com/v1/")), "自定义接口：检查通过 → 正常生成", `${j.phase}`);
 }
+// ---- 章节 gen.born：写入时记下，之后写练习题不改写（App 用它判断替换时间） ----
+{
+  const h = await createHarness(); seed(h.db, { chars: 3000 });
+  const r = await h.call("start", { projectId: P, opts: {} }); await h.settle();
+  const born0 = Object.fromEntries(itemsOf(h.db, "lc").map(c => [c.id, c.data.gen.born]));
+  await new Promise(res => setTimeout(res, 20));
+  await h.call("confirm", { jobId: r.json.job.id }); await h.settle(); await h.call("confirm", { jobId: r.json.job.id }); await h.settle();
+  const cs = itemsOf(h.db, "lc");
+  ok(cs.length && cs.every(c => c.data.gen.born && c.data.gen.born === born0[c.id] && c.data.gen.at > c.data.gen.born && c.data.practice.length), "章节 gen.born 在写入练习题后不变（gen.at 会更新）", JSON.stringify(cs.map(c => c.data.gen)));
+}
 // 讲解开头与标题重复的一行去掉
 ok(stripTitle("## 借方和贷方\n\n正文开始", "借方和贷方") === "正文开始" && stripTitle("**借方和贷方：**\n正文", "借方和贷方") === "正文", "stripTitle：去掉开头的同名标题行");
 ok(stripTitle("借方是左边。\n贷方是右边。", "借方和贷方") === "借方是左边。\n贷方是右边。" && stripTitle("", "x") === "", "stripTitle：不同内容不动");

@@ -197,8 +197,8 @@ function applyReplaced(list) {
   let changed = false;
   for (const j of list || []) {
     if (!j?.opts?.replace || done[j.id] || ["outline", "chapters"].includes(j.phase)) continue;
-    // 替换时间 = 本任务写入的新章节的时间（服务器时间）；新章节还没同步到本机时下次再处理
-    const t = Math.min(...all("lc").filter(c => c.data.projectId === j.project_id && c.data.gen?.job === j.id).map(c => c.data.gen.at || 0));
+    // 替换时间 = 本任务写入新章节的时间（服务器时间，gen.born 写入后不再改写；gen.at 会在写练习题时更新，不能用）；新章节还没同步到本机时下次再处理
+    const t = Math.min(...all("lc").filter(c => c.data.projectId === j.project_id && c.data.gen?.job === j.id && c.data.gen.born).map(c => c.data.gen.born));
     if (!Number.isFinite(t)) continue;
     done[j.id] = Date.now(); changed = true;
     // 只作废替换之前开始的考试、只清替换之前的位置：另一台设备上替换之后新开的考试、新学到的位置都保留

@@ -304,7 +304,7 @@ export function createHandler(deps) {
       const list = (Array.isArray(r.chapters) ? r.chapters : []).map(c => ({ title: str(c?.title), intro: str(c?.intro), segs: normSegs(c?.segs, segs.length) })).filter(c => c.title).slice(0, 40);
       if (!list.length) throw new Error("AI 没有给出章节");
       const stamp = rid(); const puts = [];
-      list.forEach((c, i) => { const key = `g${stamp}${i + 1}`; const id = `lc_${job.project_id}_${key}`; plan.chapters[id] = { segs: c.segs }; puts.push({ id, kind: "lc", data: { projectId: job.project_id, key, order: i, title: c.title, intro: c.intro, practice: [], gen: { at: Date.now(), job: job.id } } }); });
+      list.forEach((c, i) => { const key = `g${stamp}${i + 1}`; const id = `lc_${job.project_id}_${key}`; plan.chapters[id] = { segs: c.segs }; puts.push({ id, kind: "lc", data: { projectId: job.project_id, key, order: i, title: c.title, intro: c.intro, practice: [], gen: { at: Date.now(), born: Date.now(), job: job.id } } }); }); // born：章节写入（替换）的时间，之后不再改写
       if (replacing) { for (const x of [...cs, ...ks]) puts.push({ id: x.id, kind: x.kind, data: x.data, deleted: true }); plan.replaced = true; }
       await putItems(job, puts);
       return { job: await update(job, { phase: "chapters_review", status: "waiting", plan, progress: { done: 1, total: 1, step: "chapters" } }, true), stop: true };
