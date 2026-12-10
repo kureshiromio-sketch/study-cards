@@ -12,8 +12,8 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.03";
-const VERSION = "1.03";
+import * as C from "./core.js?v=1.03a";
+const VERSION = "1.03a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
