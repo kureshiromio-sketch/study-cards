@@ -9,8 +9,8 @@
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
-import * as C from "./core.js?v=1.01d";
-const VERSION = "1.01d";
+import * as C from "./core.js?v=1.01e";
+const VERSION = "1.01e";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -26,19 +26,30 @@ const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullY
 const readLS = k => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
 const writeLS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 打开中的确认框和菜单：换账号/退出时一律关掉并按「取消」返回 null（R3-01）；关闭时账号代次变了也返回 null
+const openBoxes = new Set();
+const closeBoxes = () => [...openBoxes].forEach(f => f(null));
+const ctxNow = () => (typeof store === "undefined" ? null : store.ctx());
+const sameCtx = (a, b) => !a || !b || (a.owner === b.owner && a.epoch === b.epoch);
 function confirmBox(text, ok = "确定", cancel = "取消") {
+  const c0 = ctxNow();
   return new Promise(res => {
     const m = document.createElement("div"); m.className = "menu";
     m.innerHTML = `<div class="box"><div class="confirm-text">${esc(text).replace(/\n/g, "<br>")}</div><button data-v="1">${esc(ok)}</button><button class="ghost" data-v="0">${esc(cancel)}</button></div>`;
-    m.onclick = e => { const v = e.target.closest("button")?.dataset.v; if (v != null) { m.remove(); res(v === "1"); } };
+    const done = v => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); res(v === null || !sameCtx(c0, ctxNow()) ? null : v); };
+    openBoxes.add(done);
+    m.onclick = e => { const v = e.target.closest("button")?.dataset.v; if (v != null) done(v === "1"); };
     document.body.appendChild(m);
   });
 }
 function menuPick(title, labels) {
+  const c0 = ctxNow();
   return new Promise(res => {
     const m = document.createElement("div"); m.className = "menu";
     m.innerHTML = `<div class="box"><div class="muted">${esc(title)}</div>${labels.map((l, i) => `<button class="secondary" data-i="${i}">${esc(l)}</button>`).join("")}<button class="ghost" data-i="-1">取消</button></div>`;
-    m.onclick = e => { const i = e.target.closest("button")?.dataset.i; if (e.target === m || i != null) { m.remove(); res(i == null ? -1 : +i); } };
+    const done = v => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); res(v === null || !sameCtx(c0, ctxNow()) ? -1 : v); };
+    openBoxes.add(done);
+    m.onclick = e => { const i = e.target.closest("button")?.dataset.i; if (e.target === m || i != null) done(i == null ? -1 : +i); };
     document.body.appendChild(m);
   });
 }
@@ -94,7 +105,7 @@ const store = createStore({
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
   // 换账号、退出、别的标签换了账号：作废所有后台任务和背词/测试会话，离开背词页（R17-01）
   onCancel: () => {
-    bumpEpoch();
+    bumpEpoch(); closeBoxes();
     if (booted) { try { V().innerHTML = ""; } catch {} if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
   },
   onAccount: () => { sbUser = store.user; curOwner = store.owner; locked = store.locked; knownCache = null; wordsCache.clear(); if (booted) route(); },
@@ -109,13 +120,16 @@ const items = store.items;
 const live = it => it && !it.deleted;
 const all = kind => store.all(kind);
 const get = id => store.get(id);
+// ctx：异步操作（菜单、确认框）开始时的账号代次；在 inCtx(ctx, fn) 里同步调用的写入都用它，不重新取当前代次（R3-01）
+let opCtx = null;
+const inCtx = (c, fn) => { const prev = opCtx; opCtx = c; try { return fn(); } finally { opCtx = prev; } };
 function put(kind, id, data, delay, ctx) {
   if (locked) return null;
-  const it = store.put(kind, id, data, { delay, ctx }); dirtyCaches(kind); return it;
+  const it = store.put(kind, id, data, { delay, ctx: ctx || opCtx || undefined }); dirtyCaches(kind); return it;
 }
 function remove(ids) {
   if (locked) return;
-  for (const it of store.removeMany(ids, { clear: true })) dirtyCaches(it.kind);
+  for (const it of store.removeMany(ids, { clear: true, ctx: opCtx || undefined })) dirtyCaches(it.kind);
 }
 async function reloadItems() { await store.reload(); knownCache = null; wordsCache.clear(); }
 const syncNow = manual => store.syncNow(manual);
@@ -615,9 +629,10 @@ async function testView(g) {
   if (!test) {
     const saved = readLS(testKey());
     if (saved.T && saved.T.sizes?.length === C.BANDS.length) {
+      const k = testKey(); // 问之前就定下是哪个账号的进度
       const cont = await confirmBox(`上次的测试做到第 ${saved.T.ans.length} 题，要接着做吗？`, "接着做", "重新开始");
-      if (g !== view.gen) return;
-      if (cont) test = saved; else writeLS(testKey(), null);
+      if (cont === null || g !== view.gen) return; // 账号换了：确认框作废
+      if (cont) test = saved; else writeLS(k, null);
     }
     if (!test) test = { T: C.newTest(dict.pools, dict.fakes, (Math.random() * 2 ** 31) | 0), cur: null };
   }
@@ -738,12 +753,14 @@ async function bookView(g, id) {
     if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学这个词", () => relearn(w)]);
     if (st !== "mastered") acts.push(["标为已掌握，以后不背", () => markKnown(w)]);
     acts.push(["朗读", () => say(w)]);
+    const c0 = store.ctx();
     const i = await menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0]));
-    if (i >= 0) { acts[i][1](); if (acts[i][0] !== "朗读") { toast("已更新"); bookView(view.gen, id); } }
+    if (i >= 0) { inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== "朗读") { toast("已更新"); bookView(view.gen, id); } }
   };
   $("#del-book")?.addEventListener("click", async () => {
+    const c0 = store.ctx();
     if (!(await confirmBox("删除这个单词本？已经背过的词的进度会保留。", "删除"))) return;
-    remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: "tag:cet4" }); location.hash = "#/books";
+    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: "tag:cet4" }); }); location.hash = "#/books";
   });
 }
 

@@ -108,7 +108,7 @@ const store = createStore({
   onSyncState: setDot,
   // 换账号、退出、别的标签换了账号：旧账号的刷题会话、页面和进行中的 AI 一律作废（R17-01）
   onCancel: () => {
-    S = null; sCtx = null; aiGen++;
+    S = null; sCtx = null; aiGen++; closeBoxes();
     document.body.classList.remove("studying");
     if (booted) { const v = view(); if (v) v.innerHTML = ""; if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
   },
@@ -1012,12 +1012,17 @@ function sheetGrid(cls) {
 }
 function bindSheet() { view().querySelectorAll("[data-jump]").forEach(b => b.onclick = e => { e.preventDefault(); jumpTo(+b.dataset.jump); }); }
 // 应用内确认框（比系统 confirm 更醒目，也不会被浏览器屏蔽）
+// 打开中的应用内确认框：换账号/退出时一律按「取消」关掉（R3-01）；关闭时账号代次变了也按取消
+const openBoxes = new Set();
+const closeBoxes = () => [...openBoxes].forEach(f => f(false));
 function confirmBox(title, msg, okText, cancelText = "再检查一下") {
+  const c0 = store.ctx();
   return new Promise(res => {
     const el = document.createElement("div"); el.className = "modal-mask";
     el.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div class="modal-msg">${msg}</div>
       <div class="row"><button class="ghost" data-a="0">${esc(cancelText)}</button><button data-a="1">${esc(okText)}</button></div></div>`;
-    const done = v => { el.remove(); window.removeEventListener("hashchange", off); res(v); };
+    const done = v => { if (!el.isConnected) return; el.remove(); openBoxes.delete(done); window.removeEventListener("hashchange", off); const c = store.ctx(); res(c.owner === c0.owner && c.epoch === c0.epoch ? v : false); };
+    openBoxes.add(done);
     const off = () => done(false);
     el.onclick = e => { if (e.target === el) done(false); const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a === "1"); };
     window.addEventListener("hashchange", off);

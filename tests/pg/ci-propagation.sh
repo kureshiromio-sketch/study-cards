@@ -13,7 +13,7 @@ import sys, yaml, json
 w = yaml.safe_load(open(sys.argv[1])); job = w["jobs"]["postgres"]
 dflt = ((w.get("defaults") or {}).get("run") or {}).get("shell") or ((job.get("defaults") or {}).get("run") or {}).get("shell")
 for s in job["steps"]:
-    if "run" not in s or s.get("if") == "always()": continue
+    if "run" not in s or s.get("if") == "always()" or "ci-propagation" in s["run"]: continue
     print(json.dumps({"run": s["run"], "shell": s.get("shell") or dflt}))
 PY
 overall=0

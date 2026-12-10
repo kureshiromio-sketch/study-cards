@@ -16,11 +16,11 @@ function createState() {
     clock: 0, fixedTs: null,    // fixedTs: 让所有写入拿到同一个 server_ts（测分页边界）
     log: [],                    // 所有出站请求 {method, path, body}
     offline: false, authDelay: 0, failUpsert: 0, upsertDelay: 0, tokenTtl: 3600,
-    versionGuard: false,        // 模拟 supabase/migrations/001 的版本保护触发器：较旧的更新被丢弃；同一毫秒内容不同按哈希定胜负
+    versionGuard: false,        // 模拟 supabase/migrations/001 的版本保护触发器：较旧的更新被丢弃；同一毫秒内容不同按 rev 定胜负
     revoked: new Set(),
   };
   st.ts = () => st.fixedTs || new Date(Date.UTC(2026, 0, 1) + (++st.clock) * 1000).toISOString().replace('Z', '000+00:00');
-  st.put = (user_id, r) => { const row = { user_id, id: r.id, kind: r.kind, data: r.data, updated_at: r.updated_at, deleted: !!r.deleted, server_ts: st.ts() }; st.rows.set(user_id + '|' + r.id, row); return row; };
+  st.put = (user_id, r) => { const row = { user_id, id: r.id, kind: r.kind, data: r.data, updated_at: r.updated_at, deleted: !!r.deleted, ...(r.rev !== undefined ? { rev: r.rev } : {}), server_ts: st.ts() }; st.rows.set(user_id + '|' + r.id, row); return row; };
   st.rowsOf = uid => [...st.rows.values()].filter(r => r.user_id === uid);
   st.uploads = () => st.log.filter(x => x.method === 'POST' && x.path.startsWith('/rest/v1/items')).flatMap(x => x.body || []);
   return st;
@@ -93,11 +93,10 @@ async function install(context, st) {
         const out = [];
         for (const r of list) {
           const old = st.rows.get(sub + '|' + r.id);
-          if (st.versionGuard && old) { // 与 SQL 触发器同样的规则
+          if (st.versionGuard && old) { // 与 SQL 迁移 001 同样的规则：updated_at 大者胜；相同且内容不同时 rev 大者胜
             const nu = Number(r.updated_at), ou = Number(old.updated_at);
             if (nu < ou) continue;
-            if (nu === ou) { const h = x => require('crypto').createHash('md5').update(JSON.stringify([x.data, !!x.deleted, x.kind])).digest('hex');
-              if (JSON.stringify([r.data, !!r.deleted, r.kind]) !== JSON.stringify([old.data, !!old.deleted, old.kind]) && h(r) < h(old)) continue; }
+            if (nu === ou && JSON.stringify([r.data, !!r.deleted, r.kind]) !== JSON.stringify([old.data, !!old.deleted, old.kind]) && !((r.rev || '') > (old.rev || ''))) continue;
           }
           out.push(st.put(sub, r));
         }

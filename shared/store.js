@@ -30,7 +30,7 @@ function storedSessionUser(url) {
 
 export function createStore(o) {
   const S = {
-    items: new Map(), idb: null, sb: null, user: null, owner: null, epoch: 0, locked: false, offlineAuth: false, ready: false,
+    items: new Map(), idb: null, sb: null, user: null, owner: null, epoch: 0, locked: false, offlineAuth: false, ready: false, migrationFailed: null,
     syncing: false, fails: 0, gen: 0, G,
   };
   const toast = (m, ms) => o.toast?.(m, ms);
@@ -52,7 +52,7 @@ export function createStore(o) {
     try { snap = await G.loadAll(S.idb); } catch (e) { console.error(e); S.locked = true; S.items.clear(); paintBanner(); return; } // 读不出来：默认锁定
     if (gen !== S.gen) return;
     S.owner = snap.owner; S.epoch = snap.epoch;
-    S.locked = (!!S.owner && S.user?.id !== S.owner) || !!S.staleAuth;
+    S.locked = (!!S.owner && S.user?.id !== S.owner) || !!S.staleAuth || !!S.migrationFailed;
     S.items.clear();
     if (!S.locked) for (const it of snap.items) S.items.set(it.id, it);
     paintBanner();
@@ -72,9 +72,18 @@ export function createStore(o) {
   function paintBanner() {
     if (o.banner === false || typeof document === "undefined") return;
     if (!S.locked) { banner?.remove(); banner = null; return; }
-    if (banner && banner.dataset.stale !== String(!!S.staleAuth)) { banner.remove(); banner = null; }
-    if (!banner && S.staleAuth) {
-      banner = document.createElement("div"); banner.dataset.stale = "true";
+    const kind = S.migrationFailed ? "migrate" : S.staleAuth ? "stale" : "owner";
+    if (banner && banner.dataset.kind !== kind) { banner.remove(); banner = null; }
+    if (!banner && kind === "migrate") {
+      banner = document.createElement("div"); banner.dataset.kind = "migrate";
+      banner.setAttribute("role", "alert");
+      banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fdecea;color:#7f1d1d;border:1px solid #f5c2c0;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+      banner.innerHTML = `<div>本地数据升级失败，原有数据没有改动。为了保护旧数据，已暂停登录切换和同步。可以先关掉其他页面、腾出手机存储空间后重试。</div><div style="margin-top:6px"><button data-k="retry" style="padding:4px 10px">重试升级</button></div>`;
+      banner.addEventListener("click", async e => { if (e.target?.dataset?.k === "retry") { await S.retryMigration(); if (S.migrationFailed) toast("还是没有成功，数据仍保持原样", 4000); else toast("升级完成", 2500); } });
+      document.body.appendChild(banner);
+    }
+    if (!banner && kind === "stale") {
+      banner = document.createElement("div"); banner.dataset.kind = "stale";
       banner.setAttribute("role", "alert");
       banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fff8e1;color:#5d4037;border:1px solid #ffcc80;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
       banner.innerHTML = `<div>账号已在别的页面退出或更换。为了保护数据，这个页面已暂停，请刷新。</div><div style="margin-top:6px"><button data-k="reload" style="padding:4px 10px">刷新页面</button></div>`;
@@ -82,7 +91,7 @@ export function createStore(o) {
       document.body.appendChild(banner);
     }
     if (!banner) {
-      banner = document.createElement("div"); banner.dataset.stale = "false";
+      banner = document.createElement("div"); banner.dataset.kind = "owner";
       banner.setAttribute("role", "alert");
       banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fff8e1;color:#5d4037;border:1px solid #ffcc80;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
       banner.innerHTML = `<div>这台设备上的学习数据属于一个已登录过的账号，需要重新登录才能查看和修改。</div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-k="login" style="padding:4px 10px">去登录</button><button data-k="anon" style="padding:4px 10px">不登录使用（那个账号的数据会保管好）</button></div>`;
@@ -95,8 +104,23 @@ export function createStore(o) {
     }
   }
 
+  // 迁移（旧暂存键 → 新格式）是否完成：以数据库状态为准（还留着旧键就是没完成），不只看有没有报错（R3-03）。
+  // 没完成时：锁定，不切换归属、不清理、不同步，原始数据保持不动；可以重试。
+  async function ensureMigrated() {
+    let err = null;
+    try { await G.migrate(S.idb); } catch (e) { err = e; console.error("迁移失败（已回滚，数据未改动）", e); }
+    let pending = true;
+    try { pending = await G.migrationPending(S.idb); } catch (e) { err = err || e; }
+    S.migrationFailed = pending ? (err || new Error("迁移没有完成")) : null;
+    return !pending;
+  }
   // 按当前会话确认本机数据归属（串行执行）
   const adopt = () => serial(async () => {
+    if (!(await ensureMigrated())) {
+      cancel(); await reload();
+      o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: false, migrationFailed: true });
+      return;
+    }
     const before = S.user?.id || null;
     if (S.ready && (before !== S.owner || S.locked)) cancel();
     let uid = S.user?.id || null;
@@ -109,8 +133,11 @@ export function createStore(o) {
     }
     let r = null;
     if (uid) {
-      try { await G.migrate(S.idb); } catch (e) { console.error(e); } // 别的旧版页面刚写入的旧暂存键（可重复执行）
-      r = await G.switchOwner(S.idb, uid);
+      try { r = await G.switchOwner(S.idb, uid); }
+      catch (e) { // 迁移检查之后又出现了旧暂存键（理论上旧版已无法打开数据库）：同样锁定、不动数据
+        if (!e.migrationPending) throw e;
+        S.migrationFailed = e; await reload(); o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: false, migrationFailed: true }); return;
+      }
       if (r.changed) clearAccountLS();
       const n = await G.unclaimedCount(S.idb);
       if (n) {
@@ -156,9 +183,9 @@ export function createStore(o) {
       onVersionChange: () => { cancel(); S.locked = true; S.items.clear(); toast("App 已在别的页面升级，请刷新这个页面", 8000); o.onData?.(null); },
     });
     blockedNotice(false);
-    try { await G.migrate(S.idb); } catch (e) { console.error("迁移失败（已回滚，数据未改动）", e); toast("本地数据升级失败，已保持原样：" + (e.message || e), 5000); }
     await initAuth();
-    await adopt();
+    await adopt(); // 先迁移；失败就锁定（见 ensureMigrated）
+    if (S.migrationFailed) toast("本地数据升级失败，已保持原样：" + (S.migrationFailed.message || S.migrationFailed), 5000);
     S.ready = true;
     G.onBroadcast(onMsg);
     addEventListener("online", () => S.syncNow());
@@ -235,15 +262,19 @@ export function createStore(o) {
     let outErr = null;
     try { const r = await withTimeout(S.sb?.auth.signOut() || Promise.resolve({}), 8000); outErr = r?.error || null; } catch (e) { outErr = e; }
     if (outErr) { console.error(outErr); dropStoredSession(o.sbUrl?.()); }
-    const r = await serial(() => G.switchOwner(S.idb, null));
+    // 迁移没完成时不清理本机数据（旧暂存还没转换），只退出登录并保持锁定
+    let r = { changed: false, stashed: 0 };
+    try { r = await serial(() => G.switchOwner(S.idb, null)); } catch (e) { if (!e.migrationPending) throw e; S.migrationFailed = S.migrationFailed || e; toast(e.message, 5000); }
     if (r.changed) clearAccountLS();
     await serial(reload);
     o.onAccount?.({ user: null, owner: S.owner, locked: S.locked, changed: true }); o.onData?.(null);
     return r.stashed;
   };
+  S.retryMigration = () => adopt();
   S.enterAnon = async () => {
     cancel();
-    const r = await serial(() => G.switchOwner(S.idb, null));
+    let r = { changed: false, stashed: 0 };
+    try { r = await serial(() => G.switchOwner(S.idb, null)); } catch (e) { if (!e.migrationPending) throw e; S.migrationFailed = S.migrationFailed || e; toast(e.message, 5000); }
     if (r.changed) clearAccountLS();
     await serial(reload);
     o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: true }); o.onData?.(null);

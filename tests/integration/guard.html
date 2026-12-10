@@ -39,7 +39,7 @@ function fakeSb(rows = [], opts = {}) {
           await opts.beforeUpsert?.(list);
           if (opts.upsertError) return { data: null, error: opts.upsertError };
           const acc = [];
-          for (const r of list) { if (opts.reject?.(r)) continue; const i = rows.findIndex(x => x.id === r.id); const row = { ...r, server_ts: opts.ts?.() || "2026-01-01T00:00:09.000000+00:00" }; if (i >= 0) rows[i] = row; else if (opts.store) rows.push(row); acc.push({ id: r.id, updated_at: r.updated_at }); }
+          for (const r of list) { if (opts.reject?.(r)) continue; const i = rows.findIndex(x => x.id === r.id); const row = { ...r, server_ts: opts.ts?.() || "2026-01-01T00:00:09.000000+00:00" }; if (i >= 0) rows[i] = row; else if (opts.store) rows.push(row); acc.push({ id: r.id, updated_at: r.updated_at, rev: r.rev ?? null }); }
           return { data: acc, error: null };
         })();
         return { select: () => run, then: (a, b) => run.then(a, b) };
@@ -342,6 +342,21 @@ await T("R3-02e 服务端还没有 rev 列（迁移未执行）：客户端自�
     const f = await final(idb, sv, "n");
     return { ok: !err && f.local === "V_new" && f.cloud === "V_new" && f.dirty === false && rounds <= 6, info: { err, final: f, rounds } };
   } finally { Date.now = realNow; }
+});
+
+await T("R3-03g 旧暂存键还没迁移时：switchOwner、wipeLocal、syncItems 都拒绝，记录逐条不动", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, B); const c = await G.getState(idb);
+  await G.writeItems(idb, c, [it("b-item", "deck", { v: 1 })]);
+  const legacy = [it("x1", "deck", { v: "旧1" }, { t: 5 }), it("x2", "deck", {}, { t: 6, del: true })];
+  await rawPut(idb, "meta", legacy, "stash_" + A);
+  const errs = [];
+  for (const f of [() => G.switchOwner(idb, A), () => G.wipeLocal(idb), () => G.syncItems({ sb: fakeSb([]), idb, userId: B, ctx: c })]) { try { await f(); errs.push("没拒绝"); } catch (e) { errs.push(e.migrationPending ? "拒绝" : "其他错误:" + e.message); } }
+  const m = await meta(idb); const items = (await G.idbAll(idb)).map(x => x.id);
+  const kept = JSON.stringify(m["stash_" + A]) === JSON.stringify(legacy);
+  const r = await G.migrate(idb); const m2 = await meta(idb);
+  const after = await G.switchOwner(idb, A); const back = (await G.idbAll(idb)).map(x => x.id + (x.deleted ? "(删)" : "")).sort();
+  return { ok: errs.every(x => x === "拒绝") && kept && m.owner === B && items.join() === "b-item" && m2.migrated === 3 && back.join() === "x1,x2(删)",
+    info: { errs, kept, owner: m.owner, items, migrated: m2.migrated, back } };
 });
 
 window.__results = results;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 全部可自动化的测试（模拟环境：假 Supabase、AI 全部拦截）。在仓库根目录运行：bash tests/run-all.sh [日志目录]
-set -u
+set -uo pipefail
 OUT=${1:-/tmp/study-cards-test-logs}; mkdir -p "$OUT"
 python3 -m http.server 8765 >/dev/null 2>&1 & SRV=$!; trap 'kill $SRV' EXIT; sleep 1
 rc=0; run() { local name=$1; shift; echo "== $name"; "$@" > "$OUT/$name.log" 2>&1 || rc=1; tail -2 "$OUT/$name.log"; }
@@ -17,6 +17,7 @@ run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regressi
 [ -f old/app.js ] || { git fetch -q --depth=1 origin main && git worktree add -q --detach old FETCH_HEAD; } >/dev/null 2>&1 || echo "（旧版 main 副本准备失败，R07 记 NOT RUN）"
 run 8-store env OUT="$OUT/store.json" node tests/integration/store.test.cjs
 run 9-round2 env OUT="$OUT/round2.json" node tests/integration/round2.test.cjs
+run 9b-round3 env OUT="$OUT/round3.json" node tests/integration/round3.test.cjs
 # 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
-if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
+if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
 exit $rc

@@ -16,7 +16,7 @@
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.01c";
+const VERSION = "1.01d";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -112,6 +112,7 @@ const store = createStore({
   // 换账号、退出、别的标签换了账号：旧账号的练习、考试页面、编辑草稿一律作废，回到首页（R17-01）
   onCancel: () => {
     P = null; guard = null; document.body.classList.remove("busy");
+    closeModals(); clearTimeout(savePos.t); // 旧账号的弹窗、输入框、延迟保存一律作废（R3-01）
     if (booted) { const v = document.querySelector("#view"); if (v) v.innerHTML = ""; if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
   },
   onAccount: () => { sbUser = store.user; if (booted) route(true); },
@@ -127,14 +128,18 @@ const live = it => it && !it.deleted;
 const all = kind => store.all(kind);
 const get = id => store.get(id);
 // puts: [{kind,id,data}]，dels: [id]，一起写（同一个事务；账号换过就整体不写并提示）
-function writeBatch(puts = [], dels = [], delay) {
+// ctx：异步操作（弹窗、定时器）开始时取的账号代次。回调里不重新取当前账号代次当作旧操作的授权（R3-01）：
+//   显式传 ctx，或在 inCtx(ctx, fn) 里同步调用的写入都用它；账号换过，数据库事务核对不通过，整体不写。
+let opCtx = null;
+const inCtx = (c, fn) => { const prev = opCtx; opCtx = c; try { return fn(); } finally { opCtx = prev; } };
+function writeBatch(puts = [], dels = [], delay, ctx) {
   const now = Date.now(); const its = [];
   for (const x of puts) its.push({ id: x.id, kind: x.kind, data: x.data, updated_at: now, deleted: false, dirty: true });
   for (const id of dels) { const old = items.get(id); if (old && !old.deleted) its.push({ ...old, deleted: true, updated_at: now, dirty: true }); }
-  return store.write(its, { delay });
+  return store.write(its, { delay, ctx: ctx || opCtx || undefined });
 }
-const put = (kind, id, data, delay) => writeBatch([{ kind, id, data }], [], delay);
-const remove = ids => writeBatch([], ids);
+const put = (kind, id, data, delay, ctx) => writeBatch([{ kind, id, data }], [], delay, ctx);
+const remove = (ids, ctx) => writeBatch([], ids, undefined, ctx);
 const reloadItems = () => store.reload();
 const syncNow = manual => store.syncNow(manual);
 const scheduleSync = delay => store.schedule(delay);
@@ -376,7 +381,8 @@ function savePos(hash, point) {
   const proj = { ...(prev.proj || {}) }; if (pid && get(pid)) proj[pid] = { hash, point: point || "" };
   const pos = { hash, point: point || "", at: Date.now(), proj };
   try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch {}
-  clearTimeout(savePos.t); savePos.t = setTimeout(() => put("lpos", "lpos", pos, 15000), 1500);
+  const c0 = store.ctx(); // 定时器触发时仍用安排时的账号代次（换过账号就写不进去，onCancel 也会清掉定时器）
+  clearTimeout(savePos.t); savePos.t = setTimeout(() => put("lpos", "lpos", pos, 15000, c0), 1500);
 }
 function forgetProjectPos(pid) {
   const pos = lastPos(); if (!pos) return;
@@ -398,24 +404,28 @@ function setBar(title, back, more) {
 }
 function setTab(t) { document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 const modals = new Set();
+// 弹窗打开时记下账号代次；关闭时账号代次变了，一律按「取消」返回（账号切换时 onCancel 也会直接关掉所有弹窗）
+const ctxSame = (a, b) => a.owner === b.owner && a.epoch === b.epoch;
 function confirmBox(title, msg, okText = "确定", cancelText = "取消", danger) {
+  const c0 = store.ctx();
   return new Promise(res => {
     const w = document.createElement("div"); w.className = "modal";
     w.innerHTML = `<div class="modal-card"><h3>${esc(title)}</h3><div class="muted" style="white-space:pre-wrap">${esc(msg)}</div><div class="row" style="margin-top:14px">${cancelText ? `<button class="ghost c">${esc(cancelText)}</button>` : ""}<button class="${danger ? "danger" : ""} o">${esc(okText)}</button></div></div>`;
     document.body.append(w);
-    const done = v => { if (!w.isConnected) return; w.remove(); modals.delete(done); res(v); };
+    const done = v => { if (!w.isConnected) return; w.remove(); modals.delete(done); res(ctxSame(c0, store.ctx()) ? v : false); };
     modals.add(done);
     w.querySelector(".o").onclick = () => done(true); w.querySelector(".c")?.addEventListener("click", () => done(false));
     w.onclick = e => { if (e.target === w) done(false); };
   });
 }
-const closeModals = () => [...modals].forEach(f => f(false));
+const closeModals = () => [...modals].forEach(f => f(null));
 function promptBox(title, value = "") {
+  const c0 = store.ctx();
   return new Promise(res => {
     const w = document.createElement("div"); w.className = "modal";
     w.innerHTML = `<div class="modal-card"><h3>${esc(title)}</h3><input class="pi" value="${esc(value)}"><div class="row" style="margin-top:14px"><button class="ghost c">取消</button><button class="o">确定</button></div></div>`;
     document.body.append(w); const inp = w.querySelector(".pi"); inp.focus(); inp.select();
-    const done = v => { if (!w.isConnected) return; w.remove(); modals.delete(done); res(v); }; modals.add(done);
+    const done = v => { if (!w.isConnected) return; w.remove(); modals.delete(done); res(ctxSame(c0, store.ctx()) ? v : null); }; modals.add(done);
     w.querySelector(".o").onclick = () => done(inp.value.trim() || null); w.querySelector(".c").onclick = () => done(null);
     inp.onkeydown = e => { if (e.key === "Enter") done(inp.value.trim() || null); };
   });
@@ -474,7 +484,7 @@ function homeView() {
     <div class="row" style="margin-top:8px"><button id="new-p" class="secondary">＋ 新建学习项目</button><button id="imp" class="secondary">导入项目</button></div>
     ${ps.some(p => p.id === DEMO_ID) ? "" : `<button id="demo" class="ghost" style="width:100%;margin-top:8px">添加示例项目（簿記3級 入门）</button>`}
     <div class="muted" style="text-align:center;margin-top:22px">旧版刷题 App 照常可用：<a href="../">打开旧版</a></div>`);
-  $("#new-p", pg).onclick = async () => { const name = await promptBox("学习项目名称"); if (!name) return; const id = "lp-" + sid(); await put("lp", id, { name, exam: "", qtypes: DEFAULT_QTYPES, order: ps.length }); location.hash = `#/pm/${id}`; };
+  $("#new-p", pg).onclick = async () => { const c = store.ctx(); const name = await promptBox("学习项目名称"); if (!name) return; const id = "lp-" + sid(); if (!(await put("lp", id, { name, exam: "", qtypes: DEFAULT_QTYPES, order: ps.length }, undefined, c))) return; location.hash = `#/pm/${id}`; };
   $("#imp", pg).onclick = () => { location.hash = "#/import"; };
   $("#demo", pg)?.addEventListener("click", async () => { const plan = planImport(DEMO, { pid: DEMO_ID }); if (plan.errors.length) return toast(plan.errors[0], 5000); await applyImport(plan); toast("已添加示例项目"); location.hash = `#/p/${DEMO_ID}`; });
 }
@@ -534,7 +544,7 @@ function chapterView(pid, cid, focus) {
   $("#ed-on", pg)?.addEventListener("click", () => { sessionStorage.setItem("zw_edit", "1"); chapterView(pid, cid, cur); });
   $("#ed-off", pg)?.addEventListener("click", () => { sessionStorage.removeItem("zw_edit"); chapterView(pid, cid, cur); });
   pg.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const j = +b.dataset.mv, d = +b.dataset.d; const list = ks.slice(); [list[j], list[j + d]] = [list[j + d], list[j]]; writeBatch(list.map((k, n) => ({ kind: "lk", id: k.id, data: { ...k.data, order: n } }))); chapterView(pid, cid, ks[j].id); });
-  pg.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => { const k = get(b.dataset.delk); if (!await confirmBox("删除知识点", `「${k.data.title}」和它的小练习会被删除。`, "删除", "取消", true)) return; await remove([k.id]); chapterView(pid, cid); });
+  pg.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => { const c = store.ctx(); const k = get(b.dataset.delk); if (!await confirmBox("删除知识点", `「${k.data.title}」和它的小练习会被删除。`, "删除", "取消", true)) return; if (await remove([k.id], c)) chapterView(pid, cid); });
   // 读到哪：知识点在屏幕中部停留 1.5 秒算已读，并记住位置
   readObs?.disconnect();
   const timers = new Map();
@@ -543,7 +553,7 @@ function chapterView(pid, cid, focus) {
   readObs = new IntersectionObserver(es => {
     for (const e of es) {
       const kid = e.target.dataset.k;
-      if (e.isIntersecting) { if (kid !== cur) { cur = kid; save(); } if (!timers.has(kid)) timers.set(kid, setTimeout(() => markSeen(kid), 1500)); }
+      if (e.isIntersecting) { if (kid !== cur) { cur = kid; save(); } if (!timers.has(kid)) { const c0 = store.ctx(); timers.set(kid, setTimeout(() => inCtx(c0, () => markSeen(kid)), 1500)); } }
       else { clearTimeout(timers.get(kid)); timers.delete(kid); }
     }
   }, { rootMargin: "-35% 0px -45% 0px" });
@@ -852,10 +862,10 @@ function projectMenuView(pid) {
   $("#save", pg).onclick = () => { upd({ name: $("#name", pg).value.trim() || "未命名项目", exam: $("#exam", pg).value.trim(), desc: $("#desc", pg).value }); toast("已保存"); };
   $("#export", pg).onclick = e => { e.preventDefault(); download(`${p.data.name}.zhiwanwu.json`, JSON.stringify(exportProject(pid), null, 1)); };
   $("#ex-save", pg).onclick = () => { upd({ examCfg: { count: Math.max(1, Math.floor(+$("#ex-n", pg).value) || 20), minutes: Math.max(0, +$("#ex-m", pg).value || 0) } }); toast("已保存"); };
-  $("#add-c", pg).onclick = async () => { const t = await promptBox("章节名称"); if (!t) return; const key = sid(); await put("lc", `lc_${pid}_${key}`, { projectId: pid, key, order: (cs.at(-1)?.data.order ?? -1) + 1, title: t, intro: "", practice: [] }); projectMenuView(pid); };
-  pg.querySelectorAll("[data-ren]").forEach(b => b.onclick = async () => { const c = get(b.dataset.ren); const t = await promptBox("章节名称", c.data.title); if (!t) return; await put("lc", c.id, { ...c.data, title: t }); projectMenuView(pid); });
+  $("#add-c", pg).onclick = async () => { const c0 = store.ctx(); const t = await promptBox("章节名称"); if (!t) return; const key = sid(); if (await put("lc", `lc_${pid}_${key}`, { projectId: pid, key, order: (cs.at(-1)?.data.order ?? -1) + 1, title: t, intro: "", practice: [] }, undefined, c0)) projectMenuView(pid); };
+  pg.querySelectorAll("[data-ren]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.ren); const t = await promptBox("章节名称", c.data.title); if (!t) return; if (await put("lc", c.id, { ...c.data, title: t }, undefined, c0)) projectMenuView(pid); });
   pg.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const i = +b.dataset.mv, d = +b.dataset.d; const list = cs.slice(); [list[i], list[i + d]] = [list[i + d], list[i]]; writeBatch(list.map((c, j) => ({ kind: "lc", id: c.id, data: { ...c.data, order: j } }))); projectMenuView(pid); });
-  pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const c = get(b.dataset.del); if (!await confirmBox("删除章节", `「${c.data.title}」和其中的知识点、练习题都会删除。`, "删除", "取消", true)) return; await remove([c.id, ...pointsOf(c.id).map(k => k.id)]); projectMenuView(pid); });
+  pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.del); if (!await confirmBox("删除章节", `「${c.data.title}」和其中的知识点、练习题都会删除。`, "删除", "取消", true)) return; if (await remove([c.id, ...pointsOf(c.id).map(k => k.id)], c0)) projectMenuView(pid); });
   const readQT = () => [...pg.querySelectorAll(".qt-row")].map(r => ({ name: r.querySelector(".qt-name").value.trim(), id: r.querySelector(".qt-id").value.trim(), ui: r.querySelector(".qt-ui").value }));
   $("#qt-add", pg).onclick = () => { const qt = readQT(); qt.push({ id: "type" + (qt.length + 1), name: "新题型", ui: "self" }); upd({ qtypes: qt }); projectMenuView(pid); };
   pg.querySelectorAll(".qt-del").forEach(b => b.onclick = () => b.closest(".qt-row").remove());
@@ -866,12 +876,14 @@ function projectMenuView(pid) {
     upd({ qtypes: qt }); toast("题型已保存");
   };
   $("#reset", pg).onclick = async () => {
+    const c0 = store.ctx();
     if (!await confirmBox("清空学习记录", "已读、练习成绩、错题、收藏、小练习作答、模拟考记录和试卷都会清空，内容不变。", "清空", "取消", true)) return;
-    resetProjectState(pid, false); toast("已清空");
+    inCtx(c0, () => resetProjectState(pid, false)); toast("已清空");
   };
   $("#del", pg).onclick = async () => {
+    const c0 = store.ctx();
     if (!await confirmBox("删除项目", `「${p.data.name}」的所有章节、知识点和学习记录都会删除，不能恢复。\n建议先「导出这个项目」留个备份。`, "删除", "取消", true)) return;
-    resetProjectState(pid, true); location.hash = "#/";
+    inCtx(c0, () => resetProjectState(pid, true)); location.hash = "#/";
   };
 }
 // 清空项目的学习状态（含本机练习缓存、内存里的练习、阅读位置、试卷快照）；withContent = 连内容一起删
@@ -1015,7 +1027,7 @@ function pointEditView(pid, kid) {
       <label class="chk"><input type="checkbox" data-field="flag" ${s.flag ? "checked" : ""}> 标记这个知识点有误</label></div>`,
     validate: (s, qs) => [...(String(s.title).trim() ? [] : ["请填写标题"]), ...(dupIds(pid, qs, k.id) ? [dupIds(pid, qs, k.id)] : [])],
     onSave: async (s, quiz) => { const cur = get(k.id)?.data || k.data; await put("lk", k.id, { ...cur, title: s.title.trim(), body: s.body, quiz, flag: s.flag || undefined }); return `#/c/${pid}/${cid}/${k.id}`; },
-    onDelete: isNew ? null : async () => { if (!await confirmBox("删除知识点", `「${k.data.title}」和它的小练习会被删除。`, "删除", "取消", true)) return null; await remove([k.id]); return `#/c/${pid}/${cid}`; },
+    onDelete: isNew ? null : async () => { const c0 = store.ctx(); if (!await confirmBox("删除知识点", `「${k.data.title}」和它的小练习会被删除。`, "删除", "取消", true)) return null; if (!(await remove([k.id], c0))) return null; return `#/c/${pid}/${cid}`; },
   });
 }
 function practiceEditView(pid, cid) {

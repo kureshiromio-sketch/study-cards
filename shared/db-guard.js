@@ -100,19 +100,30 @@ function markLocal(list, parentGet, then) {
 // ---------- 写入（核对账号和代次）----------
 // ctx = { owner, epoch }：调用方读进内存时的归属。返回 true = 已写入；false = 本机数据已换账号，什么都没写
 // 每次写入给记录一个新的修改号 rev（R17-05）：上传确认按 rev 判断，不靠 updated_at（同一毫秒两次修改时间相同）
-export const newRev = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+// rev：「8 位 36 进制计数」+「.」+ 随机串。同一条记录每改一次计数加一（在写入事务里读旧 rev 算出），
+// 所以同一设备上后改的 rev 一定更大；同一毫秒冲突时客户端和服务端（迁移 001）都按 rev 的字节顺序判定，结果一致（R3-02）。
+const REV_RE = /^([0-9a-z]{8})\./;
+const rnd = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 12);
+export const nextRev = prev => { const m = REV_RE.exec(prev || ""); const n = m ? parseInt(m[1], 36) + 1 : 1; return n.toString(36).padStart(8, "0") + "." + rnd(); };
+export const newRev = () => nextRev(null);
+// 与迁移 001 一致：同一毫秒、内容不同时，rev 按字节比较（JS 字符串比较对这些 ASCII 字符就是字节顺序）
+export const revWins = (a, b) => (a || "") > (b || "");
 export function writeItems(idb, ctx, list) {
   if (!list.length) return Promise.resolve(true);
-  const copy = list.map(it => ({ ...it, rev: newRev() }));
+  const copy = list.map(it => ({ ...it }));
   return txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
     done(false);
     req(meta.get("owner"), owner => req(meta.get("epoch"), epoch => {
       if ((owner || null) !== (ctx.owner || null) || (epoch || 0) !== (ctx.epoch || 0)) return;
       markLocal(copy, (id, cb) => req(items.get(id), cb), () => {
-        let left = copy.length;
+        let left = copy.length; const last = new Map(); // 同一批里同一条写了多次：rev 继续递增
         for (const it of copy) {
           // 本机专属一旦标上就不会被后来的写入去掉（例如删除时只写了删除标记）
-          req(items.get(it.id), old => { if (old?.local) it.local = true; items.put(it); if (--left === 0) done(true); });
+          req(items.get(it.id), old => {
+            if (old?.local) it.local = true;
+            it.rev = nextRev(last.has(it.id) ? last.get(it.id) : old?.rev); last.set(it.id, it.rev);
+            items.put(it); if (--left === 0) done(true);
+          });
         }
       });
     }));
@@ -133,6 +144,12 @@ function mergeInto(map, list) { for (const it of list || []) { const o = map.get
 const keepOnSwitch = it => it.dirty || isLocal(it);
 
 // 打开数据库后调用一次：旧暂存键迁移 + 给旧数据里本机专属的书补 local 标记。一个事务，可重复执行。
+export const MIGRATION_VERSION = 3;
+const isLegacyKey = k => /^stash_/.test(String(k));
+// 迁移是否还没完成：还留着旧暂存键（迁移失败或别的旧版页面又写了）。依赖迁移的切换、清理、同步都要先看这个（R3-03）
+export function migrationPending(idb) {
+  return txRun(idb, ["meta"], "readonly", ({ meta }, done) => { done(true); req(meta.getAllKeys(), keys => done(keys.some(isLegacyKey))); });
+}
 export function migrate(idb) {
   return txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
     const rep = { moved: 0, keys: [], flagged: 0 }; done(rep);
@@ -146,6 +163,7 @@ export function migrate(idb) {
       let left = targets.size;
       const after = () => {
         for (const [k] of legacy) meta.delete(k);
+        meta.put(MIGRATION_VERSION, "migrated"); // 和迁移在同一个事务里：看到这个标记就说明迁移整体成功
         // 2) 本机专属标记（含暂存里的）
         req(items.getAll(), all => {
           const localBooks = new Set(all.filter(isLocal).map(it => bookIdOf(it.id)).filter(Boolean));
@@ -157,8 +175,11 @@ export function migrate(idb) {
         });
       };
       if (!left) return after();
+      // 暂存里的本机专属书（及其子记录）也补上 local 标记，放回后同样不会上传
+      const flagLocal = list => { const lb = new Set(list.filter(isLocal).map(it => bookIdOf(it.id)).filter(Boolean));
+        return list.map(it => { const b = bookIdOf(it.id); return !it.local && (isLocal(it) || (b && lb.has(b))) ? (rep.flagged++, { ...it, local: true }) : it; }); };
       for (const [t, list] of targets) req(meta.get(t), cur => {
-        const m = mergeInto(new Map((cur || []).map(it => [it.id, it])), list);
+        const m = mergeInto(new Map((cur || []).map(it => [it.id, it])), flagLocal(list));
         meta.put([...m.values()], t); rep.moved += list.length;
         if (--left === 0) after();
       });
@@ -174,6 +195,8 @@ export function switchOwner(idb, newOwner, opts = {}) {
   const doRestore = opts.restore !== false;
   return txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
     const r = { changed: false, owner: newOwner, epoch: 0, stashed: 0, restored: 0 }; done(r);
+    // 旧暂存键还没迁移完（迁移失败）：不换归属、不清理，整个事务放弃（R3-03）
+    req(meta.getAllKeys(), keys => { if (keys.some(isLegacyKey)) { r.pending = true; return; }
     req(meta.get("owner"), owner => req(meta.get("epoch"), epoch => {
       owner = owner || null; r.epoch = epoch || 0;
       const restoreKey = STASH + (newOwner || "unclaimed");
@@ -195,7 +218,7 @@ export function switchOwner(idb, newOwner, opts = {}) {
           items.clear();
           meta.openCursor().onsuccess = e => {
             const c = e.target.result;
-            if (c) { const k = String(c.key); if (!k.startsWith(STASH) && !k.startsWith("lock:") && k !== "epoch") c.delete(); c.continue(); return; }
+            if (c) { const k = String(c.key); if (!k.startsWith(STASH) && !isLegacyKey(k) && !k.startsWith("lock:") && k !== "epoch" && k !== "migrated") c.delete(); c.continue(); return; }
             meta.put(r.epoch, "epoch");
             if (newOwner) meta.put(newOwner, "owner"); else meta.delete("owner");
             restore();
@@ -205,7 +228,8 @@ export function switchOwner(idb, newOwner, opts = {}) {
         req(meta.get(stashKey), cur => { meta.put([...mergeInto(new Map((cur || []).map(it => [it.id, it])), keep).values()], stashKey); r.stashed = keep.length; finish(); });
       });
     }));
-  }).then(r => { if (r.changed || r.restored) broadcast({ type: "wipe", owner: r.owner, epoch: r.epoch }); return r; });
+    });
+  }).then(r => { if (r.pending) throw Object.assign(new Error("本地数据升级（迁移）还没完成，为了保护旧数据，暂不切换账号"), { migrationPending: true }); if (r.changed || r.restored) broadcast({ type: "wipe", owner: r.owner, epoch: r.epoch }); return r; });
 }
 
 export async function unclaimedCount(idb) { return ((await metaGet(idb, STASH + "unclaimed")) || []).length; }
@@ -291,14 +315,27 @@ export async function withSyncLock(fn, idb, opts = {}) {
 //   窗口取 120 秒，远大于 Supabase authenticated 角色的语句超时（默认 8 秒），即单条写入事务的最长存活时间。
 export const OVERLAP_MS = 120000;
 const shiftTs = (ts, ms) => { const t = Date.parse(ts); return Number.isFinite(t) ? new Date(Math.max(0, t - ms)).toISOString() : ts; };
-const sameVersion = (l, r) => l && Number(l.updated_at) === Number(r.updated_at) && !!l.deleted === !!r.deleted && JSON.stringify(l.data) === JSON.stringify(r.data);
+// 内容比较不受键顺序影响（jsonb 会重排键）
+const canon = v => Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : v && typeof v === "object" ? "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}" : JSON.stringify(v);
+const sameContent = (l, r) => !!l.deleted === !!r.deleted && l.kind === r.kind && canon(l.data) === canon(r.data);
+const sameVersion = (l, r) => l && Number(l.updated_at) === Number(r.updated_at) && sameContent(l, r);
+// 本机有未上传修改 l 时，云端行 r 是否应该胜出——与服务端迁移 001 的判定一致（R3-02）：
+//   updated_at 大者胜；相同且内容不同：服务端有 rev 列时 rev 大者胜，没有 rev 列（后写覆盖）时本机上传会覆盖，所以本机胜。
+const remoteWins = (l, r, hasRev) => { const ru = Number(r.updated_at), lu = Number(l.updated_at);
+  if (ru !== lu) return ru > lu; if (sameContent(l, r)) return false; return hasRev ? !revWins(l.rev, r.rev) : false; };
+const noRevCol = e => e && (e.code === "PGRST204" || e.code === "42703") && /\brev\b/.test(e.message || "");
 // ctx = { owner, epoch }：开始同步时的归属；isCurrent() 为 false（换账号、页面代次变了）就停；held() 为 false（丢锁）就停止上传。
 // onSaved(list)：本地数据库已提交的记录（拉到的、被确认的、取回的权威版本），调用方自己核对代次后再放进内存。
 export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, held = () => true, memory, onSaved, onPulled, pageSize = 1000, pushSize = 200, overlapMs = OVERLAP_MS }) {
+  if (await migrationPending(idb)) throw Object.assign(new Error("本地数据升级（迁移）还没完成，暂不同步"), { migrationPending: true });
   const s = await getState(idb);
   ctx = ctx || { owner: userId, epoch: s.epoch };
   if (s.owner !== userId || ctx.owner !== userId || s.epoch !== ctx.epoch) throw new Error("本机数据不属于当前账号，已停止同步");
   const stale = () => !isCurrent();
+  // 服务端有没有 rev 列（迁移 001 是否已执行）：第一次遇到「没有 rev 列」的错误就记在客户端对象上，之后不再带 rev
+  let hasRev = sb.__scNoRev !== true;
+  const cols = () => "id,kind,data,updated_at,deleted,server_ts" + (hasRev ? ",rev" : "");
+  const retryNoRev = async f => { let r = await f(); if (r.error && hasRev && noRevCol(r.error)) { hasRev = false; try { sb.__scNoRev = true; } catch {} r = await f(); } return r; };
   const apply = list => { if (!list.length) return; if (onSaved) onSaved(list); else if (memory) for (const it of list) memory.set(it.id, it); };
   // 在一个事务里核对归属，把云端行合并进本机（本机专属不被覆盖；本机有更新的未上传修改时不覆盖；相同版本不重复写）
   const mergeRows = (data, extraMeta) => txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, done) => {
@@ -309,7 +346,8 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
       for (const r of data) req(items.get(r.id), l => {
         const ru = Number(r.updated_at);
         if (l?.local || sameVersion(l, r)) return;
-        if (!l || !l.dirty || ru >= l.updated_at) { const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: !!r.deleted, dirty: false }; items.put(it); out.push(it); }
+        // 本机有未上传的修改：只有按服务端规则云端会胜出时才覆盖（重放拉回的旧行不能提前确认或丢掉本机的新 rev）
+        if (!l || !l.dirty || remoteWins(l, r, hasRev)) { const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: !!r.deleted, dirty: false, ...(r.rev ? { rev: r.rev } : {}) }; items.put(it); out.push(it); }
       });
       if (extraMeta) for (const [k, v] of extraMeta) meta.put(v, k);
     }));
@@ -321,9 +359,10 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
   let cur = { ts: hw.ts === "1970-01-01T00:00:00Z" ? hw.ts : shiftTs(hw.ts, overlapMs), id: null };
   const pulled = [];
   for (;;) {
-    let q = sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").eq("user_id", userId);
-    q = cur.id != null ? q.or(`server_ts.gt."${cur.ts}",and(server_ts.eq."${cur.ts}",id.gt."${cur.id.replace(/"/g, '\\"')}")`) : q.gte("server_ts", cur.ts);
-    const { data, error } = await q.order("server_ts").order("id").limit(pageSize);
+    const page = () => { let q = sb.from("items").select(cols()).eq("user_id", userId);
+      q = cur.id != null ? q.or(`server_ts.gt."${cur.ts}",and(server_ts.eq."${cur.ts}",id.gt."${cur.id.replace(/"/g, '\\"')}")`) : q.gte("server_ts", cur.ts);
+      return q.order("server_ts").order("id").limit(pageSize); };
+    const { data, error } = await retryNoRev(page);
     if (error) throw error;
     if (stale()) return { stale: true, pulled };
     if (!data.length) break;
@@ -357,12 +396,13 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
     const now = await getState(idb); // 每批上传前重新核对数据库里的归属（别的标签可能刚换了账号）
     if (now.owner !== userId || now.epoch !== ctx.epoch) return { stale: true, pulled, pushed };
     const chunk = dirty.slice(i, i + pushSize);
-    const rows = chunk.map(it => ({ user_id: userId, id: it.id, kind: it.kind, data: it.data, updated_at: it.updated_at, deleted: !!it.deleted }));
+    const rows = () => chunk.map(it => ({ user_id: userId, id: it.id, kind: it.kind, data: it.data, updated_at: it.updated_at, deleted: !!it.deleted, ...(hasRev ? { rev: it.rev || null } : {}) }));
     // 要求返回实际写入的行：被服务端版本保护丢弃的行不会出现在结果里
-    const { data: acc, error } = await sb.from("items").upsert(rows, { onConflict: "user_id,id" }).select("id,updated_at");
+    const { data: acc, error } = await retryNoRev(() => sb.from("items").upsert(rows(), { onConflict: "user_id,id" }).select(hasRev ? "id,updated_at,rev" : "id,updated_at"));
     if (error) throw error;
-    const accepted = new Map((acc || []).map(r => [r.id, Number(r.updated_at)]));
-    const ok = chunk.filter(it => accepted.get(it.id) === Number(it.updated_at));
+    const accepted = new Map((acc || []).map(r => [r.id, r]));
+    // 确认 = 服务端返回了这一行，并且 updated_at（有 rev 列时还有 rev）和上传的一致
+    const ok = chunk.filter(it => { const a = accepted.get(it.id); return a && Number(a.updated_at) === Number(it.updated_at) && (!hasRev || (a.rev || null) === (it.rev || null)); });
     const lost = chunk.filter(it => !ok.includes(it));
     // 被接受的：只有本机仍是刚才上传的那个修改（rev 相同）才清掉待上传标记
     const done = await txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, setOut) => {
@@ -380,7 +420,7 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
     // 没被接受的：取回云端权威版本（本机在此期间又改过的保持待上传，下次再比）
     if (lost.length) {
       rejected += lost.length;
-      const { data: auth, error: e2 } = await sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").eq("user_id", userId).in("id", lost.map(it => it.id));
+      const { data: auth, error: e2 } = await retryNoRev(() => sb.from("items").select(cols()).eq("user_id", userId).in("id", lost.map(it => it.id)));
       if (e2) throw e2;
       const fresh = await txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, setOut) => {
         const out = []; setOut(out);
@@ -390,7 +430,7 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
           for (const it of lost) req(items.get(it.id), c => {
             const r = byId.get(it.id); if (!r || !c || c.local) return;
             if (c.rev !== it.rev) return; // 上传后本机又改了：保留，下次再比
-            const n = { id: r.id, kind: r.kind, data: r.data, updated_at: Number(r.updated_at), deleted: !!r.deleted, dirty: false };
+            const n = { id: r.id, kind: r.kind, data: r.data, updated_at: Number(r.updated_at), deleted: !!r.deleted, dirty: false, ...(r.rev ? { rev: r.rev } : {}) };
             items.put(n); out.push(n);
           });
         }));

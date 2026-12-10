@@ -64,9 +64,9 @@ T('R3-01-learn-pos', '知万物阅读位置延迟保存（1.5 秒定时器）期
   await p.evaluate(() => window.scrollBy(0, 600)); await sleep(100);
   await q.evaluate(() => window.__stores.root.logout()); await sleep(3000);
   const items = await idb(q, api => api.all()); const meta = await idb(q, api => api.meta());
-  const pos = items.filter(x => x.kind === 'lpos' || /lp-demo/.test(JSON.stringify(x.data || {})));
+  const pos = items.filter(x => /lp-demo/.test(JSON.stringify(x.data || {}))); // A 的项目位置（未登录自己的首页位置 #/ 不算）
   await ctx.close();
-  return { ok: !meta.owner && !pos.length, info: { owner: meta.owner || null, leaked: pos.map(x => x.id) } };
+  return { ok: !meta.owner && !pos.length, info: { owner: meta.owner || null, leaked: pos.map(x => x.id + ':' + JSON.stringify(x.data).slice(0, 80)) } };
 });
 
 T('R3-01-wordgo', '单词go 自建单词本的单词菜单打开时另一标签换账号：菜单关闭，「标为已掌握」不写进新账号', async b => {
