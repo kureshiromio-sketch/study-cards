@@ -1,5 +1,6 @@
 // 四个 App 共用的账号区：未登录时显示 Google 登录、邮箱登录、注册、忘记密码；已登录时显示账号、密码设置、同步、退出。
-// 用法：renderAccount(容器, store, { toast, onSync, onLogout, onChange })
+// 用法：renderAccount(容器, store, { toast, sound, onSync, onLogout, onChange })
+//   sound(kind)：kind 为 click / success / error，由各 App 映射到自己的音效（音量和静音沿用 App 的设置）。
 //   onSync / onLogout 由各 App 自己处理（退出前的确认、提示文字各 App 不同）；onChange 在登录状态变化后调用（App 重新渲染设置页）。
 // 登录成功后的数据归属核对、锁定、暂存都在 store 里（onAuthStateChange → adopt），这里只调 store 的方法。
 
@@ -17,6 +18,7 @@ const CSS = `
 .acc .acc-or::before,.acc .acc-or::after{content:"";flex:1;height:1px;background:var(--line,#ddd)}
 .acc .acc-btns{display:flex;gap:10px}
 .acc .acc-btns>*{flex:1}
+.acc .acc-links{display:flex;justify-content:space-between}
 .acc .acc-link{background:none;border:0;padding:4px 0;color:var(--accent,#2563eb);font-size:14px;align-self:flex-start;cursor:pointer;width:auto}
 .acc .acc-title{font-weight:600}
 .acc .acc-email{word-break:break-all}
@@ -41,7 +43,10 @@ export const authMessage = e => { const m = e?.message || String(e || ""); for (
 
 export function renderAccount(el, store, opts = {}) {
   ensureCss();
-  const toast = (m, ms) => opts.toast?.(m, ms);
+  const snd = k => { try { opts.sound?.(k); } catch {} };
+  // 失败提示配错误音，成功提示配成功音
+  const fail = (m, ms) => { snd("error"); opts.toast?.(m, ms || 4000); };
+  const ok = (m, ms) => { snd("success"); opts.toast?.(m, ms); };
   const done = () => opts.onChange?.();
 
   if (!store.sb) { el.innerHTML = `<div class="acc"><div class="muted">云同步未配置</div></div>`; return; }
@@ -50,8 +55,7 @@ export function renderAccount(el, store, opts = {}) {
     const isGoogle = store.providers().includes("google"), hasPw = store.providers().includes("email");
     el.innerHTML = `<div class="acc">
       <div><div class="muted">${isGoogle && !hasPw ? "Google 账号" : "账号"}</div><div class="acc-email"><b>${esc(store.user.email)}</b></div></div>
-      ${store.recovery ? `<div class="acc-title">设置新密码</div>` : ""}
-      <details ${store.recovery ? "open" : ""}><summary>${hasPw || store.recovery ? "修改密码" : "设置密码"}</summary>
+      <details ${store.recovery ? "open" : ""}><summary>${store.recovery ? "设置新密码" : hasPw ? "修改密码" : "设置密码"}</summary>
         <div class="acc" style="margin-top:10px">
           <div><label for="acc-npw">新密码</label><input id="acc-npw" type="password" autocomplete="new-password" minlength="6"></div>
           <div><label for="acc-npw2">确认新密码</label><input id="acc-npw2" type="password" autocomplete="new-password" minlength="6"></div>
@@ -61,17 +65,18 @@ export function renderAccount(el, store, opts = {}) {
       <div class="acc-btns"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>
     </div>`;
     el.querySelector("#acc-setpw").onclick = async e => {
+      snd("click");
       const a = el.querySelector("#acc-npw").value, b = el.querySelector("#acc-npw2").value;
-      if (a.length < 6) return toast("密码至少需要 6 位");
-      if (a !== b) return toast("两次输入的密码不一致");
+      if (a.length < 6) return fail("密码至少需要 6 位");
+      if (a !== b) return fail("两次输入的密码不一致");
       e.target.disabled = true;
       const { error } = await store.updatePassword(a);
       e.target.disabled = false;
-      if (error) return toast("保存失败：" + authMessage(error), 5000);
-      toast("密码已更新"); done();
+      if (error) return fail("保存失败：" + authMessage(error), 5000);
+      ok("密码已更新"); done();
     };
-    el.querySelector("#sync").onclick = () => opts.onSync?.();
-    el.querySelector("#logout").onclick = () => opts.onLogout?.();
+    el.querySelector("#sync").onclick = () => { snd("click"); opts.onSync?.(); };
+    el.querySelector("#logout").onclick = () => { snd("click"); opts.onLogout?.(); };
     return;
   }
 
@@ -83,38 +88,38 @@ export function renderAccount(el, store, opts = {}) {
       <div><label for="em">邮箱</label><input id="em" type="email" autocomplete="username" inputmode="email"></div>
       ${pw ? `<div><label for="pw">密码</label><input id="pw" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" minlength="6"></div>` : ""}
       ${mode === "login" ? `<button id="login">登录</button>
-        <div class="acc-btns"><button id="acc-to-signup" class="acc-link" type="button">注册</button><button id="acc-to-reset" class="acc-link" type="button" style="text-align:right">忘记密码</button></div>`
+        <div class="acc-links"><button id="acc-to-signup" class="acc-link" type="button">注册</button><button id="acc-to-reset" class="acc-link" type="button">忘记密码</button></div>`
       : mode === "signup" ? `<button id="acc-signup">注册</button><button id="acc-back" class="acc-link" type="button">返回登录</button>`
-      : `<button id="acc-reset">发送重设邮件</button><button id="acc-back" class="acc-link" type="button">返回登录</button>`}
+      : `<button id="acc-reset">发送重设密码邮件</button><button id="acc-back" class="acc-link" type="button">返回登录</button>`}
     </div>`;
     const $ = s => el.querySelector(s);
     const email = () => $("#em").value.trim();
-    const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } finally { if (btn.isConnected) btn.disabled = false; } };
+    const busy = async (btn, fn) => { snd("click"); btn.disabled = true; try { await fn(); } finally { if (btn.isConnected) btn.disabled = false; } };
     $("#acc-google")?.addEventListener("click", e => busy(e.currentTarget, async () => {
       const { error } = await store.loginWithGoogle();
-      if (error) toast("无法登录：" + authMessage(error), 5000);
+      if (error) fail("登录失败：" + authMessage(error), 5000);
     }));
     $("#login")?.addEventListener("click", e => busy(e.currentTarget, async () => {
-      if (!email() || !$("#pw").value) return toast("请输入邮箱和密码");
+      if (!email() || !$("#pw").value) return fail("请输入邮箱和密码");
       const { error } = await store.login(email(), $("#pw").value);
-      if (error) return toast("登录失败：" + authMessage(error), 4000);
-      toast("已登录"); done();
+      if (error) return fail("登录失败：" + authMessage(error), 4000);
+      ok("已登录"); done();
     }));
     $("#acc-signup")?.addEventListener("click", e => busy(e.currentTarget, async () => {
-      if (!email()) return toast("请输入邮箱");
-      if ($("#pw").value.length < 6) return toast("密码至少需要 6 位");
+      if (!email()) return fail("请输入邮箱");
+      if ($("#pw").value.length < 6) return fail("密码至少需要 6 位");
       const r = await store.signup(email(), $("#pw").value);
-      if (r.error) return toast("注册失败：" + authMessage(r.error), 5000);
-      if (r.confirm) { toast("验证邮件已发送，请点击邮件中的链接完成注册", 6000); mode = "login"; return paint(); }
-      toast("已注册并登录"); done();
+      if (r.error) return fail("注册失败：" + authMessage(r.error), 5000);
+      if (r.confirm) { ok("验证邮件已发送，请点击邮件中的链接完成注册", 6000); mode = "login"; return paint(); }
+      ok("已注册并登录"); done();
     }));
     $("#acc-reset")?.addEventListener("click", e => busy(e.currentTarget, async () => {
-      if (!email()) return toast("请输入邮箱");
+      if (!email()) return fail("请输入邮箱");
       const { error } = await store.resetPassword(email());
-      if (error) return toast("发送失败：" + authMessage(error), 5000);
-      toast("重设密码邮件已发送，请点击邮件中的链接设置新密码", 7000); mode = "login"; paint();
+      if (error) return fail("发送失败：" + authMessage(error), 5000);
+      ok("重设密码邮件已发送，请点击邮件中的链接设置新密码", 7000); mode = "login"; paint();
     }));
-    const go = m => () => { const v = email(); mode = m; paint(); $("#em").value = v; };
+    const go = m => () => { snd("click"); const v = email(); mode = m; paint(); $("#em").value = v; };
     $("#acc-to-signup")?.addEventListener("click", go("signup"));
     $("#acc-to-reset")?.addEventListener("click", go("reset"));
     $("#acc-back")?.addEventListener("click", go("login"));

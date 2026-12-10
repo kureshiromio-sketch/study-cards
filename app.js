@@ -1362,7 +1362,7 @@ function settingsView() {
   $("#qsize").oninput = e => { settings.qSize = +e.target.value; $("#qsize-value").textContent = settings.qSize; applyQSize(); saveSettings(); };
   $("#shuf").onchange = e => { settings.shuffleOptions = e.target.checked; saveSettings(); }; $("#sound-volume").oninput = e => { settings.soundVolume = +e.target.value; $("#sound-volume-value").textContent = settings.soundVolume + "%"; saveSettings(); };
   if ($("#acc")) renderAccount($("#acc"), store, {
-    toast, onChange: () => { sbUser = store.user; settingsView(); },
+    toast, sound: k => playSound({ success: "correct", error: "wrong" }[k] || k), onChange: () => { sbUser = store.user; settingsView(); },
     onSync: () => syncNow(true),
     // 退出：先尽量上传，再把本机数据换成「未登录」；没上传的记录按账号保管在这台设备上，不删除
     onLogout: async () => { const kept = await store.logout(); sbUser = store.user; toast(kept ? `已退出。${kept} 条未同步的记录已保留在本设备，重新登录后上传` : "已退出", 4500); settingsView(); },

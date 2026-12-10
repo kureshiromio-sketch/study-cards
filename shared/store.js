@@ -267,7 +267,7 @@ export function createStore(o) {
 
   // ---------- 账号 ----------
   S.login = async (email, password) => {
-    if (!S.sb) return { error: new Error("云同步没有配置") };
+    if (!S.sb) return { error: new Error("云同步未配置") };
     const { data, error } = await S.sb.auth.signInWithPassword({ email, password });
     if (error) return { error };
     return S.setSession(data.session);
@@ -275,7 +275,7 @@ export function createStore(o) {
   // 跳转到 Google 选择账号；回来后由 Supabase 读出会话，照常走 onAuthStateChange / start() → adopt（归属核对、锁定、暂存规则不变）
   const backUrl = () => location.origin + location.pathname;
   S.loginWithGoogle = async () => {
-    if (!S.sb) return { error: new Error("云同步没有配置") };
+    if (!S.sb) return { error: new Error("云同步未配置") };
     try { sessionStorage.setItem(RETURN_KEY, location.hash || ""); } catch {}
     const { error } = await S.sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: backUrl(), queryParams: { prompt: "select_account" } } });
     if (error) { try { sessionStorage.removeItem(RETURN_KEY); } catch {} }
@@ -283,14 +283,14 @@ export function createStore(o) {
   };
   // 返回 { error } 或 { user }（已登录）或 { confirm: true }（需要到邮箱确认）
   S.signup = async (email, password) => {
-    if (!S.sb) return { error: new Error("云同步没有配置") };
+    if (!S.sb) return { error: new Error("云同步未配置") };
     const { data, error } = await S.sb.auth.signUp({ email, password, options: { emailRedirectTo: backUrl() } });
     if (error) return { error };
     if (!data.session) return { confirm: true };
     return S.setSession(data.session);
   };
   S.resetPassword = async email => {
-    if (!S.sb) return { error: new Error("云同步没有配置") };
+    if (!S.sb) return { error: new Error("云同步未配置") };
     const { error } = await S.sb.auth.resetPasswordForEmail(email, { redirectTo: backUrl() });
     return { error };
   };
