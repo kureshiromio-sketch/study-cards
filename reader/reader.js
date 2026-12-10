@@ -104,7 +104,7 @@ const sbKey = () => scSettings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_K
 let sb = null, sbUser = null, booted = false, importGen = 0;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
-  app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
+  app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
   confirmClaim: async n => confirm(`本机有 ${n} 条未同步的记录，是否合并到账号 ${store.user?.email || ""}？`),
   // 换账号、退出、别的标签换了账号：停止朗读和翻译，作废进行中的导入，离开阅读/导入页（R17-01、R17-03）

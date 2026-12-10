@@ -133,7 +133,7 @@ const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY
 let sb = null, sbUser = null, booted = false;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
-  app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
+  app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
   // 换账号、退出、别的页面清库：放弃进行中的练习状态（考试计时按记录里的时间算，不会替新账号交卷）
   // 换账号、退出、别的标签换了账号：旧账号的练习、考试页面、编辑草稿一律作废，回到首页（R17-01）

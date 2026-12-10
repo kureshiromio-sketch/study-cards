@@ -130,7 +130,7 @@ const sbKey = () => readLS("sc_settings").supabaseKey || window.APP_CONFIG?.SUPA
 let sb = null, sbUser = null;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
-  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false, settingsHash: "#/settings",
+  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
   confirmClaim: n => confirmBox(`此设备上有 ${n} 条未同步的学习记录，是否归入当前账户？`, "归入", "暂不"),
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
