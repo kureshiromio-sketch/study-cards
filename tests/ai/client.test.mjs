@@ -20,11 +20,20 @@ const s = stripAI({ provider: "x", keys: {}, keySrc: {}, models: {}, customBase:
 ok("C08 stripAI 只去掉 AI 字段，保留其他（含单词go 的 keyMode）", JSON.stringify(s) === '{"soundVolume":3,"keyMode":"off"}', JSON.stringify(s));
 const r = (st, b) => new Response(JSON.stringify(b), { status: st });
 const e1 = await aiError(r(401, { code: 401, message: "Invalid JWT" }));
-ok("C09 网关拒绝（登录过期）", e1.message === "登录已过期，请重新登录" && e1.noKey);
+ok("C09 网关的旧版 JWT 校验拦截（应关闭）：显示配置错误", e1.message === "AI 服务配置错误" && e1.noKey && e1.code === "gateway");
+const e1b = await aiError(r(401, { msg: "Invalid Token or Protected Header formatting" }));
+ok("C09b 新式密钥被网关拦截的另一种写法", e1b.code === "gateway");
 const e2 = await aiError(r(404, { code: "NOT_FOUND", message: "Requested function was not found" }));
 ok("C10 函数未部署", e2.message === "AI 服务暂不可用" && e2.noKey);
 const e3 = await aiError(r(429, { error: { code: "limit", message: "已达到每日请求上限（3 次）" } }));
 ok("C11 每日上限：原样显示、不重试", e3.message === "已达到每日请求上限（3 次）" && e3.budget && !e3.retry);
+const e5 = await aiError(r(429, { error: { code: "limit", reason: "hourly", message: "已达到每小时请求上限（400 次）" } }));
+ok("C14 每小时上限：原样显示、不重试", e5.message === "已达到每小时请求上限（400 次）" && e5.budget && !e5.retry && e5.reason === "hourly");
+const e6 = await aiError(r(429, { error: { code: "limit", reason: "busy", message: "同时进行的请求过多，请稍后再试" } }));
+ok("C15 并发过多：可稍后重试，不算额度用完", e6.retry && !e6.budget);
+const e7 = await aiError(r(429, { error: { code: "rate", message: "请求过于频繁，请稍后再试" } }));
+const e8 = await aiError(r(400, { error: { code: "bad_base", message: "接口地址须为公网地址" } }));
+ok("C16 限流、地址不合规：原样显示，地址问题当作设置问题", e7.message === "请求过于频繁，请稍后再试" && e7.code === "rate" && e8.noKey && e8.code === "bad_base");
 const e4 = await aiError(r(500, { error: { code: "upstream", message: "x" } }));
 ok("C12 服务商 500：可重试", e4.retry && /500/.test(e4.message));
 localStorage.setItem("sd_settings", JSON.stringify({ keys: { openai: "a", deepseek: "b" }, keySrc: { deepseek: "inherit" }, target: "en" }));
@@ -32,5 +41,19 @@ localStorage.setItem("sc_settings", JSON.stringify({ apiKey: "c", keys: { custom
 clearLegacyKeys(["openai", "deepseek", "claude"]);
 const sd2 = JSON.parse(localStorage.getItem("sd_settings")), sc2 = JSON.parse(localStorage.getItem("sc_settings"));
 ok("C13 只删已上传服务商的明文；没上传的其他接口保留；其他设置不动", JSON.stringify(sd2) === '{"keys":{},"keySrc":{},"target":"en"}' && sc2.apiKey === "" && sc2.keys.custom === "d" && sc2.effort === "high", JSON.stringify([sd2, sc2]));
+{ // ai.translate：带登录凭证调云端 /translate，返回等长数组；出错带 code
+  const { createAI } = await import("../../shared/ai.js");
+  const calls = [];
+  const store = { user: { id: "u1" }, locked: false, sb: { auth: { getSession: async () => ({ data: { session: { access_token: "tok-1" } } }) } } };
+  const ai = createAI(store, { sbUrl: () => "https://p.supabase.co/", sbKey: () => "sb_publishable_x" });
+  globalThis.fetch = async (u, o) => { calls.push([u, o]); const q = JSON.parse(o.body).q; return new Response(JSON.stringify({ translations: q.map(x => "译" + x) }), { status: 200 }); };
+  const out = await ai.translate(["a", "b"], "zh-CN");
+  ok("C17 translate：请求 …/ai-proxy/translate，带登录凭证，返回等长译文", out.join() === "译a,译b" && calls[0][0] === "https://p.supabase.co/functions/v1/ai-proxy/translate" && calls[0][1].headers.Authorization === "Bearer tok-1", JSON.stringify(out));
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: "unavailable", message: "翻译服务暂不可用" } }), { status: 503 });
+  let e; try { await ai.translate(["a"], "zh-CN"); } catch (x) { e = x; }
+  globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
+  let e2; try { await ai.translate(["a"], "zh-CN"); } catch (x) { e2 = x; }
+  ok("C18 translate 出错：unavailable / network 两种 code", e?.code === "unavailable" && e2?.code === "network", `${e?.code} ${e2?.code}`);
+}
 console.log(`SUMMARY {"PASS":${pass},"FAIL":${fail}}`);
 process.exit(fail ? 1 : 0);

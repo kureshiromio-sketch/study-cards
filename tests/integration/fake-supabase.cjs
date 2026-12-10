@@ -58,9 +58,17 @@ async function aiProxy(st, req, url, sub) {
     getUser: async () => (sub ? { id: sub } : null),
     rpc: async (fn, a) => {
       if (fn === 'ai_key_get') { const k = st.ai.keys[a.p_user]?.[a.p_provider]; return { data: k ? [{ key: k.key, base: k.base }] : [], error: null }; }
-      const lim = st.ai.prefs[a.p_user]?.daily_requests ?? 200; const u = (st.ai.usage[a.p_user] ||= { requests: 0, tokens: 0 });
-      if (fn === 'ai_usage_begin') { if (u.requests >= lim) return { data: [{ ok: false, requests: u.requests, tokens: u.tokens, daily_requests: lim, daily_tokens: 0 }] }; u.requests++; return { data: [{ ok: true }] }; }
-      if (fn === 'ai_usage_add_tokens') { u.tokens += a.p_tokens; return { data: null }; }
+      if (fn === 'ai_rate_hit') return { data: true, error: null };
+      const p = st.ai.prefs[a.p_user] || {}; const lim = p.daily_requests ?? 2000, limH = p.hourly_requests ?? 400;
+      const u = (st.ai.usage[a.p_user] ||= { requests: 0, tokens: 0, hour: 0, chars: 0 }); st.ai.inflight ||= {};
+      if (fn === 'ai_usage_begin') {
+        const base = { requests: u.requests, tokens: u.tokens, daily_requests: lim, daily_tokens: 0, hour_requests: u.hour, hourly_requests: limH };
+        if (u.requests >= lim) return { data: [{ ok: false, reason: 'daily', ...base }] };
+        if (u.hour >= limH) return { data: [{ ok: false, reason: 'hourly', ...base }] };
+        u.requests++; u.hour++; const res = 'res-' + Math.random().toString(36).slice(2); st.ai.inflight[res] = 1; return { data: [{ ok: true, res }] };
+      }
+      if (fn === 'ai_usage_end') { if (st.ai.inflight[a.p_res]) { delete st.ai.inflight[a.p_res]; if (!a.p_ok) { u.requests--; u.hour--; } u.tokens += a.p_tokens || 0; } return { data: true, error: null }; }
+      if (fn === 'ai_translate_use') { u.chars += a.p_chars; return { data: [{ ok: true, chars: u.chars, daily_chars: 200000 }], error: null }; }
     },
     fetch: (u, o) => new Promise(resolve => {
       st.ai.upstream.push({ url: u, headers: o.headers, body: o.body });

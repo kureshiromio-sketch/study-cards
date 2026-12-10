@@ -79,7 +79,7 @@ export function createAI(store, o = {}) {
     storedModel: (p = ai.provider()) => str(cur()?.models?.[p]),
     model: (p = ai.provider(), fallback) => ai.storedModel(p) || fallback || PROVIDERS[p]?.models[0]?.[0] || "",
     keyInfo: (p = ai.provider()) => cur()?.keys?.[p] || null, // { last4, base }
-    limits: () => ({ daily_requests: cur()?.daily_requests ?? 200, daily_tokens: cur()?.daily_tokens ?? 0 }),
+    limits: () => ({ daily_requests: cur()?.daily_requests ?? 2000, hourly_requests: cur()?.hourly_requests ?? 400, daily_tokens: cur()?.daily_tokens ?? 0 }),
     // 不能用的原因（空串 = 可以用）
     ready(p = ai.provider()) {
       if (!store.sb) return "云同步未配置";
@@ -100,7 +100,7 @@ export function createAI(store, o = {}) {
       const u = uid();
       if (!store.sb || !u || store.locked) { st = null; return null; }
       const [prefs, keys] = await Promise.all([
-        store.sb.from("ai_prefs").select("provider,models,daily_requests,daily_tokens").maybeSingle(),
+        store.sb.from("ai_prefs").select("*").maybeSingle(), // 用 *：服务器执行 003 前后列不同（003 加了 hourly_requests）
         store.sb.rpc("ai_key_status"),
       ]);
       const err = prefs.error || keys.error;
@@ -108,14 +108,14 @@ export function createAI(store, o = {}) {
       // 服务器还没执行 002 迁移（表或函数不存在）：AI 暂不可用，不当作「没设密钥」
       unavailable = err && /42P01|42883|PGRST20[25]/.test(String(err.code || "")) ? "AI 服务暂不可用" : "";
       if (err) throw err;
-      st = { uid: u, provider: prefs.data?.provider || DEFAULT_PROVIDER, models: prefs.data?.models || {}, daily_requests: prefs.data?.daily_requests ?? 200, daily_tokens: prefs.data?.daily_tokens ?? 0, hasPrefs: !!prefs.data, keys: {} };
+      st = { uid: u, provider: prefs.data?.provider || DEFAULT_PROVIDER, models: prefs.data?.models || {}, daily_requests: prefs.data?.daily_requests ?? 2000, hourly_requests: prefs.data?.hourly_requests ?? 400, daily_tokens: prefs.data?.daily_tokens ?? 0, hasPrefs: !!prefs.data, keys: {} };
       for (const k of keys.data || []) st.keys[k.provider] = { last4: k.last4, base: k.base || "" };
       save(); o.onChange?.();
       return st;
     },
     async savePrefs(patch) {
       const s = cur() || {};
-      const row = { provider: patch.provider ?? ai.provider(), models: patch.models ?? s.models ?? {}, daily_requests: patch.daily_requests ?? s.daily_requests ?? 200, daily_tokens: patch.daily_tokens ?? s.daily_tokens ?? 0, updated_at: new Date().toISOString() };
+      const row = { provider: patch.provider ?? ai.provider(), models: patch.models ?? s.models ?? {}, daily_requests: patch.daily_requests ?? s.daily_requests ?? 2000, hourly_requests: patch.hourly_requests ?? s.hourly_requests ?? 400, daily_tokens: patch.daily_tokens ?? s.daily_tokens ?? 0, updated_at: new Date().toISOString() };
       const { error } = await store.sb.from("ai_prefs").upsert({ user_id: uid(), ...row }, { onConflict: "user_id" });
       if (error) throw error;
       if (st && st.uid === uid()) { Object.assign(st, row, { hasPrefs: true }); save(); }
@@ -132,9 +132,27 @@ export function createAI(store, o = {}) {
       if (st && st.uid === uid()) { delete st.keys[p]; save(); }
     },
     async usageToday() {
+      const { data, error } = await store.sb.rpc("ai_usage_now");
+      const r = Array.isArray(data) ? data[0] : data;
+      if (!error && r) return { requests: r.day_requests || 0, tokens: r.day_tokens || 0, hour: r.hour_requests || 0, chars: r.day_chars || 0 };
       const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 东京时间，与服务器 ai_today() 一致
-      const { data } = await store.sb.from("ai_usage").select("requests,tokens").eq("day", d).maybeSingle();
-      return { requests: data?.requests || 0, tokens: data?.tokens || 0 };
+      const { data: u } = await store.sb.from("ai_usage").select("requests,tokens").eq("day", d).maybeSingle();
+      return { requests: u?.requests || 0, tokens: u?.tokens || 0, hour: null, chars: 0 };
+    },
+    // 机器翻译（云端代理，服务器端密钥）：返回和 texts 等长的译文数组。失败抛错，err.code：auth / limit / unavailable / rate / upstream
+    async translate(texts, target, source) {
+      if (!store.sb) throw Object.assign(new Error("云同步未配置"), { code: "unavailable" });
+      const list = [].concat(texts || []).map(t => String(t ?? ""));
+      if (!list.length) return [];
+      let h; try { h = await ai.headers(); } catch (e) { throw Object.assign(e, { code: "auth" }); }
+      let res;
+      try {
+        res = await fetch(sbUrl() + "/functions/v1/ai-proxy/translate", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify({ q: list, target, ...(source ? { source } : {}) }) });
+      } catch { throw Object.assign(new Error("无法连接翻译服务"), { code: "network" }); }
+      if (!res.ok) { const e = await aiError(res); throw Object.assign(e, { code: e.code || "upstream" }); }
+      const j = await res.json();
+      if (!Array.isArray(j?.translations) || j.translations.length !== list.length) throw Object.assign(new Error("翻译服务返回格式错误"), { code: "upstream" });
+      return j.translations;
     },
     // 本机旧版明文密钥：登录后问一次是否上传；上传成功后从本机删除。
     // 账号里已经有同一家的密钥时以账号为准（不覆盖），本机那份同样删除。
@@ -169,9 +187,11 @@ export async function aiError(res) {
   let j = null, t = ""; try { t = await res.text(); j = JSON.parse(t); } catch {}
   const code = j?.error?.code;
   const msg = j?.error?.message || j?.message || t || "";
-  if (code && ["auth", "no_key", "no_base", "limit"].includes(code)) return Object.assign(new Error(msg), { status: res.status, noKey: code === "auth" || code === "no_key" || code === "no_base", budget: code === "limit" });
-  // Supabase 网关自己的拒绝（还没到 ai-proxy）：登录过期、函数还没部署
-  if (res.status === 401 && /jwt/i.test(msg)) return Object.assign(new Error("登录已过期，请重新登录"), { status: 401, noKey: true });
+  if (code && ["auth", "no_key", "no_base", "bad_base"].includes(code)) return Object.assign(new Error(msg), { status: res.status, code, noKey: true });
+  if (code === "limit") return Object.assign(new Error(msg), { status: res.status, code, reason: j.error.reason || "", budget: j.error.reason !== "busy", retry: j.error.reason === "busy" });
+  if (code && ["rate", "unavailable", "server", "too_large", "bad_json", "origin"].includes(code)) return Object.assign(new Error(msg), { status: res.status, code, retry: code === "server" });
+  // Supabase 网关自己的拒绝（还没到 ai-proxy）：网关开着旧版 JWT 校验（应关闭，见 supabase/config.toml）、函数还没部署
+  if (res.status === 401 && !code && /jwt|token|header/i.test(msg)) return Object.assign(new Error("AI 服务配置错误"), { status: 401, code: "gateway", noKey: true });
   if (res.status === 404 && /function/i.test(msg)) return Object.assign(new Error("AI 服务暂不可用"), { status: 404, noKey: true });
   const hint = res.status === 401 || res.status === 403 ? "（API 密钥无效）" : res.status === 429 ? "（请求过于频繁或额度不足）" : res.status === 404 ? "（模型不存在）" : "";
   return Object.assign(new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.replace(/：$/, "")), { status: res.status, retry: res.status === 429 || res.status >= 500 });
