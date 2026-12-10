@@ -37,12 +37,12 @@ async function idb(page, fn, arg) {
   }, [fn.toString(), arg]);
 }
 async function login(page, email, pw, app = 'root') {
-  await page.goto(BASE + APPS[app] + '#/settings'); await sleep(800);
+  await page.goto(BASE + APPS[app] + (app === 'wordgo' ? '#/settings/account' : '#/settings')); await sleep(800); // 单词go 的账户设置在二级页面
   await page.fill('#em', email); await page.fill('#pw', pw); await page.click('#login');
   await page.waitForFunction(() => /已登录|退出登录/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
   await sleep(1500);
 }
-async function clickSync(page) { await page.goto(page.url().replace(/#.*$/, '') + '#/settings'); await sleep(700); const b = await page.$('#sync'); if (b) { await b.click(); await sleep(2500); } return !!b; }
+async function clickSync(page) { await page.goto(page.url().replace(/#.*$/, '') + (/\/wordgo\//.test(page.url()) ? '#/settings/account' : '#/settings')); await sleep(700); const b = await page.$('#sync'); if (b) { await b.click(); await sleep(2500); } return !!b; }
 const it = (id, kind, data, extra = {}) => ({ id, kind, data, updated_at: extra.updated_at || Date.now(), deleted: !!extra.deleted, dirty: extra.dirty !== false, ...(extra.local ? { local: true } : {}) });
 function summary() {
   const c = s => results.filter(r => r.status === s).length;
