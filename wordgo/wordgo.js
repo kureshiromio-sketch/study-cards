@@ -1235,7 +1235,7 @@ async function route() {
   route(); // 先只显示「正在加载」
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
   // 本地数据库被其他页面占住（例如后台被冻结的单词go、书读、刷题、知万物窗口）时，启动会一直等待：10 秒后给出提示和重试按钮
-  const slow = setTimeout(() => { if (!booted) V().innerHTML = `<div class="card empty"><p>本地数据库正被其他页面占用</p><p class="muted">请关闭单词go、书读、刷题、知万物的其他窗口后重试</p><button onclick="location.reload()" style="margin-top:12px">重试</button></div>`; }, 10000);
+  const slow = setTimeout(() => { if (!booted && !document.querySelector('[data-kind="stall"]')) V().innerHTML = `<div class="card empty"><p>本地数据库正被其他页面占用</p><p class="muted">请关闭单词go、书读、刷题、知万物的其他窗口后重试</p><button onclick="location.reload()" style="margin-top:12px">重试</button></div>`; }, 10000);
   try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
   clearTimeout(slow);
   sb = store.sb; sbUser = store.user; curOwner = store.owner; locked = store.locked;
