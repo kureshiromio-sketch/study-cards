@@ -9,7 +9,7 @@
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.01h";
+const VERSION = "1.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
