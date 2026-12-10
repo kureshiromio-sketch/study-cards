@@ -1,7 +1,7 @@
 // learn-gen（知万物 AI 生成）的 Node 单元测试：假数据库 + 假 AI + 自调用链。
 // 用法：node tests/learn-gen/handler.test.mjs
 import { createHarness, createFakeDb } from "./fake-db.mjs";
-import { splitSources, parseJSON, normalizeQuestion, choiceIndex } from "../../supabase/functions/learn-gen/handler.js";
+import { splitSources, parseJSON, normalizeQuestion, choiceIndex, stripTitle } from "../../supabase/functions/learn-gen/handler.js";
 
 let pass = 0, fail = 0;
 const ok = (c, name, info = "") => { if (c) { pass++; console.log("PASS ", name, info); } else { fail++; console.log("FAIL ", name, info); } };
@@ -226,5 +226,8 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
   ok(j.phase === "chapters_review" && h.ai.log.every(x => x.url.includes("anthropic") && x.body.max_tokens && x.body.system), "Claude：走 messages 接口，system / max_tokens", h.ai.log.map(x => x.url).join());
 }
 
+// 讲解开头与标题重复的一行去掉
+ok(stripTitle("## 借方和贷方\n\n正文开始", "借方和贷方") === "正文开始" && stripTitle("**借方和贷方：**\n正文", "借方和贷方") === "正文", "stripTitle：去掉开头的同名标题行");
+ok(stripTitle("借方是左边。\n贷方是右边。", "借方和贷方") === "借方是左边。\n贷方是右边。" && stripTitle("", "x") === "", "stripTitle：不同内容不动");
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -16,7 +16,7 @@
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
-import { createAI, renderAISettings } from "../shared/ai.js";
+import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "1.04a";
@@ -133,7 +133,9 @@ const scoreSound = sc => playSound(sc >= 1 ? "correct" : sc > 0 ? "part" : "wron
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 let sb = null, sbUser = null, booted = false;
-const setDot = s => { $("#sync-dot").className = s || ""; };
+// 不显示同步状态点；同步失败只提示一次，恢复后再失败再提示
+let syncErrShown = false;
+const setDot = s => { if (s === "err") { if (!syncErrShown) { syncErrShown = true; toast("同步失败，稍后会自动重试", 3000); } } else if (s === "ok") syncErrShown = false; };
 const store = createStore({
   app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
@@ -474,11 +476,46 @@ function forgetProjectPos(pid) {
 const view = () => $("#view");
 // 每次渲染换一个新的页面容器：旧容器上的监听器随之丢弃
 function render(html) { const pg = document.createElement("div"); pg.className = "page"; pg.innerHTML = html; view().replaceChildren(pg); renderMath(pg); return pg; }
+// 顶层页面（学习、设置）不显示标题栏，内容从顶部开始；二级页面保留小返回图标和标题
 function setBar(title, back, more) {
-  $("#title").textContent = title;
-  const bk = $("#back"); bk.style.visibility = back ? "visible" : "hidden"; bk.onclick = () => { location.hash = back; };
+  $("#title").textContent = title; document.title = back ? `${title} · 知万物` : "知万物";
+  document.body.classList.toggle("no-bar", !back);
+  const bk = $("#back"); bk.onclick = () => { location.hash = back; };
   const m = $("#bar-more"); if (more) { m.style.display = ""; m.href = more; } else m.style.display = "none";
+  closeMenu();
 }
+// ---------- 右上角 ☰ 菜单：字号、音效音量 ----------
+function closeMenu() { const m = $("#menu-pop"); m.hidden = true; m.innerHTML = ""; }
+function openMenu() {
+  const m = $("#menu-pop"); if (!m.hidden) return closeMenu();
+  m.hidden = false;
+  m.innerHTML = `<div class="menu-card">
+    <div class="menu-row"><span>正文字号</span><span class="stepper"><button class="small ghost" id="fs-dn" aria-label="减小">−</button><b id="fs-v">${readSize()}</b><button class="small ghost" id="fs-up" aria-label="增大">＋</button></span></div>
+    <div class="menu-row"><span>音效音量</span><span class="stepper"><input id="snd" type="range" min="0" max="100" value="${soundVolume()}"><b id="sv">${soundVolume()}</b></span></div></div>`;
+  const setFs = d => { const v = Math.min(24, Math.max(14, readSize() + d)); localStorage.setItem("zw_fs", v); $("#fs-v", m).textContent = v; applySize(); playSound("click"); };
+  $("#fs-dn", m).onclick = () => setFs(-1); $("#fs-up", m).onclick = () => setFs(1);
+  $("#snd", m).oninput = e => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = +e.target.value; localStorage.setItem("sc_settings", JSON.stringify(o)); $("#sv", m).textContent = e.target.value; };
+  $("#snd", m).onchange = () => playSound("correct");
+  m.onclick = e => { if (e.target === m) closeMenu(); };
+}
+$("#menu").onclick = openMenu;
+// ---------- 卡片左右滑：左滑下一张、右滑上一张（和刷题 App 一致）----------
+const swipeFns = new WeakMap();
+const swipeOn = (el, fn) => { el.dataset.swipe = "1"; swipeFns.set(el, fn); };
+(function swipe() {
+  let x0 = null, y0 = 0, t0 = 0, el = null;
+  document.addEventListener("touchstart", e => {
+    el = e.touches.length === 1 && !e.target.closest("input,textarea,select") ? e.target.closest("[data-swipe]") : null;
+    if (!el) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (x0 == null || !el || window.getSelection()?.isCollapsed === false) { x0 = null; return; }
+    const t = e.changedTouches[0]; const dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.7 || Date.now() - t0 > 800) return;
+    swipeFns.get(el)?.(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
 function setTab(t) { document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 const modals = new Set();
 // 弹窗打开时记下账号代次；关闭时账号代次变了，一律按「取消」返回（账号切换时 onCancel 也会直接关掉所有弹窗）
@@ -606,7 +643,7 @@ function chapterView(pid, cid, focus) {
       ${k.data.flag ? `<div class="tag bad" style="margin-bottom:6px">已标记有误</div>` : ""}
       ${ed ? `<div class="ed-row"><a class="btn small secondary" href="#/k/${pid}/${k.id}">修改</a><button class="small ghost" data-mv="${j}" data-d="-1" ${j ? "" : "disabled"}>上移</button><button class="small ghost" data-mv="${j}" data-d="1" ${j < ks.length - 1 ? "" : "disabled"}>下移</button><button class="small ghost" data-regen="${esc(k.id)}" ${k.data.gen?.pending ? "disabled" : ""}>重新生成</button><button class="small danger" data-delk="${k.id}">删除</button></div>` : ""}
       ${k.data.gen?.pending ? `<div class="muted gen-pending">生成中…</div>` : `<div class="md body">${md(k.data.body)}</div>`}
-      ${(k.data.quiz || []).length ? `<div class="mini-quiz"><div class="mini-title">小练习</div>${k.data.quiz.map(q => qHTML(p, q, { compact: true, pick: st.mini[q.id], locked: st.mini[q.id] !== undefined })).join("")}</div>` : ""}
+      ${(k.data.quiz || []).length ? `<div class="mini-quiz" data-mk="${esc(k.id)}"></div>` : ""}
     </section>`).join("") || `<div class="empty">暂无知识点</div>`}
     <div class="chap-end">
       ${miniDone ? `<button class="ghost" id="redo-mini">重做小练习</button>` : ""}
@@ -615,6 +652,17 @@ function chapterView(pid, cid, focus) {
       ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">下一章：${esc(next.data.title)} ›</a>` : `<a class="btn secondary" href="#/p/${pid}">返回目录</a>`}
       ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">＋ 添加知识点</a><a class="btn secondary" href="#/ce/${pid}/${cid}">编辑课后练习</a></div><button class="ghost" id="regen-prac" ${c.data.gen?.pracPending ? "disabled" : ""}>重新生成课后练习</button>` : `<button class="ghost" id="ed-on">管理本章内容（修改、添加、排序）</button>`}
     </div>`);
+  // 小练习：一题一张卡，左滑下一张、右滑上一张
+  const miniIdx = new Map();
+  const drawMini = box => {
+    const k = get(box.dataset.mk), qs = k?.data.quiz || []; if (!qs.length) return;
+    const s = statOf(pid), i = Math.min(miniIdx.get(k.id) || 0, qs.length - 1), q = qs[i];
+    box.innerHTML = `<div class="mini-title"><span>小练习</span>${qs.length > 1 ? `<span class="mini-nav"><button class="small ghost" data-mn="-1" ${i ? "" : "disabled"} aria-label="上一题">‹</button><span>${i + 1}/${qs.length}</span><button class="small ghost" data-mn="1" ${i < qs.length - 1 ? "" : "disabled"} aria-label="下一题">›</button></span>` : ""}</div>
+      ${qHTML(p, q, { compact: true, pick: s.mini[q.id], locked: s.mini[q.id] !== undefined })}`;
+    renderMath(box);
+  };
+  const miniGo = (box, d) => { const k = get(box.dataset.mk), n = (k?.data.quiz || []).length; const i = (miniIdx.get(k.id) || 0) + d; if (i < 0 || i >= n) return; miniIdx.set(k.id, i); playSound("navigate"); drawMini(box); };
+  pg.querySelectorAll(".mini-quiz").forEach(box => { drawMini(box); swipeOn(box, d => miniGo(box, d)); box.addEventListener("click", e => { const b = e.target.closest("[data-mn]"); if (b) miniGo(box, +b.dataset.mn); }); });
   bindInstant(pg, p, id => qmap.get(id), (q, pick, sc) => { const s = statOf(pid); s.mini[q.id] = pick; saveStat(pid, s, 8000); recordQ(pid, q, sc); });
   $("#redo-mini", pg)?.addEventListener("click", () => { const s = statOf(pid); for (const id of qmap.keys()) delete s.mini[id]; saveStat(pid, s); chapterView(pid, cid, cur); });
   $("#mark-done", pg).onclick = () => { const s = statOf(pid); if (s.done[cid]) { delete s.done[cid]; playSound("click"); } else { s.done[cid] = Date.now(); playSound("done"); } saveStat(pid, s); chapterView(pid, cid, cur); };
@@ -689,6 +737,7 @@ function practiceView(pid, key, restart) {
   });
   $("#prev", pg).onclick = () => { playSound("navigate"); P.idx--; saveP(); practiceView(pid, key); };
   $("#next", pg).onclick = () => { playSound("navigate"); P.idx++; saveP(); window.scrollTo(0, 0); practiceView(pid, key); };
+  swipeOn(pg, d => { if (d < 0) { if (P.idx) $("#prev", pg).click(); } else if ($("#next", pg).disabled) toast("请先作答"); else $("#next", pg).click(); });
 }
 function practiceDone(p, key, qm, back) {
   const pid = p.id;
@@ -786,6 +835,7 @@ function examView(pid, sub, hid) {
   $("#clear", pg).onclick = () => { setPick(undefined); examView(pid); };
   $("#prev", pg).onclick = () => { playSound("navigate"); ex.idx--; saveEx(); window.scrollTo(0, 0); examView(pid); };
   $("#next", pg).onclick = () => { playSound("navigate"); if (ex.idx + 1 < ex.qs.length) { ex.idx++; saveEx(); window.scrollTo(0, 0); examView(pid); } else location.hash = `#/exam/${pid}/sheet`; };
+  swipeOn(pg, d => { if (d < 0) { if (ex.idx) $("#prev", pg).click(); } else $("#next", pg).click(); });
 }
 async function askSubmit(p, pid) {
   const ex = activeExam(pid); if (!ex) return;
@@ -1347,15 +1397,11 @@ const TEMPLATE = {
 // ---------- 设置 ----------
 function settingsView(sub) {
   if (sub === "account") return accountView();
-  if (sub === "read") return readSettingsView();
-  if (sub === "sound") return soundSettingsView();
   if (sub === "ai") return aiSettingsView();
   setBar("设置"); setTab("settings");
   render(`<div class="card">
       <a class="list-item link" href="#/settings/account"><span class="grow">账号与同步</span><span class="muted">${sbUser ? esc(sbUser.email) : "未登录"} ›</span></a>
       <a class="list-item link" href="#/settings/ai"><span class="grow">AI 服务</span><span class="muted">›</span></a>
-      <a class="list-item link" href="#/settings/read"><span class="grow">阅读</span><span class="muted">›</span></a>
-      <a class="list-item link" href="#/settings/sound"><span class="grow">音效</span><span class="muted">${soundVolume() ? soundVolume() + "%" : "关闭"} ›</span></a>
     </div>`);
 }
 function accountView() {
@@ -1371,17 +1417,6 @@ function accountView() {
       await store.logout(); sbUser = store.user; P = null; accountView();
     },
   });
-}
-function readSettingsView() {
-  setBar("阅读", "#/settings"); setTab("settings");
-  const pg = render(`<div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">正文字号 <span id="fs-v">${readSize()}</span></label><input id="fs" type="range" min="14" max="24" value="${readSize()}" style="width:100%"></div>`);
-  $("#fs", pg).oninput = e => { localStorage.setItem("zw_fs", e.target.value); $("#fs-v", pg).textContent = e.target.value; applySize(); };
-}
-function soundSettingsView() {
-  setBar("音效", "#/settings"); setTab("settings");
-  const pg = render(`<div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">音量 <span id="sv">${soundVolume()}%</span></label><input id="snd" type="range" min="0" max="100" value="${soundVolume()}" style="width:100%"></div>`);
-  $("#snd", pg).oninput = e => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = +e.target.value; localStorage.setItem("sc_settings", JSON.stringify(o)); $("#sv", pg).textContent = e.target.value + "%"; };
-  $("#snd", pg).onchange = () => playSound("correct");
 }
 const readSize = () => +(localStorage.getItem("zw_fs") || 17);
 const applySize = () => document.documentElement.style.setProperty("--read-size", readSize() + "px");
@@ -1407,9 +1442,10 @@ async function genView(pid) {
       : j.status === "waiting" && j.phase === "points_review" ? `<a class="btn secondary" href="#/p/${pid}">检查知识点</a><button id="gconfirm">确认知识点，生成讲解和题目</button>`
       : j.status === "running" ? `<button id="gcancel" class="ghost">停止</button>`
       : j.status === "paused" || j.status === "error" ? `<button id="gcancel" class="ghost">停止</button><button id="gretry">继续</button>`
-      : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">查看内容</a>` : "";
+      : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">查看内容</a><button id="grestart" class="ghost">重新开始生成</button>` : "";
+    const label = j.status === "running" || j.status === "waiting" ? PHASE_TEXT[j.phase] || j.phase : j.status === "done" ? "已完成" : j.status === "cancelled" ? "已停止" : j.status === "paused" ? "已暂停" : "出错";
     return `<div class="card gen-card ${esc(j.status)}">
-      <div class="kv"><span>${esc(PHASE_TEXT[j.phase] || j.phase)}</span><b>${esc(j.status === "running" ? (pr.total ? `${pr.done || 0}/${pr.total}` : "进行中") : j.status === "waiting" ? "待确认" : j.status === "done" ? "已完成" : j.status === "cancelled" ? "已停止" : j.status === "paused" ? "已暂停" : "出错")}</b></div>
+      <div class="kv"><span>${esc(label)}</span><b>${esc(j.status === "running" && pr.total ? `${pr.done || 0}/${pr.total}` : "")}</b></div>
       ${j.status === "running" && pr.total ? `<div class="deck-bar"><div style="width:${Math.round((pr.done || 0) / pr.total * 100)}%"></div></div>` : ""}
       ${(j.status === "error" || j.status === "paused") && j.error ? `<div class="err-text">${esc(j.error)}</div>` : ""}
       ${action ? `<div class="row" style="margin-top:10px">${action}</div>` : ""}
@@ -1420,6 +1456,7 @@ async function genView(pid) {
     const chars = S.sources.reduce((n, x) => n + x.chars, 0), est = estimate(chars), keyWhy = ai.ready();
     const qts = qtypesOf(p).filter(t => ["choice", "multi", "tf", "fill", "num"].includes(t.ui));
     const locked = active() && S.job.status !== "error";
+    const showGen = !S.job || S.job.status === "cancelled";
     pg.innerHTML = `${jobCard()}
       <div class="section-title">资料</div>
       <div class="card">
@@ -1427,14 +1464,14 @@ async function genView(pid) {
         ${locked ? "" : `<div class="row" style="margin-top:10px"><label class="btn secondary" style="margin:0">添加文件<input id="gfile" type="file" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label><button id="gpaste" class="secondary">粘贴文本</button></div>
         <div id="gpaste-box" style="display:none"><textarea id="gtxt" style="min-height:140px;margin-top:10px"></textarea><div class="row" style="margin-top:8px"><button class="ghost" id="gpaste-cancel">取消</button><button id="gpaste-ok">添加</button></div></div>`}
       </div>
-      ${active() ? "" : `<div class="section-title">生成</div>
+      ${showGen ? `<div class="section-title">生成</div>
       <div class="card">
         <label style="margin-top:0">讲解语言</label><select id="glang">${Object.entries(LANG_NAMES).map(([k, v]) => `<option value="${k}" ${k === S.lang ? "selected" : ""}>${v}</option>`).join("")}</select>
         <label>题型</label><div class="chk-list">${qts.map(t => `<label class="chk"><input type="checkbox" class="gqt" value="${esc(t.id)}" checked> ${esc(t.name)}</label>`).join("") || `<span class="muted">项目里没有可自动出题的题型</span>`}</div>
-        <div class="kv" style="margin-top:12px"><span>模型</span><a href="#/settings/ai">${esc(keyWhy ? keyWhy : `${ai.provider()} · ${ai.model()}`)}</a></div>
+        <div class="kv" style="margin-top:12px"><span>模型</span><a href="#/settings/ai">${esc(keyWhy ? keyWhy : `${PROVIDERS[ai.provider()]?.name || ai.provider()} · ${ai.model()}`)}</a></div>
         <div class="kv"><span>预计用量</span><b>${est.calls} 次请求 · 约 ${fmtTokens(est.tokens)} tokens</b></div>
         <button id="gstart" style="width:100%;margin-top:12px" ${S.sources.length && !keyWhy ? "" : "disabled"}>开始生成</button>
-      </div>`}`;
+      </div>` : ""}`;
     const busy = (on, el) => { S.busy = on; pg.querySelectorAll("button, input").forEach(b => { b.disabled = on; }); if (!on) draw(); };
     $("#gfile", pg)?.addEventListener("change", async e => {
       const files = [...e.target.files]; if (!files.length) return; busy(true);
@@ -1453,7 +1490,7 @@ async function genView(pid) {
     $("#gpaste-ok", pg)?.addEventListener("click", async () => {
       const text = $("#gtxt", pg).value.trim(); if (!text) return;
       busy(true);
-      try { S.sources.push(await gen.addSource(pid, `粘贴的文本 ${S.sources.length + 1}`, text)); playSound("click"); } catch (er) { genErr(er); }
+      try { S.sources.push(await gen.addSource(pid, `粘贴的文本 ${S.sources.filter(x => /^粘贴的文本/.test(x.name)).length + 1}`, text)); playSound("click"); } catch (er) { genErr(er); }
       busy(false);
     });
     pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
@@ -1467,6 +1504,19 @@ async function genView(pid) {
       busy(true);
       try { await syncNow(); const r = await gen.call("start", { projectId: pid, opts: { lang: S.lang, qtypes, provider: ai.provider(), model: ai.model() } }); S.job = r.job; genJobs.set(pid, r.job); playSound("done"); }
       catch (er) { genErr(er); if (er.code === "job_exists") { try { S.job = await gen.latest(pid); } catch {} } }
+      busy(false); poll();
+    });
+    $("#grestart", pg)?.addEventListener("click", async () => {
+      if (!S.sources.length) return toast("请先添加资料");
+      if (!await confirmBox("重新开始生成", `将删除本项目现有的全部章节、知识点和题目，按当前资料重新生成。预计 ${est.calls} 次请求、约 ${fmtTokens(est.tokens)} tokens（按实际用量计费）。`, "重新生成", "取消", true)) return;
+      busy(true);
+      try {
+        const c = store.ctx();
+        const ids = [...chaptersOf(pid).map(x => x.id), ...all("lk").filter(k => k.data.projectId === pid).map(k => k.id)];
+        if (ids.length && !await remove(ids, c)) throw new Error("删除失败");
+        await syncNow();
+        const r = await gen.call("start", { projectId: pid, opts: { lang: S.lang, qtypes: qts.map(t => t.id), provider: ai.provider(), model: ai.model() } }); S.job = r.job; genJobs.set(pid, r.job); playSound("done");
+      } catch (er) { genErr(er); }
       busy(false); poll();
     });
     $("#gconfirm", pg)?.addEventListener("click", async () => {

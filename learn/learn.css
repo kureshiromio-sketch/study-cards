@@ -161,3 +161,22 @@ button.list-item, a.list-item { width: 100%; }
 .chk-list .chk { margin: 0; }
 .gen-card .deck-bar { margin: 8px 0 0; }
 .gen-pending { padding: 10px 0; }
+
+/* ---- 1.04a：顶部标题栏只在二级页显示；右上角固定 ☰ 菜单；禁用下拉刷新 ---- */
+html, body { overscroll-behavior-y: none; }
+body.no-bar #bar { display: none; }
+body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
+#bar { padding-right: 56px; }
+#menu { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 10px; z-index: 6; font-size: 24px; padding: 4px 8px; }
+#menu-pop { position: fixed; inset: 0; z-index: 20; }
+#menu-pop[hidden] { display: none; }
+.menu-card { position: absolute; top: calc(46px + env(safe-area-inset-top)); right: 10px; width: min(300px, calc(100vw - 20px)); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.menu-row + .menu-row { border-top: 1px solid var(--line); }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper b { min-width: 24px; text-align: center; }
+.stepper button { min-height: 0; padding: 2px 10px; font-size: 18px; }
+.stepper input[type=range] { width: 120px; }
+.mini-title { display: flex; align-items: center; justify-content: space-between; }
+.mini-nav { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 400; }
+.mini-nav button { min-height: 0; padding: 0 10px; font-size: 18px; line-height: 1.4; }

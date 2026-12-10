@@ -12,6 +12,7 @@ run 4-wordgo-guard node wordgo/tests/guard.run.cjs
 run 5-wordgo-ui node wordgo/tests/ui.test.cjs
 run 6-learn node tests/regression/learn/t2.js
 run 6b-learn-gen node tests/regression/learn/gen.test.cjs
+run 6e-learn-ui node tests/regression/learn/ui.test.cjs
 run 6c-learn-gen-handler node tests/learn-gen/handler.test.mjs
 run 6d-learn-gen-build node tools/build-learn-gen.mjs --check
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/

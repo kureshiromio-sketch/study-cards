@@ -63,7 +63,7 @@ function makePdf(text) {
   ok(await pg.locator('a[href="#/gen/' + pid + '"]').count() === 1, '项目设置里有「AI 生成」入口');
   await pg.click('a[href="#/gen/' + pid + '"]'); await sleep(1200);
   ok(/暂无资料/.test(await body()) && await pg.locator('#gstart').isDisabled(), '登录后：没有资料，开始按钮不可用');
-  ok(/openai · gpt-test/.test(await body()), '显示当前模型', await text('.kv a'));
+  ok(/OpenAI · gpt-test/.test(await body()), '显示当前模型（服务商用正式名称）', await text('.kv a'));
 
   // 上传 txt / docx / pdf
   const txt = Array.from({ length: 40 }, (_, i) => `第${i + 1}節 簿記の基礎。` + '資産・負債・純資産の関係を説明する。'.repeat(8)).join('\n\n');
@@ -78,7 +78,7 @@ function makePdf(text) {
   ok(/预计用量/.test(bd) && /次请求/.test(bd) && !(await pg.locator('#gstart').isDisabled()), '有资料后显示预计用量，可以开始');
   // 粘贴文本
   await pg.click('#gpaste'); await pg.fill('#gtxt', '补充说明：貸借対照表の等式。'); await pg.click('#gpaste-ok'); await sleep(800);
-  ok(st.lg.db.st.sources.length === 4 && /粘贴的文本 4/.test(await body()), '粘贴文本作为第 4 份资料');
+  ok(st.lg.db.st.sources.length === 4 && /粘贴的文本 1/.test(await body()) && !/粘贴的文本 4/.test(await body()), '粘贴文本按粘贴次数编号：粘贴的文本 1');
   // 删除一份
   await pg.click('[data-del="' + pdf.id + '"]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(600);
   ok(st.lg.db.st.sources.length === 3 && !/past\.pdf/.test(await body()), '删除资料');
@@ -125,7 +125,7 @@ function makePdf(text) {
   await pg.screenshot({ path: '/tmp/t/gen-4-done.png', fullPage: true });
   await pg.goto(B + '#/c/' + pid + '/' + c1.id); await sleep(1500);
   bd = await body();
-  ok((await pg.locator('.gen-pending').count()) === 0 && /这是讲解正文/.test(bd) && (await pg.locator('.qbox').count()) === 4 && /课后练习（\d+ 题）/.test(bd), '章节页：讲解、每点 2 道小题、课后练习按钮', bd.slice(0, 120).replace(/\n/g, ' '));
+  ok((await pg.locator('.gen-pending').count()) === 0 && /这是讲解正文/.test(bd) && (await pg.locator('.qbox').count()) === 2 && (await pg.locator('.mini-nav').count()) === 2 && /1\/2/.test(bd) && /课后练习（\d+ 题）/.test(bd), '章节页：讲解、每点 2 道小题（一题一张卡，显示 1/2）、课后练习按钮', bd.slice(0, 120).replace(/\n/g, ' '));
   await pg.screenshot({ path: '/tmp/t/gen-5-chapter.png', fullPage: true });
   // 答一道生成的题，能判分
   await pg.click('.qbox .opt >> nth=1'); await sleep(400);
@@ -141,13 +141,13 @@ function makePdf(text) {
   st.genAI = kind => (kind === 'content' ? { status: 500, body: { error: { message: 'boom' } } } : null);
   await pg.click('[data-regen]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
   await pg.goto(B + '#/gen/' + pid); await sleep(1200);
-  ok(/出错/.test(await body()) && /500/.test(await body()) && (await pg.locator('#gretry').count()) === 1, '生成出错：显示错误和「继续」');
+  ok(/出错/.test(await body()) && /AI 服务暂时不可用（500）/.test(await body()) && !/boom/.test(await body()) && (await pg.locator('#gretry').count()) === 1, '生成出错：正式提示（不带原始报错）和「继续」');
   await pg.screenshot({ path: '/tmp/t/gen-6-error.png', fullPage: true });
   st.genAI = null;
   await pg.click('#gretry'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已完成/, 15000), '继续 → 完成');
   // 因每日上限暂停：当天打开不动，第二天打开自动继续
-  const jobRow = [...st.lg.db.st.jobs.values()][0];
+  const jobRow = [...st.lg.db.st.jobs.values()].at(-1);
   Object.assign(jobRow, { status: 'paused', error: '已达到每日请求上限（200 次），次日打开 App 后自动继续', updated_at: new Date().toISOString() });
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   ok(jobRow.status === 'paused' && (await pg.locator('#gretry').count()) === 1 && /每日请求上限/.test(await body()), '当天暂停：保持暂停，显示原因和「继续」');
@@ -162,6 +162,18 @@ function makePdf(text) {
   await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
   ok(/已停止/.test(await body()) && (await pg.locator('#gstart').count()) === 1, '停止后可以重新开始');
   st.genAI = null;
+  // 停止后重新开始生成（走完三阶段）→ 完成后的卡片
+  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
+  ok(await waitText(/已完成/, 15000), '停止后重新开始 → 完成');
+  // 完成后：不再显示「开始生成」，改为「重新开始生成」（删除现有内容后从头生成）
+  ok((await pg.locator('#gstart').count()) === 0 && (await pg.locator('#grestart').count()) === 1 && !/^已完成\s*已完成/m.test(await body()), '完成后：收起生成卡，显示「重新开始生成」，状态不重复');
+  await pg.click('#grestart'); await sleep(200);
+  ok(/删除本项目现有的全部章节/.test(await text('.modal-card')) && /次请求/.test(await text('.modal-card')), '重新开始：确认框写明后果和用量');
+  await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  ok([...st.lg.db.st.jobs.values()].at(-1).phase === 'chapters_review' && !st.rowsOf(UA).some(r => r.kind === 'lc' && !r.deleted && r.id === c1.id), '重新开始：旧章节已删除，新任务跑到章节待确认', [...st.lg.db.st.jobs.values()].map(j => j.phase + '/' + j.status).join());
+  await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
+  ok(await waitText(/已完成/, 15000), '重新开始 → 两次确认 → 完成');
   // 003 没执行：提示暂不可用
   st.lgMissing = true;
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);

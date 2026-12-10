@@ -63,6 +63,14 @@ export function parseJSON(text) {
   if (b <= a) return null;
   try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
 }
+// 讲解正文开头若是与知识点标题相同的一行（标题、粗体），去掉，避免和卡片标题重复
+const normTitle = t => String(t || "").replace(/^[#\s*_>]+|[\s*_:：。.]+$/g, "").replace(/\s+/g, "").toLowerCase();
+export function stripTitle(body, title) {
+  const lines = String(body || "").split("\n"); let i = 0;
+  while (i < lines.length && !lines[i].trim()) i++;
+  if (i < lines.length && normTitle(lines[i]) && normTitle(lines[i]) === normTitle(title)) return lines.slice(i + 1).join("\n").replace(/^\s+/, "");
+  return String(body || "");
+}
 // 去掉错误信息里的密钥和类似密钥的片段（上游 401 时常把部分密钥写进错误信息）
 export function scrub(text, key) {
   let s = String(text ?? "");
@@ -215,7 +223,12 @@ export function createHandler(deps) {
       catch (e) { clearTimeout(timer); throw new Error(ac.signal.aborted ? "AI 服务响应超时" : "无法连接 AI 服务"); }
       clearTimeout(timer);
       const text = await res.text();
-      if (!res.ok) { let m = text; try { const j = JSON.parse(text); m = j.error?.message || j.message || text; } catch {} const e = new Error(`AI 服务错误 ${res.status}：${scrub(String(m).slice(0, 300), key)}`); if (res.status === 401 || res.status === 403) e.fatal = true; throw e; }
+      if (!res.ok) {
+        let m = text; try { const j = JSON.parse(text); m = j.error?.message || j.message || text; } catch {}
+        log("upstream error", res.status, scrub(String(m).slice(0, 300), key));
+        const e = new Error(res.status === 401 || res.status === 403 ? `API 密钥无效或没有权限（${res.status}）` : res.status === 429 ? "AI 服务请求过于频繁（429）" : res.status >= 500 ? `AI 服务暂时不可用（${res.status}）` : `AI 服务拒绝了请求（${res.status}）`);
+        if (res.status === 401 || res.status === 403) e.fatal = true; throw e;
+      }
       let j; try { j = JSON.parse(text); } catch { throw new Error("AI 服务返回了无法解析的内容"); }
       const usage = j.usage || {};
       const tokens = Number.isFinite(usage.total_tokens) ? usage.total_tokens : (usage.prompt_tokens || usage.input_tokens || 0) + (usage.completion_tokens || usage.output_tokens || 0);
@@ -316,7 +329,7 @@ export function createHandler(deps) {
       if (pending.length) {
         const k = pending[0], c = cs.find(x => x.id === k.data.chapterId);
         const r = await callAI(job, PROMPTS.content(job, c.data, k.data, segText(segs, k.data.gen.segs?.length ? k.data.gen.segs : plan.chapters[c.id]?.segs), qtypes));
-        const body = str(r.body); if (body.length < 20) throw new Error("AI 没有给出讲解");
+        const body = stripTitle(str(r.body), k.data.title); if (body.length < 20) throw new Error("AI 没有给出讲解");
         const quiz = (Array.isArray(r.quiz) ? r.quiz : []).map((q, i) => normalizeQuestion(q, qtypes, `${k.data.key}q${i + 1}`)).filter(Boolean).slice(0, 3);
         await putItems(job, [{ id: k.id, kind: "lk", data: { ...k.data, body, quiz, gen: { segs: k.data.gen.segs, at: Date.now() } } }]);
       } else {

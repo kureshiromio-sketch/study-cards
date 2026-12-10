@@ -77,7 +77,7 @@ export async function fileToText(file) {
   if (ext === "docx") text = docxXmlToText(new TextDecoder().decode(await unzipEntry(buf, "word/document.xml")));
   else if (ext === "pdf") text = await pdfToText(buf);
   else if (["txt", "md", "text", "csv", ""].includes(ext) || /^text\//.test(file.type)) text = decodeText(buf);
-  else throw new Error("不支持的文件类型，请上传 txt、docx 或 PDF");
+  else throw new Error("不支持的文件类型，请上传 TXT、DOCX 或 PDF");
   text = String(text).replace(/\r\n?/g, "\n").trim();
   if (!text) throw new Error("文件里没有文字");
   if (text.length > MAX_FILE_CHARS) throw new Error(`文件过大（${Math.round(text.length / 10000)} 万字），单个文件最多 ${MAX_FILE_CHARS / 10000} 万字`);

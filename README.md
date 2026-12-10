@@ -36,3 +36,4 @@ AI 生成（第二期，1.04a）：项目 ⋯ → AI 生成，上传考纲 / 教
 云端函数 `supabase/functions/learn-gen/`（`handler.js` 为源码，`index.ts` 由 `node tools/build-learn-gen.mjs` 生成）按步执行：大纲 → 章节（待确认）→ 知识点（待确认）→ 讲解 + 小题 + 课后练习；每步结果立即写进 `items`，租约 + 自调用接力，App 关掉也能继续；AI 请求经 ai-proxy 同一套密钥与用量上限。
 用户在待确认阶段改过的章节、知识点都保留；`lk.data.gen.pending` / `lc.data.gen.pracPending` 表示正在（重新）生成。
 测试：`tests/learn-gen/handler.test.mjs`（云端函数）、`tests/pg/learn-gen.sh`（数据库）、`tests/regression/learn/gen.test.cjs`（界面）。部署步骤见 `docs/知万物-AI生成-部署步骤.md`。
+界面（1.04a）：学习、设置两个顶层页不显示标题栏，右上角固定 ☰ 菜单（正文字号、音效音量）；二级页保留小返回图标和标题；不显示同步状态点，同步失败只提示一次；知识点小练习、课后练习、模拟考一题一张卡，左滑下一张、右滑上一张（与刷题 App 一致）；禁用浏览器下拉刷新（`overscroll-behavior-y: none`）。界面测试 `tests/regression/learn/ui.test.cjs`。
