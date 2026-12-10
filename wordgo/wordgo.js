@@ -9,6 +9,7 @@
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
+import { renderAccount } from "../shared/account.js";
 import * as C from "./core.js?v=1.02b";
 const VERSION = "1.02b";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -129,7 +130,7 @@ const sbKey = () => readLS("sc_settings").supabaseKey || window.APP_CONFIG?.SUPA
 let sb = null, sbUser = null;
 const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
-  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false,
+  app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false, settingsHash: "#/settings",
   onSyncState: setDot,
   confirmClaim: n => confirmBox(`此设备上有 ${n} 条未同步的学习记录，是否归入当前账户？`, "归入", "暂不"),
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
@@ -1019,19 +1020,18 @@ async function settingsView(g, sub) {
     on("#cap", "oninput", e => { settings.dailyCap = +e.target.value; $("#cap-v").textContent = settings.dailyCap; saveSettings(); });
     on("#ai-save", "onclick", () => { save(); toast("已保存"); });
   } else if (sub === "account") {
-    V().innerHTML = `<div class="card">${!sb ? `<p class="muted">云同步不可用</p>` : sbUser ? `<div class="kv"><span>账户</span><b>${esc(sbUser.email)}</b></div><div class="row" style="margin-top:10px"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
-      `<label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:10px">登录</button>`}</div>`;
-    $("#sync")?.addEventListener("click", () => syncNow(true));
-    $("#logout")?.addEventListener("click", async () => {
-      toast("正在同步…", 3000);
-      const kept = await store.logout();
-      toast(kept ? `已退出登录，${kept} 条未同步记录已保存在此设备` : "已退出登录", 4000);
-      settingsView(view.gen, "account");
-    });
-    $("#login")?.addEventListener("click", async () => {
-      const { error } = await store.login($("#em").value.trim(), $("#pw").value);
-      if (error) return toast("登录失败：" + error.message, 4000);
-      toast("登录成功"); if (view.name === "settings") settingsView(view.gen, "account");
+    V().innerHTML = `<div class="card" id="acc"></div>`;
+    renderAccount($("#acc"), store, {
+      toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
+      onChange: () => { sbUser = store.user; if (view.name === "settings") settingsView(view.gen, "account"); },
+      onSync: () => syncNow(true),
+      onLogout: async () => {
+        // 退出前先尽量上传；没传完的记录由共享模块按账号保管，不删除
+        toast("正在同步…", 3000);
+        const kept = await store.logout(); sbUser = store.user;
+        toast(kept ? `已退出登录，${kept} 条未同步记录已保存在此设备` : "已退出登录", 4000);
+        settingsView(view.gen, "account");
+      },
     });
   }
 }

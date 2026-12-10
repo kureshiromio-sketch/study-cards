@@ -15,6 +15,7 @@
 // 题目 Q = { id, type, q, options?, answer, note, match?, tol?, unit?, rubric?, partial?, flag? }
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
+import { renderAccount } from "../shared/account.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "1.02a";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -1302,36 +1303,16 @@ function settingsView(sub) {
 }
 function accountView() {
   setBar("账号与同步", "#/settings"); setTab("settings");
-  const pg = render(`<div class="card">${!sb ? `<div class="muted">云同步未配置</div>` : sbUser ? `<label style="margin-top:0">账号</label><div><b>${esc(sbUser.email)}</b></div>
-      <div class="row" style="margin-top:12px"><button id="sync">立即同步</button><button id="logout" class="ghost">退出登录</button></div>`
-      : `<label style="margin-top:0">邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password">
-      <button id="login" style="width:100%;margin-top:12px">登录</button>
-      <div class="row" style="margin-top:8px"><button id="signup" class="ghost">注册</button><button id="forgot" class="ghost">忘记密码</button></div>`}</div>`);
-  $("#sync", pg)?.addEventListener("click", () => syncNow(true));
-  $("#logout", pg)?.addEventListener("click", async () => {
-    const left = [...items.values()].filter(it => it.dirty && !it.local).length;
-    if (!await confirmBox("退出登录", `退出后将清除本设备上的学习数据。${left ? `\n${left} 条记录尚未同步，将保留在本设备，重新登录后上传。` : ""}`, "退出", "取消")) return;
-    await store.logout(); P = null; accountView();
-  });
-  const cred = () => { const email = $("#em", pg).value.trim(), password = $("#pw", pg).value; if (!email || password.length < 6) { toast("请输入邮箱和 6 位以上的密码"); return null; } return { email, password }; };
-  $("#login", pg)?.addEventListener("click", async () => {
-    const c = cred(); if (!c) return;
-    const { error } = await store.login(c.email, c.password);
-    if (error) return toast("登录失败：" + error.message, 4000);
-    toast("登录成功"); accountView();
-  });
-  $("#signup", pg)?.addEventListener("click", async () => {
-    const c = cred(); if (!c) return;
-    const { data, error } = await sb.auth.signUp(c);
-    if (error) return toast("注册失败：" + error.message, 4000);
-    if (!data.session) return toast("确认邮件已发送", 4000);
-    await store.setSession(data.session); toast("注册成功"); accountView();
-  });
-  $("#forgot", pg)?.addEventListener("click", async () => {
-    const email = $("#em", pg).value.trim(); if (!email) return toast("请输入邮箱");
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname.replace(/learn\/.*$/, "") });
-    if (error) return toast("发送失败：" + error.message, 4000);
-    toast("重设密码邮件已发送", 4000);
+  const pg = render(`<div class="card" id="acc"></div>`);
+  renderAccount($("#acc", pg), store, {
+    toast, sound: k => playSound(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
+    onChange: () => { sbUser = store.user; accountView(); },
+    onSync: () => syncNow(true),
+    onLogout: async () => {
+      const left = [...items.values()].filter(it => it.dirty && !it.local).length;
+      if (!await confirmBox("退出登录", `退出后将清除本设备上的学习数据。${left ? `\n${left} 条记录尚未同步，将保留在本设备，重新登录后上传。` : ""}`, "退出", "取消")) return;
+      await store.logout(); sbUser = store.user; P = null; accountView();
+    },
   });
 }
 function readSettingsView() {

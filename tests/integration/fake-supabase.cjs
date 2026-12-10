@@ -21,6 +21,8 @@ function createState() {
   };
   st.ts = () => st.fixedTs || new Date(Date.UTC(2026, 0, 1) + (++st.clock) * 1000).toISOString().replace('Z', '000+00:00');
   st.put = (user_id, r) => { const row = { user_id, id: r.id, kind: r.kind, data: r.data, updated_at: r.updated_at, deleted: !!r.deleted, ...(r.rev !== undefined ? { rev: r.rev } : {}), server_ts: st.ts() }; st.rows.set(user_id + '|' + r.id, row); return row; };
+  // 邮件链接 / OAuth 回跳时地址栏里的参数
+  st.tokenHash = (email, type) => { const u = st.users[email]; const ttl = st.tokenTtl; return new URLSearchParams({ access_token: jwt(u.id, email, ttl), refresh_token: 'rt-' + email, expires_in: String(ttl), expires_at: String(Math.floor(Date.now() / 1000) + ttl), token_type: 'bearer', ...(type && type !== 'bearer' ? { type } : {}) }).toString(); };
   st.rowsOf = uid => [...st.rows.values()].filter(r => r.user_id === uid);
   st.uploads = () => st.log.filter(x => x.method === 'POST' && x.path.startsWith('/rest/v1/items')).flatMap(x => x.body || []);
   return st;
@@ -52,6 +54,30 @@ async function install(context, st) {
     if (method === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     const auth = (req.headers()['authorization'] || '').replace(/^Bearer /, '');
     const claims = decode(auth); const sub = claims?.sub && !st.revoked.has(claims.sub) && claims.exp > Date.now() / 1000 ? claims.sub : null;
+    // Google 登录（模拟）：浏览器跳到 /authorize，直接 302 回 redirect_to，地址栏带 #access_token…（Supabase 默认的 implicit 流程）
+    if (url.pathname === '/auth/v1/authorize') {
+      const to = url.searchParams.get('redirect_to');
+      if (st.oauthError) return route.fulfill({ status: 302, headers: { location: to + '#error=server_error&error_description=' + encodeURIComponent(st.oauthError) } });
+      const email = st.googleEmail || 'a@test'; if (!st.users[email]) st.users[email] = { id: '33333333-3333-4333-8333-333333333333', pw: null };
+      st.oauth = { provider: url.searchParams.get('provider'), to, prompt: url.searchParams.get('prompt') };
+      return route.fulfill({ status: 302, headers: { location: to + '#' + st.tokenHash(email, 'bearer') } });
+    }
+    if (url.pathname === '/auth/v1/recover') { st.recover = { email: body?.email, to: url.searchParams.get('redirect_to') }; return json(200, {}); }
+    if (url.pathname === '/auth/v1/signup') {
+      if (st.users[body.email]) return json(422, { code: 'user_already_exists', msg: 'User already registered' });
+      const id = '44444444-4444-4444-8444-' + String(Object.keys(st.users).length).padStart(12, '0');
+      st.users[body.email] = { id, pw: body.password };
+      st.signup = { email: body.email, to: url.searchParams.get('redirect_to') };
+      const user = { id, email: body.email, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+      if (st.confirmSignup) return json(200, user);
+      return json(200, { access_token: jwt(id, body.email), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'rt-' + body.email, user });
+    }
+    if (url.pathname === '/auth/v1/user' && method === 'PUT') {
+      if (!sub) return json(401, { code: 401, msg: 'invalid JWT' });
+      const email = Object.keys(st.users).find(e => st.users[e].id === sub);
+      if (body?.password) { if (body.password === st.users[email].pw) return json(422, { code: 'same_password', msg: 'New password should be different from the old password.' }); st.users[email].pw = body.password; st.pwChanged = (st.pwChanged || 0) + 1; }
+      return json(200, { id: sub, email, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {} });
+    }
     if (url.pathname === '/auth/v1/token') {
       if (st.authDelay) await new Promise(r => setTimeout(r, st.authDelay));
       const gt = url.searchParams.get('grant_type');
@@ -64,7 +90,7 @@ async function install(context, st) {
     if (url.pathname === '/auth/v1/user') {
       if (!sub) return json(401, { code: 401, msg: 'invalid JWT' });
       const email = Object.keys(st.users).find(e => st.users[e].id === sub);
-      return json(200, { id: sub, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} });
+      const prov = st.users[email]?.pw ? ['email'] : ['google']; return json(200, { id: sub, email, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: prov[0], providers: prov }, user_metadata: {} });
     }
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     if (url.pathname === '/rest/v1/items') {

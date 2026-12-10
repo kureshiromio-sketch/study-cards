@@ -8,6 +8,7 @@
 //   rbp  阅读位置  id rbp_<书>                    { sid, idx, at }
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
+import { renderAccount } from "../shared/account.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 const VERSION = "1.02a";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -1192,19 +1193,17 @@ function readingSettingsView() {
 }
 function accountSettingsView() {
   setBar("账号与同步", "#/settings"); setTab("settings");
-  $("#view").innerHTML = `<div class="card">${!sb ? `<p class="muted">云同步不可用</p>` : sbUser ? `<div class="kv"><span>账号</span><span class="muted">${esc(sbUser.email)}</span></div><div class="row" style="margin-top:14px"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
-    `<label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:14px">登录</button>`}</div>`;
-  $("#sync")?.addEventListener("click", () => syncNow(true));
-  $("#logout")?.addEventListener("click", async () => {
-    // 退出前先把能上传的上传；上传不了的、只存本机的书，都按这个账号保管在这台设备上
-    await store.logout();
-    toast("已退出登录");
-    accountSettingsView();
-  });
-  $("#login")?.addEventListener("click", async () => {
-    const { error } = await store.login($("#em").value.trim(), $("#pw").value);
-    if (error) { playSound("error"); return toast("登录失败：" + error.message, 4000); }
-    playSound("success"); toast("登录成功"); accountSettingsView();
+  $("#view").innerHTML = `<div class="card" id="acc"></div>`;
+  renderAccount($("#acc"), store, {
+    toast, sound: playSound,
+    onChange: () => { sbUser = store.user; accountSettingsView(); },
+    onSync: () => syncNow(true),
+    onLogout: async () => {
+      // 退出前先把能上传的上传；上传不了的、只存本机的书，都按这个账号保管在这台设备上
+      const kept = await store.logout(); sbUser = store.user;
+      toast(kept ? `已退出。${kept} 条记录（未同步的修改、仅存本机的书）已保留在本设备，重新登录后恢复` : "已退出", 5000);
+      accountSettingsView();
+    },
   });
 }
 
