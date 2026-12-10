@@ -8,7 +8,7 @@ defaults:
     shell: bash
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
   postgres:
     # 真实 PostgreSQL 16 引擎 + Supabase 最小兼容层（auth.uid()、authenticated/anon 角色）上的检查。不是真实 Supabase/PostgREST。
     # 任何一项断言失败 ⇒ 脚本非零退出 ⇒ 这一步失败 ⇒ job 失败。日志上传（always）不影响结果。
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       pg:
