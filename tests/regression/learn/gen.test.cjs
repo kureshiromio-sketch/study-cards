@@ -181,6 +181,10 @@ function makePdf(text) {
   // 有一场未交卷的模拟考
   await pg.goto(B + '#/exam/' + pid); await sleep(600); await pg.click('#start'); await sleep(600);
   await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300); await pg.click('.modal-card .o').catch(() => {}); await sleep(300);
+  // 上次学到错题本（首页「继续学习」会指向这里）
+  await pg.goto(B + '#/wrong/' + pid); await sleep(500);
+  await pg.goto(B + '#/'); await sleep(600);
+  const homeBtn0 = await text('.proj .cont');
   await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   // 取消「填空题」
   await pg.uncheck('.gqt[value="fill"]');
@@ -199,14 +203,20 @@ function makePdf(text) {
   const jl = [...st.lg.db.st.jobs.values()].at(-1);
   ok(jl.opts.replace === true && jl.opts.qtypes.join() === 'choice,tf', '重新开始：用的是重选后的题型（不含填空）', jl.opts.qtypes.join());
   ok(st.rowsOf(UA).filter(r => ['lc', 'lk'].includes(r.kind) && !r.deleted).map(r => r.id).sort().join() === contentBefore, '新章节生成出错时：旧内容仍在');
-  ok(await pg.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(!g.result || g.result.deleted); }; }), pid), '启动成功后：未交卷的模拟考作废');
+  ok(await pg.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(!!g.result && !g.result.deleted); }; }), pid), '启动成功但新章节生成出错：未交卷的模拟考仍在（和旧内容一样等替换时才作废）');
   st.genAI = null;
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   await pg.click('#gretry'); await sleep(1500); await st.lg.settle();
   ok([...st.lg.db.st.jobs.values()].at(-1).phase === 'chapters_review' && !st.rowsOf(UA).some(r => r.kind === 'lc' && !r.deleted && r.id === c1.id), '新章节写入时旧章节一起替换，任务到章节待确认');
+  await pg.goto(B + '#/'); await sleep(1500);
+  ok(await pg.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(!g.result || g.result.deleted); }; }), pid), '替换之后：未交卷的模拟考作废');
+  const homeBtn1 = await text('.proj .cont');
+  ok(/错题本/.test(homeBtn0) && /开始学习/.test(homeBtn1) && !/错题本/.test(homeBtn1), '替换之后：首页主按钮回到「开始学习」，不再指向旧的学习位置', `${homeBtn0} → ${homeBtn1}`);
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已完成/, 15000), '重新开始 → 两次确认 → 完成');
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
+  ok(!(await pg.isChecked('.gqt[value="fill"]')) && await pg.isChecked('.gqt[value="' + (await pg.locator('.gqt').first().getAttribute('value')) + '"]'), '再次重新生成：题型默认沿用上一次任务的选择');
   // 003 没执行：提示暂不可用
   st.lgMissing = true;
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);

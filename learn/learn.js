@@ -190,13 +190,29 @@ async function genAutoResume(j) {
   if (!j || j.status !== "paused" || dayOf(j.updated_at) === dayOf(Date.now())) return j;
   try { return (await gen.call("run", { jobId: j.id })).job || j; } catch { return j; }
 }
+// 重新开始生成：云端写入新章节、替换旧内容之后（阶段已过 chapters），本机作废该项目未交卷的模拟考、清掉上次学到的位置；每个任务只做一次
+const REPL_KEY = "zw_replaced";
+function applyReplaced(list) {
+  let done = {}; try { done = JSON.parse(localStorage.getItem(REPL_KEY) || "{}"); } catch {}
+  let changed = false;
+  for (const j of list || []) {
+    if (!j?.opts?.replace || done[j.id] || ["outline", "chapters"].includes(j.phase)) continue;
+    done[j.id] = Date.now(); changed = true;
+    if (activeExam(j.project_id)) remove(["lex_" + j.project_id]);
+    forgetProjectPos(j.project_id);
+  }
+  if (changed) { const old = Date.now() - 60 * 86400000; for (const k of Object.keys(done)) if (done[k] < old) delete done[k]; try { localStorage.setItem(REPL_KEY, JSON.stringify(done)); } catch {} }
+  return changed;
+}
 // 读取所有未结束的任务；有变化时返回 true
 async function refreshGenJobs() {
   if (gen.ready()) { const had = genJobs.size > 0; genJobs.clear(); return had; }
-  let list; try { list = await gen.active(); } catch { return false; }
+  let replaced = false;
+  try { replaced = applyReplaced(await gen.recent(new Date(Date.now() - 30 * 86400000).toISOString())); } catch {}
+  let list; try { list = await gen.active(); } catch { return replaced; }
   genJobs.clear(); for (const j of list) if (!genJobs.has(j.project_id)) genJobs.set(j.project_id, await genAutoResume(j));
   const sig = [...genJobs.values()].map(j => `${j.project_id}:${j.phase}:${j.status}:${j.progress?.done}`).join("|");
-  const changed = sig !== genSig; genSig = sig; return changed;
+  const changed = sig !== genSig; genSig = sig; return changed || replaced;
 }
 // 每 4 秒看一次任务；阶段 / 进度有变化时先同步（把服务器写好的章节、知识点拉下来）再回调
 function startGenPoll(pid, cb) {
@@ -204,7 +220,7 @@ function startGenPoll(pid, cb) {
   const tick = async () => {
     let j = null; try { j = await gen.latest(pid); } catch {}
     if (!j) { genTimer = null; return; }
-    const prev = genJobs.get(pid); genJobs.set(pid, j);
+    const prev = genJobs.get(pid); genJobs.set(pid, j); applyReplaced([j]);
     const moved = !prev || prev.status !== j.status || prev.phase !== j.phase || (prev.progress?.done || 0) !== (j.progress?.done || 0);
     if (moved) await syncNow();
     // 云端执行者超过租约时长没有任何更新（例如函数实例被回收、自调用没发出去）：从断点接着跑
@@ -1432,10 +1448,13 @@ async function genView(pid) {
   if (why) { render(`<div class="card"><div class="muted">${esc(why)}</div>${why === "请先登录" ? `<a class="btn secondary" style="margin-top:10px" href="#/settings/account">登录</a>` : ""}</div>`); return; }
   const pg = render(`<div class="card"><div class="muted">正在读取…</div></div>`);
   const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false, qtOff: new Set() }; // qtOff：用户取消勾选的题型（重绘时保留）
-  try { [S.job, S.sources] = await Promise.all([gen.latest(pid), gen.sources(pid)]); S.job = await genAutoResume(S.job); await ai.refresh().catch(() => {}); }
+  try { [S.job, S.sources] = await Promise.all([gen.latest(pid), gen.sources(pid)]); S.job = await genAutoResume(S.job); applyReplaced([S.job]); await ai.refresh().catch(() => {}); }
   catch (e) { if (pg.isConnected) pg.innerHTML = `<div class="card"><div class="muted">${esc(e.message)}</div></div>`; return; }
   if (!pg.isConnected) return;
   if (S.job) genJobs.set(pid, S.job);
+  // 重新生成时题型默认沿用上一次任务的选择（讲解语言本来就记住了）
+  const lastQt = S.job?.opts?.qtypes;
+  if (Array.isArray(lastQt) && lastQt.length) for (const t of qtypesOf(p)) if (!lastQt.includes(t.id)) S.qtOff.add(t.id);
   const active = () => S.job && GEN_ACTIVE.includes(S.job.status);
   const poll = () => { if (S.job?.status === "running") startGenPoll(pid, (j, moved) => { if (!pg.isConnected) return stopGenPoll(); S.job = j; if (moved) draw(); }); };
   const jobCard = () => {
@@ -1512,7 +1531,6 @@ async function genView(pid) {
         await syncNow();
         const r = await gen.call("start", { projectId: pid, opts: { lang: S.lang, qtypes, provider: ai.provider(), model: ai.model(), ...(redo ? { replace: true } : {}) } });
         S.job = r.job; genJobs.set(pid, r.job); playSound("done");
-        if (redo && activeExam(pid)) remove(["lex_" + pid]);
       }
       catch (er) { genErr(er); if (er.code === "job_exists") { try { S.job = await gen.latest(pid); } catch {} } }
       busy(false); poll();

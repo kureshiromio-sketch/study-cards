@@ -136,6 +136,7 @@ export function createGenClient(store, o) {
       return j;
     },
     latest: pid => q(store.sb.from("lg_jobs").select("id,project_id,phase,status,progress,error,requests,tokens,opts,updated_at,created_at").eq("project_id", pid).order("created_at", { ascending: false }).limit(1).maybeSingle()),
+    recent: since => q(store.sb.from("lg_jobs").select("id,project_id,phase,status,opts,created_at").gte("created_at", since).order("created_at", { ascending: false })),
     active: () => q(store.sb.from("lg_jobs").select("id,project_id,phase,status,progress,error,updated_at").in("status", ACTIVE).order("created_at", { ascending: false })),
     sources: pid => q(store.sb.from("lg_sources").select("id,name,chars,created_at").eq("project_id", pid).order("created_at")),
     addSource: (pid, name, text) => q(store.sb.from("lg_sources").insert({ project_id: pid, name, text, chars: text.length }).select("id,name,chars,created_at").single()),
