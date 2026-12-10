@@ -40,7 +40,7 @@ up s1 $T '{"v":"X"}' false 00000001.aaaa >/dev/null; r=$(up s1 $T '{"v":"Y"}' fa
 $P -q -c "delete from public.items where kind='vg'"
 up s1 $T '{"v":"Y"}' false 00000002.bbbb >/dev/null; r2=$(up s1 $T '{"v":"X"}' false 00000001.aaaa); w2=$(cur s1)
 [ "${w1%%|*}" = Y ] && [ "${w2%%|*}" = Y ] && [ -n "$r" ] && [ -z "$r2" ] && ok V05 "同一毫秒内容不同：rev 大的（Y）胜出，两种到达顺序都收敛到 Y；rev 小的后到被丢弃且不返回" || no V05 "顺序1=$w1 [$r] 顺序2=$w2 [$r2]"
-r=$(up s1 $T '{"v":"Y"}' false 00000003.cccc); [ "$r" = "s1:$T" ] && ok V05b "同一毫秒内容相同、rev 不同：照常确认（返回）" || no V05b "[$r]"
+r=$(up s1 $T '{"v":"Y"}' false 00000003.cccc); [ "$r" = "s1:$T" ] && ok V05b "同一毫秒内容相同、rev 更大：照常确认（返回）" || no V05b "[$r]"
 $P -q -c "delete from public.items where kind='vg'"
 up s2 $T '{"v":"new-client"}' false 00000001.aaaa >/dev/null; r=$(up s2 $T '{"v":"old-client"}'); c=$(cur s2)
 [ -z "$r" ] && [ "${c%%|*}" = new-client ] && ok V05c "同一毫秒：不带 rev 的旧客户端输给带 rev 的版本：$c" || no V05c "[$r] $c"
@@ -101,6 +101,43 @@ set role authenticated; select set_config('request.jwt.claims', '{"sub":"0000000
 update public.items set data='{"v":"hack"}', updated_at=updated_at+999999 where id='c2' returning id;
 SQL
 ); c=$(cur c2); [ "${c%%|*}" = T2-newer ] && ok V12 "RLS 仍然有效：别的账号改不了：$c" || no V12 "$r $c"
+# ---------- 第四轮 R4-03：版本（updated_at, rev）不得倒退：内容相同的旧请求、重复请求、乱序和连续重放 ----------
+ver() { $P -At -c "select updated_at||'|'||coalesce(rev,'')||'|'||(data->>'v')||'|'||deleted from public.items where user_id='$U' and id='$1'"; }
+# 版本比较：先比 updated_at（数字），相同再按字节比 rev（与触发器的 collate "C" 一致）。$1 >= $2 返回 0
+vge() { local a=$1 b=$2 au=${1%%|*} bu=${2%%|*} ar br; ar=$(cut -d'|' -f2 <<<"$a"); br=$(cut -d'|' -f2 <<<"$b")
+  [ "$au" -gt "$bu" ] && return 0; [ "$au" -lt "$bu" ] && return 1; [ "$(LC_ALL=C sort <<<"$ar
+$br" | tail -1)" = "$ar" ]; }
+$P -q -c "delete from public.items where kind='vg'"
+r1=$(up q1 $T '{"v":"A"}' false 00000003.c); v1=$(ver q1)
+r2=$(up q1 $T '{"v":"A"}' false 00000001.a); v2=$(ver q1)
+r3=$(up q1 $T '{"v":"B"}' false 00000002.b); v3=$(ver q1)
+[ -n "$r1" ] && [ -z "$r2" ] && [ -z "$r3" ] && [ "$v3" = "$T|00000003.c|A|false" ] && vge "$v2" "$v1" && vge "$v3" "$v2" \
+  && ok V14 "复审序列（同一毫秒）：写 A/rev3 → 重放 A/rev1 被丢弃且不返回 → 重放 B/rev2 被丢弃且不返回；云端始终 A/rev3：$v3" \
+  || no V14 "returned=[$r1][$r2][$r3] 版本 $v1 → $v2 → $v3"
+r4=$(up q1 $T '{"v":"A"}' false 00000003.c); r5=$(up q1 $T '{"v":"A"}' false 00000003.c); v5=$(ver q1)
+[ "$r4" = "q1:$T" ] && [ "$r5" = "q1:$T" ] && [ "$v5" = "$v3" ] && ok V15 "重复请求（同一版本 A/rev3 连发两次）：都确认，版本不变：$v5" || no V15 "[$r4][$r5] $v5"
+r6=$(up q1 $T '{"v":"A"}' false 00000003.b); v6=$(ver q1)
+r7=$(up q1 $T '{"v":"A"}'); v7=$(ver q1)
+[ -z "$r6" ] && [ -z "$r7" ] && [ "$v7" = "$v3" ] && ok V15b "同一计数但随机串更小、以及不带 rev 的同内容旧请求：都丢弃且不返回，版本不变：$v7" || no V15b "[$r6][$r7] $v7"
+# 连续重放 + 乱序：6 个版本（内容只有 S/X/Y 三种）（有同一毫秒不同 rev，也有时间更新但计数更小的另一台设备），按多种顺序各重放 3 遍；
+# 每一步后版本不得低于上一步，最终等于最大版本；只有比当前大（或与当前完全相同）的请求才被返回
+# 内容有意重复（S 出现 4 次），覆盖「内容相同的旧请求」
+VERS=("$((T))|00000001.a|S" "$((T))|00000002.a|S" "$((T))|00000002.b|X" "$((T+1))|00000001.z|S" "$((T+1))|00000004.a|Y" "$((T+2))|00000002.c|S")
+ORDERS=("0 1 2 3 4 5" "5 4 3 2 1 0" "1 0 2 4 3 5" "2 0 5 1 3 4" "3 3 1 4 0 0 5 2 5")
+bad=""; steps=0
+for ord in "${ORDERS[@]}"; do
+  $P -q -c "delete from public.items where kind='vg'"; prev=""
+  for round in 1 2 3; do for i in $ord; do
+    IFS='|' read -r u rv val <<<"${VERS[$i]}"
+    r=$(up rp "$u" "{\"v\":\"$val\"}" false "$rv"); now=$(ver rp); steps=$((steps+1))
+    if [ -n "$prev" ] && ! vge "$now" "$prev"; then bad="$bad 倒退[$ord 第$round遍 $val: $prev → $now]"; fi
+    if [ -n "$r" ] && [ "${now%%|*}|$(cut -d'|' -f2 <<<"$now")" != "$u|$rv" ]; then bad="$bad 返回了未生效的行[$val]"; fi
+    if [ -n "$prev" ] && [ -n "$r" ] && ! vge "$u|$rv" "$prev"; then bad="$bad 接受了更旧的版本[$val]"; fi
+    prev=$now
+  done; done
+  [ "$(cut -d'|' -f1-3 <<<"$prev")" = "$((T+2))|00000002.c|S" ] || bad="$bad 最终不是最大版本[$ord: $prev]"
+done
+[ -z "$bad" ] && ok V16 "连续重放与乱序：5 种顺序 × 3 遍共 $steps 次请求，版本从不倒退，最终都是最大版本（T+2, 00000002.c），返回的行都与云端一致" || no V16 "$bad"
 # 回滚脚本：只删触发器和函数，数据与 rev 列保留；回滚后带 rev 和不带 rev 的写入都照常（后写覆盖）
 N0=$($P -At -c "select count(*) from public.items where kind='vg'")
 $P -q -v ON_ERROR_STOP=1 -f "$DIR/supabase/migrations/001-items-version-guard.rollback.sql"

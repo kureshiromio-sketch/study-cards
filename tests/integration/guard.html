@@ -15,7 +15,8 @@ async function freshDB() {
   for (const d of opened.splice(0)) d.close();
   // 每个用例一个独立库：临时改 DB_NAME 不可行（常量），所以直接删掉共用库重建
   await new Promise(r => { const q = indexedDB.deleteDatabase("study-cards"); q.onsuccess = q.onerror = q.onblocked = () => r(); });
-  const d = await G.openDB(); opened.push(d); return d;
+  // 与 store 一样：打开后先迁移（第四轮起没有迁移标记的数据库一律视为迁移未完成）
+  const d = await G.openDB(); opened.push(d); await G.migrate(d); return d;
 }
 const it = (id, kind, data, x = {}) => ({ id, kind, data, updated_at: x.t || Date.now(), deleted: !!x.del, dirty: x.dirty !== false, ...(x.local ? { local: true } : {}) });
 const meta = async idb => new Promise(res => { const out = {}; idb.transaction("meta").objectStore("meta").openCursor().onsuccess = e => { const c = e.target.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); }; });
@@ -230,14 +231,16 @@ await T("R06 迟提交的记录（server_ts 比游标早）在下次同步时补
 });
 
 // ---------- 第三轮 R3-02：按迁移 001（第三轮版）规则工作的模拟服务端 ----------
-// 规则与 supabase/migrations/001-items-version-guard.sql 一致：updated_at 大者胜；相同且内容不同时 rev 大者胜（按字节比较，SQL 里用 collate "C"）；
-// 内容相同的重写照常确认。noRev：服务端还没有 rev 列（迁移未执行），带 rev 的请求按 PostgREST 报错。
+// 规则与 supabase/migrations/001-items-version-guard.sql 一致：updated_at 大者胜；相同时 rev 大者胜（按字节比较，SQL 里用 collate "C"），
+// rev 更小的即使内容相同也丢弃（版本不倒退）；updated_at 和 rev 都相同时只有内容相同才确认。noRev：服务端还没有 rev 列（迁移未执行），带 rev 的请求按 PostgREST 报错。
 function server(opts = {}) {
   const rows = new Map(); let clock = 0; const sent = []; const log = [];
   const ts = () => "2026-01-01T00:00:" + String(10 + (++clock)).padStart(2, "0") + ".000000+00:00";
   const sameContent = (a, b) => JSON.stringify(a.data) === JSON.stringify(b.data) && !!a.deleted === !!b.deleted && a.kind === b.kind;
+  // 第四轮（R4-03）：同一毫秒时先比 rev（大者胜、小者丢弃，内容相同也丢弃）；rev 也相同时只有内容完全相同才确认（重复请求）
   const accept = (o, n) => { if (!o) return true; const nu = Number(n.updated_at), ou = Number(o.updated_at);
-    if (nu !== ou) return nu > ou; if (sameContent(o, n)) return true; return opts.noRev ? true : (n.rev || "") > (o.rev || ""); };
+    if (nu !== ou) return nu > ou; if (opts.noRev) return true;
+    const nr = n.rev || "", or = o.rev || ""; if (nr !== or) return nr > or; return sameContent(o, n); };
   const sb = { from: () => { const f = []; let lim = 1e9, cols = "";
     const api = {
       select(c) { cols = c || ""; return api; }, eq(c, v) { f.push(r => String(r[c]) === String(v)); return api; },
@@ -330,6 +333,29 @@ for (const [label, localDel, cloudRev, want] of [["本机删除较新（rev 大�
   });
 }
 
+// ---------- 第四轮 R4-03：版本不倒退时客户端也要收敛 ----------
+await T("R4-03a 本机待上传的是内容相同但 rev 更小的旧版本（例如重放、另一标签较早的同内容写入）：服务端丢弃后客户端取回 rev 更大的版本，不再待上传，云端 rev 不倒退", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const T0 = Date.now() - 5000;
+  await G.writeItems(idb, c, [it("sr", "deck", { v: "S" }, { t: T0 })]);
+  const loc0 = (await G.idbAll(idb)).find(x => x.id === "sr");
+  const sv = server(); sv.put({ id: "sr", kind: "deck", data: { v: "S" }, updated_at: T0, deleted: false, rev: "00000003.c" });
+  const rounds = await syncUntilStable(idb, c, sv);
+  const l = (await G.idbAll(idb)).find(x => x.id === "sr"); const r = sv.rows.get("sr");
+  return { ok: rounds <= 6 && l.dirty === false && l.rev === "00000003.c" && r.rev === "00000003.c" && r.data.v === "S", info: { localRevBefore: loc0.rev, rounds, local: { rev: l.rev, dirty: l.dirty }, cloud: { rev: r.rev, v: r.data.v }, log: sv.log } };
+});
+await T("R4-03b 复审序列在客户端：云端 A/rev3，本机依次待上传 A/rev1、B/rev2（同一毫秒），每轮同步后云端版本不倒退，最终两边都是 A/rev3", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const T0 = Date.now() - 5000; const seen = [];
+  const sv = server(); sv.put({ id: "q", kind: "deck", data: { v: "A" }, updated_at: T0, deleted: false, rev: "00000003.c" });
+  for (const [v, rev] of [["A", "00000001.a"], ["B", "00000002.b"], ["A", "00000001.a"]]) {
+    await rawPut(idb, "items", { id: "q", kind: "deck", data: { v }, updated_at: T0, deleted: false, dirty: true, rev });
+    await syncUntilStable(idb, c, sv); seen.push(sv.rows.get("q").rev + "/" + sv.rows.get("q").data.v);
+  }
+  const l = (await G.idbAll(idb)).find(x => x.id === "q");
+  return { ok: seen.every(x => x === "00000003.c/A") && l.data.v === "A" && l.rev === "00000003.c" && !l.dirty, info: { cloudAfterEachRound: seen, local: { v: l.data.v, rev: l.rev, dirty: l.dirty }, log: sv.log } };
+});
+
 await T("R3-02e 服务端还没有 rev 列（迁移未执行）：客户端自动不带 rev，照常同步（后写覆盖）", async () => {
   const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
   const realNow = Date.now; const T0 = realNow(); Date.now = () => T0;
@@ -357,6 +383,24 @@ await T("R3-03g 旧暂存键还没迁移时：switchOwner、wipeLocal、syncItem
   const after = await G.switchOwner(idb, A); const back = (await G.idbAll(idb)).map(x => x.id + (x.deleted ? "(删)" : "")).sort();
   return { ok: errs.every(x => x === "拒绝") && kept && m.owner === B && items.join() === "b-item" && m2.migrated === 3 && back.join() === "x1,x2(删)",
     info: { errs, kept, owner: m.owner, items, migrated: m2.migrated, back } };
+});
+
+await T("R4-02g 没有旧暂存键、但迁移标记缺失（补本机标记还没完成）：switchOwner、wipeLocal、syncItems 都拒绝，本机专属书的子记录不被清掉；迁移成功后放行并补好标记", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const bk = "localbook002";
+  // 旧版本写下的数据：书目录带 localOnly，正文还没有 local 标记、也不是待上传
+  await rawPut(idb, "items", { id: "rb_" + bk, kind: "rb", data: { title: "本机书", localOnly: true }, updated_at: 5, deleted: false, dirty: false });
+  await rawPut(idb, "items", { id: "rbt_" + bk, kind: "rbt", data: { s: [[0, "正文", 1]] }, updated_at: 5, deleted: false, dirty: false });
+  await new Promise(r => { const tx = idb.transaction("meta", "readwrite"); tx.objectStore("meta").delete("migrated"); tx.oncomplete = r; });
+  const pending = await G.migrationPending(idb);
+  const errs = [];
+  for (const f of [() => G.switchOwner(idb, B), () => G.wipeLocal(idb), () => G.syncItems({ sb: fakeSb([]), idb, userId: A, ctx: c })]) { try { await f(); errs.push("没拒绝"); } catch (e) { errs.push(e.migrationPending ? "拒绝" : "其他错误:" + e.message); } }
+  const m = await meta(idb); const ids = (await G.idbAll(idb)).map(x => x.id).sort();
+  await G.migrate(idb); const pending2 = await G.migrationPending(idb);
+  await G.switchOwner(idb, B); await G.switchOwner(idb, A);
+  const back = (await G.idbAll(idb)).map(x => x.id + (x.local ? "[本机]" : "")).sort();
+  return { ok: pending === true && errs.every(x => x === "拒绝") && m.owner === A && ids.join() === "rb_" + bk + ",rbt_" + bk && pending2 === false && back.join() === `rb_${bk}[本机],rbt_${bk}[本机]`,
+    info: { pendingBefore: pending, errs, owner: m.owner, ids, pendingAfter: pending2, back } };
 });
 
 window.__results = results;

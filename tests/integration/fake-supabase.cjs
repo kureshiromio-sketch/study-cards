@@ -93,10 +93,12 @@ async function install(context, st) {
         const out = [];
         for (const r of list) {
           const old = st.rows.get(sub + '|' + r.id);
-          if (st.versionGuard && old) { // 与 SQL 迁移 001 同样的规则：updated_at 大者胜；相同且内容不同时 rev 大者胜
+          if (st.versionGuard && old) { // 与 SQL 迁移 001 同样的规则：updated_at 大者胜；相同时 rev 大者胜（rev 更小的内容相同也丢弃）；都相同时内容相同才确认
             const nu = Number(r.updated_at), ou = Number(old.updated_at);
             if (nu < ou) continue;
-            if (nu === ou && JSON.stringify([r.data, !!r.deleted, r.kind]) !== JSON.stringify([old.data, !!old.deleted, old.kind]) && !((r.rev || '') > (old.rev || ''))) continue;
+            if (nu === ou) { const nr = r.rev || '', or = old.rev || '';
+              if (nr < or) continue;
+              if (nr === or && JSON.stringify([r.data, !!r.deleted, r.kind]) !== JSON.stringify([old.data, !!old.deleted, old.kind])) continue; }
           }
           out.push(st.put(sub, r));
         }
