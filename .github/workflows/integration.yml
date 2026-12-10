@@ -33,7 +33,7 @@ jobs:
     env:
       PGPASSWORD: postgres
       PSQL: psql -h localhost -U postgres -d sc_test
-      PG_FAULT: none   # 只在证明「失败会让 CI 变红」时临时改成 rls / late / guard（见 tests/pg/inject-fault.sh）
+      PG_FAULT: rls    # 只在证明「失败会让 CI 变红」时临时改成 rls / late / guard（见 tests/pg/inject-fault.sh）
     steps:
       - uses: actions/checkout@v4
       - run: $PSQL -q -v ON_ERROR_STOP=1 -f tests/pg/supabase-shim.sql && $PSQL -q -v ON_ERROR_STOP=1 -f supabase-setup.sql
