@@ -79,7 +79,7 @@ export function createAI(store, o = {}) {
     storedModel: (p = ai.provider()) => str(cur()?.models?.[p]),
     model: (p = ai.provider(), fallback) => ai.storedModel(p) || fallback || PROVIDERS[p]?.models[0]?.[0] || "",
     keyInfo: (p = ai.provider()) => cur()?.keys?.[p] || null, // { last4, base }
-    limits: () => ({ daily_requests: cur()?.daily_requests ?? 200, daily_tokens: cur()?.daily_tokens ?? 0 }),
+    limits: () => ({ daily_requests: cur()?.daily_requests ?? 2000, hourly_requests: cur()?.hourly_requests ?? 400, daily_tokens: cur()?.daily_tokens ?? 0 }),
     // 不能用的原因（空串 = 可以用）
     ready(p = ai.provider()) {
       if (!store.sb) return "云同步未配置";
@@ -100,7 +100,7 @@ export function createAI(store, o = {}) {
       const u = uid();
       if (!store.sb || !u || store.locked) { st = null; return null; }
       const [prefs, keys] = await Promise.all([
-        store.sb.from("ai_prefs").select("provider,models,daily_requests,daily_tokens").maybeSingle(),
+        store.sb.from("ai_prefs").select("*").maybeSingle(), // 用 *：服务器执行 004 前后列不同（004 加了 hourly_requests）
         store.sb.rpc("ai_key_status"),
       ]);
       const err = prefs.error || keys.error;
@@ -108,14 +108,14 @@ export function createAI(store, o = {}) {
       // 服务器还没执行 002 迁移（表或函数不存在）：AI 暂不可用，不当作「没设密钥」
       unavailable = err && /42P01|42883|PGRST20[25]/.test(String(err.code || "")) ? "AI 服务暂不可用" : "";
       if (err) throw err;
-      st = { uid: u, provider: prefs.data?.provider || DEFAULT_PROVIDER, models: prefs.data?.models || {}, daily_requests: prefs.data?.daily_requests ?? 200, daily_tokens: prefs.data?.daily_tokens ?? 0, hasPrefs: !!prefs.data, keys: {} };
-      for (const k of keys.data || []) st.keys[k.provider] = { last4: k.last4, base: k.base || "" };
+      st = { uid: u, provider: prefs.data?.provider || DEFAULT_PROVIDER, models: prefs.data?.models || {}, daily_requests: prefs.data?.daily_requests ?? 2000, hourly_requests: prefs.data?.hourly_requests ?? 400, daily_tokens: prefs.data?.daily_tokens ?? 0, hasPrefs: !!prefs.data, keys: {} };
+      for (const k of keys.data || []) st.keys[k.provider] = { last4: k.last4, base: k.base || "", len: k.key_len || 0 };
       save(); o.onChange?.();
       return st;
     },
     async savePrefs(patch) {
       const s = cur() || {};
-      const row = { provider: patch.provider ?? ai.provider(), models: patch.models ?? s.models ?? {}, daily_requests: patch.daily_requests ?? s.daily_requests ?? 200, daily_tokens: patch.daily_tokens ?? s.daily_tokens ?? 0, updated_at: new Date().toISOString() };
+      const row = { provider: patch.provider ?? ai.provider(), models: patch.models ?? s.models ?? {}, daily_requests: patch.daily_requests ?? s.daily_requests ?? 2000, hourly_requests: patch.hourly_requests ?? s.hourly_requests ?? 400, daily_tokens: patch.daily_tokens ?? s.daily_tokens ?? 0, updated_at: new Date().toISOString() };
       const { error } = await store.sb.from("ai_prefs").upsert({ user_id: uid(), ...row }, { onConflict: "user_id" });
       if (error) throw error;
       if (st && st.uid === uid()) { Object.assign(st, row, { hasPrefs: true }); save(); }
@@ -124,7 +124,7 @@ export function createAI(store, o = {}) {
       const { data, error } = await store.sb.rpc("ai_key_set", { p_provider: p, p_key: key, p_base: base || null });
       if (error) throw error;
       const r = Array.isArray(data) ? data[0] : data;
-      if (st && st.uid === uid() && r) { st.keys[p] = { last4: r.last4, base: r.base || "" }; save(); }
+      if (st && st.uid === uid() && r) { st.keys[p] = { last4: r.last4, base: r.base || "", len: key.length }; save(); }
     },
     async deleteKey(p) {
       const { error } = await store.sb.rpc("ai_key_delete", { p_provider: p });
@@ -132,9 +132,27 @@ export function createAI(store, o = {}) {
       if (st && st.uid === uid()) { delete st.keys[p]; save(); }
     },
     async usageToday() {
+      const { data, error } = await store.sb.rpc("ai_usage_now");
+      const r = Array.isArray(data) ? data[0] : data;
+      if (!error && r) return { requests: r.day_requests || 0, tokens: r.day_tokens || 0, hour: r.hour_requests || 0, chars: r.day_chars || 0 };
       const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 东京时间，与服务器 ai_today() 一致
-      const { data } = await store.sb.from("ai_usage").select("requests,tokens").eq("day", d).maybeSingle();
-      return { requests: data?.requests || 0, tokens: data?.tokens || 0 };
+      const { data: u } = await store.sb.from("ai_usage").select("requests,tokens").eq("day", d).maybeSingle();
+      return { requests: u?.requests || 0, tokens: u?.tokens || 0, hour: null, chars: 0 };
+    },
+    // 机器翻译（云端代理，服务器端密钥）：返回和 texts 等长的译文数组。失败抛错，err.code：auth / limit / unavailable / rate / upstream
+    async translate(texts, target, source) {
+      if (!store.sb) throw Object.assign(new Error("云同步未配置"), { code: "unavailable" });
+      const list = [].concat(texts || []).map(t => String(t ?? ""));
+      if (!list.length) return [];
+      let h; try { h = await ai.headers(); } catch (e) { throw Object.assign(e, { code: "auth" }); }
+      let res;
+      try {
+        res = await fetch(sbUrl() + "/functions/v1/ai-proxy/translate", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify({ q: list, target, ...(source ? { source } : {}) }) });
+      } catch { throw Object.assign(new Error("无法连接翻译服务"), { code: "network" }); }
+      if (!res.ok) { const e = await aiError(res); throw Object.assign(e, { code: e.code || "upstream" }); }
+      const j = await res.json();
+      if (!Array.isArray(j?.translations) || j.translations.length !== list.length) throw Object.assign(new Error("翻译服务返回格式错误"), { code: "upstream" });
+      return j.translations;
     },
     // 本机旧版明文密钥：登录后问一次是否上传；上传成功后从本机删除。
     // 账号里已经有同一家的密钥时以账号为准（不覆盖），本机那份同样删除。
@@ -169,15 +187,26 @@ export async function aiError(res) {
   let j = null, t = ""; try { t = await res.text(); j = JSON.parse(t); } catch {}
   const code = j?.error?.code;
   const msg = j?.error?.message || j?.message || t || "";
-  if (code && ["auth", "no_key", "no_base", "limit"].includes(code)) return Object.assign(new Error(msg), { status: res.status, noKey: code === "auth" || code === "no_key" || code === "no_base", budget: code === "limit" });
-  // Supabase 网关自己的拒绝（还没到 ai-proxy）：登录过期、函数还没部署
-  if (res.status === 401 && /jwt/i.test(msg)) return Object.assign(new Error("登录已过期，请重新登录"), { status: 401, noKey: true });
+  if (code && ["auth", "no_key", "no_base", "bad_base"].includes(code)) return Object.assign(new Error(msg), { status: res.status, code, noKey: true });
+  if (code === "limit") return Object.assign(new Error(msg), { status: res.status, code, reason: j.error.reason || "", budget: j.error.reason !== "busy", retry: j.error.reason === "busy" });
+  if (code && ["rate", "unavailable", "server", "too_large", "bad_json", "origin"].includes(code)) return Object.assign(new Error(msg), { status: res.status, code, retry: code === "server" });
+  // Supabase 网关自己的拒绝（还没到 ai-proxy）：网关开着旧版 JWT 校验（应关闭，见 supabase/config.toml）、函数还没部署
+  if (res.status === 401 && !code && /jwt|token|header/i.test(msg)) return Object.assign(new Error("AI 服务配置错误"), { status: 401, code: "gateway", noKey: true });
   if (res.status === 404 && /function/i.test(msg)) return Object.assign(new Error("AI 服务暂不可用"), { status: 404, noKey: true });
   const hint = res.status === 401 || res.status === 403 ? "（API 密钥无效）" : res.status === 429 ? "（请求过于频繁或额度不足）" : res.status === 404 ? "（模型不存在）" : "";
   return Object.assign(new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.replace(/：$/, "")), { status: res.status, retry: res.status === 429 || res.status >= 500 });
 }
 
 // 设置页的 AI 服务区（服务商、接口地址、API 密钥、模型、每日上限、今日用量）。各 App 自己的选项放在 opts.extra 里另行渲染。
+// opts: { toast, sound(kind), onSaved, defaultModel(p) }
+// 密钥显示：按实际长度显示圆点 + 末四位（长度未知时 4 个圆点）
+export function maskKey(info) {
+  if (!info) return "";
+  const n = Math.max(4, Math.min(64, (info.len || 8) - 4));
+  return "•".repeat(info.len ? n : 4) + (info.last4 || "");
+}
+
+// 设置里的「AI 服务」一节（服务商、接口地址、API 密钥、模型、上限、用量）。放在账号页里（shared/account.js），三个 App 共用。
 // opts: { toast, sound(kind), onSaved, defaultModel(p) }
 export function renderAISettings(el, ai, opts = {}) {
   const snd = k => { try { opts.sound?.(k); } catch {} };
@@ -186,36 +215,47 @@ export function renderAISettings(el, ai, opts = {}) {
   if (why === "请先登录" || why === "云同步未配置" || why === "AI 服务暂不可用") { el.innerHTML = `<div class="muted">${why}</div>`; return; }
   const p = ai.provider(), P = PROVIDERS[p], info = ai.keyInfo(p), lim = ai.limits();
   const legacy = ai.legacyCount();
+  const stored = ai.storedModel(p), dflt = ai.model(p, opts.defaultModel?.(p));
+  const listed = P.models.some(m => m[0] === (stored || dflt));
+  const cur = stored || dflt;
   el.innerHTML = `
     ${legacy ? `<div class="ai-legacy" style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="flex:1">本机保存了 ${legacy} 个 API 密钥</span><button id="ai-up" class="secondary" style="width:auto">上传到账号</button></div>` : ""}
-    <label>服务商</label><select id="ai-prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
-    ${p === "custom" ? `<label>接口地址</label><input id="ai-base" value="${esc(info?.base || "")}" placeholder="https://…/v1" autocomplete="off">` : ""}
-    <label>API 密钥</label>
-    <input id="ai-key" type="password" value="" placeholder="${info ? "••••" + esc(info.last4) : esc(P.keyHint)}" autocomplete="off">
+    <label for="ai-prov">服务商</label><select id="ai-prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
+    ${p === "custom" ? `<label for="ai-base">接口地址</label><input id="ai-base" value="${esc(info?.base || "")}" placeholder="https://…/v1" autocomplete="off">` : ""}
+    <label for="ai-key">API 密钥</label>
+    <input id="ai-key" type="password" value="" placeholder="${info ? esc(maskKey(info)) : esc(P.keyHint)}" autocomplete="off">
     ${info ? `<button id="ai-del" class="secondary" style="width:100%;margin-top:6px">删除密钥</button>` : ""}
-    <label>模型</label><input id="ai-model" list="ai-models" value="${esc(ai.storedModel(p))}" placeholder="${esc(ai.model(p, opts.defaultModel?.(p)))}" autocomplete="off">
-    <datalist id="ai-models">${P.models.map(m => `<option value="${esc(m[0])}">`).join("")}</datalist>
-    <label>每日请求上限</label><input id="ai-lim" type="number" min="1" max="10000" step="1" value="${lim.daily_requests}">
-    <label>每日 token 上限</label><input id="ai-tok" type="number" min="0" max="100000000" step="1000" value="${lim.daily_tokens}" placeholder="0">
-    <div class="kv" style="display:flex;justify-content:space-between;margin-top:10px"><span>今日用量</span><b id="ai-used">—</b></div>
+    <label for="ai-model">模型</label>
+    <select id="ai-model">${P.models.map(m => `<option value="${esc(m[0])}" ${listed && m[0] === cur ? "selected" : ""}>${esc(m[1])}</option>`).join("")}<option value="" ${listed ? "" : "selected"}>自定义</option></select>
+    <input id="ai-model-custom" value="${listed ? "" : esc(cur)}" placeholder="模型名称" autocomplete="off" style="margin-top:6px;${listed ? "display:none" : ""}">
+    <div class="ai-lims" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px">
+      <div><label for="ai-lim">每日请求数</label><input id="ai-lim" type="number" inputmode="numeric" min="1" max="10000" step="1" value="${lim.daily_requests}"></div>
+      <div><label for="ai-hour">每小时请求数</label><input id="ai-hour" type="number" inputmode="numeric" min="1" max="10000" step="1" value="${lim.hourly_requests}"></div>
+      <div><label for="ai-tok">每日 token 数</label><input id="ai-tok" type="number" inputmode="numeric" min="0" max="100000000" step="1000" value="${lim.daily_tokens || ""}" placeholder="—"></div>
+    </div>
+    <div class="kv" style="display:flex;justify-content:space-between;margin-top:10px"><span>用量</span><b id="ai-used">—</b></div>
     <button id="ai-save" style="width:100%;margin-top:10px">保存</button>`;
   const $ = s => el.querySelector(s);
-  ai.usageToday().then(u => { const b = $("#ai-used"); if (b) b.textContent = `${u.requests} 次 · ${u.tokens} tokens`; }, () => {});
+  ai.usageToday().then(u => { const b = $("#ai-used"); if (b) b.textContent = `${u.hour == null ? "" : `本小时 ${u.hour} 次 · `}今日 ${u.requests} 次 · ${u.tokens} tokens`; }, () => {});
   const rerender = () => renderAISettings(el, ai, opts);
+  $("#ai-model").onchange = e => { const c = $("#ai-model-custom"); c.style.display = e.target.value ? "none" : ""; if (!e.target.value) c.focus(); };
   $("#ai-prov").onchange = async e => { try { await ai.savePrefs({ provider: e.target.value }); rerender(); opts.onSaved?.(); } catch (er) { fail(er); e.target.value = p; } };
   $("#ai-up")?.addEventListener("click", async () => { try { await ai.uploadLegacy(); snd("success"); opts.toast?.("已上传"); rerender(); opts.onSaved?.(); } catch (e) { fail("上传失败：" + (e?.message || e)); } });
   $("#ai-del")?.addEventListener("click", async () => { try { await ai.deleteKey(p); snd("success"); opts.toast?.("已删除"); rerender(); opts.onSaved?.(); } catch (e) { fail(e); } });
   $("#ai-save").onclick = async () => {
     const key = $("#ai-key").value.trim(), base = $("#ai-base")?.value.trim().replace(/\/+$/, "");
-    const reqLim = Math.round(Number($("#ai-lim").value)), tokLim = Math.round(Number($("#ai-tok").value || 0));
-    if (!(reqLim >= 1 && reqLim <= 10000)) return fail("每日请求上限须在 1–10000 之间");
-    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 上限无效");
+    const reqLim = Math.round(Number($("#ai-lim").value)), hourLim = Math.round(Number($("#ai-hour").value)), tokLim = Math.round(Number($("#ai-tok").value || 0));
+    if (!(reqLim >= 1 && reqLim <= 10000)) return fail("每日请求数须在 1–10000 之间");
+    if (!(hourLim >= 1 && hourLim <= 10000)) return fail("每小时请求数须在 1–10000 之间");
+    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 数无效");
     if (p === "custom" && base && !/^https:\/\//.test(base)) return fail("接口地址须为 HTTPS");
     if (p === "custom" && info && base !== (info.base || "") && !key) return fail("修改接口地址需要重新填写 API 密钥");
+    const m = $("#ai-model").value || $("#ai-model-custom").value.trim();
+    if (!m) return fail("请填写模型名称");
     try {
       if (key) await ai.setKey(p, key, p === "custom" ? base : null);
-      const models = { ...(ai.status?.models || {}) }; const m = $("#ai-model").value.trim(); if (m) models[p] = m; else delete models[p];
-      await ai.savePrefs({ models, daily_requests: reqLim, daily_tokens: tokLim });
+      const models = { ...(ai.status?.models || {}) }; if (m === dflt && !stored) delete models[p]; else models[p] = m;
+      await ai.savePrefs({ models, daily_requests: reqLim, hourly_requests: hourLim, daily_tokens: tokLim });
       snd("success"); opts.toast?.("已保存"); rerender(); opts.onSaved?.();
     } catch (e) { fail(e); }
   };

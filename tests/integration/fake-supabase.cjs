@@ -58,9 +58,17 @@ async function aiProxy(st, req, url, sub) {
     getUser: async () => (sub ? { id: sub } : null),
     rpc: async (fn, a) => {
       if (fn === 'ai_key_get') { const k = st.ai.keys[a.p_user]?.[a.p_provider]; return { data: k ? [{ key: k.key, base: k.base }] : [], error: null }; }
-      const lim = st.ai.prefs[a.p_user]?.daily_requests ?? 200; const u = (st.ai.usage[a.p_user] ||= { requests: 0, tokens: 0 });
-      if (fn === 'ai_usage_begin') { if (u.requests >= lim) return { data: [{ ok: false, requests: u.requests, tokens: u.tokens, daily_requests: lim, daily_tokens: 0 }] }; u.requests++; return { data: [{ ok: true }] }; }
-      if (fn === 'ai_usage_add_tokens') { u.tokens += a.p_tokens; return { data: null }; }
+      if (fn === 'ai_rate_hit') return { data: true, error: null };
+      const p = st.ai.prefs[a.p_user] || {}; const lim = p.daily_requests ?? 2000, limH = p.hourly_requests ?? 400;
+      const u = (st.ai.usage[a.p_user] ||= { requests: 0, tokens: 0, hour: 0, chars: 0 }); st.ai.inflight ||= {};
+      if (fn === 'ai_usage_begin') {
+        const base = { requests: u.requests, tokens: u.tokens, daily_requests: lim, daily_tokens: 0, hour_requests: u.hour, hourly_requests: limH };
+        if (u.requests >= lim) return { data: [{ ok: false, reason: 'daily', ...base }] };
+        if (u.hour >= limH) return { data: [{ ok: false, reason: 'hourly', ...base }] };
+        u.requests++; u.hour++; const res = 'res-' + Math.random().toString(36).slice(2); st.ai.inflight[res] = 1; return { data: [{ ok: true, res }] };
+      }
+      if (fn === 'ai_usage_end') { if (st.ai.inflight[a.p_res]) { delete st.ai.inflight[a.p_res]; if (!a.p_ok) { u.requests--; u.hour--; } u.tokens += a.p_tokens || 0; } return { data: true, error: null }; }
+      if (fn === 'ai_translate_use') { u.chars += a.p_chars; return { data: [{ ok: true, chars: u.chars, daily_chars: 200000 }], error: null }; }
     },
     fetch: (u, o) => new Promise(resolve => {
       st.ai.upstream.push({ url: u, headers: o.headers, body: o.body });
@@ -134,13 +142,13 @@ async function install(context, st) {
       return route.fulfill({ status: r.status, headers: { ...r.headers, 'access-control-allow-origin': '*' }, body: r.body });
     }
     // AI 偏好、密钥状态、用量（模拟 002 的表和函数；RLS：只能读写自己的）
-    if (url.pathname.startsWith('/rest/v1/rpc/ai_key_') || ['/rest/v1/ai_prefs', '/rest/v1/ai_usage'].includes(url.pathname)) {
+    if (url.pathname.startsWith('/rest/v1/rpc/ai_key_') || url.pathname === '/rest/v1/rpc/ai_usage_now' || ['/rest/v1/ai_prefs', '/rest/v1/ai_usage'].includes(url.pathname)) {
       if (!sub) return json(401, { code: 'PGRST301', message: 'JWT invalid' });
       if (st.ai.missing) return json(404, { code: 'PGRST202', message: 'Could not find the function' });
       const one = /vnd\.pgrst\.object/.test(req.headers()['accept'] || '');
       const out = (rows) => one ? (rows.length ? json(200, rows[0]) : json(406, { code: 'PGRST116', message: 'no rows' })) : json(200, rows);
       const mine = (st.ai.keys[sub] ||= {});
-      if (url.pathname === '/rest/v1/rpc/ai_key_status') return json(200, Object.entries(mine).map(([provider, k]) => ({ provider, last4: k.last4, base: k.base, updated_at: '2026-01-01T00:00:00Z' })));
+      if (url.pathname === '/rest/v1/rpc/ai_key_status') return json(200, Object.entries(mine).map(([provider, k]) => ({ provider, last4: k.last4, base: k.base, updated_at: '2026-01-01T00:00:00Z', key_len: k.key.length })));
       if (url.pathname === '/rest/v1/rpc/ai_key_set') {
         const k = String(body.p_key || '').trim(); if (k.length < 8) return json(400, { code: '22023', message: 'API 密钥格式无效' });
         let b = body.p_provider === 'custom' ? String(body.p_base || '').replace(/\/+$/, '') : null;
@@ -148,6 +156,7 @@ async function install(context, st) {
         mine[body.p_provider] = { key: k, last4: k.slice(-4), base: b }; st.ai.sets = (st.ai.sets || 0) + 1;
         return json(200, [{ provider: body.p_provider, last4: k.slice(-4), base: b, updated_at: '2026-01-01T00:00:00Z' }]);
       }
+      if (url.pathname === '/rest/v1/rpc/ai_usage_now') { const u = st.ai.usage[sub] || {}; return json(200, [{ day_requests: u.requests || 0, day_tokens: u.tokens || 0, hour_requests: u.hour || 0, day_chars: u.chars || 0 }]); }
       if (url.pathname === '/rest/v1/rpc/ai_key_delete') { const had = !!mine[body.p_provider]; delete mine[body.p_provider]; return json(200, had); }
       if (url.pathname === '/rest/v1/ai_prefs') {
         if (method === 'GET') return out(st.ai.prefs[sub] ? [st.ai.prefs[sub]] : []);
