@@ -229,5 +229,120 @@ await T("R06 迟提交的记录（server_ts 比游标早）在下次同步时补
   return { ok: ids.includes("x-late-commit"), info: { pulledSecond: r.pulled.map(x => x.id), local: ids } };
 });
 
+// ---------- 第三轮 R3-02：按迁移 001（第三轮版）规则工作的模拟服务端 ----------
+// 规则与 supabase/migrations/001-items-version-guard.sql 一致：updated_at 大者胜；相同且内容不同时 rev 大者胜（按字节比较，SQL 里用 collate "C"）；
+// 内容相同的重写照常确认。noRev：服务端还没有 rev 列（迁移未执行），带 rev 的请求按 PostgREST 报错。
+function server(opts = {}) {
+  const rows = new Map(); let clock = 0; const sent = []; const log = [];
+  const ts = () => "2026-01-01T00:00:" + String(10 + (++clock)).padStart(2, "0") + ".000000+00:00";
+  const sameContent = (a, b) => JSON.stringify(a.data) === JSON.stringify(b.data) && !!a.deleted === !!b.deleted && a.kind === b.kind;
+  const accept = (o, n) => { if (!o) return true; const nu = Number(n.updated_at), ou = Number(o.updated_at);
+    if (nu !== ou) return nu > ou; if (sameContent(o, n)) return true; return opts.noRev ? true : (n.rev || "") > (o.rev || ""); };
+  const sb = { from: () => { const f = []; let lim = 1e9, cols = "";
+    const api = {
+      select(c) { cols = c || ""; return api; }, eq(c, v) { f.push(r => String(r[c]) === String(v)); return api; },
+      gte(c, v) { f.push(r => String(r[c]) >= v); return api; }, gt(c, v) { f.push(r => String(r[c]) > v); return api; },
+      or(s) { const m = /^server_ts\.gt\."(.*)",and\(server_ts\.eq\."(.*)",id\.gt\."(.*)"\)$/.exec(s); f.push(r => r.server_ts > m[1] || (r.server_ts === m[2] && r.id > m[3].replace(/\\"/g, '"'))); return api; },
+      in(c, vals) { const set = new Set(vals.map(String)); f.push(r => set.has(String(r[c]))); return api; },
+      order() { return api; }, limit(n) { lim = n; return api; },
+      then(res, rej) {
+        if (opts.noRev && /\brev\b/.test(cols)) return Promise.resolve({ data: null, error: { code: "42703", message: "column items.rev does not exist" } }).then(res, rej);
+        const d = [...rows.values()].filter(r => f.every(g => g(r))).sort((a, b) => a.server_ts < b.server_ts ? -1 : a.server_ts > b.server_ts ? 1 : a.id < b.id ? -1 : 1).slice(0, lim);
+        return Promise.resolve({ data: JSON.parse(JSON.stringify(d)), error: null }).then(res, rej);
+      },
+      upsert(list) {
+        const run = (async () => {
+          await opts.beforeUpsert?.(list);
+          if (opts.noRev && list.some(r => "rev" in r)) return { data: null, error: { code: "PGRST204", message: "Could not find the 'rev' column of 'items' in the schema cache" } };
+          sent.push(...JSON.parse(JSON.stringify(list)));
+          const acc = [];
+          for (const r of list) { const k = r.id, o = rows.get(k); if (!accept(o, r)) { log.push("drop " + k); continue; }
+            const row = { ...r, server_ts: ts() }; if (opts.noRev) delete row.rev; rows.set(k, row); acc.push({ id: row.id, updated_at: row.updated_at, ...(opts.noRev ? {} : { rev: row.rev }) }); }
+          return { data: acc, error: null };
+        })();
+        return { select: c => { cols = c; return run; }, then: (a, b) => run.then(a, b) };
+      },
+    }; return api; } };
+  return { sb, rows, sent, log, put: r => rows.set(r.id, { user_id: A, ...r, server_ts: ts() }) };
+}
+// 连续同步直到稳定（没有新拉取、没有上传、没有剩余），最多 n 次；返回次数（超过 n 视为不收敛）
+async function syncUntilStable(idb, c, sv, n = 6) {
+  for (let i = 1; i <= n; i++) { const r = await G.syncItems({ sb: sv.sb, idb, userId: A, ctx: c }); if (!r.pulled.length && !r.pushed && !r.rejected && !r.left) return i; }
+  return n + 1;
+}
+const final = async (idb, sv, id) => { const l = (await G.idbAll(idb)).find(i => i.id === id); const r = sv.rows.get(id); return { local: l?.deleted ? "DELETED" : l?.data.v, cloud: r?.deleted ? "DELETED" : r?.data.v, dirty: l?.dirty }; };
+
+await T("R3-02a 上传期间同一毫秒再次修改，连续同步到稳定：新修改上传并胜出，本机与云端一致，不无限重试", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const realNow = Date.now; const T0 = realNow(); Date.now = () => T0;
+  try {
+    await G.writeItems(idb, c, [it("same", "deck", { v: "V_old" }, { t: T0 })]);
+    let once = false;
+    const sv = server({ beforeUpsert: async () => { if (once) return; once = true; await G.writeItems(idb, c, [it("same", "deck", { v: "V_new" }, { t: T0 })]); } });
+    const r1 = await G.syncItems({ sb: sv.sb, idb, userId: A, ctx: c });
+    const after1 = await final(idb, sv, "same");
+    const r2 = await G.syncItems({ sb: sv.sb, idb, userId: A, ctx: c });
+    const after2 = await final(idb, sv, "same");
+    const rounds = await syncUntilStable(idb, c, sv);
+    const f = await final(idb, sv, "same");
+    const sentNew = sv.sent.some(x => x.id === "same" && x.data.v === "V_new");
+    return { ok: after1.local === "V_new" && after1.dirty === true && after2.local === "V_new" && f.local === "V_new" && f.cloud === "V_new" && f.dirty === false && sentNew && rounds <= 6,
+      info: { after1, after2, final: f, sent: sv.sent.map(x => x.data.v), rounds } };
+  } finally { Date.now = realNow; }
+});
+
+await T("R3-02b 两个连接同一毫秒交替写同一条，连续同步到稳定：最后一次写入胜出，两边一致", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const idb2 = await G.openDB(); opened.push(idb2);
+  const realNow = Date.now; const T0 = realNow(); Date.now = () => T0;
+  try {
+    await G.writeItems(idb, c, [it("x3", "deck", { v: "tab1-a" }, { t: T0 })]);
+    await G.writeItems(idb2, c, [it("x3", "deck", { v: "tab2-a" }, { t: T0 })]);
+    let n = 0;
+    const sv = server({ beforeUpsert: async () => { n++; if (n === 1) await G.writeItems(idb, c, [it("x3", "deck", { v: "tab1-b" }, { t: T0 })]); if (n === 2) await G.writeItems(idb2, c, [it("x3", "deck", { v: "tab2-b" }, { t: T0 })]); } });
+    const rounds = await syncUntilStable(idb, c, sv);
+    const f = await final(idb, sv, "x3");
+    return { ok: f.local === "tab2-b" && f.cloud === "tab2-b" && f.dirty === false && rounds <= 6, info: { final: f, sent: sv.sent.map(x => x.data.v), rounds } };
+  } finally { Date.now = realNow; }
+});
+
+for (const [label, cloudRev, want] of [["云端胜出", "zzzzzzzz.cloud", "cloud"], ["本机胜出", "00000000.cloud", "local"]]) {
+  await T(`R3-02c 同一毫秒冲突（${label}）：客户端与服务端判定一致，最终收敛，不无限重试`, async () => {
+    const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+    const T0 = Date.now() - 5000;
+    await G.writeItems(idb, c, [it("k", "deck", { v: "local" }, { t: T0 })]);
+    const sv = server(); sv.put({ id: "k", kind: "deck", data: { v: "cloud" }, updated_at: T0, deleted: false, rev: cloudRev });
+    const rounds = await syncUntilStable(idb, c, sv);
+    const f = await final(idb, sv, "k");
+    return { ok: f.local === want && f.cloud === want && f.dirty === false && rounds <= 6, info: { final: f, rounds, log: sv.log } };
+  });
+}
+
+for (const [label, localDel, cloudRev, want] of [["本机删除较新（rev 大）对云端编辑", true, "00000000.c", "DELETED"], ["本机编辑对云端删除较新（rev 大）", false, "zzzzzzzz.c", "DELETED"], ["本机删除对云端编辑较新（rev 大）", true, "zzzzzzzz.c", "cloud-edit"]]) {
+  await T(`R3-02d 同一毫秒编辑与删除（${label}）：两边收敛到同一结果`, async () => {
+    const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+    const T0 = Date.now() - 5000;
+    await G.writeItems(idb, c, [it("e", "deck", { v: "local-edit" }, { t: T0, del: localDel })]);
+    const sv = server(); sv.put({ id: "e", kind: "deck", data: { v: "cloud-edit" }, updated_at: T0, deleted: !localDel, rev: cloudRev });
+    const rounds = await syncUntilStable(idb, c, sv);
+    const f = await final(idb, sv, "e");
+    return { ok: f.local === want && f.cloud === want && f.dirty === false && rounds <= 6, info: { final: f, rounds } };
+  });
+}
+
+await T("R3-02e 服务端还没有 rev 列（迁移未执行）：客户端自动不带 rev，照常同步（后写覆盖）", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const realNow = Date.now; const T0 = realNow(); Date.now = () => T0;
+  try {
+    await G.writeItems(idb, c, [it("n", "deck", { v: "V_old" }, { t: T0 })]);
+    let once = false;
+    const sv = server({ noRev: true, beforeUpsert: async () => { if (once) return; once = true; await G.writeItems(idb, c, [it("n", "deck", { v: "V_new" }, { t: T0 })]); } });
+    let err = null; let rounds = 0;
+    try { rounds = await syncUntilStable(idb, c, sv); } catch (e) { err = e.message; }
+    const f = await final(idb, sv, "n");
+    return { ok: !err && f.local === "V_new" && f.cloud === "V_new" && f.dirty === false && rounds <= 6, info: { err, final: f, rounds } };
+  } finally { Date.now = realNow; }
+});
+
 window.__results = results;
 </script>

@@ -1,0 +1,60 @@
+{
+ "at": "2026-12-10T05:14:04.062Z",
+ "summary": {
+  "total": 8,
+  "PASS": 1,
+  "FAIL": 7,
+  "SKIP": 0,
+  "NOT RUN": 0
+ },
+ "results": [
+  {
+   "id": "R3-01-learn-A→B",
+   "name": "知万物「新建学习项目」弹窗打开时另一标签 A→B：旧弹窗不能提交，新账号页面不显示、本机/云端/出站请求都没有 A 的内容",
+   "status": "FAIL",
+   "info": "{\"modalStillOpen\":true,\"dom\":true,\"local\":[\"lp-7e3ecf24b2\"],\"stashed\":false,\"cloud\":[\"22:lp-7e3ecf24b2\"],\"outbound\":1,\"owner\":\"22222222-2222-4222-8222-222222222222\",\"epoch\":3}"
+  },
+  {
+   "id": "R3-01-learn-A→未登录",
+   "name": "知万物「新建学习项目」弹窗打开时另一标签 A→未登录：旧弹窗不能提交，新账号页面不显示、本机/云端/出站请求都没有 A 的内容",
+   "status": "FAIL",
+   "info": "{\"modalStillOpen\":true,\"dom\":true,\"local\":[\"lp-b19dafe6e2\"],\"stashed\":false,\"cloud\":[],\"outbound\":0,\"epoch\":2}"
+  },
+  {
+   "id": "R3-01-learn-A→B→A",
+   "name": "知万物「新建学习项目」弹窗打开时另一标签 A→B→A：旧弹窗不能提交，新账号页面不显示、本机/云端/出站请求都没有 A 的内容",
+   "status": "FAIL",
+   "info": "{\"modalStillOpen\":true,\"dom\":true,\"local\":[\"lp-2c43b119d2\"],\"stashed\":false,\"cloud\":[\"11:lp-2c43b119d2\"],\"outbound\":1,\"owner\":\"11111111-1111-4111-8111-111111111111\",\"epoch\":5}"
+  },
+  {
+   "id": "R3-01-learn-same",
+   "name": "知万物「新建学习项目」同一账号正常操作：保存成功并上传",
+   "status": "PASS",
+   "info": "{\"local\":1,\"dirty\":false,\"cloud\":1}"
+  },
+  {
+   "id": "R3-01-learn-pos",
+   "name": "知万物阅读位置延迟保存（1.5 秒定时器）期间退出登录：定时器不把 A 的位置写进未登录数据",
+   "status": "FAIL",
+   "info": "{\"owner\":null,\"leaked\":[\"lpos\"]}"
+  },
+  {
+   "id": "R3-01-wordgo",
+   "name": "单词go 自建单词本的单词菜单打开时另一标签换账号：菜单关闭，「标为已掌握」不写进新账号",
+   "status": "FAIL",
+   "info": "{\"opened\":true,\"stillOpen\":true,\"progressInB\":[\"wgw_en_apple\",\"cloud:wgw_en_apple\"],\"dom\":false,\"local\":[],\"stashed\":false,\"cloud\":[\"11:wgc_secret\"],\"outbound\":1,\"owner\":\"22222222-2222-4222-8222-222222222222\",\"epoch\":3}"
+  },
+  {
+   "id": "R3-01-root-exam",
+   "name": "刷题考试「确定交卷吗？」确认框打开时另一标签换账号：确认框关闭，不交卷、不写进新账号",
+   "status": "FAIL",
+   "info": "{\"opened\":true,\"stillOpen\":true,\"localB\":[],\"cloudB\":[]}"
+  },
+  {
+   "id": "R3-03",
+   "name": "迁移失败（写入失败、事务中止、连续失败、重启、失败后登录）：不换账号、不清理、不同步，旧暂存逐条完整；排除故障后重试：不丢、不重复、删除标记保留",
+   "status": "FAIL",
+   "info": "{\"seed\":{\"owner\":null,\"keys\":[\"stash_11111111-1111-4111-8111-111111111111\",\"stash_anon\"],\"recs\":[\"A/card_old_2\",\"A/card_old_3(删)\",\"A/rb_aaaaaaaaaaa1\",\"unclaimed/card_anon_1\"],\"items\":[]},\"boot1\":{\"owner\":null,\"keys\":[\"stash_11111111-1111-4111-8111-111111111111\",\"stash_anon\"],\"recs\":[\"A/card_old_2\",\"A/card_old_3(删)\",\"A/rb_aaaaaaaaaaa1\",\"unclaimed/card_anon_1\"],\"items\":[],\"locked\":false,\"banner\":true},\"loginWhileFailing\":{\"owner\":\"11111111-1111-4111-8111-111111111111\",\"keys\":[],\"recs\":[],\"items\":[],\"uploads\":0,\"locked\":false},\"restartAbort\":{\"owner\":\"11111111-1111-4111-8111-111111111111\",\"keys\":[],\"recs\":[],\"items\":[],\"uploads\":0},\"restartAgain\":{\"owner\":\"11111111-1111-4111-8111-111111111111\",\"keys\":[],\"recs\":[],\"items\":[]},\"recovered\":{\"owner\":\"11111111-1111-4111-8111-111111111111\",\"keys\":[],\"recs\":[],\"items\":[],\"locked\":false},\"final\":{\"owner\":\"11111111-1111-4111-8111-111111111111\",\"keys\":[],\"recs\":[],\"items\":[],\"back\":[null,null,null],\"cloudA\":[]}}"
+  }
+ ]
+}
