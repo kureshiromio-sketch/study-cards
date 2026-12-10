@@ -19,13 +19,13 @@ async function newCtx(browser, opts = {}) {
 function watch(p, ctx) {
   p.on('pageerror', e => ctx.errors.push(`${p.url()} pageerror ${e.message}`));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|blocked in tests|AuthRetryableFetchError|Failed to fetch|status of 50/.test(m.text())) ctx.errors.push(`${p.url()} console ${m.text()}`); });
-  p.on('dialog', d => { ctx.dialogs = (ctx.dialogs || []); ctx.dialogs.push(d.message()); d.dismiss().catch(() => {}); });
+  p.on('dialog', d => { ctx.dialogs = (ctx.dialogs || []); ctx.dialogs.push(d.message()); if (ctx.onDialog) return ctx.onDialog(d, p); d.dismiss().catch(() => {}); });
 }
 async function open(ctx, app, hash = '') { const p = await ctx.newPage(); await p.goto(BASE + APPS[app] + hash); await p.waitForLoadState('load'); await sleep(600); return p; }
 // 直接操作共用的 IndexedDB "study-cards"（items + meta）
 async function idb(page, fn, arg) {
   return page.evaluate(async ([src, arg]) => {
-    const db = await new Promise((res, rej) => { const r = indexedDB.open('study-cards', 1); r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('meta'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const db = await new Promise((res, rej) => { const r = indexedDB.open('study-cards'); r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('meta'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
     const tx = (stores, mode, f) => new Promise((res, rej) => { const t = db.transaction(stores, mode); let out; const r = f(t, v => (out = v)); t.oncomplete = () => res(out === undefined ? r : out); t.onerror = () => rej(t.error); });
     const api = {
       all: () => new Promise(res => { const r = db.transaction('items').objectStore('items').getAll(); r.onsuccess = () => res(r.result); }),

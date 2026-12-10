@@ -1,0 +1,20 @@
+{
+ "at": "2026-12-10T03:52:45.483Z",
+ "summary": {
+  "total": 2,
+  "PASS": 1,
+  "FAIL": 1
+ },
+ "results": [
+  {
+   "name": "R02 reload：归属和数据来自同一时刻（不会出现 A 的归属配 B 的数据）",
+   "ok": false,
+   "info": "{\"owner\":\"user-a\",\"ids\":[\"b-secret\"],\"locked\":false}"
+  },
+  {
+   "name": "R02 归属变成别的账号而会话仍是 A：锁定、不显示",
+   "ok": true,
+   "info": "{\"owner\":\"user-b\",\"locked\":true,\"n\":0}"
+  }
+ ]
+}

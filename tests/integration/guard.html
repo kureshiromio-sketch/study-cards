@@ -31,7 +31,19 @@ function fakeSb(rows = [], opts = {}) {
       or(s) { const m = /^server_ts\.gt\."(.*)",and\(server_ts\.eq\."(.*)",id\.gt\."(.*)"\)$/.exec(s); f.push(r => r.server_ts > m[1] || (r.server_ts === m[2] && r.id > m[3].replace(/\\"/g, '"'))); return api; },
       order() { return api; }, limit(n) { lim = n; return api; },
       then(res, rej) { opts.onPull?.(); const d = rows.filter(r => f.every(g => g(r))).sort((a, b) => a.server_ts < b.server_ts ? -1 : a.server_ts > b.server_ts ? 1 : a.id < b.id ? -1 : 1).slice(0, lim); return Promise.resolve({ data: JSON.parse(JSON.stringify(d)), error: null }).then(res, rej); },
-      upsert(list) { sent.push(...list); return (async () => { await opts.beforeUpsert?.(list); return { error: opts.upsertError || null }; })(); },
+      in(c, vals) { const set = new Set(vals.map(String)); f.push(r => set.has(String(r[c]))); return api; },
+      // upsert(...).select()：返回实际写入的行（opts.reject(row) 为 true 的行模拟被服务端版本保护丢弃）
+      upsert(list) {
+        sent.push(...list);
+        const run = (async () => {
+          await opts.beforeUpsert?.(list);
+          if (opts.upsertError) return { data: null, error: opts.upsertError };
+          const acc = [];
+          for (const r of list) { if (opts.reject?.(r)) continue; const i = rows.findIndex(x => x.id === r.id); const row = { ...r, server_ts: opts.ts?.() || "2026-01-01T00:00:09.000000+00:00" }; if (i >= 0) rows[i] = row; else if (opts.store) rows.push(row); acc.push({ id: r.id, updated_at: r.updated_at }); }
+          return { data: acc, error: null };
+        })();
+        return { select: () => run, then: (a, b) => run.then(a, b) };
+      },
     };
     return api;
   };
@@ -179,6 +191,42 @@ await T("G12 上传中途换账号：后续批次不再上传，已上传批次�
   const st = await G.getState(idb); cur = st;
   const m = await meta(idb); const kept = (m["stash:" + A] || []).length;
   return { ok: sb.sent.length <= 2 && kept === 6 && st.owner === B && (await G.idbAll(idb)).length === 0, info: { sent: sb.sent.length, kept } };
+});
+
+
+await T("R05 同一毫秒内连续修改：上传确认只对应实际上传的那个版本，新修改保持待上传", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const realNow = Date.now; const T0 = realNow(); Date.now = () => T0; // 固定系统时间
+  try {
+    await G.writeItems(idb, c, [it("same", "deck", { v: 1 }, { t: T0 })]);
+    const sb = fakeSb([], { beforeUpsert: async () => { await G.writeItems(idb, c, [it("same", "deck", { v: 2 }, { t: T0 })]); } });
+    const r = await G.syncItems({ sb, idb, userId: A, ctx: c });
+    const e = (await G.idbAll(idb)).find(i => i.id === "same");
+    return { ok: sb.sent[0]?.data.v === 1 && e.data.v === 2 && e.dirty === true, info: { sent: sb.sent.map(x => x.data.v), local: e.data.v, dirty: e.dirty, left: r.left } };
+  } finally { Date.now = realNow; }
+});
+
+await T("R05b 两个连接同一毫秒交替写同一条：最后写入的内容保持待上传", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const idb2 = await G.openDB(); opened.push(idb2);
+  const T0 = Date.now();
+  await Promise.all([G.writeItems(idb, c, [it("x2", "deck", { v: "tab1" }, { t: T0 })]), G.writeItems(idb2, c, [it("x2", "deck", { v: "tab2" }, { t: T0 })])]);
+  const before = (await G.idbAll(idb)).find(i => i.id === "x2");
+  const sb = fakeSb([], { beforeUpsert: async () => { await G.writeItems(idb2, c, [it("x2", "deck", { v: "tab2-again" }, { t: T0 })]); } });
+  await G.syncItems({ sb, idb, userId: A, ctx: c });
+  const e = (await G.idbAll(idb)).find(i => i.id === "x2");
+  return { ok: e.data.v === "tab2-again" && e.dirty === true, info: { firstWinner: before.data.v, sent: sb.sent.map(x => x.data.v), local: e.data.v, dirty: e.dirty } };
+});
+
+await T("R06 迟提交的记录（server_ts 比游标早）在下次同步时补拉到", async () => {
+  const idb = await freshDB(); await G.switchOwner(idb, A); const c = await G.getState(idb);
+  const row = (id, ts) => ({ user_id: A, id, kind: "card", data: {}, updated_at: 1, deleted: false, server_ts: ts });
+  const rows = [row("y-early-commit", "2026-01-01T10:00:06.000000+00:00")];
+  await G.syncItems({ sb: fakeSb(rows), idb, userId: A, ctx: c });
+  rows.push(row("x-late-commit", "2026-01-01T10:00:05.000000+00:00")); // 事务早开始、晚提交
+  const r = await G.syncItems({ sb: fakeSb(rows), idb, userId: A, ctx: c });
+  const ids = (await G.idbAll(idb)).map(i => i.id);
+  return { ok: ids.includes("x-late-commit"), info: { pulledSecond: r.pulled.map(x => x.id), local: ids } };
 });
 
 window.__results = results;

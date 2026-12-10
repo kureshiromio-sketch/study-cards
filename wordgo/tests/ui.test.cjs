@@ -28,13 +28,13 @@ async function ctx(opts = {}) {
   await p.goto(BASE + 'tests/blank.html');
   await p.evaluate(({ items, meta, ls }) => new Promise(res => {
     for (const [k, v] of Object.entries(ls || {})) localStorage.setItem(k, JSON.stringify(v));
-    const r = indexedDB.open('study-cards', 1);
+    const r = indexedDB.open('study-cards');
     r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
     r.onsuccess = () => { const t = r.result.transaction(['items', 'meta'], 'readwrite'); for (const it of items || []) t.objectStore('items').put(it); for (const [k, v] of Object.entries(meta || {})) t.objectStore('meta').put(v, k); t.oncomplete = () => { r.result.close(); res(); }; };
   }), { items: opts.items, meta: opts.meta, ls: { wg_settings: { provider: 'openai', keys: { openai: 'sk-test' }, models: {}, keyMode: 'inherit', prefetch: 1, dailyCap: 40, ...(opts.settings || {}) } } });
   return { c, p, st };
 }
-const idbAll = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('study-cards', 1); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); }; }));
+const idbAll = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); }; }));
 const base = (extra = [], daily = 3, book = 'tag:cet4') => [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book, daily, qtypes: { choice: false, rate: true }, maxExtra: 0 }), ...extra];
 async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { timeout: 20000 }); await p.click(`#qbox button[data-g="${g}"]`); await p.waitForSelector('#next'); }
 
@@ -156,7 +156,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     const { c, p, st } = await ctx({ items, settings: { keyMode: 'off' } });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.sent-card');
     const hi = await p.textContent('.sent-card');
-    await p.evaluate(w => new Promise(res => { const r = indexedDB.open('study-cards', 1); r.onsuccess = () => { const t = r.result.transaction('items', 'readwrite'); t.objectStore('items').put({ id: 'wgt_en', kind: 'wgt', data: w, updated_at: Date.now() + 5, deleted: false, dirty: true }); t.oncomplete = res; }; }), wgt(3000));
+    await p.evaluate(w => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const t = r.result.transaction('items', 'readwrite'); t.objectStore('items').put({ id: 'wgt_en', kind: 'wgt', data: w, updated_at: Date.now() + 5, deleted: false, dirty: true }); t.oncomplete = res; }; }), wgt(3000));
     await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('wg_sess_')) localStorage.removeItem(k); });
     await p.goto(BASE); await p.reload(); await p.goto(BASE + '#/learn'); await p.waitForSelector('.sent-card');
     const lo = await p.textContent('.sent-card');
@@ -222,7 +222,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     let release; st.hold = new Promise(r => release = r);
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#skip-wait');
     const p2 = await c.newPage(); await p2.goto(BASE + 'tests/blank.html');
-    await p2.evaluate(async () => { const G = await import('../../shared/db-guard.js'); const r = indexedDB.open('study-cards', 1); const db = await new Promise(res => r.onsuccess = () => res(r.result)); await G.wipeLocal(db); });
+    await p2.evaluate(async () => { const G = await import('../../shared/db-guard.js'); const r = indexedDB.open('study-cards'); const db = await new Promise(res => r.onsuccess = () => res(r.result)); await G.wipeLocal(db); });
     release(); await p.waitForTimeout(1500);
     const all = await idbAll(p);
     ok('T03 别的页面清库后，迟到的例句结果不写入', all.filter(x => x.kind === 'wgs').length === 0, `items=${all.length}`);

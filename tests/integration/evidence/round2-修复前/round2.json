@@ -1,0 +1,60 @@
+{
+ "at": "2026-12-10T04:11:21.022Z",
+ "summary": {
+  "total": 8,
+  "PASS": 3,
+  "FAIL": 5,
+  "SKIP": 0,
+  "NOT RUN": 0
+ },
+ "results": [
+  {
+   "id": "R01-root",
+   "name": "刷题答题中另一标签换账号：旧会话作废，答题不写进新账号",
+   "status": "FAIL",
+   "info": "{\"stillStudying\":true,\"oldQuestionShown\":true,\"leak\":[\"p_cx2\",\"s_proj-x\",\"p_cx2\",\"s_proj-x\"]}"
+  },
+  {
+   "id": "R01-learn",
+   "name": "知万物练习中另一标签换账号：离开练习，答题不写进新账号",
+   "status": "PASS",
+   "info": "{\"stillInChapter\":false,\"leak\":[]}"
+  },
+  {
+   "id": "R01-reader",
+   "name": "书读阅读中另一标签换账号：离开阅读，位置/查词不写进新账号",
+   "status": "PASS",
+   "info": "{\"stillReading\":false,\"leak\":[]}"
+  },
+  {
+   "id": "R01-wordgo",
+   "name": "单词go 背词中另一标签换账号：离开背词，进度不写进新账号",
+   "status": "PASS",
+   "info": "{\"hadCard\":true,\"stillLearning\":false,\"leak\":[],\"view0\":\"\"}"
+  },
+  {
+   "id": "R03",
+   "name": "书读导入中（确认框打开时）另一标签换账号：导入作废，新账号收不到",
+   "status": "FAIL",
+   "info": "{\"dialog\":true,\"owner\":\"11111111-1111-4111-8111-111111111111\",\"localBooksUnderB\":[],\"uploadedUnderB\":[],\"after\":\"‹ 导入文章 选文件（.txt / .docx / .md，最大 20 MB） 或者直接粘贴文字 标题 语言 自动识别 日语 中文 英语 韩语 法语 德语 西班牙语 俄语 其他 翻译方式 按需翻译：只翻译正在看的几句和后面一点（推荐，花费\"}"
+  },
+  {
+   "id": "R04",
+   "name": "服务端拒绝较旧写入时，客户端不标为同步成功，改用云端权威版本",
+   "status": "FAIL",
+   "info": "{\"server\":\"server-newer\",\"local\":\"local-older\",\"localDirty\":false}"
+  },
+  {
+   "id": "R07",
+   "name": "旧版 main 与新版同时/先后打开：旧版不能再上传（本机文章不泄露）",
+   "status": "FAIL",
+   "info": "{\"leaked\":[\"rb_ffffffffffff\",\"rbt_ffffffffffff\"],\"oldPage\":\"设置 云同步 已登录：a@test 修改密码 立即同步 退出登录 高级：Supabase 连接信息 AI 解析 用哪家的 AI Claude（Anthropic） DeepSeek 通义千问（阿里云百炼） 其他（OpenAI 兼容接口） A\"}"
+  },
+  {
+   "id": "R07b",
+   "name": "旧版页面先开着、再打开新版：新版提示关掉旧页面，旧页面关掉后自动继续",
+   "status": "FAIL",
+   "info": "{\"warned\":false,\"after\":{\"warn\":false,\"ready\":true,\"v\":1}}"
+  }
+ ]
+}

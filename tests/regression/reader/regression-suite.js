@@ -46,7 +46,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
   { const { ctx, pg } = await fresh();
     const r = await pg.evaluate(async () => {
       const g = await import('/shared/db-guard.js');
-      const idb = await new Promise(res => { const q = indexedDB.open('study-cards', 1); q.onsuccess = () => res(q.result); });
+      const idb = await new Promise(res => { const q = indexedDB.open('study-cards'); q.onsuccess = () => res(q.result); });
       const put = (list) => new Promise(res => { const tx = idb.transaction('items', 'readwrite'); list.forEach(i => tx.objectStore('items').put(i)); tx.oncomplete = res; });
       const all = async () => (await new Promise(res => { const q = idb.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); })).map(i => i.id + (i.dirty ? '*' : '')).sort();
       const out = {};

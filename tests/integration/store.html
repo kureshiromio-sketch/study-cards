@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>shared/store.js 竞态测试</title>
+<div id="toast"></div>
+<script type="module">
+// R17-02：读取归属与读取记录之间被另一个连接换了账号，内存里不能出现「归属是 A、数据是 B」
+const results = []; const log = (name, ok, info = "") => results.push({ name, ok: !!ok, info: typeof info === "string" ? info : JSON.stringify(info) });
+try {
+  const { createStore, G } = await import("../../shared/store.js");
+  await new Promise(r => { const q = indexedDB.deleteDatabase("study-cards"); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+  const A = "user-a", B = "user-b";
+  const other = await G.openDB();
+  await G.switchOwner(other, B); const sb0 = await G.getState(other);
+  await G.writeItems(other, sb0, [{ id: "b-secret", kind: "deck", data: { n: "B" }, updated_at: Date.now(), deleted: false, dirty: true }]);
+  await G.switchOwner(other, A); const sa = await G.getState(other);
+  await G.writeItems(other, sa, [{ id: "a-item", kind: "deck", data: { n: "A" }, updated_at: Date.now(), deleted: false, dirty: true }]);
+  const toasts = [];
+  const S = createStore({ app: "t", banner: false, sbUrl: () => "", sbKey: () => "", toast: m => toasts.push(m) });
+  await S.start(); S.user = { id: A };
+  // 在 store 读取 meta「epoch」的那一刻，从另一个连接发起换账号（排在读事务后面或中间）
+  const origGet = IDBObjectStore.prototype.get; let fired = false;
+  IDBObjectStore.prototype.get = function (k) { const r = origGet.call(this, k); if (!fired && k === "epoch" && this.transaction.db !== other) { fired = true; G.switchOwner(other, B); } return r; };
+  await S.reload();
+  IDBObjectStore.prototype.get = origGet;
+  await new Promise(r => setTimeout(r, 300));
+  const ids = [...S.items.keys()];
+  const consistent = S.owner === A ? !ids.includes("b-secret") : S.owner === B ? !ids.includes("a-item") : true;
+  log("R02 reload：归属和数据来自同一时刻（不会出现 A 的归属配 B 的数据）", fired && consistent, { owner: S.owner, ids, locked: S.locked });
+  // 随后收到 B 的广播时，用户仍是 A → 必须锁定，不显示 B 的数据
+  await S.reload();
+  log("R02 归属变成别的账号而会话仍是 A：锁定、不显示", S.locked && S.items.size === 0, { owner: S.owner, locked: S.locked, n: S.items.size });
+} catch (e) { log("脚本出错", false, e.message + e.stack); }
+window.__results = results;
+</script>

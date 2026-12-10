@@ -16,6 +16,7 @@ function createState() {
     clock: 0, fixedTs: null,    // fixedTs: 让所有写入拿到同一个 server_ts（测分页边界）
     log: [],                    // 所有出站请求 {method, path, body}
     offline: false, authDelay: 0, failUpsert: 0, upsertDelay: 0, tokenTtl: 3600,
+    versionGuard: false,        // 模拟 supabase/migrations/001 的版本保护触发器：较旧的更新被丢弃；同一毫秒内容不同按哈希定胜负
     revoked: new Set(),
   };
   st.ts = () => st.fixedTs || new Date(Date.UTC(2026, 0, 1) + (++st.clock) * 1000).toISOString().replace('Z', '000+00:00');
@@ -27,7 +28,9 @@ function createState() {
 
 // PostgREST 过滤（只实现本项目用到的写法）
 function parseVal(v) { v = v.trim(); if (v.startsWith('"') && v.endsWith('"')) return v.slice(1, -1).replace(/\\"/g, '"'); return v; }
-function cond(expr) { // server_ts.gt."x" / id.gt."y"
+function cond(expr) { // server_ts.gt."x" / id.gt."y" / id.in.("a","b")
+  const mi = /^([a-z_]+)\.in\.\((.*)\)$/s.exec(expr);
+  if (mi) { const set = new Set(splitTop(mi[2]).map(parseVal)); return r => set.has(String(r[mi[1]])); }
   const m = /^([a-z_]+)\.(eq|gt|gte|lt|lte)\.(.*)$/s.exec(expr); if (!m) throw new Error('bad filter ' + expr);
   const [, col, op, raw] = m; const val = parseVal(raw);
   return r => { const a = String(r[col]); const c = a < val ? -1 : a > val ? 1 : 0; return op === 'eq' ? c === 0 : op === 'gt' ? c > 0 : op === 'gte' ? c >= 0 : op === 'lt' ? c < 0 : c <= 0; };
@@ -82,12 +85,26 @@ async function install(context, st) {
       }
       if (method === 'POST') {
         if (st.upsertDelay) await new Promise(r => setTimeout(r, st.upsertDelay));
+        if (st.beforeUpsert) { const f = st.beforeUpsert; st.beforeUpsert = null; await f(sub, body); } // 模拟：拉取之后、上传之前别的设备写了较新的版本
         if (st.failUpsert > 0) { st.failUpsert--; return json(503, { message: 'temporary failure' }); }
         const list = Array.isArray(body) ? body : [body];
         // RLS with check：user_id 必须等于自己
         if (list.some(r => r.user_id && r.user_id !== sub)) return json(403, { code: '42501', message: 'new row violates row-level security policy for table "items"' });
-        for (const r of list) st.put(sub, r);
-        return json(201, undefined);
+        const out = [];
+        for (const r of list) {
+          const old = st.rows.get(sub + '|' + r.id);
+          if (st.versionGuard && old) { // 与 SQL 触发器同样的规则
+            const nu = Number(r.updated_at), ou = Number(old.updated_at);
+            if (nu < ou) continue;
+            if (nu === ou) { const h = x => require('crypto').createHash('md5').update(JSON.stringify([x.data, !!x.deleted, x.kind])).digest('hex');
+              if (JSON.stringify([r.data, !!r.deleted, r.kind]) !== JSON.stringify([old.data, !!old.deleted, old.kind]) && h(r) < h(old)) continue; }
+          }
+          out.push(st.put(sub, r));
+        }
+        const rep = /return=representation/.test(req.headers()['prefer'] || '');
+        if (!rep) return json(201, undefined);
+        const sel = (url.searchParams.get('select') || '*').split(',');
+        return json(201, out.map(r => sel[0] === '*' ? r : Object.fromEntries(sel.map(c => [c, r[c]]))));
       }
       if (method === 'DELETE' || method === 'PATCH') return json(403, { code: '42501', message: 'not used by app' });
     }
