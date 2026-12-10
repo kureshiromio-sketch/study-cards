@@ -1,0 +1,15 @@
+FAIL  V00  触发器：items_a_version_guard,items_touch,items_z_fault
+PASS  V01  新插入被返回（客户端可确认）：a:1796879677502
+PASS  V02  较旧的写入被丢弃，RETURNING 不含这一行（客户端不会标为已同步）；云端仍是 first|1796879677502|false
+FAIL  V03  returned=[a:1796879678502] cur=first|1796879678502|false
+PASS  V04  内容完全相同的重写照常确认：a:1796879678502
+FAIL  V05  顺序1=X|1796879678502|false 顺序2=Y|1796879678502|false
+PASS  V06  快钟设备（+1 天）的 updated_at 被压回服务器时间：1796879678018（返回值与本机不同 → 客户端会去取权威版本）
+FAIL  V07  [skew:1796879680057] fast-clock|1796879680057|false
+PASS  V08  删除（较新）后，较旧的离线编辑不能把它复活：base|1796879679502|true
+FAIL  V09  [] base|1796879679502|false
+FAIL  V10  [] base|1796879682502|false
+FAIL  V11  [c2:1796879682502] base|1796879682502|false
+FAIL  V12   base|1796879682502|false
+FAIL  V13  items_touch,items_z_fault base|1796879677503|false
+SUMMARY {"total":14,"PASS":5,"FAIL":9}

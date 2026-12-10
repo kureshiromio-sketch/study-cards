@@ -1,0 +1,2 @@
+psql:supabase-setup.sql:13: NOTICE:  policy "own rows" for relation "public.items" does not exist, skipping
+psql:supabase-setup.sql:19: NOTICE:  trigger "items_touch" for relation "public.items" does not exist, skipping

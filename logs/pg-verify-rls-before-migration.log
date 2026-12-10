@@ -1,0 +1,11 @@
+BEGIN
+psql:supabase/verify-rls.sql:51: NOTICE:  PASS 1. A 读不到 B 的记录（看到 0 条）
+psql:supabase/verify-rls.sql:51: NOTICE:  PASS 2. A 改不了 B 的记录（改到 0 条）
+psql:supabase/verify-rls.sql:51: NOTICE:  PASS 3. A 删不了 B 的记录（删到 0 条）
+psql:supabase/verify-rls.sql:51: NOTICE:  PASS 4. A 用 B 的 user_id 写入被拒绝
+psql:supabase/verify-rls.sql:51: NOTICE:  PASS 5. A 写自己的同 id 记录不影响 B（主键含 user_id）
+psql:supabase/verify-rls.sql:51: NOTICE:  PASS 6. B 的记录原样保留
+psql:supabase/verify-rls.sql:51: NOTICE:  PASS 7. 未登录无权读取
+psql:supabase/verify-rls.sql:51: NOTICE:  RLS 检查 7 项全部 PASS
+DO
+ROLLBACK

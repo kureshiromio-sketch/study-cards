@@ -1,0 +1,150 @@
+{
+ "at": "2026-12-10T07:15:21.245Z",
+ "summary": {
+  "total": 28,
+  "PASS": 28,
+  "FAIL": 0
+ },
+ "results": [
+  {
+   "name": "第三版 API 存在",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "G01 旧暂存键迁移：stash_<账号>→stash:<账号>，stash_anon→stash:unclaimed，同 id 取较新，删除标记保留，可重复",
+   "ok": true,
+   "info": "{\"r1\":{\"moved\":3,\"keys\":[\"stash_anon\",\"stash_user-a\"],\"flagged\":0},\"keys\":[\"migrated\",\"owner\",\"stash:unclaimed\",\"stash:user-a\"]}"
+  },
+  {
+   "name": "G02 迁移中断（事务失败）整体回滚，再次启动可完成",
+   "ok": true,
+   "info": "{\"threw\":true,\"midKeys\":[\"migrated\",\"stash_user-a\"],\"afterKeys\":[\"migrated\",\"stash:user-a\"]}"
+  },
+  {
+   "name": "G03 原子换账号：本机专属（无论 dirty）和未上传记录按原账号保管，已同步记录清掉，代次加一",
+   "ok": true,
+   "info": "{\"st\":[\"pending\",\"rb_aaaaaaaaaaaa\",\"rbt_aaaaaaaaaaaa\"],\"s0\":{\"owner\":\"user-a\",\"epoch\":1},\"s1\":{\"owner\":\"user-b\",\"epoch\":2}}"
+  },
+  {
+   "name": "G04 换账号与并发写：旧代次的写入被拒绝（不会写进新账号），换账号前提交的写入被保管",
+   "ok": true,
+   "info": "{\"accepted\":20,\"stashed\":20,\"lateRejected\":true}"
+  },
+  {
+   "name": "G05 恢复暂存不覆盖较新的记录；认领要核对归属",
+   "ok": true,
+   "info": "{\"x\":\"local-new\",\"y\":\"stash\",\"wrong\":0,\"right\":1}"
+  },
+  {
+   "name": "G06 本机专属规则：子记录自动标记、孤立子记录按本机处理、删除后仍保留标记，同步不上传",
+   "ok": true,
+   "info": "{\"sent\":[\"rb_bbbbbbbbbbbb\",\"rbx_bbbbbbbbbbbb_zh_1\"]}"
+  },
+  {
+   "name": "G07 拉取：账号/代次变了整页不写、游标不动；同一时间戳 2500 条分页不漏；重放幂等",
+   "ok": true,
+   "info": "{\"first\":2500,\"second\":0,\"stale\":true,\"threw\":false,\"n2\":0}"
+  },
+  {
+   "name": "G08 旧游标 lastPull_ 迁移：重放边界时间戳，不漏同一时刻的记录",
+   "ok": true,
+   "info": "{\"pulled\":[\"a\",\"b\",\"c\"]}"
+  },
+  {
+   "name": "G09 同步中本地再修改：拉取不覆盖较新的本地修改，上传后仍保持待上传",
+   "ok": true,
+   "info": "{\"v\":\"local-2\",\"dirty\":true,\"r\":{\"pushed\":0,\"left\":1}}"
+  },
+  {
+   "name": "G10 上传失败：记录保持待上传，不显示成功",
+   "ok": true,
+   "info": "{\"threw\":true,\"dirty\":true}"
+  },
+  {
+   "name": "G11 IndexedDB 租约锁（没有 Web Locks 时）：两个并发同步互斥，丢锁就停止上传",
+   "ok": true,
+   "info": "{\"maxInside\":1,\"rs\":[true,false,false],\"lost\":true,\"sent\":0}"
+  },
+  {
+   "name": "G12 上传中途换账号：后续批次不再上传，已上传批次不在新账号里标记",
+   "ok": true,
+   "info": "{\"sent\":2,\"kept\":6}"
+  },
+  {
+   "name": "R05 同一毫秒内连续修改：上传确认只对应实际上传的那个版本，新修改保持待上传",
+   "ok": true,
+   "info": "{\"sent\":[1],\"local\":2,\"dirty\":true,\"left\":1}"
+  },
+  {
+   "name": "R05b 两个连接同一毫秒交替写同一条：最后写入的内容保持待上传",
+   "ok": true,
+   "info": "{\"firstWinner\":\"tab2\",\"sent\":[\"tab2\"],\"local\":\"tab2-again\",\"dirty\":true}"
+  },
+  {
+   "name": "R06 迟提交的记录（server_ts 比游标早）在下次同步时补拉到",
+   "ok": true,
+   "info": "{\"pulledSecond\":[\"x-late-commit\"],\"local\":[\"x-late-commit\",\"y-early-commit\"]}"
+  },
+  {
+   "name": "R3-02a 上传期间同一毫秒再次修改，连续同步到稳定：新修改上传并胜出，本机与云端一致，不无限重试",
+   "ok": true,
+   "info": "{\"after1\":{\"local\":\"V_new\",\"cloud\":\"V_old\",\"dirty\":true},\"after2\":{\"local\":\"V_new\",\"cloud\":\"V_new\",\"dirty\":false},\"final\":{\"local\":\"V_new\",\"cloud\":\"V_new\",\"dirty\":false},\"sent\":[\"V_old\",\"V_new\"],\"rounds\":1}"
+  },
+  {
+   "name": "R3-02b 两个连接同一毫秒交替写同一条，连续同步到稳定：最后一次写入胜出，两边一致",
+   "ok": true,
+   "info": "{\"final\":{\"local\":\"tab2-b\",\"cloud\":\"tab2-b\",\"dirty\":false},\"sent\":[\"tab2-a\",\"tab1-b\",\"tab2-b\"],\"rounds\":4}"
+  },
+  {
+   "name": "R3-02c 同一毫秒冲突（云端胜出）：客户端与服务端判定一致，最终收敛，不无限重试",
+   "ok": true,
+   "info": "{\"final\":{\"local\":\"cloud\",\"cloud\":\"cloud\",\"dirty\":false},\"rounds\":2,\"log\":[]}"
+  },
+  {
+   "name": "R3-02c 同一毫秒冲突（本机胜出）：客户端与服务端判定一致，最终收敛，不无限重试",
+   "ok": true,
+   "info": "{\"final\":{\"local\":\"local\",\"cloud\":\"local\",\"dirty\":false},\"rounds\":2,\"log\":[]}"
+  },
+  {
+   "name": "R3-02d 同一毫秒编辑与删除（本机删除较新（rev 大）对云端编辑）：两边收敛到同一结果",
+   "ok": true,
+   "info": "{\"final\":{\"local\":\"DELETED\",\"cloud\":\"DELETED\",\"dirty\":false},\"rounds\":2}"
+  },
+  {
+   "name": "R3-02d 同一毫秒编辑与删除（本机编辑对云端删除较新（rev 大））：两边收敛到同一结果",
+   "ok": true,
+   "info": "{\"final\":{\"local\":\"DELETED\",\"cloud\":\"DELETED\",\"dirty\":false},\"rounds\":2}"
+  },
+  {
+   "name": "R3-02d 同一毫秒编辑与删除（本机删除对云端编辑较新（rev 大））：两边收敛到同一结果",
+   "ok": true,
+   "info": "{\"final\":{\"local\":\"cloud-edit\",\"cloud\":\"cloud-edit\",\"dirty\":false},\"rounds\":2}"
+  },
+  {
+   "name": "R4-03a 本机待上传的是内容相同但 rev 更小的旧版本（例如重放、另一标签较早的同内容写入）：服务端丢弃后客户端取回 rev 更大的版本，不再待上传，云端 rev 不倒退",
+   "ok": true,
+   "info": "{\"localRevBefore\":\"00000001.c9a61e0717cd\",\"rounds\":2,\"local\":{\"rev\":\"00000003.c\",\"dirty\":false},\"cloud\":{\"rev\":\"00000003.c\",\"v\":\"S\"},\"log\":[]}"
+  },
+  {
+   "name": "R4-03b 复审序列在客户端：云端 A/rev3，本机依次待上传 A/rev1、B/rev2（同一毫秒），每轮同步后云端版本不倒退，最终两边都是 A/rev3",
+   "ok": true,
+   "info": "{\"cloudAfterEachRound\":[\"00000003.c/A\",\"00000003.c/A\",\"00000003.c/A\"],\"local\":{\"v\":\"A\",\"rev\":\"00000003.c\",\"dirty\":false},\"log\":[]}"
+  },
+  {
+   "name": "R3-02e 服务端还没有 rev 列（迁移未执行）：客户端自动不带 rev，照常同步（后写覆盖）",
+   "ok": true,
+   "info": "{\"err\":null,\"final\":{\"local\":\"V_new\",\"cloud\":\"V_new\",\"dirty\":false},\"rounds\":3}"
+  },
+  {
+   "name": "R3-03g 旧暂存键还没迁移时：switchOwner、wipeLocal、syncItems 都拒绝，记录逐条不动",
+   "ok": true,
+   "info": "{\"errs\":[\"拒绝\",\"拒绝\",\"拒绝\"],\"kept\":true,\"owner\":\"user-b\",\"items\":[\"b-item\"],\"migrated\":3,\"back\":[\"x1\",\"x2(删)\"]}"
+  },
+  {
+   "name": "R4-02g 没有旧暂存键、但迁移标记缺失（补本机标记还没完成）：switchOwner、wipeLocal、syncItems 都拒绝，本机专属书的子记录不被清掉；迁移成功后放行并补好标记",
+   "ok": true,
+   "info": "{\"pendingBefore\":true,\"errs\":[\"拒绝\",\"拒绝\",\"拒绝\"],\"owner\":\"user-a\",\"ids\":[\"rb_localbook002\",\"rbt_localbook002\"],\"pendingAfter\":false,\"back\":[\"rb_localbook002[本机]\",\"rbt_localbook002[本机]\"]}"
+  }
+ ]
+}

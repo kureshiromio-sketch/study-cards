@@ -1,0 +1,3 @@
+PASS  R02 reload：归属和数据来自同一时刻（不会出现 A 的归属配 B 的数据）  {"owner":"user-a","ids":["a-item"],"locked":false}
+PASS  R02 归属变成别的账号而会话仍是 A：锁定、不显示  {"owner":"user-b","locked":true,"n":0}
+SUMMARY {"total":2,"PASS":2,"FAIL":0}

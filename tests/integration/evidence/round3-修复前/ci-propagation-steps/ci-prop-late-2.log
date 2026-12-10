@@ -1,0 +1,15 @@
+PASS  V00  触发器顺序：items_a_version_guard,items_touch
+PASS  V01  新插入被返回（客户端可确认）：a:1796879668196
+PASS  V02  较旧的写入被丢弃，RETURNING 不含这一行（客户端不会标为已同步）；云端仍是 first|1796879668196|false
+PASS  V03  较新的写入生效：newer|1796879669196|false
+PASS  V04  内容完全相同的重写照常确认：a:1796879669196
+PASS  V05  同一毫秒两台设备写不同内容：到达顺序不同，最终都收敛到 X
+PASS  V06  快钟设备（+1 天）的 updated_at 被压回服务器时间：1796879668736（返回值与本机不同 → 客户端会去取权威版本）
+PASS  V07  之后时钟正常的设备再修改可以生效：normal-later|1796879670768|false
+PASS  V08  删除（较新）后，较旧的离线编辑不能把它复活：base|1796879670196|true
+PASS  V09  编辑（较新）后，较旧的删除不生效：edited-later|1796879670196|false
+PASS  V10  并发：T1（较新）持锁未提交时 T2（较旧）等待，T1 提交后 T2 被丢弃：T1-newer|1796879673196|false
+PASS  V11  并发：T1（较旧）先持锁，T2（较新）等它提交后覆盖：T2-newer|1796879673196|false
+PASS  V12  RLS 仍然有效：别的账号改不了：T2-newer|1796879673196|false
+PASS  V13  回滚脚本：只剩 items_touch，恢复后写覆盖，数据未被删除
+SUMMARY {"total":14,"PASS":14,"FAIL":0}

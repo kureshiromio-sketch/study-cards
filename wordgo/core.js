@@ -1,0 +1,202 @@
+// 单词go 的纯逻辑（不碰页面和数据库），浏览器和 node 测试共用：
+// 切词、词形还原、例句校验、词汇量测验的出题和估计、间隔复习
+export const VALIDATOR_VERSION = 2;
+
+// ---------- 随机数（测验可用固定种子复现）----------
+export function rng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+export function shuffle(a, rand = Math.random) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ---------- 切词 ----------
+// 英语句子切词：[{t: 原文, i: 起点, end: 终点, base: 去掉缩写后的词, cap: 首字母大写}]
+export function tokens(text) {
+  const out = []; const re = /[A-Za-z]+(?:['’][A-Za-z]+)*/g; let m;
+  while ((m = re.exec(text))) {
+    const t = m[0]; let base = t;
+    const low = t.toLowerCase().replace(/’/g, "'");
+    if (/^(can't|cannot)$/.test(low)) base = "can"; else if (low === "won't") base = "will"; else if (low === "shan't") base = "shall";
+    else if (low.endsWith("n't")) base = t.slice(0, -3);
+    else base = t.replace(/['’](s|re|ve|ll|d|m)$/i, "");
+    out.push({ t, i: m.index, end: m.index + t.length, base, cap: /^[A-Z]/.test(t) });
+  }
+  return out;
+}
+
+// 词形还原：返回按可信度排好的候选原形（第一个最可信）
+// lex = { has(w), forms(w) → [原形…] }
+export function lemmaCandidates(tok, lex) {
+  const t = tok.toLowerCase().replace(/’/g, "'");
+  const out = [];
+  const add = s => { if (s && s.length > 1 && !out.includes(s) && lex.has(s)) out.push(s); };
+  add(t);                                          // 本身就是词库里的词（词库按词形统计词频）
+  for (const l of lex.forms(t)) add(l);           // 词库里记录的变形（ran→run, apples→apple）
+  if (t.endsWith("ies")) add(t.slice(0, -3) + "y");
+  if (t.endsWith("ied")) add(t.slice(0, -3) + "y");
+  if (t.endsWith("es")) add(t.slice(0, -2));
+  if (t.endsWith("s") && !t.endsWith("ss")) add(t.slice(0, -1));
+  if (t.endsWith("ed")) { if (/(.)\1ed$/.test(t)) add(t.slice(0, -3)); add(t.slice(0, -2)); add(t.slice(0, -1)); }
+  if (t.endsWith("ing")) { if (/(.)\1ing$/.test(t)) add(t.slice(0, -4)); add(t.slice(0, -3)); add(t.slice(0, -3) + "e"); }
+  if (t.endsWith("ly")) add(t.slice(0, -2));
+  if (t.endsWith("er")) { add(t.slice(0, -2)); add(t.slice(0, -1)); }
+  if (t.endsWith("est")) { add(t.slice(0, -3)); add(t.slice(0, -2)); }
+  return out;
+}
+// 某个词形能不能是 target 的变形（命中判断用宽松规则：任一候选是 target 即可）
+const formOf = (tok, target, lex) => tok.toLowerCase().replace(/’/g, "'") === target || lemmaCandidates(tok, lex).includes(target);
+
+// 目标词（可以是短语、连字符词）在句子里的位置：同一个结果既用来判断「有没有用到」，也用来加粗
+export function targetSpans(text, target, lex, toks = tokens(text)) {
+  const parts = target.toLowerCase().split(/[\s-]+/).filter(Boolean);
+  const spans = [];
+  for (let i = 0; i + parts.length <= toks.length; i++) {
+    let ok = true;
+    for (let j = 0; j < parts.length && ok; j++) {
+      const k = toks[i + j];
+      if (j > 0) { const gap = text.slice(toks[i + j - 1].end, k.i); if (!/^[\s-]{1,3}$/.test(gap)) { ok = false; break; } }
+      // 短语最后一个词以外要求原样；单个词或最后一个词允许变形
+      ok = j === parts.length - 1 || parts.length === 1 ? formOf(k.base, parts[j], lex) || k.t.toLowerCase() === parts[j] : k.t.toLowerCase() === parts[j] || formOf(k.base, parts[j], lex);
+    }
+    if (ok) { spans.push([toks[i].i, toks[i + parts.length - 1].end, i, i + parts.length]); i += parts.length - 1; }
+  }
+  return spans;
+}
+
+const NAME_OK = new Set("monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december english chinese".split(" "));
+// 例句校验：命中目标词？哪些词（原形）不在已掌握范围？
+// known(l) 判断原形 l 算不算已掌握；返回 { hit, spans, unknown:[原形或原文], names:[专名] }
+export function checkSentence(text, target, lex, known) {
+  const toks = tokens(text);
+  const spans = targetSpans(text, target, lex, toks);
+  const inTarget = new Set(); for (const [, , a, b] of spans) for (let i = a; i < b; i++) inTarget.add(i);
+  const unknown = [], names = [];
+  toks.forEach((k, idx) => {
+    if (inTarget.has(idx)) return;
+    const low = k.base.toLowerCase();
+    if (low === "a" || k.t === "I") return;
+    if (low.length === 1) { if (!unknown.includes(low)) unknown.push(low); return; }
+    const cands = lemmaCandidates(k.base, lex);
+    if (!cands.length) {
+      // 词库里没有：大写的当专名，也算一个生词（专名不自动当作已掌握），星期月份除外
+      if (NAME_OK.has(low)) return;
+      if (k.cap) { if (!names.includes(k.t)) names.push(k.t); return; }
+      if (!unknown.includes(low)) unknown.push(low); return;
+    }
+    const l = cands[0]; // 用最可信的那个原形判断，不是「任一候选认识就通过」
+    if (!known(l) && !unknown.includes(l)) unknown.push(l);
+  });
+  return { hit: spans.length > 0, spans, unknown, names, extra: unknown.length + names.length };
+}
+
+// ---------- 词汇量测验 ----------
+export const BANDS = [[1, 500], [501, 1000], [1001, 2000], [2001, 3000], [3001, 4000], [4001, 5000], [5001, 6000], [6001, 8000], [8001, 10000], [10001, 12000], [12001, 15000], [15001, 20000], [20001, 25000], [25001, 30000]];
+export const TEST = { perBand: 4, extra: 4, extraBands: 4, fakes: 8, verifyP: 0.35 };
+// pools[b] = 这一段可抽的词（同一个总体：词库里该词频段的普通词，排除缩写、感叹词、冠词、两个字母以下的词）
+// 测验状态是纯数据（可以存进 localStorage 续做）
+export function newTest(pools, fakes, seed) {
+  const rand = rng(seed);
+  const fk = shuffle(fakes.slice(), rand).slice(0, TEST.fakes);
+  const pos = new Set(); while (pos.size < fk.length) pos.add(2 + Math.floor(rand() * 40));
+  return { seed, step: 0, band: 0, queue: [], used: [], ans: [], fakes: fk, fakePos: [...pos], stop: false, round2: false, sizes: pools.map(p => p.length) };
+}
+function draw(T, pools, b, n) {
+  const rand = rng(T.seed * 31 + T.step * 7 + b);
+  const used = new Set(T.used);
+  const c = shuffle(pools[b].filter(w => !used.has(w)), rand).slice(0, n);
+  T.used.push(...c); T.queue.push(...c.map(w => ({ w, band: b })));
+}
+export function bandStats(T) {
+  return BANDS.map((_, b) => { const a = T.ans.filter(x => x.band === b); return { n: a.length, k: a.filter(x => x.yes).length }; });
+}
+// 取下一题；null 表示测完了
+export function nextTestItem(T, pools) {
+  T.step++;
+  const fi = T.fakePos.indexOf(T.ans.length);
+  if (fi >= 0 && T.fakes.length) { T.fakePos.splice(fi, 1); return { w: T.fakes.pop(), fake: true }; }
+  if (!T.queue.length) {
+    const st = bandStats(T);
+    const last = T.band - 1;
+    if (!T.round2 && last >= 1 && st[last].n >= TEST.perBand && st[last].k === 0 && st[last - 1].k === 0) T.stop = true;
+    if (!T.round2 && !T.stop && T.band < BANDS.length) { draw(T, pools, T.band, TEST.perBand); T.band++; }
+    else if (!T.round2) {
+      T.round2 = true;
+      // 第二轮：认识率区间太宽（结果不确定）的段再多测几个
+      const wide = st.map((s, b) => ({ b, w: s.n ? betaInterval(s.k, s.n)[1] - betaInterval(s.k, s.n)[0] : 0 })).filter(x => x.w > 0.5).sort((x, y) => y.w - x.w).slice(0, TEST.extraBands);
+      for (const x of wide) draw(T, pools, x.b, TEST.extra);
+    }
+  }
+  if (T.queue.length) return T.queue.shift();
+  if (T.fakes.length) return { w: T.fakes.pop(), fake: true }; // 假词保证都出完
+  return null;
+}
+export function answerTest(T, item, selfYes, verified) {
+  // verified: true 抽查答对 / false 抽查答错或选「不确定」/ undefined 没抽查
+  T.ans.push(item.fake ? { w: item.w, fake: true, yes: selfYes } : { w: item.w, band: item.band, self: selfYes, verified, yes: selfYes && verified !== false });
+}
+
+// Jeffreys 区间（Beta(k+0.5, n-k+0.5) 的 5%–95% 分位，用正态近似 + 边界修正）
+export function betaInterval(k, n, z = 1.645) {
+  if (!n) return [0, 1];
+  const a = k + 0.5, b = n - k + 0.5; const m = a / (a + b); const v = a * b / ((a + b) ** 2 * (a + b + 1));
+  let lo = Math.max(0, m - z * Math.sqrt(v)), hi = Math.min(1, m + z * Math.sqrt(v));
+  if (k === 0) lo = 0; if (k === n) hi = 1;
+  return [lo, hi];
+}
+// 估计：
+// - 每段认识率 r = k/n（自评认识且抽查没错才算认识）；按假词误报率 f 修正：p = (r - f)/(1 - f)
+// - 词汇量 = Σ 段内实际可抽词数 N_b × p_b；90% 区间用各段 Beta 后验方差相加（正态近似）
+// - 没测到的段（提前结束）：按 0 计入估计，区间上限另加这些段词数的 5%
+// 这里估计的是「词库里按词形计的常用词中，你自评认识的数量」，不是严格的词族数
+export function estimate(T) {
+  const st = bandStats(T);
+  const fk = T.ans.filter(a => a.fake); const fy = fk.filter(a => a.yes).length;
+  const f = fk.length ? Math.min(0.5, fy / fk.length) : 0;
+  let est = 0, varSum = 0, untested = 0;
+  const bands = BANDS.map(([a, b], i) => {
+    const N = T.sizes[i]; const { n, k } = st[i];
+    if (!n) { untested += N; return { a, b, N, n, k, p: 0, lo: 0, hi: 0, tested: false }; }
+    const adj = x => Math.max(0, Math.min(1, (x - f) / (1 - f)));
+    const p = adj(k / n); const [l, h] = betaInterval(k, n);
+    const aa = k + 0.5, bb = n - k + 0.5; const v = aa * bb / ((aa + bb) ** 2 * (aa + bb + 1)) / (1 - f) ** 2;
+    est += N * p; varSum += N * N * v;
+    return { a, b, N, n, k, p: +p.toFixed(3), lo: +adj(l).toFixed(3), hi: +adj(h).toFixed(3), tested: true };
+  });
+  const sd = Math.sqrt(varSum);
+  const quality = fk.length < 6 ? "few-fakes" : f > 0.25 ? "unreliable" : "ok";
+  return {
+    est: Math.round(est / 10) * 10, lo: Math.max(0, Math.round((est - 1.645 * sd) / 10) * 10), hi: Math.round((est + 1.645 * sd + 0.05 * untested) / 10) * 10,
+    bands, fake: { y: fy, n: fk.length, f: +f.toFixed(2) }, quality, answered: T.ans.length,
+  };
+}
+
+// ---------- 间隔复习（简化 SM-2）----------
+export const DAY = 86400000;
+export function nextProg(p0, g, now) { // g: 1 不会/答错  2 模糊  3 认识/答对
+  const p = Object.assign({ n: 0, iv: 0, ef: 2.5, lap: 0, first: now }, p0 || {});
+  delete p.want;
+  if (g === 1) { if (p.n) p.lap++; p.n = 0; p.iv = 0; p.ef = Math.max(1.3, p.ef - 0.2); p.due = now + 10 * 60000; }
+  else {
+    if (g === 2) { p.iv = p.n ? Math.max(1, Math.round(p.iv * 1.2)) : 1; p.ef = Math.max(1.3, p.ef - 0.15); }
+    else p.iv = p.n === 0 ? 1 : p.n === 1 ? 3 : Math.round(p.iv * p.ef);
+    p.n++; p.due = now + p.iv * DAY - 2 * 3600000;
+  }
+  p.last = now;
+  return p;
+}
+
+// ---------- 四选一的干扰项：和正确释义有重叠（同义、义项重合）的都不要 ----------
+export const terms = s => String(s || "").replace(/^[a-z]+\.\s*/gm, "").split(/[，,；;、\n]+/).map(x => x.replace(/[的地得]$/, "").trim()).filter(x => x.length >= 1);
+export function overlaps(a, b) {
+  const A = terms(a), B = terms(b);
+  for (const x of A) for (const y of B) { if (x === y) return true; if (x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x))) return true; }
+  return false;
+}
+export function pickDistractors(rightMeanings, candidates, n = 3) {
+  const out = [];
+  for (const m of candidates) {
+    if (!m || rightMeanings.some(r => overlaps(r, m)) || out.some(o => overlaps(o, m))) continue;
+    out.push(m); if (out.length === n) break;
+  }
+  return out;
+}

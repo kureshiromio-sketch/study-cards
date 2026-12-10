@@ -1,4 +1,5 @@
 
+import { createStore } from "./shared/store.js";
 const SUPABASE_ESM = "./vendor/supabase.js";
 const ANTHROPIC_ESM = "./vendor/anthropic.js";
 const DAY = 86400000;
@@ -98,51 +99,38 @@ applyQSize();
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 
-// ---------- local store (IndexedDB) ----------
-// item: { id, kind: 'deck'|'card'|'prog', data, updated_at, deleted, dirty }
-const items = new Map();
-let idb;
-function openDB() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open("study-cards", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
-function idbPutMany(list) {
-  if (!list.length) return Promise.resolve();
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("items", "readwrite"); const st = tx.objectStore("items");
-    for (const it of list) st.put(it);
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
-  });
-}
-function idbAll() {
-  return new Promise((res, rej) => { const r = idb.transaction("items").objectStore("items").getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-}
-function meta(key, val) {
-  return new Promise((res, rej) => {
-    const tx = idb.transaction("meta", val === undefined ? "readonly" : "readwrite"); const st = tx.objectStore("meta");
-    const r = val === undefined ? st.get(key) : st.put(val, key);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
+// ---------- local store + 账号 + 同步：统一走 shared/store.js（与知万物、书读、单词go 同一套）----------
+// item: { id, kind: 'deck'|'card'|'prog', data, updated_at, deleted, dirty, local? }
+let sb = null, sbUser = null, pwRecovery = false, booted = false;
+const setDot = s => { const d = $("#sync-dot"); d.className = s || ""; };
+const store = createStore({
+  app: "root", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
+  onSyncState: setDot,
+  // 换账号、退出、别的标签换了账号：旧账号的刷题会话、页面和进行中的 AI 一律作废（R17-01）
+  onCancel: () => {
+    S = null; sCtx = null; aiGen++; closeBoxes();
+    document.body.classList.remove("studying");
+    if (booted) { const v = view(); if (v) v.innerHTML = ""; if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
+  },
+  onAccount: () => { sbUser = store.user; if (booted) route(); },
+  onData: info => {
+    if (!booted) return;
+    if (info?.pulled) housekeeping();
+    if (!document.body.classList.contains("studying") && (!info || info.pulled)) route();
+  },
+});
+const items = store.items;
 const live = it => it && !it.deleted;
-function all(kind) { const out = []; for (const it of items.values()) if (it.kind === kind && live(it)) out.push(it); return out; }
-function get(id) { const it = items.get(id); return live(it) ? it : null; }
-function put(kind, id, data) {
-  const it = { id, kind, data, updated_at: Date.now(), deleted: false, dirty: true };
-  items.set(id, it); idbPutMany([it]); scheduleSync(); return it;
-}
-function putMany(list) { // [{kind,id,data}]
-  const now = Date.now(); const its = list.map(x => ({ id: x.id, kind: x.kind, data: x.data, updated_at: now, deleted: false, dirty: true }));
-  its.forEach(it => items.set(it.id, it)); idbPutMany(its); scheduleSync(); return its;
-}
-function remove(ids) {
-  const now = Date.now(); const its = [];
-  for (const id of ids) { const old = items.get(id); if (!old) continue; const it = { ...old, deleted: true, updated_at: now, dirty: true }; items.set(id, it); its.push(it); }
-  idbPutMany(its); scheduleSync();
-}
+const all = kind => store.all(kind);
+const get = id => store.get(id);
+// ctx：AI 解析等延迟任务开始时的 store.ctx()，账号换过就写不进去。
+// 刷题会话进行中时，所有写入默认绑定会话开始时的账号代次 sCtx（答题、交卷、错题、进度都不会进入别的账号）
+let sCtx = null, aiGen = 0;
+const put = (kind, id, data, ctx) => store.put(kind, id, data, { ctx: ctx || (S ? sCtx : undefined) });
+const putMany = list => store.putMany(list); // [{kind,id,data}]
+const remove = ids => store.removeMany(ids);
+const syncNow = manual => store.syncNow(manual);
+const scheduleSync = delay => store.schedule(delay);
 // ---------- 题库标签：考试 / 年份 / 题型 ----------
 // 卡片可带 exam("N1") src("2021-12") no(题号) mondai("問題1")；没有时从题目开头的【2021年12月 N1 問1】解析
 const MONDAI_NAMES = { N1: { "問題1": "漢字読み", "問題2": "文脈規定", "問題3": "言い換え類義", "問題4": "用法", "問題5": "文法形式の判断", "問題6": "文の組み立て", "問題7": "文章の文法" } };
@@ -187,68 +175,16 @@ const cardsOf = deckId => {
 };
 const progOf = cardId => get("p_" + cardId)?.data;
 
-// ---------- cloud sync (Supabase) ----------
-let sb = null, sbUser = null, syncing = false, syncTimer = null, pwRecovery = false;
-const setDot = s => { const d = $("#sync-dot"); d.className = s || ""; };
-async function initSupabase() {
-  if (!sbUrl() || !sbKey()) { sb = null; sbUser = null; setDot(""); return; }
-  try {
-    const h = location.hash;
-    if (/type=recovery/.test(h)) pwRecovery = true;
-    const urlErr = /error_description=([^&]+)/.exec(h);
-    const { createClient } = await import(SUPABASE_ESM);
-    sb = createClient(sbUrl(), sbKey(), { auth: { persistSession: true, autoRefreshToken: true } });
-    const { data } = await sb.auth.getSession();
-    sbUser = data.session?.user || null;
-    sb.auth.onAuthStateChange((e, session) => { sbUser = session?.user || null; if (e === "PASSWORD_RECOVERY") pwRecovery = true; });
+// ---------- cloud sync (Supabase)：见 shared/store.js ----------
+// 处理邮件链接（重设密码 / 链接失效），在 store.start() 之前读 URL
+function readAuthHash() {
+  const h = location.hash;
+  if (/type=recovery/.test(h)) pwRecovery = true;
+  const urlErr = /error_description=([^&]+)/.exec(h);
+  return () => {
     if (/access_token=|error_description=/.test(location.hash)) history.replaceState(null, "", location.pathname + (pwRecovery ? "#/settings" : "#/"));
     if (urlErr) setTimeout(() => toast("链接无效或已过期，请重新点「忘记密码」：" + decodeURIComponent(urlErr[1].replace(/\+/g, " ")), 6000), 500);
-  } catch (e) { console.error(e); sb = null; setDot("err"); }
-}
-function scheduleSync(delay = 4000) { if (!sb || !sbUser) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), delay); }
-async function syncNow(manual = false) {
-  if (!sb || !sbUser) { if (manual) toast("请先在设置里登录云同步"); return; }
-  if (syncing) return; syncing = true; setDot("busy");
-  try {
-    const metaKey = "lastPull_" + sbUser.id;
-    let since = (await meta(metaKey)) || "1970-01-01T00:00:00Z";
-    // pull
-    let changed = false;
-    for (;;) {
-      const { data, error } = await sb.from("items").select("id,kind,data,updated_at,deleted,server_ts").gt("server_ts", since).order("server_ts").limit(1000);
-      if (error) throw error;
-      const toSave = [];
-      for (const r of data) {
-        const cur = items.get(r.id);
-        const ru = Number(r.updated_at);
-        if (!cur || !cur.dirty || ru >= cur.updated_at) {
-          const it = { id: r.id, kind: r.kind, data: r.data, updated_at: ru, deleted: r.deleted, dirty: false };
-          items.set(r.id, it); toSave.push(it); changed = true;
-        }
-        since = r.server_ts;
-      }
-      await idbPutMany(toSave);
-      if (data.length < 1000) break;
-    }
-    await meta(metaKey, since);
-    // push
-    const dirty = [...items.values()].filter(it => it.dirty);
-    for (let i = 0; i < dirty.length; i += 500) {
-      const chunk = dirty.slice(i, i + 500);
-      const rows = chunk.map(it => ({ user_id: sbUser.id, id: it.id, kind: it.kind, data: it.data, updated_at: it.updated_at, deleted: it.deleted }));
-      const { error } = await sb.from("items").upsert(rows, { onConflict: "user_id,id" });
-      if (error) throw error;
-      const saved = [];
-      for (const it of chunk) { const cur = items.get(it.id); if (cur && cur.updated_at === it.updated_at) { cur.dirty = false; saved.push(cur); } }
-      await idbPutMany(saved);
-    }
-    setDot("ok");
-    if (manual) toast("同步完成");
-    if (changed) housekeeping();
-    if (changed && !document.body.classList.contains("studying")) route();
-  } catch (e) {
-    console.error(e); setDot("err"); if (manual) toast("同步失败：" + (e.message || e));
-  } finally { syncing = false; }
+  };
 }
 
 // ---------- spaced repetition ----------
@@ -1034,14 +970,14 @@ function startDeck(deckId) {
   // 后来新加的卡片随机插进还没做的部分
   const have = new Set(s.queue);
   for (const c of cardsOf(deckId)) if (!have.has(c.id)) { const at = s.idx + Math.floor(Math.random() * (s.queue.length - s.idx + 1)); s.queue.splice(at, 0, c.id); shiftAns(s, at); }
-  S = { ...s, id: "s_" + deckId, back: "#/" };
+  S = { ...s, id: "s_" + deckId, back: "#/" }; sCtx = store.ctx();
   saveS(); location.hash = "#/study";
 }
-function newRound() { S = { ...freshRound(S.deckId, (S.round || 1) + 1), id: S.id, back: S.back }; saveS(); studyView(); }
+function newRound() { S = { ...freshRound(S.deckId, (S.round || 1) + 1), id: S.id, back: S.back }; sCtx = sCtx || store.ctx(); saveS(); studyView(); }
 function startStudy(deckId, mode) {
   const queue = buildQueue(deckId, mode);
   if (!queue.length) return toast("没有需要刷的题");
-  S = { id: null, deckId, mode, queue, idx: 0, ans: {}, round: 1, back: deckId && location.hash !== "#/wrong" ? `#/deck/${deckId}` : "#/wrong" };
+  S = { id: null, deckId, mode, queue, idx: 0, ans: {}, round: 1, back: deckId && location.hash !== "#/wrong" ? `#/deck/${deckId}` : "#/wrong" }; sCtx = store.ctx();
   location.hash = "#/study";
 }
 function shiftAns(s, at) {
@@ -1076,12 +1012,17 @@ function sheetGrid(cls) {
 }
 function bindSheet() { view().querySelectorAll("[data-jump]").forEach(b => b.onclick = e => { e.preventDefault(); jumpTo(+b.dataset.jump); }); }
 // 应用内确认框（比系统 confirm 更醒目，也不会被浏览器屏蔽）
+// 打开中的应用内确认框：换账号/退出时一律按「取消」关掉（R3-01）；关闭时账号代次变了也按取消
+const openBoxes = new Set();
+const closeBoxes = () => [...openBoxes].forEach(f => f(false));
 function confirmBox(title, msg, okText, cancelText = "再检查一下") {
+  const c0 = store.ctx();
   return new Promise(res => {
     const el = document.createElement("div"); el.className = "modal-mask";
     el.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div class="modal-msg">${msg}</div>
       <div class="row"><button class="ghost" data-a="0">${esc(cancelText)}</button><button data-a="1">${esc(okText)}</button></div></div>`;
-    const done = v => { el.remove(); window.removeEventListener("hashchange", off); res(v); };
+    const done = v => { if (!el.isConnected) return; el.remove(); openBoxes.delete(done); window.removeEventListener("hashchange", off); const c = store.ctx(); res(c.owner === c0.owner && c.epoch === c0.epoch ? v : false); };
+    openBoxes.add(done);
     const off = () => done(false);
     el.onclick = e => { if (e.target === el) done(false); const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a === "1"); };
     window.addEventListener("hashchange", off);
@@ -1263,8 +1204,9 @@ async function runAI(card, pick) {
   const usageAccount = currentUsageAccount();
   let acc = ""; box.innerHTML = "";
   try {
+    const ctx = store.ctx(); // 账号在解析期间换了，结果不写进新账号
     const res = await explain(card, pick, t => { acc += t; box.innerHTML = md(acc); });
-    const c = get(card.id); if (c) put("card", card.id, { ...c.data, ai: res });
+    const c = get(card.id); if (c) put("card", card.id, { ...c.data, ai: res }, ctx);
     btn.style.display = "none"; renderChat(card, pick);
   } catch (e) {
     console.error(e);
@@ -1295,12 +1237,12 @@ function renderChat(card, pick) {
     if (!quick) input.value = ""; input.disabled = true; $("#ask-go").disabled = true; box.querySelectorAll(".chip").forEach(b => b.disabled = true);
     const live = $("#chat-live");
     live.innerHTML = `<div class="bubble me">${esc(label || question)}</div><div class="bubble" id="live-ans"><span class="spinner"></span></div>`;
-    const usageAccount = currentUsageAccount();
+    const usageAccount = currentUsageAccount(); const ctx = store.ctx();
     let acc = "";
     try {
       const res = await callAI(history, t => { acc += t; $("#live-ans").innerHTML = md(acc); }, c);
-      const c2 = get(card.id);
-      put("card", card.id, { ...c2.data, ai: { ...c2.data.ai, chat: [...(c2.data.ai.chat || []), { role: "user", content: question, ...(label ? { label } : {}) }, { role: "assistant", content: res.text }] } });
+      const c2 = get(card.id); if (!c2) return;
+      put("card", card.id, { ...c2.data, ai: { ...c2.data.ai, chat: [...(c2.data.ai.chat || []), { role: "user", content: question, ...(label ? { label } : {}) }, { role: "assistant", content: res.text }] } }, ctx);
       renderChat(card, pick);
       setTimeout(() => $("#ask")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
     } catch (e) {
@@ -1341,15 +1283,40 @@ function studyDone() { playSound("done");
 const WRONG_OPEN_KEY = "wrongOpen";
 const wrongOpen = () => { try { return new Set(JSON.parse(localStorage.getItem(WRONG_OPEN_KEY) || "[]")); } catch { return new Set(); } };
 const saveWrongOpen = s => { try { localStorage.setItem(WRONG_OPEN_KEY, JSON.stringify([...s])); } catch {} };
+// 知万物（learn/）学习项目的错题和这里共用同一种 prog 记录（src:"zw"），按学习项目分组显示，点进去在知万物里练
+function zwWrongGroups() {
+  const m = new Map();
+  for (const p of all("prog")) {
+    const d = p.data; if (d.src !== "zw" || !(d.wrong > 0) || get(d.deckId)?.kind !== "lp") continue;
+    const g = m.get(d.deckId) || { pend: [], all: [] }; g.all.push(p); if (d.inBook) g.pend.push(p); m.set(d.deckId, g);
+  }
+  return m;
+}
+function zwQuestionText(pid, qid) {
+  for (const it of items.values()) {
+    if (it.deleted || it.data?.projectId !== pid) continue;
+    const q = (it.kind === "lk" ? it.data.quiz : it.kind === "lc" ? it.data.practice : null)?.find(x => x.id === qid);
+    if (q) return String(q.q).replace(/\$\$?|[*`#>|]/g, "").replace(/\s+/g, " ").trim();
+  }
+  return "（题目已删除）";
+}
+function zwWrongHTML(zw) {
+  return [...zw].map(([pid, g]) => `<div class="card wgroup open">
+    <div class="group-head"><h3>知万物 · ${esc(get(pid).data.name)}</h3><span class="muted">待刷 <b class="bad-n">${g.pend.length}</b> · 错过 ${g.all.length}</span></div>
+    <div class="group-body"><a class="btn small secondary" href="learn/#/wrong/${esc(pid)}" style="display:block;margin-bottom:6px">去知万物练这些错题</a>
+    ${g.pend.length ? g.pend.sort((a, b) => b.data.wrong - a.data.wrong).map(p => `<div class="list-item"><a class="grow" href="learn/#/c/${esc(pid)}/${esc(p.data.chapterId || "")}${p.data.pointId ? "/" + esc(p.data.pointId) : ""}" style="color:inherit;text-decoration:none">${esc(zwQuestionText(pid, p.data.qid))}</a><span class="tag bad">错${p.data.wrong}次</span><button class="small ghost" data-out="${p.id}">移出</button></div>`).join("")
+      : `<div class="muted">这个学习项目的错题都刷掉了。</div>`}</div></div>`).join("");
+}
 function wrongView() {
   setBar("错题本"); setTab("wrong");
+  const zw = zwWrongGroups();
   const ever = all("prog").filter(p => (p.data.wrong || 0) > 0 && get(p.data.cardId));
   const book = ever.filter(p => p.data.inBook);
   const byDeck = new Map();
   for (const p of ever) { const g = byDeck.get(p.data.deckId) || { pend: [], all: [] }; g.all.push(p); if (p.data.inBook) g.pend.push(p); byDeck.set(p.data.deckId, g); }
   const decks = [...byDeck].sort((a, b) => b[1].pend.length - a[1].pend.length || (get(a[0])?.data.name || "").localeCompare(get(b[0])?.data.name || "", "zh", { numeric: true }));
   const open = wrongOpen();
-  view().innerHTML = ever.length ? `<button id="all" style="width:100%" ${book.length ? "" : "disabled"}>练习全部错题（${book.length}）</button>
+  view().innerHTML = ever.length || zw.size ? `<button id="all" style="width:100%" ${book.length ? "" : "disabled"}>练习全部错题（${book.length}）</button>
     <div class="muted" style="margin:8px 4px">答错的题会自动放进来，之后连续答对 2 次会自动移出。点右边 ⋯ 可以把这个题库所有错过的题再刷一遍。</div>` +
     decks.map(([did, g]) => { const isOpen = open.has(did); return `<div class="card wgroup${isOpen ? " open" : ""}" data-wg="${did}">
       <div class="group-head"><span class="chev">›</span><h3>${esc(get(did)?.data.name || "已删除")}</h3>
@@ -1360,7 +1327,7 @@ function wrongView() {
       </div>
       ${isOpen ? `<div class="group-body">${g.pend.length ? `<button class="small secondary" data-go="${did}" style="width:100%;margin-bottom:6px">只练这个（${g.pend.length}）</button>` +
         g.pend.sort((a, b) => b.data.wrong - a.data.wrong).map(p => { const c = get(p.data.cardId); return `<div class="list-item"><a class="grow" href="#/card/${did}/${c.id}" style="color:inherit;text-decoration:none">${esc(qBody(c.data.q).replace(/\s+/g, " "))}</a><span class="tag bad">错${p.data.wrong}次</span><button class="small ghost" data-out="${p.id}">移出</button></div>`; }).join("")
-        : `<div class="muted">这个题库的错题都刷掉了。点 ⋯ 可以把错过的 ${g.all.length} 题再刷一遍。</div>`}</div>` : ""}</div>`; }).join("")
+        : `<div class="muted">这个题库的错题都刷掉了。点 ⋯ 可以把错过的 ${g.all.length} 题再刷一遍。</div>`}</div>` : ""}</div>`; }).join("") + zwWrongHTML(zw)
     : `<div class="empty">📕<br>错题本是空的<br>刷题时答错的题会自动放进来</div>`;
   $("#all")?.addEventListener("click", () => startStudy(null, "wrong"));
   view().querySelectorAll("[data-wg]").forEach(el => el.onclick = e => {
@@ -1408,8 +1375,10 @@ function settingsView() {
     <div class="card"><label style="display:flex;gap:10px;align-items:center;color:var(--text);margin:0"><input id="shuf" type="checkbox" style="width:22px;height:22px" ${settings.shuffleOptions ? "checked" : ""}> 打乱选择题选项顺序</label></div>
     <div class="section-title">备份</div>
     <div class="card"><div class="row"><button id="export" class="secondary">导出备份</button><label class="btn secondary" style="margin:0">恢复备份<input id="restore" type="file" accept=".json" hidden></label></div></div>
+    <div class="section-title">新版</div>
+    <div class="card"><a href="learn/" style="color:var(--accent);text-decoration:none;font-weight:600">打开「知万物」（新版，试用中）›</a><div class="muted">学习项目：章节讲解、小练习、课后练习、模拟考。用同一个账号，旧版照常可用。</div></div>
     <div class="muted" style="text-align:center;margin-top:16px">刷题卡片 v1</div>`;
-  $("#sb-save").onclick = async () => { settings.supabaseUrl = $("#sb-url").value.trim(); settings.supabaseKey = $("#sb-key").value.trim(); saveSettings(); await initSupabase(); settingsView(); toast("已保存"); };
+  $("#sb-save").onclick = async () => { settings.supabaseUrl = $("#sb-url").value.trim(); settings.supabaseKey = $("#sb-key").value.trim(); saveSettings(); toast("已保存，正在重新载入"); setTimeout(() => location.reload(), 600); };
   renderAISettings(); renderPromptSettings();
   $("#qsize").oninput = e => { settings.qSize = +e.target.value; $("#qsize-value").textContent = settings.qSize; applyQSize(); saveSettings(); };
   $("#shuf").onchange = e => { settings.shuffleOptions = e.target.checked; saveSettings(); }; $("#sound-volume").oninput = e => { settings.soundVolume = +e.target.value; $("#sound-volume-value").textContent = settings.soundVolume + "%"; saveSettings(); };
@@ -1420,7 +1389,7 @@ function settingsView() {
     const { data, error } = await fn;
     if (error) return toast((kind === "signup" ? "注册失败：" : "登录失败：") + error.message, 4000);
     if (!data.session) return toast("请到邮箱点确认链接，然后回来登录", 5000);
-    sbUser = data.session.user; toast("登录成功，正在同步…"); await syncNow(); settingsView();
+    await store.setSession(data.session); toast("登录成功，正在同步…"); settingsView();
   };
   $("#login")?.addEventListener("click", () => auth("login"));
   $("#signup")?.addEventListener("click", () => auth("signup"));
@@ -1439,14 +1408,16 @@ function settingsView() {
     if (error) return toast("修改失败：" + error.message, 5000);
     pwRecovery = false; toast("新密码已保存，请记好"); settingsView();
   });
-  $("#logout")?.addEventListener("click", async () => { await sb.auth.signOut(); sbUser = null; setDot(""); settingsView(); });
+  // 退出：先尽量上传，再把本机数据换成「未登录」；没上传的记录按账号保管在这台设备上，不删除
+  $("#logout")?.addEventListener("click", async () => { const kept = await store.logout(); toast(kept ? `已退出。${kept} 条没上传的记录保管在这台设备上，下次登录这个账号会自动上传` : "已退出", 4500); settingsView(); });
   $("#export").onclick = () => {
     const blob = new Blob([JSON.stringify([...items.values()].filter(live), null, 1)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `刷题备份-${new Date().toISOString().slice(0, 10)}.json`; a.click();
   };
   $("#restore").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { const list = JSON.parse(await f.text()); putMany(list.filter(x => x.id && x.kind).map(x => ({ kind: x.kind, id: x.id, data: x.data }))); toast(`已恢复 ${list.length} 条`); }
+    const ctx = store.ctx(); // 读文件期间换了账号：不写进新账号
+    try { const list = JSON.parse(await f.text()); const its = store.putMany(list.filter(x => x.id && x.kind).map(x => ({ kind: x.kind, id: x.id, data: x.data })), { ctx }); if (await its.saved) toast(`已恢复 ${list.length} 条`); }
     catch (err) { toast("文件无法识别"); }
   };
 }
@@ -1747,6 +1718,7 @@ function route() {
 
 // 启动时整理数据：删示例题库、给没有题库记录的题补上题库、第一次自动建 N1 项目
 function housekeeping() {
+  if (store.locked) return; // 数据属于别的账号、没登录：不做任何自动写入
   const del = [];
   for (const it of items.values()) {
     if (it.deleted) continue;
@@ -1767,15 +1739,18 @@ function housekeeping() {
 }
 
 async function main() {
-  idb = await openDB();
-  for (const it of await idbAll()) items.set(it.id, it);
-  await initSupabase();
-  if (sb && sbUser) await syncNow();
+  // 先确认会话和本机数据归属，再读进内存（shared/store.js）
+  const afterAuth = readAuthHash();
+  await store.start();
+  sb = store.sb; sbUser = store.user; booted = true;
+  afterAuth();
+  if (sb) sb.auth.onAuthStateChange(e => { if (e === "PASSWORD_RECOVERY") pwRecovery = true; });
+  if (sb && sbUser && !store.locked) await syncNow();
   housekeeping();
   window.addEventListener("hashchange", route);
   bindVocabularySelection();
   route();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncNow(); else scheduleSync(500); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncNow(); });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});

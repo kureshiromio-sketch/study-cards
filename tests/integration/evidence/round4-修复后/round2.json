@@ -1,0 +1,60 @@
+{
+ "at": "2026-12-10T07:24:49.750Z",
+ "summary": {
+  "total": 8,
+  "PASS": 8,
+  "FAIL": 0,
+  "SKIP": 0,
+  "NOT RUN": 0
+ },
+ "results": [
+  {
+   "id": "R01-root",
+   "name": "刷题答题中另一标签换账号：旧会话作废，答题不写进新账号",
+   "status": "PASS",
+   "info": "{\"stillStudying\":false,\"oldQuestionShown\":false,\"leak\":[]}"
+  },
+  {
+   "id": "R01-learn",
+   "name": "知万物练习中另一标签换账号：离开练习，答题不写进新账号",
+   "status": "PASS",
+   "info": "{\"stillInChapter\":false,\"leak\":[]}"
+  },
+  {
+   "id": "R01-reader",
+   "name": "书读阅读中另一标签换账号：离开阅读，位置/查词不写进新账号",
+   "status": "PASS",
+   "info": "{\"stillReading\":false,\"leak\":[]}"
+  },
+  {
+   "id": "R01-wordgo",
+   "name": "单词go 背词中另一标签换账号：离开背词，进度不写进新账号",
+   "status": "PASS",
+   "info": "{\"hadCard\":true,\"stillLearning\":false,\"leak\":[],\"view0\":\"\"}"
+  },
+  {
+   "id": "R03",
+   "name": "书读导入中（确认框打开时）另一标签换账号：导入作废，新账号收不到",
+   "status": "PASS",
+   "info": "{\"dialog\":true,\"owner\":\"22222222-2222-4222-8222-222222222222\",\"localBooksUnderB\":[],\"uploadedUnderB\":[],\"after\":\"书读 书架是空的 导入文章 没有登录，文章只存在这台设备。登录后和其他设备同步。 📚 书架 ➕ 导入 ⚙️ 设置 没有保存（账号已切换或未登录），导入已取消 这台设备上的学习数据属于一个已登录过的账号，需要重新登录才能查看和修改。 \"}"
+  },
+  {
+   "id": "R04",
+   "name": "服务端拒绝较旧写入时，客户端不标为同步成功，改用云端权威版本",
+   "status": "PASS",
+   "info": "{\"server\":\"server-newer\",\"local\":\"server-newer\",\"localDirty\":false}"
+  },
+  {
+   "id": "R07",
+   "name": "旧版 main 与新版同时/先后打开：旧版不能再上传（本机文章不泄露）",
+   "status": "PASS",
+   "info": "{\"leaked\":[],\"oldPage\":\"‹ 刷题卡片 启动失败：The requested version (1) is less than the existing version (2). 🎯 刷题 📚 题库 📕 错题本 ⚙️ 设置\"}"
+  },
+  {
+   "id": "R07b",
+   "name": "旧版页面先开着、再打开新版：新版提示关掉旧页面，旧页面关掉后自动继续",
+   "status": "PASS",
+   "info": "{\"warned\":true,\"after\":{\"warn\":false,\"ready\":true,\"v\":2}}"
+  }
+ ]
+}

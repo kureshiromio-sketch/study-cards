@@ -1,0 +1,5 @@
+第一次拉取看到：y-early；游标=2026-12-10 05:14:07.426993+00
+T1 提交后，x 的 server_ts=2026-12-10 05:14:06.430841+00
+按旧算法（server_ts > 游标）第二次拉取：[]
+按新算法（server_ts >= 游标 - 120 秒，重放窗口）：[x-late,y-early]
+Supabase 默认 authenticated 角色 statement_timeout（本地 PostgreSQL 无此设置）：0

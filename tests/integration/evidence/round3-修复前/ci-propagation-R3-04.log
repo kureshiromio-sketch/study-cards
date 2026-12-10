@@ -1,0 +1,7 @@
+NOTICE:  database "sc_prop" does not exist, skipping
+PASS  故障=none  job 退出码=0（应为 0，停在第 5 步）
+FAIL  故障=rls  job 退出码=0（应为 非零，停在第 5 步）
+FAIL  故障=late  job 退出码=0（应为 非零，停在第 5 步）
+NOTICE:  trigger "items_z_fault" for relation "public.items" does not exist, skipping
+FAIL  故障=guard  job 退出码=0（应为 非零，停在第 5 步）
+SUMMARY 失败传播 FAIL

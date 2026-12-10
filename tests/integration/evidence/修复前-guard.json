@@ -1,0 +1,15 @@
+{
+ "at": "2026-12-09T20:57:42.457Z",
+ "summary": {
+  "total": 1,
+  "PASS": 0,
+  "FAIL": 1
+ },
+ "results": [
+  {
+   "name": "第三版 API 存在",
+   "ok": false,
+   "info": "缺少导出：openDB,migrate,switchOwner,writeItems,getState,idbAll,metaGet"
+  }
+ ]
+}

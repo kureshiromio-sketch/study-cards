@@ -1,0 +1,14 @@
+PASS    IT01 四入口启动/刷新/离线启动无 JS 模块错误 {"root":true,"learn":true,"reader":true,"wordgo":true,"root-offline":true,"learn-offline":true,"reader-offline":true,"wordgo-offline":true}
+FAIL    IT08-root 本机文章在「root」触发同步不上传 {"leaked":["rb_aaaaaaaaaaaa","rbt_aaaaaaaaaaaa","rbx_aaaaaaaaaaaa_zh_0","rbg_aaaaaaaaaaaa_zh_0_0","rbp_aaaaaaaaaaaa","rbx_cccccccccccc_zh_0","rbx_dddddddddddd_zh_0","rb_dddddddddddd"],"secretInPayload":true,"normalBookUploaded":true}
+FAIL    IT08-learn 本机文章在「learn」触发同步不上传 {"leaked":["rb_aaaaaaaaaaaa","rbt_aaaaaaaaaaaa","rbx_aaaaaaaaaaaa_zh_0","rbg_aaaaaaaaaaaa_zh_0_0","rbp_aaaaaaaaaaaa","rbx_cccccccccccc_zh_0","rbx_dddddddddddd_zh_0","rb_dddddddddddd"],"secretInPayload":true,"normalBookUploaded":true}
+FAIL    IT08-reader 本机文章在「reader」触发同步不上传 {"leaked":["rbx_cccccccccccc_zh_0","rbx_dddddddddddd_zh_0","rb_dddddddddddd"],"secretInPayload":true,"normalBookUploaded":true}
+FAIL    IT08-wordgo 本机文章在「wordgo」触发同步不上传 {"leaked":["rb_aaaaaaaaaaaa","rbt_aaaaaaaaaaaa","rbx_aaaaaaaaaaaa_zh_0","rbg_aaaaaaaaaaaa_zh_0_0","rbp_aaaaaaaaaaaa","rbx_cccccccccccc_zh_0","rbx_dddddddddddd_zh_0","rb_dddddddddddd"],"secretInPayload":true,"normalBookUploaded":true}
+FAIL    IT06 旧暂存键 stash_<账号>/stash_anon 迁移无损、归属正确、可重复 {"legacyLeft":[],"a1":"A新","anonUploadedToA":false,"unclaimed":[],"bStash":["b-item"],"bLeakToA":false,"unclaimed2":[]}
+FAIL    IT03 A 退出、B 登录：四 App 无 A 数据显示、写入或上传到 B {"aInLocalAfterLogout":["a-dirty","proj-a","rb_bbbbbbbbbbbb"],"aVisible":["root","reader"],"bRows":["lpos"],"aStashKept":["lpos"]}
+FAIL    IT04 会话丢失/过期：不显示上一账号数据（安全阻断） {"visibleWhenLoggedIn":true,"shownWithoutSession":["root"]}
+FAIL    IT11-root 1500 条同时间戳记录分页拉取（root） {"pulled":1000,"afterResync":1000}
+FAIL    IT11-learn 1500 条同时间戳记录分页拉取（learn） {"pulled":1000,"afterResync":1000}
+PASS    IT11-wordgo 1500 条同时间戳记录分页拉取（wordgo） {"pulled":1500,"afterResync":1500}
+PASS    IT11-reader 1500 条同时间戳记录分页拉取（reader） {"pulled":1500,"afterResync":1500}
+PASS    IT13 上传中退出/换账号：无错账号上传、A 记录不丢 {"uploadedUnderB":0,"uploadedUnderA":30,"keptForA":0}
+SUMMARY {"total":10,"PASS":3,"FAIL":7,"SKIP":0,"NOT RUN":0}
