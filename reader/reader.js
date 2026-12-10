@@ -9,7 +9,7 @@
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.01";
+const VERSION = "1.02a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -17,6 +17,35 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 12);
+// 音效：与刷题卡片相同的合成音，音量用 settings.soundVolume（0–100，默认 30）
+let audioCtx;
+const SOUNDS = {
+  click: [[720, 0, 0.04, 0.08]],
+  select: [[520, 0, 0.06, 0.07]],
+  navigate: [[440, 0, 0.045, 0.045]],
+  success: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
+  error: [[220, 0.05, 0.13, 0.11], [165, 0.20, 0.17, 0.11]],
+  done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+};
+function playSound(kind) {
+  try {
+    const vol = (settings.soundVolume ?? 30) / 30; if (!vol || !SOUNDS[kind]) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    audioCtx ||= new AC();
+    const run = () => {
+      const now = audioCtx.currentTime;
+      for (const [f, d, dur, v] of SOUNDS[kind]) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.setValueAtTime(f, now + d);
+        g.gain.setValueAtTime(0.0001, now + d);
+        g.gain.exponentialRampToValueAtTime(v * vol, now + d + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + d + dur);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now + d); o.stop(now + d + dur + 0.01);
+      }
+    };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms); }
 const fmtDate = ts => { if (!ts) return ""; const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const fmtN = n => Number(n || 0).toLocaleString("zh-CN");
@@ -39,14 +68,14 @@ const PROVIDERS = {
   custom: { name: "其他（OpenAI 兼容接口）", keyHint: "API Key", models: [] },
 };
 const TR_MODES = {
-  ondemand: ["按需翻译", "只翻译正在看的几句和后面一点（推荐，花费可控）"],
-  full: ["全文翻译", "打开这篇时把整篇翻完（会先显示预计用量）"],
-  manual: ["手动翻译", "点哪句的译文栏才翻译哪句"],
-  none: ["只看原文", "不翻译，不发任何翻译请求"],
+  ondemand: "按需翻译",
+  full: "全文翻译",
+  manual: "手动翻译",
+  none: "不翻译",
 };
 const settings = Object.assign({
   aiOn: true, provider: "openai", keys: {}, keySrc: {}, models: {}, customBase: "", target: "zh",
-  trMode: "ondemand", budget: 200000, rate: 1, size: 20, showTr: true, follow: true, voices: {},
+  trMode: "ondemand", budget: 200000, rate: 1, size: 20, showTr: true, follow: true, voices: {}, soundVolume: 30,
 }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY) || "{}"); } catch { return {}; } })());
 if (settings.autoTr === false) settings.trMode = "manual";
 delete settings.autoTr;
@@ -76,7 +105,7 @@ const setDot = s => { $("#sync-dot").className = s || ""; };
 const store = createStore({
   app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings",
   onSyncState: setDot,
-  confirmClaim: async n => confirm(`这台设备上有 ${n} 条登录前（或旧版本）产生、还没上传的记录（可能包括书读的文章）。\n要把它们归入账号 ${store.user?.email || ""} 吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。\n（「只存在这台设备」的书归入后也不会上传。）`),
+  confirmClaim: async n => confirm(`本机有 ${n} 条未同步的记录，是否合并到账号 ${store.user?.email || ""}？`),
   // 换账号、退出、别的标签换了账号：停止朗读和翻译，作废进行中的导入，离开阅读/导入页（R17-01、R17-03）
   onCancel: () => {
     importGen++;
@@ -202,11 +231,11 @@ const ENCODINGS = { "utf-8": "UTF-8", shift_jis: "Shift_JIS（日文）", "euc-j
 const getFflate = once(() => loadScript("vendor/fflate.js"));
 // 读文件：返回 { kind: "docx"|"text", bytes, text, enc }
 async function readFile(file) {
-  if (!file.size) throw new Error("文件是空的");
-  if (file.size > LIMITS.file) throw new Error(`文件太大（${(file.size / 1048576).toFixed(1)} MB），最大 20 MB`);
+  if (!file.size) throw new Error("文件为空");
+  if (file.size > LIMITS.file) throw new Error("文件超过 20 MB");
   const name = file.name.toLowerCase();
-  if (name.endsWith(".doc")) throw new Error("老式 .doc 不支持：请在 Word 里「另存为」.docx 再导入");
-  if (name.endsWith(".pdf") || name.endsWith(".epub")) throw new Error("PDF / EPUB 暂不支持：请把文字复制出来，用「粘贴文字」导入");
+  if (name.endsWith(".doc")) throw new Error("不支持 DOC 格式，请另存为 DOCX");
+  if (name.endsWith(".pdf") || name.endsWith(".epub")) throw new Error("暂不支持 PDF / EPUB 格式");
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (name.endsWith(".docx") || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
     await getFflate();
@@ -214,13 +243,13 @@ async function readFile(file) {
     try {
       files = window.fflate.unzipSync(bytes, { filter: f => {
         if (f.name !== "word/document.xml") return false;
-        if (f.originalSize > LIMITS.docxXml) throw new Error("这个 Word 文件解压后太大");
+        if (f.originalSize > LIMITS.docxXml) throw new Error("文件解压后过大");
         return true;
       } });
-    } catch (e) { throw new Error(/太大/.test(e.message) ? e.message : "文件损坏或不是 Word（.docx）文档"); }
-    const xml = files["word/document.xml"]; if (!xml) throw new Error("这个文件不是 Word（.docx）文档");
+    } catch (e) { throw new Error(/过大/.test(e.message) ? e.message : "文件已损坏或不是有效的 DOCX 文档"); }
+    const xml = files["word/document.xml"]; if (!xml) throw new Error("不是有效的 DOCX 文档");
     const text = docxText(window.fflate.strFromU8(xml));
-    if (!text.trim()) throw new Error("Word 文件里没有读到文字（可能只有图片）");
+    if (!text.trim()) throw new Error("文档中没有文本");
     return { kind: "docx", bytes: null, text };
   }
   const enc = guessEncoding(bytes);
@@ -228,7 +257,7 @@ async function readFile(file) {
 }
 function docxText(xml) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
-  if (doc.getElementsByTagName("parsererror").length) throw new Error("Word 文件内容损坏");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("文档内容已损坏");
   const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const out = [];
   for (const p of doc.getElementsByTagNameNS(W, "p")) {
@@ -297,11 +326,11 @@ function guessEncoding(bytes) {
 // ctx：用户点「导入」时的账号代次；gen：当时的 importGen。换过账号就作废，结果不写进别的账号（R17-03）
 async function createBook({ title, text, lang, src, trMode, localOnly, ctx, gen }, onProgress) {
   const alive = () => gen === undefined || gen === importGen;
-  if (text.length > LIMITS.chars) throw new Error(`文字太多（${fmtN(text.length)} 字），一篇最多 ${fmtN(LIMITS.chars)} 字，请分成几篇导入`);
+  if (text.length > LIMITS.chars) throw new Error(`文本超过 ${fmtN(LIMITS.chars)} 字，请拆分后导入`);
   const sents = await splitSentences(text, lang, onProgress);
   if (!alive()) throw Object.assign(new Error("账号已切换，导入已取消"), { cancelled: true });
-  if (!sents.length) throw new Error("没有读到文字");
-  if (sents.length > LIMITS.sents) throw new Error(`句子太多（${fmtN(sents.length)} 句），一篇最多 ${fmtN(LIMITS.sents)} 句，请分成几篇导入`);
+  if (!sents.length) throw new Error("未读取到文本");
+  if (sents.length > LIMITS.sents) throw new Error(`句子超过 ${fmtN(LIMITS.sents)} 句，请拆分后导入`);
   const id = uid();
   const s = sents.map(([t, p], i) => [i, t, p]);
   const now = Date.now();
@@ -310,7 +339,7 @@ async function createBook({ title, text, lang, src, trMode, localOnly, ctx, gen 
     mk("rb", "rb_" + id, { title: title || s[0][1].slice(0, 20), lang, n: s.length, src, createdAt: now, openedAt: now, trMode, localOnly: !!localOnly, usage: { in: 0, out: 0, req: 0 } }),
   ];
   // 正文和书在同一个事务里写入，失败就都不写；只存本机的书由共享层打上 local 标记
-  if (!alive() || !(await store.write(its, { ctx }))) throw Object.assign(new Error("没有保存（账号已切换或未登录），导入已取消"), { cancelled: true });
+  if (!alive() || !(await store.write(its, { ctx }))) throw Object.assign(new Error("保存失败，导入已取消"), { cancelled: true });
   return id;
 }
 
@@ -318,7 +347,7 @@ async function createBook({ title, text, lang, src, trMode, localOnly, ctx, gen 
 const kata2hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const getKuromoji = once(async () => {
   await loadScript("vendor/kuromoji.js");
-  return new Promise((res, rej) => window.kuromoji.builder({ dicPath: "vendor/dict/" }).build((err, t) => err ? rej(new Error("日语词典加载失败，请检查网络后重试")) : res(t)));
+  return new Promise((res, rej) => window.kuromoji.builder({ dicPath: "vendor/dict/" }).build((err, t) => err ? rej(new Error("日语词典加载失败")) : res(t)));
 });
 const getPinyin = once(() => loadScript("vendor/pinyin-pro.js").then(() => window.pinyinPro));
 const getIPA = once(async () => {
@@ -375,7 +404,7 @@ async function tokenize(text, lang) {
     const dict = await getIPA().catch(() => null);
     if (dict) for (const t of toks) if (t.w) t.r = ipaOf(dict, t.t);
   } else if (lang === "ko") {
-    for (const t of toks) if (t.w) t.r = romanizeKo(t.t) + "（简化转写）";
+    for (const t of toks) if (t.w) t.r = romanizeKo(t.t);
   }
   return toks;
 }
@@ -386,13 +415,13 @@ function extractJSON(s) {
   try { return JSON.parse(s); } catch {}
   const a = s.search(/[[{]/), b = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]"));
   if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
-  const e = new Error("AI 返回的格式不对"); e.retry = true; throw e;
+  const e = new Error("AI 返回格式错误"); e.retry = true; throw e;
 }
 function aiReady() {
-  if (!settings.aiOn) return "AI 已关闭（设置 → AI）";
+  if (!settings.aiOn) return "AI 功能已关闭";
   const p = curProv();
-  if (!aiKey(p)) return `还没有填写 ${PROVIDERS[p].name} 的 API Key（设置 → AI）`;
-  if (p === "custom") { const b = aiBase(p); if (!b) return "请在设置里填写接口地址（Base URL）"; if (!/^https:\/\//.test(b) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(b)) return "接口地址必须是 https:// 开头"; }
+  if (!aiKey(p)) return "未设置 API 密钥";
+  if (p === "custom") { const b = aiBase(p); if (!b) return "未设置接口地址"; if (!/^https:\/\//.test(b) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(b)) return "接口地址须为 HTTPS"; }
   return "";
 }
 // 返回 { text, usage:{in,out} }
@@ -420,19 +449,19 @@ async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 
       });
     }
   } catch (e) {
-    const err = new Error(reason === "timeout" ? "AI 接口超时" : reason === "cancel" ? "已取消" : "连不上 AI 接口（网络问题，或这个服务不允许网页直接调用）");
+    const err = new Error(reason === "timeout" ? "请求超时" : reason === "cancel" ? "已取消" : "无法连接 AI 服务");
     err.cancelled = reason === "cancel"; err.retry = !err.cancelled; throw err;
   } finally { clearTimeout(t); signal?.removeEventListener("abort", onAbort); }
   if (!res.ok) {
     let msg = ""; try { const j = await res.json(); msg = j.error?.message || j.message || JSON.stringify(j); } catch {}
-    const hint = res.status === 401 || res.status === 403 ? "（Key 不对或没有权限）" : res.status === 429 ? "（请求太频繁或额度用完）" : res.status === 404 ? "（模型名可能不对）" : "";
-    const e = new Error(`AI 出错 ${res.status}${hint}：${msg}`.trim()); e.status = res.status; e.retry = res.status === 429 || res.status >= 500; throw e;
+    const hint = res.status === 401 || res.status === 403 ? "（API 密钥无效）" : res.status === 429 ? "（请求过于频繁或额度不足）" : res.status === 404 ? "（模型不存在）" : "";
+    const e = new Error(`AI 服务错误 ${res.status}${hint}：${msg}`.trim()); e.status = res.status; e.retry = res.status === 429 || res.status >= 500; throw e;
   }
-  let j; try { j = await res.json(); } catch { const e = new Error("AI 返回的内容读不了"); e.retry = true; throw e; }
+  let j; try { j = await res.json(); } catch { const e = new Error("AI 返回内容无法解析"); e.retry = true; throw e; }
   const text = p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
   const u = j.usage || {};
   const usage = { in: u.input_tokens ?? u.prompt_tokens ?? 0, out: u.output_tokens ?? u.completion_tokens ?? 0 };
-  if (!text) { const e = new Error("AI 没有返回内容"); e.retry = true; e.usage = usage; throw e; }
+  if (!text) { const e = new Error("AI 未返回内容"); e.retry = true; e.usage = usage; throw e; }
   return { text, usage };
 }
 const SYS = "你是外语阅读助手，用户是中文母语者，正在逐句精读外语文章。严格按要求只输出 JSON，不要任何其他文字。";
@@ -492,7 +521,7 @@ async function translateLoop() {
       if (!list.length) { tr.state = "idle"; break; }
       const why = aiReady(); if (why) { tr.state = "nokey"; tr.err = why; break; }
       if (!navigator.onLine) { tr.state = "offline"; break; }
-      if (usedTokens(b) >= budgetOf(b)) { tr.state = "budget"; tr.err = `这本书的 AI 用量已到上限（${fmtN(budgetOf(b))} tokens）`; break; }
+      if (usedTokens(b) >= budgetOf(b)) { tr.state = "budget"; tr.err = `已达用量上限（${fmtN(budgetOf(b))} tokens）`; break; }
       // 一次最多 20 句、约 2000 字
       const batch = []; let len = 0;
       for (const [sid, txt] of list) { if (batch.length && (batch.length >= 20 || len + txt.length > 2000)) break; batch.push([sid, txt]); len += txt.length; }
@@ -512,7 +541,7 @@ async function translateLoop() {
           const v = out[sid] ?? out[String(sid)];
           if (typeof v === "string" && cur.get(sid) === txt) rows.push({ kind: "rbx", id: trId(id, tgt, sid), data: { t: v, h: hash(txt) } });
         }
-        if (!rows.length) throw Object.assign(new Error("AI 没有返回译文"), { retry: true });
+        if (!rows.length) throw Object.assign(new Error("AI 未返回译文"), { retry: true });
         putMany(rows, 8000, ctx); tr.fails = 0; tr.state = "running";
         batch.forEach(([sid]) => tr.manual.delete(sid));
       } catch (e) {
@@ -547,9 +576,9 @@ function voiceFor(lang) {
 }
 // onDone(ok, err)：ok=true 正常读完；ok=false 出错（err 是原因）；被取消时不回调
 function say(text, lang, onDone) {
-  if (!("speechSynthesis" in window)) { onDone?.(false, "这个浏览器不支持朗读"); return; }
+  if (!("speechSynthesis" in window)) { onDone?.(false, "当前浏览器不支持朗读"); return; }
   const vs = speechSynthesis.getVoices();
-  if (vs.length && !voiceFor(lang) && !speech.warned[lang]) { speech.warned[lang] = 1; toast(`这台设备好像没有${LANGS[lang] || ""}的语音，可能读不出来。可在系统设置里下载语音包。`, 4500); }
+  if (vs.length && !voiceFor(lang) && !speech.warned[lang]) { speech.warned[lang] = 1; toast(`未找到${LANGS[lang] || ""}语音，请在系统设置中安装语音包`, 4500); }
   const u = new SpeechSynthesisUtterance(text);
   if (SPEECH_LANG[lang]) u.lang = SPEECH_LANG[lang];
   const v = voiceFor(lang); if (v) u.voice = v;
@@ -561,7 +590,7 @@ function say(text, lang, onDone) {
 }
 function setPlayBtn() {
   const b = $("#play"); if (!b) return;
-  b.textContent = speech.on ? "⏸ 暂停" : speech.idx > 0 && speech.bookId === reader.id ? "▶ 继续" : "▶ 全文朗读";
+  b.textContent = speech.on ? "⏸ 暂停" : speech.idx > 0 && speech.bookId === reader.id ? "▶ 继续" : "▶ 朗读";
 }
 function stopSpeech(keepPos) {
   speech.on = false; speech.loop = null; speech.u = null; try { speechSynthesis.cancel(); } catch {}
@@ -577,7 +606,7 @@ function speakOne(sid, loop) {
   const go = () => say(s[1], reader.lang, (ok, err) => {
     if (ok && speech.loop === sid) return setTimeout(() => { if (speech.loop === sid) go(); }, 400);
     el?.classList.remove("playing"); speech.loop = null;
-    if (!ok) toast("朗读出错：" + err, 3500);
+    if (!ok) toast("朗读失败：" + err, 3500);
   });
   go();
 }
@@ -588,14 +617,14 @@ function playFrom(idx) {
   const next = () => {
     if (!speech.on || reader.id !== id || view.name !== "read") return;
     $$(".sent.playing").forEach(e => e.classList.remove("playing"));
-    if (speech.idx >= reader.order.length) { stopSpeech(); toast("读完了"); return; }
+    if (speech.idx >= reader.order.length) { stopSpeech(); playSound("done"); toast("朗读完毕"); return; }
     const sid = reader.order[speech.idx];
     ensureRendered(speech.idx);
     const el = rowEl(sid);
     if (el) { el.classList.add("playing"); if (settings.follow) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
     say(reader.sent.get(sid)[1], reader.lang, (ok, err) => {
       if (!speech.on) return;
-      if (!ok) { speech.on = false; setPlayBtn(); $$(".sent.playing").forEach(e => e.classList.remove("playing")); toast(`朗读出错（${err}），已暂停。点 ▶ 继续重试`, 4000); return; }
+      if (!ok) { speech.on = false; setPlayBtn(); $$(".sent.playing").forEach(e => e.classList.remove("playing")); toast(`朗读失败（${err}），已暂停`, 4000); return; }
       speech.idx++; next();
     });
   };
@@ -624,10 +653,11 @@ function menu(title, buttons) {
     const i = e.target.closest("button")?.dataset.i; if (e.target !== m && i == null) return;
     m.remove(); openMenus.delete(m);
     if (i == null || i < 0) return;
-    if (!sameCtx(c0)) { toast("账号已经切换，这个菜单已失效"); return; }
+    playSound("click");
+    if (!sameCtx(c0)) { toast("账号已切换，操作已取消"); return; }
     inCtx(c0, () => buttons[i].fn());
   };
-  openMenus.add(m);
+  openMenus.add(m); playSound("click");
   document.body.appendChild(m);
 }
 
@@ -643,31 +673,31 @@ function homeView() {
   const list = books();
   $("#view").innerHTML = (list.length ? list.map(b => {
     const id = b.id.slice(3); const d = b.data;
-    return `<div class="card book-row" data-id="${id}"><a class="book" href="#/read/${id}"><h3><span class="lang">${esc(LANGS[d.lang] || d.lang)}</span>${esc(d.title)}${d.localOnly ? `<span class="lang" title="只存在这台设备">本机</span>` : ""}</h3>
-      <div class="muted">${fmtN(d.n)} 句 · 读到 <b class="rp"></b> · <span class="trp"></span>${d.openedAt ? " · " + fmtDate(d.openedAt) : ""}</div><div class="bar-mini" title="读到的位置（不代表已掌握）"><div></div></div></a>
+    return `<div class="card book-row" data-id="${id}"><a class="book" href="#/read/${id}"><h3><span class="lang">${esc(LANGS[d.lang] || d.lang)}</span>${esc(d.title)}${d.localOnly ? `<span class="lang" title="仅保存在本机">仅本机</span>` : ""}</h3>
+      <div class="muted">${fmtN(d.n)} 句 · 已读 <b class="rp"></b> · <span class="trp"></span>${d.openedAt ? " · " + fmtDate(d.openedAt) : ""}</div><div class="bar-mini" title="阅读进度"><div></div></div></a>
       <button class="more-btn" aria-label="更多">⋯</button></div>`;
-  }).join("") : `<div class="empty">书架是空的<br><br><a class="btn" href="#/import">导入文章</a></div>`) +
-    (!sbUser && sb ? `<p class="muted" style="text-align:center">没有登录，文章只存在这台设备。<a href="#/settings">登录</a>后和其他设备同步。</p>` : "");
+  }).join("") : `<div class="empty">书架为空<br><br><a class="btn" href="#/import">导入</a></div>`) +
+    "";
   $$(".book-row .more-btn").forEach(btn => btn.onclick = () => bookMenu(btn.closest(".book-row").dataset.id));
   paintShelfProgress();
 }
 function bookMenu(id) {
   const b = get("rb_" + id); if (!b) return;
   const tgt = settings.target;
-  menu(`${b.data.title} · 已用 AI ${fmtN(usedTokens(b))} tokens（${fmtN(b.data.usage?.req || 0)} 次请求，用量上限 ${fmtN(budgetOf(b))}）`, [
-    { label: "改名", fn: () => { const t = prompt("新名字", b.data.title); if (t?.trim()) { put("rb", b.id, { ...get(b.id).data, title: t.trim() }); homeView(); } } },
-    { label: `翻译方式：${TR_MODES[trModeOf(b)][0]}（点此更改）`, fn: () => pickTrMode(id) },
-    { label: `清除${TARGETS[tgt]}译文和查词记录`, fn: () => {
-      if (!confirm("清除后再翻译会再次消耗 AI 额度，确定？")) return;
+  menu(`${b.data.title} · AI 用量 ${fmtN(usedTokens(b))} / ${fmtN(budgetOf(b))} tokens`, [
+    { label: "重命名", fn: () => { const t = prompt("名称", b.data.title); if (t?.trim()) { put("rb", b.id, { ...get(b.id).data, title: t.trim() }); homeView(); } } },
+    { label: `翻译模式：${TR_MODES[trModeOf(b)]}`, fn: () => pickTrMode(id) },
+    { label: `清除${TARGETS[tgt]}译文与释义`, fn: () => {
+      if (!confirm("清除后重新生成将再次产生费用，是否继续？")) return;
       trCancel(); remove(idsOfBook(id, ["rbx_", "rbg_"]).filter(k => k.startsWith(`rbx_${id}_${tgt}_`) || k.startsWith(`rbg_${id}_${tgt}_`)));
       toast("已清除"); homeView();
     } },
-    { label: "删除", cls: "danger", fn: () => { if (!confirm(`删除「${b.data.title}」和它的译文、查词记录？`)) return; trCancel(); remove(idsOfBook(id)); homeView(); } },
+    { label: "删除", cls: "danger", fn: () => { if (!confirm(`删除「${b.data.title}」？`)) return; trCancel(); remove(idsOfBook(id)); homeView(); } },
   ]);
 }
 function pickTrMode(id) {
   const b = get("rb_" + id); if (!b) return;
-  menu("翻译方式", Object.entries(TR_MODES).map(([k, [name, desc]]) => ({ label: `${k === trModeOf(b) ? "✓ " : ""}${name}：${desc}`, fn: () => {
+  menu("翻译模式", Object.entries(TR_MODES).map(([k, name]) => ({ label: `${k === trModeOf(b) ? "✓ " : ""}${name}`, fn: () => {
     if (k === "full" && !confirmFull(id)) return;
     put("rb", b.id, { ...get(b.id).data, trMode: k }); trCancel("idle");
     if (view.name === "read") { paintAllTr(); kickTranslate(); } else homeView();
@@ -679,7 +709,7 @@ function confirmFull(id) {
   if (!left.length) return true;
   return confirm(fullMsg(left, b.data.lang, budgetOf(b)));
 }
-const fullMsg = (sents, lang, budget) => `全文翻译：还有 ${fmtN(sents.length)} 句要翻译。\n预计用量约 ${fmtN(estimateTokens(sents, lang))} tokens（粗略估计，实际以服务商返回的用量和账单为准）。\n模型：${PROVIDERS[curProv()].name} · ${aiModel()}。书读不知道这个模型的单价，费用请按服务商价格计算。\n每本书用量上限 ${fmtN(budget)} tokens，到了会自动停。\n\n确定开始？`;
+const fullMsg = (sents, lang, budget) => `全文翻译 ${fmtN(sents.length)} 句\n预计用量：约 ${fmtN(estimateTokens(sents, lang))} tokens\n模型：${PROVIDERS[curProv()].name} · ${aiModel()}\n用量上限：${fmtN(budget)} tokens\n\n是否继续？`;
 function paintShelfProgress() {
   if (view.name !== "home") return;
   for (const row of $$(".book-row")) {
@@ -688,56 +718,52 @@ function paintShelfProgress() {
     $(".rp", row).textContent = pct + "%";
     $(".bar-mini div", row).style.width = pct + "%";
     const mode = trModeOf(b);
-    $(".trp", row).textContent = sameLang(b.data.lang, settings.target) ? "无需翻译" : mode === "none" ? "只看原文" : `译文 ${fmtN(trCount(id))}/${fmtN(n)}（${TR_MODES[mode][0]}）`;
+    $(".trp", row).textContent = sameLang(b.data.lang, settings.target) ? "无需翻译" : mode === "none" ? "不翻译" : `译文 ${fmtN(trCount(id))}/${fmtN(n)}`;
   }
 }
 
 // 导入
 function importView() {
-  setBar("导入文章", "#/"); setTab("import");
+  setBar("导入", "#/"); setTab("import");
   $("#view").innerHTML = `<div class="card importbox">
-    <label>选文件（.txt / .docx / .md，最大 20 MB）</label>
+    <label>文件</label>
     <input type="file" id="file" accept=".txt,.text,.md,.docx,.csv,.srt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-    <div id="encrow" style="display:none"><label>文字编码（预览是乱码就换一个）</label><select id="enc">${Object.entries(ENCODINGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
-    <label>或者直接粘贴文字</label>
-    <textarea id="paste" placeholder="把文章粘贴到这里" style="font-family:inherit;font-size:15px"></textarea>
-    <div id="pvbox" style="display:none"><label>预览（开头部分）</label><div id="pv" class="preview"></div></div>
-    <label>标题</label><input id="ttl" placeholder="不填就用第一句">
+    <div id="encrow" style="display:none"><label>文字编码</label><select id="enc">${Object.entries(ENCODINGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+    <label>粘贴文本</label>
+    <textarea id="paste" style="font-family:inherit;font-size:15px"></textarea>
+    <div id="pvbox" style="display:none"><label>预览</label><div id="pv" class="preview"></div></div>
+    <label>标题</label><input id="ttl">
     <label>语言</label>
-    <select id="lang"><option value="auto">自动识别</option>${Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-    <p class="muted" id="det"></p>
-    <label>翻译方式</label>
-    <select id="trmode">${Object.entries(TR_MODES).map(([k, [n, d]]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}：${d}</option>`).join("")}</select>
-    <label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="localonly" style="width:auto"> 只保存在这台设备（不上传到云端）</label>
-    <div class="muted" style="font-size:13px;margin:2px 0 6px 28px">不上传到云端，刷题 App、知万物、单词go 同步时也不会上传。但翻译、查词要用 AI 时，相关句子仍会发给你设置的 AI 服务商；不想发送可把翻译方式选「只看原文」或在设置里关闭 AI。</div>
-    <button id="go" style="width:100%;margin-top:12px">导入并开始阅读</button>
-  </div>
-  <p class="muted">老式 .doc 请先在 Word 里另存为 .docx；PDF 请复制文字后粘贴。<br>文章默认会同步到你的云端账号（只有你能看到）。用 AI 释义和翻译时，用到的句子会发给你在设置里选的 AI 服务商。</p>`;
+    <select id="lang"><option value="auto">自动检测</option>${Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+    <label>翻译模式</label>
+    <select id="trmode">${Object.entries(TR_MODES).map(([k, n]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}</option>`).join("")}</select>
+    <label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="localonly" style="width:auto"> 仅保存在本机</label>
+    <button id="go" style="width:100%;margin-top:12px">导入</button>
+  </div>`;
   let file = null; // { kind, bytes, enc, text, name }
   const curText = () => file ? file.text : $("#paste").value;
   const refresh = () => {
     const t = curText();
-    $("#det").textContent = t.trim() ? `识别为：${LANGS[detectLang(t)]}，约 ${fmtN(t.length)} 字` : "";
+    $("#lang").options[0].textContent = t.trim() ? `自动检测（${LANGS[detectLang(t)]}）` : "自动检测";
     $("#pvbox").style.display = file ? "" : "none";
     if (file) $("#pv").textContent = t.slice(0, 400) + (t.length > 400 ? "…" : "");
   };
   $("#file").onchange = async e => {
     const f = e.target.files[0]; file = null; $("#encrow").style.display = "none"; if (!f) return refresh();
-    $("#det").textContent = "读取中…";
     try {
       file = { ...(await readFile(f)), name: f.name.replace(/\.[^.]+$/, "") };
       if (file.kind === "text") { $("#encrow").style.display = ""; $("#enc").value = file.enc; }
       if (!$("#ttl").value) $("#ttl").value = file.name;
       $("#paste").value = "";
-    } catch (err) { file = null; toast(err.message, 4500); e.target.value = ""; }
+    } catch (err) { file = null; playSound("error"); toast(err.message, 4500); e.target.value = ""; }
     refresh();
   };
-  $("#enc").onchange = e => { if (!file?.bytes) return; try { file.text = decodeAs(file.bytes, e.target.value); file.enc = e.target.value; } catch { toast("这个编码读不了"); } refresh(); };
+  $("#enc").onchange = e => { if (!file?.bytes) return; try { file.text = decodeAs(file.bytes, e.target.value); file.enc = e.target.value; } catch { toast("无法以该编码解码"); } refresh(); };
   $("#paste").oninput = () => { file = null; $("#file").value = ""; $("#encrow").style.display = "none"; refresh(); };
   $("#go").onclick = async () => {
     const btn = $("#go"); if (btn.disabled) return;
     const text = curText();
-    if (!text.trim()) return toast("先选文件或粘贴文字");
+    if (!text.trim()) return toast("请选择文件或粘贴文本");
     const sel = $("#lang").value; const lang = sel === "auto" ? detectLang(text) : sel;
     let trMode = $("#trmode").value;
     // 导入从这里开始绑定当前账号：读文件、分句、确认、写入都用这个 ctx；中途换账号就作废
@@ -748,12 +774,12 @@ function importView() {
       if (trMode === "full" && lang !== settings.target) {
         const sents = (await splitSentences(text, lang)).map(s => s[0]);
         if (gen !== importGen) throw Object.assign(new Error("账号已切换，导入已取消"), { cancelled: true });
-        if (!confirm(fullMsg(sents, lang, settings.budget) + "\n（选「取消」改为按需翻译）")) trMode = "ondemand";
+        if (!confirm(fullMsg(sents, lang, settings.budget))) trMode = "ondemand";
       }
       const id = await createBook({ title: $("#ttl").value.trim(), text, lang, src: file ? file.kind : "paste", trMode, localOnly: $("#localonly").checked, ctx, gen },
         p => { if (gen === importGen) btn.textContent = `处理中… ${Math.round(p * 100)}%`; });
-      toast("导入完成"); location.hash = "#/read/" + id;
-    } catch (err) { console.error(err); toast((err.cancelled ? "" : "导入失败：") + (err.message || err), 4500); if (gen === importGen) { btn.disabled = false; btn.textContent = "导入并开始阅读"; } }
+      playSound("done"); toast("导入完成"); location.hash = "#/read/" + id;
+    } catch (err) { console.error(err); playSound("error"); toast((err.cancelled ? "" : "导入失败：") + (err.message || err), 4500); if (gen === importGen) { btn.disabled = false; btn.textContent = "导入"; } }
   };
 }
 
@@ -767,7 +793,7 @@ const reader = {
 const rowEl = sid => $(`.sent[data-sid="${sid}"]`);
 function readView(id) {
   const b = get("rb_" + id);
-  if (!b) { $("#view").innerHTML = `<div class="empty">找不到这篇文章（可能还在同步）</div>`; setBar("书读", "#/"); return; }
+  if (!b) { $("#view").innerHTML = `<div class="empty">未找到该文章</div>`; setBar("书读", "#/"); return; }
   document.body.classList.add("reading");
   setBar(b.data.title, "#/");
   put("rb", b.id, { ...b.data, openedAt: Date.now() }, 15000);
@@ -871,14 +897,14 @@ function refreshReaderData() {
 function trPlaceholder(sid) {
   const b = get("rb_" + reader.id); if (!b || !needTr(b)) return "";
   const mode = trModeOf(b);
-  if (tr.inflight.has(sid)) return tr.state === "retry" ? "翻译失败，正在重试…" : "翻译中…";
-  if (tr.state === "nokey") return "（" + (tr.err || "需要 AI Key") + "）";
-  if (tr.state === "offline") return "（离线，联网后继续翻译）";
-  if (tr.state === "budget") return "（这本书的 AI 用量已到上限，点此处理）";
-  if (tr.state === "error") return "（翻译出错，点此重试）";
-  if (tr.state === "paused") return "（翻译已暂停，点此继续）";
-  if (mode === "manual") return tr.manual.has(sid) ? "排队中…" : "（点此翻译这句）";
-  return reader.visible.has(sid) || tr.state === "running" ? "等待翻译…" : "";
+  if (tr.inflight.has(sid)) return tr.state === "retry" ? "重试中…" : "翻译中…";
+  if (tr.state === "nokey") return (tr.err || "未设置 API 密钥");
+  if (tr.state === "offline") return "离线";
+  if (tr.state === "budget") return "已达用量上限";
+  if (tr.state === "error") return "翻译失败，点按重试";
+  if (tr.state === "paused") return "翻译已暂停";
+  if (mode === "manual") return tr.manual.has(sid) ? "排队中…" : "点按翻译";
+  return reader.visible.has(sid) || tr.state === "running" ? "排队中…" : "";
 }
 function paintTr(sid) {
   const el = rowEl(sid); if (!el) return;
@@ -893,8 +919,8 @@ function paintStatus() {
   const n = reader.order.length; const pos = reader.idxOf(reader.topSid) + 1;
   let s = `${fmtN(Math.max(pos, 1))}/${fmtN(n)} 句`;
   if (needTr(b)) {
-    const st = { running: "翻译中", retry: "重试中", paused: "已暂停", error: "出错", offline: "离线", nokey: "没有 Key", budget: "已到上限" }[tr.state] || TR_MODES[trModeOf(b)][0];
-    s += ` · 译 ${fmtN(trCount(reader.id))} · <a href="#" id="trctl">${st}</a>`;
+    const st = { running: "翻译中", retry: "重试中", paused: "已暂停", error: "失败", offline: "离线", nokey: "未设置密钥", budget: "已达上限" }[tr.state] || TR_MODES[trModeOf(b)];
+    s += ` · 译文 ${fmtN(trCount(reader.id))} · <a href="#" id="trctl">${st}</a>`;
   }
   el.innerHTML = s; el.title = tr.err || "";
   const c = $("#trctl");
@@ -905,10 +931,10 @@ function trControl() {
   const btns = [];
   if (tr.state === "running" || tr.state === "retry") btns.push({ label: "暂停翻译", fn: () => trCancel("paused") });
   if (["paused", "error", "offline"].includes(tr.state)) btns.push({ label: "继续翻译", fn: trResume });
-  if (tr.state === "budget") btns.push({ label: `把这本书的上限提高到 ${fmtN(budgetOf(b) * 2)} tokens 并继续`, fn: () => { put("rb", b.id, { ...get(b.id).data, budget: budgetOf(b) * 2 }); trResume(); } });
-  if (tr.state === "nokey") btns.push({ label: "去设置填 Key", fn: () => { location.hash = "#/settings"; } });
-  btns.push({ label: `翻译方式：${TR_MODES[trModeOf(b)][0]}（更改）`, fn: () => pickTrMode(reader.id) });
-  menu((tr.err ? tr.err + " · " : "") + `这本书已用 AI ${fmtN(usedTokens(b))} / ${fmtN(budgetOf(b))} tokens`, btns);
+  if (tr.state === "budget") btns.push({ label: `上限提高至 ${fmtN(budgetOf(b) * 2)} tokens`, fn: () => { put("rb", b.id, { ...get(b.id).data, budget: budgetOf(b) * 2 }); trResume(); } });
+  if (tr.state === "nokey") btns.push({ label: "前往设置", fn: () => { location.hash = "#/settings/ai"; } });
+  btns.push({ label: `翻译模式：${TR_MODES[trModeOf(b)]}`, fn: () => pickTrMode(reader.id) });
+  menu((tr.err ? tr.err + " · " : "") + `AI 用量 ${fmtN(usedTokens(b))} / ${fmtN(budgetOf(b))} tokens`, btns);
 }
 let tokQueue = Promise.resolve();
 function tokenizeRow(sid) {
@@ -926,7 +952,7 @@ function tokenizeRow(sid) {
       reader.toks.set(sid, toks);
       $(".src", el).innerHTML = toks.map((t, i) => t.w ? `<span class="t" data-i="${i}">${esc(t.t)}</span>` : esc(t.t)).join("");
       if (reader.sel?.sid === sid) markSel();
-    } catch (e) { console.error(e); reader.toks.delete(sid); toast(e.message || "分词失败", 3000); }
+    } catch (e) { console.error(e); reader.toks.delete(sid); toast("分词失败：" + (e.message || e), 3000); }
   });
 }
 function markSel() {
@@ -949,13 +975,13 @@ function onSentClick(e) {
   const tEl = e.target.closest(".t");
   if (!tEl) { if (e.target.closest(".src,.tr,.rd")) speakOne(sid); return; }
   const i = Number(tEl.dataset.i); const tok = reader.toks.get(sid)?.[i]; if (!tok) return;
-  reader.sel = { sid, i }; markSel();
+  reader.sel = { sid, i }; markSel(); playSound("select");
   showGloss(sid, tok);
 }
 // 点了还没有译文的译文栏
 function trTap(sid) {
   const b = get("rb_" + reader.id); if (!b || !needTr(b)) return speakOne(sid);
-  if (tr.state === "nokey") { location.hash = "#/settings"; return; }
+  if (tr.state === "nokey") { location.hash = "#/settings/ai"; return; }
   if (["paused", "error", "offline"].includes(tr.state)) return trResume();
   if (tr.state === "budget") return trControl();
   if (trModeOf(b) === "manual") { tr.manual.add(sid); paintTr(sid); kickTranslate(0); }
@@ -965,9 +991,9 @@ const VOCAB_DECK_ID = "vocabulary-book";
 const vocabTerm = (tok, g) => String(g?.base || tok.base || tok.t).normalize("NFC").replace(/\s+/g, " ").trim();
 function addVocab(tok, g, sentence, btn) {
   const term = vocabTerm(tok, g);
-  if (!term || term.length > 120) return toast("这个词不能加入");
+  if (!term || term.length > 120) { playSound("error"); return toast("无法加入该词"); }
   const id = "vocab_" + encodeURIComponent(term);
-  if (get(id)) { toast("已在单词本"); return; }
+  if (get(id)) { playSound("error"); toast("已在单词本中"); return; }
   const list = [];
   if (!get(VOCAB_DECK_ID)) list.push({ kind: "deck", id: VOCAB_DECK_ID, data: { name: "单词本", subject: "词汇", newPerDay: 20, sessionSize: 20 } });
   const r = g?.r || tok.r || "";
@@ -975,15 +1001,14 @@ function addVocab(tok, g, sentence, btn) {
   const bk = items.get("rb_" + reader.id); const priv = !!(bk && (bk.local || bk.data?.localOnly));
   list.push({ kind: "card", id, data: { type: "flash", q: term, a: [r, g?.pos ? `【${g.pos}】` : "", g?.def || ""].filter(Boolean).join(" "), ...(priv ? {} : { note: sentence }), deckId: VOCAB_DECK_ID, order: Date.now(), from: "书读" } });
   putMany(list);
-  if (btn) { btn.textContent = "已在单词本"; btn.disabled = true; }
-  toast(priv ? "已加入单词本（这本书只存本机，原句没有放进单词本）" : "已加入单词本（刷题 App 里可以背）");
+  if (btn) { btn.textContent = "已加入"; btn.disabled = true; }
+  playSound("success"); toast("已加入单词本");
 }
 function glossHTML(tok, g, loading) {
   const inBook = !!get("vocab_" + encodeURIComponent(vocabTerm(tok, g)));
-  return `<button class="addv small ghost" ${inBook ? "disabled" : ""}>${inBook ? "已在单词本" : "＋单词本"}</button><span class="w">${esc(g?.base && g.base !== tok.t ? `${tok.t}（${g.base}）` : tok.t)}</span>` +
+  return `<button class="addv small ghost" ${inBook ? "disabled" : ""}>${inBook ? "已加入" : "加入单词本"}</button><span class="w">${esc(g?.base && g.base !== tok.t ? `${tok.t}（${g.base}）` : tok.t)}</span>` +
     (g?.pos ? `<span class="pos">${esc(g.pos)}</span>` : !g && tok.pos ? `<span class="pos">${esc(tok.pos.split(",")[0])}</span>` : "") +
-    (loading ? `<span class="muted"> 查询中…</span>` : esc(g?.def || "")) + (g?.note ? `<span class="gnote">${esc(g.note)}</span>` : "") +
-    (g?.ai ? `<span class="gnote ai-mark">AI 生成，可能不准确</span>` : "");
+    (loading ? `<span class="muted"> 查询中…</span>` : esc(g?.def || "")) + (g?.note ? `<span class="gnote">${esc(g.note)}</span>` : "");
 }
 const glossInflight = new Map(); // 同一个词同时只发一个请求
 async function showGloss(sid, tok) {
@@ -1016,18 +1041,18 @@ async function showGloss(sid, tok) {
   } catch (err) {
     if (!stillHere()) return;
     const r2 = rowEl(sid); if (!r2) return;
-    $(".gl", r2).innerHTML = `<span class="w">${esc(tok.t)}</span> <span class="muted">${err.noKey ? `<a href="#/settings">${esc(err.message)}</a>` : esc(err.message) + "（再点一次重试）"}</span>`;
+    $(".gl", r2).innerHTML = `<span class="w">${esc(tok.t)}</span> <span class="muted">${err.noKey ? `<a href="#/settings/ai">${esc(err.message)}</a>` : esc(err.message) + "，点按重试"}</span>`;
   }
 }
 // 句子菜单：朗读 / 翻译 / 合并 / 拆开
 function sentMenu(sid) {
   const idx = reader.idxOf(sid); const s = reader.sent.get(sid);
-  const btns = [{ label: "朗读这句", fn: () => speakOne(sid) }, { label: "循环朗读这句（点别的句子或 🔊 停止）", fn: () => speakOne(sid, true) }, { label: "从这句开始全文朗读", fn: () => playFrom(idx) }];
+  const btns = [{ label: "朗读", fn: () => speakOne(sid) }, { label: "循环朗读", fn: () => speakOne(sid, true) }, { label: "从此句开始朗读", fn: () => playFrom(idx) }];
   const b = get("rb_" + reader.id);
-  if (b && needTr(b) && trOf(reader.id, sid) == null) btns.push({ label: "翻译这句", fn: () => { tr.manual.add(sid); if (["paused", "error"].includes(tr.state)) trResume(); else kickTranslate(0); paintTr(sid); } });
-  if (idx < reader.order.length - 1) btns.push({ label: "和下一句合并", fn: () => mergeNext(sid) });
-  if (reader.sel?.sid === sid && reader.sel.i > 0) btns.push({ label: `在「${reader.toks.get(sid)[reader.sel.i].t}」前拆成两句`, fn: () => splitAt(sid, reader.toks.get(sid)[reader.sel.i].start) });
-  else btns.push({ label: "拆成两句（先点要断开处后面的词）", fn: () => toast("先点一下第二句开头的那个词，再点 ⋯") });
+  if (b && needTr(b) && trOf(reader.id, sid) == null) btns.push({ label: "翻译此句", fn: () => { tr.manual.add(sid); if (["paused", "error"].includes(tr.state)) trResume(); else kickTranslate(0); paintTr(sid); } });
+  if (idx < reader.order.length - 1) btns.push({ label: "与下一句合并", fn: () => mergeNext(sid) });
+  if (reader.sel?.sid === sid && reader.sel.i > 0) btns.push({ label: `从「${reader.toks.get(sid)[reader.sel.i].t}」处拆分`, fn: () => splitAt(sid, reader.toks.get(sid)[reader.sel.i].start) });
+  else btns.push({ label: "拆分句子", fn: () => toast("请先点选拆分位置的词") });
   menu(s[1].slice(0, 40), btns);
 }
 // 编辑句子：新句子用新 id；删掉旧句子的译文和查词记录；作废在途翻译
@@ -1085,51 +1110,39 @@ function savePos(id = reader.id) {
   put("rbp", "rbp_" + id, { sid: reader.topSid, idx, at: Date.now() }, 20000);
 }
 
-// 设置
-function settingsView() {
+// 设置：首页只放分类入口，具体选项在二级页面
+const chk = (id, on, label) => `<label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="${id}" style="width:auto" ${on ? "checked" : ""}> ${label}</label>`;
+function settingsView(sub) {
+  if (sub === "ai") return aiSettingsView();
+  if (sub === "reading") return readingSettingsView();
+  if (sub === "account") return accountSettingsView();
   setBar("设置"); setTab("settings");
+  const row = (href, label) => `<a class="card set-row" href="${href}"><span>${label}</span><span class="chev">›</span></a>`;
+  $("#view").innerHTML = row("#/settings/ai", "AI 服务") + row("#/settings/reading", "阅读与朗读") + row("#/settings/account", "账号与同步");
+}
+function aiSettingsView() {
+  setBar("AI 服务", "#/settings"); setTab("settings");
   const p = curProv(); const P = PROVIDERS[p]; const src = keySrc(p); const hasSc = !!scKey(p);
-  $("#view").innerHTML = `
-  <div class="section-title">AI（释义和译文）</div>
-  <div class="card">
-    <label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="aion" style="width:auto" ${settings.aiOn ? "checked" : ""}> 使用 AI（关掉后不会发任何 AI 请求）</label>
-    <label>用哪家</label><select id="prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${v.name}</option>`).join("")}</select>
-    ${hasSc ? `<label>Key 来源</label><select id="ksrc"><option value="own" ${src === "own" ? "selected" : ""}>自己填</option><option value="inherit" ${src === "inherit" ? "selected" : ""}>沿用刷题 App 里的 Key（${maskKey(scKey(p))}）</option></select>` : ""}
-    ${p === "custom" ? `<label>接口地址（Base URL，必须 https）</label><input id="base" value="${esc(settings.customBase)}" placeholder="https://…/v1">` : ""}
-    <div id="ownkey" style="${src === "inherit" && hasSc ? "display:none" : ""}"><label>API Key</label><input id="key" type="password" value="${esc(settings.keys[p] || "")}" placeholder="${esc(P.keyHint)}" autocomplete="off"></div>
+  $("#view").innerHTML = `<div class="card">
+    ${chk("aion", settings.aiOn, "启用 AI 功能")}
+    <label>服务商</label><select id="prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${v.name}</option>`).join("")}</select>
+    ${p === "custom" ? `<label>接口地址</label><input id="base" value="${esc(settings.customBase)}" placeholder="https://">` : ""}
+    <label>API 密钥</label>
+    ${hasSc ? `<select id="ksrc"><option value="inherit" ${src === "inherit" ? "selected" : ""}>使用刷题卡片的密钥（${maskKey(scKey(p))}）</option><option value="own" ${src === "own" ? "selected" : ""}>单独设置</option></select>` : ""}
+    <div id="ownkey" style="${src === "inherit" && hasSc ? "display:none" : ""}"><input id="key" type="password" value="${esc(settings.keys[p] || "")}" placeholder="${esc(P.keyHint)}" autocomplete="off" ${hasSc ? 'style="margin-top:8px"' : ""}></div>
     <label>模型</label><input id="model" list="models" value="${esc(settings.models[p] || "")}" placeholder="${esc(aiModel(p))}">
     <datalist id="models">${P.models.map(m => `<option value="${m}">`).join("")}</datalist>
-    <label>译文和释义用什么语言</label><select id="target">${Object.entries(TARGETS).map(([k, v]) => `<option value="${k}" ${k === settings.target ? "selected" : ""}>${v}</option>`).join("")}</select>
-    <label>新导入文章的默认翻译方式</label><select id="trmode">${Object.entries(TR_MODES).map(([k, [n]]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}</option>`).join("")}</select>
-    <label>每本书 AI 用量上限（tokens，到了自动停）</label><input id="budget" type="number" min="1000" step="10000" value="${settings.budget}">
-    <div class="row" style="margin-top:10px"><button id="ai-save">保存</button><button id="ai-test" class="secondary">测试一下</button></div>
-    <p class="muted" id="ai-eff"></p>
-    <p class="muted" id="ai-msg">Key 只存在这台设备的浏览器里。「测试一下」只发一个很小的请求。</p>
-  </div>
-  <div class="section-title">阅读和朗读</div>
-  <div class="card">
-    <div class="kv"><span>文字大小</span><input type="range" id="size" min="14" max="30" value="${settings.size}"><b id="size-v">${settings.size}</b></div>
-    <div class="kv"><span>朗读速度</span><input type="range" id="rate" min="0.5" max="1.5" step="0.1" value="${settings.rate}"><b id="rate-v">${settings.rate}</b></div>
-    <label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="follow" style="width:auto" ${settings.follow ? "checked" : ""}> 全文朗读时自动滚到正在读的句子</label>
-    <div id="voices"></div>
-    <button id="test-say" class="secondary small" style="margin-top:8px">试听</button>
-  </div>
-  <div class="section-title">云同步</div>
-  <div class="card">${!sb ? `<p class="muted">云同步没有配置。</p>` : sbUser ? `<p>已登录：${esc(sbUser.email)}</p><div class="row"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
-    `<p class="muted">用刷题 App 的同一个账号登录。</p><label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:10px">登录</button>`}
-    <p class="muted">换账号或退出登录时，这台设备上的数据会换成新账号的；上一个账号还没上传的改动会单独保管（不删除），那个账号再登录时自动放回去。</p></div>
-  <p class="muted" style="text-align:center">书读 ${VERSION} · 和刷题 App 共用账号和数据 · <a href="../">打开刷题 App</a></p>`;
-  const showEff = () => {
-    const why = aiReady();
-    $("#ai-eff").textContent = `当前生效：${PROVIDERS[curProv()].name} · 模型 ${aiModel() || "（未填）"} · Key ${keySrc() === "inherit" ? "沿用刷题 App" : "书读自己的"}（${maskKey(aiKey())}）${why ? " · ⚠ " + why : ""}`;
-  };
-  showEff();
-  $("#prov").onchange = e => { settings.provider = e.target.value; saveSettings(); settingsView(); };
+    <label>目标语言</label><select id="target">${Object.entries(TARGETS).map(([k, v]) => `<option value="${k}" ${k === settings.target ? "selected" : ""}>${v}</option>`).join("")}</select>
+    <label>默认翻译模式</label><select id="trmode">${Object.entries(TR_MODES).map(([k, n]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}</option>`).join("")}</select>
+    <label>单本用量上限（tokens）</label><input id="budget" type="number" min="1000" step="10000" value="${settings.budget}">
+    <div class="row" style="margin-top:14px"><button id="ai-save">保存</button><button id="ai-test" class="secondary">测试连接</button></div>
+  </div>`;
+  $("#prov").onchange = e => { settings.provider = e.target.value; saveSettings(); aiSettingsView(); };
   $("#ksrc")?.addEventListener("change", e => { $("#ownkey").style.display = e.target.value === "inherit" ? "none" : ""; });
   const save = () => {
     if ($("#base")) {
       const b = $("#base").value.trim();
-      if (b && !/^https:\/\//.test(b) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(b)) { toast("接口地址必须是 https:// 开头，没有保存", 3500); return false; }
+      if (b && !/^https:\/\//.test(b) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(b)) { toast("接口地址须为 HTTPS", 3000); return false; }
       settings.customBase = b;
     }
     settings.aiOn = $("#aion").checked;
@@ -1139,42 +1152,59 @@ function settingsView() {
     const tgt = $("#target").value; const tgtChanged = tgt !== settings.target; settings.target = tgt;
     settings.trMode = $("#trmode").value;
     settings.budget = Math.max(1000, Number($("#budget").value) || 200000);
-    saveSettings(); showEff();
-    if (tgtChanged) { trCancel("idle"); toast(`之后显示${TARGETS[tgt]}的译文和释义；其他语言的已有结果保留，切回去还能用`, 4000); }
+    saveSettings();
+    if (tgtChanged) trCancel("idle");
     else if (["nokey", "error"].includes(tr.state)) tr.state = "idle";
     return true;
   };
-  $("#ai-save").onclick = () => { if (save()) toast("已保存"); };
+  $("#ai-save").onclick = () => { if (save()) { playSound("success"); toast("已保存"); } };
   $("#ai-test").onclick = async () => {
-    if (!save()) return; const msg = $("#ai-msg"); msg.textContent = "测试中…";
-    try { const { g } = await aiGloss("ja", "今日はいい天気ですね。", { t: "天気", base: "天気" }, settings.target); msg.textContent = `可以用 ✓ 「天気」→ ${g.reading || ""} ${g.def || ""}`; }
-    catch (e) { msg.textContent = "失败：" + e.message; }
+    if (!save()) return; toast("正在测试…", 10000);
+    try { await aiGloss("ja", "今日はいい天気ですね。", { t: "天気", base: "天気" }, settings.target); playSound("success"); toast("连接成功"); }
+    catch (e) { playSound("error"); toast("连接失败：" + e.message, 4000); }
   };
+}
+function readingSettingsView() {
+  setBar("阅读与朗读", "#/settings"); setTab("settings");
+  $("#view").innerHTML = `<div class="card">
+    <div class="kv"><span>字号</span><input type="range" id="size" min="14" max="30" value="${settings.size}"><b id="size-v">${settings.size}</b></div>
+    <div class="kv"><span>朗读语速</span><input type="range" id="rate" min="0.5" max="1.5" step="0.1" value="${settings.rate}"><b id="rate-v">${settings.rate}</b></div>
+    ${chk("follow", settings.follow, "朗读时自动滚动")}
+    <div class="kv"><span>音效音量</span><input type="range" id="sndvol" min="0" max="100" step="1" value="${settings.soundVolume ?? 30}"><b id="sndvol-v">${settings.soundVolume ?? 30}</b></div>
+  </div>
+  <div class="card"><div id="voices"></div><button id="test-say" class="secondary small" style="margin-top:12px">试听</button></div>`;
   $("#size").oninput = e => { settings.size = +e.target.value; $("#size-v").textContent = settings.size; applySize(); saveSettings(); };
   $("#rate").oninput = e => { settings.rate = +e.target.value; $("#rate-v").textContent = settings.rate; saveSettings(); };
   $("#follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); };
+  $("#sndvol").oninput = e => { settings.soundVolume = +e.target.value; $("#sndvol-v").textContent = settings.soundVolume; saveSettings(); };
+  $("#sndvol").onchange = () => playSound("click");
   const paintVoices = () => {
-    if (!("speechSynthesis" in window)) { $("#voices").innerHTML = `<p class="muted">这个浏览器不支持朗读。</p>`; return; }
+    if (!("speechSynthesis" in window)) { $("#voices").innerHTML = `<p class="muted">当前浏览器不支持朗读</p>`; return; }
     const vs = speechSynthesis.getVoices();
     $("#voices").innerHTML = ["ja", "zh", "en", "ko"].map(l => {
       const list = vs.filter(v => (v.lang || "").replace("_", "-").startsWith(l));
-      return `<label>${LANGS[l]}的声音</label><select data-l="${l}">${list.length ? `<option value="">自动</option>` + list.map(v => `<option value="${esc(v.voiceURI)}" ${settings.voices[l] === v.voiceURI ? "selected" : ""}>${esc(v.name)}</option>`).join("") : `<option value="">（这台设备没有${LANGS[l]}语音）</option>`}</select>`;
+      return `<label>${LANGS[l]}语音</label><select data-l="${l}">${list.length ? `<option value="">默认</option>` + list.map(v => `<option value="${esc(v.voiceURI)}" ${settings.voices[l] === v.voiceURI ? "selected" : ""}>${esc(v.name)}</option>`).join("") : `<option value="">无可用语音</option>`}</select>`;
     }).join("");
     $$("#voices select").forEach(s => s.onchange = () => { settings.voices[s.dataset.l] = s.value; saveSettings(); });
   };
-  paintVoices(); if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { if (view.name === "settings") paintVoices(); };
-  $("#test-say").onclick = () => { const b = books()[0]; say(b ? textOf(b.id.slice(3)).s[0]?.[1] || "こんにちは" : "こんにちは。今日はいい天気ですね。", b?.data.lang || "ja", (ok, err) => { if (!ok) toast("朗读出错：" + err); }); };
+  paintVoices(); if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { if (view.name === "settings" && view.id === "reading") paintVoices(); };
+  $("#test-say").onclick = () => { const b = books()[0]; say(b ? textOf(b.id.slice(3)).s[0]?.[1] || "こんにちは" : "こんにちは。今日はいい天気ですね。", b?.data.lang || "ja", (ok, err) => { if (!ok) toast("朗读失败：" + err); }); };
+}
+function accountSettingsView() {
+  setBar("账号与同步", "#/settings"); setTab("settings");
+  $("#view").innerHTML = `<div class="card">${!sb ? `<p class="muted">云同步不可用</p>` : sbUser ? `<div class="kv"><span>账号</span><span class="muted">${esc(sbUser.email)}</span></div><div class="row" style="margin-top:14px"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>` :
+    `<label>邮箱</label><input id="em" type="email" autocomplete="username"><label>密码</label><input id="pw" type="password" autocomplete="current-password"><button id="login" style="width:100%;margin-top:14px">登录</button>`}</div>`;
   $("#sync")?.addEventListener("click", () => syncNow(true));
   $("#logout")?.addEventListener("click", async () => {
     // 退出前先把能上传的上传；上传不了的、只存本机的书，都按这个账号保管在这台设备上
-    const kept = await store.logout();
-    toast(kept ? `已退出。${kept} 条记录（没上传的修改、只存本机的书）保管在这台设备上，下次登录这个账号会放回。` : "已退出", 5000);
-    settingsView();
+    await store.logout();
+    toast("已退出登录");
+    accountSettingsView();
   });
   $("#login")?.addEventListener("click", async () => {
     const { error } = await store.login($("#em").value.trim(), $("#pw").value);
-    if (error) return toast("登录失败：" + error.message, 4000);
-    toast("登录成功，正在同步…"); settingsView();
+    if (error) { playSound("error"); return toast("登录失败：" + error.message, 4000); }
+    playSound("success"); toast("登录成功"); accountSettingsView();
   });
 }
 
@@ -1190,16 +1220,17 @@ function route() {
   switch (view.name) {
     case "read": readView(id); break;
     case "import": importView(); break;
-    case "settings": settingsView(); break;
+    case "settings": settingsView(id); break;
     default: view.name = "home"; homeView();
   }
 }
 
 (async function boot() {
   // 先确认这台设备上的数据属于谁（会话 + 本机归属），再读进内存、显示出来
-  try { await store.start(); } catch (e) { console.error(e); toast("本地数据库打不开：" + e.message, 5000); }
+  try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
   sb = store.sb; sbUser = store.user; booted = true;
   window.addEventListener("hashchange", route);
+  document.addEventListener("click", e => { if (e.target.closest("[data-tab], .set-row, #back, a.book, #close")) playSound("navigate"); }, true);
   window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });
   window.addEventListener("pagehide", () => { if (view.name === "read") savePos(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && view.name === "read") savePos(); });

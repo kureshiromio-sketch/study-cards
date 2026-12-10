@@ -36,8 +36,8 @@ async function switchToB(q) { await q.evaluate(() => window.__stores.root.logout
 // R4-01：书读书籍菜单（⋯）打开时另一标签换成 B，再点旧菜单里的按钮
 for (const [key, label, dialog, extra] of [
   ['delete', '删除', 'accept', null],
-  ['rename', '改名', 'HACKED_NAME', null],
-  ['trmode', '翻译方式', null, '只看原文'],
+  ['rename', '重命名', 'HACKED_NAME', null],
+  ['trmode', '翻译模式', null, '不翻译'],
   ['clear', '清除', 'accept', null],
 ]) {
   T('R4-01-reader-' + key, `书读书籍菜单打开时另一标签 A→B，点旧菜单「${label}${extra ? ' → ' + extra : ''}」：菜单关闭、不显示 A 的书名，B 的同 ID 书和正文在本机和云端都不受影响`, async b => {
@@ -84,7 +84,7 @@ T('R4-01-reader-same', '书读书籍菜单同一账号正常操作：改名、�
   ctx.onDialog = d => d.type() === 'prompt' ? d.accept('新名字R4') : d.accept();
   const p = await open(ctx, 'reader'); await login(p, B.email, B.pw, 'reader');
   await p.goto(L.BASE + 'reader/#/'); await sleep(1200);
-  await p.click('.book-row .more-btn'); await sleep(300); await p.click('.menu button:has-text("改名")'); await sleep(800);
+  await p.click('.book-row .more-btn'); await sleep(300); await p.click('.menu button:has-text("重命名")'); await sleep(800);
   await p.evaluate(() => window.__stores.reader.syncNow()); await sleep(1500);
   const renamed = st.rowsOf(BID).find(r => r.id === 'rb_' + BK)?.data.title;
   await p.click('.book-row .more-btn'); await sleep(300); await p.click('.menu button:has-text("删除")'); await sleep(800);
