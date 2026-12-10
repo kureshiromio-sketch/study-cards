@@ -9,7 +9,7 @@
 // 每一步开始前用 lg_job_claim 原子占用租约，所以同一任务不会被两个执行者同时跑；一步做完再把下一步交给自己（自调用），
 // 执行者死掉后租约到期，App 打开或用户点「继续」时从断点接着跑。
 // 请求：POST，JSON {action, …}；登录用户带 Authorization: Bearer <access_token>；自调用带 x-learn-internal: <服务端密钥>。
-//   start   {projectId, opts:{lang, qtypes, provider, model}}   新建任务（资料来自 lg_sources）
+//   start   {projectId, opts:{lang, qtypes, provider, model, replace?}} 新建任务（资料来自 lg_sources；replace=true 时新章节生成后替换旧内容）
 //   run     {jobId}                                            占用租约并执行若干步（paused / error 的任务先改回 running）
 //   confirm {jobId}                                            用户确认章节 / 知识点，进入下一阶段
 //   cancel  {jobId}
@@ -219,9 +219,11 @@ export function createHandler(deps) {
         if (provider !== "custom") body.response_format = { type: "json_object" };
       }
       let res;
-      try { res = await deps.fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ac.signal }); }
+      // 不跟随跳转：自定义接口地址跳到别处（如内网）时直接拒绝
+      try { res = await deps.fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ac.signal, redirect: "manual" }); }
       catch (e) { clearTimeout(timer); throw new Error(ac.signal.aborted ? "AI 服务响应超时" : "无法连接 AI 服务"); }
       clearTimeout(timer);
+      if ((res.status >= 300 && res.status < 400) || res.type === "opaqueredirect") { const e = new Error("接口地址发生跳转，已拒绝"); e.fatal = true; throw e; }
       const text = await res.text();
       if (!res.ok) {
         let m = text; try { const j = JSON.parse(text); m = j.error?.message || j.message || text; } catch {}
@@ -285,15 +287,19 @@ export function createHandler(deps) {
       return { job: await update(job, { progress: { done: s.idx + 1, total: segs.length, step: "outline" } }) };
     }
     if (job.phase === "chapters") {
-      const { lp, cs } = await loadProject(job);
+      const { lp, cs, ks } = await loadProject(job);
       if (!lp) throw Object.assign(new Error("学习项目不存在"), { fatal: true });
-      if (cs.length) return { job: await update(job, { phase: "chapters_review", status: "waiting", progress: { done: 1, total: 1, step: "chapters" } }, true), stop: true };
+      // 重新开始生成（opts.replace）：旧内容保留到新章节生成出来为止，再在同一次写入里替换
+      // 上次已写入本任务的新章节、但任务状态没来得及更新（例如数据库短暂出错）时，不再替换，避免把新章节也删掉
+      const replacing = !!job.opts?.replace && !plan.replaced && !cs.some(c => c.data?.gen?.job === job.id);
+      if (cs.length && !replacing) return { job: await update(job, { phase: "chapters_review", status: "waiting", progress: { done: 1, total: 1, step: "chapters" } }, true), stop: true };
       const segs = await rpc("lg_segments_get", { p_job: job.id });
       const r = await callAI(job, PROMPTS.chapters(job, segs));
       const list = (Array.isArray(r.chapters) ? r.chapters : []).map(c => ({ title: str(c?.title), intro: str(c?.intro), segs: normSegs(c?.segs, segs.length) })).filter(c => c.title).slice(0, 40);
       if (!list.length) throw new Error("AI 没有给出章节");
       const stamp = rid(); const puts = [];
-      list.forEach((c, i) => { const key = `g${stamp}${i + 1}`; const id = `lc_${job.project_id}_${key}`; plan.chapters[id] = { segs: c.segs }; puts.push({ id, kind: "lc", data: { projectId: job.project_id, key, order: i, title: c.title, intro: c.intro, practice: [], gen: { at: Date.now() } } }); });
+      list.forEach((c, i) => { const key = `g${stamp}${i + 1}`; const id = `lc_${job.project_id}_${key}`; plan.chapters[id] = { segs: c.segs }; puts.push({ id, kind: "lc", data: { projectId: job.project_id, key, order: i, title: c.title, intro: c.intro, practice: [], gen: { at: Date.now(), job: job.id } } }); });
+      if (replacing) { for (const x of [...cs, ...ks]) puts.push({ id: x.id, kind: x.kind, data: x.data, deleted: true }); plan.replaced = true; }
       await putItems(job, puts);
       return { job: await update(job, { phase: "chapters_review", status: "waiting", plan, progress: { done: 1, total: 1, step: "chapters" } }, true), stop: true };
     }
@@ -414,7 +420,7 @@ export function createHandler(deps) {
           if (!model) return fail(c, 400, "no_model", "未设置模型");
           const key = one(await rpc("ai_key_get", { p_user: user.id, p_provider: provider }));
           if (!key?.key) return fail(c, 400, "no_key", "未设置 API 密钥");
-          const opts = { lang: LANGS[o.lang] ? o.lang : "zh", qtypes: Array.isArray(o.qtypes) ? o.qtypes.map(str).filter(Boolean) : [], provider, model,
+          const opts = { replace: o.replace === true, lang: LANGS[o.lang] ? o.lang : "zh", qtypes: Array.isArray(o.qtypes) ? o.qtypes.map(str).filter(Boolean) : [], provider, model,
             projectName: str(lp.data?.name), exam: str(lp.data?.exam), chars: segs.reduce((s, x) => s + x.text.length, 0), segments: segs.length };
           let job;
           try { job = one(await rpc("lg_job_create", { p_user: user.id, p_project: projectId, p_opts: opts })); }

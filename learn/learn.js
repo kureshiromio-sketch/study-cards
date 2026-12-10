@@ -505,7 +505,10 @@ const swipeOn = (el, fn) => { el.dataset.swipe = "1"; swipeFns.set(el, fn); };
 (function swipe() {
   let x0 = null, y0 = 0, t0 = 0, el = null;
   document.addEventListener("touchstart", e => {
-    el = e.touches.length === 1 && !e.target.closest("input,textarea,select") ? e.target.closest("[data-swipe]") : null;
+    // 手指落在题目下方空白处（页面容器以外）时，按整页处理；弹窗、菜单、底部导航不算
+    const tg = e.target;
+    el = e.touches.length !== 1 || tg.closest("input,textarea,select,.modal,#menu-pop,#tabs,#bar") ? null
+      : tg.closest("[data-swipe]") || (tg === document.body || tg === document.documentElement || tg.id === "view" ? $("#view > .page[data-swipe]") : null);
     if (!el) { x0 = null; return; }
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
   }, { passive: true });
@@ -1428,7 +1431,7 @@ async function genView(pid) {
   const why = gen.ready();
   if (why) { render(`<div class="card"><div class="muted">${esc(why)}</div>${why === "请先登录" ? `<a class="btn secondary" style="margin-top:10px" href="#/settings/account">登录</a>` : ""}</div>`); return; }
   const pg = render(`<div class="card"><div class="muted">正在读取…</div></div>`);
-  const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false };
+  const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false, qtOff: new Set() }; // qtOff：用户取消勾选的题型（重绘时保留）
   try { [S.job, S.sources] = await Promise.all([gen.latest(pid), gen.sources(pid)]); S.job = await genAutoResume(S.job); await ai.refresh().catch(() => {}); }
   catch (e) { if (pg.isConnected) pg.innerHTML = `<div class="card"><div class="muted">${esc(e.message)}</div></div>`; return; }
   if (!pg.isConnected) return;
@@ -1442,7 +1445,7 @@ async function genView(pid) {
       : j.status === "waiting" && j.phase === "points_review" ? `<a class="btn secondary" href="#/p/${pid}">检查知识点</a><button id="gconfirm">确认知识点，生成讲解和题目</button>`
       : j.status === "running" ? `<button id="gcancel" class="ghost">停止</button>`
       : j.status === "paused" || j.status === "error" ? `<button id="gcancel" class="ghost">停止</button><button id="gretry">继续</button>`
-      : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">查看内容</a><button id="grestart" class="ghost">重新开始生成</button>` : "";
+      : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">查看内容</a>` : "";
     const label = j.status === "running" || j.status === "waiting" ? PHASE_TEXT[j.phase] || j.phase : j.status === "done" ? "已完成" : j.status === "cancelled" ? "已停止" : j.status === "paused" ? "已暂停" : "出错";
     return `<div class="card gen-card ${esc(j.status)}">
       <div class="kv"><span>${esc(label)}</span><b>${esc(j.status === "running" && pr.total ? `${pr.done || 0}/${pr.total}` : "")}</b></div>
@@ -1456,7 +1459,7 @@ async function genView(pid) {
     const chars = S.sources.reduce((n, x) => n + x.chars, 0), est = estimate(chars), keyWhy = ai.ready();
     const qts = qtypesOf(p).filter(t => ["choice", "multi", "tf", "fill", "num"].includes(t.ui));
     const locked = active() && S.job.status !== "error";
-    const showGen = !S.job || S.job.status === "cancelled";
+    const redo = S.job?.status === "done", showGen = !S.job || S.job.status === "cancelled" || redo;
     pg.innerHTML = `${jobCard()}
       <div class="section-title">资料</div>
       <div class="card">
@@ -1464,13 +1467,13 @@ async function genView(pid) {
         ${locked ? "" : `<div class="row" style="margin-top:10px"><label class="btn secondary" style="margin:0">添加文件<input id="gfile" type="file" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label><button id="gpaste" class="secondary">粘贴文本</button></div>
         <div id="gpaste-box" style="display:none"><textarea id="gtxt" style="min-height:140px;margin-top:10px"></textarea><div class="row" style="margin-top:8px"><button class="ghost" id="gpaste-cancel">取消</button><button id="gpaste-ok">添加</button></div></div>`}
       </div>
-      ${showGen ? `<div class="section-title">生成</div>
+      ${showGen ? `<div class="section-title">${redo ? "重新生成" : "生成"}</div>
       <div class="card">
         <label style="margin-top:0">讲解语言</label><select id="glang">${Object.entries(LANG_NAMES).map(([k, v]) => `<option value="${k}" ${k === S.lang ? "selected" : ""}>${v}</option>`).join("")}</select>
-        <label>题型</label><div class="chk-list">${qts.map(t => `<label class="chk"><input type="checkbox" class="gqt" value="${esc(t.id)}" checked> ${esc(t.name)}</label>`).join("") || `<span class="muted">项目里没有可自动出题的题型</span>`}</div>
+        <label>题型</label><div class="chk-list">${qts.map(t => `<label class="chk"><input type="checkbox" class="gqt" value="${esc(t.id)}" ${S.qtOff.has(t.id) ? "" : "checked"}> ${esc(t.name)}</label>`).join("") || `<span class="muted">项目里没有可自动出题的题型</span>`}</div>
         <div class="kv" style="margin-top:12px"><span>模型</span><a href="#/settings/ai">${esc(keyWhy ? keyWhy : `${PROVIDERS[ai.provider()]?.name || ai.provider()} · ${ai.model()}`)}</a></div>
         <div class="kv"><span>预计用量</span><b>${est.calls} 次请求 · 约 ${fmtTokens(est.tokens)} tokens</b></div>
-        <button id="gstart" style="width:100%;margin-top:12px" ${S.sources.length && !keyWhy ? "" : "disabled"}>开始生成</button>
+        <button id="gstart" style="width:100%;margin-top:12px" ${S.sources.length && !keyWhy ? "" : "disabled"}>${redo ? "重新开始生成" : "开始生成"}</button>
       </div>` : ""}`;
     const busy = (on, el) => { S.busy = on; pg.querySelectorAll("button, input").forEach(b => { b.disabled = on; }); if (!on) draw(); };
     $("#gfile", pg)?.addEventListener("change", async e => {
@@ -1490,33 +1493,28 @@ async function genView(pid) {
     $("#gpaste-ok", pg)?.addEventListener("click", async () => {
       const text = $("#gtxt", pg).value.trim(); if (!text) return;
       busy(true);
-      try { S.sources.push(await gen.addSource(pid, `粘贴的文本 ${S.sources.filter(x => /^粘贴的文本/.test(x.name)).length + 1}`, text)); playSound("click"); } catch (er) { genErr(er); }
+      try { S.sources.push(await gen.addSource(pid, `粘贴的文本 ${Math.max(0, ...S.sources.map(x => +(/^粘贴的文本 (\d+)$/.exec(x.name)?.[1] || 0))) + 1}`, text)); playSound("click"); } catch (er) { genErr(er); }
       busy(false);
     });
     pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       const x = S.sources.find(y => y.id === b.dataset.del); if (!x || !await confirmBox("删除资料", `确定删除「${x.name}」？`, "删除", "取消", true)) return;
       try { await gen.delSource(x.id); S.sources = S.sources.filter(y => y !== x); draw(); } catch (er) { genErr(er); }
     });
+    pg.querySelectorAll(".gqt").forEach(x => x.addEventListener("change", () => { if (x.checked) S.qtOff.delete(x.value); else S.qtOff.add(x.value); }));
     $("#glang", pg)?.addEventListener("change", e => { S.lang = e.target.value; localStorage.setItem("zw_gen_lang", S.lang); });
     $("#gstart", pg)?.addEventListener("click", async () => {
       const qtypes = [...pg.querySelectorAll(".gqt:checked")].map(x => x.value); if (!qtypes.length) return toast("请至少选择一种题型");
-      if (!await confirmBox("开始生成", `预计 ${est.calls} 次请求、约 ${fmtTokens(est.tokens)} tokens（按实际用量计费）。生成在云端进行，可以关闭 App。`, "开始", "取消")) return;
-      busy(true);
-      try { await syncNow(); const r = await gen.call("start", { projectId: pid, opts: { lang: S.lang, qtypes, provider: ai.provider(), model: ai.model() } }); S.job = r.job; genJobs.set(pid, r.job); playSound("done"); }
-      catch (er) { genErr(er); if (er.code === "job_exists") { try { S.job = await gen.latest(pid); } catch {} } }
-      busy(false); poll();
-    });
-    $("#grestart", pg)?.addEventListener("click", async () => {
-      if (!S.sources.length) return toast("请先添加资料");
-      if (!await confirmBox("重新开始生成", `将删除本项目现有的全部章节、知识点和题目，按当前资料重新生成。预计 ${est.calls} 次请求、约 ${fmtTokens(est.tokens)} tokens（按实际用量计费）。`, "重新生成", "取消", true)) return;
+      const use = `预计 ${est.calls} 次请求、约 ${fmtTokens(est.tokens)} tokens（按实际用量计费）。`;
+      if (redo ? !await confirmBox("重新开始生成", `按当前资料重新生成。新章节生成后，本项目现有的全部章节、知识点和题目将被替换，未交卷的模拟考作废。${use}`, "重新生成", "取消", true)
+        : !await confirmBox("开始生成", `${use}生成在云端进行，可以关闭 App。`, "开始", "取消")) return;
       busy(true);
       try {
-        const c = store.ctx();
-        const ids = [...chaptersOf(pid).map(x => x.id), ...all("lk").filter(k => k.data.projectId === pid).map(k => k.id)];
-        if (ids.length && !await remove(ids, c)) throw new Error("删除失败");
         await syncNow();
-        const r = await gen.call("start", { projectId: pid, opts: { lang: S.lang, qtypes: qts.map(t => t.id), provider: ai.provider(), model: ai.model() } }); S.job = r.job; genJobs.set(pid, r.job); playSound("done");
-      } catch (er) { genErr(er); }
+        const r = await gen.call("start", { projectId: pid, opts: { lang: S.lang, qtypes, provider: ai.provider(), model: ai.model(), ...(redo ? { replace: true } : {}) } });
+        S.job = r.job; genJobs.set(pid, r.job); playSound("done");
+        if (redo && activeExam(pid)) remove(["lex_" + pid]);
+      }
+      catch (er) { genErr(er); if (er.code === "job_exists") { try { S.job = await gen.latest(pid); } catch {} } }
       busy(false); poll();
     });
     $("#gconfirm", pg)?.addEventListener("click", async () => {
@@ -1547,13 +1545,17 @@ function aiSettingsView() {
 }
 
 // ---------- router ----------
+let leaving = false;
 async function onHashChange() {
   const to = location.hash;
   if (guard) {
     const msg = guard(to);
     if (msg) {
       history.replaceState(null, "", curHash);
-      if (!await confirmBox("离开此页面？", msg, "离开", "取消")) return;
+      if (leaving) return; // 已经有一个「离开此页面？」确认框
+      leaving = true;
+      let go; try { go = await confirmBox("离开此页面？", msg, "离开", "取消"); } finally { leaving = false; }
+      if (!go) return;
       guard = null; history.pushState(null, "", to);
     }
   }

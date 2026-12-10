@@ -84,7 +84,7 @@ export function createFakeAI(opts = {}) {
     const body = JSON.parse(init.body);
     const user = body.messages?.at(-1)?.content || "";
     const kind = detect(user);
-    log.push({ url, kind, model: body.model, body });
+    log.push({ url, kind, model: body.model, body, redirect: init.redirect });
     const custom = opts.respond?.(kind, user, body, log.length);
     if (custom) return custom;
     const content = JSON.stringify(answers[kind](user));

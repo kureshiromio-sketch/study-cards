@@ -226,6 +226,52 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
   ok(j.phase === "chapters_review" && h.ai.log.every(x => x.url.includes("anthropic") && x.body.max_tokens && x.body.system), "Claude：走 messages 接口，system / max_tokens", h.ai.log.map(x => x.url).join());
 }
 
+// ---- 重新开始生成（replace）：新章节生成前旧内容不动，生成后一次写入替换 ----
+{
+  let failChapters = true;
+  const h = await createHarness({ respond: kind => (kind === "chapters" && failChapters ? { status: 500, body: { error: { message: "x" } } } : null) });
+  seed(h.db, { chars: 3000 });
+  const old = [{ id: `lc_${P}_old1`, kind: "lc", data: { projectId: P, key: "old1", order: 0, title: "旧章", intro: "", practice: [{ id: "op1" }] } },
+    { id: `lk_${P}_old1k1`, kind: "lk", data: { projectId: P, chapterId: `lc_${P}_old1`, key: "old1k1", order: 0, title: "旧知识点", body: "旧讲解", quiz: [] } }];
+  for (const x of old) h.db.put(U, x);
+  let r = await h.call("start", { projectId: P, opts: { qtypes: ["choice", "tf"], replace: true } });
+  ok(r.status === 202 && h.db.st.jobs.get(r.json.job.id).opts.replace === true && h.db.st.jobs.get(r.json.job.id).opts.qtypes.join() === "choice,tf", "replace：任务记下 replace 和所选题型");
+  await h.settle();
+  let j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "error" && itemsOf(h.db, "lc").map(x => x.id).join() === old[0].id && itemsOf(h.db, "lk").length === 1, "replace：章节生成失败 → 旧内容原样保留", `${j.phase}/${j.status}`);
+  failChapters = false;
+  r = await h.call("run", { jobId: j.id }); await h.settle();
+  j = h.db.st.jobs.get(j.id);
+  const cs = itemsOf(h.db, "lc"), ks = itemsOf(h.db, "lk");
+  ok(j.phase === "chapters_review" && cs.length === 2 && !cs.some(c => c.id === old[0].id) && ks.length === 0 && j.plan.replaced === true, "replace：新章节写入时旧章节、旧知识点一起删除", cs.map(c => c.data.title).join());
+  r = await h.call("confirm", { jobId: j.id }); await h.settle(); r = await h.call("confirm", { jobId: j.id }); await h.settle();
+  j = h.db.st.jobs.get(j.id);
+  ok(j.phase === "done" && itemsOf(h.db, "lc").length === 2 && itemsOf(h.db, "lk").length === 4, "replace：之后按正常流程跑完，不再删除", `${j.phase} ${itemsOf(h.db, "lk").length}`);
+}
+// ---- replace：新章节已写入、任务状态更新失败后重跑，不会把新章节也删掉 ----
+{
+  let hh = null, once = true;
+  const h = await createHarness({ respond: kind => { if (kind === "chapters" && once) { once = false; hh.db.st.fail = "lg_job_update"; } return null; } });
+  hh = h; seed(h.db, { chars: 3000 });
+  h.db.put(U, { id: `lc_${P}_old1`, kind: "lc", data: { projectId: P, key: "old1", order: 0, title: "旧章", intro: "", practice: [] } });
+  const r = await h.call("start", { projectId: P, opts: { replace: true } });
+  await h.settle();
+  const firstNew = itemsOf(h.db, "lc").map(c => c.id).sort().join();
+  ok(itemsOf(h.db, "lc").length === 2 && !itemsOf(h.db, "lc").some(c => c.id === `lc_${P}_old1`), "replace：新章节已写入（之后任务状态更新失败）", firstNew);
+  h.db.st.fail = null;
+  const j0 = h.db.st.jobs.get(r.json.job.id); j0.lease_until = null; j0.phase = "chapters"; j0.status = "running";
+  await h.call("run", { jobId: j0.id }); await h.settle();
+  const j = h.db.st.jobs.get(j0.id);
+  ok(j.phase === "chapters_review" && itemsOf(h.db, "lc").map(c => c.id).sort().join() === firstNew && h.ai.log.filter(x => x.kind === "chapters").length === 1, "replace：重跑时识别出本任务已写的章节，不再替换、不再调用 AI", `${j.phase} ${h.ai.log.filter(x => x.kind === "chapters").length}`);
+}
+// ---- 上游 3xx 跳转：不跟随，任务直接出错 ----
+{
+  const h = await createHarness({ respond: () => ({ status: 302, body: {} }) });
+  seed(h.db, { chars: 3000 });
+  const r = await h.call("start", { projectId: P, opts: {} }); await h.settle();
+  const j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "error" && /跳转/.test(j.error) && h.ai.log.every(x => x.opts?.redirect === "manual" || x.redirect === "manual"), "上游跳转：请求带 redirect: manual，遇 3xx 直接出错", `${j.status} ${j.error}`);
+}
 // 讲解开头与标题重复的一行去掉
 ok(stripTitle("## 借方和贷方\n\n正文开始", "借方和贷方") === "正文开始" && stripTitle("**借方和贷方：**\n正文", "借方和贷方") === "正文", "stripTitle：去掉开头的同名标题行");
 ok(stripTitle("借方是左边。\n贷方是右边。", "借方和贷方") === "借方是左边。\n贷方是右边。" && stripTitle("", "x") === "", "stripTitle：不同内容不动");

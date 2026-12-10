@@ -185,6 +185,8 @@ async function install(context, st) {
     }
     if (url.pathname.startsWith('/functions/v1/learn-gen')) {
       const lg = await learnGen(st);
+      // st.lgFail(action)：让某个动作直接返回 500（测失败路径）
+      if (method === 'POST' && st.lgFail) { let a = ''; try { a = JSON.parse(req.postData() || '{}').action; } catch {} if (st.lgFail(a)) return route.fulfill({ status: 500, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: { code: 'internal', message: '服务器出错' } }) }); }
       const r = await lg.handle(new Request(url.href, { method, headers: req.headers(), body: method === 'POST' ? req.postData() || '' : undefined }), { waitUntil: lg.track });
       return route.fulfill({ status: r.status, headers: { ...Object.fromEntries(r.headers), 'access-control-allow-origin': '*' }, body: Buffer.from(await r.arrayBuffer()) });
     }

@@ -13,6 +13,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/favicon|net::ERR|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   const body = async () => pg.evaluate(() => document.body.innerText);
   const vis = sel => pg.locator(sel).first().isVisible().catch(() => false);
+  // 在指定坐标横滑（目标取该点的元素）
+  const swipeAt = async (x, y, dx) => pg.evaluate(([x, y, dx]) => {
+    const el = document.elementFromPoint(x, y);
+    const mk = (type, cx) => { const t = new Touch({ identifier: 1, target: el, clientX: cx, clientY: y }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] })); };
+    mk('touchstart', x - dx / 2); mk('touchend', x + dx / 2); return el.tagName + '#' + el.id + '.' + el.className;
+  }, [x, y, dx]);
   // 模拟手指横滑：dx<0 左滑
   const swipe = async (sel, dx) => pg.evaluate(([sel, dx]) => {
     const el = document.querySelector(sel); const r = el.getBoundingClientRect(); const x0 = r.left + r.width / 2 - dx / 2, y = r.top + Math.min(r.height / 2, 200);
@@ -78,6 +84,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await swipe('#qwrap', 120); await sleep(400);
   ok(/第 1\//.test(await pg.locator('.exam-status').textContent()), '模拟考：右滑 → 回到第 1 题');
   await pg.screenshot({ path: '/tmp/t/ui-3-exam.png' });
+  // R28-11：题目下方空白处左右滑
+  // 前面的模拟考还没交卷：离开时会问「离开此页面？」，选离开
+  await pg.goto(B + `#/prac/${pid}/lc_${pid}_c1`); await sleep(500);
+  if (await pg.locator('.modal').count()) { await pg.click('.modal .o'); await sleep(500); }
+  const meta0 = await pg.locator('.q-meta').textContent();
+  const tgt = await swipeAt(195, 700, -120); await sleep(400);
+  ok(await pg.evaluate(() => document.querySelector('#view > .page').getBoundingClientRect().bottom) < 700 && /第 \d+\//.test(meta0) && (await pg.locator('.q-meta').textContent()) !== meta0, '课后练习：在题目下方空白处左滑也能翻页', tgt);
+  await pg.goto(B + `#/exam/${pid}`); await sleep(500);
+  const e0 = await pg.locator('.exam-status').textContent();
+  await swipeAt(195, 740, -120); await sleep(400);
+  ok((await pg.locator('.exam-status').textContent()) !== e0, '模拟考：在空白处左滑也能翻页');
+  // R28-15：考试中连续离开两次，只有一个确认框
+  await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300);
+  await pg.evaluate(() => { location.hash = '#/settings'; }); await sleep(300);
+  ok((await pg.locator('.modal').count()) === 1, '考试中连续离开两次：只弹一个确认框', String(await pg.locator('.modal').count()));
+  await pg.click('.modal .o'); await sleep(400);
+  ok((await pg.locator('.modal').count()) === 0 && (await pg.evaluate(() => location.hash)) === '#/', '确认离开后到达第一次要去的页面，第二次离开被忽略');
+  // R28-12：☰ 不压住第一张卡片（390 宽、320 宽）
+  for (const w of [390, 320]) {
+    await pg.setViewportSize({ width: w, height: 820 });
+    for (const h of ['#/', '#/settings']) {
+      await pg.goto(B + h); await sleep(400);
+      const ov = await pg.evaluate(() => { const m = document.querySelector('#menu').getBoundingClientRect(); const c = document.querySelector('#view > .page > *').getBoundingClientRect(); return m.left < c.right && m.bottom > c.top && m.top < c.bottom; });
+      ok(!ov, `☰ 不压住第一块内容（${w} 宽 ${h}）`);
+    }
+  }
+  // R28-17：320 宽「＋ 新建学习项目」不折行
+  await pg.goto(B + '#/'); await sleep(300);
+  ok(await pg.evaluate(() => { const b = document.querySelector('#new-p'); const one = document.createElement('button'); one.className = b.className; one.id = 'tmp-one'; one.textContent = '一'; b.parentNode.append(one); const h1 = one.getBoundingClientRect().height; one.remove(); return Math.abs(b.getBoundingClientRect().height - h1) < 1 && b.scrollWidth <= b.clientWidth + 1; }), '320 宽：「＋ 新建学习项目」一行显示');
+  await pg.screenshot({ path: '/tmp/t/ui-4-320.png' });
+  await pg.setViewportSize({ width: 390, height: 820 });
   ok(errs.length === 0, '没有页面错误', errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);

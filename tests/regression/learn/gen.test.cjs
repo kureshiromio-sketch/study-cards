@@ -79,6 +79,14 @@ function makePdf(text) {
   // 粘贴文本
   await pg.click('#gpaste'); await pg.fill('#gtxt', '补充说明：貸借対照表の等式。'); await pg.click('#gpaste-ok'); await sleep(800);
   ok(st.lg.db.st.sources.length === 4 && /粘贴的文本 1/.test(await body()) && !/粘贴的文本 4/.test(await body()), '粘贴文本按粘贴次数编号：粘贴的文本 1');
+  // 再粘贴一次、删掉第一份粘贴、再粘贴：编号不重复
+  await pg.click('#gpaste'); await pg.fill('#gtxt', '第二段补充。'); await pg.click('#gpaste-ok'); await sleep(800);
+  const p1 = st.lg.db.st.sources.find(x => x.name === '粘贴的文本 1');
+  await pg.click('[data-del="' + p1.id + '"]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(600);
+  await pg.click('#gpaste'); await pg.fill('#gtxt', '第三段补充。'); await pg.click('#gpaste-ok'); await sleep(800);
+  const pn = st.lg.db.st.sources.filter(x => /^粘贴的文本/.test(x.name)).map(x => x.name);
+  ok(pn.length === 2 && new Set(pn).size === 2 && pn.includes('粘贴的文本 3'), '粘贴两次、删第一份、再粘贴：编号不重复', pn.join());
+  { const extra = st.lg.db.st.sources.find(x => x.name === '粘贴的文本 3'); await pg.click('[data-del="' + extra.id + '"]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(600); }
   // 删除一份
   await pg.click('[data-del="' + pdf.id + '"]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(600);
   ok(st.lg.db.st.sources.length === 3 && !/past\.pdf/.test(await body()), '删除资料');
@@ -166,12 +174,37 @@ function makePdf(text) {
   await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
   await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已完成/, 15000), '停止后重新开始 → 完成');
-  // 完成后：不再显示「开始生成」，改为「重新开始生成」（删除现有内容后从头生成）
-  ok((await pg.locator('#gstart').count()) === 0 && (await pg.locator('#grestart').count()) === 1 && !/^已完成\s*已完成/m.test(await body()), '完成后：收起生成卡，显示「重新开始生成」，状态不重复');
-  await pg.click('#grestart'); await sleep(200);
-  ok(/删除本项目现有的全部章节/.test(await text('.modal-card')) && /次请求/.test(await text('.modal-card')), '重新开始：确认框写明后果和用量');
-  await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
-  ok([...st.lg.db.st.jobs.values()].at(-1).phase === 'chapters_review' && !st.rowsOf(UA).some(r => r.kind === 'lc' && !r.deleted && r.id === c1.id), '重新开始：旧章节已删除，新任务跑到章节待确认', [...st.lg.db.st.jobs.values()].map(j => j.phase + '/' + j.status).join());
+  // 完成后：生成卡改为「重新生成」，可重选讲解语言和题型
+  ok((await pg.locator('#gstart').count()) === 1 && /重新开始生成/.test(await text('#gstart')) && (await pg.locator('#glang').count()) === 1 && (await pg.locator('.gqt').count()) === 3 && !/^已完成\s*已完成/m.test(await body()), '完成后：显示「重新开始生成」，可重选语言和题型，状态不重复');
+  const contentBefore = st.rowsOf(UA).filter(r => ['lc', 'lk'].includes(r.kind) && !r.deleted).map(r => r.id).sort().join();
+  const jobsBefore = st.lg.db.st.jobs.size;
+  // 有一场未交卷的模拟考
+  await pg.goto(B + '#/exam/' + pid); await sleep(600); await pg.click('#start'); await sleep(600);
+  await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300); await pg.click('.modal-card .o').catch(() => {}); await sleep(300);
+  await pg.goto(B + '#/gen/' + pid); await sleep(1200);
+  // 取消「填空题」
+  await pg.uncheck('.gqt[value="fill"]');
+  // 启动请求失败：什么都不删，状态仍是已完成
+  st.lgFail = a => a === 'start';
+  await pg.click('#gstart'); await sleep(200);
+  ok(/现有的全部章节、知识点和题目将被替换/.test(await text('.modal-card')) && /次请求/.test(await text('.modal-card')), '重新开始：确认框写明后果和用量');
+  await pg.click('.modal-card .o'); await sleep(1500);
+  const afterFail = st.rowsOf(UA).filter(r => ['lc', 'lk'].includes(r.kind) && !r.deleted).map(r => r.id).sort().join();
+  ok(afterFail === contentBefore && st.lg.db.st.jobs.size === jobsBefore && /已完成/.test(await body()) && /服务器出错/.test(await text('#toast')), '启动失败：章节、知识点一条不少，仍显示已完成并提示错误');
+  ok(await pg.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(!!g.result && !g.result.deleted); }; }), pid), '启动失败：未交卷的模拟考也不动');
+  st.lgFail = null;
+  // 启动成功：新章节出来之前旧内容仍在，出来时一次替换
+  st.genAI = kind => (kind === 'chapters' ? { status: 500, body: {} } : null);
+  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  const jl = [...st.lg.db.st.jobs.values()].at(-1);
+  ok(jl.opts.replace === true && jl.opts.qtypes.join() === 'choice,tf', '重新开始：用的是重选后的题型（不含填空）', jl.opts.qtypes.join());
+  ok(st.rowsOf(UA).filter(r => ['lc', 'lk'].includes(r.kind) && !r.deleted).map(r => r.id).sort().join() === contentBefore, '新章节生成出错时：旧内容仍在');
+  ok(await pg.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(!g.result || g.result.deleted); }; }), pid), '启动成功后：未交卷的模拟考作废');
+  st.genAI = null;
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
+  await pg.click('#gretry'); await sleep(1500); await st.lg.settle();
+  ok([...st.lg.db.st.jobs.values()].at(-1).phase === 'chapters_review' && !st.rowsOf(UA).some(r => r.kind === 'lc' && !r.deleted && r.id === c1.id), '新章节写入时旧章节一起替换，任务到章节待确认');
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已完成/, 15000), '重新开始 → 两次确认 → 完成');
   // 003 没执行：提示暂不可用

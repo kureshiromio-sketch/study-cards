@@ -180,3 +180,7 @@ body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
 .mini-title { display: flex; align-items: center; justify-content: space-between; }
 .mini-nav { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 400; }
 .mini-nav button { min-height: 0; padding: 0 10px; font-size: 18px; line-height: 1.4; }
+/* 顶层页：第一块内容右侧给 ☰ 让位，避免压住卡片 */
+body.no-bar .page > :first-child { margin-right: 44px; }
+#new-p, #imp { white-space: nowrap; }
+@media (max-width: 360px) { #new-p, #imp { font-size: 14px; padding-left: 8px; padding-right: 8px; } .quick a { font-size: 12.5px; padding-left: 2px; padding-right: 2px; white-space: nowrap; } }
