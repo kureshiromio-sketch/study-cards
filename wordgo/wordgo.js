@@ -9,8 +9,8 @@
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
-import * as C from "./core.js?v=1.02a";
-const VERSION = "1.02a";
+import * as C from "./core.js?v=1.02b";
+const VERSION = "1.02b";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -20,6 +20,36 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 12);
 function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms); }
+// 音效（与刷题 App 相同的合成音；音量 settings.soundVolume，0 为关闭）
+let audioCtx = null;
+const SFX = {
+  click: [[720, 0, 0.04, 0.08]],
+  correct: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
+  wrong: [[220, 0.05, 0.13, 0.11], [165, 0.2, 0.17, 0.11]],
+  navigate: [[440, 0, 0.045, 0.045]],
+  done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+};
+function sfx(kind) {
+  try {
+    const vol = (settings.soundVolume ?? 30) / 30;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!vol || !AC || !SFX[kind]) return;
+    audioCtx ||= new AC();
+    const run = () => {
+      const now = audioCtx.currentTime;
+      for (const [f, d, dur, v] of SFX[kind]) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.setValueAtTime(f, now + d);
+        g.gain.setValueAtTime(0.0001, now + d);
+        g.gain.exponentialRampToValueAtTime(v * vol, now + d + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + d + dur);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now + d); o.stop(now + d + dur + 0.01);
+      }
+      window.__sfx = (window.__sfx || []).concat(kind); // 测试用记录
+    };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 const shuffle = a => C.shuffle(a);
 const DAY = C.DAY;
 const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -74,7 +104,7 @@ const PROVIDERS = {
   custom: { name: "自定义（OpenAI 兼容）", keyHint: "", models: [] },
 };
 // keyMode：inherit 先用自己的、没有就沿用书读/刷题 App 的；own 只用单词go 里填的；off 不用 AI
-const settings = Object.assign({ provider: "openai", keys: {}, models: {}, customBase: "", keyMode: "inherit", rate: 0.9, autoSay: false, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
+const settings = Object.assign({ provider: "openai", keys: {}, models: {}, customBase: "", keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: false, prefetch: 3, dailyCap: 40 }, readLS(SET_KEY));
 const saveSettings = () => writeLS(SET_KEY, settings);
 function aiConf(p = settings.provider) {
   if (!PROVIDERS[p]) p = "openai";
@@ -650,7 +680,7 @@ function showTestItem(it) {
   ask.innerHTML = `<div class="rate2"><button data-y="1" class="ok">认识</button><button data-y="0" class="danger">不认识</button></div>`;
   ask.onclick = ev => {
     const b = ev.target.closest("button[data-y]"); if (!b) return;
-    const yes = b.dataset.y === "1";
+    const yes = b.dataset.y === "1"; sfx("click");
     if (yes && !it.fake && Math.random() < C.TEST.verifyP && verifyTest(it)) return;
     record(it, yes);
   };
@@ -662,7 +692,7 @@ function verifyTest(it) {
   if (ds.length < 3) return false; // 找不到可靠的干扰项就不抽查
   const opts = shuffle([right, ...ds]); opts.push("不确定");
   $("#test-ask").innerHTML = `<div class="ask">请选择该单词的释义</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>`;
-  $("#test-ask").onclick = ev => { const b = ev.target.closest(".opt"); if (!b) return; record(it, true, opts[+b.dataset.i] === right); };
+  $("#test-ask").onclick = ev => { const b = ev.target.closest(".opt"); if (!b) return; const ok = opts[+b.dataset.i] === right; sfx(ok ? "correct" : "wrong"); record(it, true, ok); };
   return true;
 }
 function record(it, yes, verified) {
@@ -671,6 +701,7 @@ function record(it, yes, verified) {
   showTestItem(C.nextTestItem(test.T, dict.pools));
 }
 function finishTest() {
+  sfx("done");
   const T = test.T; const r = C.estimate(T);
   const old = get("wgt_" + LANG)?.data;
   const data = {
@@ -843,12 +874,14 @@ async function showCard() {
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(w)}</i> ${esc(m)}</span>`).join("")}</div>` : "";
 function skipWord(x, my) {
   if (my !== cardGen) return;
+  sfx("navigate");
   sess.q.shift();
   if (!sess.q.some(y => y.w === x.w) && !sess.res[x.w]) sess.res[x.w] = "skip"; // 跳过：不评分，下次复习时间不变
   saveSess(sess.book, sess); showCard();
 }
 function answered(x, g, objective, s, my) {
   if (my !== cardGen) return;
+  sfx(g === 3 ? "correct" : g === 1 ? "wrong" : "click");
   const e = entry(x.w);
   const p = gradeWord(x.w, g);
   sess.q.shift();
@@ -870,11 +903,11 @@ function answered(x, g, objective, s, my) {
   renderSentList(x.w, s?.en, my);
   $("#say-w").onclick = () => say(x.w);
   $("#too-easy").onclick = () => {
-    markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
+    sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
     toast("已标记为已掌握"); showCard();
   };
-  $("#to-vb").onclick = () => addToVocabBook(x.w);
-  $("#next").onclick = () => showCard();
+  $("#to-vb").onclick = () => { sfx("click"); addToVocabBook(x.w); };
+  $("#next").onclick = () => { sfx("navigate"); showCard(); };
   $("#reveal").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 // 例句列表：换句后用同一个函数重画，按钮都在；回调只更新同一个词、同一张卡
@@ -895,6 +928,7 @@ function renderSentList(w, curEn, my) {
   });
 }
 function finishSession() {
+  sfx("done");
   const s = sess; sess = null; saveSess(s.book, null); document.body.classList.remove("studying");
   const words = s.words; const first = s.first; const res = s.res;
   const objN = words.filter(w => first[w]?.obj).length, objOk = words.filter(w => first[w]?.obj && first[w].g === 3).length;
@@ -914,7 +948,7 @@ function finishSession() {
 }
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
-const SETTING_PAGES = { study: "学习", speech: "朗读", ai: "AI 服务", account: "账户与同步" };
+const SETTING_PAGES = { study: "学习", speech: "声音", ai: "AI 服务", account: "账户与同步" };
 async function settingsView(g, sub) {
   setTab("settings");
   if (!SETTING_PAGES[sub]) {
@@ -947,9 +981,12 @@ async function settingsView(g, sub) {
     on("#retest", "onclick", () => { location.hash = "#/test"; });
   } else if (sub === "speech") {
     V().innerHTML = `<div class="card">
+      <div class="kv"><span>音效音量</span><input type="range" id="sfxvol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="sfxvol-v">${settings.soundVolume}</b></div>
       <div class="kv"><span>语速</span><input type="range" id="rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="rate-v">${settings.rate}</b></div>
       <label class="chk"><input type="checkbox" id="autosay" ${settings.autoSay ? "checked" : ""}> 自动朗读例句</label>
     </div>`;
+    on("#sfxvol", "oninput", e => { settings.soundVolume = +e.target.value; $("#sfxvol-v").textContent = settings.soundVolume; saveSettings(); });
+    on("#sfxvol", "onchange", () => sfx("correct"));
     on("#rate", "oninput", e => { settings.rate = +e.target.value; $("#rate-v").textContent = settings.rate; saveSettings(); });
     on("#autosay", "onchange", e => { settings.autoSay = e.target.checked; saveSettings(); });
   } else if (sub === "ai") {

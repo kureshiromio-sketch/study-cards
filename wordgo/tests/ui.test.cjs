@@ -251,7 +251,7 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
   { const { c, p } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
     const entries = await p.$$eval('.setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
-    ok('T24 设置首页只有 4 个分类入口', JSON.stringify(entries) === JSON.stringify(['学习', '朗读', 'AI 服务', '账户与同步']), JSON.stringify(entries));
+    ok('T24 设置首页只有 4 个分类入口', JSON.stringify(entries) === JSON.stringify(['学习', '声音', 'AI 服务', '账户与同步']), JSON.stringify(entries));
     ok('T24 设置首页没有输入控件', (await p.$$('#view input, #view select')).length === 0);
     let bad = [];
     for (const h of ['#/settings', '#/settings/study', '#/settings/speech', '#/settings/ai', '#/settings/account', '', '#/books']) {
@@ -263,6 +263,24 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
     ok('T24 各页面不显示版本号、其他 App 名称或跳转链接', bad.length === 0, bad.join(','));
     await p.screenshot({ path: '/tmp/wordgo-u-settings.png' });
     await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save'); await p.screenshot({ path: '/tmp/wordgo-u-settings-ai.png', fullPage: true });
+    await c.close(); }
+  // T25 音效：答对、答错、下一题、本轮完成；音量 0 时不发声
+  { const { c, p } = await ctx({ items: base([], 2) });
+    await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(200);
+    let k = await p.evaluate(() => window.__sfx || []);
+    ok('T25 自评「认识」播放正确音效', k.includes('correct'), JSON.stringify(k));
+    await p.click('#next'); await answer(p, 1); await p.waitForTimeout(200);
+    k = await p.evaluate(() => window.__sfx || []);
+    ok('T25 「下一个」播放翻页音效，「不认识」播放错误音效', k.includes('navigate') && k.includes('wrong'), JSON.stringify(k));
+    await p.click('#next'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('#more'); await p.waitForTimeout(500);
+    k = await p.evaluate(() => window.__sfx || []);
+    ok('T25 本轮完成播放完成音效', k.includes('done'), JSON.stringify(k));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: base([], 1), settings: { soundVolume: 0 } });
+    await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(300);
+    ok('T25 音效音量为 0 时不播放', (await p.evaluate(() => (window.__sfx || []).length)) === 0);
+    await p.goto(BASE + '#/settings/speech'); await p.waitForSelector('#sfxvol');
+    ok('T25 「声音」设置页有音效音量', /音效音量/.test(await p.textContent('#view')));
     await c.close(); }
   // T23 小屏布局：没有横向溢出
   { const { c, p } = await ctx({ items: base([], 1) });
