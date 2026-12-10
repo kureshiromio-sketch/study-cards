@@ -1,0 +1,8 @@
+PostgreSQL 服务端版本：PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+第一次拉取看到：y-early；游标=2026-12-10 07:12:16.724701+00
+T1 提交后，x 的 server_ts=2026-12-10 07:12:15.714536+00
+按旧算法（server_ts > 游标）第二次拉取：[]
+按新算法（server_ts >= 游标 - 120 秒，重放窗口）：[x-late,y-early]
+PASS  复现前提成立：第一次只看到 y-early，旧算法第二次拉取漏掉 x-late
+PASS  新算法补拉到 x-late
+SUMMARY PASS

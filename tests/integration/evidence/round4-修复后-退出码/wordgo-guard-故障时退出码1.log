@@ -1,0 +1,5 @@
+FAIL  脚本出错  本地数据升级（迁移）还没完成，为了保护旧数据，暂不切换账号Error: 本地数据升级（迁移）还没完成，为了保护旧数据，暂不切换账号
+    at http://localhost:8765/shared/db-guard.js:239:53
+    at async Module.wipeLocal (http://localhost:8765/shared/db-guard.js:262:50)
+    at async http://localhost:8765/wordgo/tests/guard.html:33:18
+共 1 项：PASS 0 / FAIL 1

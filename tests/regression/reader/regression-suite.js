@@ -277,4 +277,5 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
   await browser.close();
   fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
   console.log(`\n${results.filter(r => r.pass).length}/${results.length} passed`);
-})();
+  process.exit(results.some(r => !r.pass) || !results.length ? 1 : 0); // 有失败时退出码非零（第四轮自审）
+})().catch(e => { console.error(e); process.exit(1); });

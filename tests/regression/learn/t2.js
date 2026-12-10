@@ -186,4 +186,5 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; log('FAIL', m); } else 
   log('ERRORS', errs.concat(e3));
   log('FAILS', fails);
   await b.close();
+  process.exit(fails ? 1 : 0); // 有失败时退出码非零（第四轮自审）
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,0 +1,72 @@
+{
+ "at": "2026-12-10T07:12:15.331Z",
+ "summary": {
+  "total": 10,
+  "PASS": 10,
+  "FAIL": 0,
+  "SKIP": 0,
+  "NOT RUN": 0
+ },
+ "results": [
+  {
+   "id": "R4-01-reader-delete",
+   "name": "书读书籍菜单打开时另一标签 A→B，点旧菜单「删除」：菜单关闭、不显示 A 的书名，B 的同 ID 书和正文在本机和云端都不受影响",
+   "status": "PASS",
+   "info": "{\"menuOpenedWithA\":true,\"menuStillOpenAfterSwitch\":false,\"domShowsA\":false,\"dialogs\":[],\"dialogShowsA\":false,\"B\":{\"owner\":\"B\",\"local\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"cloud\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"leak\":false},\"outboundWithA\":0}"
+  },
+  {
+   "id": "R4-01-reader-rename",
+   "name": "书读书籍菜单打开时另一标签 A→B，点旧菜单「改名」：菜单关闭、不显示 A 的书名，B 的同 ID 书和正文在本机和云端都不受影响",
+   "status": "PASS",
+   "info": "{\"menuOpenedWithA\":true,\"menuStillOpenAfterSwitch\":false,\"domShowsA\":false,\"dialogs\":[],\"dialogShowsA\":false,\"B\":{\"owner\":\"B\",\"local\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"cloud\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"leak\":false},\"outboundWithA\":0}"
+  },
+  {
+   "id": "R4-01-reader-trmode",
+   "name": "书读书籍菜单打开时另一标签 A→B，点旧菜单「翻译方式 → 只看原文」：菜单关闭、不显示 A 的书名，B 的同 ID 书和正文在本机和云端都不受影响",
+   "status": "PASS",
+   "info": "{\"menuOpenedWithA\":true,\"menuStillOpenAfterSwitch\":false,\"domShowsA\":false,\"dialogs\":[],\"dialogShowsA\":false,\"B\":{\"owner\":\"B\",\"local\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"cloud\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"leak\":false},\"outboundWithA\":0}"
+  },
+  {
+   "id": "R4-01-reader-clear",
+   "name": "书读书籍菜单打开时另一标签 A→B，点旧菜单「清除」：菜单关闭、不显示 A 的书名，B 的同 ID 书和正文在本机和云端都不受影响",
+   "status": "PASS",
+   "info": "{\"menuOpenedWithA\":true,\"menuStillOpenAfterSwitch\":false,\"domShowsA\":false,\"dialogs\":[],\"dialogShowsA\":false,\"B\":{\"owner\":\"B\",\"local\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"cloud\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"leak\":false},\"outboundWithA\":0}"
+  },
+  {
+   "id": "R4-01-reader-delete-confirm",
+   "name": "书读「删除」原生确认框弹出期间另一标签 A→B，再点确定：B 的同 ID 书和正文不被删除",
+   "status": "PASS",
+   "info": "{\"dialogs\":[\"删除「A的私人书A_PRIVATE_xm75zw」和它的译文、查词记录？\"],\"B\":{\"owner\":\"B\",\"local\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"cloud\":{\"book\":\"B的书/ondemand\",\"text\":\"B 的正文，第一句。B 的正文，第二句。\"},\"leak\":false}}"
+  },
+  {
+   "id": "R4-01-reader-same",
+   "name": "书读书籍菜单同一账号正常操作：改名、删除照常生效并同步",
+   "status": "PASS",
+   "info": "{\"renamed\":\"新名字R4\",\"deletedInCloud\":[true,true]}"
+  },
+  {
+   "id": "R4-02-no-legacy-throw",
+   "name": "迁移补本机标记失败（写入抛错，没有旧暂存键）后启动、登录 B、重启：不换账号、不清理、不同步；排除故障后重试：书目录、正文、位置、译文 4 条逐字完整，回到 A 后都在，从不上传",
+   "status": "PASS",
+   "info": "{\"seed\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"boot\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"loginB\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"restart\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"recoveredB\":{\"owner\":\"B\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[],\"inStashA\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"]},\"textExact\":true,\"count\":4,\"locked\":false},\"backToA\":{\"owner\":\"A\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"uploaded\":[],\"outboundWithBook\":0}"
+  },
+  {
+   "id": "R4-02-no-legacy-abort",
+   "name": "迁移补本机标记失败（事务中止，没有旧暂存键）后启动、登录 B、重启：不换账号、不清理、不同步；排除故障后重试：书目录、正文、位置、译文 4 条逐字完整，回到 A 后都在，从不上传",
+   "status": "PASS",
+   "info": "{\"seed\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"boot\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"loginB\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"restart\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"recoveredB\":{\"owner\":\"B\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[],\"inStashA\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"]},\"textExact\":true,\"count\":4,\"locked\":false},\"backToA\":{\"owner\":\"A\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"uploaded\":[],\"outboundWithBook\":0}"
+  },
+  {
+   "id": "R4-02-with-legacy-throw",
+   "name": "迁移补本机标记失败（写入抛错，同时有旧暂存键）后启动、登录 B、重启：不换账号、不清理、不同步；排除故障后重试：书目录、正文、位置、译文 4 条逐字完整，回到 A 后都在，从不上传",
+   "status": "PASS",
+   "info": "{\"seed\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"boot\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"loginB\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"restart\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"recoveredB\":{\"owner\":\"B\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[],\"inStashA\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"]},\"textExact\":true,\"count\":4,\"locked\":false},\"backToA\":{\"owner\":\"A\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"uploaded\":[],\"outboundWithBook\":0}"
+  },
+  {
+   "id": "R4-02-with-legacy-abort",
+   "name": "迁移补本机标记失败（事务中止，同时有旧暂存键）后启动、登录 B、重启：不换账号、不清理、不同步；排除故障后重试：书目录、正文、位置、译文 4 条逐字完整，回到 A 后都在，从不上传",
+   "status": "PASS",
+   "info": "{\"seed\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"boot\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"loginB\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4,\"locked\":true},\"restart\":{\"owner\":\"A\",\"migrated\":null,\"legacy\":[\"stash_11111111-1111-4111-8111-111111111111\"],\"where\":{\"inItems\":[\"rb_localbook001\",\"rbp_localbook001\",\"rbt_localbook001\",\"rbx_localbook001_en_0\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"recoveredB\":{\"owner\":\"B\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[],\"inStashA\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"]},\"textExact\":true,\"count\":4,\"locked\":false},\"backToA\":{\"owner\":\"A\",\"migrated\":3,\"legacy\":[],\"where\":{\"inItems\":[\"rb_localbook001[本机]\",\"rbp_localbook001[本机]\",\"rbt_localbook001[本机]\",\"rbx_localbook001_en_0[本机]\"],\"inStashA\":[]},\"textExact\":true,\"count\":4},\"uploaded\":[],\"outboundWithBook\":0}"
+  }
+ ]
+}

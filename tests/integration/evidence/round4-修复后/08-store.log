@@ -1,0 +1,4 @@
+FAIL  脚本出错  本地数据升级（迁移）还没完成，为了保护旧数据，暂不切换账号Error: 本地数据升级（迁移）还没完成，为了保护旧数据，暂不切换账号
+    at http://localhost:8765/shared/db-guard.js:239:53
+    at async http://localhost:8765/tests/integration/store.html:11:3
+SUMMARY {"total":1,"PASS":0,"FAIL":1}

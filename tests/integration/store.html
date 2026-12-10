@@ -7,7 +7,7 @@ try {
   const { createStore, G } = await import("../../shared/store.js");
   await new Promise(r => { const q = indexedDB.deleteDatabase("study-cards"); q.onsuccess = q.onerror = q.onblocked = () => r(); });
   const A = "user-a", B = "user-b";
-  const other = await G.openDB();
+  const other = await G.openDB(); await G.migrate(other); // 与 App 启动一样先迁移（第四轮起没有完成标记视为未完成）
   await G.switchOwner(other, B); const sb0 = await G.getState(other);
   await G.writeItems(other, sb0, [{ id: "b-secret", kind: "deck", data: { n: "B" }, updated_at: Date.now(), deleted: false, dirty: true }]);
   await G.switchOwner(other, A); const sa = await G.getState(other);

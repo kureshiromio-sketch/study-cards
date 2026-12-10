@@ -4,7 +4,9 @@
 import * as G from "../../shared/db-guard.js";
 const out = []; const log = (name, ok, info = "") => { out.push({ name, ok, info }); document.getElementById("out").textContent += `${ok ? "PASS" : "FAIL"}  ${name} ${info}\n`; };
 let n = 0;
-function openDB() { return new Promise((res, rej) => { const r = indexedDB.open("guard-test-" + (++n) + "-" + Date.now(), 1); r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+// 与 App 启动一样：打开后先迁移（第四轮起没有迁移完成标记的数据库一律视为迁移未完成）
+async function openDB() { const db = await openRaw(); await G.migrate(db); return db; }
+function openRaw() { return new Promise((res, rej) => { const r = indexedDB.open("guard-test-" + (++n) + "-" + Date.now(), 1); r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("meta"); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 const tx = (db, stores, mode, fn) => new Promise((res, rej) => { const t = db.transaction(stores, mode); const r = fn(t); t.oncomplete = () => res(r && r.result !== undefined ? r.result : r); t.onerror = () => rej(t.error); });
 const putItems = (db, list) => tx(db, "items", "readwrite", t => { for (const it of list) t.objectStore("items").put(it); });
 const getAllItems = db => new Promise(res => { const r = db.transaction("items").objectStore("items").getAll(); r.onsuccess = () => res(r.result); });

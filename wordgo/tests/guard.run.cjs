@@ -9,4 +9,5 @@ const { chromium } = require('playwright');
   for (const x of r) console.log(`${x.ok ? 'PASS' : 'FAIL'}  ${x.name}  ${x.info || ''}`);
   console.log(`共 ${r.length} 项：PASS ${r.filter(x => x.ok).length} / FAIL ${r.filter(x => !x.ok).length}`);
   await b.close();
+  process.exit(r.some(x => !x.ok) || !r.length ? 1 : 0); // 有失败时退出码非零（第四轮自审：原来总是 0，CI 拦不住）
 })();

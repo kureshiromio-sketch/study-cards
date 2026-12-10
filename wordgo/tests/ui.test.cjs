@@ -258,4 +258,5 @@ async function answer(p, g) { await p.waitForSelector('#qbox button[data-g]', { 
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();
-})().catch(async e => { console.log('SCRIPT ERROR', e.message); await browser?.close(); });
+  process.exit(f.length || !results.length ? 1 : 0); // 有失败时退出码非零（第四轮自审）
+})().catch(async e => { console.log('SCRIPT ERROR', e.message); await browser?.close(); process.exit(1); });

@@ -1,0 +1,35 @@
+PASS T01 账号隔离/暂存恢复（db-guard 第二版） {"afterA":[],"afterB":[],"backA":["rb_aaaaaaaaaaaa*"],"logout":[],"B2":["rb_anonanonanon*","rb_bbbbbbbbbbbb*"]}
+PASS T03 编码识别 10 个样本 all correct
+PASS T03 手动切换编码 我们一起去银行办理业
+PASS T03 docx 段落顺序 
+PASS T04 空/损坏/超大/无文字文件 {"empty.txt":"文件是空的","broken.docx":"文件损坏或不是 Word（.docx）文档","big.txt":"文件太大（21.0 MB），最大 20 MB","noimg.docx":"Word 文件里没有读到文字（可能只有图片）"}
+PASS T04 连点导入只建一本 books=1
+PASS T05 同一个词连点 5 次只发 1 个请求，之后用缓存 1,1
+PASS T05 换书后旧响应不写入新书、不显示 B=0 A=2 gl=""
+PASS T06 中/英译文分开缓存，切回不重复请求 [简体中文]これは0番目 | [英语]これは0番目 | [简体中文]これは0番目 calls 4->4
+PASS T07 只看原文：0 个请求 calls=0
+PASS T07 按需：只翻译可见附近 translated=21 calls=2
+PASS T07 手动：不点不翻，点哪句翻哪句 before=0 got=2
+PASS T07 全文：确认后全部翻译 translated=60 reqs=3
+PASS T07 预算到了就停 reqs=2 stat=1/60 句 · 译 40 · 已到上限
+PASS T07 暂停后不再开新批次 reqs=1
+PASS T08 status:401：可读错误、有限重试 title=AI 出错 401（Key 不对或没有权限）：mock error reqs=1
+PASS T08 status:429：可读错误、有限重试 title=AI 出错 429（请求太频繁或额度用完）：mock error reqs=3
+PASS T08 status:500：可读错误、有限重试 title=AI 出错 500：mock error reqs=3
+PASS T08 badjson：可读错误、有限重试 title=AI 返回的格式不对 reqs=3
+PASS T08 离线：不请求、显示离线 1/60 句 · 译 0 · 离线
+PASS T08 恢复联网后继续 calls=2
+PASS T09 翻译中删书：不留孤立记录 live=
+PASS T09 翻译中合并句子：旧句不写入，新句重新翻译 2,3,4
+PASS T10 编辑后重渲染，词仍可点 tokens=14
+PASS T10 各书独立续读（含刷新） A=28 B=0 back=28 reload=28
+PASS T16 书架：阅读进度和翻译分开 47%|只看原文 ; 0%|只看原文
+PASS T11 沿用旧版 Key 时显示来源和模型 当前生效：OpenAI（ChatGPT） · 模型 gpt-from-sc · Key 沿用刷题 App（…1234）
+PASS T11 改成自己填但留空 → 不调用 当前生效：OpenAI（ChatGPT） · 模型 gpt-6-luna · Key 书读自己的（无） · ⚠ 还没有填写 OpenAI（ChatGPT） 的 API Key（设置 → AI） calls=0
+PASS T11 关闭 AI → 不调用；测试只发 1 个请求 n2=0 n3=1
+PASS T12 朗读出错会暂停并提示，可继续 {"log":["One.","Two.","Two.","Three."],"afterFail":{"btn":"▶ 继续","toast":"朗读出错（synthesis-failed），已暂停。点 ▶ 继续重试","playing":0},"end":"读完了"}
+PASS T13 1.2 万句：导入、分段渲染、滚动、续读 sents=12000 import=115ms dom=120/400 scroll40=3454ms top=1013 back=1013 heap=150MB
+PASS T14 刷题 App 首页无报错 
+PASS T16 单词本：加入、去重、显示已收录 vocab_B:B
+
+33/33 passed

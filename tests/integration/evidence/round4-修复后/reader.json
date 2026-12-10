@@ -1,0 +1,166 @@
+[
+ {
+  "id": "T01 账号隔离/暂存恢复（db-guard 第二版）",
+  "pass": true,
+  "detail": "{\"afterA\":[],\"afterB\":[],\"backA\":[\"rb_aaaaaaaaaaaa*\"],\"logout\":[],\"B2\":[\"rb_anonanonanon*\",\"rb_bbbbbbbbbbbb*\"]}"
+ },
+ {
+  "id": "T03 编码识别 10 个样本",
+  "pass": true,
+  "detail": "all correct"
+ },
+ {
+  "id": "T03 手动切换编码",
+  "pass": true,
+  "detail": "我们一起去银行办理业"
+ },
+ {
+  "id": "T03 docx 段落顺序",
+  "pass": true
+ },
+ {
+  "id": "T04 空/损坏/超大/无文字文件",
+  "pass": true,
+  "detail": "{\"empty.txt\":\"文件是空的\",\"broken.docx\":\"文件损坏或不是 Word（.docx）文档\",\"big.txt\":\"文件太大（21.0 MB），最大 20 MB\",\"noimg.docx\":\"Word 文件里没有读到文字（可能只有图片）\"}"
+ },
+ {
+  "id": "T04 连点导入只建一本",
+  "pass": true,
+  "detail": "books=1"
+ },
+ {
+  "id": "T05 同一个词连点 5 次只发 1 个请求，之后用缓存",
+  "pass": true,
+  "detail": "1,1"
+ },
+ {
+  "id": "T05 换书后旧响应不写入新书、不显示",
+  "pass": true,
+  "detail": "B=0 A=2 gl=\"\""
+ },
+ {
+  "id": "T06 中/英译文分开缓存，切回不重复请求",
+  "pass": true,
+  "detail": "[简体中文]これは0番目 | [英语]これは0番目 | [简体中文]これは0番目 calls 4->4"
+ },
+ {
+  "id": "T07 只看原文：0 个请求",
+  "pass": true,
+  "detail": "calls=0"
+ },
+ {
+  "id": "T07 按需：只翻译可见附近",
+  "pass": true,
+  "detail": "translated=21 calls=2"
+ },
+ {
+  "id": "T07 手动：不点不翻，点哪句翻哪句",
+  "pass": true,
+  "detail": "before=0 got=2"
+ },
+ {
+  "id": "T07 全文：确认后全部翻译",
+  "pass": true,
+  "detail": "translated=60 reqs=3"
+ },
+ {
+  "id": "T07 预算到了就停",
+  "pass": true,
+  "detail": "reqs=2 stat=1/60 句 · 译 40 · 已到上限"
+ },
+ {
+  "id": "T07 暂停后不再开新批次",
+  "pass": true,
+  "detail": "reqs=1"
+ },
+ {
+  "id": "T08 status:401：可读错误、有限重试",
+  "pass": true,
+  "detail": "title=AI 出错 401（Key 不对或没有权限）：mock error reqs=1"
+ },
+ {
+  "id": "T08 status:429：可读错误、有限重试",
+  "pass": true,
+  "detail": "title=AI 出错 429（请求太频繁或额度用完）：mock error reqs=3"
+ },
+ {
+  "id": "T08 status:500：可读错误、有限重试",
+  "pass": true,
+  "detail": "title=AI 出错 500：mock error reqs=3"
+ },
+ {
+  "id": "T08 badjson：可读错误、有限重试",
+  "pass": true,
+  "detail": "title=AI 返回的格式不对 reqs=3"
+ },
+ {
+  "id": "T08 离线：不请求、显示离线",
+  "pass": true,
+  "detail": "1/60 句 · 译 0 · 离线"
+ },
+ {
+  "id": "T08 恢复联网后继续",
+  "pass": true,
+  "detail": "calls=2"
+ },
+ {
+  "id": "T09 翻译中删书：不留孤立记录",
+  "pass": true,
+  "detail": "live="
+ },
+ {
+  "id": "T09 翻译中合并句子：旧句不写入，新句重新翻译",
+  "pass": true,
+  "detail": "2,3,4"
+ },
+ {
+  "id": "T10 编辑后重渲染，词仍可点",
+  "pass": true,
+  "detail": "tokens=14"
+ },
+ {
+  "id": "T10 各书独立续读（含刷新）",
+  "pass": true,
+  "detail": "A=28 B=0 back=28 reload=28"
+ },
+ {
+  "id": "T16 书架：阅读进度和翻译分开",
+  "pass": true,
+  "detail": "47%|只看原文 ; 0%|只看原文"
+ },
+ {
+  "id": "T11 沿用旧版 Key 时显示来源和模型",
+  "pass": true,
+  "detail": "当前生效：OpenAI（ChatGPT） · 模型 gpt-from-sc · Key 沿用刷题 App（…1234）"
+ },
+ {
+  "id": "T11 改成自己填但留空 → 不调用",
+  "pass": true,
+  "detail": "当前生效：OpenAI（ChatGPT） · 模型 gpt-6-luna · Key 书读自己的（无） · ⚠ 还没有填写 OpenAI（ChatGPT） 的 API Key（设置 → AI） calls=0"
+ },
+ {
+  "id": "T11 关闭 AI → 不调用；测试只发 1 个请求",
+  "pass": true,
+  "detail": "n2=0 n3=1"
+ },
+ {
+  "id": "T12 朗读出错会暂停并提示，可继续",
+  "pass": true,
+  "detail": "{\"log\":[\"One.\",\"Two.\",\"Two.\",\"Three.\"],\"afterFail\":{\"btn\":\"▶ 继续\",\"toast\":\"朗读出错（synthesis-failed），已暂停。点 ▶ 继续重试\",\"playing\":0},\"end\":\"读完了\"}"
+ },
+ {
+  "id": "T13 1.2 万句：导入、分段渲染、滚动、续读",
+  "pass": true,
+  "detail": "sents=12000 import=115ms dom=120/400 scroll40=3454ms top=1013 back=1013 heap=150MB"
+ },
+ {
+  "id": "T14 刷题 App 首页无报错",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "id": "T16 单词本：加入、去重、显示已收录",
+  "pass": true,
+  "detail": "vocab_B:B"
+ }
+]
