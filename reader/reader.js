@@ -48,7 +48,7 @@ function playSound(kind) {
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}
 }
-function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms); }
+function toast(msg, ms = 2200, onTap = null) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); t.classList.toggle("tap", !!onTap); t.onclick = onTap ? () => { t.classList.remove("show", "tap"); t.onclick = null; onTap(); } : null; clearTimeout(toast.t); toast.t = setTimeout(() => { t.classList.remove("show", "tap"); t.onclick = null; }, ms); }
 const fmtDate = ts => { if (!ts) return ""; const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const fmtN = n => Number(n || 0).toLocaleString("zh-CN");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -91,7 +91,7 @@ const sbKey = () => scSettings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_K
 let sb = null, sbUser = null, booted = false, importGen = 0;
 // 不显示同步状态点；同步失败时提示一次，恢复正常后再失败才会再提示
 let syncState = "";
-const setDot = s => { if (s === "err" && syncState !== "err") toast("同步失败", 3000); if (s !== "busy") syncState = s || ""; };
+const setDot = s => { if (s === "err" && syncState !== "err") { playSound("error"); toast("同步失败，点按重试", 5000, () => syncNow(true)); } if (s !== "busy") syncState = s || ""; };
 const store = createStore({
   app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
@@ -644,7 +644,7 @@ function applyDisplay() {
   const de = document.documentElement;
   if (settings.theme === "light" || settings.theme === "dark") de.dataset.theme = settings.theme; else delete de.dataset.theme;
   document.body.classList.toggle("font-serif", settings.font === "serif");
-  $("#dim").style.opacity = String(Math.max(0, Math.min(0.6, (100 - (Number(settings.brightness) || 100)) / 100)));
+  $("#dim").style.opacity = String(Math.max(0, Math.min(0.4, (100 - (Number(settings.brightness) || 100)) / 100)));
 }
 function setTab(t) { $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 // 应用内菜单（书籍 ⋯、翻译方式、翻译控制、句子菜单）。第四轮 R4-01：
@@ -732,10 +732,11 @@ function paintShelfProgress() {
 
 // 导入
 function importView() {
-  setBar("导入", "#/"); setTab("import");
+  setBar("导入"); setTab("import");
   $("#view").innerHTML = `<div class="card importbox">
     <label>文件</label>
-    <input type="file" id="file" accept=".txt,.text,.md,.docx,.csv,.srt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <div class="filepick"><label for="file" class="btn secondary">选择文件</label><span id="fname" class="muted"></span></div>
+    <input type="file" id="file" class="vh" accept=".txt,.text,.md,.docx,.csv,.srt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
     <div id="encrow" style="display:none"><label>文字编码</label><select id="enc">${Object.entries(ENCODINGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
     <label>粘贴文本</label>
     <textarea id="paste" style="font-family:inherit;font-size:15px"></textarea>
@@ -762,12 +763,13 @@ function importView() {
       file = { ...(await readFile(f)), name: f.name.replace(/\.[^.]+$/, "") };
       if (file.kind === "text") { $("#encrow").style.display = ""; $("#enc").value = file.enc; }
       if (!$("#ttl").value) $("#ttl").value = file.name;
+      $("#fname").textContent = f.name;
       $("#paste").value = "";
-    } catch (err) { file = null; playSound("error"); toast(err.message, 4500); e.target.value = ""; }
+    } catch (err) { file = null; playSound("error"); toast(err.message, 4500); e.target.value = ""; $("#fname").textContent = ""; }
     refresh();
   };
   $("#enc").onchange = e => { if (!file?.bytes) return; try { file.text = decodeAs(file.bytes, e.target.value); file.enc = e.target.value; } catch { toast("无法以该编码解码"); } refresh(); };
-  $("#paste").oninput = () => { file = null; $("#file").value = ""; $("#encrow").style.display = "none"; refresh(); };
+  $("#paste").oninput = () => { file = null; $("#file").value = ""; $("#fname").textContent = ""; $("#encrow").style.display = "none"; refresh(); };
   $("#go").onclick = async () => {
     const btn = $("#go"); if (btn.disabled) return;
     const text = curText();
@@ -812,8 +814,8 @@ function readView(id) {
   $("#view").innerHTML = `<div class="rtools">
       <button id="play">▶ 全文朗读</button>
       <button id="close" class="secondary">收起</button>
-      <button id="trtoggle" class="ghost small" title="显示/隐藏译文">译</button>
       <span class="grow" id="rstat"></span>
+      <button id="qbtn" class="qbtn" aria-label="菜单">☰</button>
     </div><div id="sents" class="${settings.showTr ? "" : "hide-tr"}"></div>`;
   $("#play").onclick = () => {
     if (speech.on) { stopSpeech(true); return; }
@@ -821,7 +823,7 @@ function readView(id) {
     playFrom(from);
   };
   $("#close").onclick = () => { location.hash = "#/"; };
-  $("#trtoggle").onclick = () => { settings.showTr = !settings.showTr; saveSettings(); $("#sents").classList.toggle("hide-tr", !settings.showTr); };
+  $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
   loadText();
   const p = get("rbp_" + id)?.data;
   let start = 0;
@@ -925,10 +927,11 @@ function paintStatus() {
   const el = $("#rstat"); if (!el) return;
   const b = get("rb_" + reader.id); if (!b) return;
   const n = reader.order.length; const pos = reader.idxOf(reader.topSid) + 1;
+  // 翻译入口放在最前面，窄屏截断时只截掉后面的句数
   let s = `${fmtN(Math.max(pos, 1))}/${fmtN(n)} 句`;
   if (needTr(b)) {
     const st = { running: "翻译中", retry: "重试中", paused: "已暂停", error: "失败", offline: "离线", nokey: "未设置密钥", budget: "已达上限" }[tr.state] || TR_MODES[trModeOf(b)];
-    s += ` · 译文 ${fmtN(trCount(reader.id))} · <a href="#" id="trctl">${st}</a>`;
+    s = `<a href="#" id="trctl">${st}</a><span class="cnt"> · ${s} · 译文 ${fmtN(trCount(reader.id))}</span>`;
   }
   el.innerHTML = s; el.title = tr.err || "";
   const c = $("#trctl");
@@ -1122,12 +1125,13 @@ function savePos(id = reader.id) {
 const chk = (id, on, label) => `<label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="${id}" style="width:auto" ${on ? "checked" : ""}> ${label}</label>`;
 function settingsView(sub) {
   if (sub === "ai") return aiSettingsView();
-  if (sub === "reading") return readingSettingsView();
+  if (sub === "reading") { location.replace("#/settings/sound"); return; } // 旧地址
+  if (sub === "sound") return readingSettingsView();
   if (sub === "account") return accountSettingsView();
   if (sub === "display") return displaySettingsView();
   setBar("设置"); setTab("settings");
   const row = (href, label) => `<a class="card set-row" href="${href}"><span>${label}</span><span class="chev">›</span></a>`;
-  $("#view").innerHTML = row("#/settings/ai", "AI 服务") + row("#/settings/reading", "阅读与朗读") + row("#/settings/display", "显示") + row("#/settings/account", "账号与同步");
+  $("#view").innerHTML = row("#/settings/ai", "AI 服务") + row("#/settings/display", "显示") + row("#/settings/sound", "朗读与声音") + row("#/settings/account", "账号与同步");
 }
 function aiSettingsView() {
   setBar("AI 服务", "#/settings"); setTab("settings");
@@ -1159,15 +1163,13 @@ function aiSettingsView() {
   };
 }
 function readingSettingsView() {
-  setBar("阅读与朗读", "#/settings"); setTab("settings");
+  setBar("朗读与声音", "#/settings"); setTab("settings");
   $("#view").innerHTML = `<div class="card">
-    <div class="kv"><span>字号</span><input type="range" id="size" min="14" max="30" value="${settings.size}"><b id="size-v">${settings.size}</b></div>
     <div class="kv"><span>朗读语速</span><input type="range" id="rate" min="0.5" max="1.5" step="0.1" value="${settings.rate}"><b id="rate-v">${settings.rate}</b></div>
     ${chk("follow", settings.follow, "朗读时自动滚动")}
     <div class="kv"><span>音效音量</span><input type="range" id="sndvol" min="0" max="100" step="1" value="${settings.soundVolume ?? 30}"><b id="sndvol-v">${settings.soundVolume ?? 30}</b></div>
   </div>
   <div class="card"><div id="voices"></div><button id="test-say" class="secondary small" style="margin-top:12px">试听</button></div>`;
-  $("#size").oninput = e => { settings.size = +e.target.value; $("#size-v").textContent = settings.size; applySize(); saveSettings(); };
   $("#rate").oninput = e => { settings.rate = +e.target.value; $("#rate-v").textContent = settings.rate; saveSettings(); };
   $("#follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); };
   $("#sndvol").oninput = e => { settings.soundVolume = +e.target.value; $("#sndvol-v").textContent = settings.soundVolume; saveSettings(); };
@@ -1181,7 +1183,7 @@ function readingSettingsView() {
     }).join("");
     $$("#voices select").forEach(s => s.onchange = () => { settings.voices[s.dataset.l] = s.value; saveSettings(); });
   };
-  paintVoices(); if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { if (view.name === "settings" && view.id === "reading") paintVoices(); };
+  paintVoices(); if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { if (view.name === "settings" && view.id === "sound") paintVoices(); };
   $("#test-say").onclick = () => { const b = books()[0]; say(b ? textOf(b.id.slice(3)).s[0]?.[1] || "こんにちは" : "こんにちは。今日はいい天気ですね。", b?.data.lang || "ja", (ok, err) => { if (!ok) toast("朗读失败：" + err); }); };
 }
 function displaySettingsView() {
@@ -1189,9 +1191,11 @@ function displaySettingsView() {
   const opts = (m, cur) => Object.entries(m).map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join("");
   $("#view").innerHTML = `<div class="card">
     <label>字体</label><select id="font">${opts({ sans: "无衬线体", serif: "衬线体" }, settings.font)}</select>
+    <div class="kv" style="margin-top:12px"><span>字号</span><input type="range" id="size" min="14" max="30" value="${settings.size}"><b id="size-v">${settings.size}</b></div>
     <label>主题</label><select id="theme">${opts({ system: "跟随系统", light: "浅色", dark: "深色" }, settings.theme)}</select>
-    <div class="kv" style="margin-top:12px"><span>亮度</span><input type="range" id="bright" min="40" max="100" step="5" value="${settings.brightness}"><b id="bright-v">${settings.brightness}%</b></div>
+    <div class="kv" style="margin-top:12px"><span>亮度</span><input type="range" id="bright" min="60" max="100" step="5" value="${settings.brightness}"><b id="bright-v">${settings.brightness}%</b></div>
   </div>`;
+  $("#size").oninput = e => { settings.size = +e.target.value; $("#size-v").textContent = settings.size; applySize(); saveSettings(); };
   $("#font").onchange = e => { settings.font = e.target.value; saveSettings(); applyDisplay(); };
   $("#theme").onchange = e => { settings.theme = e.target.value; saveSettings(); applyDisplay(); };
   $("#bright").oninput = e => { settings.brightness = +e.target.value; $("#bright-v").textContent = settings.brightness + "%"; saveSettings(); applyDisplay(); };
@@ -1241,7 +1245,6 @@ function refreshAI() {
   sb = store.sb; sbUser = store.user; booted = true;
   refreshAI();
   window.addEventListener("hashchange", route);
-  $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
   document.addEventListener("click", e => { if (!e.target.closest("#qmenu, #qbtn")) closeQuick(); });
   document.addEventListener("click", e => { if (e.target.closest("[data-tab], .set-row, #back, a.book, #close")) playSound("navigate"); }, true);
   window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });

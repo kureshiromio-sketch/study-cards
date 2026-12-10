@@ -290,11 +290,11 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const rows = await pg.$$eval('.set-row', r => r.map(x => x.textContent.replace('›', '').trim()));
     const hub = await pg.textContent('#view');
     const pages = {};
-    for (const sub of ['ai', 'reading', 'display', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { back: await pg.isVisible('#back'), text: await pg.textContent('#view') }; }
+    for (const sub of ['ai', 'sound', 'display', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { back: await pg.isVisible('#back'), text: await pg.textContent('#view') }; }
     await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200); const imp = await pg.textContent('#view');
     const all = hub + Object.values(pages).map(p => p.text).join('') + imp;
     const banned = ['当前生效', '同步状态', '用哪家', 'Key 来源', '用什么语言', '翻译方式', '只发一个', '版本', '1.0', '刷题 App', '打开刷题', '识别为', '只存', '说明'].filter(w => all.includes(w));
-    ok('T17 设置首页只有分类入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '阅读与朗读', '显示', '账号与同步']), JSON.stringify(rows));
+    ok('T17 设置首页只有分类入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '显示', '朗读与声音', '账号与同步']), JSON.stringify(rows));
     await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); const hubBack = await pg.isVisible('#back');
     ok('T17 无标题栏、无同步状态点；二级页面有返回图标，首页没有', !(await pg.$('#bar')) && !(await pg.$('#sync-dot')) && !hubBack && Object.values(pages).every(p => p.back), JSON.stringify({ hubBack, sub: Object.values(pages).map(p => p.back) }));
     ok('T17 无口语/说明/版本号/跨 App 链接', banned.length === 0 && errs.length === 0, 'found=' + banned.join(',') + ' errs=' + errs.join(';'));
@@ -324,9 +324,12 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     ok('T18 音量为 0 时不发声', muted === 0 && errs.length === 0, 'muted=' + muted + ' errs=' + errs.join(';'));
     await ctx.close(); }
   // ---- T19 ☰ 菜单、显示设置、禁用下拉刷新 ----
-  { const { ctx, pg, errs } = await fresh({ settings: { trMode: 'none' } });
-    await importText(pg, 'One. Two. Three.', { mode: 'none' }); await pg.waitForSelector('.sent');
+  { const { ctx, pg, errs } = await fresh({ settings: { trMode: 'manual' } });
+    await importText(pg, '今日は晴れです。明日は雨です。', { mode: 'manual' }); await pg.waitForSelector('.sent');
     const ob = await pg.evaluate(() => getComputedStyle(document.body).overscrollBehaviorY);
+    await pg.setViewportSize({ width: 320, height: 700 }); await pg.waitForTimeout(200);
+    const narrow = await pg.evaluate(() => { const a = document.querySelector('#trctl'), r = document.querySelector('#rstat'); if (!a) return null; const ab = a.getBoundingClientRect(), rb = r.getBoundingClientRect(); return { a: Math.round(ab.right), r: Math.round(rb.right), q: !!document.querySelector('.rtools #qbtn') }; });
+    await pg.setViewportSize({ width: 412, height: 860 });
     await pg.click('#qbtn'); await pg.waitForTimeout(200);
     const open1 = await pg.isVisible('#qmenu');
     await pg.evaluate(() => { const r = document.querySelector('#q-size'); r.value = 26; r.dispatchEvent(new Event('input')); });
@@ -336,12 +339,18 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.click('#qbtn'); await pg.waitForTimeout(150); await pg.click('#close'); await pg.waitForTimeout(300); const closedNav = !(await pg.isVisible('#qmenu'));
     await pg.goto(BASE + '#/settings/display'); await pg.waitForTimeout(300);
     await pg.selectOption('#theme', 'dark'); await pg.selectOption('#font', 'serif');
-    await pg.evaluate(() => { const r = document.querySelector('#bright'); r.value = 60; r.dispatchEvent(new Event('input')); });
+    await pg.evaluate(() => { const r = document.querySelector('#bright'); r.value = 70; r.dispatchEvent(new Event('input')); });
     await pg.reload(); await pg.waitForTimeout(400);
     const st2 = await pg.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, serif: document.body.classList.contains('font-serif'), dim: document.querySelector('#dim').style.opacity }));
     ok('T19 禁用下拉刷新', ob === 'none', ob);
+    await pg.goto(BASE + '#/settings/reading'); await pg.waitForTimeout(300);
+    ok('T19 旧地址 #/settings/reading 跳到朗读与声音', /#\/settings\/sound$/.test(pg.url()) && !!(await pg.$('#voices')) && !!(await pg.$('#rate')) && !(await pg.$('#size')), pg.url());
+    ok('T19 320 宽：翻译入口完整可见、☰ 在工具条内', !!narrow && narrow.a <= narrow.r && narrow.q, JSON.stringify(narrow));
+    const widths = {};
+    for (const h of ['#/', '#/import', '#/settings', '#/settings/sound', '#/settings/display']) { await pg.goto(BASE + h); await pg.waitForTimeout(250); widths[h] = { w: await pg.$$eval('#view > .card', e => [...new Set(e.map(x => Math.round(x.getBoundingClientRect().width)))]), q: !!(await pg.$('#qbtn')), back: await pg.isVisible('#back') }; }
+    ok('T19 ☰ 只在阅读页；每页卡片同宽；返回图标只在设置二级页', Object.entries(widths).every(([h, x]) => x.w.length === 1 && !x.q && x.back === h.startsWith('#/settings/')), JSON.stringify(widths));
     ok('T19 ☰ 菜单：打开、改字号/译文立即生效并保存、点外面或换页关闭', open1 && st1.size === '26px' && st1.hide && st1.saved.size === 26 && st1.saved.showTr === false && closedOut && closedNav, JSON.stringify({ open1, st1: { size: st1.size, hide: st1.hide }, closedOut, closedNav }));
-    ok('T19 显示：主题/字体/亮度生效且重开后保留', st2.theme === 'dark' && st2.bg === 'rgb(0, 0, 0)' && st2.serif && st2.dim === '0.4' && errs.length === 0, JSON.stringify(st2) + ' errs=' + errs.join(';'));
+    ok('T19 显示：主题/字体/亮度生效且重开后保留', st2.theme === 'dark' && st2.bg === 'rgb(0, 0, 0)' && st2.serif && st2.dim === '0.3' && errs.length === 0, JSON.stringify(st2) + ' errs=' + errs.join(';'));
     await ctx.close(); }
   await browser.close();
   fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
