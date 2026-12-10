@@ -28,6 +28,8 @@ SQL
 q() { $P -qAt -c "$1"; }
 run() { $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$1"; }
 run "$DIR/tests/pg/vault-shim.sql" || { echo "Vault 模拟执行失败"; exit 1; }
+# 数据库里已经有 004（例如本脚本刚跑过一遍）：先回滚，再从 002 开始。002 不能直接盖在 004 上（ai_key_status 的返回列不同，会报错且不改动任何东西）
+[ -n "$($P -qAt -c "select to_regclass('public.ai_inflight')")" ] && run "$DIR/supabase/migrations/004-ai-hardening.rollback.sql"
 run "$DIR/supabase/migrations/002-ai-keys.sql" || { echo "002 执行失败"; exit 1; }
 $P -q -c "delete from public.ai_prefs; insert into public.ai_prefs (user_id, daily_requests) values ('$B', 200), ('$A', 50);" >/dev/null
 run "$DIR/supabase/migrations/004-ai-hardening.sql" || { echo "004 执行失败"; exit 1; }
@@ -110,6 +112,14 @@ reset
 r=$(as svc "select ok||','||chars from public.ai_translate_use('$A', 150000)"); r2=$(as svc "select ok||','||chars from public.ai_translate_use('$A', 60000)")
 r3=$(as svc "select ok||','||chars from public.ai_translate_use('$A', -150000)")
 [ "$r" = "true,150000" ] && [ "$r2" = "false,150000" ] && [ "$r3" = "true,0" ] && ok H19 "翻译每日 20 万字符：超出拒绝、失败退还" || no H19 "$r / $r2 / $r3"
+# 所有账号合计每日 50 万字符（项目自己的翻译密钥，防止批量注册账号刷用量）
+reset; C3=00000000-0000-0000-0000-00000000000c; D4=00000000-0000-0000-0000-00000000000d
+$P -q -c "insert into auth.users values ('$C3', 'c@test'), ('$D4', 'd@test') on conflict do nothing" >/dev/null
+r=$(as svc "select ok from public.ai_translate_use('$A', 200000)")$(as svc "select ok from public.ai_translate_use('$B', 200000)")$(as svc "select ok from public.ai_translate_use('$C3', 90000)")
+r2=$(as svc "select ok||','||reason||','||chars from public.ai_translate_use('$D4', 20000)"); r3=$(as svc "select ok||','||chars from public.ai_translate_use('$D4', 10000)")
+r4=$(as svc "select ok||','||reason from public.ai_translate_use('$A', 1)"); as svc "select 1 from public.ai_translate_use('$B', -200000)" >/dev/null; r5=$(as svc "select ok||','||chars from public.ai_translate_use('$D4', 20000)")
+[ "$r" = "ttt" ] && [ "$r2" = "false,total,0" ] && [ "$r3" = "true,10000" ] && [ "$r4" = "false,account" ] && [ "$r5" = "true,30000" ] && ok H28 "翻译合计每日 50 万字符：三个账号用到 49 万后，第四个账号超出合计的请求被拒（total）、没超的照常；账号上限仍单独生效（account）；别的账号退还后又可用" || no H28 "$r / $r2 / $r3 / $r4 / $r5"
+$P -q -c "delete from public.ai_usage where user_id in ('$C3', '$D4'); delete from auth.users where id in ('$C3', '$D4')" >/dev/null
 
 bad=0
 for u in "http://api.example.com/v1" "https://10.0.0.1/v1" "https://127.0.0.1" "https://localhost/v1" "https://metadata.google.internal/v1" "https://user:pw@api.example.com/v1" "https://api.example.com:8080/v1" "https://printer.local/v1" "https://[::1]/v1" "https://intranet/v1" "https://api.example.com/v1?x=1"; do
@@ -126,12 +136,20 @@ r=$(as $A "select provider||':'||last4||':'||key_len from public.ai_key_status()
 r=$(as svc "select ok||','||daily_requests||','||requests from public.ai_usage_begin(p_user => '$A')")
 case $r in true,2000,*) ok H22 "兼容旧版函数：只传 p_user 也能占用（返回列和 002 兼容）：$r";; *) no H22 "$r";; esac
 
+# 小时计数不会一直累积：进入新的一小时时删掉两天前的，近两天的保留
+reset; $P -q -c "insert into public.ai_usage_hour (user_id, hour, requests) values ('$A', date_trunc('hour', now()) - interval '72 hours', 5), ('$A', date_trunc('hour', now()) - interval '1 hour', 7), ('$B', date_trunc('hour', now()) - interval '72 hours', 9)" >/dev/null
+as svc "select 1 from public.ai_usage_begin('$A', 4)" >/dev/null
+r=$(q "select string_agg(requests::text, ',' order by hour) from public.ai_usage_hour where user_id='$A'"); r2=$(q "select count(*) from public.ai_usage_hour where user_id='$B'")
+[ "$r" = "7,1" ] && [ "$r2" = "1" ] && ok H26 "进入新的一小时：本账号两天前的小时计数被清掉，上一小时的保留，别的账号的不动：$r" || no H26 "$r / $r2"
+
 # 回滚：执行 rollback 后重新执行 002，旧函数可用；再重新执行 004 恢复
 run "$DIR/supabase/migrations/004-ai-hardening.rollback.sql" >/dev/null && run "$DIR/supabase/migrations/002-ai-keys.sql" >/dev/null
 r=$(as svc "select ok from public.ai_usage_begin('$A')"); k=$(q "select count(*) from public.ai_keys")
 c=$($P -qAt -c "select count(*) from information_schema.columns where table_name='ai_prefs' and column_name='hourly_requests'")
 [ "$r" = "t" ] && [ "$c" = "0" ] && [ "$k" != "0" ] && ok H23 "回滚 + 重新执行 002：恢复 002 函数，已保存的密钥还在（$k 条）" || no H23 "$r / $c / $k"
 run "$DIR/supabase/migrations/004-ai-hardening.sql" >/dev/null && ok H24 "回滚后可再次执行 004" || no H24 "失败"
+r=$(q "select string_agg(provider||':'||coalesce(key_len::text, 'null'), ',' order by provider) from public.ai_keys where user_id='$A'")
+[ "$r" = "custom:18" ] && ok H27 "004 之前保存的密钥（没有长度）：执行 004 时补上实际长度：$r" || no H27 "$r"
 
 echo "共 $((pass+fail)) 项：PASS $pass / FAIL $fail"
 [ $fail = 0 ]

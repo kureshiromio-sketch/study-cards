@@ -33,7 +33,8 @@ function setup(over = {}) {
         st.usage.requests++; st.usage.hour++; const res = "r" + ++seq; st.inflight.set(res, true); return { data: [{ ok: true, res }] };
       }
       if (fn === "ai_usage_end") { if (!st.inflight.delete(a.p_res)) return { data: false }; if (!a.p_ok) { st.usage.requests--; st.usage.hour--; } st.usage.tokens += a.p_tokens; st.ended = (st.ended || 0) + 1; return { data: true }; }
-      if (fn === "ai_translate_use") { if (a.p_chars > 0 && st.usage.chars + a.p_chars > (st.charLimit ?? 200000)) return { data: [{ ok: false, chars: st.usage.chars, daily_chars: st.charLimit }] }; st.usage.chars += a.p_chars; return { data: [{ ok: true, chars: st.usage.chars }] }; }
+      if (fn === "ai_translate_use") { if (a.p_chars > 0 && st.totalFull) return { data: [{ ok: false, chars: st.usage.chars, daily_chars: 500000, reason: "total" }] };
+        if (a.p_chars > 0 && st.usage.chars + a.p_chars > (st.charLimit ?? 200000)) return { data: [{ ok: false, chars: st.usage.chars, daily_chars: st.charLimit, reason: "account" }] }; st.usage.chars += a.p_chars; return { data: [{ ok: true, chars: st.usage.chars }] }; }
       return { data: null, error: { message: "unknown " + fn } };
     },
     fetch: async (url, o) => { st.upstream.push({ url, ...o }); return st.respond ? st.respond(url, o) : new Response(JSON.stringify({ choices: [{ message: { content: "hi" } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }), { headers: { "content-type": "application/json" } }); },
@@ -170,7 +171,7 @@ const wait = async (r, w) => { const t = await r.text(); await Promise.all(w); r
 { const { st, handle } = setup(); st.respond = (u, o) => { const q = JSON.parse(o.body).q; return new Response(JSON.stringify({ data: { translations: q.map(s => ({ translatedText: "译:" + s })) } }), { headers: { "content-type": "application/json" } }); };
   const r = await handle(req("/translate", { body: { q: ["apple", "pear"], target: "zh-CN" } })); const b = await j(r);
   const up = st.upstream[0];
-  ok("S23 翻译：经服务器端密钥调 Google，返回等长译文；密钥不在响应里", r.status === 200 && b.translations.join() === "译:apple,译:pear" && up.url.startsWith("https://translation.googleapis.com/language/translate/v2?key=") && !JSON.stringify(b).includes("GOOGLE") && st.usage.chars === 9, JSON.stringify(b)); }
+  ok("S23 翻译：经服务器端密钥调 Google（密钥在请求头，不在网址里），返回等长译文；密钥不在响应里", r.status === 200 && b.translations.join() === "译:apple,译:pear" && up.url === "https://translation.googleapis.com/language/translate/v2" && up.headers["x-goog-api-key"] === "GOOGLE-TRANSLATE-KEY-123456789" && !JSON.stringify(b).includes("GOOGLE") && st.usage.chars === 9, JSON.stringify(b)); }
 { const { st, handle } = setup({ charLimit: 5 }); const r = await handle(req("/translate", { body: { q: ["abcdef"], target: "zh-CN" } })); const b = await j(r);
   const { st: st2, handle: h2 } = setup(); st2.respond = () => new Response('{"error":{"message":"API key not valid GOOGLE-TRANSLATE-KEY-123456789"}}', { status: 400 });
   const r2 = await h2(req("/translate", { body: { q: ["abc"], target: "zh-CN" } })); const t2 = await r2.text();
@@ -182,5 +183,23 @@ ok("S26 凭证快速检查：只接受 authenticated 且未过期的 JWT", quick
 { const { st, handle } = setup({ rateLimit: { ip: 2 } }); const s = [];
   for (let i = 0; i < 3; i++) s.push((await handle(req("/p/openai/chat/completions", { headers: { "cf-connecting-ip": "7.7.7.7", "x-forwarded-for": "1.1.1." + i } }))).status);
   ok("S27 伪造 x-forwarded-for 绕不过 IP 限流（以网关写入的 cf-connecting-ip 为准）", s.join() === "200,200,429", s.join()); }
+{ const priv = ["0:0:0:0:0:0:0:1", "0:0:0:0:0:ffff:a00:1", "0000:0000:0000:0000:0000:0000:7f00:0001", "2002:a00:1::1", "2002:c0a8:101::"].filter(isPublicIp);
+  ok("S28 IPv6 未压缩写法的本机/IPv4 映射地址、6to4 内嵌内网地址都不算公网；正常公网 IPv6 仍可用", priv.length === 0 && isPublicIp("2606:4700::1111") && isPublicIp("2a00:1450:4001:81b::200e"), priv.join()); }
+{ // 没有 content-length 的分块请求体：读到上限就停，不把整个请求体读进内存
+  const { st, handle } = setup({ limits: { body: 1000 } }); let sent = 0; const chunk = new TextEncoder().encode("x".repeat(500));
+  const body = new ReadableStream({ pull(c) { if (sent >= 5_000_000) return c.close(); sent += chunk.length; c.enqueue(chunk); } }, { highWaterMark: 0 });
+  const r = await handle(new Request(FN + "/p/openai/chat/completions", { method: "POST", headers: { origin: ORIGIN, authorization: "Bearer " + GOOD, "content-type": "application/json" }, body, duplex: "half" })); const b = await j(r);
+  ok("S29 分块请求体超过上限：413，读到上限就停（5 MB 的请求体只读了不到 5 KB），不转发、不占额度", r.status === 413 && b.error.code === "too_large" && sent < 5000 && st.upstream.length === 0 && st.usage.requests === 0, `读了 ${sent} 字节`); }
+{ // 非流式响应读到一半中断（网络断开、超时）：客户端收到错误 ⇒ 不计次
+  const { st, handle } = setup();
+  st.respond = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"choices":[')); }, pull(c) { c.error(new Error("connection reset")); } }), { headers: { "content-type": "application/json" } });
+  const r = await handle(req("/p/openai/chat/completions")); const b = await j(r);
+  ok("S30 非流式响应读到一半中断：502，不计次，进行中记录清掉", r.status === 502 && b.error.code === "upstream" && st.usage.requests === 0 && st.usage.hour === 0 && st.inflight.size === 0, JSON.stringify(st.usage)); }
+{ const { st, handle } = setup({ limits: { response: 100 } });
+  st.respond = () => new Response(JSON.stringify({ choices: [{ message: { content: "y".repeat(500) } }] }), { headers: { "content-type": "application/json" } });
+  const r = await handle(req("/p/openai/chat/completions")); const b = await j(r);
+  ok("S31 非流式响应超过上限：502「返回内容过长」，不计次", r.status === 502 && /过长/.test(b.error.message) && st.usage.requests === 0 && st.inflight.size === 0, JSON.stringify(st.usage)); }
+{ const { st, handle } = setup({ totalFull: true }); const r = await handle(req("/translate", { body: { q: ["abc"], target: "zh-CN" } })); const b = await j(r);
+  ok("S32 翻译合计额度用完：429，提示「翻译服务今日额度已用完」，不调 Google", r.status === 429 && b.error.code === "limit" && b.error.reason === "chars_total" && b.error.message === "翻译服务今日额度已用完" && st.upstream.length === 0, JSON.stringify(b)); }
 console.log(`SUMMARY {"PASS":${pass},"FAIL":${fail}}`);
 process.exit(fail ? 1 : 0);

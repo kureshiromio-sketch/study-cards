@@ -11,7 +11,7 @@
 //   POST /anthropic/v1/messages            → Anthropic Messages API（刷题用官方 SDK，把 baseURL 指到 …/ai-proxy/anthropic）
 //   POST /p/<服务商>/chat/completions        → OpenAI 兼容接口（openai / deepseek / qwen / custom；custom 的地址随密钥保存在服务器）
 //   GET  /p/deepseek/user/balance           → DeepSeek 余额查询（不计用量，单独限流）
-//   POST /translate                         → 机器翻译（Google Cloud Translation，服务器端密钥，按账号每日字符上限）
+//   POST /translate                         → 机器翻译（Google Cloud Translation，服务器端密钥；每账号和全部账号合计两层每日字符上限）
 //   GET  /health                            → 部署检查（不需要登录）：返回版本号，用来确认部署的是哪个版本、网关没有拦截
 export const PROVIDER_BASE = {
   openai: "https://api.openai.com/v1",
@@ -116,6 +116,8 @@ export function isPublicIp(ip) {
   if (!ip.includes(":")) return false;
   if (ip === "::" || ip === "::1") return false;
   const first = parseInt(ip.split(":")[0] || "0", 16);
+  if (!Number.isFinite(first) || first === 0) return false; // 0000::/8 保留（含 ::1、IPv4 映射/兼容地址的未压缩写法）
+  if (first === 0x2002) return false;             // 6to4：地址里内嵌 IPv4，可能指向内网
   if ((first & 0xfe00) === 0xfc00) return false;  // fc00::/7 内网
   if ((first & 0xffc0) === 0xfe80) return false;  // fe80::/10 链路本地
   if ((first & 0xff00) === 0xff00) return false;  // 组播
@@ -221,8 +223,9 @@ export function createHandler(deps) {
     if (req.method === "POST") {
       const len = Number(req.headers.get("content-length") || 0);
       if (len > L.body) return reply(c, 413, "too_large", "请求内容过长");
-      const text = await req.text();
-      if (new TextEncoder().encode(text).length > L.body) return reply(c, 413, "too_large", "请求内容过长");
+      let text;
+      try { text = await readLimited(req, L.body); }
+      catch (e) { if (e?.tooLarge) return reply(c, 413, "too_large", "请求内容过长"); return reply(c, 400, "bad_json", "请求格式错误"); }
       try { body = JSON.parse(text); } catch { return reply(c, 400, "bad_json", "请求格式错误"); }
       if (!body || typeof body !== "object" || Array.isArray(body)) return reply(c, 400, "bad_json", "请求格式错误");
     }
@@ -306,7 +309,7 @@ export function createHandler(deps) {
     if (!isStream) {
       let t;
       try { t = await readLimited(up, L.response); }
-      catch (e) { clearTimeout(timer); log("upstream read failed", scrub(e?.message || e, key)); await end(!e?.tooLarge, 0); return reply(c, 502, "upstream", e?.tooLarge ? "AI 服务返回内容过长" : ac.signal.aborted ? "AI 服务响应超时" : "无法连接 AI 服务"); }
+      catch (e) { clearTimeout(timer); log("upstream read failed", scrub(e?.message || e, key)); await end(false, 0); return reply(c, 502, "upstream", e?.tooLarge ? "AI 服务返回内容过长" : ac.signal.aborted ? "AI 服务响应超时" : "无法连接 AI 服务"); }
       clearTimeout(timer); counter.json(t);
       later(end(true, counter.end()));
       return new Response(scrubExact(t, pats), { status: up.status, headers: outHeaders });
@@ -340,7 +343,7 @@ export function createHandler(deps) {
       const { done, value } = await reader.read();
       if (done) return s + dec.decode();
       n += value.byteLength;
-      if (n > max) { try { await reader.cancel(); } catch {} throw Object.assign(new Error("response too large"), { tooLarge: true }); }
+      if (n > max) { try { await reader.cancel(); } catch {} throw Object.assign(new Error("too large"), { tooLarge: true }); }
       s += dec.decode(value, { stream: true });
     }
   }
@@ -357,13 +360,15 @@ export function createHandler(deps) {
     const { data: u, error: uErr } = await deps.rpc("ai_translate_use", { p_user: user.id, p_chars: chars });
     if (uErr) { log("translate usage failed", scrub(uErr.message, deps.translateKey)); return reply(c, 500, "server", "服务器错误"); }
     const ur = one(u);
-    if (!ur?.ok) return reply(c, 429, "limit", `已达到每日翻译上限（${ur?.daily_chars ?? 0} 字符）`, { reason: "chars" });
+    if (!ur?.ok) return ur?.reason === "total"
+      ? reply(c, 429, "limit", "翻译服务今日额度已用完", { reason: "chars_total" })   // 所有账号合计的每日上限（费用保护）
+      : reply(c, 429, "limit", `已达到每日翻译上限（${ur?.daily_chars ?? 0} 字符）`, { reason: "chars" });
     const refund = () => deps.rpc("ai_translate_use", { p_user: user.id, p_chars: -chars }).then(() => {}, e => log("translate refund failed", scrub(e?.message || e, deps.translateKey)));
     const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 30_000);
     let up;
     try {
-      up = await deps.fetch(GOOGLE_TRANSLATE + "?key=" + encodeURIComponent(deps.translateKey), {
-        method: "POST", headers: { "content-type": "application/json" }, redirect: "manual", signal: ac.signal,
+      up = await deps.fetch(GOOGLE_TRANSLATE, {
+        method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": deps.translateKey }, redirect: "manual", signal: ac.signal,
         body: JSON.stringify({ q, target, ...(source ? { source } : {}), format: "text" }),
       });
     } catch (e) { clearTimeout(timer); log("translate fetch failed", scrub(e?.message || e, deps.translateKey)); await refund(); return reply(c, 502, "upstream", ac.signal.aborted ? "翻译服务响应超时" : "无法连接翻译服务"); }

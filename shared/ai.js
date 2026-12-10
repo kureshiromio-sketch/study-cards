@@ -96,9 +96,19 @@ export function createAI(store, o = {}) {
       return { Authorization: "Bearer " + t, apikey: String(o.sbKey?.() || "") };
     },
     // 从服务器读取偏好和密钥状态（只有末四位）
-    async refresh() {
+    // 账号页用：最近 ms 毫秒内是否已为当前账号刷新过；订阅「刷新完成」（返回取消订阅的函数）
+    fresh: ms => refreshedFor === uid() && Date.now() - refreshedAt < ms,
+    subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
+    refresh() {
       const u = uid();
-      if (!store.sb || !u || store.locked) { st = null; return null; }
+      if (!store.sb || !u || store.locked) { st = null; return Promise.resolve(null); }
+      if (inflight && inflightFor === u) return inflight; // 同一账号同时只发一组请求
+      const done = () => { if (inflight === pr) inflight = null; for (const fn of [...subs]) { try { fn(); } catch {} } };
+      const pr = ai._refresh(u); inflight = pr; inflightFor = u;
+      pr.then(done, done);
+      return pr;
+    },
+    async _refresh(u) {
       const [prefs, keys] = await Promise.all([
         store.sb.from("ai_prefs").select("*").maybeSingle(), // 用 *：服务器执行 004 前后列不同（004 加了 hourly_requests）
         store.sb.rpc("ai_key_status"),
@@ -110,15 +120,22 @@ export function createAI(store, o = {}) {
       if (err) throw err;
       st = { uid: u, provider: prefs.data?.provider || DEFAULT_PROVIDER, models: prefs.data?.models || {}, daily_requests: prefs.data?.daily_requests ?? 2000, hourly_requests: prefs.data?.hourly_requests ?? 400, daily_tokens: prefs.data?.daily_tokens ?? 0, hasPrefs: !!prefs.data, keys: {} };
       for (const k of keys.data || []) st.keys[k.provider] = { last4: k.last4, base: k.base || "", len: k.key_len || 0 };
+      refreshedAt = Date.now(); refreshedFor = u;
       save(); o.onChange?.();
       return st;
     },
     async savePrefs(patch) {
       const s = cur() || {};
       const row = { provider: patch.provider ?? ai.provider(), models: patch.models ?? s.models ?? {}, daily_requests: patch.daily_requests ?? s.daily_requests ?? 2000, hourly_requests: patch.hourly_requests ?? s.hourly_requests ?? 400, daily_tokens: patch.daily_tokens ?? s.daily_tokens ?? 0, updated_at: new Date().toISOString() };
-      const { error } = await store.sb.from("ai_prefs").upsert({ user_id: uid(), ...row }, { onConflict: "user_id" });
+      const u = uid();
+      let { error } = await store.sb.from("ai_prefs").upsert({ user_id: u, ...row }, { onConflict: "user_id" });
+      // 服务器还没执行 004（或回滚了 004）：没有 hourly_requests 列。去掉这一项再保存，其余设置照常保存
+      if (error && /PGRST204|42703/.test(String(error.code || "")) && /hourly_requests/.test(String(error.message || ""))) {
+        const { hourly_requests: _h, ...rest } = row;
+        ({ error } = await store.sb.from("ai_prefs").upsert({ user_id: u, ...rest }, { onConflict: "user_id" }));
+      }
       if (error) throw error;
-      if (st && st.uid === uid()) { Object.assign(st, row, { hasPrefs: true }); save(); }
+      if (st && st.uid === u && uid() === u) { Object.assign(st, row, { hasPrefs: true }); save(); }
     },
     async setKey(p, key, base) {
       const { data, error } = await store.sb.rpc("ai_key_set", { p_provider: p, p_key: key, p_base: base || null });
@@ -149,6 +166,8 @@ export function createAI(store, o = {}) {
       try {
         res = await fetch(sbUrl() + "/functions/v1/ai-proxy/translate", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify({ q: list, target, ...(source ? { source } : {}) }) });
       } catch { throw Object.assign(new Error("无法连接翻译服务"), { code: "network" }); }
+      // 云端函数还是旧版本（没有 /translate，返回 404）或没部署：当作「翻译服务暂不可用」，调用方可以改用别的办法
+      if (res.status === 404) throw Object.assign(new Error("翻译服务暂不可用"), { code: "unavailable", status: 404 });
       if (!res.ok) { const e = await aiError(res); throw Object.assign(e, { code: e.code || "upstream" }); }
       const j = await res.json();
       if (!Array.isArray(j?.translations) || j.translations.length !== list.length) throw Object.assign(new Error("翻译服务返回格式错误"), { code: "upstream" });
@@ -178,6 +197,8 @@ export function createAI(store, o = {}) {
     },
   };
   let offered = false, unavailable = "";
+  let refreshedAt = 0, refreshedFor = null, inflight = null, inflightFor = null;
+  const subs = new Set();
   load();
   return ai;
 }

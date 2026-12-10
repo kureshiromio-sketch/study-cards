@@ -86,9 +86,18 @@ export function renderAccount(el, store, opts = {}) {
     el.querySelector("#logout").onclick = () => { snd("click"); opts.onLogout?.(); };
     if (opts.ai) {
       const box = el.querySelector("#ai-box");
-      const paintAI = () => renderAISettings(box, opts.ai, { toast: opts.toast, sound: opts.sound, defaultModel: opts.aiDefaultModel, onSaved: opts.onAISaved });
+      // 从服务器读到最新状态后重画这一节；用户已经在填写（改过内容或焦点在里面）时不重画，免得把正在输入的密钥清掉
+      let touched = false;
+      const touch = () => { touched = true; };
+      box.addEventListener("input", touch); box.addEventListener("change", touch);
+      const paintAI = () => { touched = false; renderAISettings(box, opts.ai, { toast: opts.toast, sound: opts.sound, defaultModel: opts.aiDefaultModel, onSaved: () => { touched = false; opts.onAISaved?.(); } }); };
       paintAI();
-      opts.ai.refresh().then(() => { if (box.isConnected) paintAI(); }, () => { if (box.isConnected) paintAI(); });
+      const off = opts.ai.subscribe?.(() => {
+        if (!box.isConnected) return off?.();
+        if (touched || box.contains(document.activeElement)) return;
+        paintAI();
+      });
+      if (!opts.ai.fresh?.(5000)) opts.ai.refresh().catch(() => {});
     }
     return;
   }

@@ -54,6 +54,26 @@ ok("C13 只删已上传服务商的明文；没上传的其他接口保留；其
   globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
   let e2; try { await ai.translate(["a"], "zh-CN"); } catch (x) { e2 = x; }
   ok("C18 translate 出错：unavailable / network 两种 code", e?.code === "unavailable" && e2?.code === "network", `${e?.code} ${e2?.code}`);
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: "not_found", message: "不支持的请求" } }), { status: 404 });
+  let e3; try { await ai.translate(["a"], "zh-CN"); } catch (x) { e3 = x; }
+  globalThis.fetch = async () => new Response(JSON.stringify({ code: "NOT_FOUND", message: "Requested function was not found" }), { status: 404 });
+  let e4; try { await ai.translate(["a"], "zh-CN"); } catch (x) { e4 = x; }
+  ok("C18b translate：云端函数是旧版本（没有这个接口）或没部署 → unavailable「翻译服务暂不可用」", e3?.code === "unavailable" && e3.message === "翻译服务暂不可用" && e4?.code === "unavailable", `${e3?.code} ${e3?.message} / ${e4?.code}`);
+}
+{ // savePrefs：服务器没有 hourly_requests 列（004 未执行或已回滚）时去掉这一项重试；其他错误照常抛出
+  const { createAI } = await import("../../shared/ai.js");
+  const sent = []; let mode = "no-column";
+  const store = { user: { id: "u1" }, locked: false, sb: { from: () => ({ upsert: async row => { sent.push(row);
+    if (mode === "no-column" && "hourly_requests" in row) return { error: { code: "PGRST204", message: "Could not find the 'hourly_requests' column of 'ai_prefs' in the schema cache" } };
+    if (mode === "denied") return { error: { code: "42501", message: "permission denied for table ai_prefs" } };
+    return { error: null }; } }) } };
+  const ai = createAI(store, { sbUrl: () => "https://p.supabase.co" });
+  let e1 = null; try { await ai.savePrefs({ provider: "deepseek", daily_requests: 300, hourly_requests: 50 }); } catch (x) { e1 = x; }
+  ok("C19 没有 hourly_requests 列：去掉这一项重试成功，其余字段原样保存", !e1 && sent.length === 2 && sent[0].hourly_requests === 50 && !("hourly_requests" in sent[1]) && sent[1].provider === "deepseek" && sent[1].daily_requests === 300 && sent[1].user_id === "u1", JSON.stringify(sent[1]));
+  mode = "denied"; sent.length = 0; let e2 = null; try { await ai.savePrefs({ provider: "qwen" }); } catch (x) { e2 = x; }
+  ok("C20 其他保存错误不重试、照常抛出", e2?.code === "42501" && sent.length === 1);
+  mode = "ok"; sent.length = 0; await ai.savePrefs({ hourly_requests: 77 });
+  ok("C21 有这一列时一次保存成功，带上每小时上限", sent.length === 1 && sent[0].hourly_requests === 77);
 }
 console.log(`SUMMARY {"PASS":${pass},"FAIL":${fail}}`);
 process.exit(fail ? 1 : 0);

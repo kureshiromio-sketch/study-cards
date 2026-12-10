@@ -1678,7 +1678,8 @@ const ai = createAI(store, {
 });
 // 登录状态变化后：读取账号的 AI 偏好和密钥状态（只有末四位），再问一次是否上传本机旧密钥
 function refreshAI() {
-  ai.refresh().then(() => { if (location.hash === "#/settings") settingsView(); return ai.offerLegacy(); }).catch(e => console.warn("AI 设置读取失败", e?.message || e));
+  // 账号区里的「AI 服务」一节自己订阅刷新结果（shared/account.js）；这里只更新刷题自己的「AI 解析」卡片
+  ai.refresh().then(() => { if (location.hash === "#/settings") renderAISettings(); return ai.offerLegacy(); }).catch(e => { if (location.hash === "#/settings") renderAISettings(); console.warn("AI 设置读取失败", e?.message || e); });
 }
 
 async function main() {

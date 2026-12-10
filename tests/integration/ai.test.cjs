@@ -200,6 +200,39 @@ T('AI10', '服务器还没执行迁移：提示「AI 服务暂不可用」，不
   return { ok, info: { text: missing.slice(0, 120), asked, keptLocal: kept } };
 });
 
+// AI11 账号页的 AI 服务区：从服务器读状态较慢时，用户已经在填密钥，读完后不能把输入清掉
+T('AI11', '刷题账号页：服务器响应慢时正在输入的密钥不被重画清掉；保存后正常显示掩码', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/'); await sleep(5300); // 超过 5 秒：再进设置页时会重新向服务器读取状态
+  let delayed = 0;
+  await ctx.route('**/rest/v1/rpc/ai_key_status', async r => { delayed++; await sleep(1500); await r.fallback(); });
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key');
+  await p.fill('#acc #ai-key', KEY); await sleep(2600); // 输入完成后，延迟的读取才返回
+  const kept = await p.inputValue('#acc #ai-key').catch(() => null);
+  await p.click('#acc #ai-save'); await sleep(1200);
+  const ph = await p.getAttribute('#acc #ai-key', 'placeholder'); const val = await p.inputValue('#acc #ai-key');
+  await ctx.close();
+  const ok = delayed >= 1 && kept === KEY && st.ai.keys[AID]?.openai?.key === KEY && ph === MASK && val === '';
+  return { ok, info: { delayed, kept: kept === KEY, saved: st.ai.keys[AID]?.openai?.key === KEY, ph } };
+});
+
+// AI12 清单第 1 项（刷题）：AI 设置在账号区里，「AI 解析」卡片只留刷题自己的选项
+T('AI12', '刷题：服务商、密钥、模型、上限在账号区的「AI 服务」一节；「AI 解析」卡片里没有这些', async b => {
+  const { ctx } = await newCtx(b);
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key'); await sleep(600);
+  const info = await p.evaluate(() => {
+    const acc = document.querySelector('#acc'), card = document.querySelector('#ai-card');
+    const has = (root, ids) => ids.map(i => !!root?.querySelector(i));
+    return { inAcc: has(acc, ['#ai-prov', '#ai-key', '#ai-model', '#ai-lim', '#ai-hour', '#ai-tok', '#ai-save']), inCard: has(card, ['#ai-prov', '#ai-key', '#ai-model', '#ai-lim', '#ai-save']), title: acc?.querySelector('.acc-ai .acc-title')?.textContent, boxes: document.querySelectorAll('#ai-key').length,
+      lims: ['#ai-lim', '#ai-hour', '#ai-tok'].map(i => document.querySelector(i)?.value), tokPh: document.querySelector('#ai-tok')?.placeholder };
+  });
+  await ctx.close();
+  const ok = info.inAcc.every(Boolean) && !info.inCard.some(Boolean) && info.title === 'AI 服务' && info.boxes === 1 && info.lims.join() === '2000,400,' && info.tokPh === '—';
+  return { ok, info };
+});
+
 (async () => {
   const b = await L.chromium.launch();
   for (const t of tests) {

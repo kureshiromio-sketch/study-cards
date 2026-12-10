@@ -6,7 +6,7 @@
 --   3. 并发上限：同一账号同时进行中的请求超过 p_max_inflight 就拒绝（超过 200 秒的进行中记录视为已结束）。
 --   4. 限流 ai_rate_hit：按来源 IP（哈希后）和账号分钟计数，多个函数实例共用（存在数据库里，不依赖单个实例的内存）。
 --   5. 自定义接口地址：只允许 https、默认端口、域名（不允许 IP 地址、localhost、.local、.internal、带用户名密码的地址）。
---   6. 机器翻译：每个账号每日字符上限（服务器常量，用户不能改），失败退还。
+--   6. 机器翻译：每个账号每日字符上限 + 所有账号合计每日字符上限（服务器常量，用户不能改），失败退还。
 -- 和旧版函数兼容：ai_usage_begin 仍可只传 p_user（返回列兼容 002），此时不记进行中、不退还，行为同 002。
 
 -- 偏好：每小时上限；每日上限默认改为 2000（仍是 002 旧默认值 200 的行一起改成 2000）
@@ -82,6 +82,10 @@ begin
   lim_r := coalesce(lim_r, 2000); lim_h := coalesce(lim_h, 400); lim_t := coalesce(lim_t, 0);
   insert into public.ai_usage (user_id, day, requests, tokens) values (p_user, d, 0, 0) on conflict (user_id, day) do nothing;
   insert into public.ai_usage_hour (user_id, hour, requests) values (p_user, h, 0) on conflict (user_id, hour) do nothing;
+  get diagnostics n = row_count;
+  if n > 0 then -- 进入新的一小时：顺手删掉这个账号两天前的小时计数（表不会一直变大）
+    delete from public.ai_usage_hour x where x.user_id = p_user and x.hour < h - interval '48 hours';
+  end if;
   -- 先锁当天行：同一账号的占用、并发计数在这里串行
   select u.requests, u.tokens into r, t from public.ai_usage u where u.user_id = p_user and u.day = d for update;
   select x.requests into hr from public.ai_usage_hour x where x.user_id = p_user and x.hour = h for update;
@@ -127,27 +131,42 @@ begin
   return true;
 end $$;
 
--- 机器翻译：每日字符上限（服务器常量 200000），占用 p_chars；失败时用负数退还
+-- 机器翻译（用的是项目自己的 Google 密钥，费用由项目承担）：两层每日字符上限，都是服务器常量，用户不能改：
+--   每个账号 200000；所有账号合计 500000（按 Google 标价约合每天最多 10 美元，防止有人批量注册账号刷用量）。
+-- 占用 p_chars；失败时用负数退还。reason：account（账号上限）/ total（合计上限）。合计上限是近似限制（并发时可能略超）
+drop function if exists public.ai_translate_use(uuid, int);
 create or replace function public.ai_translate_use(p_user uuid, p_chars int)
-  returns table (ok boolean, chars bigint, daily_chars bigint)
+  returns table (ok boolean, chars bigint, daily_chars bigint, reason text)
   language plpgsql security definer set search_path = public, pg_temp as $$
-declare lim bigint := 200000; d date := public.ai_today(); c bigint;
+declare lim bigint := 200000; lim_all bigint := 500000; d date := public.ai_today(); c bigint; total bigint;
 begin
   insert into public.ai_usage (user_id, day, requests, tokens) values (p_user, d, 0, 0) on conflict (user_id, day) do nothing;
   if p_chars < 0 then
     update public.ai_usage u set chars = greatest(u.chars + p_chars, 0) where u.user_id = p_user and u.day = d returning u.chars into c;
-    return query select true, c, lim; return;
+    return query select true, c, lim, null::text; return;
   end if;
-  update public.ai_usage u set chars = u.chars + p_chars where u.user_id = p_user and u.day = d and u.chars + p_chars <= lim returning u.chars into c;
-  if c is null then
-    select u.chars into c from public.ai_usage u where u.user_id = p_user and u.day = d;
-    return query select false, c, lim; return;
+  -- 先锁住这个账号当天的行：账号上限的检查和占用是原子的（同一账号的并发请求在这里排队）
+  select u.chars into c from public.ai_usage u where u.user_id = p_user and u.day = d for update;
+  if c + p_chars > lim then
+    return query select false, c, lim, 'account'::text; return;
   end if;
-  return query select true, c, lim;
+  select coalesce(sum(u.chars), 0) into total from public.ai_usage u where u.day = d;
+  if total + p_chars > lim_all then
+    return query select false, c, lim_all, 'total'::text; return;
+  end if;
+  update public.ai_usage u set chars = u.chars + p_chars where u.user_id = p_user and u.day = d returning u.chars into c;
+  return query select true, c, lim, null::text;
 end $$;
 
 -- 密钥长度（界面按实际长度显示圆点 + 末四位；不是密钥内容）
 alter table public.ai_keys add column if not exists key_len int;
+-- 004 之前保存的密钥补上长度（只取长度）。补不上不影响使用：界面显示 4 个圆点，重新保存密钥后显示实际长度
+do $$ begin
+  update public.ai_keys k2 set key_len = length(d.decrypted_secret)
+    from vault.decrypted_secrets d where d.id = k2.secret_id and k2.key_len is null;
+exception when others then
+  raise notice '未能补上已保存密钥的长度（不影响使用）：%', sqlerrm;
+end $$;
 drop function if exists public.ai_key_status();
 create or replace function public.ai_key_status()
   returns table (provider text, last4 text, base text, updated_at timestamptz, key_len int)
