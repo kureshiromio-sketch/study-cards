@@ -65,3 +65,7 @@ button.ok { background: var(--ok-soft); color: var(--ok); }
 .qx { margin-top: 10px; }
 .bookrow .btn { flex: 0 0 auto; text-decoration: none; padding: 6px 10px; }
 .book-name a { color: inherit; text-decoration: none; }
+.setlist { padding: 2px 16px; }
+.setlist .list-item { padding: 14px 0; color: inherit; text-decoration: none; }
+.chev { color: var(--muted); font-size: 20px; line-height: 1; }
+.bookrow .btn { white-space: nowrap; flex-shrink: 0; }

@@ -52,3 +52,7 @@ body.reading main { padding-top: 0; }
 .sentinel { height: 1px; }
 .sent .gl .ai-mark { font-size: 11px; opacity: .7; }
 .sent .tr.wait:empty { min-height: 0; }
+
+/* 设置首页入口 */
+.set-row { display: flex; justify-content: space-between; align-items: center; color: var(--text); text-decoration: none; padding: 16px; margin-bottom: 8px; }
+.set-row .chev { color: var(--muted); font-size: 20px; line-height: 1; }

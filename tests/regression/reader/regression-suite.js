@@ -94,7 +94,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.evaluate(() => { document.querySelector('#go').click(); document.querySelector('#go').click(); document.querySelector('#go').click(); });
     await pg.waitForTimeout(800);
     const books = (await items(pg)).filter(i => i.kind === 'rb').length;
-    ok('T04 空/损坏/超大/无文字文件', /空/.test(msgs['empty.txt']) && /损坏/.test(msgs['broken.docx']) && /太大/.test(msgs['big.txt']) && /没有读到文字/.test(msgs['noimg.docx']), JSON.stringify(msgs));
+    ok('T04 空/损坏/超大/无文字文件', /为空/.test(msgs['empty.txt']) && /损坏/.test(msgs['broken.docx']) && /超过/.test(msgs['big.txt']) && /没有文本/.test(msgs['noimg.docx']), JSON.stringify(msgs));
     ok('T04 连点导入只建一本', books === 1, 'books=' + books);
     await ctx.close(); }
   // ---- T05 gloss dedupe, switch book ----
@@ -152,7 +152,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const c2 = ai.calls.length;
     const id5 = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(3000);
     const st = await pg.textContent('#rstat');
-    ok('T07 预算到了就停', ai.calls.length - c2 === 2 && /已到上限/.test(st), `reqs=${ai.calls.length - c2} stat=${st}`);
+    ok('T07 预算到了就停', ai.calls.length - c2 === 2 && /已达上限/.test(st), `reqs=${ai.calls.length - c2} stat=${st}`);
     // pause
     await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.budget = 1e9; localStorage.sd_settings = JSON.stringify(s); });
     await pg.reload(); await pg.waitForTimeout(300); ai.delay = 800;
@@ -162,7 +162,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     ok('T07 暂停后不再开新批次', ai.calls.length - c3 === 1 && /已暂停/.test(await pg.textContent('#rstat')), 'reqs=' + (ai.calls.length - c3));
     await ctx.close(); }
   // ---- T08 errors ----
-  for (const [mode, expect, maxReq] of [['status:401', /Key 不对/, 1], ['status:429', /429/, 3], ['status:500', /500/, 3], ['badjson', /格式不对/, 3]]) {
+  for (const [mode, expect, maxReq] of [['status:401', /API 密钥无效/, 1], ['status:429', /429/, 3], ['status:500', /500/, 3], ['badjson', /格式错误/, 3]]) {
     const { ctx, pg, ai } = await fresh(); ai.mode = mode;
     await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(10000);
     const st = await pg.getAttribute('#rstat', 'title'); const n = ai.calls.length;
@@ -185,7 +185,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     ok('T09 翻译中删书：不留孤立记录', left.length === 0, 'live=' + left.map(i => i.id).join(','));
     ai.delay = 1500;
     const id2 = await importText(pg, 'One. Two. Three. Four.', { mode: 'full' }); await pg.waitForTimeout(300);
-    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("和下一句合并")');
+    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("与下一句合并")');
     await pg.waitForTimeout(4000);
     const its = (await items(pg)).filter(i => i.id.startsWith('rbx_' + id2) && !i.deleted).map(i => i.id.split('_').pop()).sort();
     ok('T09 翻译中合并句子：旧句不写入，新句重新翻译', JSON.stringify(its) === JSON.stringify(['2', '3', '4']), its.join(','));
@@ -193,7 +193,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
   // ---- T10 edit re-render, position ----
   { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });
     const id = await importText(pg, JA, { mode: 'none' }); await pg.waitForSelector('.sent[data-sid="0"] .t');
-    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("和下一句合并")'); await pg.waitForTimeout(800);
+    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("与下一句合并")'); await pg.waitForTimeout(800);
     const clickable = await pg.locator('.sent').first().locator('.t').count();
     ok('T10 编辑后重渲染，词仍可点', clickable > 0, 'tokens=' + clickable);
     await pg.locator('.sent').nth(30).scrollIntoViewIfNeeded(); await pg.evaluate(() => window.scrollBy(0, 100)); await pg.waitForTimeout(1500);
@@ -211,20 +211,19 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await ctx.close(); }
   // ---- T11 key inherit / disable ----
   { const { ctx, pg, ai } = await fresh({ settings: { keys: {}, keySrc: {}, provider: 'openai' }, sc: { keys: { openai: 'sk-fromsc1234' }, models: { openai: 'gpt-from-sc' } } });
-    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300);
-    const eff = await pg.textContent('#ai-eff');
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(300);
+    const eff = await pg.textContent('#ksrc option[value="inherit"]');
     await pg.selectOption('#ksrc', 'own'); await pg.click('#ai-save'); await pg.waitForTimeout(200);
-    const eff2 = await pg.textContent('#ai-eff');
     await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(1200);
-    const n1 = ai.calls.length;
-    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); await pg.selectOption('#ksrc', 'inherit'); await pg.uncheck('#aion'); await pg.click('#ai-save');
+    const n1 = ai.calls.length; const eff2 = await pg.textContent('#rstat');
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(200); await pg.selectOption('#ksrc', 'inherit'); await pg.uncheck('#aion'); await pg.click('#ai-save');
     await pg.goto(BASE + '#/'); await pg.click('.book'); await pg.waitForTimeout(1200);
     const n2 = ai.calls.length;
-    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); await pg.check('#aion'); await pg.click('#ai-test'); await pg.waitForTimeout(800);
-    const n3 = ai.calls.length; const testMsg = await pg.textContent('#ai-msg');
-    ok('T11 沿用旧版 Key 时显示来源和模型', /沿用刷题 App/.test(eff) && /gpt-from-sc/.test(eff) && /1234/.test(eff), eff);
-    ok('T11 改成自己填但留空 → 不调用', /没有填写/.test(eff2) && n1 === 0, `${eff2} calls=${n1}`);
-    ok('T11 关闭 AI → 不调用；测试只发 1 个请求', n2 === 0 && n3 === 1 && /可以用/.test(testMsg), `n2=${n2} n3=${n3}`);
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(200); await pg.check('#aion'); await pg.click('#ai-test'); await pg.waitForTimeout(800);
+    const n3 = ai.calls.length; const testMsg = await pg.textContent('#toast');
+    ok('T11 沿用刷题卡片密钥时显示末四位', /刷题卡片/.test(eff) && /1234/.test(eff), eff);
+    ok('T11 改成单独设置但留空 → 不调用', /未设置/.test(eff2) && n1 === 0, `${eff2} calls=${n1}`);
+    ok('T11 关闭 AI → 不调用；测试只发 1 个请求', n2 === 0 && n3 === 1 && /连接成功/.test(testMsg), `n2=${n2} n3=${n3}`);
     await ctx.close(); }
   // ---- T12 speech mock ----
   { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });
@@ -241,7 +240,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
       await new Promise(r => setTimeout(r, 500));
       return { log, afterFail, end: document.querySelector('#toast').textContent };
     });
-    ok('T12 朗读出错会暂停并提示，可继续', /继续/.test(r.afterFail.btn) && /出错/.test(r.afterFail.toast) && r.afterFail.playing === 0 && JSON.stringify(r.log) === '["One.","Two.","Two.","Three."]' && /读完/.test(r.end), JSON.stringify(r));
+    ok('T12 朗读出错会暂停并提示，可继续', /继续/.test(r.afterFail.btn) && /朗读失败/.test(r.afterFail.toast) && r.afterFail.playing === 0 && JSON.stringify(r.log) === '["One.","Two.","Two.","Three."]' && /朗读完毕/.test(r.end), JSON.stringify(r));
     await ctx.close(); }
   // ---- T13 perf ----
   { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });
@@ -272,7 +271,45 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.locator('.sent .t').nth(0).click(); await pg.locator('.sent .t').nth(3).click(); await pg.waitForTimeout(300);
     const btn = await pg.textContent('.addv');
     const v = (await items(pg)).filter(i => i.id.startsWith('vocab_'));
-    ok('T16 单词本：加入、去重、显示已收录', v.length === 1 && /已在单词本/.test(btn), v.map(i => i.id + ':' + i.data.q).join());
+    ok('T16 单词本：加入、去重、显示已收录', v.length === 1 && /已加入/.test(btn), v.map(i => i.id + ':' + i.data.q).join());
+    await ctx.close(); }
+  // ---- T17 settings hub & wording ----
+  { const { ctx, pg, errs } = await fresh();
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300);
+    const rows = await pg.$$eval('.set-row', r => r.map(x => x.textContent.replace('›', '').trim()));
+    const hub = await pg.textContent('#view');
+    const pages = {};
+    for (const sub of ['ai', 'reading', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { title: await pg.textContent('#title'), text: await pg.textContent('#view') }; }
+    await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200); const imp = await pg.textContent('#view');
+    const all = hub + Object.values(pages).map(p => p.text).join('') + imp;
+    const banned = ['当前生效', '用哪家', 'Key 来源', '用什么语言', '翻译方式', '只发一个', '版本', '1.0', '刷题 App', '打开刷题', '识别为', '只存', '说明'].filter(w => all.includes(w));
+    ok('T17 设置首页只有三个入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '阅读与朗读', '账号与同步']), JSON.stringify(rows));
+    ok('T17 二级页面标题正确', pages.ai.title === 'AI 服务' && pages.reading.title === '阅读与朗读' && pages.account.title === '账号与同步', JSON.stringify(Object.values(pages).map(p => p.title)));
+    ok('T17 无口语/说明/版本号/跨 App 链接', banned.length === 0 && errs.length === 0, 'found=' + banned.join(',') + ' errs=' + errs.join(';'));
+    await ctx.close(); }
+  // ---- T18 sound effects ----
+  { const { ctx, pg, errs } = await fresh();
+    await pg.addInitScript(() => {
+      window.__snd = [];
+      class FakeAC { constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+        createOscillator() { const o = { type: '', frequency: { setValueAtTime: f => o.f = f }, connect() {}, start: () => window.__snd.push(o.f), stop() {} }; return o; }
+        createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; } resume() { return Promise.resolve(); } }
+      window.AudioContext = FakeAC;
+    });
+    await pg.reload(); await pg.waitForTimeout(300);
+    await importText(pg, '今日はいい天気ですね。', { mode: 'none' }); await pg.waitForSelector('.sent .t');
+    const afterImport = await pg.evaluate(() => window.__snd.slice());
+    await pg.evaluate(() => window.__snd.length = 0);
+    await pg.locator('.sent .t').nth(3).click(); await pg.waitForTimeout(200);
+    const tap = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
+    await pg.click('.addv'); await pg.waitForTimeout(200);
+    const add = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.soundVolume = 0; localStorage.sd_settings = JSON.stringify(s); });
+    await pg.reload(); await pg.waitForSelector('.sent .t'); await pg.evaluate(() => window.__snd.length = 0);
+    await pg.locator('.sent .t').nth(2).click(); await pg.waitForTimeout(200);
+    const muted = await pg.evaluate(() => window.__snd.length);
+    ok('T18 导入完成/点词/加入单词本有音效', afterImport.includes(1040) && tap.join() === '520' && add.join() === '660,880', JSON.stringify({ afterImport, tap, add }));
+    ok('T18 音量为 0 时不发声', muted === 0 && errs.length === 0, 'muted=' + muted + ' errs=' + errs.join(';'));
     await ctx.close(); }
   await browser.close();
   fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
