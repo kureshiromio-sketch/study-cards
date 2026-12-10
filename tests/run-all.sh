@@ -22,6 +22,7 @@ run 9-round2 env OUT="$OUT/round2.json" node tests/integration/round2.test.cjs
 run 9b-round3 env OUT="$OUT/round3.json" node tests/integration/round3.test.cjs
 run 9c-round4 env OUT="$OUT/round4.json" node tests/integration/round4.test.cjs
 run 9d-manifest node tests/integration/manifest.test.cjs
+run 9d-sw-shell node tests/integration/sw-shell.test.mjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
 # AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
 run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs
