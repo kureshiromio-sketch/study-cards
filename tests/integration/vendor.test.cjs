@@ -34,18 +34,22 @@ function prepareBase() {
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.gz': 'application/gzip', '.txt': 'text/plain; charset=utf-8' };
 function startServer() {
-  const S = { root: NEW, log: [], fail: new Set() };
+  const S = { root: NEW, log: [], fail: new Set(), delay: 0 }; // delay：每个请求晚多少毫秒才回应（模拟慢网络）
   S.server = http.createServer((req, res) => {
     let p; try { p = decodeURIComponent(new URL(req.url, ORIGIN).pathname); } catch { res.writeHead(400); return res.end(); }
     S.log.push(p);
     const head = { 'cache-control': 'no-store' };
-    if (S.fail.has(p)) { res.writeHead(503, head); return res.end('unavailable'); }
-    const f = path.join(S.root, p.endsWith('/') ? p + 'index.html' : p);
-    if (!f.startsWith(S.root + path.sep)) { res.writeHead(403, head); return res.end(); }
-    fs.readFile(f, (err, buf) => {
-      if (err) { res.writeHead(404, head); return res.end('not found'); }
-      res.writeHead(200, { ...head, 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'content-length': buf.length }); res.end(buf);
-    });
+    const root = S.root, failed = S.fail.has(p); // 收到请求时就定下来，不受延迟期间切换目录的影响
+    const send = () => {
+      if (failed) { res.writeHead(503, head); return res.end('unavailable'); }
+      const f = path.join(root, p.endsWith('/') ? p + 'index.html' : p);
+      if (!f.startsWith(root + path.sep)) { res.writeHead(403, head); return res.end(); }
+      fs.readFile(f, (err, buf) => {
+        if (err) { res.writeHead(404, head); return res.end('not found'); }
+        res.writeHead(200, { ...head, 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'content-length': buf.length }); res.end(buf);
+      });
+    };
+    S.delay > 0 ? setTimeout(send, S.delay) : send();
   });
   S.mark = () => { S.log.length = 0; };
   S.hits = re => S.log.filter(p => re.test(p));
@@ -54,8 +58,8 @@ function startServer() {
 // 分词库文件的请求：新位置、旧位置、两者都算（不含加载入口 shared/kuromoji.js，它是普通的小模块）
 const NEW_PATHS = /^\/vendor\/kuromoji\//, OLD_PATHS = /^\/reader\/vendor\/(kuromoji\.js$|dict\/)/, ANY = /^\/vendor\/kuromoji\/|^\/reader\/vendor\/(kuromoji\.js$|dict\/)/;
 
-async function newCtx(browser) {
-  const ctx = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 412, height: 860 } });
+async function newCtx(browser, opts = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 412, height: 860 }, ...opts });
   const st = fake.createState(); await fake.install(ctx, st);
   await ctx.addInitScript(s => { try { const k = 'sb-cymouumznkfprjzrlhlp-auth-token'; if (!localStorage.getItem(k)) localStorage.setItem(k, s); } catch {} }, JSON.stringify(st.session('a@test'))); // try：没有存储权限的空白文档里也会执行
   await ctx.route(/api\.(openai|anthropic|deepseek)\.com|dashscope\.aliyuncs\.com/, r => r.fulfill({ status: 500, body: 'blocked in tests' }));
@@ -85,6 +89,8 @@ async function tokens(p, timeout = 60000) {
   await p.waitForFunction(() => { const r = window.__shudu && window.__shudu.reader; return r && r.sent && r.sent.size > 0 && [...r.sent.keys()].every(k => Array.isArray(r.toks.get(k))); }, null, { timeout });
   return p.evaluate(() => { const r = window.__shudu.reader; return { lang: r.lang, toks: [...r.sent.keys()].flatMap(k => r.toks.get(k).map(x => ({ t: x.t, w: x.w, r: x.r, base: x.base, pos: x.pos }))) }; });
 }
+// 问接管这个页面的 service worker「认不认识共用的分词库缓存」（shared/kuromoji.js 加载前问的同一句）：回答缓存名；1.5 秒没有回答返回 null
+const askSw = p => p.evaluate(() => new Promise(res => { const c = navigator.serviceWorker.controller; if (!c) return res('no controller'); const ch = new MessageChannel(); ch.port1.onmessage = e => res(e.data); c.postMessage('vendor-kuromoji?', [ch.port2]); setTimeout(() => res(null), 1500); }));
 const cacheMap = p => p.evaluate(async () => { const out = {}; for (const k of await caches.keys()) out[k] = (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname); return out; });
 const kuroIn = (m, pred) => Object.entries(m).filter(([k]) => pred(k)).flatMap(([, v]) => v).filter(p => ANY.test(p));
 const readingOf = (g, t) => (g.toks.find(x => x.t === t) || {}).r;
@@ -104,13 +110,18 @@ const once13 = (S, re, dir) => FILES.every(f => S.hits(re).filter(p => p === dir
     const refs = ['reader/reader.js', 'wordgo/wordgo.js', 'app.js', 'learn/learn.js'].filter(f => /vendor\/dict\/|reader\/vendor\/kuromoji|"vendor\/kuromoji\.js"/.test(fs.readFileSync(path.join(NEW, f), 'utf8')));
     ok('V03 文件已移到 vendor/kuromoji/（分词库、12 个词典文件、许可证），旧位置没有残留，代码里没有旧路径', moved && gone && !refs.length, { moved, gone, refs });
     // 线上网址带 /study-cards/ 前缀：把共用段放到假的 service worker 环境里执行，核对路径换算
-    const vu = loc => new Function('self', r + '\nreturn vendorUrl;')({ location: new URL(loc) });
+    const env = loc => { const on = {}; return { on, vendorUrl: new Function('self', r + '\nreturn vendorUrl;')({ location: new URL(loc), addEventListener: (t, fn) => { (on[t] ||= []).push(fn); } }) }; };
+    const vu = loc => env(loc).vendorUrl;
     const a = vu('https://example.github.io/study-cards/reader/sw.js'), b = vu('https://example.github.io/study-cards/wordgo/sw.js');
     const cases = [['/study-cards/vendor/kuromoji/dict/base.dat.gz', '/study-cards/vendor/kuromoji/dict/base.dat.gz'], ['/study-cards/vendor/kuromoji/kuromoji.js', '/study-cards/vendor/kuromoji/kuromoji.js'],
       ['/study-cards/reader/vendor/dict/base.dat.gz', '/study-cards/vendor/kuromoji/dict/base.dat.gz'], ['/study-cards/reader/vendor/kuromoji.js', '/study-cards/vendor/kuromoji/kuromoji.js'],
       ['/study-cards/reader/vendor/pinyin-pro.js', null], ['/study-cards/reader/vendor/en_ipa.txt', null], ['/study-cards/reader/reader.js', null], ['/study-cards/shared/kuromoji.js', null], ['/study-cards/vendor/supabase.js', null], ['/study-cards/reader/vendor/dict/a/b.gz', null]];
     const wrong = cases.filter(([p, want]) => a(p) !== want || b(p) !== want).map(c => c[0]);
     ok('V03b 路径换算（带 /study-cards/ 前缀）：新位置原样、旧位置换到新位置、其他文件不受影响', !wrong.length, wrong);
+    // 共用段只登记一个事件：回答页面的那一问（R80-1）。问对了回答缓存名，别的消息、没带回信口的都不理
+    const on = env('https://example.github.io/study-cards/reader/sw.js').on, said = [];
+    const say = (data, withPort = true) => { const got = []; try { for (const fn of on.message || []) fn({ data, ports: withPort ? [{ postMessage: v => got.push(v) }] : [] }); } catch (e) { got.push('threw ' + e.message); } said.push(got); return got; };
+    ok('V03c 共用段对「vendor-kuromoji?」回答缓存名，对别的消息和没带回信口的不回答、不出错', same(Object.keys(on), ['message']) && on.message.length === 1 && same(say('vendor-kuromoji?'), [VENDOR]) && same(say('vendor-kuromoji?', false), []) && same(say('other'), []) && same(say({ type: 'x' }), []) && same(say(undefined), []), said);
   }
 
   const haveBase = prepareBase();
@@ -161,6 +172,9 @@ const once13 = (S, re, dir) => FILES.every(f => S.hits(re).filter(p => p === dir
       const viaRoot = await q.evaluate(async () => { const ctl = navigator.serviceWorker.controller?.scriptURL || ''; const out = []; for (const f of ['dict/unk_char.dat.gz', 'kuromoji.js']) { const r = await fetch('/vendor/kuromoji/' + f); out.push(r.status); await r.arrayBuffer(); } return { ctl: new URL(ctl || location.href).pathname, out }; });
       await q.waitForTimeout(600); m = await cacheMap(q);
       ok('V14b 刷题的 service worker 放行分词库请求，但不存进刷题的缓存', viaRoot.ctl === '/sw.js' && same(viaRoot.out, [200, 200]) && kuroIn(m, k => k !== VENDOR).length === 0 && (m[VENDOR] || []).length === 13, { viaRoot, stray: kuroIn(m, k => k !== VENDOR) });
+      // 页面加载分词库之前先问接管它的 service worker（R80-1）：书读、单词go 的回答，刷题、知万物的不回答
+      const ans = { reader: await askSw(p), wordgo: await askSw(w), root: await askSw(q), learn: await askSw(l) };
+      ok('V14c 书读、单词go 的 service worker 回答共用缓存名；刷题、知万物的不回答', ans.reader === VENDOR && ans.wordgo === VENDOR && ans.root === null && ans.learn === null, ans);
       await ctx.close();
     }
 
@@ -193,7 +207,7 @@ const once13 = (S, re, dir) => FILES.every(f => S.hits(re).filter(p => p === dir
     }
 
     if (!haveBase) {
-      for (const id of ['V17', 'V18', 'V19', 'V20', 'V21', 'V22', 'V23', 'V24']) skip(id, `基线提交 ${BASE_SHA.slice(0, 7)} 取不到（git fetch 失败），升级和回滚用例没有运行`);
+      for (const id of ['V17', 'V17b', 'V18', 'V19', 'V20', 'V21', 'V22', 'V23', 'V24', 'V25', 'V26', 'V26b', 'V27', 'V28', 'V30']) skip(id, `基线提交 ${BASE_SHA.slice(0, 7)} 取不到（git fetch 失败），升级和回滚用例没有运行`);
     } else {
       // ---- D 已安装用户升级：旧位置已经下载过词典 ----
       {
@@ -203,6 +217,8 @@ const once13 = (S, re, dir) => FILES.every(f => S.hits(re).filter(p => p === dir
         let m = await cacheMap(p);
         ok('V17 基线（上线版）：分词库在旧位置，存在书读自己的词典缓存里', once13(S, ANY, '/reader/vendor/') && (m['shudu-dict-v1'] || []).filter(x => OLD_PATHS.test(x)).length === 13 && !m[VENDOR], { hits: S.hits(ANY).length, dict: (m['shudu-dict-v1'] || []).length });
         ok('V18 新旧版本对同一段日语的分词和读音逐项相同', same(gOld, gNew), { old: gOld.toks.length, nu: gNew.toks.length });
+        const oldAns = await askSw(p);
+        ok('V17b 上线版的 service worker 不回答这一问（新页面据此知道要等新版接管）', oldAns === null, oldAns);
         const book = p.url().split('#/read/')[1];
         await p.goto(ORIGIN + '/reader/#/'); await p.waitForTimeout(300);
         S.root = NEW; S.mark();                      // 上线
@@ -264,6 +280,76 @@ const once13 = (S, re, dir) => FILES.every(f => S.hits(re).filter(p => p === dir
         ok('V25 回滚到上线版：日语书仍能分词（从旧位置重新下载一次），结果相同', s2 === 'ok' && same(g1, gNew) && same(g2, gOld) && once13(S, ANY, '/reader/vendor/'), { s2, hits: S.hits(ANY).length });
         await ctx.close();
       }
+      // ---- I 升级后第一次加载就要用词典（审核 R80-1）：页面已经是新代码，接管页面的还是旧 service worker ----
+      // 和 D 的区别：这里不等新 service worker 接管（不调用 settle），刷新后页面马上分词
+      const installed = async () => { // 上线版用户：导入过日语书，词典已经下载到旧位置
+        S.root = BASE_DIR; S.delay = 0; S.mark();
+        const ctx = await newCtx(browser); const p = await openReader(ctx);
+        await importJa(p); const g0 = await tokens(p); await p.waitForTimeout(500);
+        return { ctx, p, g0, book: p.url().split('#/read/')[1] };
+      };
+      const newCode = () => S.hits(/^\/shared\/kuromoji\.js$/).length > 0; // 页面确实已经是新代码（请求了新的加载入口）
+      {
+        const { ctx, p, g0 } = await installed();
+        S.root = NEW; S.mark();                      // 上线
+        const t0 = Date.now(); await p.reload();     // 停在日语书的阅读页刷新
+        const g = await tokens(p); const ms = Date.now() - t0; await p.waitForTimeout(800);
+        const m = await cacheMap(p);
+        // 用时要明显短于等待上限（10 秒）：新 service worker 一接管就开始，不是等到上限才开始
+        ok('V26 升级后停在日语书阅读页刷新：等新 service worker 接管后才取词典，没有重新下载（新旧位置都没有请求），词典已搬进共用缓存，不用等到上限', same(g0, gOld) && same(g, gOld) && newCode() && S.hits(ANY).length === 0 && (m[VENDOR] || []).length === 13 && kuroIn(m, k => k !== VENDOR).length === 0 && ms < 9000 && !ctx.errs.length,
+          { ms, newCode: newCode(), hits: S.hits(ANY).length, vendor: (m[VENDOR] || []).length, left: kuroIn(m, k => k !== VENDOR).length, errs: ctx.errs.slice(0, 2) });
+        await ctx.setOffline(true); await p.reload().catch(() => {}); await p.waitForTimeout(800);
+        let off = null; try { off = await tokens(p, 20000); } catch (e) { off = { err: String(e.message).slice(0, 80) }; }
+        await ctx.setOffline(false);
+        ok('V26b 之后断网刷新：日语书仍能分词', same(off, gOld), off.err || off.toks.length);
+        await ctx.close();
+      }
+      // ---- J 同上，慢网络：打开书架后马上点进日语书 ----
+      {
+        const { ctx, p, book } = await installed();
+        await p.goto(ORIGIN + '/reader/#/'); await p.waitForTimeout(300);
+        S.root = NEW; S.delay = 150; S.mark();       // 上线；每个请求晚 150 毫秒
+        await p.reload(); await p.goto(ORIGIN + '/reader/#/read/' + book);
+        const g = await tokens(p); S.delay = 0; await p.waitForTimeout(800);
+        const m = await cacheMap(p);
+        ok('V27 升级后打开书架马上点进日语书（每个请求延迟 150 毫秒）：没有重新下载，分词结果相同', same(g, gOld) && newCode() && S.hits(ANY).length === 0 && (m[VENDOR] || []).length === 13 && kuroIn(m, k => k !== VENDOR).length === 0 && !ctx.errs.length,
+          { newCode: newCode(), hits: S.hits(ANY).length, vendor: (m[VENDOR] || []).length, left: kuroIn(m, k => k !== VENDOR).length, errs: ctx.errs.slice(0, 2) });
+        await ctx.close();
+      }
+      // ---- K 新版 service worker 一直装不上：等待有上限，到时间照常下载，不会卡住 ----
+      {
+        const { ctx, p } = await installed();
+        S.root = NEW; S.fail.add('/reader/sw.js'); S.mark(); // 上线，但新的 sw.js 取不到
+        const t0 = Date.now(); await p.reload(); const g = await tokens(p); const ms = Date.now() - t0;
+        S.fail.clear();
+        ok('V28 新版 service worker 装不上时：等到上限（10 秒）后照常从新位置下载，日语书仍能分词，没有报错', same(g, gOld) && newCode() && ms >= 9500 && ms < 30000 && once13(S, ANY, '/vendor/kuromoji/') && !ctx.errs.length, { ms, newCode: newCode(), hits: S.hits(ANY).length, errs: ctx.errs.slice(0, 2) });
+        await ctx.close();
+      }
+      // ---- M 单词go 从上线版升级后马上加载分词库（日语模式 #62 会走这条路）：等单词go 新的 service worker 接管，词典存进共用缓存 ----
+      {
+        S.root = BASE_DIR; S.delay = 0; S.mark();
+        const ctx = await newCtx(browser);
+        const w = await ctx.newPage(); await w.goto(ORIGIN + '/wordgo/'); await w.waitForLoadState('load'); const ws = await settle(w); await w.waitForTimeout(800);
+        const oldAns = await askSw(w);
+        S.root = NEW; S.mark();                      // 上线
+        await w.reload();
+        const n = await w.evaluate(async ja => { const m = await import('../shared/kuromoji.js'); const t = await m.loadKuromoji(); return t.tokenize(ja).length; }, JA);
+        await w.waitForTimeout(800);
+        const m = await cacheMap(w);
+        ok('V30 单词go 升级后马上加载分词库：各下载一次，13 个文件都在共用缓存里，单词go 自己的缓存里没有', ws === 'ok' && oldAns === null && n > 10 && once13(S, ANY, '/vendor/kuromoji/') && (m[VENDOR] || []).length === 13 && kuroIn(m, k => k !== VENDOR).length === 0 && !ctx.errs.length,
+          { ws, oldAns, n, hits: S.hits(ANY).length, vendor: (m[VENDOR] || []).length, left: kuroIn(m, k => k !== VENDOR).length, errs: ctx.errs.slice(0, 2) });
+        await ctx.close();
+      }
+    }
+    // ---- L 没有 service worker 接管页面（浏览器不支持或被禁用）：不等待 ----
+    {
+      S.root = NEW; S.delay = 0; S.mark();
+      const ctx = await newCtx(browser, { serviceWorkers: 'block' });
+      const p = await ctx.newPage(); await p.goto(ORIGIN + '/reader/'); await p.waitForLoadState('load'); await p.waitForTimeout(600);
+      const ctl = await p.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller));
+      await importJa(p); const t0 = Date.now(); const g = await tokens(p); const ms = Date.now() - t0;
+      ok('V29 没有 service worker 接管页面时：不等待，直接下载，分词正常', !ctl && same(g, gNew) && ms < 9000 && once13(S, ANY, '/vendor/kuromoji/') && !ctx.errs.length, { ctl, ms, hits: S.hits(ANY).length, errs: ctx.errs.slice(0, 2) });
+      await ctx.close();
     }
   } catch (e) { ok('V99 测试脚本运行出错', false, String(e && e.stack || e).slice(0, 600)); }
   await browser.close(); S.server.close();

@@ -27,6 +27,9 @@ async function adoptVendor(prefix) {
     }
   } catch {}
 }
+// 页面加载分词库之前会先问一句（shared/kuromoji.js 的 vendorSwReady）。认识共用缓存的 sw 回答缓存名；上线版的旧 sw 不回答，
+// 页面就等新版接管并激活完再请求，免得升级后第一次加载时绕过缓存、把词典重新下载一遍
+self.addEventListener("message", e => { if (e.data === "vendor-kuromoji?" && e.ports[0]) e.ports[0].postMessage(VENDOR); });
 // ---- 共用段结束 ----
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(adoptVendor("shudu-").then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith("shudu-") && k !== CACHE && k !== DICT).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -38,7 +38,7 @@
 | `shared/store.js` | 账号、数据、同步的统一入口。各 App 只通过 `createStore` 读写，不直接碰 IndexedDB 或 `items` 表。登录、Google 登录、注册、重设密码也在这里。启动时本地数据库被同源的其他页面占用超过约 8 秒，会显示占用提示 |
 | `shared/account.js` | 共用的账号区界面 `renderAccount`：Google 登录、邮箱登录、注册、忘记密码、修改密码。传入 `ai` 选项时，在账号区下方显示「AI 服务」一节 |
 | `shared/ai.js` | 共用的 AI 接入 `createAI`：密钥只写不读、请求经云端函数 `ai-proxy` 代发、用量和上限、机器翻译 `ai.translate`、设置界面 `renderAISettings`、错误提示 `aiError` |
-| `shared/kuromoji.js` | 日语分词库的加载入口 `loadKuromoji()`：调用时才从 `vendor/kuromoji/` 下载，同一页面只加载一次，失败可重试 |
+| `shared/kuromoji.js` | 日语分词库的加载入口 `loadKuromoji()`：调用时才从 `vendor/kuromoji/` 下载，同一页面只加载一次，失败可重试。下载前先等接管页面的 `sw.js` 认识共用缓存（最多 10 秒），见下面「共用的大文件」 |
 
 各 App 的 `sw.js` 离线清单要包含入口脚本直接或间接引用的全部共享模块，`tests/integration/sw-shell.test.mjs` 会检查。
 
@@ -52,6 +52,7 @@
 - `reader/sw.js` 和 `wordgo/sw.js` 里各有一段「共用的日语分词库缓存」，两边必须逐字相同，`tests/integration/vendor.test.cjs` 会核对。缓存名不能以任何 App 的缓存前缀（`study-cards-`、`shudu-`、`wordgo-`、`zhiwanwu-`）开头。
 - 根目录的 `sw.js`（刷题，管整个站点）对 `vendor/kuromoji/` 的请求只放行、不缓存，免得在刷题的缓存里多存一份。
 - 书读 1.03 及以前把这些文件放在 `reader/vendor/`。新的 `sw.js` 激活时会把已下载的文件搬进共用缓存，并把旧页面对旧路径的请求转到新位置。
+- 页面请求词典之前先问接管页面的 `sw.js`（`loadKuromoji()` 里做，共用段负责回答）：认识共用缓存并且已经激活完才开始请求，否则等新版接管，最多等 10 秒。这样升级后第一次加载不会绕过缓存重新下载。用 `loadKuromoji()` 的 App，`sw.js` 必须带共用段，否则每次都会等满 10 秒。
 - 苹果手机上，添加到主屏幕的每个 App 各有自己的存储，互相不共用（WebKit 的设计，没有在真机上验证），所以在苹果手机上书读和单词go 仍会各存一份。
 - 决定记录：[adr/0001-共用的大文件放根目录-vendor.md](adr/0001-共用的大文件放根目录-vendor.md)。
 
