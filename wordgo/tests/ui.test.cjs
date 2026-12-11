@@ -981,6 +981,80 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T23 小屏（400px）各页面无横向溢出', true);
     await c.close(); }
 
+  // T47 单词本编辑模式（#51）：长按进入、多选、全选、取消、系统返回、确认后移出；只改单词本，不动进度和例句
+  { const vb = (w, order, q = w) => item('card', 'vocab_' + w, { type: 'flash', q, a: '释义' + w, deckId: 'vocabulary-book', order });
+    const items = base([item('deck', 'vocabulary-book', { name: '单词本' }), vb('apple', 1), vb('book', 2), vb('cat', 3), vb('Cat2', 4, 'Cat'),
+      item('wgw', 'wgw_en_apple', { n: 1, iv: 3, ef: 2.5, lap: 0, first: 1, due: Date.now() + 86400000, cw: 1, wr: 1 }),
+      item('wgs', 'wgs_en_apple', { s: [{ en: 'I like the apple.', m: '苹果', v: 2, src: 't' }], at: 1 })], 3);
+    const { c, p } = await ctx({ items, settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-row');
+    const longPress = async sel => { const b = await p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); await p.mouse.move(b.x, b.y); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); await p.waitForTimeout(150); };
+    await p.click('.vb-row[data-w="book"] .vb-w'); await p.waitForTimeout(300);
+    ok('T47 普通点按：进入单词卡片页（原有行为不变）', /#\/word\/book/.test(p.url()), p.url());
+    await p.goBack(); await p.waitForSelector('.vb-row');
+    await p.mouse.move(10, 10); await p.mouse.down(); await p.mouse.up();
+    const b0 = await p.$eval('.vb-row[data-w="book"]', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await p.mouse.move(b0.x, b0.y); await p.mouse.down(); await p.waitForTimeout(200); await p.mouse.move(b0.x, b0.y + 40); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(150);
+    ok('T47 按住后移动（滚动）不进入编辑模式', !(await p.$('.vb.editing')));
+    await longPress('.vb-row[data-w="book"]');
+    const sel = () => p.$$eval('.vb-row.sel', r => r.map(x => x.dataset.w));
+    ok('T47 长按进入编辑模式，被长按的一行已选中；底部标签栏隐藏', !!(await p.$('.vb.editing')) && JSON.stringify(await sel()) === '["book"]' && !(await p.isVisible('#tabs')), JSON.stringify(await sel()));
+    await p.click('.vb-row[data-w="book"]');
+    ok('T47 长按松手后紧接着的一次点击不会取消刚选中的行', JSON.stringify(await sel()) === '["book"]', JSON.stringify(await sel()));
+    ok('T47 长按松手后停留在单词本页，不进入单词卡片', /#\/books$/.test(p.url()), p.url());
+    ok('T47 底部按钮显示已选数量', /移出单词本（1）/.test(await p.textContent('#vb-remove')) && !(await p.$eval('#vb-remove', b => b.disabled)));
+    await p.waitForTimeout(400);
+    await p.click('.vb-row[data-w="apple"]'); await p.click('.vb-row[data-w="book"]');
+    ok('T47 点按行切换选中', JSON.stringify(await sel()) === '["apple"]' && /#\/books$/.test(p.url()), JSON.stringify(await sel()));
+    await p.click('#vb-pick-all');
+    ok('T47 全选', (await sel()).length === 3 && /取消全选/.test(await p.textContent('#vb-pick-all')));
+    await p.click('#vb-pick-all');
+    ok('T47 取消全选后没有选中，移出按钮不可点', (await sel()).length === 0 && await p.$eval('#vb-remove', b => b.disabled));
+    await p.click('#vb-cancel'); await p.waitForTimeout(200);
+    ok('T47 「取消」退出编辑模式，显示原列表和标签栏', !(await p.$('.vb.editing')) && !!(await p.$('#vb-all')) && await p.isVisible('#tabs'));
+    await longPress('.vb-row[data-w="cat"]'); await p.goBack(); await p.waitForTimeout(300);
+    ok('T47 系统返回键退出编辑模式，仍在单词本页', !(await p.$('.vb.editing')) && /#\/books$/.test(p.url()), p.url());
+    await longPress('.vb-row[data-w="cat"]'); await p.waitForTimeout(400); await p.click('.vb-row[data-w="apple"]');
+    await p.click('#vb-remove'); await p.waitForSelector('.menu');
+    ok('T47 移出前先确认', /确定将选中的 2 个单词移出单词本/.test(await p.textContent('.menu')));
+    await p.click('.menu button:has-text("取消")'); await p.waitForTimeout(150);
+    ok('T47 确认框点取消：不移出，仍在编辑模式', (await sel()).length === 2 && (await p.$$('.vb-row')).length === 3);
+    await p.click('#vb-remove'); await p.waitForSelector('.menu'); await p.click('.menu button:has-text("移出")'); await p.waitForTimeout(400);
+    const rows = await p.$$eval('.vb-row', r => r.map(x => x.dataset.w));
+    ok('T47 移出后退出编辑模式，列表只剩未选的词', JSON.stringify(rows) === '["book"]' && !(await p.$('.vb.editing')) && /#\/books$/.test(p.url()), JSON.stringify(rows));
+    ok('T47 移出有提示', (await p.evaluate(() => window.__toasts || [])).some(t => /已移出 2 个单词/.test(t)) || /已移出 2 个单词/.test(await p.textContent('#toast')));
+    await p.waitForTimeout(600);
+    const all = await idbAll(p); const by = id => all.find(x => x.id === id);
+    ok('T47 同一个词的几张卡（cat、Cat）都移出（deleted），其他卡不动', by('vocab_cat').deleted && by('vocab_Cat2').deleted && by('vocab_apple').deleted && !by('vocab_book').deleted, JSON.stringify(['vocab_cat', 'vocab_Cat2', 'vocab_apple', 'vocab_book'].map(i => [i, by(i).deleted])));
+    ok('T47 学习进度和例句不受影响', by('wgw_en_apple') && !by('wgw_en_apple').deleted && by('wgw_en_apple').data.iv === 3 && by('wgs_en_apple') && !by('wgs_en_apple').deleted);
+    ok('T47 移出的卡片标记为待同步', by('vocab_cat').dirty && by('vocab_apple').dirty);
+    ok('T47 无脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+
+  // T48 练习题上方不再显示多余的提问（#72）
+  { const { c, p } = await ctx({ items: base([item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 1, qtypes: { choice: false, rate: true }, maxExtra: 0 })], 1) });
+    await p.goto(BASE + '#/learn'); await toQuiz(p); await p.waitForSelector('#qbox button[data-g]', { timeout: 20000 });
+    const txt = await p.textContent('#qbox');
+    ok('T48 「认识 / 模糊 / 不认识」上方没有提问文字', !/是否认识/.test(txt) && !(await p.$('#qbox .ask')), txt.replace(/\s+/g, ' ').slice(0, 80));
+    await p.screenshot({ path: '/tmp/wordgo-u-rate.png' });
+    await c.close(); }
+  { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'wordgo.js'), 'utf8');
+    ok('T48 释义选择题也不再有「选择加粗单词的释义」', !/选择加粗单词的释义|是否认识加粗的单词/.test(src)); }
+
+  // T49 图标换成定稿的蜡笔版（#69）：两个主题的 App 内图标、favicon、manifest 都指向新素材
+  { const fs = require('fs'), path = require('path'), crypto = require('crypto');
+    const md5 = f => crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex');
+    const NEW = '/mnt/project-files/单词go/主题图标/';
+    const pairs = [['gull', '海鸥'], ['dog', '小狗']];
+    if (fs.existsSync(NEW)) ok('T49 仓库图标与定稿素材一致（svg、180、192、512）', pairs.every(([a, b]) => ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'].every(f => md5(path.join(__dirname, '..', 'icons', a, f)) === md5(path.join(NEW, b, f)))));
+    const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin: 'dog' } });
+    await p.goto(BASE); await p.waitForSelector('.est-card');
+    const dog = await p.evaluate(() => ({ fav: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href') }));
+    ok('T49 小狗主题：favicon、apple-touch-icon 用小狗图标', dog.fav === 'icons/dog/icon-192.png' && dog.touch === 'icons/dog/icon-180.png', JSON.stringify(dog));
+    const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest-dog.webmanifest'), 'utf8')); const mg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
+    ok('T49 manifest 图标路径：海鸥 gull、小狗 dog', JSON.stringify(m).includes('icons/dog/icon-512.png') && JSON.stringify(mg).includes('icons/gull/icon-512.png'));
+    await c.close(); }
+
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();

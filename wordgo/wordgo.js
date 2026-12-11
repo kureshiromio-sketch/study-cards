@@ -872,7 +872,7 @@ const QTYPES = {
       const ds = C.choiceDistractors(right, rights, near.map(w => entry(w).mean));
       if (ds.length < 3) return false;
       const opts = shuffle([right, ...ds]);
-      ctx.el.innerHTML = `<div class="ask">选择加粗单词的释义</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      ctx.el.innerHTML = `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
         <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">跳过</button></div>`;
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
@@ -889,7 +889,7 @@ const QTYPES = {
   rate: {
     name: "自我评估",
     render(ctx) {
-      ctx.el.innerHTML = `<div class="ask">是否认识加粗的单词？</div><div class="rate3"><button data-g="3" class="ok">认识</button><button data-g="2" class="secondary">模糊</button><button data-g="1" class="danger">不认识</button></div>
+      ctx.el.innerHTML = `<div class="rate3"><button data-g="3" class="ok">认识</button><button data-g="2" class="secondary">模糊</button><button data-g="1" class="danger">不认识</button></div>
         <div class="row qx"><button class="ghost small" data-x="skip">跳过</button></div>`;
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
@@ -920,7 +920,7 @@ function say(text, auto) {
 
 // ---------- 页面 ----------
 // 没有标题栏：右上角固定「☰」菜单；二级页面左上角有小返回图标（系统返回手势同样有效）
-const view = { name: "", gen: 0, filter: null, vb: { all: false, open: new Set() } };
+const view = { name: "", gen: 0, filter: null, vb: { all: false, open: new Set() }, vbEdit: null };
 function setTop(back) {
   const b = $("#back"); b.hidden = !back; b.onclick = back ? () => { location.hash = back; } : null;
   document.body.classList.toggle("has-back", !!back);
@@ -1087,15 +1087,71 @@ function finishTest() {
 
 // ---------- 单词本（底部 tab）：只放用户自己的生词 ----------
 const EYE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+// 编辑模式（#51）：长按一行进入，该行自动选中；点按行切换选中，「全选」「取消」，底部「移出单词本（N）」；
+// 进入时加一条历史记录，系统返回键退出编辑模式；编辑模式下不翻释义、不进单词卡片
+const LONG_PRESS = 500;
+function vbEnterEdit(w) {
+  if (view.vbEdit) return;
+  view.vbEdit = new Set([w]); view.vbEditAt = Date.now();
+  history.pushState({ vbEdit: 1 }, "", location.href);
+  sfx("click"); booksView(view.gen);
+}
+function vbExitEdit() { // 取消、移出完成：退回进入编辑模式前的那条历史记录（popstate 里清掉编辑状态）
+  if (!view.vbEdit) return;
+  if (history.state?.vbEdit) history.back(); else { view.vbEdit = null; booksView(view.gen); }
+}
+window.addEventListener("popstate", () => { if (view.vbEdit) { view.vbEdit = null; if (view.name === "books") booksView(view.gen); } });
 async function booksView(g) {
   setTop(null); setTab("books");
   if (!(await needDict(g))) return;
   const list = vocabList(); const vb = view.vb;
+  const edit = view.vbEdit && list.length ? view.vbEdit : null;
+  if (view.vbEdit && !edit) view.vbEdit = null;
+  if (edit) for (const w of [...edit]) if (!list.some(x => x.w === w)) edit.delete(w); // 别处已移出的词
+  document.body.classList.toggle("vb-editing", !!edit);
   const shown = x => vb.all || vb.open.has(x.w);
-  V().innerHTML = list.length ? `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="显示全部释义" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${list.length} 个单词</span></div>
-    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="显示释义" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${esc(x.raw)}</b><span class="vb-m"><span>${esc(x.mean) || "（无释义）"}</span></span></div>`).join("")}</div>`
-    : `<div class="card empty top-gap">暂无单词</div>`;
+  const allOn = edit && edit.size === list.length;
+  V().innerHTML = !list.length ? `<div class="card empty top-gap">暂无单词</div>`
+    : edit ? `<div class="vb-head vb-edit-head"><button class="ghost small" id="vb-cancel">取消</button><span class="muted grow center">已选择 ${edit.size} 个</span><button class="ghost small" id="vb-pick-all">${allOn ? "取消全选" : "全选"}</button></div>
+    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${esc(x.raw)}</b><span class="vb-m"></span></div>`).join("")}</div>
+    <div class="vb-bar"><button id="vb-remove" class="danger" ${edit.size ? "" : "disabled"}>移出单词本（${edit.size}）</button></div>`
+    : `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="显示全部释义" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${list.length} 个单词</span></div>
+    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="显示释义" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${esc(x.raw)}</b><span class="vb-m"><span>${esc(x.mean) || "（无释义）"}</span></span></div>`).join("")}</div>`;
+  if (edit) {
+    $("#vb-cancel").onclick = () => { sfx("click"); vbExitEdit(); };
+    $("#vb-pick-all").onclick = () => { sfx("click"); if (allOn) edit.clear(); else list.forEach(x => edit.add(x.w)); booksView(view.gen); };
+    $("#vb-remove").onclick = async () => {
+      const words = new Set(edit); if (!words.size) return;
+      const c0 = store.ctx();
+      if (!(await confirmBox(`确定将选中的 ${words.size} 个单词移出单词本？`, "移出"))) return;
+      // 同一个词可能有几张卡（刷题 App 加的写法不同）：都移出，否则这个词还会留在单词本里。只改单词本，不动学习进度和例句
+      const ids = vocabCards().filter(c => words.has(toWord(c.data.q))).map(c => c.id);
+      inCtx(c0, () => remove(ids));
+      sfx("correct"); toast(`已移出 ${words.size} 个单词`);
+      vbExitEdit();
+    };
+    V().onclick = ev => {
+      const row = ev.target.closest(".vb-row"); if (!row) return;
+      if (Date.now() - (view.vbEditAt || 0) < 400) return; // 长按松手时的那次点击不算（不然刚选中的行又被取消）
+      const w = row.dataset.w;
+      if (edit.has(w)) edit.delete(w); else edit.add(w);
+      sfx("click"); booksView(view.gen);
+    };
+    return;
+  }
+  // 长按：按住 500ms、手指没有明显移动
+  let press = null, suppress = false;
+  const endPress = () => { if (press) { clearTimeout(press.t); press = null; } };
+  V().onpointerdown = ev => {
+    const row = ev.target.closest(".vb-row"); if (!row || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+    endPress();
+    press = { x: ev.clientX, y: ev.clientY, t: setTimeout(() => { press = null; suppress = true; vbEnterEdit(row.dataset.w); }, LONG_PRESS) };
+  };
+  V().onpointermove = ev => { if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) endPress(); };
+  V().onpointerup = V().onpointercancel = endPress;
+  V().oncontextmenu = ev => { if (ev.target.closest(".vb-row")) ev.preventDefault(); };
   V().onclick = ev => {
+    if (suppress) { suppress = false; return; } // 长按松手后的那次点击不算
     if (ev.target.closest("#vb-all")) { vb.all = !vb.all; vb.open.clear(); sfx("click"); return booksView(view.gen); }
     const row = ev.target.closest(".vb-row"); if (!row) return;
     const w = row.dataset.w;
@@ -1572,6 +1628,8 @@ async function route() {
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
   if (view.name === "test" && name !== "test") test = null;
   if (view.name === "book" && name !== "book") view.filter = null;
+  if (view.name === "books" && name !== "books") { view.vbEdit = null; document.body.classList.remove("vb-editing"); }
+  V().onpointerdown = V().onpointermove = V().onpointerup = V().onpointercancel = V().oncontextmenu = null;
   view.name = study ? "learn" : name || "home";
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
   applyChrome();
