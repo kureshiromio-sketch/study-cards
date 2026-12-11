@@ -12,8 +12,8 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.04";
-const VERSION = "1.04";
+import * as C from "./core.js?v=1.05a";
+const VERSION = "1.05a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -333,34 +333,50 @@ function extractJSON(s) {
   throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" });
 }
 // 超时 45 秒；超时、网络错误、429、5xx 自动重试一次；换账号会取消。请求次数上限只在云端代理（超限返回 limit，不重试）
-async function callAI(system, user, maxTokens = 2500) {
+// onText(全文)：有它时用流式返回，每收到一段就回调一次（例句逐句显示，#42）；服务商或代理不支持流式时照常整段返回
+async function callAI(system, user, maxTokens = 2500, onText) {
   const A = aiConf();
   if (A.off) throw Object.assign(new Error("AI 未启用"), { noKey: true });
   if (A.why) throw Object.assign(new Error(A.why), { noKey: true });
   if (!A.model) throw new Error("未设置模型");
   let auth; try { auth = await ai.headers(); } catch (e) { throw Object.assign(e, { noKey: true }); }
   const ep = epoch;
+  const stream = onText ? (A.p === "claude" ? { stream: true } : { stream: true, ...(A.p !== "custom" ? { stream_options: { include_usage: true } } : {}) }) : {};
   for (let attempt = 0; ; attempt++) {
     const ac = new AbortController(); aborters.add(ac);
-    let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; ac.abort(); }, 45000);
-    let res, err;
+    let timedOut = false, timer = 0;
+    const arm = () => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ac.abort(); }, 45000); }; // 流式时按「多久没收到新内容」计时
+    arm();
+    let res, err, text = "";
     try {
       if (A.p === "claude") {
         res = await fetch(ai.url("claude") + "/v1/messages", { method: "POST", signal: ac.signal,
           headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...auth },
-          body: JSON.stringify({ model: A.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }) });
+          body: JSON.stringify({ model: A.model, max_tokens: maxTokens, ...stream, system, messages: [{ role: "user", content: user }] }) });
       } else {
         const tokenField = A.p === "openai" ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens };
         res = await fetch(ai.url(A.p) + "/chat/completions", { method: "POST", signal: ac.signal,
           headers: { "Content-Type": "application/json", ...auth },
-          body: JSON.stringify({ model: A.model, ...tokenField, ...(PROVIDERS[A.p].json ? { response_format: { type: "json_object" } } : {}), messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
+          body: JSON.stringify({ model: A.model, ...tokenField, ...stream, ...(PROVIDERS[A.p].json ? { response_format: { type: "json_object" } } : {}), messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
+      }
+      if (res.ok && onText && /event-stream/.test(res.headers.get("content-type") || "")) {
+        const rd = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (ep !== epoch) { try { ac.abort(); } catch {} break; }
+          arm();
+          const r = C.sseText(buf, done ? dec.decode() + "\n" : dec.decode(value, { stream: true })); buf = r.buf;
+          if (r.text) { text += r.text; onText(text); }
+          if (done) break;
+        }
+        res = { ok: true, streamed: true };
       }
     } catch (e) { err = e; }
     finally { clearTimeout(timer); aborters.delete(ac); }
     if (ep !== epoch || (err && err.name === "AbortError" && !timedOut)) throw Object.assign(new Error("已取消"), { cancelled: true });
     if (err) {
-      if (attempt >= 1) throw Object.assign(new Error(timedOut ? "请求超时" : "无法连接 AI 服务"), { kind: timedOut ? "timeout" : "network" });
+      // 已经收到一部分（例句已经显示出来）：不整段重来，由调用方只补缺的句子
+      if (attempt >= 1 || text) throw Object.assign(new Error(timedOut ? "请求超时" : "无法连接 AI 服务"), { kind: timedOut ? "timeout" : "network", partial: text });
       await sleep(2000 * (attempt + 1)); continue;
     }
     if (!res.ok) {
@@ -368,8 +384,11 @@ async function callAI(system, user, maxTokens = 2500) {
       if (e.retry && attempt < 1) { await sleep((res.status === 429 ? 5000 : 2000) * (attempt + 1)); continue; }
       throw e;
     }
-    let j; try { j = await res.json(); } catch { throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" }); }
-    const text = A.p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
+    if (!res.streamed) {
+      let j; try { j = await res.json(); } catch { throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" }); }
+      text = A.p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
+      if (text && onText) onText(text);
+    }
     if (!text) throw new Error("AI 未返回内容");
     return { text, model: A.model };
   }
@@ -391,15 +410,25 @@ Return {"items":[{"word":"...","s":[{"en":"...","m":"...","p":"..."}]}]}
 Targets:
 ${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMean(entry(x.w))}` : ""} (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
 }
-async function aiSentences(list) {
-  const { text, model } = await callAI(SENT_SYS, sentPrompt(list), 400 + 90 * list.reduce((a, x) => a + x.n, 0));
+const cleanSent = (s, model) => ({ en: s.en.trim().slice(0, 300), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model });
+// onSentence(词, 句子)：有它时用流式请求，每写完一句就回调一次（#42）。中途断开时抛错，已回调过的句子由调用方保留
+async function aiSentences(list, onSentence) {
+  const seen = new Map();
+  const onText = onSentence ? t => {
+    for (const it of C.partialItems(t)) {
+      const w = normWord(it.word); let n = seen.get(w) || 0;
+      for (; n < it.s.length; n++) onSentence(w, cleanSent(it.s[n], aiConf().model));
+      seen.set(w, n);
+    }
+  } : undefined;
+  const { text, model } = await callAI(SENT_SYS, sentPrompt(list), 400 + 90 * list.reduce((a, x) => a + x.n, 0), onText);
   const j = extractJSON(text);
   const out = new Map();
   for (const it of Array.isArray(j?.items) ? j.items : []) {
     if (!it || typeof it.word !== "string") continue;
     const ss = (Array.isArray(it.s) ? it.s : Array.isArray(it.sentences) ? it.sentences : [])
       .filter(s => s && typeof s.en === "string" && s.en.trim())
-      .map(s => ({ en: s.en.trim().slice(0, 300), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model }));
+      .map(s => cleanSent(s, model));
     out.set(normWord(it.word), ss);
   }
   return out;
@@ -414,39 +443,56 @@ function sentTarget(w) {
   const v = validSentences(w);
   return v.some(s => !st.includes(s.en)) ? 3 : Math.min(KEEP_MAX, Math.max(3, v.length + 1));
 }
-// 给一批词生成例句；不够就少留，并记下原因
+// 给一批词生成例句；不够就少留，并记下原因。
+// 流式请求：每收到一句合格的就存下并通知界面显示（#42）；中途失败时已显示的句子保留，下次只补缺的
 async function genFor(words) {
   const ep = epoch;
   const max = conf().maxExtra;
   const pool = new Map(words.map(w => [w, validSentences(w).map(s => ({ ...s, c: sentenceOk(s, w, max) }))]));
   const target = new Map(words.map(w => [w, sentTarget(w)]));
   const tooHard = new Map(words.map(w => [w, new Set()]));
+  // 收下一句：重复的、退役的、不含目标词的不要；太难的记下生词，下一轮请 AI 避开
+  const take = (w, s) => {
+    const have = pool.get(w); const hidden = wgsOf(w).hidden || [];
+    if (have.some(h => h.en.toLowerCase() === s.en.toLowerCase()) || hidden.includes(s.en)) return false;
+    const c = checkS(s.en, w);
+    if (!c.hit) return false;
+    if (c.extra <= max) { have.push({ ...s, c }); return true; }
+    c.unknown.forEach(u => tooHard.get(w).add(u)); c.names.forEach(u => tooHard.get(w).add(u)); return false;
+  };
+  // 存下：用最新的缓存（生成期间可能刚记了出现次数、退役了句子、填了译文、记了学习段展示过的句子）。
+  // 超过上限时留最容易的几句，但保持原来的先后顺序（已经显示的句子不换位置）
+  const save = (w, final) => {
+    const old = wgsOf(w);
+    const zhNow = new Map((old.s || []).filter(t => t.zh).map(t => [t.en, t.zh]));
+    const list = pool.get(w).filter(t => !(old.hidden || []).includes(t.en));
+    const keep = new Set([...list].sort((a, b) => a.c.extra - b.c.extra).slice(0, KEEP_MAX));
+    const s = list.filter(t => keep.has(t)).map(t => (zhNow.has(t.en) ? { ...t, zh: zhNow.get(t.en) } : t));
+    const data = { s: s.map(toStored), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}), ...(old.u ? { u: old.u } : {}), ...(old.st ? { st: old.st } : {}) };
+    if (final && s.length < target.get(w)) Object.assign(data, { short: "暂无符合难度要求的例句", shortMax: max });
+    put("wgs", `wgs_${LANG}_${w}`, data, 8000);
+  };
+  const live = (w, s) => { if (ep === epoch && pool.has(w) && take(w, s)) { save(w, false); genProgress(); } };
   let todo = words.filter(w => pool.get(w).length < target.get(w)).map(w => ({ w, n: target.get(w) - pool.get(w).length + 1, old: [...pool.get(w).map(s => s.en), ...(wgsOf(w).hidden || [])].slice(-8) }));
+  let resumed = false;
   for (let round = 0; round < 3 && todo.length; round++) {
-    const got = await aiSentences(todo);
+    let got;
+    try { got = await aiSentences(todo, live); }
+    catch (e) { // 流式中途断开或超时：已收到的句子已经存下；自动再请求一次，只补缺的
+      if (!e.partial || resumed || ep !== epoch) throw e;
+      resumed = true; got = new Map();
+    }
     if (ep !== epoch) return;
     const next = [];
     for (const x of todo) {
+      for (const s of got.get(x.w) || []) take(x.w, s); // 流式时已经收过的会当作重复跳过；这里补上逐句解析漏掉的
       const have = pool.get(x.w); const hidden = wgsOf(x.w).hidden || [];
-      for (const s of got.get(x.w) || []) {
-        if (have.some(h => h.en.toLowerCase() === s.en.toLowerCase()) || hidden.includes(s.en)) continue;
-        const c = checkS(s.en, x.w);
-        if (!c.hit) continue;
-        if (c.extra <= max) have.push({ ...s, c }); else { c.unknown.forEach(u => tooHard.get(x.w).add(u)); c.names.forEach(u => tooHard.get(x.w).add(u)); }
-      }
       if (have.length < target.get(x.w)) next.push({ w: x.w, n: target.get(x.w) - have.length + 1, avoid: [...tooHard.get(x.w)].slice(0, 15), old: [...have.map(s => s.en), ...hidden].slice(-8) });
     }
     todo = next;
   }
   if (ep !== epoch) return;
-  for (const w of words) {
-    const old = wgsOf(w); // 用最新的缓存：生成期间可能刚记了出现次数、退役了句子、填了译文
-    const zhNow = new Map((old.s || []).filter(t => t.zh).map(t => [t.en, t.zh]));
-    const s = pool.get(w).filter(t => !(old.hidden || []).includes(t.en)).sort((a, b) => a.c.extra - b.c.extra).slice(0, KEEP_MAX).map(t => (zhNow.has(t.en) ? { ...t, zh: zhNow.get(t.en) } : t));
-    const data = { s: s.map(toStored), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}), ...(old.u ? { u: old.u } : {}), ...(old.st ? { st: old.st } : {}) };
-    if (s.length < target.get(w)) Object.assign(data, { short: "暂无符合难度要求的例句", shortMax: max });
-    put("wgs", `wgs_${LANG}_${w}`, data, 8000);
-  }
+  for (const w of words) save(w, true);
 }
 // 换掉一句不自然的（同样的难度规则）
 const swapping = new Set();
@@ -637,6 +683,8 @@ function urgentSentences(w) {
   if (mine.length) runBatch(mine); else wantSentences([w]);
 }
 const waitGen = () => new Promise(r => gen.waiters.push(r));
+// 流式生成中每多一句：叫醒等着的界面（它们重画后如果还缺句子会再等）
+const genProgress = () => gen.waiters.splice(0).forEach(f => f());
 function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.busy.size ? "正在生成例句…" : gen.err ? "例句生成失败：" + gen.err : ""; }
 const BUFFER = () => Math.max(10, conf().round | 0);
 function topUp() {
@@ -1076,7 +1124,7 @@ function renderSentList(w, curEn, alive, study) {
   const ss = study ? studySents(w) : validSentences(w).filter(s => s.en === curEn || (d.st || []).includes(s.en) || (d.u || {})[s.en]);
   const pending = needsGen(w) && genPending(w) && (study ? ss.length < 3 : !ss.length);
   box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}"><div>${boldTarget(s.en, w)} <button class="icon-btn mini say1" aria-label="朗读">🔊</button></div><div class="muted sz">${zhHTML(w, s)}${s.m ? ` <span class="tag">${esc(s.m)}</span>` : ""} <button class="linkbtn swap">更换</button></div>
-    ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">生成中…</p>` : ss.length ? "" : `<p class="muted">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
+    ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">生成中…</p>` : ss.length && !(study && ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     $(".say1", el).onclick = () => say(s.en);

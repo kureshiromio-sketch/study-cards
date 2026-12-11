@@ -821,6 +821,55 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T43 启动询问超过 10 秒不回答：背后不显示「加载超时」；回答后正常进入首页', !stall && !!(await p.$('#go-learn')) && !(await p.$('.stall')), JSON.stringify({ stall }));
     await c.close(); }
 
+  // T44 例句逐句显示（#42）：流式返回时写完一句就显示一句；不合格的不显示、后面的句子接着排；中途断开时已显示的保留，缺的有提示，重试只补缺的
+  { const { c, p } = await ctx({ items: base([], 1), settings: { showZh: false } });
+    // 页面里接管流式例句请求：由测试一段一段推送（假服务器只能整段返回，测不出逐句）
+    await p.addInitScript(() => {
+      const of = window.fetch; window.__sx = [];
+      window.fetch = (u, o) => {
+        const body = typeof o?.body === 'string' ? o.body : '';
+        if (!/\/functions\/v1\/ai-proxy\/p\//.test(String(u)) || !/"stream":true/.test(body) || !/example sentences/.test(body)) return of(u, o);
+        let ctl; const enc = new TextEncoder();
+        const rs = new ReadableStream({ start(c) { ctl = c; } });
+        const r = { body: JSON.parse(body).messages[1].content, push: t => ctl.enqueue(enc.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: t } }] }) + '\n\n')), end: () => { ctl.enqueue(enc.encode('data: [DONE]\n\n')); ctl.close(); }, fail: () => ctl.error(new TypeError('network error')) };
+        window.__sx.push(r);
+        return Promise.resolve(new Response(rs, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
+      };
+    });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .w');
+    const w = (await p.textContent('.study-card .w')).trim();
+    const reqFor = async () => { await p.waitForFunction(w => window.__sx.some(r => new RegExp('^\\d+\\. ' + w + '(?: — | \\(|$)', 'm').test(r.body)), w, { timeout: 15000 }); return p.evaluate(w => window.__sx.findIndex(r => new RegExp('^\\d+\\. ' + w + '(?: — | \\(|$)', 'm').test(r.body) && !r.used), w); };
+    const push = (i, t) => p.evaluate(([i, t]) => window.__sx[i].push(t), [i, t]);
+    const shown = () => p.$$eval('.study-card .all-sents .s', a => a.map(x => x.firstElementChild.textContent.replace('🔊', '').trim()));
+    const s1 = `I want to ${w} it now.`, s2 = `We can ${w} this today.`, s3 = `They will ${w} that again.`, s4 = `You should ${w} more often.`;
+    let i = await reqFor();
+    await push(i, `{"items":[{"word":"${w}","s":[{"en":"${s1}","m":"义1","p":"v"},{"en":"We c`);
+    await p.waitForFunction(() => document.querySelectorAll('.study-card .all-sents .s').length === 1, null, { timeout: 5000 }).catch(() => {});
+    const a1 = await shown(); const wait1 = !!(await p.$('.study-card .gen-wait'));
+    ok('T44 第一句写完就显示，不等后面的句子；下面显示「生成中」', a1.length === 1 && a1[0] === s1 && wait1, JSON.stringify({ a1, wait1 }));
+    await push(i, `an never ${w} the ostentatious philatelist.","m":"x","p":"v"},{"en":"${s2}","m":"义2","p":"v"},`);
+    await p.waitForFunction(() => document.querySelectorAll('.study-card .all-sents .s').length === 2, null, { timeout: 5000 }).catch(() => {});
+    const a2 = await shown();
+    ok('T44 不合格的句子不显示，下一句合格的接在后面，已显示的不换位置', JSON.stringify(a2) === JSON.stringify([s1, s2]), JSON.stringify(a2));
+    await p.evaluate(i => { window.__sx[i].used = true; window.__sx[i].fail(); }, i);
+    // 断开后自动再请求一次（只补缺的）；这一次也连不上（连同请求本身的一次重试）才显示失败
+    let auto = 0;
+    for (let t = 0; t < 60 && !(await p.$('.study-card .all-sents .retry-gen')); t++) {
+      const n = await p.evaluate(w => { let n = 0; for (const r of window.__sx) if (!r.used && new RegExp('^\\d+\\. ' + w + '(?: — | \\(|$)', 'm').test(r.body)) { r.used = true; r.fail(); n++; } return n; }, w);
+      auto += n; await p.waitForTimeout(250);
+    }
+    const a3 = await shown(); const why = await p.textContent('.study-card .all-sents').catch(() => '');
+    ok('T44 中途断开：自动再请求一次；仍失败时已显示的两句保留，缺的一句提示失败原因并可重试', auto >= 1 && JSON.stringify(a3) === JSON.stringify([s1, s2]) && /例句生成失败：/.test(why) && !!(await p.$('.study-card .all-sents .retry-gen')), JSON.stringify({ auto, a3, why }));
+    await p.click('.study-card .all-sents .retry-gen');
+    i = await reqFor();
+    const body2 = await p.evaluate(i => window.__sx[i].body, i);
+    await push(i, `{"items":[{"word":"${w}","s":[{"en":"${s3}","m":"义3","p":"v"},{"en":"${s4}","m":"义4","p":"v"}]}]}`); await p.evaluate(i => window.__sx[i].end(), i);
+    await p.waitForFunction(() => document.querySelectorAll('.study-card .all-sents .s').length === 3 && !document.querySelector('.study-card .gen-wait'), null, { timeout: 10000 }).catch(() => {});
+    const a4 = await shown();
+    ok('T44 重试只补缺的句子（请求里带上已有的两句），补上后共 3 句，前两句顺序不变', JSON.stringify(a4) === JSON.stringify([s1, s2, s3]) && body2.includes(s1) && body2.includes(s2) && /\(write [1-3] sentences\)/.test(body2), JSON.stringify({ a4, body2: body2.slice(-300) }));
+    ok('T44 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T40 双主题：海鸥（默认）和小狗；配色、底栏、App 内图标、favicon、manifest 一起换；深色以皇家蓝为底
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', theme: 'light' } });
     const look = () => p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, bg: cs('body').backgroundColor, tabs: cs('#tabs').backgroundColor, tabsR: cs('#tabs').borderRadius, tabsB: cs('#tabs').bottom, on: cs('#tabs a.on').color, icon: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), manifest: document.querySelector('link[rel="manifest"]').getAttribute('href'), tc: document.querySelector('meta[name="theme-color"]').content, btn: document.querySelector('#go-learn') ? cs('#go-learn').backgroundColor : '' }; });
