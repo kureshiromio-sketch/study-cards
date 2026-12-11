@@ -28,14 +28,14 @@ export const MODES = {
 export let PRIORS = defaultPriors();
 export function defaultPriors() {
   return {
-    theta: { from: Math.log(200), to: Math.log(40000), n: 30 },
+    theta: { from: Math.log(200), to: Math.log(40000), n: 20 },
     s: [1.317, 1.923, 2.5, 3.249, 4.745], sW: [1, 1, 1, 1, 1],
     kappa: [7.62, 15, 29.52], kappaW: [1, 1, 1],
     v: [0.0693, 0.1427, 0.2211, 0.3469], vW: [1, 1, 1, 1],
     lambda: [0, 0.5, 1], lambdaW: [1, 1, 1], // 趋势形状（M1 增加，待教研确认）：0 = 任务书原式，1 = 随排名线性
     eps: 0.02, // 局部偏离分量（M1 增加，待教研确认）
     u: 0.9, c1: 0.9, c0: 0.3, fakePower: 0,
-    pGrid: 40, pMin: 0.001, samples: 3000,
+    pGrid: 28, pMin: 0.001, samples: 3000,
   };
 }
 // 只给模拟器做敏感性分析用：换先验（界面不调用）

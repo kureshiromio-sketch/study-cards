@@ -28,6 +28,10 @@ export const GENS = {
   G2: (V50) => (w, r) => (tagOf.get(w) & 3) ? Math.min(0.98, g1(V50)(r) + 0.25) : g1(V50)(r),
   G3: (V50, ur) => { const pb = 8 + Math.floor(ur() * 3); return (w, r) => bandIdx(r) === pb ? Math.max(0.5, g1(V50)(r)) : g1(V50)(r); },
   G4: (V50) => (w, r) => bandIdx(r) === 3 ? Math.max(0, g1(V50)(r) - 0.3) : g1(V50)(r),
+  // G6：ln(排名) 上的 logistic（s=2.5），每个词另加独立的 logit 偏移 N(0, 1)（教研定稿）
+  G6: (V50, ur) => (w, r) => { let z = 0; for (let i = 0; i < 12; i++) z += ur(); return 1 / (1 + Math.exp(-(2.5 * (Math.log(V50) - Math.log(r)) + (z - 6)))); },
+  // G7：ln(排名) 上的分段线性：V50/3 之前 0.97，到 3·V50 线性降到 0.02，之后 0.02（教研定稿）
+  G7: (V50) => (w, r) => { const x = (Math.log(r) - Math.log(V50 / 3)) / (2 * Math.log(3)); return x <= 0 ? 0.97 : x >= 1 ? 0.02 : 0.97 - 0.95 * x; },
   G5: (V50, ur) => { const dz = C.BANDS.map(() => { let z = 0; for (let i = 0; i < 12; i++) z += ur(); return (z - 6) * 0.1; }); return (w, r) => clamp01(g1(V50)(r) + dz[bandIdx(r)]); },
 };
 // 作答者：u 认识时说认识，v 不认识时说认识，g 假词说认识，c1/c0 抽查答对率
@@ -41,7 +45,7 @@ export const RESP = {
   R7: { u: 0.95, v: 0.05, c1: 0.75, c0: 0.35, g: 0.05 },
 };
 export const LEVELS = [800, 2000, 4000, 8000, 15000, 25000];
-export const CORE = new Set(["G1", "G2"].flatMap(g => ["R1", "R2"].flatMap(r => LEVELS.map(l => `${g}·${r}·${l}`))));
+export const CORE = new Set(["G1", "G2", "G6", "G7"].flatMap(g => ["R1", "R2"].flatMap(r => LEVELS.map(l => `${g}·${r}·${l}`))));
 export const SCENARIOS = Object.keys(GENS).flatMap(g => Object.keys(RESP).flatMap(r => LEVELS.map(l => [`${g}·${r}·${l}`, g, r, l])));
 
 // ---------- 一个模拟用户 ----------
@@ -92,17 +96,24 @@ function runV2(user, beh, mode, seed, max) {
     let cand = 0, miss = 0;
     e.bands.forEach((b, i) => { if (!b.skip) return; for (const w of pop.bands[i].words) if (!tested.has(w)) { cand++; if (!user.know.has(w)) miss++; } });
     const ver = T.ans.filter(a => a.ver === "correct"), self = T.ans.filter(a => !a.fake && a.yes && !a.ver);
-    out.skip = { gate: e.skipGate, cand, miss, verN: ver.length, verMiss: ver.filter(a => !user.know.has(a.w)).length, selfN: self.length, selfMiss: self.filter(a => !user.know.has(a.w)).length };
+    out.skip = { gate: e.skipGate, cand, miss, truth: user.truth, verN: ver.length, verMiss: ver.filter(a => !user.know.has(a.w)).length, selfN: self.length, selfMiss: self.filter(a => !user.know.has(a.w)).length };
     // 段认识率误差（#75 按认识率分档用）：测过和没测过的段分开
     out.bandErr = e.bands.map((b, i) => ({ t: b.tested, err: Math.abs(b.p - pop.bands[i].words.filter(w => user.know.has(w)).length / pop.bands[i].N) }));
   }
   return out;
 }
 
-function oneRep(sc, i, seedBase) {
+// lite：压力测试格只跑一个种子（不算重测），不跑匹配题量；sens：敏感性只跑 V2 完整一个种子
+function oneRep(sc, i, seedBase, lite, sens) {
   const [, gen, resp, V50] = sc; const beh = RESP[resp];
   const user = makeUser(gen, V50, seedBase + i);
   const out = { truth: user.truth };
+  if (sens) { out["V2完整#0"] = runV2(user, beh, "full", (seedBase + i) * 2 + 1); return out; }
+  if (lite) {
+    const s = (seedBase + i) * 2 + 1;
+    out["V2完整#0"] = runV2(user, beh, "full", s); out["V2快速#0"] = runV2(user, beh, "quick", s); out["V1#0"] = runV1(user, beh, s);
+    return out;
+  }
   for (const k of [0, 1]) {
     const s = (seedBase + i) * 2 + k + 1;
     const full = runV2(user, beh, "full", s);
@@ -122,7 +133,7 @@ export const PRIOR_VARIANTS = {
   main: {},
   m正态: { thetaW: Array.from({ length: 30 }, (_, t) => { const th = Math.log(200) + (Math.log(40000) - Math.log(200)) * t / 29; return Math.exp(-0.5 * ((th - Math.log(3000)) / 1.2) ** 2); }) },
   s中位1_5: { s: lnq(1.5, 0.5, Z5) }, s中位4: { s: lnq(4, 0.5, Z5) },
-  任务书原式λ0: { lambda: [0], lambdaW: [1] },
+  任务书原式λ0: { lambda: [0], lambdaW: [1] }, eps0: { eps: 0 }, eps0_05: { eps: 0.05 },
   kappa5: { kappa: [5], kappaW: [1] }, kappa50: { kappa: [50], kappaW: [1] },
   u0_9: {}, u0_95: { u: 0.95 }, u0_83: { u: 0.83 },
   v均值0_1: { v: [0.0347, 0.0714, 0.1106, 0.1735] }, v均值0_3: { v: [0.104, 0.214, 0.332, 0.52] },
@@ -134,11 +145,12 @@ const median = a => { const b = [...a].sort((x, y) => x - y); return b[b.length 
 function summarize(reps) {
   const res = { n: reps.length, truthMean: Math.round(mean(reps.map(r => r.truth))) };
   for (const m of METHODS) {
+    if (!reps[0][m + "#0"]) continue;
     const xs = reps.map(r => ({ t: r.truth, a: r[m + "#0"], b: r[m + "#1"] }));
     const err = xs.map(x => x.a.est - x.t);
     res[m] = {
       bias: Math.round(mean(err)), MAE: Math.round(mean(err.map(Math.abs))), relMAE: +mean(xs.map(x => Math.abs(x.a.est - x.t) / Math.max(x.t, 1))).toFixed(3), RMSE: Math.round(Math.sqrt(mean(err.map(e => e * e)))),
-      retestSD: Math.round(Math.sqrt(mean(xs.map(x => (x.a.est - x.b.est) ** 2)) / 2)),
+      retestSD: xs[0].b ? Math.round(Math.sqrt(mean(xs.map(x => (x.a.est - x.b.est) ** 2)) / 2)) : null,
       cover90: +mean(xs.map(x => x.a.lo <= x.t && x.t <= x.a.hi ? 1 : 0)).toFixed(3),
       width: Math.round(mean(xs.map(x => x.a.hi - x.a.lo))), items: +mean(xs.map(x => x.a.items)).toFixed(1), realMedian: median(xs.map(x => x.a.real)), ops: +mean(xs.map(x => x.a.ops)).toFixed(1),
     };
@@ -146,6 +158,8 @@ function summarize(reps) {
     if (m === "V2完整" || m === "V2完整·V1题量") {
       const sk = xs.map(x => x.a.skip); const sum = k => sk.reduce((s, x) => s + x[k], 0);
       res[m].skip = { gateRate: +mean(sk.map(x => x.gate ? 1 : 0)).toFixed(3), repsWithCand: sk.filter(x => x.cand > 0).length, cand: sum("cand"), miss: sum("miss"), missRate: sum("cand") ? +(sum("miss") / sum("cand")).toFixed(4) : null,
+        coverage: +mean(sk.map(x => x.cand / Math.max(1, x.truth))).toFixed(4),
+        repMissUpper95: (() => { const rs = sk.filter(x => x.cand).map(x => x.miss / x.cand); if (!rs.length) return null; const m = mean(rs), sd = Math.sqrt(mean(rs.map(x => (x - m) ** 2))); return +(m + 1.645 * sd / Math.sqrt(rs.length)).toFixed(4); })(),
         repMissMax: sk.filter(x => x.cand).length ? +Math.max(...sk.filter(x => x.cand).map(x => x.miss / x.cand)).toFixed(3) : null,
         verN: sum("verN"), verMissRate: sum("verN") ? +(sum("verMiss") / sum("verN")).toFixed(4) : null, selfN: sum("selfN"), selfMissRate: sum("selfN") ? +(sum("selfMiss") / sum("selfN")).toFixed(4) : null };
       const be = xs.flatMap(x => x.a.bandErr);
@@ -158,8 +172,8 @@ function summarize(reps) {
 if (isMainThread) {
   const arg = k => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : null; };
   const coreReps = +(arg("reps") || 100), stressReps = +(arg("stress") || coreReps), seedBase = +(arg("seedBase") || 1000);
-  const onlyRe = arg("only") ? new RegExp(arg("only")) : null;
-  const scs = SCENARIOS.filter(s => !onlyRe || onlyRe.test(s[0]));
+  const onlyRe = arg("only") ? new RegExp(arg("only")) : null; const sens = process.argv.includes("--sens"); const coreOnly = process.argv.includes("--core");
+  const scs = SCENARIOS.filter(s => (!onlyRe || onlyRe.test(s[0])) && (!coreOnly || CORE.has(s[0])));
   const nw = Math.max(1, Math.min(cpus().length, 8));
   console.log(`总体 N=${pop.total}，指纹 ${pop.hash}，问题 ${pop.issues.length} 条；各段 N=${pop.bands.map(b => b.N).join(",")}`);
   console.log(`场景 ${scs.length} 个（核心 ${coreReps} 人/格，其余 ${stressReps} 人/格），种子基数 ${seedBase}，${nw} 个进程；算法 ${V2.ALGORITHM_VERSION}`);
@@ -170,18 +184,18 @@ if (isMainThread) {
   for (let i = jobs.length - 1; i > 0; i--) { const j = (i * 7919) % (i + 1); [jobs[i], jobs[j]] = [jobs[j], jobs[i]]; } // 打散，各进程负载均匀
   const per = Math.ceil(jobs.length / nw);
   const outs = await Promise.all(Array.from({ length: nw }, (_, k) => new Promise((res, rej) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.slice(k * per, (k + 1) * per), seedBase, pv } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.slice(k * per, (k + 1) * per), seedBase, pv, sens } });
     w.on("message", res); w.on("error", rej);
   })));
   const by = {}; for (const o of outs.flat()) (by[o.sc] ||= []).push(o.r);
   console.log("\n场景\t真值\t方法\t偏差\t相对MAE\t重测SD\t90%覆盖\t区间宽\t真词中位\t操作数\t低质量\t筛除候选\t误筛率");
   for (const sc of scs) {
     const R = results[sc[0]] = summarize(by[sc[0]]);
-    for (const m of METHODS) { const x = R[m]; console.log([sc[0] + (CORE.has(sc[0]) ? "*" : ""), R.truthMean, m, x.bias, x.relMAE, x.retestSD, x.cover90, x.width, x.realMedian, x.ops, x.lowQuality ?? "", x.skip ? x.skip.cand : "", x.skip ? x.skip.missRate ?? "不适用" : ""].join("\t")); }
+    for (const m of METHODS) { const x = R[m]; if (!x) continue; console.log([sc[0] + (CORE.has(sc[0]) ? "*" : ""), R.truthMean, m, x.bias, x.relMAE, x.retestSD, x.cover90, x.width, x.realMedian, x.ops, x.lowQuality ?? "", x.skip ? x.skip.cand : "", x.skip ? x.skip.missRate ?? "不适用" : ""].join("\t")); }
   }
   console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
-  const out = arg("out"); if (out) writeFileSync(out, JSON.stringify({ algorithm: V2.ALGORITHM_VERSION, priorVariant: pv, priors: V2.PRIORS, modes: V2.MODES, skip: V2.SKIP, population: { N: pop.total, hash: pop.hash, bands: pop.bands.map(b => ({ a: b.a, b: b.b, N: b.N, rankMid: b.rankMid })) }, coreReps, stressReps, seedBase, results }, null, 1));
+  const out = arg("out"); if (out) writeFileSync(out, JSON.stringify({ algorithm: V2.ALGORITHM_VERSION, commit: process.env.COMMIT || null, priorVariant: pv, sens, priors: V2.PRIORS, modes: V2.MODES, skip: V2.SKIP, population: { N: pop.total, hash: pop.hash, bands: pop.bands.map(b => ({ a: b.a, b: b.b, N: b.N, rankMid: b.rankMid })) }, coreReps, stressReps, seedBase, results }, null, 1));
 } else {
-  const { jobs, seedBase, pv } = workerData; V2.setPriors(PRIOR_VARIANTS[pv]);
-  parentPort.postMessage(jobs.map(([sc, i]) => ({ sc: sc[0], r: oneRep(sc, i, seedBase) })));
+  const { jobs, seedBase, pv, sens } = workerData; V2.setPriors(PRIOR_VARIANTS[pv]);
+  parentPort.postMessage(jobs.map(([sc, i]) => ({ sc: sc[0], r: oneRep(sc, i, seedBase, !CORE.has(sc[0]), sens) })));
 }
