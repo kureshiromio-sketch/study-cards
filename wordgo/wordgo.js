@@ -101,7 +101,7 @@ let epoch = 0;
 let curOwner = null;      // 内存里这些数据属于哪个账号（null = 未登录时的本机数据）
 let locked = false;       // 本机数据属于某个账号，但现在没登录：不显示也不读写
 const aborters = new Set();
-function bumpEpoch() { epoch++; for (const a of aborters) try { a.abort(); } catch {} aborters.clear(); gen.want = []; gen.busy.clear(); gen.failed.clear(); gen.err = ""; gen.noKey = false; notes.busy.clear(); notes.failed.clear(); zh.queue.clear(); zh.busy.clear(); zh.failed.clear(); sess = null; test = null; knownCache = null; wordsCache.clear(); }
+function bumpEpoch() { epoch++; for (const a of aborters) try { a.abort(); } catch {} aborters.clear(); gen.want = []; gen.busy.clear(); gen.failed.clear(); gen.err = ""; gen.noKey = false; notes.busy.clear(); notes.failed.clear(); zh.queue.clear(); zh.busy.clear(); zh.failed.clear(); zh.mem.clear(); sess = null; test = null; knownCache = null; wordsCache.clear(); }
 const ownerKey = () => curOwner || "guest";
 
 // ---------- 设置（每台设备各自保存：AI Key、朗读、用量）----------
@@ -543,43 +543,11 @@ async function genFor(words) {
   if (ep !== epoch) return;
   for (const w of words) save(w, true);
 }
-// 换掉一句不自然的（同样的难度规则）
-const swapping = new Set();
-// 和补句一样最多请求 3 轮，太难的生词下一轮请 AI 避开；一句合格的都没有时原句保留不动（之前会把原句退役，例句栏变成「暂无例句」）
-async function replaceSentence(w, en) {
-  if (swapping.has(w)) throw new Error("正在更换例句");
-  swapping.add(w);
-  const ep = epoch, L = curLang;
-  try {
-    const cur = validSentences(w, L);
-    const hidden = [...(wgsOf(w, L).hidden || []), en];
-    const tooHard = new Set(); let best = null;
-    for (let round = 0; round < 3 && !best; round++) {
-      const got = await aiSentences([{ w, n: 3, avoid: [...tooHard].slice(0, 15), old: [...cur.map(s => s.en), ...hidden].slice(-10) }]);
-      if (ep !== epoch) throw Object.assign(new Error("已取消"), { cancelled: true });
-      for (const s of got.get(w) || []) {
-        if (hidden.includes(s.en) || cur.some(c => c.en === s.en)) continue;
-        const c = checkS(s.en, w);
-        if (!c.hit) continue;
-        if (c.extra > conf(L).maxExtra) { c.unknown.forEach(u => tooHard.add(u)); c.names.forEach(u => tooHard.add(u)); continue; }
-        if (!best || c.extra < best.c.extra) best = { s, c };
-      }
-    }
-    if (!best) throw new Error("未生成符合难度要求的例句，已保留原句");
-    const latest = wgsOf(w, L); // 用最新的缓存（可能刚被别处改过）
-    // 新句顶替旧句的位置：记为已展示过，这样它会出现在同一张卡片上
-    const ns = (latest.s || []).flatMap(s => (s.en === en ? [toStored(best.s)] : [s]));
-    if (!ns.some(s => s.en === best.s.en)) ns.push(toStored(best.s));
-    const st0 = latest.st || []; const st = st0.includes(en) ? st0.map(k => (k === en ? best.s.en : k)) : [...st0, best.s.en];
-    put("wgs", idOf("wgs", L, w), { ...latest, s: ns, st, hidden: hidden.slice(-20), at: Date.now() });
-    return best.s.en;
-  } finally { swapping.delete(w); }
-}
 
 // ---------- 例句译文：和生成分开，显示时才翻译（开着「例句翻译」时自动，关着时不请求）；结果写回 wgs 并同步 ----------
 // 云端代理提供机器翻译接口（ai.translate）时用它；还没有时退回用 AI 翻译
 const TR_SYS = "You translate English sentences into natural Simplified Chinese. Reply with JSON only.";
-const zh = { queue: new Map(), busy: new Set(), failed: new Map(), timer: 0 }; // queue: 句子 → 词
+const zh = { queue: new Map(), busy: new Set(), failed: new Map(), mem: new Map(), timer: 0 }; // queue: 句子 → 词
 // 云端机器翻译不可用（云端函数没有 /translate，或服务器没配翻译密钥）时是否改用 AI 翻译。创始人已定（R25-7）：先上线，译文用 AI 翻译
 const TR_AI_FALLBACK = true;
 let trUnavailable = false; // 本次打开 App 期间已确认机器翻译不可用：不再每批都去试
@@ -621,7 +589,7 @@ async function flushZh() {
   batch.forEach(([en, w], i) => {
     zh.busy.delete(en);
     const t = typeof got[i] === "string" ? got[i].trim().slice(0, 300) : "";
-    if (t) { if (!byWord.has(w)) byWord.set(w, new Map()); byWord.get(w).set(en, t); }
+    if (t) { zh.mem.set(en, t); if (!byWord.has(w)) byWord.set(w, new Map()); byWord.get(w).set(en, t); }
     else if (!err?.cancelled) zh.failed.set(en, err ? errText(err) : "未返回译文");
   });
   for (const [w, m] of byWord) {
@@ -638,10 +606,13 @@ function fillZh() {
   for (const el of $$(".zh-wait")) {
     const w = el.dataset.w, en = el.dataset.en;
     const s = (wgsOf(w).s || []).find(t => t.en === en);
-    if (s?.zh) { el.textContent = s.zh; el.classList.remove("zh-wait", "zh-fail"); continue; }
-    if (zh.failed.has(en)) { el.textContent = "翻译失败：" + zh.failed.get(en); el.classList.add("zh-fail"); el.onclick = () => { zh.failed.clear(); $$(".zh-fail").forEach(x => { x.onclick = null; x.classList.remove("zh-fail"); }); fillZh(); }; continue; }
-    if (settings.showZh === false || aiConf().off || aiConf().why) continue;
-    el.textContent = "正在翻译…"; wantZh(w, en);
+    const z = s?.zh || zh.mem.get(en); // mem：刚翻译完、但这句已退役不在记录里（答题后本题句可能刚出满次数），不再重复请求
+    if (z) { el.textContent = z; el.classList.remove("zh-wait", "zh-fail"); continue; }
+    if (el.closest("[hidden]")) continue; // 例句栏收起时不请求，点眼睛展开后才请求
+    const force = el.classList.contains("zh-force");
+    if (zh.failed.has(en)) { el.textContent = force ? "翻译失败，点击重试" : "翻译失败：" + zh.failed.get(en); if (force) el.title = zh.failed.get(en); el.classList.add("zh-fail"); el.onclick = () => { zh.failed.clear(); $$(".zh-fail").forEach(x => { x.onclick = null; x.classList.remove("zh-fail"); }); fillZh(); }; continue; }
+    if ((settings.showZh === false && !force) || aiConf().off || aiConf().why) continue;
+    el.textContent = force ? "翻译中…" : "正在翻译…"; wantZh(w, en);
   }
 }
 
@@ -657,7 +628,7 @@ async function genNotes(words) {
   words.forEach(w => notes.busy.add(w));
   try {
     const { text, model } = await callAI(NOTE_SYS, `For each English word below, write in Simplified Chinese:
-- "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write "单一词根";
+- "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, use "";
 - "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
 Do not invent etymology; if it is unknown, use "".
 Return {"items":[{"word":"...","root":"...","ety":"..."}]}
@@ -676,12 +647,17 @@ ${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(e
   } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => notes.failed.set(w, errText(e))); } }
   finally { words.forEach(w => notes.busy.delete(w)); if (ep === epoch) refreshNotes(); }
 }
+// 词根词源一栏：首行词根拆分（加粗），下面是词源；没有词根可拆时只写词源；两样都没有时整栏不显示
+const NO_ROOT = /^(?:单一词根|无法拆分|不可拆分|无词根|—|-)?$/;
 function notesHTML(w) {
   const n = notesOf(w);
-  if (n) return `<div class="wsec ws-ety"><span class="wsec-h">词根与词源</span><span>${[n.root, n.ety].filter(Boolean).map(esc).join("<br>") || `<span class="muted">—</span>`}</span></div>`;
+  if (n) {
+    const root = NO_ROOT.test((n.root || "").trim()) ? "" : n.root.trim(), ety = (n.ety || "").trim();
+    return root || ety ? `<div class="wsec ws-ety"><span class="chip-h">词根词源</span><div class="wbody">${root ? `<div class="ety-root">${esc(root)}</div>` : ""}${ety ? `<div class="ety-txt">${esc(ety)}</div>` : ""}</div></div>` : "";
+  }
   if (!notesWanted()) return "";
   const msg = aiConf().off || aiConf().why ? "" : notes.busy.has(w) ? "正在生成…" : notes.failed.has(w) ? "生成失败：" + notes.failed.get(w) : "";
-  return msg ? `<div class="wsec ws-ety ws-notes muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small" id="notes-retry">重试</button>` : ""}</div>` : "";
+  return msg ? `<div class="wsec ws-ety ws-notes"><span class="chip-h">词根词源</span><div class="wbody muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small" id="notes-retry">重试</button>` : ""}</div></div>` : "";
 }
 function refreshNotes() {
   for (const el of $$(".wnotes")) {
@@ -1239,17 +1215,27 @@ async function booksView(g) {
 }
 
 // ---------- 单词卡片（学习段、单词本里点开一个词，用同一张卡）：读音、音标、词性与释义、词根与词源、例句 ----------
-// 释义：每行开头的词性（n. v. adj. …）单独标出
-// right：四选一的正确项那一行，答题后标出
-const meanHTML = (mean, right) => (mean || "（无释义）").split("\n").map(l => { const m = l.match(/^((?:[a-z]+\.\s*)+)(.*)$/); const h = m ? `<span class="pos">${esc(m[1].trim())}</span> ${esc(m[2])}` : esc(l); return right && l === right ? `<span class="mean-right">${h}</span>` : h; }).join("<br>");
+// 图标（线条，颜色随 currentColor）
+const ICON = {
+  say: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>`,
+  eyeOn: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeOff: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>`,
+};
+// 词性释义：每个词性一行，词性（n. v. adj. …）单独标出；right：四选一的正确项那一行，答题后标出
+const meanHTML = (mean, right) => (mean || "（无释义）").split("\n").map(l => { const m = l.match(/^((?:[a-z]+\.\s*)+)(.*)$/); const h = m ? `<span class="pos">${esc(m[1].trim())}</span>${esc(m[2])}` : esc(l); return `<div class="pl${right && l === right ? " mean-right" : ""}">${h}</div>`; }).join("");
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(w)}</i> ${esc(m)}</span>`).join("")}</div>` : "";
-function wordCardHTML(w, acts = "") {
+// 单词卡片：单词行 → 操作按钮 → 分栏组（本句 / 词性释义 / 词根词源 / 例句，栏与栏紧贴，一条分隔线）
+// o.cur：本句释义（答题后）；o.right：四选一正确项；o.noEx：不显示例句栏
+function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
-  return `<div class="wline"><b class="w">${esc(w)}</b>${e.ph ? `<span class="ph ws-ph">/${esc(e.ph)}/</span>` : ""}<button class="icon-btn say-w" aria-label="朗读">🔊</button></div>
-    <div class="wsec ws-mean"><div class="mean"><span class="wsec-h">词性与释义</span><span>${meanHTML(e.mean)}</span></div></div>
-    <div class="wnotes" data-w="${esc(w)}"></div>
-    <div class="wsec ws-ex"><span class="wsec-h">例句</span><div class="all-sents"></div></div>
-    ${acts ? `<div class="word-acts">${acts}</div>` : ""}`;
+  return `<div class="wline"><b class="w">${esc(w)}</b>${e.ph ? `<span class="ph ws-ph">/${esc(e.ph)}/</span>` : ""}<button class="icon-btn say-w" aria-label="朗读">${ICON.say}</button></div>
+    ${acts ? `<div class="word-acts">${acts}</div>` : ""}
+    <div class="wgrp">
+      ${o.cur ? `<div class="wsec ws-cur"><span class="chip-h">本句</span><span class="wbody">${esc(o.cur)}</span></div>` : ""}
+      <div class="wsec ws-mean"><span class="chip-h">词性释义</span><div class="wbody mean">${meanHTML(e.mean, o.right)}</div></div>
+      <div class="wnotes" data-w="${esc(w)}"></div>
+      ${o.noEx ? "" : `<div class="wsec ws-ex"><span class="chip-h">例句</span><div class="all-sents"></div></div>`}
+    </div>`;
 }
 // 学习段展示的例句：最多 3 句；合格句有 4 句以上时留出没展示过的给刷题用。展示过的记在 wgs.st
 function studySents(w) {
@@ -1268,28 +1254,34 @@ function whyNoSent(w) {
 }
 const canRetryGen = w => !aiConf().off && !aiConf().why && (gen.failed.has(w) || gen.noKey);
 function retryGen(w) { gen.failed.delete(w); gen.err = ""; gen.noKey = false; urgentSentences(w); }
-// 例句列表（卡片里的「例句」一栏）：study=学习段的 3 句；否则是已经见过的句子（当前这句、学习段展示过的、出过题的），没见过的留给以后出题。
+// 例句列表（卡片里的「例句」一栏）：study=学习段的 3 句；否则（答题后）只有本题这一句。
 // 还在生成时显示「生成中」，完成后自动填入；换句后用同一个函数重画
-function renderSentList(w, curEn, alive, study) {
+function renderSentList(w, cur, alive, study) {
   const box = $(".all-sents"); if (!box || !alive()) return;
-  const d = wgsOf(w);
-  const ss = study ? studySents(w) : validSentences(w).filter(s => s.en === curEn || (d.st || []).includes(s.en) || (d.u || {})[s.en]);
+  const curEn = cur?.en;
+  // 答题后只放本题这一句（#70）；这句可能刚出满次数退役（不在合格句里了），照样显示
+  const ss = study ? studySents(w) : cur ? [(wgsOf(w).s || []).find(t => t.en === curEn) || cur] : [];
   const pending = needsGen(w) && genPending(w) && (study ? ss.length < 3 : !ss.length);
-  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}"><div>${boldTarget(s.en, w)} <button class="icon-btn mini say1" aria-label="朗读">🔊</button></div><div class="muted sz">${zhHTML(w, s)}${s.m ? ` <span class="tag">${esc(s.m)}</span>` : ""} <button class="linkbtn swap">更换</button></div>
-    ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">生成中…</p>` : ss.length && !(study && ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
+  const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
+  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}" data-en="${esc(s.en)}">
+      <div class="s-row"><div class="s-txt">${boldTarget(s.en, w)}</div><button class="icon-btn s-btn say1" aria-label="朗读">${ICON.say}</button><button class="icon-btn s-btn s-eye" aria-label="显示释义和译文" aria-expanded="false">${ICON.eyeOff}</button></div>
+      <div class="s-more" hidden>${s.m ? `<div class="s-m">本句：${esc(s.m)}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>
+      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">生成中…</p>` : ss.length && !(study && ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     $(".say1", el).onclick = () => say(s.en);
-    $(".swap", el).onclick = async ev => {
-      const b = ev.currentTarget; b.disabled = true; b.textContent = "正在更换…";
-      try { const ne = await replaceSentence(w, s.en); if (s.en === curEn) curEn = ne; if (alive()) toast("已更换"); }
-      catch (err) { if (!err.cancelled && alive()) toast(err.message, 4000); }
-      renderSentList(w, curEn, alive, study);
+    const eye = $(".s-eye", el), more = $(".s-more", el);
+    const setOpen = on => {
+      el.classList.toggle("open", on); more.hidden = !on;
+      eye.innerHTML = on ? ICON.eyeOn : ICON.eyeOff; eye.setAttribute("aria-expanded", String(on));
+      eye.setAttribute("aria-label", on ? "隐藏释义和译文" : "显示释义和译文");
     };
+    eye.onclick = () => { setOpen(!el.classList.contains("open")); fillZh(); };
+    if (open.has(s.en)) setOpen(true);
   });
-  $(".retry-gen", box)?.addEventListener("click", () => { retryGen(w); renderSentList(w, curEn, alive, study); });
+  $(".retry-gen", box)?.addEventListener("click", () => { retryGen(w); renderSentList(w, cur, alive, study); });
   fillZh();
-  if (pending) waitGen().then(() => renderSentList(w, curEn, alive, study));
+  if (pending) waitGen().then(() => renderSentList(w, cur, alive, study));
 }
 // 单词本里点开一个词
 async function wordView(g, raw) {
@@ -1522,20 +1514,15 @@ function answered(x, g, objective, s, my, pick) {
   $(".sent-card")?.insertAdjacentHTML("beforeend", `${s ? zhHTML(x.w, s, "div", "sent-zh") : ""}
     <div class="word-acts"><button id="too-easy" class="act act-known">✓ 标记为已掌握</button>${vbBtn(x.w)}</div>`);
   const result = objective ? (g === 3 ? `<span class="res ok">回答正确</span>` : `<span class="res bad">回答错误</span>`) : "";
-  $("#reveal").innerHTML = `<div class="card word-card">
-      <div class="wline"><b class="w">${esc(x.w)}</b>${e.ph ? `<span class="ph ws-ph">/${esc(e.ph)}/</span>` : ""}<button class="icon-btn" id="say-w" aria-label="朗读">🔊</button></div>
-      <div class="wsec ws-mean">${s?.m ? `<div class="mean-cur"><span class="wsec-h">本句</span>${esc(s.m)}</div>` : ""}<div class="mean"><span class="wsec-h">词性与释义</span><span>${meanHTML(e.mean, pick?.right)}</span></div></div>
-      <div class="wnotes" data-w="${esc(x.w)}"></div>
-      ${s ? `<div class="wsec ws-ex"><span class="wsec-h">例句</span><div class="all-sents"></div></div>` : ""}
-    </div>
+  $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, "", { cur: s?.m, right: pick?.right, noEx: !s })}</div>
     <div class="next-bar">
       ${pick?.picked ? `<div class="my-pick"><span class="muted">所选</span> <s>${esc(pick.picked)}</s></div>` : ""}
       <div class="next-info">${result}<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span></div>
       <button id="next" class="big">下一个</button>
     </div>`;
-  renderSentList(x.w, s?.en, () => my === cardGen, false);
+  renderSentList(x.w, s, () => my === cardGen, false);
   refreshNotes(); fillZh();
-  $("#say-w").onclick = () => say(x.w);
+  $("#reveal .say-w").onclick = () => say(x.w);
   $("#too-easy").onclick = () => {
     sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
     toast("已标记为已掌握"); showCard();

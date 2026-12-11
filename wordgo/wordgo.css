@@ -271,3 +271,47 @@ body.vb-editing { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !impo
 .lang-btn { display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 0; margin: 0 0 6px; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font-size: 14px; font-weight: 600; box-shadow: none; }
 .hero .lang-btn { color: var(--muted, #5b6b80); }
 .est-card .lang-btn { position: relative; z-index: 1; }
+/* ---------- #70 学习卡片：方案四（相连细框）。规格见设计规格 70-学习卡片版式规格.md ---------- */
+:root, html[data-theme="light"] { --c-card: #FFFFFF; --c-line: #DCEBFF; --c-grp: #CFE0F5; --c-chip: #EAF4FF; --c-ink: #002366; --c-sub: #3B5A8C; --c-acc: #0F52BA; --c-pri: #1E90FF; }
+html[data-theme="dark"] { --c-card: #0B2D6B; --c-line: #143A80; --c-grp: #2A5299; --c-chip: #143A80; --c-ink: #F2F8FF; --c-sub: #A9C4EC; --c-acc: #6CB6FF; --c-pri: #3AA0FF; }
+.word-card { background: var(--c-card); border: 1px solid var(--c-line); border-radius: 20px; padding: 12px; display: grid; gap: 8px; color: var(--c-ink); }
+html[data-skin] .word-card.card { border: 1px solid var(--c-line); }
+.word-card .wline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 0 4px; }
+.word-card .w { font-size: 26px; font-weight: 800; color: var(--c-ink); overflow-wrap: anywhere; min-width: 0; }
+.word-card .ph { font-size: 15px; font-weight: 400; color: var(--c-sub); }
+.word-card .icon-btn, .sent-card .icon-btn { line-height: 0; }
+.word-card .wline .say-w { margin-left: auto; width: 40px; height: 40px; min-height: 40px; padding: 0; color: var(--c-pri); font-size: 0; align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; }
+.word-card .word-acts { margin: 0; }
+.word-acts .act, .word-acts .act-known, .word-acts .act-vb { flex: 0 1 auto; height: 36px; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 0; background: var(--c-chip); color: var(--c-acc); font-size: 14px; font-weight: 700; }
+.sent-card .word-acts { margin-top: 12px; }
+.wgrp { border: 1px solid var(--c-grp); border-radius: 14px; overflow: hidden; background: var(--c-card); }
+.wgrp .wsec { margin: -1px 0 0; border-top: 1px solid var(--c-line); padding: 8px 12px 10px; font-size: calc(14px * var(--fs, 1)); line-height: 1.6; display: block; }
+.wgrp .wnotes:empty { display: none; }
+.chip-h { display: inline-block; font-size: 11px; font-weight: 700; line-height: 18px; padding: 0 6px; border-radius: 6px; background: var(--c-chip); color: var(--c-acc); white-space: nowrap; }
+.wgrp .wsec > .chip-h { margin-bottom: 3px; }
+.wgrp .wsec > .wbody { display: block; }
+.wgrp .ws-cur { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: calc(15px * var(--fs, 1)); }
+.wgrp .ws-cur > .chip-h { margin: 0; flex-shrink: 0; }
+.wgrp .ws-cur > .wbody { flex: 1; min-width: 0; }
+.wgrp .mean { margin: 0; line-height: 1.6; }
+.wgrp .pl { color: var(--c-ink); }
+.wgrp .pos { font-style: normal; font-weight: 700; color: var(--c-acc); margin-right: 6px; }
+.wgrp .mean-right { color: var(--ok); font-weight: 600; }
+.wgrp .mean-right .pos { color: inherit; }
+.ety-root { font-size: calc(15px * var(--fs, 1)); font-weight: 700; color: var(--c-ink); }
+.ety-txt { color: var(--c-sub); }
+.wgrp .ws-ex .all-sents { display: grid; gap: 6px; }
+.wgrp .ws-ex .all-sents .s, .wgrp .ws-ex .all-sents .s.cur { margin: 0; padding: 0; border: 0; background: none; border-radius: 0; }
+.s-row { display: flex; align-items: flex-start; }
+.s-txt { flex: 1; min-width: 0; font-size: calc(15px * var(--fs, 1)); line-height: 1.6; color: var(--c-ink); overflow-wrap: anywhere; }
+.wgrp .all-sents b { color: var(--c-acc); font-weight: 700; }
+.s-btn { flex-shrink: 0; width: 40px; height: 40px; min-height: 40px; padding: 0; margin: -8px 0 -8px 0; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; }
+.s-btn:last-child { margin-right: -12px; }
+.s-btn.say1 { color: var(--c-pri); }
+.s-eye { color: var(--c-sub); }
+.s.open .s-eye { color: var(--c-pri); }
+.s-more { margin-top: 2px; font-size: 13px; line-height: 1.5; }
+.s-m { font-weight: 700; color: var(--c-acc); }
+.s-more .s-zh, .s-more .zh-wait { color: var(--c-sub); font-size: 13px; }
+html.no-zh .s-more .zh.zh-force { display: block; }
+.wgrp .gen-wait, .wgrp .gen-why { margin: 0; font-size: 14px; color: var(--c-sub); }
