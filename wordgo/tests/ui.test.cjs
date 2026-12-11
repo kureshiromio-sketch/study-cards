@@ -15,6 +15,7 @@ async function ctx(opts = {}) {
   const c = await browser.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: opts.sw ? 'allow' : 'block' });
   const st = { calls: 0, noteCalls: 0, trCalls: 0, mode: opts.mode || 'normal', bodies: [], hold: null };
   const sb = fake.createState(); await fake.install(c, sb);
+  if (!opts.langClosed) await c.addInitScript(() => { try { localStorage.setItem('wg_lang_open', '1'); } catch {} }); // 日韩入口：测试默认打开，langClosed 时按正式上线的样子（关闭）
   if (!opts.noKey) sb.aiKey('a@test', 'openai', 'sk-test-server-key');
   st.sb = sb;
   // 机器翻译（云端代理 /translate）：st.trMode = 'ok' | '404' | '503' | 'limit'；不设时交给假服务器（没有翻译密钥 → 不可用）
@@ -328,7 +329,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('a[href="#/settings/sources"]'); await p.click('a[href="#/settings/sources"]'); await p.waitForSelector('.src-card');
     const cards = await p.$$eval('.src-card', a => a.map(x => ({ h: x.querySelector('h3').textContent, t: x.innerText, links: [...x.querySelectorAll('a')].map(l => l.href) })));
     const groups = await p.$$eval('#view .section-title', a => a.map(x => x.textContent));
-    const need = ['ECDICT', 'JMdict', '中文维基词典', 'zh-ja-dict', 'JLPT', '日语词库', 'kuromoji', 'mecab-ipadic', '한국어기초사전', '韩语词库', 'wordfreq'];
+    const need = ['ECDICT', 'JMdict', '中文维基词典', 'zh-ja-dict', 'KANJIDIC2', 'OpenCC', 'JLPT', '日语词库', 'kuromoji', 'mecab-ipadic', '한국어기초사전', '韩语词库', 'wordfreq'];
     ok('T53 数据来源页按英语、日语、韩语、词频分组，列出全部来源（含英语 ECDICT），每项有署名，有许可的附许可链接', JSON.stringify(groups) === JSON.stringify(['英语', '日语', '韩语', '词频']) && need.every(k => cards.some(x => x.h.includes(k))) && cards.every(x => x.t.length > x.h.length) && cards.filter(x => /CC BY-SA/.test(x.t)).every(x => x.links.some(l => /creativecommons\.org/.test(l))), JSON.stringify({ groups, h: cards.map(x => x.h) }));
     ok('T53 JMdict 署名用 EDRDG 规定文字', cards.some(x => /Electronic Dictionary Research and Development Group/.test(x.t)));
     ok('T53 有返回（回到「关于」）', await p.isVisible('#back'));
@@ -344,6 +345,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T54 自建词库录入时去掉反斜杠和双引号', /quux/.test(wgc) && /foobar/.test(wgc), wgc.slice(0, 200));
     const nfc = await p.evaluate(() => { const d = '가'; return d.normalize('NFC') === '가'; });
     ok('T54 环境支持 NFC（idOf 用 normalize("NFC")）', nfc && /normalize\("NFC"\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../wordgo.js'), 'utf8')));
+    await c.close(); }
+  // T55 日语、韩语上线前：首页没有语言切换，本机留着 wg_lang=ja 也按英语打开，不下载日韩词库
+  { const { c, p } = await ctx({ items: base([], 1), langClosed: true });
+    const fetched = []; p.on('request', r => { if (/\/data\/(ja|ko)/.test(r.url())) fetched.push(r.url()); });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/'); await p.waitForSelector('.est-card');
+    ok('T55 日韩入口关闭：首页没有语言按钮', !(await p.$('#lang-btn')));
+    ok('T55 日韩入口关闭：本机 wg_lang=ja 也按英语打开（显示英语词汇量）', /词汇量/.test(await p.textContent('.est-card')) && !fetched.length, fetched.join(' '));
+    ok('T55 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });

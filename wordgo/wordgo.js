@@ -20,7 +20,9 @@ const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
 const LANGS = { en: "英语", ja: "日语", ko: "韩语" };
 const LANG_KEY = "wg_lang";
-let curLang = (() => { try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
+// 日语、韩语正式上线前不显示切换入口，只用英语（本机键 wg_lang_open=1 时打开，供测试和内部试用）
+const LANG_OPEN = (() => { try { return localStorage.getItem("wg_lang_open") === "1"; } catch { return false; } })();
+let curLang = (() => { if (!LANG_OPEN) return "en"; try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
 // 按语言的记录 id（wgt_en、wgw_en_<词>…）；后台请求在开始时定下语言 L，之后读写都用 L，切换语言后晚到的结果不会写进另一种语言
 // 词键拼进 id 前统一成 NFC（韩文组合型 / 分解型、日文浊音两种写法算同一个词，和词库生成时一致）
 const idOf = (kind, L, w) => (w == null ? `${kind}_${L}` : `${kind}_${L}_${String(w).normalize("NFC")}`);
@@ -1006,7 +1008,7 @@ function lockedView() {
 
 // 首页
 // 首页最上方的当前语言：点击弹出列表切换
-const langBtn = () => `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
+const langBtn = () => !LANG_OPEN ? "" : `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
 function bindLangBtn() {
   const el = $("#lang-btn"); if (!el) return;
   el.onclick = async () => {
@@ -1018,7 +1020,7 @@ function bindLangBtn() {
 }
 // 切换语言：先作废这一语言所有的后台请求和会话（bumpEpoch），再同步地换语言（中间不能有 await，否则晚到的结果可能在代次已变、语言未变的空档里通过检查），最后载入新语言的词库
 function switchLang(L) {
-  if (!Object.hasOwn(LANGS, L) || L === curLang) return;
+  if (!LANG_OPEN || !Object.hasOwn(LANGS, L) || L === curLang) return;
   bumpEpoch(); closeBoxes();
   curLang = L; dict = dicts[L] ||= newDict();
   try { localStorage.setItem(LANG_KEY, L); } catch {}
@@ -1704,6 +1706,8 @@ const DATA_SOURCES = [
     { name: "JMdict / EDICT", by: "This application uses the JMdict/EDICT and KANJIDIC dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/edrdg/licence.html"] },
     { name: "中文维基词典（日语词条）", by: "维基词典贡献者，经 Wiktextract / Kaikki.org 提取，Hanbin Zhang 整理（nichu-offline-dictionary）", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://zh.wiktionary.org/", "https://kaikki.org/", "https://github.com/Hanbin-Zhang-JPN/nichu-offline-dictionary"] },
     { name: "zh-ja-dict", by: "inakaegg", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/inakaegg/zh-ja-dict"] },
+    { name: "KANJIDIC2", by: "汉字的音读、训读：Electronic Dictionary Research and Development Group", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/wiki/index.php/KANJIDIC_Project"] },
+    { name: "OpenCC", by: "日本汉字对应的简体字：BYVoid 等", lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/BYVoid/OpenCC"] },
     { name: "JLPT 分级词表", by: "Jonathan Waller，tanos.co.uk；经 open-anki-jlpt-decks（Jamie Sinclair，MIT 许可）整理", lic: "", licUrl: "", urls: ["http://www.tanos.co.uk/jlpt/", "https://github.com/jamsinclair/open-anki-jlpt-decks"] },
     { name: "日语词库", by: "据以上资料整理，含本 App 补写的释义", lic: "CC BY-SA 4.0", licUrl: CC4, urls: [] },
     { name: "kuromoji.js", by: "日语分词", lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/takuyaa/kuromoji.js"] },
