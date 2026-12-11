@@ -1199,7 +1199,7 @@ function finishTest() {
   const res = V2.estimateV2(cur.T, dict.pop);
   const rec = VP.testRecord(cur.T, res, { testId: cur.testId, startedAt: cur.startedAt, completedAt: Date.now() });
   const L = cur.lang;
-  put("wgv", idOf("wgv", L, cur.testId), rec); // 同一份草稿在两个标签页里完成：id 相同、内容相同，不会重复
+  put("wgv", idOf("wgv", L, cur.testId), rec); // 同一份草稿在两个标签页里完成：id 相同，只留一条
   // 旧测验只留最近若干次（被筛除决定引用的、当前档案保留）
   const keep = new Set(all("wgk").filter(it => it.id.startsWith(idOf("wgk", L, "")) && it.data?.status === "active").map(it => it.data.testId));
   const tests = v2Tests(L); if (!tests.some(r => r.testId === rec.testId)) tests.push(rec);
