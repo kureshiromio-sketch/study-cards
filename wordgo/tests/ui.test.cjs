@@ -198,6 +198,23 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T14 连续换两句都生效', after.length === before.length && after.filter(x => !before.includes(x)).length === 2, JSON.stringify(after).slice(0, 160));
     await p.screenshot({ path: '/tmp/wordgo-u-reveal.png', fullPage: true });
     await c.close(); }
+  // T46 「更换」：生成的都太难时最多请求 3 轮（避开太难的词），仍不合格就保留原句、提示原因；不会把原句删掉变成「暂无例句」
+  { const { c, p, st } = await ctx({ items: base([], 1) });
+    await p.goto(BASE + '#/learn'); await answer(p, 3);
+    await p.waitForSelector('.all-sents .swap');
+    const w = (await p.textContent('.study-card .w, .word-card .w')).trim();
+    const before = await p.$$eval('.all-sents .s', els => els.map(e => e.firstElementChild.textContent.replace('🔊', '').trim()));
+    const c0 = callsFor(st, w); st.mode = 'hard';
+    await p.click('.all-sents .s:nth-child(1) .swap'); await p.waitForFunction(() => !document.querySelector('.all-sents .swap[disabled]'), null, { timeout: 30000 });
+    const toastT = await p.textContent('#toast'); const after = await p.$$eval('.all-sents .s', els => els.map(e => e.firstElementChild.textContent.replace('🔊', '').trim()));
+    const reqs = st.bodies.filter(b => new RegExp(`^\\d+\\. ${w}(?: — | \\(|$)`, 'm').test(b.messages[1].content)).slice(c0);
+    ok('T46 更换时生成的都太难：请求 3 轮，后两轮让 AI 避开太难的词', reqs.length === 3 && /do NOT use these words/.test(reqs[1]?.messages[1].content || ''), JSON.stringify({ n: reqs.length }));
+    ok('T46 仍不合格：原句保留，提示「未生成符合难度要求的例句，已保留原句」', JSON.stringify(after) === JSON.stringify(before) && /已保留原句/.test(toastT), JSON.stringify({ before, after, toastT }));
+    let k = 0; st.mode = 'normal'; const hard = st.bodies.length;
+    await p.click('.all-sents .s:nth-child(1) .swap'); await p.waitForFunction(() => !document.querySelector('.all-sents .swap[disabled]'), null, { timeout: 30000 });
+    const after2 = await p.$$eval('.all-sents .s', els => els.map(e => e.firstElementChild.textContent.replace('🔊', '').trim()));
+    ok('T46 正常生成时照常更换：新句在原来的位置', after2.length === before.length && after2[0] !== before[0] && after2.slice(1).join() === before.slice(1).join(), JSON.stringify(after2));
+    await c.close(); }
 
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });

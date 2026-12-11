@@ -510,6 +510,7 @@ async function genFor(words) {
 }
 // 换掉一句不自然的（同样的难度规则）
 const swapping = new Set();
+// 和补句一样最多请求 3 轮，太难的生词下一轮请 AI 避开；一句合格的都没有时原句保留不动（之前会把原句退役，例句栏变成「暂无例句」）
 async function replaceSentence(w, en) {
   if (swapping.has(w)) throw new Error("正在更换例句");
   swapping.add(w);
@@ -517,17 +518,26 @@ async function replaceSentence(w, en) {
   try {
     const cur = validSentences(w);
     const hidden = [...(wgsOf(w).hidden || []), en];
-    const got = await aiSentences([{ w, n: 3, old: [...cur.map(s => s.en), ...hidden].slice(-10) }]);
-    if (ep !== epoch) throw Object.assign(new Error("已取消"), { cancelled: true });
-    const cands = (got.get(w) || []).filter(s => !hidden.includes(s.en) && !cur.some(c => c.en === s.en)).map(s => ({ s, c: sentenceOk(s, w) })).filter(x => x.c).sort((a, b) => a.c.extra - b.c.extra);
+    const tooHard = new Set(); let best = null;
+    for (let round = 0; round < 3 && !best; round++) {
+      const got = await aiSentences([{ w, n: 3, avoid: [...tooHard].slice(0, 15), old: [...cur.map(s => s.en), ...hidden].slice(-10) }]);
+      if (ep !== epoch) throw Object.assign(new Error("已取消"), { cancelled: true });
+      for (const s of got.get(w) || []) {
+        if (hidden.includes(s.en) || cur.some(c => c.en === s.en)) continue;
+        const c = checkS(s.en, w);
+        if (!c.hit) continue;
+        if (c.extra > conf().maxExtra) { c.unknown.forEach(u => tooHard.add(u)); c.names.forEach(u => tooHard.add(u)); continue; }
+        if (!best || c.extra < best.c.extra) best = { s, c };
+      }
+    }
+    if (!best) throw new Error("未生成符合难度要求的例句，已保留原句");
     const latest = wgsOf(w); // 用最新的缓存（可能刚被别处改过）
-    const ns = (latest.s || []).filter(s => s.en !== en);
-    if (cands.length) ns.push(toStored(cands[0].s));
     // 新句顶替旧句的位置：记为已展示过，这样它会出现在同一张卡片上
-    const st = [...(latest.st || []).filter(k => k !== en), ...(cands.length ? [cands[0].s.en] : [])];
+    const ns = (latest.s || []).flatMap(s => (s.en === en ? [toStored(best.s)] : [s]));
+    if (!ns.some(s => s.en === best.s.en)) ns.push(toStored(best.s));
+    const st0 = latest.st || []; const st = st0.includes(en) ? st0.map(k => (k === en ? best.s.en : k)) : [...st0, best.s.en];
     put("wgs", `wgs_${LANG}_${w}`, { ...latest, s: ns, st, hidden: hidden.slice(-20), at: Date.now() });
-    if (!cands.length) throw new Error("未生成符合要求的例句");
-    return cands[0].s.en;
+    return best.s.en;
   } finally { swapping.delete(w); }
 }
 
