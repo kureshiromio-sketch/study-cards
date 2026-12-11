@@ -464,16 +464,26 @@ async function replaceSentence(w, en) {
 // 云端代理提供机器翻译接口（ai.translate）时用它；还没有时退回用 AI 翻译
 const TR_SYS = "You translate English sentences into natural Simplified Chinese. Reply with JSON only.";
 const zh = { queue: new Map(), busy: new Set(), failed: new Map(), timer: 0 }; // queue: 句子 → 词
+// 云端机器翻译不可用（云端函数没有 /translate，或服务器没配翻译密钥）时是否改用 AI 翻译。待创始人决定（R25-7）
+const TR_AI_FALLBACK = true;
+let trUnavailable = false; // 本次打开 App 期间已确认机器翻译不可用：不再每批都去试
+async function machineTranslate(texts) {
+  const out = [];
+  for (let i = 0; i < texts.length;) { // 接口限制：单次最多 100 条、5000 个字符
+    let j = i, chars = 0;
+    while (j < texts.length && j - i < 100 && chars + texts[j].length <= 5000) chars += texts[j++].length;
+    if (j === i) j++;
+    out.push(...await ai.translate(texts.slice(i, j), "zh-CN")); i = j;
+  }
+  return out;
+}
 async function translateTexts(texts) {
-  if (typeof ai.translate === "function") {
-    const out = [];
-    for (let i = 0; i < texts.length;) { // 接口限制：单次最多 100 条、5000 个字符
-      let j = i, chars = 0;
-      while (j < texts.length && j - i < 100 && chars + texts[j].length <= 5000) chars += texts[j++].length;
-      if (j === i) j++;
-      out.push(...await ai.translate(texts.slice(i, j), "zh-CN")); i = j;
+  if (typeof ai.translate === "function" && !trUnavailable) {
+    try { return await machineTranslate(texts); }
+    catch (e) {
+      if (e?.code !== "unavailable" || !TR_AI_FALLBACK) throw e;
+      trUnavailable = true; // 其他错误（额度、登录、网络）照常显示，不改用 AI
     }
-    return out;
   }
   const { text } = await callAI(TR_SYS, `Translate each sentence below. Return {"t":["..."]} with one translation per sentence, in the same order.\n\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`, 200 + 80 * texts.length);
   const j = extractJSON(text);

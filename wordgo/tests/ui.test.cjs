@@ -17,6 +17,18 @@ async function ctx(opts = {}) {
   const sb = fake.createState(); await fake.install(c, sb);
   if (!opts.noKey) sb.aiKey('a@test', 'openai', 'sk-test-server-key');
   st.sb = sb;
+  // 机器翻译（云端代理 /translate）：st.trMode = 'ok' | '404' | '503' | 'limit'；不设时交给假服务器（没有翻译密钥 → 不可用）
+  st.mtCalls = 0;
+  await c.route(/\/functions\/v1\/ai-proxy\/translate$/, async r => {
+    if (!st.trMode) return r.fallback();
+    st.mtCalls++;
+    const cors = { 'access-control-allow-origin': '*' };
+    if (st.trMode === '404') return r.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"code":"NOT_FOUND","message":"Requested function was not found"}' });
+    if (st.trMode === '503') return r.fulfill({ status: 503, headers: cors, contentType: 'application/json', body: '{"error":{"code":"unavailable","message":"翻译服务暂不可用"}}' });
+    if (st.trMode === 'limit') return r.fulfill({ status: 429, headers: cors, contentType: 'application/json', body: '{"error":{"code":"limit","reason":"chars","message":"已达到每日翻译上限（200000 字符）"}}' });
+    const q = JSON.parse(r.request().postData()).q;
+    return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ translations: q.map(t => '机：' + t) }) });
+  });
   await c.route(/api\.(openai|anthropic)\.com/, r => { st.direct = (st.direct || 0) + 1; r.fulfill({ status: 500, body: 'direct AI request blocked' }); });
   sb.aiRoute = async r => {
     const body = JSON.parse(r.request().postData());
@@ -776,6 +788,29 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForFunction(() => [...document.querySelectorAll('.study-card .all-sents .zh')].every(x => /^译：/.test(x.textContent)), null, { timeout: 10000 }).catch(() => {});
     ok('T39 点失败的译文可重试，成功后填入', (await p.$$eval('.study-card .all-sents .zh', a => a.filter(x => /^译：/.test(x.textContent)).length)) === 3);
     await c.close(); }
+
+  // T42 机器翻译（ai.translate，云端代理 /translate）：成功、不可用（404 / 503）时改用 AI 翻译、额度用完时提示不改用 AI
+  if (!require('fs').readFileSync(require('path').join(__dirname, '../../shared/ai.js'), 'utf8').includes('ai-proxy/translate')) console.log('NOT RUN  T42 机器翻译：shared/ai.js 还没有 ai.translate（架构统一的翻译接口未合入）');
+  else {
+    { const { c, p, st } = await ctx({ items: base([], 1) }); st.trMode = 'ok';
+      await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .zh:not(.zh-wait)', { timeout: 20000 }); await p.waitForTimeout(300);
+      const z = await p.$$eval('.study-card .all-sents .zh', a => a.map(x => x.textContent));
+      ok('T42 机器翻译可用：译文来自翻译接口，不用 AI 翻译', z.length === 3 && z.every(t => /^机：/.test(t)) && st.mtCalls >= 1 && st.trCalls === 0, JSON.stringify({ z, mt: st.mtCalls, ai: st.trCalls }));
+      await c.close(); }
+    for (const mode of ['404', '503']) {
+      const { c, p, st } = await ctx({ items: base([], 2) }); st.trMode = mode;
+      await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .zh:not(.zh-wait)', { timeout: 20000 }); await p.waitForTimeout(300);
+      const z1 = await p.$$eval('.study-card .all-sents .zh', a => a.map(x => x.textContent));
+      await p.click('#st-next'); await p.waitForSelector('.study-card .all-sents .zh:not(.zh-wait)', { timeout: 20000 }); await p.waitForTimeout(300);
+      const z2 = await p.$$eval('.study-card .all-sents .zh', a => a.map(x => x.textContent));
+      ok(`T42 机器翻译不可用（${mode}）：改用 AI 翻译；之后不再每批都去试翻译接口`, [...z1, ...z2].every(t => /^译：/.test(t)) && st.mtCalls === 1 && st.trCalls >= 2, JSON.stringify({ z1, z2, mt: st.mtCalls, ai: st.trCalls }));
+      await c.close(); }
+    { const { c, p, st } = await ctx({ items: base([], 1) }); st.trMode = 'limit';
+      await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .zh-fail', { timeout: 20000 });
+      const t = await p.textContent('.study-card .all-sents .zh-fail');
+      ok('T42 翻译额度用完：显示原因，不改用 AI 翻译，例句照常显示', /已达到每日翻译上限/.test(t) && st.trCalls === 0 && (await p.$$('.study-card .all-sents .s')).length === 3, JSON.stringify({ t, mt: st.mtCalls, ai: st.trCalls }));
+      await c.close(); }
+  }
 
   // T40 双主题：海鸥（默认）和小狗；配色、底栏、App 内图标、favicon、manifest 一起换；深色以皇家蓝为底
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', theme: 'light' } });
