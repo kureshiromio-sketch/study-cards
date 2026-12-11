@@ -22,7 +22,8 @@ const LANGS = { en: "英语", ja: "日语", ko: "韩语" };
 const LANG_KEY = "wg_lang";
 let curLang = (() => { try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
 // 按语言的记录 id（wgt_en、wgw_en_<词>…）；后台请求在开始时定下语言 L，之后读写都用 L，切换语言后晚到的结果不会写进另一种语言
-const idOf = (kind, L, w) => (w == null ? `${kind}_${L}` : `${kind}_${L}_${w}`);
+// 词键拼进 id 前统一成 NFC（韩文组合型 / 分解型、日文浊音两种写法算同一个词，和词库生成时一致）
+const idOf = (kind, L, w) => (w == null ? `${kind}_${L}` : `${kind}_${L}_${String(w).normalize("NFC")}`);
 // 本机键：英语沿用旧键，日语、韩语在前缀后加语言（账号 id 是 UUID 或 guest，不会和语言撞）
 const lsKey = (base, L, rest) => (L === "en" ? `${base}_${rest}` : `${base}_${L}_${rest}`);
 
@@ -830,7 +831,7 @@ function parseWordList(text) {
   const words = [], m = {};
   for (const l of lines) {
     const mm = l.match(/^(.+?)\s*(?:\t|=|：|:)\s*(.+)$/);
-    const w = (mm ? mm[1] : l).trim(); if (!w) continue;
+    const w = (mm ? mm[1] : l).replace(/[\\"]/g, "").trim(); if (!w) continue; // 词键不能含反斜杠和双引号（同步游标的限制）
     words.push(w); if (mm) m[w] = mm[2].trim();
   }
   return { words, m };

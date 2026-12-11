@@ -335,6 +335,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T53 返回到「关于」', /#\/settings\/about$/.test(p.url()), p.url());
     ok('T53 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T54 词键：自建词库录入时去掉反斜杠和双引号；拼进 id 前统一成 NFC（架构统合 #59 词键核对）
+  { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('#cb-words');
+    await p.fill('#cb-name', '键测试'); await p.fill('#cb-words', 'qu"ux\nfo\\obar = 测试'); await p.click('#cb-add'); await p.waitForSelector('.chips');
+    const wgc = (await idbAll(p)).filter(x => x.kind === 'wgc').map(x => JSON.stringify(x.data)).join('');
+    ok('T54 自建词库录入时去掉反斜杠和双引号', /quux/.test(wgc) && /foobar/.test(wgc), wgc.slice(0, 200));
+    const nfc = await p.evaluate(() => { const d = '가'; return d.normalize('NFC') === '가'; });
+    ok('T54 环境支持 NFC（idOf 用 normalize("NFC")）', nfc && /normalize\("NFC"\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../wordgo.js'), 'utf8')));
+    await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');
