@@ -131,11 +131,11 @@ const lnq = (med, sd, zs) => zs.map(z => +(med * Math.exp(sd * z)).toFixed(3));
 const Z5 = [-1.2816, -0.5244, 0, 0.5244, 1.2816], Z3 = [-0.9674, 0, 0.9674];
 export const PRIOR_VARIANTS = {
   main: {},
-  m正态: { thetaW: Array.from({ length: 30 }, (_, t) => { const th = Math.log(200) + (Math.log(40000) - Math.log(200)) * t / 29; return Math.exp(-0.5 * ((th - Math.log(3000)) / 1.2) ** 2); }) },
+  m正态: (() => { const n = V2.defaultPriors().theta.n; return { thetaW: Array.from({ length: n }, (_, t) => { const th = Math.log(200) + (Math.log(40000) - Math.log(200)) * t / (n - 1); return Math.exp(-0.5 * ((th - Math.log(3000)) / 1.2) ** 2); }) }; })(),
   s中位1_5: { s: lnq(1.5, 0.5, Z5) }, s中位4: { s: lnq(4, 0.5, Z5) },
   任务书原式λ0: { lambda: [0], lambdaW: [1] }, eps0: { eps: 0 }, eps0_05: { eps: 0.05 },
   kappa5: { kappa: [5], kappaW: [1] }, kappa50: { kappa: [50], kappaW: [1] },
-  u0_9: {}, u0_95: { u: 0.95 }, u0_83: { u: 0.83 },
+  u0_95: { u: 0.95 }, u0_83: { u: 0.83 },
   v均值0_1: { v: [0.0347, 0.0714, 0.1106, 0.1735] }, v均值0_3: { v: [0.104, 0.214, 0.332, 0.52] },
   c1_0_8: { c1: 0.8 }, c1_0_97: { c1: 0.97 }, c0_0_25: { c0: 0.25 }, c0_0_45: { c0: 0.45 },
 };
