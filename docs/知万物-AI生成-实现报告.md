@@ -160,3 +160,11 @@
 ## 第六轮：R28-24
 
 云端写练习题时会更新章节的 `gen.at`，所以不能拿它当替换时间。现在章节写入时另记 `gen.born`，之后的写入都保留原值；App 用 `min(gen.born)` 作为替换时间（没有 born 的旧章节不处理）。检查：handler 新增 1 项（写完练习题后 born 不变、at 已更新）共 68 项；审核线程的复现脚本 R28-24-生成中开考.cjs 在修复后：设备 B 显示「继续考试」，服务器上的考试记录 +10～40 秒都未删除，设备 A 不变；gen 55、ui 31、t2 通过。
+
+---
+
+## 第七轮：合入 main ed386ae；每小时上限（发布运维集成时发现）
+
+- 合入 main `ed386ae`（管理制度和文档，合并无冲突），合并后 `bash tests/run-all.sh` EXIT 0。
+- 迁移 004 加了每小时上限，`ai_usage_begin` 超限时返回 `reason`（daily / hourly / tokens / busy）。learn-gen 原来一律写「已达到每日请求上限」并暂停到次日。现在：hourly → 「已达到每小时请求上限（N 次），下一个小时打开 App 后自动继续」，任务记 `progress.limit = "hourly"`，App 在进入下一个小时后打开时自动继续；busy → 按普通失败重试；没有 reason（004 之前）仍按每日判断。
+- 检查：handler 71（新增 hourly、busy、daily 3 项）、gen 57（新增每小时上限同一小时不动、下一个小时自动继续 2 项）、ui 31、t2 通过，构建一致性和导入检查通过。

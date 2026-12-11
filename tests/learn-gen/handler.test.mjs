@@ -299,6 +299,23 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
   const cs = itemsOf(h.db, "lc");
   ok(cs.length && cs.every(c => c.data.gen.born && c.data.gen.born === born0[c.id] && c.data.gen.at > c.data.gen.born && c.data.practice.length), "章节 gen.born 在写入练习题后不变（gen.at 会更新）", JSON.stringify(cs.map(c => c.data.gen)));
 }
+// ---- 迁移 004 的 reason：每小时上限 / busy ----
+{
+  const h = await createHarness(); seed(h.db, { chars: 3000 });
+  h.db.st.limitReason = "hourly";
+  let r = await h.call("start", { projectId: P, opts: {} }); await h.settle();
+  let j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "paused" && /每小时请求上限（400 次）/.test(j.error) && /下一个小时/.test(j.error) && j.progress.limit === "hourly", "reason=hourly：暂停，提示每小时上限，记 limit=hourly", j.error);
+  h.db.st.limitReason = "busy";
+  r = await h.call("run", { jobId: j.id }); await h.settle();
+  j = h.db.st.jobs.get(j.id);
+  ok(j.status === "error" && /同时进行的 AI 请求过多/.test(j.error), "reason=busy：按普通失败重试，不当作每日或每小时上限", `${j.status} ${j.error}`);
+  h.db.st.limitReason = "daily";
+  r = await h.call("run", { jobId: j.id }); await h.settle();
+  j = h.db.st.jobs.get(j.id);
+  ok(j.status === "paused" && /每日请求上限（2000 次）/.test(j.error) && j.progress.limit === "daily", "reason=daily：每日上限", j.error);
+  h.db.st.limitReason = null;
+}
 // 讲解开头与标题重复的一行去掉
 ok(stripTitle("## 借方和贷方\n\n正文开始", "借方和贷方") === "正文开始" && stripTitle("**借方和贷方：**\n正文", "借方和贷方") === "正文", "stripTitle：去掉开头的同名标题行");
 ok(stripTitle("借方是左边。\n贷方是右边。", "借方和贷方") === "借方是左边。\n贷方是右边。" && stripTitle("", "x") === "", "stripTitle：不同内容不动");
