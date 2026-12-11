@@ -16,6 +16,7 @@ async function fresh(opts = {}) {
   // 下面的「服务商」回答逻辑不变，只是由代理调用（st.aiRoute），不再拦截浏览器直连 api.openai.com
   const st = fake.createState(); await fake.install(ctx, st);
   if (!opts.noKey) st.aiKey('a@test', 'openai', 'sk-test-server-key');
+  if (opts.claude) { st.aiKey('a@test', 'claude', 'sk-ant-test-server-key'); st.ai.prefs[st.users['a@test'].id] = { provider: 'claude', models: { claude: opts.claude } }; }
   if (!opts.anon) await ctx.addInitScript(s => { const k = 'sb-cymouumznkfprjzrlhlp-auth-token'; if (!localStorage.getItem(k) && !sessionStorage.getItem('__out')) localStorage.setItem(k, s); }, JSON.stringify(st.session('a@test')));
   await ctx.route(/api\.(openai|anthropic)\.com/, r => { ai.direct = (ai.direct || 0) + 1; r.fulfill({ status: 500, body: 'direct AI request blocked' }); });
   st.aiRoute = async r => {
@@ -383,6 +384,37 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     });
     ok('T20 同步失败可点按重试，再次失败仍可点按重试', sync.first.text === '同步失败，点按重试' && sync.first.tap && sync.second.text === '同步失败，点按重试' && sync.second.tap && sync.second.show && sync.calls === 2 && errs.length === 0, JSON.stringify(sync));
     await ctx.close(); }
+  // ---- T21 Claude：effort low、放宽 max_tokens、stop_reason 处理（只用模拟回答） ----
+  for (const [model, mode] of [['claude-haiku-5-5', 'ok'], ['claude-sonnet-5-5', 'thinkfirst'], ['claude-opus-5-5', 'maxtok'], ['claude-haiku-5-5', 'refusal'], ['my-claude-custom', 'ok']]) {
+    const { ctx, pg, st, errs } = await fresh({ claude: model }); const bodies = [];
+    st.aiRoute = async r => {
+      const body = JSON.parse(r.request().postData()); bodies.push(body); const u = body.messages[0].content;
+      const empty = { content: [{ type: 'thinking', thinking: '' }], usage: { input_tokens: 100, output_tokens: body.max_tokens } };
+      if (mode === 'maxtok' || (mode === 'thinkfirst' && bodies.length === 1)) return r.fulfill({ json: { ...empty, stop_reason: 'max_tokens' } });
+      if (mode === 'refusal') return r.fulfill({ json: { content: [], stop_reason: 'refusal', usage: { input_tokens: 100, output_tokens: 0 } } });
+      let out;
+      if (u.includes('逐句翻译')) { const arr = JSON.parse(u.slice(u.lastIndexOf('\n') + 1)); out = Object.fromEntries(arr.map(([id, t]) => [id, '[译]' + t.slice(0, 6)])); }
+      else out = { reading: 'よみ', pos: '名词', base: 'B', def: '[中文]释义', note: '' };
+      await r.fulfill({ json: { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } } });
+    };
+    await importText(pg, '今日はいい天気ですね。明日も晴れるでしょう。', { mode: 'ondemand' }); await pg.waitForTimeout(mode === 'ok' || mode === 'thinkfirst' ? 1500 : 6000);
+    const tr = await pg.textContent('.sent[data-sid="0"] .tr'); const title = await pg.getAttribute('#rstat', 'title') || '';
+    const listed = model !== 'my-claude-custom';
+    const effortOk = bodies.length > 0 && bodies.every(b => listed ? b.output_config?.effort === 'low' : !('output_config' in b));
+    const info = JSON.stringify({ model, mode, n: bodies.length, max: bodies.map(b => b.max_tokens), eff: bodies.map(b => b.output_config?.effort || '-'), tr, title });
+    if (mode === 'ok') {
+      await pg.locator('.sent[data-sid="1"] .t').nth(0).click(); await pg.waitForTimeout(1000);
+      const g = bodies.find(b => !b.messages[0].content.includes('逐句翻译'));
+      ok(`T21 ${model}：${listed ? '带 effort low' : '自定义型号不带 effort'}，max_tokens 放宽（翻译 ≥16000、查词 ≥4000），译文和释义正常`, effortOk && bodies[0].max_tokens >= 16000 && g?.max_tokens >= 4000 && /\[译\]/.test(tr) && /释义/.test(await pg.textContent('.sent[data-sid="1"] .gl')) && errs.length === 0, info);
+    } else if (mode === 'thinkfirst') {
+      ok('T21 只返回思考（max_tokens）时自动加大上限重试一次并成功', effortOk && bodies.length === 2 && bodies[1].max_tokens > bodies[0].max_tokens && /\[译\]/.test(tr), info);
+    } else if (mode === 'maxtok') {
+      ok('T21 加大上限后仍超出：给明确提示，不再反复请求', effortOk && bodies.length === 2 && /长度上限/.test(title) && !/\[译\]/.test(tr), info);
+    } else {
+      ok('T21 拒绝（refusal）：给明确提示，不重试', effortOk && bodies.length === 1 && /拒绝/.test(title), info);
+    }
+    await ctx.close();
+  }
   await browser.close();
   fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
   console.log(`\n${results.filter(r => r.pass).length}/${results.length} passed`);

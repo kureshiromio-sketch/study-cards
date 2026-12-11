@@ -413,10 +413,29 @@ function aiReady() {
   if (!settings.aiOn) return "AI 功能已关闭";
   return ai.ready();
 }
+// 下拉里列出的 Claude 型号默认会思考，思考也占 max_tokens：设 effort low，并放宽上限
+const CLAUDE_LISTED = new Set((AI_PROVIDERS.claude?.models || []).map(m => Array.isArray(m) ? m[0] : m));
 // 返回 { text, usage:{in,out} }
 async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 } = {}) {
   const why = aiReady(); if (why) { const e = new Error(why); e.noKey = true; throw e; }
   const p = curProv(); const model = aiModel(p);
+  if (p !== "claude") return callOnce(p, model, system, user, maxTokens, signal, timeout);
+  const listed = CLAUDE_LISTED.has(model);
+  const first = Math.max(4000, maxTokens * 4);
+  let r = await callOnce(p, model, system, user, first, signal, timeout, listed);
+  if (!r.text && r.stop === "max_tokens") {
+    const r2 = await callOnce(p, model, system, user, Math.max(8000, first * 2), signal, timeout, listed);
+    r2.usage = { in: r.usage.in + r2.usage.in, out: r.usage.out + r2.usage.out };
+    r = r2;
+  }
+  if (!r.text) {
+    const msg = r.stop === "max_tokens" ? "AI 输出超出长度上限，未返回结果" : r.stop === "refusal" ? "AI 拒绝处理此请求" : "AI 未返回内容";
+    const e = new Error(msg); e.retry = !r.stop || r.stop === "end_turn"; e.usage = r.usage; throw e; // 已加大上限重试过、或被拒绝：不再重试
+  }
+  return { text: r.text, usage: r.usage };
+}
+// 发一次请求。Claude 返回 { text, usage, stop }（正文为空不抛错，由 callAI 判断）；其他服务商正文为空直接抛错
+async function callOnce(p, model, system, user, maxTokens, signal, timeout, lowEffort = false) {
   let auth; try { auth = await ai.headers(); } catch (e) { e.noKey = true; throw e; }
   const ctrl = new AbortController(); let reason = "";
   const t = setTimeout(() => { reason = "timeout"; ctrl.abort(); }, timeout);
@@ -425,10 +444,12 @@ async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 
   let res;
   try {
     if (p === "claude") {
+      const body = { model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] };
+      if (lowEffort) body.output_config = { effort: "low" };
       res = await fetch(ai.url("claude") + "/v1/messages", {
         method: "POST", signal: ctrl.signal,
         headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...auth },
-        body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
+        body: JSON.stringify(body),
       });
     } else {
       const tokenField = p === "openai" ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens };
@@ -447,6 +468,7 @@ async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 
   const text = p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
   const u = j.usage || {};
   const usage = { in: u.input_tokens ?? u.prompt_tokens ?? 0, out: u.output_tokens ?? u.completion_tokens ?? 0 };
+  if (p === "claude") return { text, usage, stop: j.stop_reason || "" };
   if (!text) { const e = new Error("AI 未返回内容"); e.retry = true; e.usage = usage; throw e; }
   return { text, usage };
 }
