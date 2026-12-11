@@ -189,7 +189,7 @@
 ## 第九轮：Issue #47 自定义接口地址检查（SEC-004 收尾，知万物 1.05a）
 
 技术方案经架构统合确认。
-- `learn-gen/handler.js` 新增 `makeCheckBase({ checkBaseUrl, isPublicIp, resolve })`：先 `checkBaseUrl`（返回什么就提示什么）；再解析域名，一个地址都没有 →「无法连接 AI 服务」；任一地址不是公网 →「接口地址须为公网地址」。每次请求前检查，不缓存。没有注入 `deps.checkBase` 时仍一律拒绝。未填地址仍是「未设置接口地址」。跳转（3xx）仍拒绝。
+- `learn-gen/handler.js` 新增 `makeCheckBase({ checkBaseUrl, isPublicIp, resolve })`：先 `checkBaseUrl`（返回什么就提示什么）；再解析域名，一个地址都没有 →「无法连接 AI 服务」；任一地址不是公网 →「接口地址须为公网地址」。检查放在 `ask` 里、紧挨着 `deps.fetch` 之前，每次发请求（含 JSON 无效后的重试）都重新检查，不缓存（架构统合评审第 1 条）。没有注入 `deps.checkBase` 时仍一律拒绝。未填地址仍是「未设置接口地址」。跳转（3xx）仍拒绝。
 - `tools/build-learn-gen.mjs`：从 `ai-proxy/handler.js` 整段截取「自定义接口地址的网络安全检查（SSRF）」到「登录凭证的快速检查」之前，去掉 export，原样放进 `index.ts`；标记缺失或缺 BAD_HOST / checkBaseUrl / v4 / isPublicIp 任一，构建失败。`index.ts` 注入 `checkBase`，解析用 `Deno.resolveDns` 分别查 A、AAAA，各自 try/catch。`--check` 同时比对 ai-proxy 的这一节，并确认 `index.ts` 注入了 checkBase 和 Deno.resolveDns。不改 ai-proxy 和 shared/。
 - App：AI 生成页不再禁用自定义接口。测试用假 Supabase 也接上同一套检查（`st.dns` 设解析结果）。版本 1.05a。
 
@@ -198,4 +198,7 @@
 - 构建检查的变异：删去结束标记、改名 v4、改动 ai-proxy 的提示文字、去掉 index.ts 的 checkBase 注入，`--check` 都失败（退出码 1）。
 - `gen.test.cjs` 63 / 63：自定义接口可以开始；解析到内网时任务出错、提示「接口地址须为公网地址」、不发请求；改成公网地址后生成到「章节待确认」，请求发到该接口。
 
-剩余风险（同 ai-proxy）：检查和实际连接之间有很短的时间差，理论上可被 DNS 重绑定利用；每次请求前都重新检查、不缓存。真实 Deno 的 `Deno.resolveDns` 和 Supabase 上的部署没有在本机验证（容器里没有 Deno，连不上 supabase.co）。
+- 架构统合评审后：handler 新增 1 项「解析次数 = 请求数」（第一次输出不是 JSON、重试一次：解析 3 次 / 请求 3 次；改回每步检查一次时为 2 / 3，测试失败），共 81 / 81；gen 63 / 63。部署步骤的 index.ts 链接固定到代码提交 e2bef47。
+- 架构统合用真实 Deno 2.9.9 对生成的 index.ts 跑 `deno check` 通过（本线程容器里没有 Deno）。
+
+剩余风险（同 ai-proxy）：检查和实际连接之间有很短的时间差，理论上可被 DNS 重绑定利用；每次请求前都重新检查、不缓存。真实 Deno 的 `Deno.resolveDns` 解析公网域名、Supabase 上的部署都没有验证（容器 DNS 查不到外部域名，连不上 supabase.co）。

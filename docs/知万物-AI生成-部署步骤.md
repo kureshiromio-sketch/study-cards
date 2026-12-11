@@ -64,7 +64,8 @@
 
 1. Supabase 后台 → **Edge Functions** → 打开 **learn-gen**。
 2. 把编辑器里的代码全部删掉，粘贴这个文件的全部内容：
-   https://github.com/kureshiromio-sketch/study-cards/blob/claude/project-thread-tamrcm/supabase/functions/learn-gen/index.ts
+   https://github.com/kureshiromio-sketch/study-cards/blob/e2bef471f6fbee0294021d02eb84be97e3f80a92/supabase/functions/learn-gen/index.ts
+   （固定到提交 e2bef47 的版本；不要用分支上的链接，分支以后有提交内容会变）
 3. 点 **Deploy**，显示部署成功即可。确认 **Verify JWT with legacy secret** 仍是关闭状态。
 
 验证：设置 → AI 服务 选「其他（OpenAI 兼容接口）」并填好公网接口地址和密钥，在 AI 生成页能开始生成并走到「章节待确认」。
