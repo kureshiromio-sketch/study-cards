@@ -326,9 +326,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/settings'); await p.click('.setlist a[href="#/settings/about"]');
     await p.waitForSelector('a[href="#/settings/sources"]'); await p.click('a[href="#/settings/sources"]'); await p.waitForSelector('.src-card');
-    const cards = await p.$$eval('.src-card', a => a.map(x => ({ h: x.querySelector('h3').textContent, t: x.innerText, url: x.querySelector('a').href })));
-    const need = ['ECDICT', 'JMdict', '中文维基词典', 'zh-ja-dict', 'JLPT', '한국어기초사전', 'wordfreq', 'Unihan'];
-    ok('T53 数据来源页列出全部来源（含英语 ECDICT），每项有用途、许可、署名和链接', need.every(k => cards.some(x => x.h.includes(k))) && cards.every(x => /用途/.test(x.t) && /许可/.test(x.t) && /^https:/.test(x.url)), JSON.stringify(cards.map(x => x.h)));
+    const cards = await p.$$eval('.src-card', a => a.map(x => ({ h: x.querySelector('h3').textContent, t: x.innerText, links: [...x.querySelectorAll('a')].map(l => l.href) })));
+    const groups = await p.$$eval('#view .section-title', a => a.map(x => x.textContent));
+    const need = ['ECDICT', 'JMdict', '中文维基词典', 'zh-ja-dict', 'JLPT', '日语词库', 'kuromoji', 'mecab-ipadic', '한국어기초사전', '韩语词库', 'wordfreq'];
+    ok('T53 数据来源页按英语、日语、韩语、词频分组，列出全部来源（含英语 ECDICT），每项有署名，有许可的附许可链接', JSON.stringify(groups) === JSON.stringify(['英语', '日语', '韩语', '词频']) && need.every(k => cards.some(x => x.h.includes(k))) && cards.every(x => x.t.length > x.h.length) && cards.filter(x => /CC BY-SA/.test(x.t)).every(x => x.links.some(l => /creativecommons\.org/.test(l))), JSON.stringify({ groups, h: cards.map(x => x.h) }));
     ok('T53 JMdict 署名用 EDRDG 规定文字', cards.some(x => /Electronic Dictionary Research and Development Group/.test(x.t)));
     ok('T53 有返回（回到「关于」）', await p.isVisible('#back'));
     await p.click('#back'); await p.waitForTimeout(300);

@@ -1694,25 +1694,36 @@ async function planView(g) {
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
 const SETTING_PAGES = { study: "学习", display: "显示", ai: "AI 服务", account: "账号与同步", about: "关于" };
-// 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名
+// 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名（文字按词库线程整理的署名文字）
+const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://creativecommons.org/licenses/by-sa/2.0/kr/";
 const DATA_SOURCES = [
-  { name: "ECDICT", use: "英语词库", lic: "MIT License", url: "https://github.com/skywind3000/ECDICT", by: "ECDICT, Copyright (c) 2017 Linwei (skywind3000), MIT License." },
-  { name: "JMdict / KANJIDIC2", use: "日语词库", lic: "CC BY-SA 4.0", url: "https://www.edrdg.org/edrdg/licence.html", by: "This application uses the JMdict/EDICT and KANJIDIC dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence." },
-  { name: "中文维基词典", use: "日语中文释义", lic: "CC BY-SA 4.0", url: "https://zh.wiktionary.org", by: "中文维基词典贡献者；经 Wiktextract / Kaikki.org（Tatu Ylonen 等）提取。" },
-  { name: "zh-ja-dict", use: "日语中文释义", lic: "CC BY-SA 4.0", url: "https://github.com/inakaegg/zh-ja-dict", by: "zh-ja-dict (inakaegg), CC BY-SA 4.0." },
-  { name: "JLPT 词表（tanos.co.uk）", use: "日语 JLPT 分级", lic: "—", url: "https://www.tanos.co.uk/jlpt/", by: "JLPT vocabulary lists by Jonathan Waller, tanos.co.uk." },
-  { name: "한국어기초사전", use: "韩语词库", lic: "CC BY-SA 2.0 KR", url: "https://krdict.korean.go.kr", by: "한국어기초사전(국립국어원), https://krdict.korean.go.kr, CC BY-SA 2.0 KR" },
-  { name: "wordfreq", use: "词频和按词频分级", lic: "CC BY-SA 4.0", url: "https://github.com/rspeer/wordfreq", by: "Robyn Speer. (2022). rspeer/wordfreq: v3.0 (v3.0.2). Zenodo. https://doi.org/10.5281/zenodo.7199437" },
-  { name: "Unihan", use: "汉字信息", lic: "Unicode License v3", url: "https://www.unicode.org/license.txt", by: "Copyright © 1991-2025 Unicode, Inc." },
+  { g: "英语", items: [
+    { name: "ECDICT", by: "skywind3000（Linwei）", lic: "MIT", licUrl: "https://github.com/skywind3000/ECDICT/blob/master/LICENSE", urls: ["https://github.com/skywind3000/ECDICT"] },
+  ] },
+  { g: "日语", items: [
+    { name: "JMdict / EDICT", by: "This application uses the JMdict/EDICT and KANJIDIC dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/edrdg/licence.html"] },
+    { name: "中文维基词典（日语词条）", by: "维基词典贡献者，经 Wiktextract / Kaikki.org 提取，Hanbin Zhang 整理（nichu-offline-dictionary）", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://zh.wiktionary.org/", "https://kaikki.org/", "https://github.com/Hanbin-Zhang-JPN/nichu-offline-dictionary"] },
+    { name: "zh-ja-dict", by: "inakaegg", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/inakaegg/zh-ja-dict"] },
+    { name: "JLPT 分级词表", by: "Jonathan Waller，tanos.co.uk；经 open-anki-jlpt-decks（Jamie Sinclair，MIT 许可）整理", lic: "", licUrl: "", urls: ["http://www.tanos.co.uk/jlpt/", "https://github.com/jamsinclair/open-anki-jlpt-decks"] },
+    { name: "日语词库", by: "据以上资料整理，含本 App 补写的释义", lic: "CC BY-SA 4.0", licUrl: CC4, urls: [] },
+    { name: "kuromoji.js", by: "日语分词", lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/takuyaa/kuromoji.js"] },
+    { name: "mecab-ipadic", by: "日语分词词典", lic: "NAIST-2003", licUrl: "https://spdx.org/licenses/NAIST-2003.html", urls: [] },
+  ] },
+  { g: "韩语", items: [
+    { name: "한국어기초사전（韩国语基础词典）", by: "国立国语院（국립국어원）", lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: ["https://krdict.korean.go.kr"] },
+    { name: "韩语词库", by: "据上述词典整理", lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: [] },
+  ] },
+  { g: "词频", items: [
+    { name: "wordfreq", by: "Robyn Speer. (2022). rspeer/wordfreq: v3.0 (v3.0.2). Zenodo. https://doi.org/10.5281/zenodo.7199437 。数据来源包括 SUBTLEX、OpenSubtitles、Google Books Ngrams、Wikipedia、Twitter、Reddit、Common Crawl 等", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/rspeer/wordfreq#sources-and-supported-languages"] },
+  ] },
 ];
 async function settingsView(g, sub) {
   setTab("settings");
   if (sub === "sources") {
     setTop("#/settings/about");
-    V().innerHTML = DATA_SOURCES.map(d => `<div class="card src-card"><h3>${esc(d.name)}</h3>
-      <div class="kv"><span>用途</span><b>${esc(d.use)}</b></div>
-      <div class="kv"><span>许可</span><b>${esc(d.lic)}</b></div>
-      <p class="src-by">${esc(d.by)}</p><a class="small-link src-url" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url.replace(/^https?:\/\//, ""))}</a></div>`).join("");
+    const a = (u, t) => `<a class="small-link src-url" href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u.replace(/^https?:\/\//, ""))}</a>`;
+    V().innerHTML = DATA_SOURCES.map(g => `<div class="section-title">${esc(g.g)}</div>${g.items.map(d => `<div class="card src-card"><h3>${esc(d.name)}</h3>
+      <p class="src-by">${esc(d.by)}</p>${d.lic ? `<div class="src-lic">${d.licUrl ? a(d.licUrl, d.lic) : esc(d.lic)}</div>` : ""}${d.urls.map(u => a(u)).join("")}</div>`).join("")}`).join("");
     return;
   }
   if (!SETTING_PAGES[sub]) {
