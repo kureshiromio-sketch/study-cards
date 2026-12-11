@@ -239,6 +239,60 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T51 没有脚本错误（学习卡片）', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
 
+  // T52 学习段翻页（#71）：翻页按钮固定悬浮、位置不随卡片变化；标记按钮在大单词正下方；跳过学习（确认后进入练习）；跟手滑动；滚动时不和返回 / ☰ 重叠；提示条不盖按钮
+  const drag = (p, dx, end = true) => p.evaluate(([dx, end]) => { const el = document.querySelector('.study-card'); const r = el.getBoundingClientRect(); const x0 = r.left + r.width / 2, y = r.top + 40;
+    const mk = x => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [mk(x0)], changedTouches: [mk(x0)] }));
+    for (let k = 1; k <= 4; k++) el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [mk(x0 + dx * k / 4)], changedTouches: [mk(x0 + dx * k / 4)] }));
+    const moved = getComputedStyle(el).transform;
+    if (end) el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [mk(x0 + dx)] }));
+    return moved; }, [dx, end]);
+  { const { c, p, st } = await ctx({ items: base([], 3), settings: { showZh: false } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s');
+    const pos = () => p.evaluate(() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; }; return { prev: r('#st-prev'), next: r('#st-next'), skip: r('#st-skip'), fixed: getComputedStyle(document.querySelector('.study-nav')).position }; });
+    const p1 = await pos(); const w1 = await p.textContent('.study-card .w');
+    await openEyes(p); await p.waitForTimeout(200); const p1b = await pos();
+    await p.click('#st-next'); await p.waitForFunction(() => /2 \/ 3/.test(document.querySelector('.meta-row').textContent)); await p.waitForTimeout(250);
+    const p2 = await pos();
+    ok('T52 「上一个」「下一个」是固定悬浮的图标按钮，长卡片、短卡片、换卡后位置完全一样', p1.fixed === 'fixed' && JSON.stringify(p1) === JSON.stringify(p1b) && JSON.stringify(p1.prev) === JSON.stringify(p2.prev) && JSON.stringify(p1.next) === JSON.stringify(p2.next), JSON.stringify({ p1, p1b, p2 }));
+    const under = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return r('#too-easy').top >= r('.study-card .wline').bottom - 1 && r('#too-easy').bottom <= r('.study-card .wgrp').top + 1; });
+    ok('T52 学习卡片：两个标记按钮在大单词正下方', under);
+    // 跟手：拖动中卡片跟着移动；拖得不够远松手后回到原位；拖够远滑出换卡
+    const mv = await drag(p, -40); await p.waitForTimeout(300);
+    const still = /2 \/ 3/.test(await p.textContent('.meta-row'));
+    const mv2 = await drag(p, -150); await p.waitForFunction(() => /3 \/ 3/.test(document.querySelector('.meta-row').textContent), null, { timeout: 3000 }).catch(() => {});
+    ok('T52 左滑跟手：拖动时卡片跟着移动，拖得不够远回原位，够远滑出到下一张', /matrix/.test(mv) && still && /matrix/.test(mv2) && /3 \/ 3/.test(await p.textContent('.meta-row')), JSON.stringify({ mv, still, mv2 }));
+    await p.waitForTimeout(250);
+    ok('T52 最后一张：「下一个」变「开始练习」，「跳过学习」隐藏但不改变按钮位置', (await p.textContent('#st-next')) === '开始练习' && !(await p.isVisible('#st-skip')) && JSON.stringify((await pos()).prev) === JSON.stringify(p1.prev), JSON.stringify(await pos()));
+    await drag(p, 150); await p.waitForFunction(() => /2 \/ 3/.test(document.querySelector('.meta-row').textContent), null, { timeout: 3000 }).catch(() => {});
+    ok('T52 右滑跟手：回到上一张', /2 \/ 3/.test(await p.textContent('.meta-row')));
+    await p.click('#st-prev'); await p.waitForFunction(() => /1 \/ 3/.test(document.querySelector('.meta-row').textContent)); await p.waitForTimeout(250);
+    await drag(p, 150); await p.waitForTimeout(400);
+    ok('T52 第一张右滑：不翻页，卡片回原位', /1 \/ 3/.test(await p.textContent('.meta-row')) && await p.$eval('.study-card', e => !e.style.transform));
+    // 滚动：两个标记按钮滚到顶部时，返回和 ☰ 仍是最上面的元素（被同色横条挡住，不重叠）
+    await p.setViewportSize({ width: 390, height: 560 }); await openEyes(p); await p.waitForTimeout(200);
+    await p.evaluate(() => { const b = document.querySelector('#too-easy').getBoundingClientRect(); window.scrollBy(0, b.top - 20); }); await p.waitForTimeout(150);
+    const top = await p.evaluate(() => { const hit = sel => { const b = document.querySelector(sel).getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e?.closest(sel); }; const t = document.querySelector('#too-easy').getBoundingClientRect(); return { back: hit('#back'), menu: hit('#menu-btn'), actsTop: Math.round(t.top), scrolled: scrollY > 0 }; });
+    ok('T52 卡片往上滚：标记按钮不和左上返回、右上 ☰ 重叠', top.back && top.menu && top.scrolled, JSON.stringify(top));
+    await p.screenshot({ path: '/tmp/wordgo-u-71-scroll.png' });
+    await p.evaluate(() => scrollTo(0, 0)); await p.setViewportSize({ width: 390, height: 844 });
+    // 提示条不盖按钮
+    await p.evaluate(() => { const t = document.querySelector('#toast'); t.textContent = '已标记为已掌握'; t.classList.add('show'); });
+    const tov = await p.evaluate(() => { const a = document.querySelector('#toast').getBoundingClientRect(); return [...document.querySelectorAll('.study-nav button')].filter(b => getComputedStyle(b).visibility !== 'hidden').every(b => { const r = b.getBoundingClientRect(); return a.bottom <= r.top || a.top >= r.bottom || a.right <= r.left || a.left >= r.right; }); });
+    ok('T52 提示条不盖住底部按钮', tov);
+    for (const width of [390, 320]) { await p.setViewportSize({ width, height: 760 }); await p.evaluate(() => document.querySelector('#toast').classList.remove('show')); await p.waitForTimeout(150); await p.screenshot({ path: `/tmp/wordgo-u-71-${width}.png` }); }
+    // 跳过学习：取消不变；确认后进入练习，3 个词都出题
+    await p.click('#st-skip'); await p.waitForSelector('.menu .confirm-text');
+    const dlg = await p.evaluate(() => ({ t: document.querySelector('.menu .confirm-text').textContent, b: [...document.querySelectorAll('.menu button')].map(x => x.textContent) }));
+    ok('T52 「跳过学习」弹确认：「跳过本轮学习，直接开始练习？」，按钮「跳过」「取消」', dlg.t === '跳过本轮学习，直接开始练习？' && dlg.b.includes('跳过') && dlg.b.includes('取消'), JSON.stringify(dlg));
+    await p.click('.menu button[data-v="0"]'); await p.waitForTimeout(200);
+    ok('T52 取消：留在学习段', !!(await p.$('#st-next')) && /1 \/ 3/.test(await p.textContent('.meta-row')));
+    await p.click('#st-skip'); await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#qbox button[data-g]');
+    const seen = new Set();
+    for (let k = 0; k < 3; k++) { await p.waitForSelector('#qbox button[data-g]'); await p.click('#qbox button[data-g="3"]'); await p.waitForSelector('#next'); seen.add((await p.textContent('#reveal .w')).trim()); await p.click('#next'); }
+    ok('T52 确认跳过：直接进入练习，跳过的词都出题', seen.size === 3 && seen.has(w1.trim()), JSON.stringify([...seen]));
+    ok('T52 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');
@@ -441,8 +495,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T26 答题后不用滚动：例句、单词卡、「下一个」都在一屏内，题目收起', fit.sent && fit.next && fit.word && fit.qbox, JSON.stringify(fit));
     await p.waitForSelector('.sent-card .sent-zh:not(.zh-wait)', { timeout: 10000 }).catch(() => {});
     ok('T26 例句译文显示在例句下方', await p.isVisible('.sent-card .sent-zh') && /译：/.test(await p.textContent('.sent-card .sent-zh')), await p.textContent('.sent-card .sent-zh').catch(() => ''));
-    const acts = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { inSent: !!document.querySelector('.sent-card #too-easy') && !!document.querySelector('.sent-card #to-vb'), gap: r('#next').top - r('#to-vb').bottom, diff: getComputedStyle(document.querySelector('#too-easy')).color !== getComputedStyle(document.querySelector('#to-vb')).color }; });
-    ok('T26 「标记为已掌握」「加入单词本」在例句卡片里，远离「下一个」，两者同一颜色（#70）', acts.inSent && acts.gap > 150 && !acts.diff, JSON.stringify(acts));
+    const acts = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { inWord: !!document.querySelector('#reveal .word-card #too-easy') && !!document.querySelector('#reveal .word-card #to-vb'), underWord: r('#too-easy').top >= r('#reveal .wline').bottom - 1 && r('#too-easy').bottom <= r('#reveal .wgrp').top + 1, gap: r('#next').top - r('#to-vb').bottom, diff: getComputedStyle(document.querySelector('#too-easy')).color !== getComputedStyle(document.querySelector('#to-vb')).color }; });
+    ok('T26 「标记为已掌握」「加入单词本」在单词卡大单词正下方（#71），远离「下一个」，两者同一颜色（#70）', acts.inWord && acts.underWord && acts.gap > 60 && !acts.diff, JSON.stringify(acts));
     await p.screenshot({ path: '/tmp/wordgo-u-learn-reveal.png' });
     await p.click('#menu-btn'); await p.waitForSelector('.opts-sheet');
     await p.screenshot({ path: '/tmp/wordgo-u-opts.png' });

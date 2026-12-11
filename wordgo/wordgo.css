@@ -315,3 +315,23 @@ html[data-skin] .word-card.card { border: 1px solid var(--c-line); }
 .s-more .s-zh, .s-more .zh-wait { color: var(--c-sub); font-size: 13px; }
 html.no-zh .s-more .zh.zh-force { display: block; }
 .wgrp .gen-wait, .wgrp .gen-why { margin: 0; font-size: 14px; color: var(--c-sub); }
+/* ---------- #71 学习段：翻页按钮固定悬浮、跳过学习、跟手滑动；顶部按钮不和返回 / ☰ 重叠；提示条不盖按钮 ---------- */
+.study-card { touch-action: pan-y; will-change: transform; }
+.study-card.in-next { animation: wg-in-next .16s ease-out; }
+.study-card.in-prev { animation: wg-in-prev .16s ease-out; }
+@keyframes wg-in-next { from { transform: translateX(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes wg-in-prev { from { transform: translateX(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .study-card.in-next, .study-card.in-prev { animation: none; } }
+.nav-space { height: calc(132px + env(safe-area-inset-bottom)); }
+.study-nav { position: fixed; z-index: 7; left: max(16px, calc(50vw - 304px)); right: max(16px, calc(50vw - 304px)); bottom: calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 6px; justify-items: center; pointer-events: none; }
+.study-nav > * { pointer-events: auto; }
+.nav-row { width: 100%; display: flex; justify-content: space-between; pointer-events: none; }
+.nav-fab { pointer-events: auto; width: 56px; height: 56px; min-height: 56px; padding: 0; border-radius: 28px; display: inline-flex; align-items: center; justify-content: center; background: var(--btn); color: #fff; border: 0; box-shadow: 0 4px 14px rgba(0,35,102,.22); font-size: 16px; font-weight: 700; }
+#st-prev.nav-fab { background: var(--card); color: var(--c-acc); }
+.nav-fab[disabled] { opacity: .35; box-shadow: none; }
+.nav-fab.wide { width: auto; padding: 0 22px; }
+.skip-study { min-height: 36px; padding: 0 16px; font-size: 14px; border-radius: 18px; background: var(--bg); }
+/* 学习中：返回和 ☰ 下面垫一条和页面同色的横条，卡片往上滚时从横条下面过，不和两个图标重叠 */
+body.studying.has-back::before { content: ""; position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: calc(56px + env(safe-area-inset-top)); background: var(--bg); pointer-events: none; }
+body.studying.has-back #view > .meta-row:first-child { position: relative; z-index: 5; }
+html[data-skin] body.studying #toast { bottom: calc(150px + env(safe-area-inset-bottom)); }

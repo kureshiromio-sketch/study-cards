@@ -1219,6 +1219,8 @@ async function booksView(g) {
 const ICON = {
   say: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>`,
   eyeOn: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  prev: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`,
+  next: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`,
   eyeOff: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>`,
 };
 // 词性释义：每个词性一行，词性（n. v. adj. …）单独标出；right：四选一的正确项那一行，答题后标出
@@ -1415,16 +1417,27 @@ function showStudy() {
   if (!sess.study.length) { sess.phase = "quiz"; saveSess(sess.book, sess); return showCard(); }
   const my = ++cardGen; const n = sess.study.length;
   sess.si = Math.max(0, Math.min(n - 1, sess.si | 0));
-  const i = sess.si, w = sess.study[i];
+  const i = sess.si, w = sess.study[i], last = i === n - 1;
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
   V().innerHTML = `<div class="meta-row"><span class="tag">新词</span><span class="muted">${i + 1} / ${n}</span></div>
     <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>
     <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>${vbBtn(w)}`)}</div>
-    <div class="next-bar"><div class="row"><button id="st-prev" class="secondary" ${i ? "" : "disabled"}>上一个</button><button id="st-next">${i === n - 1 ? "开始练习" : "下一个"}</button></div></div>`;
+    <div class="nav-space"></div>
+    <div class="study-nav">
+      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="上一个" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? "开始练习" : "下一个"}">${last ? "开始练习" : ICON.next}</button></div>
+      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>跳过学习</button>
+    </div>`;
   $(".say-w").onclick = () => say(w);
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
+  // 跳过本轮剩下的学习卡片，直接进入练习（跳过的词照常出题）
+  $("#st-skip").onclick = async () => {
+    if (!(await confirmBox("跳过本轮学习，直接开始练习？", "跳过", "取消"))) return;
+    if (!inLearn(my) || !sess || sess.phase !== "study") return;
+    sfx("navigate"); sess.phase = "quiz"; saveSess(sess.book, sess); showCard();
+  };
+  if (slideIn) { $(".study-card").classList.add("in-" + slideIn); slideIn = ""; }
   $("#too-easy").onclick = () => {
     sfx("click"); markKnown(w); sess.q = sess.q.filter(y => y.w !== w); sess.res[w] = "known"; saveSess(sess.book, sess);
     toast("已标记为已掌握"); if (!sess.q.length) return finishSession(); showCard();
@@ -1435,11 +1448,12 @@ function showStudy() {
   if (settings.autoSay) say(w, true);
   window.scrollTo(0, 0);
 }
+let slideIn = ""; // 换卡后新卡从哪边滑入：next = 从右边，prev = 从左边
 function studyMove(d) {
   if (!sess || sess.phase !== "study") return;
   const i = sess.si + d;
   if (i < 0) return;
-  sfx("navigate");
+  sfx("navigate"); slideIn = d > 0 ? "next" : "prev";
   if (i >= sess.study.length) sess.phase = "quiz"; else sess.si = i;
   saveSess(sess.book, sess); showCard();
 }
@@ -1510,11 +1524,10 @@ function answered(x, g, objective, s, my, pick) {
   saveSess(sess.book, sess);
   // 答题后一屏显示：收起题目，例句下方显示译文，单词卡紧凑排列，操作按钮固定在底部
   const qb = $("#qbox"); if (qb) { qb.hidden = true; qb.dataset.done = 1; }
-  // 「标记为已掌握」「加入单词本」放在顶部例句卡片里，远离底部的「下一个」，避免误触
-  $(".sent-card")?.insertAdjacentHTML("beforeend", `${s ? zhHTML(x.w, s, "div", "sent-zh") : ""}
-    <div class="word-acts"><button id="too-easy" class="act act-known">✓ 标记为已掌握</button>${vbBtn(x.w)}</div>`);
+  // 「标记为已掌握」「加入单词本」放在单词卡大单词正下方（和学习段同一位置），远离底部的「下一个」，避免误触（#71）
+  if (s) $(".sent-card")?.insertAdjacentHTML("beforeend", zhHTML(x.w, s, "div", "sent-zh"));
   const result = objective ? (g === 3 ? `<span class="res ok">回答正确</span>` : `<span class="res bad">回答错误</span>`) : "";
-  $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, "", { cur: s?.m, right: pick?.right, noEx: !s })}</div>
+  $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>${vbBtn(x.w)}`, { cur: s?.m, right: pick?.right, noEx: !s })}</div>
     <div class="next-bar">
       ${pick?.picked ? `<div class="my-pick"><span class="muted">所选</span> <s>${esc(pick.picked)}</s></div>` : ""}
       <div class="next-info">${result}<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span></div>
@@ -1727,14 +1740,32 @@ async function route() {
 (async function boot() {
   window.addEventListener("hashchange", route);
   $("#menu-btn").onclick = openMenu;
-  // 左右滑动：横向超过 60px、明显比纵向大才算；输入控件上不处理
+  // 左右滑动：横向超过 60px、明显比纵向大才算；输入控件上不处理。学习段卡片跟手移动，松手后滑出（#71）
   let touch = null;
-  V().addEventListener("touchstart", e => { const t = e.touches[0]; touch = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target } : null; }, { passive: true });
+  const card = () => (sess?.phase === "study" && view.name === "learn" && !$(".menu") ? $(".study-card") : null);
+  V().addEventListener("touchstart", e => { const t = e.touches[0]; touch = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target, h: false } : null; }, { passive: true });
+  V().addEventListener("touchmove", e => {
+    if (!touch || touch.el.closest?.("input, textarea, select")) return;
+    const t = e.touches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    if (!touch.h && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) touch.h = true;
+    const c = touch.h && card(); if (!c) return;
+    const edge = (dx > 0 && !sess.si); // 第一张往右拉：只给一点阻力
+    c.style.transition = "none"; c.style.transform = `translateX(${edge ? dx / 4 : dx}px)`;
+  }, { passive: true });
   V().addEventListener("touchend", e => {
     if (!touch) return;
-    const t = e.changedTouches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y; const from = touch.el; touch = null;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || from.closest?.("input, textarea, select")) return;
-    onSwipe(dx < 0 ? "next" : "prev");
+    const t = e.changedTouches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y; const from = touch.el, h = touch.h; touch = null;
+    const c = h && card();
+    const go = !(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || from.closest?.("input, textarea, select"));
+    const dir = dx < 0 ? "next" : "prev";
+    if (c) {
+      if (go && !(dir === "prev" && !sess.si)) {
+        c.style.transition = "transform .16s ease-out, opacity .16s ease-out"; c.style.transform = `translateX(${dx < 0 ? -110 : 110}%)`; c.style.opacity = "0";
+        setTimeout(() => { if (c.isConnected) onSwipe(dir); }, 160);
+      } else { c.style.transition = "transform .2s ease-out"; c.style.transform = ""; }
+      return;
+    }
+    if (go) onSwipe(dir);
   }, { passive: true });
   route(); // 先只显示「正在加载」
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
