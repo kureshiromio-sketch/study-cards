@@ -1,6 +1,6 @@
 # 岗位启动指令
 
-> 负责人：项目统筹 ｜ 状态：合并进 `main` 后生效 ｜ 最后核实：2026-12-11，`main@c6c3495`
+> 负责人：项目统筹 ｜ 状态：合并进 `main` 后生效 ｜ 最后核实：2026-12-11，`main@c6c3495` ｜ 依据：创始人《管理咨询·完整委托书》、创始人 2026-12-11 的批复
 
 岗位的职责和权限以 [../ORGANIZATION.md](../ORGANIZATION.md) 为准。这里放的是开线程时用的文字。
 
@@ -9,7 +9,7 @@
 | [program-manager.md](program-manager.md) | 新开「项目统筹」线程时粘贴 |
 | [release-ops.md](release-ops.md) | 新开「发布运维」线程时粘贴 |
 | [learning-research.md](learning-research.md) | 新开「教研」线程时粘贴 |
-| [existing-threads.md](existing-threads.md) | 发给七个现有线程的制度更新通知，每个线程一段 |
+| [existing-threads.md](existing-threads.md) | 发给七个长期线程的制度更新通知，每个线程一段；另有一段给即将关闭的「登录设置」线程 |
 
 ## 怎么用
 
@@ -22,10 +22,10 @@
 
 通知现有线程：
 1. 同样在 PR 合并后进行。
-2. 对协调者说：「把 `docs/management/roles/existing-threads.md` 里各线程对应的那一段，分别发给单词go、知万物、书读、架构统合、审核、立案、设计师。」
+2. 对协调者说：「把 `docs/management/roles/existing-threads.md` 里各线程对应的那一段，分别发给单词go、知万物、书读、架构统合、审核、立案、设计师、登录设置。」
 3. 线程正在赶工时不用打断，等它交付当前 PR 后再发。
 
-建议的启动顺序：先项目统筹，再发现有线程通知，然后发布运维。教研等有具体研究问题时再开。
+三个新岗位已由创始人在 2026-12-11 批准启动。建议的顺序：先项目统筹，再发现有线程通知，然后发布运维，最后教研。
 
 ## 维护
 
