@@ -8,6 +8,18 @@ const AID = '11111111-1111-4111-8111-111111111111';
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
 const tests = []; const T = (id, name, fn) => tests.push({ id, name, fn });
 const KEY = 'sk-live-SECRET-key-for-test-7788';
+// 掩码（待推送清单第 12 项、审核 R26-2）：圆点 + 末四位；一行放得下时圆点数 = 密钥长度 - 4，放不下时是能放下的最多个数。
+// 一行能放几个圆点取决于字体（本机和 CI 的字体不同），所以不和固定字符串比较，而是在页面里按实际排版核对。
+// 正确时返回 MASK，否则返回实际的占位文字（便于在失败信息里看到）。不是掩码的占位文字（如「sk-…」）原样返回。
+const MASK = 'MASK:7788';
+const readMask = (p, sel = '#ai-key') => p.evaluate(({ sel, full }) => {
+  const i = document.querySelector(sel); if (!i) return null;
+  const m = /^(•+)(.{4})$/.exec(i.placeholder); if (!m) return i.placeholder;
+  const cs = getComputedStyle(i), room = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const width = t => { const sp = document.createElement('span'); sp.textContent = t; sp.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};letter-spacing:${cs.letterSpacing}`; document.body.appendChild(sp); const w = sp.getBoundingClientRect().width; sp.remove(); return w; };
+  const n = m[1].length, fits = width(i.placeholder) <= room + 0.5, most = n === full || (n < full && width('•'.repeat(n + 2) + m[2]) > room);
+  return fits && most && n >= 4 ? 'MASK:' + m[2] : `${i.placeholder}（${n} 个圆点，文字 ${Math.round(width(i.placeholder))}px / 可用 ${Math.round(room)}px）`;
+}, { sel, full: KEY.length - 4 });
 const AI_APPS = { root: '#/settings', reader: '#/settings/ai', wordgo: '#/settings/ai' };
 const NB = 'bbbbbbbbbbbb';
 const book = () => [
@@ -41,13 +53,13 @@ T('AI02', '书读填写密钥：只显示末四位，本机任何地方都没有
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
   await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000);
   await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
-  const ph = await p.getAttribute('#ai-key', 'placeholder'); const val = await p.inputValue('#ai-key');
+  const ph = await readMask(p); const val = await p.inputValue('#ai-key');
   await p.reload(); await sleep(1500);
-  const ph2 = await p.getAttribute('#ai-key', 'placeholder');
+  const ph2 = await readMask(p);
   const all = await visible(p);
   await ctx.close();
   const server = st.ai.keys[AID]?.openai?.key;
-  const ok = server === KEY && ph === '••••7788' && val === '' && ph2 === '••••7788' && !all.includes(KEY) && !all.includes('SECRET-key');
+  const ok = server === KEY && ph === MASK && val === '' && ph2 === MASK && !all.includes(KEY) && !all.includes('SECRET-key');
   return { ok, info: { server: server === KEY, ph, val, ph2, leak: all.includes(KEY) } };
 });
 
@@ -57,13 +69,13 @@ T('AI03', '一处填写，三个 App 和另一台设备登录后都显示已设�
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
   await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000); await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
   const out = {};
-  for (const app of ['root', 'wordgo']) { const q = await open(ctx, app, AI_APPS[app]); await sleep(1500); out[app] = await q.getAttribute('#ai-key', 'placeholder').catch(() => null); await q.close(); }
+  for (const app of ['root', 'wordgo']) { const q = await open(ctx, app, AI_APPS[app]); await sleep(1500); out[app] = await readMask(q).catch(() => null); await q.close(); }
   // 另一台设备：新的浏览器上下文、同一个假服务器状态
   const ctx2 = await b.newContext(); await L.fake.install(ctx2, st);
   const q2 = await ctx2.newPage(); await q2.goto(L.BASE + 'wordgo/'); await sleep(800); await login(q2, A.email, A.pw, 'wordgo');
-  await q2.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500); out.device2 = await q2.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  await q2.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500); out.device2 = await readMask(q2).catch(() => null);
   await ctx.close(); await ctx2.close();
-  return { ok: Object.values(out).every(v => v === '••••7788'), info: out };
+  return { ok: Object.values(out).every(v => v === MASK), info: out };
 });
 
 // AI04 书读翻译经代理：浏览器不直接连服务商；浏览器发出的请求里没有密钥；服务商收到的是服务器端的密钥
@@ -130,15 +142,15 @@ T('AI07', '退出登录后 AI 不可用、缓存清除；账号 B 看不到 A �
   st.aiKey(A.email, 'openai', KEY);
   const p = await open(ctx, 'wordgo'); await login(p, A.email, A.pw, 'wordgo');
   await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1200);
-  const a = await p.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  const a = await readMask(p).catch(() => null);
   await p.evaluate(() => window.__stores.wordgo.logout()); await sleep(1500);
   const cache = await p.evaluate(() => localStorage.getItem('ai_cache'));
   await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1000);
   const outText = /请先登录/.test(await p.innerText('body'));
   await login(p, B.email, B.pw, 'wordgo'); await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500);
-  const bPh = await p.getAttribute('#ai-key', 'placeholder').catch(() => null);
+  const bPh = await readMask(p).catch(() => null);
   await ctx.close();
-  const ok = a === '••••7788' && cache === null && outText && bPh !== '••••7788' && /sk-/.test(bPh || '');
+  const ok = a === MASK && cache === null && outText && bPh !== MASK && /sk-/.test(bPh || '');
   return { ok, info: { a, cache, outText, bPh } };
 });
 
@@ -197,6 +209,123 @@ T('AI10', '服务器还没执行迁移：提示「AI 服务暂不可用」，不
   await ctx.close();
   const ok = /AI 服务暂不可用/.test(missing) && !(missing.includes('未设置 API 密钥')) && !asked && kept;
   return { ok, info: { text: missing.slice(0, 120), asked, keptLocal: kept } };
+});
+
+// AI11 账号页的 AI 服务区：从服务器读状态较慢时，用户已经在填密钥，读完后不能把输入清掉
+T('AI11', '刷题账号页：服务器响应慢时正在输入的密钥不被重画清掉；保存后正常显示掩码', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/'); await sleep(5300); // 超过 5 秒：再进设置页时会重新向服务器读取状态
+  let delayed = 0;
+  await ctx.route('**/rest/v1/rpc/ai_key_status', async r => { delayed++; await sleep(1500); await r.fallback(); });
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key');
+  await p.fill('#acc #ai-key', KEY); await sleep(2600); // 输入完成后，延迟的读取才返回
+  const kept = await p.inputValue('#acc #ai-key').catch(() => null);
+  await p.click('#acc #ai-save'); await sleep(1200);
+  const ph = await readMask(p, '#acc #ai-key'); const val = await p.inputValue('#acc #ai-key');
+  await ctx.close();
+  const ok = delayed >= 1 && kept === KEY && st.ai.keys[AID]?.openai?.key === KEY && ph === MASK && val === '';
+  return { ok, info: { delayed, kept: kept === KEY, saved: st.ai.keys[AID]?.openai?.key === KEY, ph } };
+});
+
+// AI12 清单第 1 项（刷题）：AI 设置在账号区里，「AI 解析」卡片只留刷题自己的选项
+T('AI12', '刷题：服务商、密钥、模型、上限在账号区的「AI 服务」一节；「AI 解析」卡片里没有这些', async b => {
+  const { ctx } = await newCtx(b);
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key'); await sleep(600);
+  const info = await p.evaluate(() => {
+    const acc = document.querySelector('#acc'), card = document.querySelector('#ai-card');
+    const has = (root, ids) => ids.map(i => !!root?.querySelector(i));
+    return { inAcc: has(acc, ['#ai-prov', '#ai-key', '#ai-model', '#ai-lim', '#ai-hour', '#ai-tok', '#ai-save']), inCard: has(card, ['#ai-prov', '#ai-key', '#ai-model', '#ai-lim', '#ai-save']), title: acc?.querySelector('.acc-ai .acc-title')?.textContent, boxes: document.querySelectorAll('#ai-key').length,
+      lims: ['#ai-lim', '#ai-hour', '#ai-tok'].map(i => document.querySelector(i)?.value), tokPh: document.querySelector('#ai-tok')?.placeholder };
+  });
+  await ctx.close();
+  const ok = info.inAcc.every(Boolean) && !info.inCard.some(Boolean) && info.title === 'AI 服务' && info.boxes === 1 && info.lims.join() === '2000,400,' && info.tokPh === '—';
+  return { ok, info };
+});
+
+// ---------- 审核第 1 轮（R26-2～R26-7） ----------
+const LONGKEY = 'sk-proj-' + 'A'.repeat(46) + '7788'; // 58 个字符
+// 占位文字实际排出来有多宽、输入框里能放多宽（用页面排版量，不用和实现相同的算法）
+const maskFit = p => p.evaluate(() => {
+  const i = document.querySelector('#ai-key'); const cs = getComputedStyle(i);
+  const sp = document.createElement('span'); sp.textContent = i.placeholder;
+  sp.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};letter-spacing:${cs.letterSpacing}`;
+  document.body.appendChild(sp); const text = sp.getBoundingClientRect().width; sp.remove();
+  return { ph: i.placeholder, dots: (i.placeholder.match(/•/g) || []).length, text: Math.round(text), room: Math.round(i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) };
+});
+T('AI13', 'R26-2 密钥 58 个字符：390 和 320 宽下掩码都放得下，末四位看得见；短密钥仍按实际长度显示', async b => {
+  const { ctx, st } = await newCtx(b); const out = {};
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key');
+  await p.fill('#acc #ai-key', LONGKEY); await p.click('#acc #ai-save'); await sleep(1200);
+  for (const w of [390, 320]) { await p.setViewportSize({ width: w, height: 800 }); await p.reload(); await p.waitForSelector('#acc #ai-key'); await sleep(900); out['root' + w] = await maskFit(p); }
+  const r = await open(ctx, 'reader', '#/settings/ai'); await r.setViewportSize({ width: 320, height: 800 }); await r.reload(); await r.waitForSelector('#ai-key'); await sleep(900); out.reader320 = await maskFit(r);
+  await ctx.close();
+  const ok = st.ai.keys[AID]?.openai?.key === LONGKEY && Object.values(out).every(x => x.ph.endsWith('7788') && x.dots >= 4 && x.dots <= 54 && x.text <= x.room);
+  return { ok, info: Object.fromEntries(Object.entries(out).map(([k, x]) => [k, `${x.dots} 个圆点，文字 ${x.text}px / 可用 ${x.room}px`])) };
+});
+
+T('AI14', 'R26-3 320 宽：三栏上限的标签都是一行、三个输入框对齐、「2000」显示完整、「用量」两个字不折行', async b => {
+  const { ctx } = await newCtx(b); const out = {};
+  const measure = p => p.evaluate(() => {
+    const Ls = [...document.querySelectorAll('.ai-lims label')], Is = [...document.querySelectorAll('.ai-lims input')];
+    const lim = document.querySelector('#ai-lim'), kv = document.querySelector('#ai-used').previousElementSibling;
+    return { labelH: Ls.map(l => Math.round(l.getBoundingClientRect().height)), labelFit: Ls.map(l => l.scrollWidth <= l.clientWidth + 1), tops: Is.map(i => Math.round(i.getBoundingClientRect().top)),
+      limClipped: lim.scrollWidth > lim.clientWidth + 1, used: Math.round(kv.getBoundingClientRect().height), usedFont: parseFloat(getComputedStyle(kv).fontSize), wide: document.documentElement.scrollWidth > innerWidth + 1 };
+  });
+  for (const [app, h, sel] of [['root', '#/settings', '#acc #ai-lim'], ['reader', '#/settings/ai', '#ai-lim'], ['wordgo', '#/settings/ai', '#ai-lim']]) {
+    const p = await open(ctx, app); if (app === 'root') await login(p, A.email, A.pw, app); // 同一浏览器里登录一次，三个 App 共用
+    await p.setViewportSize({ width: 320, height: 800 }); await p.goto(L.BASE + L.APPS[app] + h); await p.reload(); await p.waitForSelector(sel); await sleep(900);
+    out[app] = await measure(p); await p.close();
+  }
+  await ctx.close();
+  const good = x => new Set(x.labelH).size === 1 && x.labelFit.every(Boolean) && new Set(x.tops).size === 1 && !x.limClipped && x.used < x.usedFont * 2 && !x.wide;
+  return { ok: Object.values(out).every(good), info: out };
+});
+
+T('AI15', 'R26-4 先填密钥再切换服务商：已填内容保留；R26-5 token 数提示写明范围', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key');
+  await p.fill('#acc #ai-key', 'sk-typed-first-12345678'); await p.selectOption('#acc #ai-prov', 'deepseek'); await sleep(1200);
+  const kept = await p.inputValue('#acc #ai-key'); const prov = await p.inputValue('#acc #ai-prov');
+  await p.fill('#acc #ai-tok', '-5'); await p.click('#acc #ai-save'); await sleep(500);
+  const msg = await p.innerText('body');
+  await p.fill('#acc #ai-tok', ''); await p.click('#acc #ai-save'); await sleep(1200);
+  await ctx.close();
+  const ok = kept === 'sk-typed-first-12345678' && prov === 'deepseek' && /每日 token 数须在 0–100000000 之间/.test(msg) && st.ai.keys[AID]?.deepseek?.key === 'sk-typed-first-12345678' && !st.ai.keys[AID]?.openai;
+  return { ok, info: { kept, prov, rangeMsg: /每日 token 数须在 0–100000000 之间/.test(msg), savedAs: Object.keys(st.ai.keys[AID] || {}) } };
+});
+
+T('AI16', 'R26-7 书读 AI 服务页点「测试连接」后，用量一行不刷新页面就更新', async b => {
+  const { ctx } = await newCtx(b);
+  const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
+  await p.goto(L.BASE + 'reader/#/settings/ai'); await p.waitForSelector('#ai-key');
+  await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
+  const before = await p.innerText('#ai-used');
+  await p.click('#ai-test'); await sleep(4500);
+  const after = await p.innerText('#ai-used');
+  await ctx.close();
+  return { ok: /今日 0 次/.test(before) && /本小时 1 次 · 今日 1 次/.test(after), info: { before, after } };
+});
+
+T('AI17', '自定义接口地址：内网地址在页面上直接提示、不保存；合法的第三方地址照常保存（模拟环境的校验和迁移 004 一致）', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key');
+  await p.selectOption('#acc #ai-prov', 'custom'); await p.waitForSelector('#acc #ai-base'); await sleep(600);
+  const tries = {};
+  for (const u of ['https://192.168.1.10/v1', 'https://localhost/v1', 'https://api.example.com:8443/v1']) {
+    await p.fill('#acc #ai-base', u); await p.fill('#acc #ai-key', 'sk-custom-12345678'); await p.fill('#acc #ai-model-custom', 'm1'); await p.click('#acc #ai-save'); await sleep(700);
+    tries[u] = { msg: (/接口地址须[^\n]*/.exec(await p.innerText('body')) || [''])[0].slice(0, 20), saved: !!st.ai.keys[AID]?.custom }; await sleep(4200); // 等提示消失
+  }
+  // 绕过页面直接调接口：模拟的服务器端也拒绝
+  const direct = await p.evaluate(async () => { const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k)))); const r = await fetch('https://cymouumznkfprjzrlhlp.supabase.co/rest/v1/rpc/ai_key_set', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + s.access_token }, body: JSON.stringify({ p_provider: 'custom', p_key: 'sk-custom-12345678', p_base: 'https://192.168.1.10/v1' }) }); return r.status; });
+  await p.fill('#acc #ai-base', 'https://openrouter.ai/api/v1'); await p.fill('#acc #ai-key', 'sk-custom-12345678'); await p.fill('#acc #ai-model-custom', 'm1'); await p.click('#acc #ai-save'); await sleep(1200);
+  await ctx.close();
+  const ok = Object.values(tries).every(t => /接口地址须/.test(t.msg) && !t.saved) && direct === 400 && st.ai.keys[AID]?.custom?.base === 'https://openrouter.ai/api/v1';
+  return { ok, info: { tries, direct, savedBase: st.ai.keys[AID]?.custom?.base } };
 });
 
 (async () => {
