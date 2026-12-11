@@ -87,5 +87,34 @@ for (const [name, pr] of Object.entries(profiles)) {
   ok(`T13 ${name}：8 个假词都出过`, fakesAll);
   ok(`T13 ${name}：题数 ≤ 110`, len <= 110, len.toFixed(0));
 }
+// 词性缩写和四选一选项格式
+ok("POS 缩写：a.→adj.、ad.→adv.、interj.→int.，其他不变", C.normPos("a. 好的\nad. 很快地\nvt. 放弃\ninterj. 哎呀\nn. 苹果") === "adj. 好的\nadv. 很快地\nvt. 放弃\nint. 哎呀\nn. 苹果", C.normPos("a. 好的\nad. 很快地"));
+ok("POS 缩写：只改行首的词性，不改释义里的字母", C.normPos("n. a.m. 上午") === "n. a.m. 上午" && C.normPos("a.m. 上午") === "a.m. 上午", C.normPos("n. a.m. 上午"));
+ok("POS 缩写：连写的词性都改（a. ad. → adj. adv.）", C.normPos("a. ad. 快") === "adj. adv. 快", C.normPos("a. ad. 快"));
+ok("四选一正确项：取和本句意思对应的那一行，带词性", C.rightLine("n. 裂缝，爆裂声\nv. 爆裂，裂开\nadj. 第一流的", "裂开") === "v. 爆裂，裂开");
+ok("四选一正确项：本句意思对不上、词典只有一种词性时用第一行", C.rightLine("n. 裂缝\nn. 缝隙", "完全无关") === "n. 裂缝");
+ok("四选一正确项（R25-1）：本句意思对不上、词典有多种词性、又不知道本句词性 → 不出四选一", C.rightLine("n. 堆，大堆\nvt. 堆起\nvi. 堆积", "义1") === "");
+ok("四选一正确项（R25-1）：知道本句是动词 → 取动词行，不取第一行的名词", C.rightLine("n. 堆，大堆\nvt. 堆起\nvi. 堆积", "义1", "v") === "vt. 堆起");
+ok("四选一正确项：本句词性的几行里取和本句意思重合的那一行", C.rightLine("n. 堆\nvt. 堆起\nvi. 堆积，挤", "挤", "v") === "vi. 堆积，挤");
+ok("四选一正确项：本句意思碰巧和别的词性重合时，仍以本句词性为准", C.rightLine("n. 堆\nvt. 堆起", "堆", "v") === "vt. 堆起");
+ok("四选一正确项：词典里没有本句的词性 → 不出四选一", C.rightLine("n. 苹果", "吃", "v") === "");
+ok("四选一正确项：词典释义不带词性（自建词库）时照常取第一行", C.rightLine("放弃", "", "v") === "放弃");
+ok("词性归组：vt. vi. v. 都是动词；a. 是 adj；ad. 是 adv", C.posGroup("vt") === "v" && C.posGroup("vi.") === "v" && C.posGroup("a") === "adj" && C.posGroup("ad") === "adv" && C.posGroup("n") === "n");
+{ const ds = C.choiceDistractors("adj. 快的", ["adj. 快的"], ["n. 桌子\nadj. 红色的", "adj. 高的", "v. 跑\nadj. 冷的", "n. 苹果", "adj. 迅速的，快的"]);
+  ok("四选一干扰项：都带和正确项相同的词性", ds.length === 3 && ds.every(d => C.posTag(d) === "adj"), JSON.stringify(ds));
+  ok("四选一干扰项：和正确项意思重叠的不选", !ds.some(d => d.includes("快的"))); }
+{ const ds = C.choiceDistractors("vt. 放弃", ["vt. 放弃"], ["n. 桌子", "n. 椅子", "vt. 打开", "n. 苹果"]);
+  ok("四选一干扰项（R25-6）：同词性不够时不混入别的词性，少给（改出别的题型）", ds.length === 1 && ds[0] === "vt. 打开", JSON.stringify(ds)); }
+{ const ds = C.choiceDistractors("v. 登记，预订", ["v. 登记，预订"], ["n. 桌子\nvt. 摆放", "vi. 跑步", "n. 苹果\nv. 吃", "vt. 打开", "n. 书"]);
+  ok("四选一干扰项（R25-6）：正确项是 v. 时，vt. vi. 也算同一词性组，不出现 n.", ds.length === 3 && ds.every(d => C.posGroup(C.posTag(d)) === "v"), JSON.stringify(ds)); }
+{ const ds = C.choiceDistractors("放弃", ["放弃"], ["n. 桌子", "椅子", "vt. 打开"]);
+  ok("四选一干扰项：正确项没有词性时，干扰项也都不带", ds.length === 3 && ds.every(d => !C.posTag(d)), JSON.stringify(ds)); }
+// 连续答错 / 答对次数（单词本分色、连错 3 次自动加入）
+{ let q = C.nextProg(null, 1, 0); q = C.nextProg(q, 1, 1); ok("连错计数：两次不认识 → cw=2, wr=2, cr=0", q.cw === 2 && q.wr === 2 && q.cr === 0, JSON.stringify(q));
+  q = C.nextProg(q, 1, 2); ok("连错计数：第三次 → cw=3", q.cw === 3 && q.wr === 3);
+  q = C.nextProg(q, 3, 3); ok("答对一次：连错清零、累计答错保留、连对 1", q.cw === 0 && q.wr === 3 && q.cr === 1, JSON.stringify(q));
+  q = C.nextProg(C.nextProg(q, 3, 4), 3, 5); ok("连对三次 → cr=3", q.cr === 3 && q.cw === 0);
+  q = C.nextProg(q, 2, 6); ok("「模糊」：连对、连错都清零，累计答错不变", q.cr === 0 && q.cw === 0 && q.wr === 3, JSON.stringify(q));
+  const old = C.nextProg({ n: 2, iv: 3, ef: 2.5, lap: 0, first: 0, due: 0 }, 1, 9); ok("旧记录（没有计数字段）答错：从 1 开始计", old.cw === 1 && old.wr === 1 && old.cr === 0, JSON.stringify(old)); }
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }

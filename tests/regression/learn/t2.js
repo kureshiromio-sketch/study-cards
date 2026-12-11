@@ -128,19 +128,26 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; log('FAIL', m); } else 
   ok(await pg.locator('.katex').count() >= 2, 'formula rendered: ' + await pg.locator('.katex').count());
   // fill 1 -> wrong, 1/2 -> right
   const box = id => `.qbox[data-qid="${id}"]`;
+  // 1.04a 起小练习一题一张卡：答完一题点 › 换下一张
+  const nextMini = async () => { await pg.click('.mini-quiz [data-mn="1"]'); await W(100); };
   await pg.fill(box('f1') + ' .a-text', '1'); await pg.click(box('f1') + ' .q-submit'); await W(100);
   ok(await pg.locator(box('f1') + ' .verdict.bad').count() === 1, 'B06 "1" not accepted for 1/2');
+  await nextMini();
   await pg.click(box('m1') + ' [data-multi="0"]'); await pg.click(box('m1') + ' .q-submit'); await W(100);
   ok((await pg.textContent(box('m1') + ' .verdict')).includes('50%'), 'multi partial 50%');
+  await nextMini();
   await pg.fill(box('n1') + ' .a-text', '100.3'); await pg.click(box('n1') + ' .q-submit'); await W(100);
   ok(await pg.locator(box('n1') + ' .verdict.ok').count() === 1, 'num tolerance');
+  await nextMini();
   await pg.fill(box('j1') + ' [data-side=debit][data-f=acct]', '仕入'); await pg.fill(box('j1') + ' [data-side=debit][data-f=amt]', '1,000');
   await pg.fill(box('j1') + ' [data-side=credit][data-f=acct]', '現金'); await pg.fill(box('j1') + ' [data-side=credit][data-f=amt]', '1000');
   await pg.click(box('j1') + ' .q-submit'); await W(100);
   ok(await pg.locator(box('j1') + ' .verdict.ok').count() === 1, 'journal graded');
+  await nextMini();
   await pg.fill(box('e1') + ' .a-essay', '我的答案'); await pg.click(box('e1') + ' .q-submit'); await W(100);
   await pg.check(box('e1') + ' [data-r="0"]'); await pg.click(box('e1') + ' .rubric-go'); await W(100);
   ok((await pg.textContent(box('e1') + ' .verdict')).includes('50%'), 'essay rubric self-grade 50%');
+  await nextMini();
   await pg.fill(box('x1') + ' .a-text', 'abc'); await pg.click(box('x1') + ' .q-submit'); await W(100);
   ok(await pg.locator(box('x1') + ' .verdict.bad').count() === 1, 'B14 exact match case-sensitive');
   await pg.screenshot({ path: '/tmp/t/i-types.png', fullPage: true });

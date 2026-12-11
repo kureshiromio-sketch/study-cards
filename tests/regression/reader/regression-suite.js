@@ -232,7 +232,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const n2 = ai.calls.length;
     await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(400); await pg.check('#aion'); await pg.click('#ai-test'); await pg.waitForTimeout(1200);
     const n3 = ai.calls.length; const testMsg = await pg.textContent('#toast');
-    ok('T11 旧版刷题卡片的密钥登录后上传到账号，本机明文删除；设置页只显示末四位，没有「密钥来源」选项', up === 'sk-fromsc1234' && !local.includes('sk-fromsc1234') && eff.ph === '••••1234' && eff.val === '' && !eff.ksrc, JSON.stringify({ up, ph: eff.ph, ksrc: !!eff.ksrc }));
+    ok('T11 旧版刷题卡片的密钥登录后上传到账号，本机明文删除；设置页只显示末四位，没有「密钥来源」选项', up === 'sk-fromsc1234' && !local.includes('sk-fromsc1234') && eff.ph === '•'.repeat('sk-fromsc1234'.length - 4) + '1234' /* 按实际长度显示圆点 + 末四位 */ && eff.val === '' && !eff.ksrc, JSON.stringify({ up, ph: eff.ph, ksrc: !!eff.ksrc }));
     ok('T11 删除密钥 → 不调用', /未设置/.test(eff2) && n1 === 0, `${eff2} calls=${n1}`);
     ok('T11 关闭 AI → 不调用；测试只发 1 个请求；浏览器从不直连服务商', n2 === 0 && n3 === 1 && /连接成功/.test(testMsg) && !ai.direct, `n2=${n2} n3=${n3} direct=${ai.direct || 0}`);
     await ctx.close(); }
