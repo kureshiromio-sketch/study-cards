@@ -131,6 +131,8 @@ ok("词性归组：vt. vi. v. 都是动词；a. 是 adj；ad. 是 adv", C.posGro
   r = C.sseText(r.buf, 'ces":[{"delta":{"content":":"}}]}\ndata: [DONE]\n');
   ok("#42 SSE：接上半行；[DONE] 忽略", r.text === ":" && r.buf === "", JSON.stringify(r));
   r = C.sseText("", 'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}\n\nevent: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":3}}\n');
-  ok("#42 SSE（Claude）：取 content_block_delta 的文字", r.text === "Hi", JSON.stringify(r)); }
+  ok("#42 SSE（Claude）：取 content_block_delta 的文字", r.text === "Hi", JSON.stringify(r));
+  r = C.sseText("", 'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hmm"}}\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":4000}}\n');
+  ok("Claude 流式：思考内容不算正文；读出结束原因 max_tokens", r.text === "" && r.stop === "max_tokens", JSON.stringify(r)); }
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }

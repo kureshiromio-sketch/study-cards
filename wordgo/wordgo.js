@@ -12,8 +12,8 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.05a";
-const VERSION = "1.05a";
+import * as C from "./core.js?v=1.05b";
+const VERSION = "1.05b";
 const SUPABASE_ESM = "../vendor/supabase.js";
 const LANG = "en"; // 第一版只做英语；数据和代码都按语言分开，以后加日语、韩语
 
@@ -342,9 +342,14 @@ async function callAI(system, user, maxTokens = 2500, onText) {
   let auth; try { auth = await ai.headers(); } catch (e) { throw Object.assign(e, { noKey: true }); }
   const ep = epoch;
   const stream = onText ? (A.p === "claude" ? { stream: true } : { stream: true, ...(A.p !== "custom" ? { stream_options: { include_usage: true } } : {}) }) : {};
+  // Claude：现在的型号默认会先「思考」，思考用的 token 也算在 max_tokens 里。额度放大到 4 倍（至少 4000，和 OpenAI 一样），
+  // 下拉里的型号再把思考深度设为 low；自定义型号可能是不支持 effort 的旧型号，只放大额度。不发 thinking disabled（Sonnet 5.5、Opus 5.5 会报错）
+  const known = (PROVIDERS.claude.models || []).some(([id]) => id === A.model);
+  let boost = 1; // 输出被截断（stop_reason=max_tokens）时额度再翻倍重试一次
   for (let attempt = 0; ; attempt++) {
     const ac = new AbortController(); aborters.add(ac);
-    let timedOut = false, timer = 0;
+    let timedOut = false, timer = 0, stop = "";
+    if (onText && attempt) onText(""); // 重新请求：从头接收
     const arm = () => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ac.abort(); }, 45000); }; // 流式时按「多久没收到新内容」计时
     arm();
     let res, err, text = "";
@@ -352,7 +357,7 @@ async function callAI(system, user, maxTokens = 2500, onText) {
       if (A.p === "claude") {
         res = await fetch(ai.url("claude") + "/v1/messages", { method: "POST", signal: ac.signal,
           headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...auth },
-          body: JSON.stringify({ model: A.model, max_tokens: maxTokens, ...stream, system, messages: [{ role: "user", content: user }] }) });
+          body: JSON.stringify({ model: A.model, max_tokens: Math.max(4000, maxTokens * 4) * boost, ...(known ? { output_config: { effort: "low" } } : {}), ...stream, system, messages: [{ role: "user", content: user }] }) });
       } else {
         const tokenField = A.p === "openai" ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens };
         res = await fetch(ai.url(A.p) + "/chat/completions", { method: "POST", signal: ac.signal,
@@ -366,6 +371,7 @@ async function callAI(system, user, maxTokens = 2500, onText) {
           if (ep !== epoch) { try { ac.abort(); } catch {} break; }
           arm();
           const r = C.sseText(buf, done ? dec.decode() + "\n" : dec.decode(value, { stream: true })); buf = r.buf;
+          if (r.stop) stop = r.stop;
           if (r.text) { text += r.text; onText(text); }
           if (done) break;
         }
@@ -387,7 +393,13 @@ async function callAI(system, user, maxTokens = 2500, onText) {
     if (!res.streamed) {
       let j; try { j = await res.json(); } catch { throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" }); }
       text = A.p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
+      if (A.p === "claude") stop = j.stop_reason || "";
       if (text && onText) onText(text);
+    }
+    if (A.p === "claude" && stop === "refusal") throw Object.assign(new Error("AI 拒绝了这个请求"), { kind: "refusal" });
+    if (A.p === "claude" && stop === "max_tokens") { // 没写完（多半是思考用掉了额度）：JSON 不完整，加大额度重试一次（已经显示的句子会当作重复跳过）
+      if (boost === 1) { boost = 2; continue; }
+      throw Object.assign(new Error("AI 输出被截断"), { kind: "truncated" });
     }
     if (!text) throw new Error("AI 未返回内容");
     return { text, model: A.model };
@@ -413,8 +425,10 @@ ${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMea
 const cleanSent = (s, model) => ({ en: s.en.trim().slice(0, 300), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model });
 // onSentence(词, 句子)：有它时用流式请求，每写完一句就回调一次（#42）。中途断开时抛错，已回调过的句子由调用方保留
 async function aiSentences(list, onSentence) {
-  const seen = new Map();
+  const seen = new Map(); let last = 0;
   const onText = onSentence ? t => {
+    if (t.length < last) seen.clear(); // 重新请求，从头接收
+    last = t.length;
     for (const it of C.partialItems(t)) {
       const w = normWord(it.word); let n = seen.get(w) || 0;
       for (; n < it.s.length; n++) onSentence(w, cleanSent(it.s[n], aiConf().model));

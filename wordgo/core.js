@@ -275,14 +275,19 @@ export function partialItems(text) {
   for (let m; (m = re.exec(text));) { try { marks.push({ word: JSON.parse(`"${m[1]}"`), at: m.index }); } catch {} }
   return marks.map((m, i) => ({ word: m.word, s: partialSentences(text.slice(m.at, i + 1 < marks.length ? marks[i + 1].at : text.length)) }));
 }
-// 服务器推送事件（text/event-stream）的一段文字 → 新增的正文。OpenAI 兼容接口：choices[0].delta.content；Claude：content_block_delta 的 delta.text。
-// buf 是上次没处理完的半行；返回 { text, buf }
+// 服务器推送事件（text/event-stream）的一段文字 → 新增的正文。OpenAI 兼容接口：choices[0].delta.content；Claude：content_block_delta 的 delta.text
+// （思考块的 thinking_delta 不算正文）；Claude 的结束原因在 message_delta 的 delta.stop_reason。
+// buf 是上次没处理完的半行；返回 { text, buf, stop }
 export function sseText(buf, chunk) {
   const lines = (buf + chunk).split(/\r?\n/); const rest = lines.pop();
-  let text = "";
+  let text = "", stop = "";
   for (const l of lines) {
     const m = l.match(/^data:\s?(.*)$/); if (!m || m[1] === "[DONE]") continue;
-    try { const j = JSON.parse(m[1]); text += j.choices?.[0]?.delta?.content || (j.type === "content_block_delta" ? j.delta?.text || "" : ""); } catch {}
+    try {
+      const j = JSON.parse(m[1]);
+      text += j.choices?.[0]?.delta?.content || (j.type === "content_block_delta" && j.delta?.type !== "thinking_delta" ? j.delta?.text || "" : "");
+      if (j.type === "message_delta" && j.delta?.stop_reason) stop = j.delta.stop_reason;
+    } catch {}
   }
-  return { text, buf: rest };
+  return { text, buf: rest, stop };
 }

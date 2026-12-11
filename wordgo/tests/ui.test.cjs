@@ -870,6 +870,43 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T44 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
+  { const claudeCase = async (model, mode) => {
+      const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
+      st.sb.aiKey('a@test', 'claude', 'sk-ant-test-server-key'); st.sb.ai.prefs[UID] = { ...(st.sb.ai.prefs[UID] || {}), provider: 'claude', models: { claude: model } };
+      const sent = []; let n = 0;
+      st.sb.aiRoute = async r => {
+        const body = JSON.parse(r.request().postData()); const u = body.messages[0].content;
+        const words = [...u.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1].trim());
+        const usage = { input_tokens: 100, output_tokens: 50 };
+        if (/"ety"/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ items: words.map(w => ({ word: w, ety: 'e', root: 'r' })) }) }], stop_reason: 'end_turn', usage }) });
+        sent.push(body); n++;
+        const m = typeof mode === 'function' ? mode(n) : mode;
+        if (m === 'think') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'thinking', thinking: '' }], stop_reason: 'max_tokens', usage }) });
+        if (m === 'refusal') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [], stop_reason: 'refusal', stop_details: { type: 'refusal', category: null }, usage }) });
+        const items = words.map(w => ({ word: w, s: TPL.map((t, i) => ({ en: t.replace('{w}', w), m: `义${i + 1}`, p: 'v' })) }));
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify({ items }) }], stop_reason: 'end_turn', usage }) });
+      };
+      // 老用户：本机已有 AI 设置缓存（服务商 Claude）。首次打开、设置还没读到时按默认服务商处理，和这次要测的无关
+      await p.evaluate(([uid, model]) => localStorage.setItem('ai_cache', JSON.stringify({ uid, provider: 'claude', models: { claude: model }, daily_requests: 2000, hourly_requests: 400, daily_tokens: 0, hasPrefs: true, keys: { claude: { last4: 'tkey', base: '', len: 22 } } })), [UID, model]);
+      await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .w');
+      await p.waitForFunction(() => { const t = document.querySelector('.study-card .all-sents')?.textContent || ''; return document.querySelectorAll('.study-card .all-sents .s').length >= 3 || /失败|拒绝|截断/.test(t); }, null, { timeout: 30000 }).catch(() => {});
+      const w = (await p.textContent('.study-card .w')).trim();
+      const mine = sent.filter(b => new RegExp('^\\d+\\. ' + w + '(?: — | \\(|$)', 'm').test(b.messages[0].content)); // 只看当前词的请求（缓冲区同时在给别的词生成）
+      const out = { sent: mine, text: (await p.textContent('.study-card .all-sents')).replace(/\s+/g, ' ').trim(), n: (await p.$$('.study-card .all-sents .s')).length, errors: p.errors };
+      await c.close(); return out; };
+    let r = await claudeCase('claude-haiku-5-5', 'think');
+    const b0 = r.sent[0] || {}, b1 = r.sent[1] || {};
+    ok('T45 Claude 下拉型号：请求带 effort low，额度放大到至少 4000', b0.output_config?.effort === 'low' && b0.max_tokens >= 4000, JSON.stringify({ max: b0.max_tokens, oc: b0.output_config }));
+    ok('T45 只有思考块、被截断：加大额度重试一次，仍截断时提示「AI 输出被截断」，不再说「未返回内容」', r.sent.length === 2 && b1.max_tokens === b0.max_tokens * 2 && /AI 输出被截断/.test(r.text) && !/未返回内容/.test(r.text), JSON.stringify({ calls: r.sent.length, max: r.sent.map(b => b.max_tokens), text: r.text }));
+    r = await claudeCase('claude-haiku-5-5', n => (n === 1 ? 'think' : 'ok'));
+    ok('T45 第一次被截断、加大额度后正常：例句照常显示', r.n === 3 && r.sent.length === 2, JSON.stringify({ calls: r.sent.length, n: r.n, text: r.text.slice(0, 120) }));
+    r = await claudeCase('claude-haiku-5-5', 'refusal');
+    ok('T45 AI 拒绝（stop_reason=refusal）：提示「AI 拒绝了这个请求」，不重试', /AI 拒绝了这个请求/.test(r.text) && r.sent.length === 1, JSON.stringify({ calls: r.sent.length, text: r.text }));
+    r = await claudeCase('claude-haiku-4-5', 'ok');
+    ok('T45 自定义的旧型号：只放大额度，不带 effort', r.n === 3 && !r.sent[0]?.output_config && r.sent[0]?.max_tokens >= 4000, JSON.stringify({ oc: r.sent[0]?.output_config, max: r.sent[0]?.max_tokens, n: r.n, calls: r.sent.length, text: r.text }));
+    ok('T45 没有脚本错误', !r.errors.length, r.errors.join(';')); }
+
   // T40 双主题：海鸥（默认）和小狗；配色、底栏、App 内图标、favicon、manifest 一起换；深色以皇家蓝为底
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', theme: 'light' } });
     const look = () => p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, bg: cs('body').backgroundColor, tabs: cs('#tabs').backgroundColor, tabsR: cs('#tabs').borderRadius, tabsB: cs('#tabs').bottom, on: cs('#tabs a.on').color, icon: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), manifest: document.querySelector('link[rel="manifest"]').getAttribute('href'), tc: document.querySelector('meta[name="theme-color"]').content, btn: document.querySelector('#go-learn') ? cs('#go-learn').backgroundColor : '' }; });
