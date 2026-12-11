@@ -1,13 +1,15 @@
 // 单词go 个人词汇档案与按词库的熟词筛除（M2～M4 的纯逻辑；任务书第 6～9 节）
 // 输入都是普通数据（wgv / wgk 记录、wgw 进度），不读写存储、不碰界面，方便测试。
 //
-// 记录（数据方案：/mnt/project-files/单词go/词汇量测评V2/M2-数据方案.md，待架构统合评审）
+// 记录（数据方案：/mnt/project-files/单词go/词汇量测评V2/M2-数据方案.md，架构统合已评审：M2-架构统合评审意见.md）
 //   wgv  wgv_<语言>_<testId>   一次完成的 V2 测验，只写一次：
 //        { v:2, testId, mode, alg, pop, seed, startedAt, completedAt, est, lo, hi, quality, reasons, stop,
 //          bands:[{a,b,N,n,yes,p,lo,hi,skip}], skipGate, obs:"词\t码\n…" }
 //        obs 码：0 自评不认识 / 1 认识（未抽查）/ 2 抽查答对 / 3 抽查答错或不确定 / 4 抽查出不了题 / 5 假词说不认识 / 6 假词说认识
 //   wgk  wgk_<语言>_<bookId>   某个词库的智能筛除决定：
-//        { status:"active"|"undone", op, seq, testId, pop, bookHash, policy, excl:[词], at }
+//        { status:"active"|"undone", op, testId, pop, bookHash, policy, excl:[词], at }
+//        整条记录以最后一次操作为准（和其他 kind 一样按 updated_at 后写胜出；共用层不支持按字段守卫）：
+//        离线设备上的操作联网后可能盖掉另一台设备更早的撤销或筛除，用户可在词库页再操作一次。
 //        不存被筛除的词清单：由 (testId 对应的测验, 词库内容, 规则版本) 重算；词库内容或词库总体变了就不再生效（需要重新预览）
 import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=1.05";
 
@@ -46,9 +48,10 @@ export function sortTests(recs) { return recs.filter(validRec).sort((a, b) => (b
 export const latestTest = recs => sortTests(recs)[0] || null;
 // 档案 = 最近一次完成的完整测验，且质量不为「低」、词库总体和现在一致（换了词库版本，旧结果不能用来推断）
 export function pickProfile(recs, popHash) { return sortTests(recs).find(r => r.mode === "full" && r.quality !== "low" && (!popHash || r.pop === popHash)) || null; }
-// 要删的旧测验：每种模式只留最近 KEEP_TESTS 次；被有效筛除决定引用的不删
-export function prunable(recs, keepIds = new Set()) {
-  const out = [];
+// 要删的旧测验：每种模式只留最近 KEEP_TESTS 次；被有效筛除决定引用的、当前档案（含其他词库版本下的档案）不删
+export function prunable(recs, keepIds = new Set(), popHash) {
+  const out = []; keepIds = new Set(keepIds);
+  for (const p of [pickProfile(recs, popHash), pickProfile(recs)]) if (p) keepIds.add(p.testId);
   for (const mode of ["quick", "full"]) sortTests(recs).filter(r => r.mode === mode).slice(KEEP_TESTS).forEach(r => { if (!keepIds.has(r.testId)) out.push(r.testId); });
   return out;
 }
@@ -116,5 +119,3 @@ export function activeSkip(rec, tests, words, ctx) {
   const set = new Set(skipPreview(words, { ...ctx, idx }).candidates.filter(w => !excl.has(w)));
   return { active: true, set, testId: rec.testId };
 }
-// 两台设备都改过同一个词库的决定时：seq 大的为准，seq 相同按 op 排序（任何设备算出来都一样）
-export function newerSkip(a, b) { if (!a) return b; if (!b) return a; return (b.seq || 0) > (a.seq || 0) || ((b.seq || 0) === (a.seq || 0) && String(b.op) > String(a.op)) ? b : a; }

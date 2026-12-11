@@ -1220,7 +1220,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.click('.list-item'); await p.waitForSelector('.menu');
       await p.click('.menu button:has-text("取消筛除")'); await p.waitForTimeout(300);
       const k2 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4');
-      ok('T61 逐词取消：该词记入 excl，seq 增加，已筛除数量减 1', k2.data.excl.includes(w1) && k2.data.seq === 2 && new RegExp('已筛除 ' + (nCand - 1)).test(await p.textContent('.chips')), JSON.stringify(k2.data.excl));
+      ok('T61 逐词取消：该词记入 excl，记录了新操作，已筛除数量减 1', k2.data.excl.includes(w1) && k2.data.op && k2.data.seq === undefined && new RegExp('已筛除 ' + (nCand - 1)).test(await p.textContent('.chips')), JSON.stringify(k2.data.excl));
       await p.click('#skip-undo'); await p.waitForSelector('.menu'); await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#skip-go');
       const k3 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4');
       ok('T61 恢复：状态改为 undone，已筛除消失', k3.data.status === 'undone' && !/已筛除/.test(await p.textContent('.chips')));

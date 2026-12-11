@@ -41,7 +41,12 @@ ok("R03 记录不大（<8KB）", JSON.stringify(full).length < 8192, JSON.string
   ok("A13 V1 记录、坏记录被忽略，不报错", VP.sortTests([{ est: 1 }, null, { v: 2, mode: "x" }, full]).length === 1); }
 { const recs = Array.from({ length: 25 }, (_, i) => ({ ...quick, testId: "q" + i, completedAt: i })).concat(Array.from({ length: 22 }, (_, i) => ({ ...full, testId: "f" + i, completedAt: i })));
   const del = VP.prunable(recs, new Set(["f0"]));
-  ok("R04 每种模式只保留最近 20 次；被筛除决定引用的不删", del.length === 5 + 1 && del.includes("q0") && !del.includes("f0") && del.includes("f1") && !del.includes("q24"), del.join()); }
+  ok("R04 每种模式只保留最近 20 次；被筛除决定引用的不删", del.length === 5 + 1 && del.includes("q0") && !del.includes("f0") && del.includes("f1") && !del.includes("q24"), del.join());
+  // 架构评审 A：连续 20 次以上低质量完整测验，档案（最近的合格完整测验）不能被删
+  const lows = Array.from({ length: 23 }, (_, i) => ({ ...full, testId: "L" + i, quality: "low", completedAt: 100 + i }));
+  const good = { ...full, testId: "good", completedAt: 50 };
+  const del2 = VP.prunable([good, ...lows], new Set(), pop.hash);
+  ok("R04 连续 20 次以上低质量完整测验后，当前档案仍保留", !del2.includes("good") && VP.pickProfile([good, ...lows].filter(r => !del2.includes(r.testId)), pop.hash)?.testId === "good", del2.join()); }
 
 // ---------- A06 证据等级 ----------
 const idx = VP.indexProfile(full);
@@ -78,7 +83,7 @@ ok("A07 高频段有候选（规则不是保守到不起作用）", P.candidates
   ok("A07 快速测验或不合格的测验：没有任何候选", VP.skipPreview(book, { ...ctx, idx: qIdx }).candidates.length === 0);
   ok("A07 没有档案：没有候选", VP.skipPreview(book, { ...ctx, idx: null }).candidates.length === 0); }
 const hash = VP.bookHash(book);
-const rec = { status: "active", op: "o1", seq: 1, testId: full.testId, pop: pop.hash, bookHash: hash, policy: VP.POLICY, excl: [], at: 1 };
+const rec = { status: "active", op: "o1", testId: full.testId, pop: pop.hash, bookHash: hash, policy: VP.POLICY, excl: [], at: 1 };
 const act = VP.activeSkip(rec, [full], book, ctx);
 ok("A08 确认后生效集合 = 预览的候选", act.active && act.set.size === P.candidates.length && P.candidates.every(w => act.set.has(w)));
 ok("A08 逐词取消：被排除的词回到队列", VP.activeSkip({ ...rec, excl: [P.candidates[0]] }, [full], book, ctx).set.has(P.candidates[0]) === false);
@@ -89,7 +94,6 @@ ok("A08 规则版本变了：不生效", VP.activeSkip({ ...rec, policy: "old" }
 { const c = P.candidates[5]; const p2 = new Map(prog); p2.set(c, { n: 1, iv: 0, lap: 1, due: 1 });
   ok("A09 筛除后又学了 / 忘了的词：自动回到学习（学习记录优先）", !VP.activeSkip(rec, [full], book, { ...ctx, progOf: w => p2.get(w) }).set.has(c)); }
 ok("A11 预览令牌绑定账号、语言、词库、内容、测验", VP.previewToken("A", "en", "tag:cet4", hash, "t1") !== VP.previewToken("B", "en", "tag:cet4", hash, "t1") && VP.previewToken("A", "en", "tag:cet4", hash, "t1") !== VP.previewToken("A", "ja", "tag:cet4", hash, "t1"));
-ok("A12 两个版本取 seq 大的；seq 相同按 op（各设备结果一致）", VP.newerSkip({ seq: 2, op: "a" }, { seq: 1, op: "z" }).seq === 2 && VP.newerSkip({ seq: 2, op: "a" }, { seq: 2, op: "b" }).op === "b" && VP.newerSkip({ seq: 2, op: "b" }, { seq: 2, op: "a" }).op === "b");
 
 console.log(`\n${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

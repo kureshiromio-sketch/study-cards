@@ -7,7 +7,7 @@
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, src, at }（旧记录可能还有 mem，不再显示）
 //   wgv     词汇量测评 V2  id wgv_<语言>_<testId> 一次完成的测验（快速或完整），只写一次；字段见 vocab-profile.js（旧的 wgt 不再写，保留为历史）
-//   wgk     智能筛除熟词    id wgk_<语言>_<词库id> 某个词库的筛除决定 { status, op, seq, testId, pop, bookHash, policy, excl, at }；被筛除的词由规则重算，不存清单
+//   wgk     智能筛除熟词    id wgk_<语言>_<词库id> 某个词库的筛除决定 { status, op, testId, pop, bookHash, policy, excl, at }，最后一次操作为准；被筛除的词由规则重算，不存清单
 //   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=每日新词上限；旧字段 daily 作为 round 的初始值）
 //                           id wgconf_<语言>     日语、韩语的学习计划 { book, round, mode, dailyMax, maxExtra, skipInferred }；题型 qtypes 各语言共用，只存在 wgconf
 // 语言：英语 en / 日语 ja / 韩语 ko。英语的记录 id 和本机键与 1.05 及以前完全相同
@@ -1215,9 +1215,10 @@ function finishTest() {
   const rec = VP.testRecord(cur.T, res, { testId: cur.testId, startedAt: cur.startedAt, completedAt: Date.now() });
   const L = cur.lang;
   put("wgv", idOf("wgv", L, cur.testId), rec); // 同一份草稿在两个标签页里完成：id 相同、内容相同，不会重复
-  // 旧测验只留最近若干次（被筛除决定引用的保留）
+  // 旧测验只留最近若干次（被筛除决定引用的、当前档案保留）
   const keep = new Set(all("wgk").filter(it => it.id.startsWith(idOf("wgk", L, "")) && it.data?.status === "active").map(it => it.data.testId));
-  const old = VP.prunable(v2Tests(L), keep).map(id => idOf("wgv", L, id)); if (old.length) remove(old);
+  const tests = v2Tests(L); if (!tests.some(r => r.testId === rec.testId)) tests.push(rec);
+  const old = VP.prunable(tests, keep, dict.pop.hash).map(id => idOf("wgv", L, id)); if (old.length) remove(old);
   writeLS(testKey(cur.mode, L, cur.owner), null); test = null;
   sfx("done"); document.body.classList.remove("studying");
   showTestResult(rec);
@@ -1454,20 +1455,20 @@ async function skipFlow(b, id) {
   const K2 = knownInfo();
   if (ownerKey() !== owner || curLang !== L || !K2.prof || VP.previewToken(ownerKey(), curLang, b.id, VP.bookHash(bookWords(b.id)), K2.prof.testId) !== token) { toast("数据已变化，请重新预览"); return; }
   const old = skipRec(b.id, L);
-  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), { status: "active", op: uid(), seq: (old?.seq || 0) + 1, testId: K2.prof.testId, pop: dict.pop.hash, bookHash: hash, policy: VP.POLICY, excl: [], at: Date.now() }));
+  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), { status: "active", op: uid(), testId: K2.prof.testId, pop: dict.pop.hash, bookHash: hash, policy: VP.POLICY, excl: [], at: Date.now() }));
   sfx("done"); toast(`已筛除 ${skipSet(b.id).size} 个单词`); bookView(view.gen, id);
 }
 async function skipUndo(b, id) {
   sfx("click"); const L = curLang; const c0 = store.ctx();
   if (!(await confirmBox(`恢复已筛除的 ${skipSet(b.id).size} 个单词？`, "恢复"))) return;
   const old = skipRec(b.id, L); if (!old || curLang !== L) return;
-  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), { ...old, status: "undone", op: uid(), seq: (old.seq || 0) + 1, at: Date.now() }));
+  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), { ...old, status: "undone", op: uid(), at: Date.now() }));
   if (view.filter === "skipped") view.filter = null;
   toast("已恢复"); bookView(view.gen, id);
 }
 function skipExclude(b, w) {
   const old = skipRec(b.id); if (!old || old.status !== "active") return;
-  put("wgk", idOf("wgk", curLang, b.id), { ...old, excl: [...new Set([...(old.excl || []), w])], op: uid(), seq: (old.seq || 0) + 1, at: Date.now() });
+  put("wgk", idOf("wgk", curLang, b.id), { ...old, excl: [...new Set([...(old.excl || []), w])], op: uid(), at: Date.now() });
 }
 async function bookView(g, id) {
   if (!(await needDict(g))) return;
