@@ -55,3 +55,18 @@
 - **想撤销这次改动**：在 SQL Editor 里执行
   https://github.com/kureshiromio-sketch/study-cards/blob/claude/project-thread-tamrcm/supabase/migrations/003-learn-gen.rollback.sql
   然后在 Edge Functions 里删除 learn-gen。撤销只删除上传的资料和任务记录；已经生成到 items 里的章节、知识点、题目都保留。
+
+---
+
+## 更新：自定义接口地址检查（Issue #47，知万物 1.05a）
+
+这次只重新部署云端函数 learn-gen，不执行 SQL。建议先部署函数，再合并网页：顺序反了也不会有安全问题（旧函数照样拒绝自定义接口），只是这期间用自定义接口生成会提示「AI 生成暂不支持自定义接口」。
+
+1. Supabase 后台 → **Edge Functions** → 打开 **learn-gen**。
+2. 把编辑器里的代码全部删掉，粘贴这个文件的全部内容：
+   https://github.com/kureshiromio-sketch/study-cards/blob/claude/project-thread-tamrcm/supabase/functions/learn-gen/index.ts
+3. 点 **Deploy**，显示部署成功即可。确认 **Verify JWT with legacy secret** 仍是关闭状态。
+
+验证：设置 → AI 服务 选「其他（OpenAI 兼容接口）」并填好公网接口地址和密钥，在 AI 生成页能开始生成并走到「章节待确认」。
+
+回滚：把上一版 index.ts（main 上 Issue #47 合并前的版本）粘贴回去重新部署即可；旧版对自定义接口一律拒绝。

@@ -19,7 +19,7 @@ import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.04";
+const VERSION = "1.05a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -1495,7 +1495,7 @@ async function genView(pid) {
   };
   function draw() {
     if (!pg.isConnected) return;
-    const chars = S.sources.reduce((n, x) => n + x.chars, 0), est = estimate(chars), keyWhy = ai.ready() || (ai.provider() === "custom" ? "AI 生成暂不支持自定义接口，请选择其他服务商" : "");
+    const chars = S.sources.reduce((n, x) => n + x.chars, 0), est = estimate(chars), keyWhy = ai.ready();
     const qts = qtypesOf(p).filter(t => ["choice", "multi", "tf", "fill", "num"].includes(t.ui));
     const locked = active() && S.job.status !== "error";
     // 项目里已有 AI 生成的章节时，一律按「重新生成」处理（否则云端会直接沿用现有章节）

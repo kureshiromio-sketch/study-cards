@@ -173,6 +173,18 @@ export const PROMPTS = {
 };
 
 // ---------- 处理器 ----------
+// 自定义接口地址的网络安全检查：地址格式和 IP 判断用 ai-proxy 的 checkBaseUrl / isPublicIp（构建时从 ai-proxy/handler.js 原样内联），
+// 再解析域名（A / AAAA）：解析不到、或任一地址不是公网地址都拒绝；判定和提示与 ai-proxy 一致。不缓存，每次请求前检查。返回空字符串表示通过，否则是提示文字。
+export function makeCheckBase({ checkBaseUrl, isPublicIp, resolve }) {
+  return async base => {
+    const bad = checkBaseUrl(base); if (bad) return bad;
+    let ips = []; try { ips = await resolve(new URL(base).hostname); } catch {}
+    if (!ips.length) return "无法连接 AI 服务";
+    if (!ips.every(isPublicIp)) return "接口地址须为公网地址";
+    return "";
+  };
+}
+
 export function createHandler(deps) {
   const allowed = (deps.allowedOrigins || []).filter(Boolean);
   const log = deps.log || (() => {});

@@ -180,6 +180,18 @@ const PROMPTS = {
 };
 
 // ---------- 处理器 ----------
+// 自定义接口地址的网络安全检查：地址格式和 IP 判断用 ai-proxy 的 checkBaseUrl / isPublicIp（构建时从 ai-proxy/handler.js 原样内联），
+// 再解析域名（A / AAAA）：解析不到、或任一地址不是公网地址都拒绝；判定和提示与 ai-proxy 一致。不缓存，每次请求前检查。返回空字符串表示通过，否则是提示文字。
+function makeCheckBase({ checkBaseUrl, isPublicIp, resolve }) {
+  return async base => {
+    const bad = checkBaseUrl(base); if (bad) return bad;
+    let ips = []; try { ips = await resolve(new URL(base).hostname); } catch {}
+    if (!ips.length) return "无法连接 AI 服务";
+    if (!ips.every(isPublicIp)) return "接口地址须为公网地址";
+    return "";
+  };
+}
+
 function createHandler(deps) {
   const allowed = (deps.allowedOrigins || []).filter(Boolean);
   const log = deps.log || (() => {});
@@ -503,6 +515,52 @@ function createHandler(deps) {
   };
 }
 
+// ---- 以下一节由构建脚本从 supabase/functions/ai-proxy/handler.js 原样复制 ----
+// ---------- 自定义接口地址的网络安全检查（SSRF） ----------
+// 只允许 https、默认端口、公网域名；DNS 解析出的每个地址都不能是内网、本机、链路本地、云服务元数据等保留地址
+const BAD_HOST = /(^|\.)(localhost|local|internal|localdomain|home|lan|corp|intranet)$/;
+function checkBaseUrl(base) {
+  let u; try { u = new URL(base); } catch { return "接口地址无效"; }
+  if (u.protocol !== "https:") return "接口地址须为 HTTPS";
+  if (u.username || u.password) return "接口地址无效";
+  if (u.port && u.port !== "443") return "接口地址须使用默认端口";
+  if (u.search || u.hash) return "接口地址无效";
+  const h = u.hostname.toLowerCase();
+  if (!h.includes(".") || /^[0-9.]+$/.test(h) || h.startsWith("[") || h.includes(":") || BAD_HOST.test(h)) return "接口地址须为公网域名";
+  return "";
+}
+function v4(ip) { const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip); return m ? m.slice(1).map(Number) : null; }
+function isPublicIp(ip) {
+  ip = String(ip || "").toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip); if (mapped) ip = mapped[1];
+  const a = v4(ip);
+  if (a) {
+    const [x, y] = a;
+    if (x === 0 || x === 10 || x === 127 || x >= 224) return false;
+    if (x === 100 && y >= 64 && y <= 127) return false;   // 运营商级 NAT
+    if (x === 169 && y === 254) return false;              // 链路本地（含云元数据 169.254.169.254）
+    if (x === 172 && y >= 16 && y <= 31) return false;
+    if (x === 192 && y === 168) return false;
+    if (x === 192 && y === 0 && (a[2] === 0 || a[2] === 2)) return false;
+    if (x === 198 && (y === 18 || y === 19)) return false;
+    if (x === 198 && y === 51 && a[2] === 100) return false;
+    if (x === 203 && y === 0 && a[2] === 113) return false;
+    return true;
+  }
+  if (!ip.includes(":")) return false;
+  if (ip === "::" || ip === "::1") return false;
+  const first = parseInt(ip.split(":")[0] || "0", 16);
+  if (!Number.isFinite(first) || first === 0) return false; // 0000::/8 保留（含 ::1、IPv4 映射/兼容地址的未压缩写法）
+  if (first === 0x2002) return false;             // 6to4：地址里内嵌 IPv4，可能指向内网
+  if ((first & 0xfe00) === 0xfc00) return false;  // fc00::/7 内网
+  if ((first & 0xffc0) === 0xfe80) return false;  // fe80::/10 链路本地
+  if ((first & 0xff00) === 0xff00) return false;  // 组播
+  if (ip.startsWith("64:ff9b:") || ip.startsWith("2001:db8:") || ip.startsWith("::")) return false;
+  return true;
+}
+
+// ---- 复制结束 ----
+
 // 服务端密钥：新版项目在 SUPABASE_SECRET_KEYS（JSON，取 default），旧版在 SUPABASE_SERVICE_ROLE_KEY
 const secretKey = (() => { try { const j = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); return j.default || Object.values(j)[0]; } catch { return undefined; } })() || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
@@ -512,6 +570,7 @@ const handle = createHandler({
   rpc: (fn, args) => admin.rpc(fn, args),
   fetch: (u, o) => fetch(u, o),
   internalKey: secretKey,
+  checkBase: makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async host => { const out = []; for (const t of ["A", "AAAA"]) { try { out.push(...(await Deno.resolveDns(host, t))); } catch {} } return out; } }),
   selfUrl: supabaseUrl + "/functions/v1/learn-gen",
   allowedOrigins: (Deno.env.get("ALLOWED_ORIGINS") || "https://kureshiromio-sketch.github.io").split(",").map(s => s.trim()),
   log: (...a) => console.error("[learn-gen]", ...a),

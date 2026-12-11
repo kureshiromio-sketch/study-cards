@@ -1,7 +1,9 @@
 // learn-gen（知万物 AI 生成）的 Node 单元测试：假数据库 + 假 AI + 自调用链。
 // 用法：node tests/learn-gen/handler.test.mjs
 import { createHarness, createFakeDb } from "./fake-db.mjs";
-import { splitSources, parseJSON, normalizeQuestion, choiceIndex, stripTitle } from "../../supabase/functions/learn-gen/handler.js";
+import { splitSources, parseJSON, normalizeQuestion, choiceIndex, stripTitle, makeCheckBase } from "../../supabase/functions/learn-gen/handler.js";
+import { checkBaseUrl, isPublicIp } from "../../supabase/functions/ai-proxy/handler.js";
+import { readFileSync } from "node:fs";
 
 let pass = 0, fail = 0;
 const ok = (c, name, info = "") => { if (c) { pass++; console.log("PASS ", name, info); } else { fail++; console.log("FAIL ", name, info); } };
@@ -319,5 +321,68 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
 // 讲解开头与标题重复的一行去掉
 ok(stripTitle("## 借方和贷方\n\n正文开始", "借方和贷方") === "正文开始" && stripTitle("**借方和贷方：**\n正文", "借方和贷方") === "正文", "stripTitle：去掉开头的同名标题行");
 ok(stripTitle("借方是左边。\n贷方是右边。", "借方和贷方") === "借方是左边。\n贷方是右边。" && stripTitle("", "x") === "", "stripTitle：不同内容不动");
+// ---- 自定义接口地址检查（Issue #47）：makeCheckBase + ai-proxy 的 checkBaseUrl / isPublicIp + 域名解析 ----
+const DNS = { "llm.example.com": ["93.184.216.34"], "v6.example.com": ["2606:4700::6810:84e5"], "intra.example.com": ["10.0.0.5"], "meta.example.com": ["169.254.169.254"],
+  "mixed.example.com": ["93.184.216.34", "192.168.1.10"], "loop6.example.com": ["::1"], "mapped.example.com": ["::ffff:127.0.0.1"] };
+const realCheck = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async h => DNS[h] || [] });
+{
+  const cases = [
+    ["https://llm.example.com/v1", ""], ["https://v6.example.com/v1", ""],
+    ["https://intra.example.com/v1", "接口地址须为公网地址"], ["https://meta.example.com/v1", "接口地址须为公网地址"],
+    ["https://mixed.example.com/v1", "接口地址须为公网地址"], ["https://loop6.example.com/v1", "接口地址须为公网地址"], ["https://mapped.example.com/v1", "接口地址须为公网地址"],
+    ["https://nowhere.example.com/v1", "无法连接 AI 服务"],
+    ["https://localhost/v1", "接口地址须为公网域名"], ["https://10.0.0.5/v1", "接口地址须为公网域名"], ["https://[::1]/v1", "接口地址须为公网域名"],
+    ["https://printer.lan/v1", "接口地址须为公网域名"], ["http://llm.example.com/v1", "接口地址须为 HTTPS"], ["https://llm.example.com:8443/v1", "接口地址须使用默认端口"],
+  ];
+  const got = []; for (const [u] of cases) got.push(await realCheck(u));
+  const bad = cases.filter(([u, want], i) => got[i] !== want).map(([u, want], i) => `${u} → ${JSON.stringify(got[cases.findIndex(c => c[0] === u)])}（应为 ${JSON.stringify(want)}）`);
+  ok(!bad.length, "地址检查：公网通过；内网、本机、元数据、混有内网、IPv4 映射、解析不到、非公网域名、HTTP、非默认端口都拒绝", bad.join("；"));
+  const thrown = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async () => { throw new Error("dns down"); } });
+  ok(await thrown("https://llm.example.com/v1") === "无法连接 AI 服务", "地址检查：解析出错按解析不到处理（拒绝）");
+}
+// 用真实检查跑完整流程：公网地址正常生成；内网地址出错且不发请求；公网地址但上游跳转仍拒绝
+{
+  const mk = async base => { const h = await createHarness({ checkBase: realCheck, respond: base === "redirect" ? () => ({ status: 302, body: {} }) : undefined }); seed(h.db, { chars: 3000 }); h.db.st.keys[U] = { custom: { key: "sk-c-1234", base: base === "redirect" ? "https://llm.example.com/v1" : base } }; h.db.st.prefs[U] = { provider: "custom", models: { custom: "m1" } }; return h; };
+  let h = await mk("https://llm.example.com/v1");
+  let r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  let j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.phase === "chapters_review" && h.ai.log.length > 0 && h.ai.log.every(x => x.url.startsWith("https://llm.example.com/v1/") && x.redirect === "manual"), "自定义接口（真实检查）：公网地址正常生成，请求不跟随跳转", j.phase);
+  h = await mk("https://intra.example.com/v1");
+  r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "error" && j.error === "接口地址须为公网地址" && h.ai.log.length === 0, "自定义接口（真实检查）：解析到内网 → 出错，不发请求", j.error);
+  h = await mk("https://nowhere.example.com/v1");
+  r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "error" && j.error === "无法连接 AI 服务" && h.ai.log.length === 0, "自定义接口（真实检查）：解析不到 → 出错，不发请求", j.error);
+  h = await mk("redirect");
+  r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.status === "error" && /跳转/.test(j.error), "自定义接口（真实检查）：公网地址但上游 3xx → 仍拒绝", j.error);
+}
+// 生成的 index.ts：内联的检查和 ai-proxy 完全相同，并且真正接到了 checkBase 上（用假的 Deno 环境把 index.ts 跑起来，拿到它传给 createHandler 的 checkBase）
+{
+  const src = readFileSync(new URL("../../supabase/functions/learn-gen/index.ts", import.meta.url), "utf8");
+  const proxy = readFileSync(new URL("../../supabase/functions/ai-proxy/handler.js", import.meta.url), "utf8");
+  const START = "// ---------- 自定义接口地址的网络安全检查（SSRF） ----------";
+  const inl = src.slice(src.indexOf(START), src.indexOf("// ---- 复制结束 ----")).trimEnd();
+  const orig = proxy.slice(proxy.indexOf(START), proxy.indexOf("// 登录凭证的快速检查")).replace(/^export /gm, "").trimEnd();
+  ok(inl === orig && ["const BAD_HOST", "function checkBaseUrl", "function v4", "function isPublicIp"].every(n => inl.includes(n)), "index.ts 内联的地址检查与 ai-proxy/handler.js 一致（含 BAD_HOST、checkBaseUrl、v4、isPublicIp）");
+  const body = src.replace(/^import .*$/m, "").replace("const handle = createHandler(", "globalThis.__net = { checkBaseUrl, isPublicIp }; globalThis.__deps = (");
+  const dnsCalls = [];
+  const fakeDeno = { env: { get: () => "" }, serve: () => {}, resolveDns: async (h, t) => { dnsCalls.push(t); return t === "A" ? (DNS[h] || []).filter(x => !x.includes(":")) : (DNS[h] || []).filter(x => x.includes(":")); } };
+  new Function("Deno", "createClient", body)(fakeDeno, () => ({ auth: {} }));
+  const cb = globalThis.__deps?.checkBase;
+  const res = cb ? [await cb("https://llm.example.com/v1"), await cb("https://intra.example.com/v1"), await cb("https://v6.example.com/v1"), await cb("https://nowhere.example.com/v1")] : [];
+  ok(res.join("|") === "|接口地址须为公网地址||无法连接 AI 服务" && dnsCalls.includes("A") && dnsCalls.includes("AAAA"), "index.ts：checkBase 已接上，查 A 和 AAAA，结果正确", JSON.stringify(res));
+  // 同一张地址表：ai-proxy 导出的检查和 index.ts 内联的那份逐项结果相同（含 tests/ai/proxy.test.mjs S11、S12、S28 的地址）
+  const URLS = ["http://a.example.com", "https://10.0.0.1", "https://localhost", "https://x.internal", "https://u:p@a.example.com", "https://a.example.com:8443", "https://[::1]", "https://intranet", "https://a.example.com/v1?x=1", "https://openrouter.ai/api/v1", "https://llm.example.com/v1", "https://printer.lan/v1", "not a url"];
+  const IPS = ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fc00::1", "fe80::1", "::ffff:10.0.0.1", "::ffff:127.0.0.1", "224.0.0.1",
+    "0:0:0:0:0:0:0:1", "0:0:0:0:0:ffff:a00:1", "0:0:0:0:0:ffff:7f00:1", "0000:0000:0000:0000:0000:0000:7f00:0001", "2002:a00:1::1", "2002:c0a8:101::", "93.184.216.34", "2606:4700::1111", "2a00:1450:4001:81b::200e"];
+  const n = globalThis.__net || {};
+  const diff = [...URLS.filter(u => n.checkBaseUrl?.(u) !== checkBaseUrl(u)), ...IPS.filter(ip => n.isPublicIp?.(ip) !== isPublicIp(ip))];
+  const pubs = IPS.filter(ip => isPublicIp(ip));
+  ok(n.checkBaseUrl && !diff.length && pubs.join() === "93.184.216.34,2606:4700::1111,2a00:1450:4001:81b::200e", "同一张地址表：ai-proxy 与 learn-gen 内联版本结果逐项相同（只有 3 个公网地址通过）", diff.join() || pubs.join());
+}
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 process.exit(fail ? 1 : 0);
