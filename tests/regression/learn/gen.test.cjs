@@ -262,6 +262,26 @@ function makePdf(text) {
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
   ok(await pg.locator('#gstart').isDisabled() && /AI 生成暂不支持自定义接口，请选择其他服务商/.test(await body()), '自定义接口：开始按钮禁用，并提示改用其他服务商');
   st.ai.prefs[UA].provider = 'openai';
+  // R28-25：开始生成后离开生成页（页面内跳转，不重新加载），云端写好章节后再回来：首页、章节、确认后的状态都要是新的
+  { const hnav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(1000); };
+    await hnav('#/'); await pg.click('#new-p'); await sleep(300); await pg.fill('.modal-card input', '离开再回来'); await pg.click('.modal-card .o'); await sleep(800);
+    const p2 = (await pg.evaluate(() => location.hash)).replace('#/pm/', '');
+    await hnav('#/gen/' + p2); await pg.click('#gpaste'); await sleep(200); await pg.fill('#gtxt', '第一節 簿記の基礎。資産・負債・純資産の関係を説明する。'.repeat(20)); await pg.click('#gpaste-ok'); await sleep(800);
+    await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(300);
+    await hnav('#/'); await st.lg.settle(); await sleep(300);
+    const jr2 = [...st.lg.db.st.jobs.values()].at(-1);
+    await hnav('#/p/' + p2); await hnav('#/');
+    const card = await pg.evaluate(id => document.querySelector(`a[href="#/p/${id}"] .muted`)?.innerText || '', p2);
+    ok(jr2.phase === 'chapters_review' && /^2 章/.test(card), 'R28-25：离开生成页期间生成了章节，回首页显示章节数', `${jr2.phase} 「${card}」`);
+    await hnav('#/pm/' + p2);
+    ok(/第一章 基础/.test(await body()), 'R28-25：「检查章节」里有生成的章节');
+    await hnav('#/gen/' + p2);
+    const orig = st.lg.ai.handle; st.lg.ai.handle = async (u, init) => { await sleep(4000); return orig(u, init); };
+    await pg.click('#gconfirm'); await sleep(1500);
+    const bd2 = await body();
+    ok(/正在生成知识点/.test(bd2) && !/章节待确认/.test(bd2) && await pg.locator('#gconfirm').count() === 0, 'R28-25：确认后立即显示「正在生成知识点」，不再显示确认按钮', bd2.slice(0, 40).replace(/\n/g, ' '));
+    ok(await waitText(/知识点待确认/, 30000), 'R28-25：之后自动更新到「知识点待确认」');
+    st.lg.ai.handle = orig; await st.lg.settle(); }
   // 003 没执行：提示暂不可用
   st.lgMissing = true;
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);

@@ -219,8 +219,12 @@ async function refreshGenJobs() {
   let list; try { list = await gen.active(); } catch { return replaced; }
   genJobs.clear(); for (const j of list) if (!genJobs.has(j.project_id)) genJobs.set(j.project_id, await genAutoResume(j));
   const sig = [...genJobs.values()].map(j => `${j.project_id}:${j.phase}:${j.status}:${j.progress?.done}`).join("|");
-  const changed = sig !== genSig; genSig = sig; return changed || replaced;
+  const changed = sig !== genSig; genSig = sig;
+  // 任务阶段 / 进度和上次看到的不同（例如离开生成页期间云端写好了章节）：先把服务器写好的内容同步下来，再让页面重画（R28-25）
+  if (changed) await syncNow().catch(() => {});
+  return changed || replaced;
 }
+const jobSig = j => (j ? `${j.id}:${j.phase}:${j.status}:${j.progress?.done || 0}` : "");
 // 每 4 秒看一次任务；阶段 / 进度有变化时先同步（把服务器写好的章节、知识点拉下来）再回调
 function startGenPoll(pid, cb) {
   stopGenPoll();
@@ -1459,15 +1463,20 @@ async function genView(pid) {
   if (why) { render(`<div class="card"><div class="muted">${esc(why)}</div>${why === "请先登录" ? `<a class="btn secondary" style="margin-top:10px" href="#/settings/account">登录</a>` : ""}</div>`); return; }
   const pg = render(`<div class="card"><div class="muted">正在读取…</div></div>`);
   const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false, qtOff: new Set() }; // qtOff：用户取消勾选的题型（重绘时保留）
+  const seen = jobSig(genJobs.get(pid));
   try { [S.job, S.sources] = await Promise.all([gen.latest(pid), gen.sources(pid)]); S.job = await genAutoResume(S.job); applyReplaced([S.job]); await ai.refresh().catch(() => {}); }
   catch (e) { if (pg.isConnected) pg.innerHTML = `<div class="card"><div class="muted">${esc(e.message)}</div></div>`; return; }
   if (!pg.isConnected) return;
   if (S.job) genJobs.set(pid, S.job);
+  // 任务和本机上次看到的不同（离开生成页期间云端有进展）：先同步，章节、知识点到本机后再显示（R28-25）
+  if (S.job && jobSig(S.job) !== seen) { await syncNow().catch(() => {}); if (!pg.isConnected) return; }
   // 重新生成时题型默认沿用上一次任务的选择（讲解语言本来就记住了）
   const lastQt = S.job?.opts?.qtypes;
   if (Array.isArray(lastQt) && lastQt.length) for (const t of qtypesOf(p)) if (!lastQt.includes(t.id)) S.qtOff.add(t.id);
   const active = () => S.job && GEN_ACTIVE.includes(S.job.status);
-  const poll = () => { if (S.job?.status === "running") startGenPoll(pid, (j, moved) => { if (!pg.isConnected) return stopGenPoll(); S.job = j; if (moved) draw(); }); };
+  // 同步拉到新内容时页面会整页重画（onData → route），按钮回调里的旧页面已不在：让新页面重新读取任务状态，不显示操作前的阶段（R28-25）
+  const stale = () => { if (pg.isConnected) return false; if (location.hash === `#/gen/${pid}`) route(true); return true; };
+  const poll = () => { if (stale()) return; if (S.job?.status === "running") startGenPoll(pid, (j, moved) => { if (pg.isConnected) { S.job = j; if (moved) draw(); return; } stopGenPoll(); stale(); }); };
   const jobCard = () => {
     const j = S.job; if (!j) return "";
     const pr = j.progress || {};
