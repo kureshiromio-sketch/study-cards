@@ -266,6 +266,9 @@ function dotsThatFit(input, last4) {
   } catch { return 20; }
 }
 
+// 三栏上限并排所需的最小宽度：最长的名称「每日 token 数上限」12px 时约 96px，三栏加两处间距。
+// 容器比这窄（约 360 宽及以下的手机）时，三栏改为各占一行，名称不会互相压住（#68）。
+const LIMS_ROW = 306;
 // 设置里的「AI 服务」一节（服务商、接口地址、API 密钥、模型、上限、用量）。放在账号页里（shared/account.js），三个 App 共用。
 // opts: { toast, sound(kind), onSaved, defaultModel(p) }
 export function renderAISettings(el, ai, opts = {}) {
@@ -288,9 +291,9 @@ export function renderAISettings(el, ai, opts = {}) {
     <label for="ai-model">模型</label>
     <select id="ai-model">${P.models.map(m => `<option value="${esc(m[0])}" ${listed && m[0] === cur ? "selected" : ""}>${esc(m[1])}</option>`).join("")}<option value="" ${listed ? "" : "selected"}>自定义</option></select>
     <input id="ai-model-custom" value="${listed ? "" : esc(cur)}" placeholder="模型名称" autocomplete="off" style="margin-top:6px;${listed ? "display:none" : ""}">
-    <div class="ai-lims" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:end;margin-top:6px">
-      ${[["ai-lim", "每日请求数", lim.daily_requests, ""], ["ai-hour", "每小时请求数", lim.hourly_requests, ""], ["ai-tok", "每日 token 数", lim.daily_tokens || "", "—"]].map(([id, t, v, ph]) =>
-        `<div style="min-width:0"><label for="${id}" style="font-size:12px;white-space:nowrap;letter-spacing:-.2px">${t}</label><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v}" placeholder="${ph}" style="width:100%;min-width:0;box-sizing:border-box;padding-left:6px;padding-right:6px"></div>`).join("")}
+    <div class="ai-lims" style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin-top:6px">
+      ${[["ai-lim", "每日请求数上限", lim.daily_requests, ""], ["ai-hour", "每小时请求数上限", lim.hourly_requests, ""], ["ai-tok", "每日 token 数上限", lim.daily_tokens || "", "—"]].map(([id, t, v, ph]) =>
+        `<div style="flex:1 1 calc((${LIMS_ROW}px - 100%) * 999);min-width:0"><label for="${id}" style="font-size:12px;white-space:nowrap;letter-spacing:-.2px">${t}</label><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v}" placeholder="${ph}" style="width:100%;min-width:0;box-sizing:border-box;padding-left:6px;padding-right:6px"></div>`).join("")}
     </div>
     <div class="kv" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px"><span style="white-space:nowrap">用量</span><b id="ai-used" style="text-align:right;font-size:13px">—</b></div>
     <button id="ai-save" style="width:100%;margin-top:10px">保存</button>`;
@@ -310,9 +313,9 @@ export function renderAISettings(el, ai, opts = {}) {
   $("#ai-save").onclick = async () => {
     const key = $("#ai-key").value.trim(), base = $("#ai-base")?.value.trim().replace(/\/+$/, "");
     const reqLim = Math.round(Number($("#ai-lim").value)), hourLim = Math.round(Number($("#ai-hour").value)), tokLim = Math.round(Number($("#ai-tok").value || 0));
-    if (!(reqLim >= 1 && reqLim <= 10000)) return fail("每日请求数须在 1–10000 之间");
-    if (!(hourLim >= 1 && hourLim <= 10000)) return fail("每小时请求数须在 1–10000 之间");
-    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 数须在 0–100000000 之间");
+    if (!(reqLim >= 1 && reqLim <= 10000)) return fail("每日请求数上限须在 1–10000 之间");
+    if (!(hourLim >= 1 && hourLim <= 10000)) return fail("每小时请求数上限须在 1–10000 之间");
+    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 数上限须在 0–100000000 之间");
     if (p === "custom" && base) { const bad = baseUrlProblem(base); if (bad) return fail(bad); }
     if (p === "custom" && info && base !== (info.base || "") && !key) return fail("修改接口地址需要重新填写 API 密钥");
     const m = $("#ai-model").value || $("#ai-model-custom").value.trim();
