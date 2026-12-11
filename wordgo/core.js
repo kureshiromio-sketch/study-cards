@@ -175,6 +175,8 @@ export const DAY = 86400000;
 export function nextProg(p0, g, now) { // g: 1 不会/答错  2 模糊  3 认识/答对
   const p = Object.assign({ n: 0, iv: 0, ef: 2.5, lap: 0, first: now }, p0 || {});
   delete p.want;
+  // 连续答错 cw、连续答对 cr、累计答错 wr（单词本的分色和排序用；「模糊」两边都清零）
+  if (g === 1) { p.cw = (p.cw || 0) + 1; p.cr = 0; p.wr = (p.wr || 0) + 1; } else if (g === 3) { p.cr = (p.cr || 0) + 1; p.cw = 0; } else { p.cw = 0; p.cr = 0; }
   if (g === 1) { if (p.n) p.lap++; p.n = 0; p.iv = 0; p.ef = Math.max(1.3, p.ef - 0.2); p.due = now + 10 * 60000; }
   else {
     if (g === 2) { p.iv = p.n ? Math.max(1, Math.round(p.iv * 1.2)) : 1; p.ef = Math.max(1.3, p.ef - 0.15); }
@@ -191,6 +193,47 @@ export function overlaps(a, b) {
   const A = terms(a), B = terms(b);
   for (const x of A) for (const y of B) { if (x === y) return true; if (x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x))) return true; }
   return false;
+}
+// ---------- 词性缩写：词库（ECDICT）里的 a. / ad. 等改成通用写法，全 App 统一 ----------
+export const POS_MAP = { a: "adj", ad: "adv", interj: "int", vbl: "v", na: "n" };
+const POS_HEAD = /^((?:[a-z]+\.(?:\s+|$))+)/; // 词性后面必须有空格（释义里的 a.m. 之类不算）
+export function normPos(mean) {
+  return String(mean || "").split("\n").map(l => l.replace(POS_HEAD, h => h.replace(/([a-z]+)\./g, (m, t) => (POS_MAP[t] || t) + "."))).join("\n");
+}
+export const posTag = line => { const m = String(line || "").match(/^([a-z]+)\.(?:\s|$)/); return m ? m[1] : ""; };
+const stripPos = line => String(line || "").replace(POS_HEAD, "").trim();
+// 词性归组：vt. vi. v. 都算动词
+export const posGroup = t => { t = String(t || "").toLowerCase().replace(/\.$/, ""); t = POS_MAP[t] || t; return /^v/.test(t) ? "v" : t; };
+// 四选一的正确项：词典释义里和例句用法一致的一行（带词性）。
+// 先在「本句词性」对应的行里找和「本句意思」重合的；找不到就用该词性的第一行。
+// 不知道本句词性时：按「本句意思」找；仍对不上而词典有多种词性的，返回空（这一题不出四选一，免得给出和例句不符的答案）
+export function rightLine(mean, ctxMeaning, ctxPos) {
+  const lines = String(mean || "").split("\n").filter(Boolean);
+  if (!lines.length) return "";
+  const p = posGroup(ctxPos);
+  const byPos = p ? lines.filter(l => posGroup(posTag(l)) === p) : [];
+  if (p && !byPos.length && lines.some(l => posTag(l))) return "";
+  const pool = byPos.length ? byPos : lines;
+  if (ctxMeaning) { const hit = pool.find(l => overlaps(l, ctxMeaning)); if (hit) return hit; }
+  if (byPos.length) return byPos[0];
+  return new Set(lines.map(l => posGroup(posTag(l)))).size > 1 ? "" : lines[0];
+}
+// 四选一的干扰项：和正确项同一来源（词典释义的一行）、同一格式。
+// 正确项带词性：干扰项都取同一词性组（vt. vi. v. 都算动词）的行，优先缩写完全相同的；凑不够就少给（这一题改出别的题型），不混入别的词性。
+// 正确项不带词性：干扰项都去掉词性
+export function choiceDistractors(right, rightMeanings, candMeans, n = 3) {
+  const tag = posTag(right), grp = posGroup(tag);
+  const exact = [], group = [], plain = [];
+  for (const mean of candMeans) {
+    const lines = String(mean || "").split("\n").filter(Boolean);
+    if (!lines.length) continue;
+    if (!tag) { plain.push(stripPos(lines[0])); continue; }
+    const hit = lines.find(l => posTag(l) === tag) || lines.find(l => posGroup(posTag(l)) === grp);
+    if (hit) (posTag(hit) === tag ? exact : group).push(hit);
+  }
+  if (!tag) return pickDistractors(rightMeanings, plain, n);
+  const ds = pickDistractors(rightMeanings, exact, n);
+  return ds.length >= n ? ds : pickDistractors(rightMeanings, [...exact, ...group], n);
 }
 export function pickDistractors(rightMeanings, candidates, n = 3) {
   const out = [];
