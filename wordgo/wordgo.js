@@ -152,11 +152,22 @@ const sbKey = () => readLS("sc_settings").supabaseKey || window.APP_CONFIG?.SUPA
 let sb = null, sbUser = null;
 // 不显示同步状态；同步失败时提示一次，恢复正常后下次失败再提示
 let syncFailed = false;
+// 启动超过 10 秒还没完成（本地数据库被其他页面占住、网络慢等，原因这里无法确定）：给出「加载超时」和重试按钮；具体原因由共用层的提示说明
+let stallTimer = 0, asking = 0;
+function armStall() {
+  clearTimeout(stallTimer);
+  stallTimer = setTimeout(() => { if (!booted && !asking && !document.querySelector('[data-kind="stall"]')) V().innerHTML = `<div class="card empty stall"><p>加载超时</p><button onclick="location.reload()">重试</button></div>`; }, 10000);
+}
 const setDot = s => { if (s === "err") { if (!syncFailed) { syncFailed = true; toast("同步失败", 3500); } } else if (s === "ok") syncFailed = false; };
 const store = createStore({
   app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
-  confirmClaim: n => confirmBox(`此设备上有 ${n} 条未同步的学习记录，是否归入当前账户？`, "归入", "暂不"),
+  // 等用户回答期间暂停「加载超时」计时，回答后重新计时（#41）
+  confirmClaim: async n => {
+    asking++; clearTimeout(stallTimer);
+    try { return await confirmBox(`此设备上有 ${n} 条未同步的学习记录，是否归入当前账户？`, "归入", "暂不"); }
+    finally { asking--; if (!booted && !asking) armStall(); }
+  },
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
   // 换账号、退出、别的标签换了账号：作废所有后台任务和背词/测试会话，离开背词页（R17-01）
   onCancel: () => {
@@ -464,7 +475,7 @@ async function replaceSentence(w, en) {
 // 云端代理提供机器翻译接口（ai.translate）时用它；还没有时退回用 AI 翻译
 const TR_SYS = "You translate English sentences into natural Simplified Chinese. Reply with JSON only.";
 const zh = { queue: new Map(), busy: new Set(), failed: new Map(), timer: 0 }; // queue: 句子 → 词
-// 云端机器翻译不可用（云端函数没有 /translate，或服务器没配翻译密钥）时是否改用 AI 翻译。待创始人决定（R25-7）
+// 云端机器翻译不可用（云端函数没有 /translate，或服务器没配翻译密钥）时是否改用 AI 翻译。创始人已定（R25-7）：先上线，译文用 AI 翻译
 const TR_AI_FALLBACK = true;
 let trUnavailable = false; // 本次打开 App 期间已确认机器翻译不可用：不再每批都去试
 async function machineTranslate(texts) {
@@ -1530,10 +1541,9 @@ async function route() {
   }, { passive: true });
   route(); // 先只显示「正在加载」
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
-  // 启动超过 10 秒还没完成（本地数据库被其他页面占住、网络慢等，原因这里无法确定）：给出「加载超时」和重试按钮；具体原因由共用层的提示说明
-  const slow = setTimeout(() => { if (!booted && !document.querySelector('[data-kind="stall"]')) V().innerHTML = `<div class="card empty stall"><p>加载超时</p><button onclick="location.reload()">重试</button></div>`; }, 10000);
+  armStall();
   try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
-  clearTimeout(slow);
+  clearTimeout(stallTimer);
   sb = store.sb; sbUser = store.user; curOwner = store.owner; locked = store.locked;
   refreshAI();
   booted = true;

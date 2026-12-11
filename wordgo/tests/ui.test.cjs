@@ -812,6 +812,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await c.close(); }
   }
 
+  // T43 启动时询问「是否归入当前账户」：等待回答期间不显示「加载超时」，回答后正常进入（#41）
+  { const { c, p } = await ctx({ items: base([], 1), meta: { 'stash:unclaimed': [item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, due: 0 })] }, settings: { keyMode: 'off' } });
+    await p.goto(BASE); await p.waitForSelector('text=是否归入当前账户', { timeout: 15000 });
+    await p.waitForTimeout(11500);
+    const stall = !!(await p.$('.stall'));
+    await p.click('button:has-text("归入")'); await p.waitForSelector('#go-learn', { timeout: 15000 }).catch(() => {});
+    ok('T43 启动询问超过 10 秒不回答：背后不显示「加载超时」；回答后正常进入首页', !stall && !!(await p.$('#go-learn')) && !(await p.$('.stall')), JSON.stringify({ stall }));
+    await c.close(); }
+
   // T40 双主题：海鸥（默认）和小狗；配色、底栏、App 内图标、favicon、manifest 一起换；深色以皇家蓝为底
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', theme: 'light' } });
     const look = () => p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, bg: cs('body').backgroundColor, tabs: cs('#tabs').backgroundColor, tabsR: cs('#tabs').borderRadius, tabsB: cs('#tabs').bottom, on: cs('#tabs a.on').color, icon: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), manifest: document.querySelector('link[rel="manifest"]').getAttribute('href'), tc: document.querySelector('meta[name="theme-color"]').content, btn: document.querySelector('#go-learn') ? cs('#go-learn').backgroundColor : '' }; });
