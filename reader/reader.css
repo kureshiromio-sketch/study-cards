@@ -7,7 +7,7 @@ body.reading main { padding-top: env(safe-area-inset-top, 0px); }
 
 .book { display: block; color: inherit; text-decoration: none; }
 .book h3 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 8px; align-items: center; }
-.book .lang { font-size: 12px; padding: 1px 7px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.book .lang { flex: none; white-space: nowrap; font-size: 12px; padding: 1px 7px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .book-row { display: flex; gap: 8px; align-items: flex-start; }
 .book-row .book { flex: 1; min-width: 0; }
 .book-row .more-btn { border: 0; background: none; color: var(--muted); font-size: 22px; padding: 0 4px; cursor: pointer; min-height: 0; }
@@ -66,7 +66,11 @@ body.sub main { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); }
   background: var(--card); color: var(--text); font-size: 17px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .fab-l { left: 10px; display: none; color: var(--accent); font-size: 26px; padding-bottom: 3px; }
 body.sub .fab-l { display: flex; }
-.rtools .qbtn { flex: none; width: 38px; padding: 0; background: none; color: var(--text); font-size: 20px; }
+.fab-r { right: 10px; font-size: 18px; }
+/* 每页第一块内容只让出 ☰ 的位置（卡片保持整宽）：弹性布局加尾部占位，普通块用右浮动占位 */
+#view > .book-row:first-child::after, #view > .set-row:first-child::after { content: ""; flex: none; width: 24px; }
+#view > .rtools:first-child::after { content: ""; flex: none; width: 30px; }
+body:not(.sub) #view > .card:not(.book-row):not(.set-row):first-child::before, body:not(.sub) #view > .empty:first-child::before { content: ""; float: right; width: 26px; height: 28px; }
 #rstat { display: flex; justify-content: flex-end; min-width: 0; }
 #rstat a { flex: none; color: var(--accent); text-decoration: none; }
 #rstat .cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

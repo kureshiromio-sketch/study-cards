@@ -817,7 +817,6 @@ function readView(id) {
       <button id="play">▶ 全文朗读</button>
       <button id="close" class="secondary">收起</button>
       <span class="grow" id="rstat"></span>
-      <button id="qbtn" class="qbtn" aria-label="菜单">☰</button>
     </div><div id="sents" class="${settings.showTr ? "" : "hide-tr"}"></div>`;
   $("#play").onclick = () => {
     if (speech.on) { stopSpeech(true); return; }
@@ -825,7 +824,6 @@ function readView(id) {
     playFrom(from);
   };
   $("#close").onclick = () => { location.hash = "#/"; };
-  $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
   loadText();
   const p = get("rbp_" + id)?.data;
   let start = 0;
@@ -1247,6 +1245,7 @@ function refreshAI() {
   sb = store.sb; sbUser = store.user; booted = true;
   refreshAI();
   window.addEventListener("hashchange", route);
+  $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
   document.addEventListener("click", e => { if (!e.target.closest("#qmenu, #qbtn")) closeQuick(); });
   document.addEventListener("click", e => { if (e.target.closest("[data-tab], .set-row, #back, a.book, #close")) playSound("navigate"); }, true);
   window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });
