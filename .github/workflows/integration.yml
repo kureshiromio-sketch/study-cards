@@ -45,8 +45,8 @@ jobs:
       - run: $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql 2>&1 | tee logs/pg-verify-rls-before-migration.log
       - run: bash tests/pg/version-guard.sh 2>&1 | tee logs/pg-version-guard.log
       - run: bash tests/pg/ai-keys.sh 2>&1 | tee logs/pg-ai-keys.log   # 迁移 002：密钥只写不读、每日上限（Vault 为模拟）
-      - run: bash tests/pg/ai-hardening.sh 2>&1 | tee logs/pg-ai-hardening.log   # 迁移 004：每小时/每日上限、失败退还、并发、限流、地址校验、回滚
       - run: bash tests/pg/learn-gen.sh 2>&1 | tee logs/pg-learn-gen.log   # 迁移 003：知万物 AI 生成（资料、任务、租约、结果写入 items）
+      - run: bash tests/pg/ai-hardening.sh 2>&1 | tee logs/pg-ai-hardening.log   # 迁移 004：每小时/每日上限、失败退还、并发、限流、地址校验、回滚
       - name: RLS after migration 001 installed, then rollback
         run: |
           $PSQL -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f supabase/migrations/001-items-version-guard.sql
