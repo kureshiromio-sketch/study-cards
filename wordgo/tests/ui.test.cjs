@@ -31,6 +31,7 @@ async function ctx(opts = {}) {
   });
   await c.route(/api\.(openai|anthropic)\.com/, r => { st.direct = (st.direct || 0) + 1; r.fulfill({ status: 500, body: 'direct AI request blocked' }); });
   sb.aiRoute = async r => {
+    if (st.holdAny) { const u0 = JSON.parse(r.request().postData()).messages[1].content; (st.held ||= []).push(u0.includes('"ety"') ? 'note' : u0.startsWith('Translate each sentence') ? 'tr' : 'sent'); await st.holdAny; } // 所有 AI 请求（例句、单词解析、译文）都等它（#60 晚到结果测试）
     const body = JSON.parse(r.request().postData());
     const u = body.messages[1].content; const words = [...u.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1].trim());
     if (u.includes('"ety"')) { // 单词解析请求：单独计数，不算进例句请求次数
@@ -1054,6 +1055,104 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest-dog.webmanifest'), 'utf8')); const mg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
     ok('T49 manifest 图标路径：海鸥 gull、小狗 dog', JSON.stringify(m).includes('icons/dog/icon-512.png') && JSON.stringify(mg).includes('icons/gull/icon-512.png'));
     await c.close(); }
+
+  // ---------- T50 语言切换和按语言分开存储（#60）----------
+  { const JA = { rows: Array.from({ length: 40 }, (_, i) => [['ねこ', 'いぬ', 'みず', 'やま', 'かわ', 'そら', 'はな', 'くるま', 'ほん', 'いえ'][i % 10] + (i >= 10 ? i : ''), '', 'n. 词' + i, 0, i + 1, 'n', '']) };
+    const jaRoute = async c => { await c.route(/\/wordgo\/data\/ja\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(JA) })); await c.route(/\/wordgo\/data\/ja-fake\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' })); await c.route(/\/wordgo\/data\/ko(-fake)?\.json/, r => r.fulfill({ status: 404, body: '' })); };
+    const pickLang = async (p, name) => { await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.menu'); await p.click(`.menu button:has-text("${name}")`); await p.waitForTimeout(600); };
+    const lsGet = (p, k) => p.evaluate(k => localStorage.getItem(k), k);
+    const wgcJ = item('wgc', 'wgc_j1', { name: '日语自建', lang: 'ja', words: ['ねこ', 'いぬ', 'みず'], m: {}, at: 2 });
+    const wgcE = item('wgc', 'wgc_e1', { name: '英语自建', lang: 'en', words: ['apple', 'book'], m: {}, at: 1 });
+    const wgcOld = item('wgc', 'wgc_o1', { name: '旧自建', words: ['cat'], m: {}, at: 0 }); // 1.05 以前没写 lang
+
+    // 升级：英语数据、设置、未完成学习段原样可用；首页显示当前语言
+    { const sess = { owner: UID, book: 'tag:cet4', kind: 'learn', day: (d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`)(new Date()), created: 1, q: [{ w: 'abandon', isNew: true }], words: ['abandon'], newWords: ['abandon'], study: [], phase: 'quiz', si: 0, tries: {}, first: {}, res: {} };
+      const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' } }); await jaRoute(c);
+      await p.goto(BASE + 'tests/blank.html'); await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [`wg_sess_${UID}_tag:cet4`, sess]);
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      ok('T50 升级后：没有 wg_lang 时是英语，首页最上方显示「英语」', (await p.textContent('#lang-btn')).includes('英语') && (await lsGet(p, 'wg_lang')) === null);
+      ok('T50 升级后：1.05 留下的未完成学习段（旧键）照常可以继续', /继续学习（剩余 1）/.test(await p.textContent('#go-learn')), await p.textContent('#go-learn'));
+      await pickLang(p, '日语');
+      ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试/.test(await p.textContent('#view')));
+      ok('T50 切换菜单里当前语言打勾', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.menu'); const t = await p.$$eval('.menu button', b => b.map(x => x.textContent)); await p.click('.menu button:has-text("取消")'); return t.includes('✓ 日语') && t.includes('英语') && t.includes('韩语'); })());
+      await pickLang(p, '韩语');
+      ok('T50 还没有词库的语言（韩语）：显示「暂无词库」，不报错', /暂无词库/.test(await p.textContent('#view')) && !p.errors.length, p.errors.join('|'));
+      await pickLang(p, '英语'); await p.waitForSelector('.est-card');
+      ok('T50 切回英语：未完成学习段还在', /继续学习（剩余 1）/.test(await p.textContent('#go-learn')));
+      await p.reload(); await p.waitForSelector('#lang-btn');
+      ok('T50 重新打开：停在上次的语言', (await p.textContent('#lang-btn')).includes('英语'));
+      ok('T50 无脚本错误（升级、切换）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+
+    // 学习计划按语言分开；题型共用；自建词库按语言筛选；词库失效退回默认
+    { const items = base([wgcJ, wgcE, wgcOld, item('wgt', 'wgt_ja', wgt(30)), item('wgconf', 'wgconf_ja', { book: 'wgc_e1', round: 7 })], 3);
+      const { c, p } = await ctx({ items, settings: { keyMode: 'off' } }); await jaRoute(c);
+      await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      ok('T50 日语设置里的词库指向英语自建词库：退回日语的词库，不改写设置', /日语自建/.test(await p.textContent('.book-name')), await p.textContent('.book-name'));
+      ok('T50 日语用自己的每轮词数（wgconf_ja.round=7）', /每轮\s*7/.test(await p.textContent('#view')));
+      await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+      const jaBooks = await p.$$eval('.bookrow h3', h => h.map(x => x.textContent.trim()));
+      ok('T50 日语词库列表：只有日语自建词库（没有英语考试词库、英语自建、旧自建）', jaBooks.length === 1 && /日语自建/.test(jaBooks[0]), JSON.stringify(jaBooks));
+      await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
+      await p.selectOption('#maxextra', '2'); await p.uncheck('input[data-q="choice"]'); await p.waitForTimeout(600);
+      let all = await idbAll(p); let by = id => all.find(x => x.id === id);
+      ok('T50 日语里改例句生词上限：写 wgconf_ja，英语的不变', by('wgconf_ja').data.maxExtra === 2 && by('wgconf').data.maxExtra === 0, JSON.stringify([by('wgconf_ja').data, by('wgconf').data]));
+      ok('T50 日语里改题型：写共用的 wgconf.qtypes，英语的词库、每轮词数不变', by('wgconf').data.qtypes.choice === false && by('wgconf').data.book === 'tag:cet4' && by('wgconf').data.daily === 3 && !('qtypes' in by('wgconf_ja').data), JSON.stringify(by('wgconf').data));
+      ok('T50 退回默认词库时没有改写 wgconf_ja.book', by('wgconf_ja').data.book === 'wgc_e1');
+      await p.goto(BASE); await pickLang(p, '英语'); await p.waitForSelector('.est-card');
+      ok('T50 切回英语：英语的词库和每轮词数照旧', /四级词汇/.test(await p.textContent('.book-name')) && /每轮\s*3/.test(await p.textContent('#view')));
+      await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
+      ok('T50 英语：例句生词上限仍是 0，题型和日语共用（释义选择已关）', (await p.$eval('#maxextra', s => s.value)) === '0' && !(await p.isChecked('input[data-q="choice"]')));
+      await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+      const enBooks = await p.$$eval('.bookrow h3', h => h.map(x => x.textContent.trim()).join('|'));
+      ok('T50 英语词库列表：有英语自建和没写语言的旧自建，没有日语自建', /英语自建/.test(enBooks) && /旧自建/.test(enBooks) && !/日语自建/.test(enBooks), enBooks);
+      await p.goto(BASE); await pickLang(p, '日语'); await p.goto(BASE + '#/lex'); await p.waitForSelector('#cb-name');
+      await p.fill('#cb-name', '日语新建'); await p.fill('#cb-words', 'やま\nかわ'); await p.click('#cb-add'); await p.waitForTimeout(600);
+      all = await idbAll(p); const nb = all.find(x => x.kind === 'wgc' && x.data.name === '日语新建');
+      ok('T50 日语里新建的自建词库记为 lang=ja，设为日语当前词库（写 wgconf_ja）', nb && nb.data.lang === 'ja' && all.find(x => x.id === 'wgconf_ja').data.book === nb.id && all.find(x => x.id === 'wgconf').data.book === 'tag:cet4');
+      ok('T50 无脚本错误（设置、词库）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+
+    // 未完成的测试按语言各自保留；单词本在日语模式下不读不写
+    { const vbc = item('card', 'vocab_ねこ', { type: 'flash', q: 'ねこ', a: '中文单词本里的释义', deckId: 'vocabulary-book', order: 1 });
+      const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vbc, wgcJ, item('wgt', 'wgt_ja', wgt(30))], 3), settings: { keyMode: 'off' } }); await jaRoute(c);
+      await p.goto(BASE + 'tests/blank.html'); await p.evaluate(([u]) => { localStorage.setItem('wg_test_ko_' + u, JSON.stringify({ T: { ans: [], sizes: [] } })); localStorage.setItem('wg_lang', 'ja'); }, [UID]);
+      await p.goto(BASE + '#/books'); await p.waitForTimeout(800);
+      ok('T50 日语模式：单词本页为空（不显示英语单词本里的词）', /暂无单词/.test(await p.textContent('#view')) && !(await p.$('.vb-row')));
+      await p.goto(BASE + '#/word/' + encodeURIComponent('ねこ')); await p.waitForSelector('.word-card');
+      ok('T50 日语模式：单词卡片没有「加入单词本」，释义不取单词本里的', !(await p.$('#w-vb')) && !/中文单词本里的释义/.test(await p.textContent('.word-card')), await p.textContent('.ws-mean'));
+      await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+      ok('T50 日语模式：词库列表没有「我的单词本」', !/我的单词本/.test(await p.textContent('#view')));
+      await pickLang(p, '韩语').catch(() => {}); await p.goto(BASE); await pickLang(p, '英语'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+      ok('T50 英语模式：「我的单词本」照常', /我的单词本/.test(await p.textContent('#view')));
+      ok('T50 未完成测试的本机键按语言分开：韩语的测试存档没被英语、日语读走或清掉', (await lsGet(p, 'wg_test_ko_' + UID)) !== null && (await lsGet(p, 'wg_test_' + UID)) === null);
+      const all = await idbAll(p);
+      ok('T50 日语模式下没有写单词本', all.filter(x => x.kind === 'card').length === 1 && !all.find(x => x.id === 'vocab_ねこ').deleted);
+      ok('T50 无脚本错误（单词本、测试存档）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+
+    // 切换语言时，正在进行的请求结果不写进另一种语言，也不写回原语言（例句、单词解析、译文、更换）
+    { const seed = w => item('wgs', 'wgs_en_' + w, { s: TPL.slice(0, 3).map((t, i) => ({ en: t.replace('{w}', w), m: '义' + i, v: 2, src: 't' })), at: 1 });
+      const { c, p, st } = await ctx({ items: base([seed('abandon')], 3), settings: { showEty: true, showZh: true } }); await jaRoute(c);
+      let release; st.holdAny = new Promise(r => { release = r; });
+      await p.goto(BASE + '#/word/abandon'); await p.waitForSelector('.all-sents .swap');
+      await p.click('.all-sents .s:nth-child(1) .swap').catch(() => {});
+      await p.waitForTimeout(1500);
+      const held = st.held || []; const pending = { sent: held.filter(x => x === 'sent').length, note: held.filter(x => x === 'note').length, tr: held.filter(x => x === 'tr').length, swapping: !!(await p.$('.all-sents .swap[disabled]')) };
+      await p.goto(BASE); await pickLang(p, '日语');
+      release(); st.holdAny = null; await p.waitForTimeout(2500);
+      const all = await idbAll(p); const wg = all.filter(x => /^wg[snw]_/.test(x.id));
+      ok('T50 晚到结果：切换前已发出例句、单词解析、译文、更换请求', pending.sent >= 1 && pending.note >= 1 && pending.tr >= 1 && pending.swapping, JSON.stringify(pending));
+      ok('T50 晚到结果：不写进日语的任何记录', !wg.some(x => /_ja_/.test(x.id)), JSON.stringify(wg.map(x => x.id)));
+      const ab = all.find(x => x.id === 'wgs_en_abandon');
+      ok('T50 晚到结果：也不写回英语（例句没被更换、没有译文、没有新的单词解析）', ab.data.s.length === 3 && ab.data.s[0].en === TPL[0].replace('{w}', 'abandon') && ab.data.s.every(s => !s.zh) && !all.some(x => x.id === 'wgn_en_abandon'), JSON.stringify(ab.data.s.map(s => [s.en, s.zh])));
+      await pickLang(p, '英语'); await p.goto(BASE + '#/word/abandon'); await p.waitForTimeout(2500);
+      const all2 = await idbAll(p);
+      ok('T50 切回英语后可以正常重新请求（单词解析写入英语）', all2.some(x => x.id === 'wgn_en_abandon'));
+      ok('T50 无脚本错误（晚到结果）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+  }
 
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);

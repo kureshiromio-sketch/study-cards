@@ -1075,6 +1075,7 @@ async function homeView(g) {
       <button id="go-review" class="big" ${sR || tc.due ? "" : "disabled"}>${sR ? `继续复习（剩余 ${sR.q.length}）` : "开始复习"}</button>
     </div>`;
   $("#go-learn").onclick = () => { location.hash = "#/learn"; };
+  bindLangBtn();
   $("#go-review").onclick = () => { location.hash = "#/review"; };
   $("#book-more").onclick = async () => {
     sfx("click");
