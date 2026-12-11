@@ -335,3 +335,7 @@ html.no-zh .s-more .zh.zh-force { display: block; }
 body.studying.has-back::before { content: ""; position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: calc(56px + env(safe-area-inset-top)); background: var(--bg); pointer-events: none; }
 body.studying.has-back #view > .meta-row:first-child { position: relative; z-index: 5; }
 html[data-skin] body.studying #toast { bottom: calc(150px + env(safe-area-inset-bottom)); }
+/* 数据来源（#67） */
+.src-card h3 { margin: 0 0 6px; font-size: 17px; }
+.src-by { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.src-url { margin-left: 0; font-size: 13px; overflow-wrap: anywhere; }

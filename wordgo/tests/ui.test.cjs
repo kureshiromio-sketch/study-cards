@@ -293,6 +293,19 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T52 确认跳过：直接进入练习，跳过的词都出题', seen.size === 3 && seen.has(w1.trim()), JSON.stringify([...seen]));
     ok('T52 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T53 数据来源页（#67）：设置 › 关于 › 数据来源，列出各来源、用途、许可和署名文字
+  { const { c, p } = await ctx({ items: base([], 1) });
+    await p.goto(BASE + '#/settings'); await p.click('.setlist a[href="#/settings/about"]');
+    await p.waitForSelector('a[href="#/settings/sources"]'); await p.click('a[href="#/settings/sources"]'); await p.waitForSelector('.src-card');
+    const cards = await p.$$eval('.src-card', a => a.map(x => ({ h: x.querySelector('h3').textContent, t: x.innerText, url: x.querySelector('a').href })));
+    const need = ['ECDICT', 'JMdict', '中文维基词典', 'zh-ja-dict', 'JLPT', '한국어기초사전', 'wordfreq', 'Unihan'];
+    ok('T53 数据来源页列出全部来源（含英语 ECDICT），每项有用途、许可、署名和链接', need.every(k => cards.some(x => x.h.includes(k))) && cards.every(x => /用途/.test(x.t) && /许可/.test(x.t) && /^https:/.test(x.url)), JSON.stringify(cards.map(x => x.h)));
+    ok('T53 JMdict 署名用 EDRDG 规定文字', cards.some(x => /Electronic Dictionary Research and Development Group/.test(x.t)));
+    ok('T53 有返回（回到「关于」）', await p.isVisible('#back'));
+    await p.click('#back'); await p.waitForTimeout(300);
+    ok('T53 返回到「关于」', /#\/settings\/about$/.test(p.url()), p.url());
+    ok('T53 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');
@@ -443,10 +456,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
     const entries = await p.$$eval('.setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
-    ok('T24 设置首页只有 4 个分类入口', JSON.stringify(entries) === JSON.stringify(['学习', '显示', 'AI 服务', '账号与同步']), JSON.stringify(entries));
+    ok('T24 设置首页只有 5 个分类入口（#67 加「关于」）', JSON.stringify(entries) === JSON.stringify(['学习', '显示', 'AI 服务', '账号与同步', '关于']), JSON.stringify(entries));
     ok('T24 设置首页没有输入控件', (await p.$$('#view input, #view select')).length === 0);
     let bad = [];
-    for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/ai', '#/settings/account', '', '#/books', '#/lex', '#/plan']) {
+    for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/ai', '#/settings/account', '#/settings/about', '', '#/books', '#/lex', '#/plan']) {
       await p.goto(BASE + h); await p.waitForTimeout(600);
       const t = await p.evaluate(() => document.body.innerText);
       if (/1\.0\d[a-z]?|版本|刷题|书读|当前生效|测试一下/.test(t)) bad.push(h);
