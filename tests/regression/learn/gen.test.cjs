@@ -154,8 +154,16 @@ function makePdf(text) {
   st.genAI = null;
   await pg.click('#gretry'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已完成/, 15000), '继续 → 完成');
-  // 因每日上限暂停：当天打开不动，第二天打开自动继续
+  // 因每小时上限暂停：同一小时打开不动，下一个小时打开自动继续
   const jobRow = [...st.lg.db.st.jobs.values()].at(-1);
+  Object.assign(jobRow, { status: 'paused', error: '已达到每小时请求上限（400 次），下一个小时打开 App 后自动继续', progress: { ...jobRow.progress, limit: 'hourly' }, updated_at: new Date().toISOString() });
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
+  ok(jobRow.status === 'paused' && /每小时请求上限/.test(await body()), '每小时上限：同一小时内保持暂停');
+  Object.assign(jobRow, { status: 'paused', updated_at: new Date(Date.now() - 61 * 60000).toISOString() });
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500); await st.lg.settle();
+  ok(jobRow.status !== 'paused' && await waitText(/已完成/, 15000), '每小时上限：下一个小时打开自动继续并完成', jobRow.status);
+  // 因每日上限暂停：当天打开不动，第二天打开自动继续
+  jobRow.progress = { ...jobRow.progress, limit: 'daily' };
   Object.assign(jobRow, { status: 'paused', error: '已达到每日请求上限（200 次），次日打开 App 后自动继续', updated_at: new Date().toISOString() });
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   ok(jobRow.status === 'paused' && (await pg.locator('#gretry').count()) === 1 && /每日请求上限/.test(await body()), '当天暂停：保持暂停，显示原因和「继续」');

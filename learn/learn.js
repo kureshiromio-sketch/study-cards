@@ -187,7 +187,10 @@ const genBanner = pid => { const j = genJobs.get(pid); const t = genActiveText(j
 // 因每日用量上限暂停的任务：到了第二天打开 App 就自动接着跑
 const dayOf = t => new Date(t).toDateString();
 async function genAutoResume(j) {
-  if (!j || j.status !== "paused" || dayOf(j.updated_at) === dayOf(Date.now())) return j;
+  if (!j || j.status !== "paused") return j;
+  // 每小时上限：进入下一个小时就继续；每日上限：第二天继续
+  const hourOf = t => Math.floor(new Date(t).getTime() / 3600000);
+  if (j.progress?.limit === "hourly" ? hourOf(j.updated_at) === hourOf(Date.now()) : dayOf(j.updated_at) === dayOf(Date.now())) return j;
   try { return (await gen.call("run", { jobId: j.id })).job || j; } catch { return j; }
 }
 // 重新开始生成：云端写入新章节、替换旧内容之后（阶段已过 chapters），本机作废该项目未交卷的模拟考、清掉上次学到的位置；每个任务只做一次

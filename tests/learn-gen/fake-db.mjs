@@ -21,6 +21,7 @@ export function createFakeDb(opts = {}) {
   const fns = {
     ai_usage_begin: ({ p_user }) => {
       const u = (st.usage[p_user] ||= { requests: 0, tokens: 0 });
+      if (st.limitReason) return [{ ok: false, reason: st.limitReason, requests: u.requests, tokens: u.tokens, daily_requests: 2000, hourly_requests: 400, daily_tokens: 0 }]; // 模拟迁移 004 的 reason
       const lim = { ...st.limit, ...(st.prefs[p_user]?.limit || {}) };
       if (u.requests >= lim.requests || (lim.tokens > 0 && u.tokens >= lim.tokens)) return [{ ok: false, requests: u.requests, tokens: u.tokens, daily_requests: lim.requests, daily_tokens: lim.tokens }];
       u.requests++; return [{ ok: true, requests: u.requests, tokens: u.tokens, daily_requests: lim.requests, daily_tokens: lim.tokens }];

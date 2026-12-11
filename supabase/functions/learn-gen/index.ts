@@ -207,7 +207,14 @@ function createHandler(deps) {
   // ---------- AI 调用（记用量；返回解析后的 JSON）----------
   async function callAI(job, prompt) {
     const u = one(await rpc("ai_usage_begin", { p_user: job.user_id }));
-    if (!u?.ok) { const e = new Error(u?.daily_tokens > 0 && u.tokens >= u.daily_tokens ? `已达到每日用量上限（${u.daily_tokens} tokens）` : `已达到每日请求上限（${u?.daily_requests ?? 0} 次）`); e.limit = true; throw e; }
+    // reason（迁移 004 起返回）：daily / hourly / tokens / busy；没有 reason 时按每日上限判断
+    if (!u?.ok) {
+      if (u?.reason === "busy") throw new Error("同时进行的 AI 请求过多");
+      const hourly = u?.reason === "hourly";
+      const e = new Error(hourly ? `已达到每小时请求上限（${u.hourly_requests ?? 0} 次）`
+        : u?.reason === "tokens" || (u?.daily_tokens > 0 && u.tokens >= u.daily_tokens) ? `已达到每日用量上限（${u.daily_tokens} tokens）` : `已达到每日请求上限（${u?.daily_requests ?? 0} 次）`);
+      e.limit = hourly ? "hourly" : "daily"; throw e;
+    }
     const provider = job.opts.provider || "openai", model = job.opts.model || "";
     const row = one(await rpc("ai_key_get", { p_user: job.user_id, p_provider: provider }));
     const key = row?.key || "";
@@ -378,7 +385,7 @@ function createHandler(deps) {
           log("step failed", j.id, j.phase, e.message);
           if (e.rpc) throw e; // 数据库出错：不算 AI 失败，释放租约下次再来
           const fails = (j.progress?.fails || 0) + 1;
-          if (e.limit) return update(j, { status: "paused", error: e.message + "，次日打开 App 后自动继续", progress: { ...(j.progress || {}), fails: 0 } }, true);
+          if (e.limit) return update(j, { status: "paused", error: e.message + (e.limit === "hourly" ? "，下一个小时打开 App 后自动继续" : "，次日打开 App 后自动继续"), progress: { ...(j.progress || {}), fails: 0, limit: e.limit } }, true);
           if (e.fatal || fails >= MAX_FAILS) return update(j, { status: "error", error: e.message, progress: { ...(j.progress || {}), fails } }, true);
           j = await update(j, { progress: { ...(j.progress || {}), fails }, error: e.message });
           continue;
