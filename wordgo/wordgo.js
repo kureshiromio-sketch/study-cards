@@ -1154,7 +1154,10 @@ const EYE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke=
 const LONG_PRESS = 500;
 function vbEnterEdit(w) {
   if (view.vbEdit) return;
-  view.vbEdit = new Set([w]); view.vbEditAt = Date.now();
+  view.vbEdit = new Set([w]); view.vbHeld = true; view.vbUpAt = 0;
+  // 手指在哪里松开都算（松开的位置可能已不在列表上）
+  const up = () => { view.vbHeld = false; view.vbUpAt = Date.now(); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); };
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
   history.pushState({ vbEdit: 1 }, "", location.href);
   sfx("click"); booksView(view.gen);
 }
@@ -1194,7 +1197,7 @@ async function booksView(g) {
     };
     V().onclick = ev => {
       const row = ev.target.closest(".vb-row"); if (!row) return;
-      if (Date.now() - (view.vbEditAt || 0) < 400) return; // 长按松手时的那次点击不算（不然刚选中的行又被取消）
+      if (view.vbHeld || Date.now() - (view.vbUpAt || 0) < 400) return; // 长按松手时的那次点击不算（不然刚选中的行又被取消）：手指还按着、或松手后 400ms 内
       const w = row.dataset.w;
       if (edit.has(w)) edit.delete(w); else edit.add(w);
       sfx("click"); booksView(view.gen);

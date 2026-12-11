@@ -1151,6 +1151,19 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T23 小屏（400px）各页面无横向溢出', true);
     await c.close(); }
 
+  // T47b 长按后一直按着很久（超过 1 秒）再松手：刚选中的行不会被松手那次点击取消（之前按进入编辑起算 400ms，按久了会被取消）
+  { const vb = (w, order) => item('card', 'vocab_' + w, { type: 'flash', q: w, a: '释义' + w, deckId: 'vocabulary-book', order });
+    const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vb('apple', 1), vb('book', 2)], 3), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-row');
+    const b = await p.$eval('.vb-row[data-w="book"]', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await p.mouse.move(b.x, b.y); await p.mouse.down(); await p.waitForTimeout(1600); await p.mouse.up(); await p.waitForTimeout(100);
+    await p.click('.vb-row[data-w="book"]');
+    const sel = await p.$$eval('.vb-row.sel', r => r.map(x => x.dataset.w));
+    ok('T47b 按住 1.6 秒再松手：仍在编辑模式，长按的行保持选中', !!(await p.$('.vb.editing')) && JSON.stringify(sel) === '["book"]', JSON.stringify(sel));
+    await p.waitForTimeout(500); await p.click('.vb-row[data-w="apple"]');
+    ok('T47b 松手后过一会儿再点别的行：正常选中', JSON.stringify(await p.$$eval('.vb-row.sel', r => r.map(x => x.dataset.w))) === '["apple","book"]');
+    ok('T47b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T47 单词本编辑模式（#51）：长按进入、多选、全选、取消、系统返回、确认后移出；只改单词本，不动进度和例句
   { const vb = (w, order, q = w) => item('card', 'vocab_' + w, { type: 'flash', q, a: '释义' + w, deckId: 'vocabulary-book', order });
     const items = base([item('deck', 'vocabulary-book', { name: '单词本' }), vb('apple', 1), vb('book', 2), vb('cat', 3), vb('Cat2', 4, 'Cat'),
