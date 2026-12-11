@@ -266,25 +266,43 @@ T('AI13', 'R26-2 密钥 58 个字符：390 和 320 宽下掩码都放得下，�
   return { ok, info: Object.fromEntries(Object.entries(out).map(([k, x]) => [k, `${x.dots} 个圆点，文字 ${x.text}px / 可用 ${x.room}px`])) };
 });
 
-T('AI14', 'R26-3 320 宽：三栏上限的标签都是一行、三个输入框对齐、「2000」显示完整、「用量」两个字不折行', async b => {
+// #68 起三栏名称加了「上限」，最长的一个约 96px（字号 12px）。账号区够宽（约 375 宽及以上的手机）时三栏并排，
+// 不够宽时三栏各占一行，不缩小字号、不折行、不互相压住。
+const LIM_NAMES = ['每日请求数上限', '每小时请求数上限', '每日 token 数上限'];
+T('AI14', 'R26-3、#68 三栏上限在 320/360/375/390 宽：名称是新名称、一行放得下、互不压住；并排时输入框对齐，放不下时各占一行；「2000」显示完整、「用量」不折行', async b => {
   const { ctx } = await newCtx(b); const out = {};
   const measure = p => p.evaluate(() => {
+    const box = document.querySelector('.ai-lims').getBoundingClientRect();
     const Ls = [...document.querySelectorAll('.ai-lims label')], Is = [...document.querySelectorAll('.ai-lims input')];
+    const text = Ls.map(l => { const r = document.createRange(); r.selectNodeContents(l); return r.getBoundingClientRect(); });
+    const ir = Is.map(i => i.getBoundingClientRect()), ws = ir.map(r => r.width);
+    const row = new Set(ir.map(r => Math.round(r.top))).size === 1;
+    const stack = new Set(ir.map(r => Math.round(r.left))).size === 1 && ir.every((r, i) => !i || r.top >= ir[i - 1].bottom) && ir.every(r => Math.abs(r.width - box.width) <= 1);
     const lim = document.querySelector('#ai-lim'), kv = document.querySelector('#ai-used').previousElementSibling;
-    return { labelH: Ls.map(l => Math.round(l.getBoundingClientRect().height)), labelFit: Ls.map(l => l.scrollWidth <= l.clientWidth + 1), tops: Is.map(i => Math.round(i.getBoundingClientRect().top)),
+    return { names: Ls.map(l => l.textContent), mode: row ? 'row' : stack ? 'stack' : 'other',
+      labelH: Ls.map(l => Math.round(l.getBoundingClientRect().height)), labelFit: Ls.map(l => l.scrollWidth <= l.clientWidth + 1),
+      textInBox: text.every(r => r.left >= box.left - 1 && r.right <= box.right + 1),
+      textApart: text.every((r, i) => text.every((q, j) => i >= j || r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top)),
+      sameW: Math.max(...ws) - Math.min(...ws) <= 1,
       limClipped: lim.scrollWidth > lim.clientWidth + 1, used: Math.round(kv.getBoundingClientRect().height), usedFont: parseFloat(getComputedStyle(kv).fontSize), wide: document.documentElement.scrollWidth > innerWidth + 1 };
   });
-  for (const [app, h, sel] of [['root', '#/settings', '#acc #ai-lim'], ['reader', '#/settings/ai', '#ai-lim'], ['wordgo', '#/settings/ai', '#ai-lim']]) {
-    const p = await open(ctx, app); if (app === 'root') await login(p, A.email, A.pw, app); // 同一浏览器里登录一次，三个 App 共用
-    await p.setViewportSize({ width: 320, height: 800 }); await p.goto(L.BASE + L.APPS[app] + h); await p.reload(); await p.waitForSelector(sel); await sleep(900);
-    out[app] = await measure(p); await p.close();
+  const WANT = { 320: ['stack'], 360: ['row', 'stack'], 375: ['row'], 390: ['row'] };
+  let first = true;
+  for (const [app, h, sel] of [['root', '#/settings', '#acc #ai-lim'], ['reader', '#/settings/ai', '#ai-lim'], ['wordgo', '#/settings/ai', '#ai-lim'], ['learn', '#/settings/ai', '#ai-lim']]) {
+    const p = await open(ctx, app); if (first) { await login(p, A.email, A.pw, app); first = false; } // 同一浏览器里登录一次，四个 App 共用
+    for (const w of Object.keys(WANT).map(Number)) {
+      await p.setViewportSize({ width: w, height: 800 }); await p.goto(L.BASE + L.APPS[app] + h); await p.reload(); await p.waitForSelector(sel); await sleep(900);
+      out[app + w] = { w, ...(await measure(p)) };
+    }
+    await p.close();
   }
   await ctx.close();
-  const good = x => new Set(x.labelH).size === 1 && x.labelFit.every(Boolean) && new Set(x.tops).size === 1 && !x.limClipped && x.used < x.usedFont * 2 && !x.wide;
-  return { ok: Object.values(out).every(good), info: out };
+  const good = x => JSON.stringify(x.names) === JSON.stringify(LIM_NAMES) && WANT[x.w].includes(x.mode) && new Set(x.labelH).size === 1 && x.labelFit.every(Boolean) && x.textInBox && x.textApart && x.sameW && !x.limClipped && x.used < x.usedFont * 2 && !x.wide;
+  const bad = Object.entries(out).filter(([, x]) => !good(x));
+  return { ok: Object.keys(out).length === 16 && !bad.length, info: bad.length ? Object.fromEntries(bad) : Object.fromEntries(Object.entries(out).map(([k, x]) => [k, x.mode])) };
 });
 
-T('AI15', 'R26-4 先填密钥再切换服务商：已填内容保留；R26-5 token 数提示写明范围', async b => {
+T('AI15', 'R26-4 先填密钥再切换服务商：已填内容保留；R26-5 token 数上限提示写明范围', async b => {
   const { ctx, st } = await newCtx(b);
   const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
   await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key');
@@ -294,8 +312,8 @@ T('AI15', 'R26-4 先填密钥再切换服务商：已填内容保留；R26-5 tok
   const msg = await p.innerText('body');
   await p.fill('#acc #ai-tok', ''); await p.click('#acc #ai-save'); await sleep(1200);
   await ctx.close();
-  const ok = kept === 'sk-typed-first-12345678' && prov === 'deepseek' && /每日 token 数须在 0–100000000 之间/.test(msg) && st.ai.keys[AID]?.deepseek?.key === 'sk-typed-first-12345678' && !st.ai.keys[AID]?.openai;
-  return { ok, info: { kept, prov, rangeMsg: /每日 token 数须在 0–100000000 之间/.test(msg), savedAs: Object.keys(st.ai.keys[AID] || {}) } };
+  const ok = kept === 'sk-typed-first-12345678' && prov === 'deepseek' && /每日 token 数上限须在 0–100000000 之间/.test(msg) && st.ai.keys[AID]?.deepseek?.key === 'sk-typed-first-12345678' && !st.ai.keys[AID]?.openai;
+  return { ok, info: { kept, prov, rangeMsg: /每日 token 数上限须在 0–100000000 之间/.test(msg), savedAs: Object.keys(st.ai.keys[AID] || {}) } };
 });
 
 T('AI16', 'R26-7 书读 AI 服务页点「测试连接」后，用量一行不刷新页面就更新', async b => {
@@ -326,6 +344,21 @@ T('AI17', '自定义接口地址：内网地址在页面上直接提示、不保
   await ctx.close();
   const ok = Object.values(tries).every(t => /接口地址须/.test(t.msg) && !t.saved) && direct === 400 && st.ai.keys[AID]?.custom?.base === 'https://openrouter.ai/api/v1';
   return { ok, info: { tries, direct, savedBase: st.ai.keys[AID]?.custom?.base } };
+});
+
+// #68 三栏的范围提示也用新名称；填错时不保存
+T('AI18', '#68 每日、每小时请求数上限填错：提示用新名称并写明范围，不保存；页面上不再出现旧名称的提示', async b => {
+  const { ctx, st } = await newCtx(b);
+  const p = await open(ctx, 'root'); await login(p, A.email, A.pw, 'root');
+  await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-lim'); await sleep(600);
+  const before = JSON.stringify(st.ai.prefs[AID] || null); const seen = {};
+  await p.fill('#acc #ai-lim', '0'); await p.click('#acc #ai-save'); await sleep(500); seen.daily = await p.innerText('body'); await sleep(4200); // 等提示消失
+  await p.fill('#acc #ai-lim', '2000'); await p.fill('#acc #ai-hour', '10001'); await p.click('#acc #ai-save'); await sleep(500); seen.hourly = await p.innerText('body');
+  const after = JSON.stringify(st.ai.prefs[AID] || null);
+  await ctx.close();
+  const old = /请求数须在|token 数须在/;
+  const r = { daily: /每日请求数上限须在 1–10000 之间/.test(seen.daily), hourly: /每小时请求数上限须在 1–10000 之间/.test(seen.hourly), noOld: !old.test(seen.daily) && !old.test(seen.hourly), notSaved: before === after };
+  return { ok: Object.values(r).every(Boolean), info: r };
 });
 
 (async () => {
