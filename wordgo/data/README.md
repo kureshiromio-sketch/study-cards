@@ -22,3 +22,4 @@
 **词键不能改**：词键就是学习进度等记录的 id。`../tools/ja_keymap.tsv`（JMdict 条目号 → 词键）和 `../tools/ko_keymap.tsv`（基础词典条目号 → 词键）记下了已发布的词键，重建词库时沿用，只增不改。词键已检查：Unicode NFC、不含 `\`、`"`、控制字符和半角逗号括号，首尾无空格。
 
 许可：`ja.json`、`ja-fake.json`、`ja_zh_extra.tsv` 为 CC BY-SA 4.0；`ko.json`、`ko-fake.json` 为 CC BY-SA 2.0 KR（按该许可的「后续版本」条款，也可按 CC BY-SA 4.0 使用）。署名全文见 App 的「数据来源」页。
+- `ja-kanji.json`：由 `../tools/build_ja_kanji.py` 从 KANJIDIC2 生成，卡片「汉字构成」用。`rows` 以汉字为键，值是 `[音读（片假名，顿号分隔）, 训读（平假名，送假名用「.」隔开，前后接辞用「-」，顿号分隔）, 简体字（和原字相同为空）]`。只收 `ja.json` 表记和 hz 里出现的汉字（约 2,700 个）。简体字由 OpenCC 的日本新字体→繁体表再转简体得到。许可 CC BY-SA 4.0。
