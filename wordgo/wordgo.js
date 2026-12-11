@@ -109,7 +109,7 @@ const SET_KEY = "wg_settings";
 // AI：密钥只存在服务器（只写不读），请求经云端函数代发；服务商、模型、每日上限是账号的 AI 偏好（shared/ai.js）。
 // keyMode 只剩 off（不用 AI）和其他（启用）；旧版的服务商、密钥等字段等待上传，单词go 自己不再读写
 const PROVIDERS = AI_PROVIDERS;
-const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: true, showZh: true, showGloss: true, showPh: true, showMean: true, showEty: true, showEx: true, fontScale: 1, fontFamily: "sans", skin: "gull", theme: "auto", brightness: 100 }, readLS(SET_KEY));
+const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: true, showZh: true, showGloss: true, showPh: true, showMean: true, showEty: true, showEx: true, etyOpen: false, fontScale: 1, fontFamily: "sans", skin: "gull", theme: "auto", brightness: 100 }, readLS(SET_KEY));
 // 1.04：词性并入释义、词根并入词源，记忆方法取消；例句预加载数和本机每日请求上限取消（上限只在云端）
 for (const k of ["showPos", "showRoot", "showMem", "prefetch", "dailyCap"]) delete settings[k];
 stripAI(settings);
@@ -653,18 +653,23 @@ function notesHTML(w) {
   const n = notesOf(w);
   if (n) {
     const root = NO_ROOT.test((n.root || "").trim()) ? "" : n.root.trim(), ety = (n.ety || "").trim();
-    return root || ety ? `<div class="wsec ws-ety"><span class="chip-h">词根词源</span><div class="wbody">${root ? `<div class="ety-root">${esc(root)}</div>` : ""}${ety ? `<div class="ety-txt">${esc(ety)}</div>` : ""}</div></div>` : "";
+    if (!root && !ety) return "";
+    if (!root) return `<div class="wsec ws-ety"><div class="ety-txt">${esc(ety)}</div></div>`; // 词根拆不开：直接写词源，不放眼睛
+    const open = !!settings.etyOpen;
+    return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root">${esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? "隐藏词源" : "显示词源"}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
   }
   if (!notesWanted()) return "";
   const msg = aiConf().off || aiConf().why ? "" : notes.busy.has(w) ? "正在生成…" : notes.failed.has(w) ? "生成失败：" + notes.failed.get(w) : "";
-  return msg ? `<div class="wsec ws-ety ws-notes"><span class="chip-h">词根词源</span><div class="wbody muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small" id="notes-retry">重试</button>` : ""}</div></div>` : "";
+  return msg ? `<div class="wsec ws-ety ws-notes"><div class="wbody muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small notes-retry">重试</button>` : ""}</div></div>` : "";
 }
 function refreshNotes() {
   for (const el of $$(".wnotes")) {
     const w = el.dataset.w;
     if (!notesOf(w) && !notes.busy.has(w) && !notes.failed.has(w) && notesWanted()) genNotes([w]);
     el.innerHTML = notesHTML(w);
-    $("#notes-retry", el)?.addEventListener("click", () => { notes.failed.delete(w); genNotes([w]); refreshNotes(); });
+    $(".notes-retry", el)?.addEventListener("click", () => { notes.failed.delete(w); genNotes([w]); refreshNotes(); });
+    // 词源的眼睛是全局开关：存进设置，之后所有卡片（翻页、下次打开）都保持
+    $(".ety-eye", el)?.addEventListener("click", () => { settings.etyOpen = !settings.etyOpen; saveSettings(); sfx("click"); refreshNotes(); });
   }
 }
 
@@ -794,15 +799,16 @@ function addToVocabBook(w, auto) {
   put("card", vocabId(w), { type: "flash", q: w, a: shortMean(entry(w)), deckId: VOCAB_DECK_ID, order: Date.now() });
   toast(auto ? "已自动加入单词本" : "已加入单词本");
 }
-// 「加入单词本 / 移出单词本」按钮：按当前状态显示，点了就切换
-const vbBtn = w => !vbOn() ? "" : `<button id="to-vb" class="act act-vb">${vocabCardOf(w) ? "移出单词本" : "＋ 加入单词本"}</button>`;
-function bindVbBtn(w) {
-  const b = $("#to-vb"); if (!b) return;
+// 「加入单词本 / 移出单词本」书签按钮（单词行右上角）：按当前状态显示，点了就切换
+const vbBtn = (w, id = "to-vb") => { if (!vbOn()) return ""; const on = !!vocabCardOf(w); return `<button id="${id}" class="vb-mark${on ? " on" : ""}" aria-label="${on ? "移出单词本" : "加入单词本"}">${on ? ICON.bmOn : ICON.bmAdd}</button>`; };
+function bindVbBtn(w, id = "to-vb") {
+  const b = document.getElementById(id); if (!b) return;
   b.onclick = () => {
     sfx("click");
     const c = vocabCardOf(w);
     if (c) { remove([c.id]); toast("已移出单词本"); } else addToVocabBook(w);
-    b.textContent = vocabCardOf(w) ? "移出单词本" : "＋ 加入单词本";
+    const on = !!vocabCardOf(w);
+    b.classList.toggle("on", on); b.innerHTML = on ? ICON.bmOn : ICON.bmAdd; b.setAttribute("aria-label", on ? "移出单词本" : "加入单词本");
   };
 }
 // 单词本列表：红 = 连续答错 ≥3，绿 = 连续答对 ≥3，黄 = 其他；顺序 红 → 黄 → 绿，组内按累计答错次数从多到少
@@ -930,13 +936,18 @@ function qtypeOrder() {
 
 // ---------- 朗读 ----------
 let curU = null;
-function say(text, auto) {
+// el：正在读的单词或句子，朗读期间加 speaking（底色变浅），读完恢复
+function say(text, auto, el) {
+  $$(".speaking").forEach(x => x.classList.remove("speaking"));
   if (!("speechSynthesis" in window)) return auto ? undefined : toast("此浏览器不支持语音朗读");
   try { speechSynthesis.cancel(); } catch {}
   const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = settings.rate || 0.9;
   const vs = speechSynthesis.getVoices(); const v = vs.find(v => v.lang === "en-US" && v.localService) || vs.find(v => v.lang?.startsWith("en"));
   if (v) u.voice = v;
-  u.onerror = e => { if (!auto && e.error !== "interrupted" && e.error !== "canceled") toast("朗读失败：" + e.error); };
+  const off = () => { if (el) el.classList.remove("speaking"); };
+  if (el) el.classList.add("speaking");
+  u.onend = off;
+  u.onerror = e => { off(); if (!auto && e.error !== "interrupted" && e.error !== "canceled") toast("朗读失败：" + e.error); };
   curU = u; speechSynthesis.speak(u);
 }
 
@@ -1221,22 +1232,24 @@ const ICON = {
   eyeOn: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
   prev: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`,
   next: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`,
+  bmAdd: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 7v6M9 10h6"/></svg>`,
+  bmOn: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 10l2 2 4-4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   eyeOff: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>`,
 };
 // 词性释义：每个词性一行，词性（n. v. adj. …）单独标出；right：四选一的正确项那一行，答题后标出
 const meanHTML = (mean, right) => (mean || "（无释义）").split("\n").map(l => { const m = l.match(/^((?:[a-z]+\.\s*)+)(.*)$/); const h = m ? `<span class="pos">${esc(m[1].trim())}</span>${esc(m[2])}` : esc(l); return `<div class="pl${right && l === right ? " mean-right" : ""}">${h}</div>`; }).join("");
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(w)}</i> ${esc(m)}</span>`).join("")}</div>` : "";
-// 单词卡片：单词行 → 操作按钮 → 分栏组（本句 / 词性释义 / 词根词源 / 例句，栏与栏紧贴，一条分隔线）
+// 单词卡片：单词行（点单词朗读，右上角书签 = 加入 / 移出单词本）→「标记为已掌握」→ 分栏组（本句 / 释义 / 词根词源 / 例句，不显示栏名，栏与栏紧贴，一条分隔线）
 // o.cur：本句释义（答题后）；o.right：四选一正确项；o.noEx：不显示例句栏
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
-  return `<div class="wline"><b class="w">${esc(w)}</b>${e.ph ? `<span class="ph ws-ph">/${esc(e.ph)}/</span>` : ""}<button class="icon-btn say-w" aria-label="朗读">${ICON.say}</button></div>
+  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${esc(w)}</b>${e.ph ? `<span class="ph ws-ph">/${esc(e.ph)}/</span>` : ""}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>
     ${acts ? `<div class="word-acts">${acts}</div>` : ""}
     <div class="wgrp">
-      ${o.cur ? `<div class="wsec ws-cur"><span class="chip-h">本句</span><span class="wbody">${esc(o.cur)}</span></div>` : ""}
-      <div class="wsec ws-mean"><span class="chip-h">词性释义</span><div class="wbody mean">${meanHTML(e.mean, o.right)}</div></div>
+      ${o.cur ? `<div class="wsec ws-cur"><span class="wbody">${esc(o.cur)}</span></div>` : ""}
+      <div class="wsec ws-mean"><div class="wbody mean">${meanHTML(e.mean, o.right)}</div></div>
       <div class="wnotes" data-w="${esc(w)}"></div>
-      ${o.noEx ? "" : `<div class="wsec ws-ex"><span class="chip-h">例句</span><div class="all-sents"></div></div>`}
+      ${o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`}
     </div>`;
 }
 // 学习段展示的例句：最多 3 句；合格句有 4 句以上时留出没展示过的给刷题用。展示过的记在 wgs.st
@@ -1261,17 +1274,25 @@ function retryGen(w) { gen.failed.delete(w); gen.err = ""; gen.noKey = false; ur
 function renderSentList(w, cur, alive, study) {
   const box = $(".all-sents"); if (!box || !alive()) return;
   const curEn = cur?.en;
-  // 答题后只放本题这一句（#70）；这句可能刚出满次数退役（不在合格句里了），照样显示
-  const ss = study ? studySents(w) : cur ? [(wgsOf(w).s || []).find(t => t.en === curEn) || cur] : [];
-  const pending = needsGen(w) && genPending(w) && (study ? ss.length < 3 : !ss.length);
+  let ss;
+  if (study) ss = studySents(w);
+  else {
+    // 答题后：第 1 句是本题句子（可能刚出满次数退役，照样显示），再加另外 2 句（优先学习段展示过的、出现次数少的）
+    const d = wgsOf(w); const st = d.st || [], uses = d.u || {};
+    const others = validSentences(w).filter(t => t.en !== curEn).sort((a, b) => (st.includes(b.en) - st.includes(a.en)) || ((uses[a.en] || 0) - (uses[b.en] || 0)));
+    ss = [...(cur ? [(d.s || []).find(t => t.en === curEn) || cur] : []), ...others].slice(0, 3);
+  }
+  const pending = needsGen(w) && genPending(w) && ss.length < 3;
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
   box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}" data-en="${esc(s.en)}">
-      <div class="s-row"><div class="s-txt">${boldTarget(s.en, w)}</div><button class="icon-btn s-btn say1" aria-label="朗读">${ICON.say}</button><button class="icon-btn s-btn s-eye" aria-label="显示释义和译文" aria-expanded="false">${ICON.eyeOff}</button></div>
+      <div class="s-row"><div class="s-txt" role="button">${boldTarget(s.en, w)}</div><button class="icon-btn s-btn s-eye" aria-label="显示释义和译文" aria-expanded="false">${ICON.eyeOff}</button></div>
       <div class="s-more" hidden>${s.m ? `<div class="s-m">本句：${esc(s.m)}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>
-      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">生成中…</p>` : ss.length && !(study && ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
+      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">生成中…</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
-    $(".say1", el).onclick = () => say(s.en);
+    const txt = $(".s-txt", el); wrapTokens(txt);
+    txt.onclick = () => { if (txt.dataset.lp) { delete txt.dataset.lp; return; } say(s.en, false, txt); }; // 点句子读整句（长按查词后的那次点击不读）
+    bindLongPress(txt);
     const eye = $(".s-eye", el), more = $(".s-more", el);
     const setOpen = on => {
       el.classList.toggle("open", on); more.hidden = !on;
@@ -1285,6 +1306,53 @@ function renderSentList(w, cur, alive, study) {
   fillZh();
   if (pending) waitGen().then(() => renderSentList(w, cur, alive, study));
 }
+// 例句里的每个英文单词包成 .tk，长按可以查词
+function wrapTokens(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const nodes = [];
+  for (let n; (n = walk.nextNode());) nodes.push(n);
+  for (const n of nodes) {
+    const parts = n.textContent.split(/([A-Za-z][A-Za-z'’-]*)/); if (parts.length < 2) continue;
+    const frag = document.createDocumentFragment();
+    parts.forEach((t, i) => { if (!t) return; if (i % 2) { const sp = document.createElement("span"); sp.className = "tk"; sp.textContent = t; frag.appendChild(sp); } else frag.appendChild(document.createTextNode(t)); });
+    n.replaceWith(frag);
+  }
+}
+// 长按（≥450ms，手指不移动）例句里的某个词：选中它，从底部弹出这个词的小卡片；长按不朗读
+function bindLongPress(txt) {
+  let timer = 0, x0 = 0, y0 = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  txt.addEventListener("pointerdown", e => {
+    const tk = e.target.closest(".tk"); if (!tk) return;
+    x0 = e.clientX; y0 = e.clientY; stop();
+    timer = setTimeout(() => { timer = 0; txt.dataset.lp = "1"; openWordSheet(tk); }, 450);
+  });
+  txt.addEventListener("pointermove", e => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) txt.addEventListener(ev, stop);
+  txt.addEventListener("contextmenu", e => e.preventDefault());
+}
+function openWordSheet(tk) {
+  closeBoxes();
+  $$(".tk.sel").forEach(x => x.classList.remove("sel")); tk.classList.add("sel");
+  const raw = tk.textContent.replace(/’/g, "'"); const w = toWord(raw); const known = !!(w && dict.byWord.has(w));
+  const m = document.createElement("div"); m.className = "wsheet-mask";
+  m.innerHTML = `<div class="wsheet" role="dialog" aria-label="${esc(known ? w : raw)}"><div class="wsheet-bar"></div>
+    ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">查看完整卡片</a>`
+      : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">词库中没有这个词</p>`}</div>`;
+  const done = () => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); tk.classList.remove("sel"); };
+  openBoxes.add(done);
+  m.onclick = e => { if (e.target === m) done(); };
+  $(".sheet-more", m)?.addEventListener("click", done);
+  // 下拉关闭
+  const sh = $(".wsheet", m); let sy = null;
+  sh.addEventListener("touchstart", e => { sy = sh.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  sh.addEventListener("touchend", e => { if (sy != null && e.changedTouches[0].clientY - sy > 60) done(); sy = null; }, { passive: true });
+  document.body.appendChild(m);
+  if (known) {
+    const sw = $(".say-w", m); sw.onclick = () => say(w, false, sw);
+    bindVbBtn(w, "sh-vb");
+    genNotes([w]); refreshNotes();
+  }
+}
 // 单词本里点开一个词
 async function wordView(g, raw) {
   setTop("#/books"); setTab("books");
@@ -1293,15 +1361,11 @@ async function wordView(g, raw) {
   if (!w) { location.hash = "#/books"; return; }
   const my = ++cardGen; const alive = () => my === cardGen && g === view.gen;
   if (validSentences(w).length < 3) urgentSentences(w);
-  const p = progOf(w); const inVb = !!vocabCardOf(w);
-  V().innerHTML = `<div class="card word-card study-card">${wordCardHTML(w, `<button id="w-known" class="act act-known">${p?.known ? "取消已掌握" : "✓ 标记为已掌握"}</button>${vbOn() ? `<button id="w-vb" class="act act-vb">${inVb ? "移出单词本" : "＋ 加入单词本"}</button>` : ""}`)}</div>`;
-  $(".say-w").onclick = () => say(w);
+  const p = progOf(w);
+  V().innerHTML = `<div class="card word-card study-card">${wordCardHTML(w, `<button id="w-known" class="act act-known">${p?.known ? "取消已掌握" : "✓ 标记为已掌握"}</button>`, { vbId: "w-vb" })}</div>`;
+  { const sw = $(".say-w"); sw.onclick = () => say(w, false, sw); }
   $("#w-known").onclick = () => { sfx("click"); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast("已更新"); wordView(view.gen, w); };
-  if (vbOn()) $("#w-vb").onclick = () => {
-    sfx("click");
-    const c = vocabCardOf(w);
-    if (c) { remove([c.id]); toast("已移出单词本"); location.hash = "#/books"; } else { addToVocabBook(w); wordView(view.gen, w); }
-  };
+  bindVbBtn(w, "w-vb");
   renderSentList(w, null, alive, true);
   refreshNotes();
   if (settings.autoSay) say(w, true);
@@ -1422,13 +1486,13 @@ function showStudy() {
   genNotes(sess.study.slice(i, i + 4));
   V().innerHTML = `<div class="meta-row"><span class="tag">新词</span><span class="muted">${i + 1} / ${n}</span></div>
     <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>
-    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>${vbBtn(w)}`)}</div>
+    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>`)}</div>
     <div class="nav-space"></div>
     <div class="study-nav">
       <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="上一个" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? "开始练习" : "下一个"}">${last ? "开始练习" : ICON.next}</button></div>
       <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>跳过学习</button>
     </div>`;
-  $(".say-w").onclick = () => say(w);
+  { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
   // 跳过本轮剩下的学习卡片，直接进入练习（跳过的词照常出题）
@@ -1527,7 +1591,7 @@ function answered(x, g, objective, s, my, pick) {
   // 「标记为已掌握」「加入单词本」放在单词卡大单词正下方（和学习段同一位置），远离底部的「下一个」，避免误触（#71）
   if (s) $(".sent-card")?.insertAdjacentHTML("beforeend", zhHTML(x.w, s, "div", "sent-zh"));
   const result = objective ? (g === 3 ? `<span class="res ok">回答正确</span>` : `<span class="res bad">回答错误</span>`) : "";
-  $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>${vbBtn(x.w)}`, { cur: s?.m, right: pick?.right, noEx: !s })}</div>
+  $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>`, { cur: s?.m, right: pick?.right })}</div>
     <div class="next-bar">
       ${pick?.picked ? `<div class="my-pick"><span class="muted">所选</span> <s>${esc(pick.picked)}</s></div>` : ""}
       <div class="next-info">${result}<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span></div>
@@ -1535,7 +1599,7 @@ function answered(x, g, objective, s, my, pick) {
     </div>`;
   renderSentList(x.w, s, () => my === cardGen, false);
   refreshNotes(); fillZh();
-  $("#reveal .say-w").onclick = () => say(x.w);
+  { const sw = $("#reveal .say-w"); sw.onclick = () => say(x.w, false, sw); }
   $("#too-easy").onclick = () => {
     sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
     toast("已标记为已掌握"); showCard();

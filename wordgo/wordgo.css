@@ -280,7 +280,7 @@ html[data-skin] .word-card.card { border: 1px solid var(--c-line); }
 .word-card .w { font-size: 26px; font-weight: 800; color: var(--c-ink); overflow-wrap: anywhere; min-width: 0; }
 .word-card .ph { font-size: 15px; font-weight: 400; color: var(--c-sub); }
 .word-card .icon-btn, .sent-card .icon-btn { line-height: 0; }
-.word-card .wline .say-w { margin-left: auto; width: 40px; height: 40px; min-height: 40px; padding: 0; color: var(--c-pri); font-size: 0; align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; }
+.word-card .wline button.say-w { margin-left: auto; width: 40px; height: 40px; min-height: 40px; padding: 0; color: var(--c-pri); font-size: 0; align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; }
 .word-card .word-acts { margin: 0; }
 .word-acts .act, .word-acts .act-known, .word-acts .act-vb { flex: 0 1 auto; height: 36px; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 0; background: var(--c-chip); color: var(--c-acc); font-size: 14px; font-weight: 700; }
 .sent-card .word-acts { margin-top: 12px; }
@@ -339,3 +339,25 @@ html[data-skin] body.studying #toast { bottom: calc(150px + env(safe-area-inset-
 .src-card h3 { margin: 0 0 6px; font-size: 17px; }
 .src-by { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 .src-url { margin-left: 0; font-size: 13px; overflow-wrap: anywhere; }
+/* ---------- #70 v2：去掉栏名标签、点读、长按查词、书签按钮、词源眼睛 ---------- */
+:root, html[data-theme="light"] { --c-sel: #BFDDFF; }
+html[data-theme="dark"] { --c-sel: #2A5299; }
+.word-card .wline .w.say-w { cursor: pointer; border-radius: 8px; padding: 0 2px; margin: 0 -2px; }
+.word-card .speaking, .s-txt.speaking { background: var(--c-chip); border-radius: 8px; }
+.s-txt { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding: 0 4px; margin: 0 -4px; }
+.tk.sel { background: var(--c-sel); border-radius: 4px; }
+.vb-mark { margin-left: auto; flex-shrink: 0; align-self: flex-start; width: 40px; height: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--c-chip); color: var(--c-pri); display: inline-flex; align-items: center; justify-content: center; }
+.vb-mark.on { color: var(--c-acc); }
+.ety-row { display: flex; align-items: flex-start; }
+.ety-row .ety-root { flex: 1; min-width: 0; }
+.ety-eye { color: var(--c-sub); }
+.ety-eye[aria-expanded="true"] { color: var(--c-pri); }
+.wgrp .ws-ety .ety-txt { font-size: calc(14px * var(--fs, 1)); color: var(--c-sub); }
+.wgrp .ws-cur { display: block; }
+.wsheet-mask { position: fixed; inset: 0; z-index: 30; background: rgba(0,35,102,.28); display: flex; align-items: flex-end; justify-content: center; }
+.wsheet { width: 100%; max-width: 640px; max-height: 80vh; overflow-y: auto; background: var(--c-card); border-radius: 22px 22px 0 0; padding: 10px 16px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
+.wsheet-bar { width: 40px; height: 4px; border-radius: 2px; background: var(--c-grp); justify-self: center; }
+.wsheet .word-card { border: 0; padding: 0; }
+.wsheet .word-card .w { font-size: 24px; }
+.sheet-more { justify-self: center; font-size: 14px; font-weight: 700; color: var(--c-pri); text-decoration: none; padding: 6px 12px; }
+.sheet-none { margin: 0 4px; }
