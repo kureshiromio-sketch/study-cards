@@ -7,7 +7,8 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
   // 子 App（知万物、书读、单词go）由它们自己的 service worker 处理；根缓存只删 study-cards- 开头的
-  if (url.origin === location.origin && /\/(reader|learn|wordgo)\//.test(url.pathname)) return;
+  // 日语分词库（vendor/kuromoji/，约 18 MB）是书读、单词go 用的，由它们的 service worker 存进共用缓存，这里只放行、不缓存
+  if (url.origin === location.origin && /\/(reader|learn|wordgo)\/|\/vendor\/kuromoji\//.test(url.pathname)) return;
   if (url.origin === location.origin) {
     // 先用网络拿最新版，失败再用缓存
     // 只缓存成功的同源响应（以前网络错误页也会被缓存、顶掉好的版本）

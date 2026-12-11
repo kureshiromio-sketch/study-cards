@@ -1,6 +1,6 @@
 # 架构概览
 
-> 适用范围：仓库整体结构和跨 App 的技术边界 ｜ 负责人：架构统合 ｜ 状态：架构统合已对照代码核对（初版由管理咨询整理） ｜ 最后核实：2026-12-11，PR #26 的分支（已含 `main@ed386ae`） ｜ 依据：仓库代码；标「据项目记录」的条目没有独立核实
+> 适用范围：仓库整体结构和跨 App 的技术边界 ｜ 负责人：架构统合 ｜ 状态：架构统合已对照代码核对（初版由管理咨询整理） ｜ 最后核实：2026-12-12，Issue #61 的分支（基于 `main@80f1e0c`） ｜ 依据：仓库代码；标「据项目记录」的条目没有独立核实
 
 只写概览。细节以代码和下面链接的报告为准。
 
@@ -15,9 +15,10 @@
 
 | 路径 | 内容 | 负责 |
 |---|---|---|
-| 根目录 `index.html` `app.js` `style.css` `sw.js` `config.js` `manifest.webmanifest` `icons/` `vendor/` | 刷题（旧版）。`style.css`、`config.js`、`vendor/supabase.js` 另外三个 App 也在用 | 架构统合代管 |
+| 根目录 `index.html` `app.js` `style.css` `sw.js` `config.js` `manifest.webmanifest` `icons/` | 刷题（旧版，2026-12-12 起停止维护：保留在线并保证能用）。`style.css`、`config.js` 另外三个 App 也在用 | 架构统合代管 |
+| 根目录 `vendor/` | 多个 App 共用的第三方文件：`supabase.js`（四个 App）、`anthropic.js`（刷题）、`kuromoji/`（日语分词库和词典，约 18 MB，书读和单词go 共用，见下面「共用的大文件」） | 架构统合 |
 | `learn/` | 知万物 | 知万物线程 |
-| `reader/` | 书读 | 书读线程 |
+| `reader/` | 书读（`reader/vendor/` 里是只有书读用的第三方文件：拼音、音标、解压） | 书读线程 |
 | `wordgo/` | 单词go（含 `wordgo/tests/`、`wordgo/tools/`、`wordgo/data/`） | 单词go线程 |
 | `shared/` | 四个 App 共用的模块 | 架构统合 |
 | `supabase/` | 迁移、云端函数、RLS 检查脚本、`config.toml` | 架构统合 |
@@ -37,10 +38,22 @@
 | `shared/store.js` | 账号、数据、同步的统一入口。各 App 只通过 `createStore` 读写，不直接碰 IndexedDB 或 `items` 表。登录、Google 登录、注册、重设密码也在这里。启动时本地数据库被同源的其他页面占用超过约 8 秒，会显示占用提示 |
 | `shared/account.js` | 共用的账号区界面 `renderAccount`：Google 登录、邮箱登录、注册、忘记密码、修改密码。传入 `ai` 选项时，在账号区下方显示「AI 服务」一节 |
 | `shared/ai.js` | 共用的 AI 接入 `createAI`：密钥只写不读、请求经云端函数 `ai-proxy` 代发、用量和上限、机器翻译 `ai.translate`、设置界面 `renderAISettings`、错误提示 `aiError` |
+| `shared/kuromoji.js` | 日语分词库的加载入口 `loadKuromoji()`：调用时才从 `vendor/kuromoji/` 下载，同一页面只加载一次，失败可重试 |
 
 各 App 的 `sw.js` 离线清单要包含入口脚本直接或间接引用的全部共享模块，`tests/integration/sw-shell.test.mjs` 会检查。
 
 改共享模块的接口时，共享层的 PR 要列出受影响的 App 和接口，合并后通知受影响的线程，见 [management/WORKFLOW.md](management/WORKFLOW.md) 第 9 节。
+
+## 共用的大文件
+
+多个 App 都要用的大文件放在根目录 `vendor/` 下，各 App 的 `sw.js` 用同一个缓存名保存，手机上只存一份。目前只有日语分词库：
+
+- 文件在 `vendor/kuromoji/`，缓存名 `vendor-kuromoji-v1`。按需下载，不进首次安装的离线清单；下载一次一直用，不随 App 版本删除。
+- `reader/sw.js` 和 `wordgo/sw.js` 里各有一段「共用的日语分词库缓存」，两边必须逐字相同，`tests/integration/vendor.test.cjs` 会核对。缓存名不能以任何 App 的缓存前缀（`study-cards-`、`shudu-`、`wordgo-`、`zhiwanwu-`）开头。
+- 根目录的 `sw.js`（刷题，管整个站点）对 `vendor/kuromoji/` 的请求只放行、不缓存，免得在刷题的缓存里多存一份。
+- 书读 1.03 及以前把这些文件放在 `reader/vendor/`。新的 `sw.js` 激活时会把已下载的文件搬进共用缓存，并把旧页面对旧路径的请求转到新位置。
+- 苹果手机上，添加到主屏幕的每个 App 各有自己的存储，互相不共用（WebKit 的设计，没有在真机上验证），所以在苹果手机上书读和单词go 仍会各存一份。
+- 决定记录：[adr/0001-共用的大文件放根目录-vendor.md](adr/0001-共用的大文件放根目录-vendor.md)。
 
 ## 数据
 

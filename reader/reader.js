@@ -8,6 +8,7 @@
 //   rbp  阅读位置  id rbp_<书>                    { sid, idx, at }
 // 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
 import { createStore } from "../shared/store.js";
+import { loadKuromoji } from "../shared/kuromoji.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
@@ -332,10 +333,7 @@ async function createBook({ title, text, lang, src, trMode, localOnly, ctx, gen 
 
 // ---------- 分词 + 读音 ----------
 const kata2hira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
-const getKuromoji = once(async () => {
-  await loadScript("vendor/kuromoji.js");
-  return new Promise((res, rej) => window.kuromoji.builder({ dicPath: "vendor/dict/" }).build((err, t) => err ? rej(new Error("日语词典加载失败")) : res(t)));
-});
+const getKuromoji = loadKuromoji; // 日语分词库在共用位置 vendor/kuromoji/（和单词go 共用一份），加载入口在 shared/kuromoji.js
 const getPinyin = once(() => loadScript("vendor/pinyin-pro.js").then(() => window.pinyinPro));
 const getIPA = once(async () => {
   const r = await fetch("vendor/en_ipa.txt"); if (!r.ok) throw new Error("音标词典加载失败");
