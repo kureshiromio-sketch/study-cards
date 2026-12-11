@@ -23,7 +23,7 @@
 | [operations/RELEASE.md](operations/RELEASE.md) | 发布链路、版本号、发布检查表、回滚限制 | 发布运维（未启动期间架构统合代管） |
 | [adr/](adr/README.md) | 架构决定记录 | 架构统合 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 上线记录 | 发布运维（未启动期间架构统合代管） |
-| `research/` | 教研证据索引。教研启动后建立 | 教研 |
+| [research/](research/README.md) | 教研证据索引、教研报告、关键假设登记 | 教研 |
 
 既有的技术报告，保持原样，由架构统合维护：
 - [AI代理-部署步骤.md](AI代理-部署步骤.md)
