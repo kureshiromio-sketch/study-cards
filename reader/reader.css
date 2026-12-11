@@ -57,7 +57,7 @@ body.reading main { padding-top: env(safe-area-inset-top, 0px); }
 .set-row { display: flex; justify-content: space-between; align-items: center; color: var(--text); text-decoration: none; padding: 16px; margin-bottom: 8px; }
 .set-row .chev { color: var(--muted); font-size: 20px; line-height: 1; }
 
-/* 1.03b：无标题栏；二级页左上角返回；阅读页工具条右端 ☰；禁用下拉刷新 */
+/* 无标题栏；二级页左上角返回；右上角固定 ☰；禁用下拉刷新 */
 html, body { overscroll-behavior-y: none; }
 main { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 body.sub main { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); }
