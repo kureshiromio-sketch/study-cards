@@ -634,12 +634,14 @@ function openQuick() {
   q.innerHTML = range("q-size", "字号", 14, 30, 1, settings.size) + range("q-rate", "朗读语速", 0.5, 1.5, 0.1, settings.rate) +
     chk("q-tr", settings.showTr, "显示译文") + chk("q-follow", settings.follow, "朗读时自动滚动") + range("q-snd", "音效音量", 0, 100, 1, settings.soundVolume ?? 30);
   q.hidden = false; playSound("click");
-  $("#q-size").oninput = e => { settings.size = +e.target.value; $("#q-size-v").textContent = settings.size; applySize(); saveSettings(); };
-  $("#q-rate").oninput = e => { settings.rate = +e.target.value; $("#q-rate-v").textContent = settings.rate; saveSettings(); };
-  $("#q-snd").oninput = e => { settings.soundVolume = +e.target.value; $("#q-snd-v").textContent = settings.soundVolume; saveSettings(); };
+  // 设置页上同一项同时显示时一起更新（R27-15）
+  const mirror = (id, v, label = v) => { const el = $("#" + id); if (!el) return; if (el.type === "checkbox") el.checked = v; else el.value = v; const t = $("#" + id + "-v"); if (t) t.textContent = label; };
+  $("#q-size").oninput = e => { settings.size = +e.target.value; $("#q-size-v").textContent = settings.size; applySize(); saveSettings(); mirror("size", settings.size); };
+  $("#q-rate").oninput = e => { settings.rate = +e.target.value; $("#q-rate-v").textContent = settings.rate; saveSettings(); mirror("rate", settings.rate); };
+  $("#q-snd").oninput = e => { settings.soundVolume = +e.target.value; $("#q-snd-v").textContent = settings.soundVolume; saveSettings(); mirror("sndvol", settings.soundVolume); };
   $("#q-snd").onchange = () => playSound("click");
   $("#q-tr").onchange = e => { settings.showTr = e.target.checked; saveSettings(); $("#sents")?.classList.toggle("hide-tr", !settings.showTr); };
-  $("#q-follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); };
+  $("#q-follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); mirror("follow", settings.follow); };
 }
 // 显示：字体、主题、亮度
 function applyDisplay() {

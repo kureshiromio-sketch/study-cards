@@ -338,6 +338,11 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.mouse.click(200, 700); await pg.waitForTimeout(150); const closedOut = !(await pg.isVisible('#qmenu'));
     await pg.click('#qbtn'); await pg.waitForTimeout(150); await pg.click('#close'); await pg.waitForTimeout(300); const closedNav = !(await pg.isVisible('#qmenu'));
     await pg.goto(BASE + '#/settings/display'); await pg.waitForTimeout(300);
+    await pg.click('#qbtn'); await pg.waitForTimeout(150);
+    await pg.evaluate(() => { const r = document.querySelector('#q-size'); r.value = 22; r.dispatchEvent(new Event('input')); });
+    const mirrored = await pg.evaluate(() => ({ v: document.querySelector('#size').value, t: document.querySelector('#size-v').textContent }));
+    ok('T19 在显示页用 ☰ 改字号，页面上的字号同步更新（R27-15）', mirrored.v === '22' && mirrored.t === '22', JSON.stringify(mirrored));
+    await pg.mouse.click(200, 700); await pg.waitForTimeout(100);
     await pg.selectOption('#theme', 'dark'); await pg.selectOption('#font', 'serif');
     await pg.evaluate(() => { const r = document.querySelector('#bright'); r.value = 70; r.dispatchEvent(new Event('input')); });
     await pg.reload(); await pg.waitForTimeout(400);

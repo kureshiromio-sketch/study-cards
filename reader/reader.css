@@ -67,10 +67,12 @@ body.sub main { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); }
 .fab-l { left: 10px; display: none; color: var(--accent); font-size: 26px; padding-bottom: 3px; }
 body.sub .fab-l { display: flex; }
 .fab-r { right: 10px; font-size: 18px; }
-/* 每页第一块内容只让出 ☰ 的位置（卡片保持整宽）：弹性布局加尾部占位，普通块用右浮动占位 */
-#view > .book-row:first-child::after, #view > .set-row:first-child::after { content: ""; flex: none; width: 24px; }
+/* 每页第一块内容只让首行避开 ☰：卡片整宽，右侧按钮和箭头与下面各行对齐 */
 #view > .rtools:first-child::after { content: ""; flex: none; width: 30px; }
-body:not(.sub) #view > .card:not(.book-row):not(.set-row):first-child::before, body:not(.sub) #view > .empty:first-child::before { content: ""; float: right; width: 26px; height: 28px; }
+#view > .book-row:first-child h3 { padding-right: 28px; }
+#view > .book-row:first-child .more-btn { margin-top: 36px; }
+#view > .set-row:first-child { margin-top: 46px; } /* 设置首页与二级页一致：列表从 ☰ 下方开始 */
+body:not(.sub) #view > .importbox:first-child::before { content: ""; float: right; width: 26px; height: 28px; }
 #rstat { display: flex; justify-content: flex-end; min-width: 0; }
 #rstat a { flex: none; color: var(--accent); text-decoration: none; }
 #rstat .cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
