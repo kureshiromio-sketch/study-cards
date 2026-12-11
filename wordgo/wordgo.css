@@ -267,3 +267,7 @@ body.vb-editing { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !impo
 .vb-bar button { width: 100%; }
 .vb-bar button:disabled { opacity: .45; }
 #view > .vb-edit-head { padding-right: 60px; }
+/* 首页最上方的当前语言（#60） */
+.lang-btn { display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 0; margin: 0 0 6px; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font-size: 14px; font-weight: 600; box-shadow: none; }
+.hero .lang-btn { color: var(--muted, #5b6b80); }
+.est-card .lang-btn { position: relative; z-index: 1; }
