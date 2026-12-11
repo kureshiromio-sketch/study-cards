@@ -360,6 +360,16 @@ const realCheck = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async h => 
   j = h.db.st.jobs.get(r.json.job.id);
   ok(j.status === "error" && /跳转/.test(j.error), "自定义接口（真实检查）：公网地址但上游 3xx → 仍拒绝", j.error);
 }
+// 每次发请求前都检查：第一次输出不是有效 JSON、重试一次时也重新解析（解析次数 = 实际发出的请求数）
+{
+  let resolves = 0, bad1 = true;
+  const counting = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async h => { resolves++; return DNS[h] || []; } });
+  const h = await createHarness({ checkBase: counting, respond: () => (bad1 ? (bad1 = false, { status: 200, body: { choices: [{ message: { content: "这不是 JSON" } }], usage: { total_tokens: 10 } } }) : null) });
+  seed(h.db, { chars: 3000 }); h.db.st.keys[U] = { custom: { key: "sk-c-1234", base: "https://llm.example.com/v1" } }; h.db.st.prefs[U] = { provider: "custom", models: { custom: "m1" } };
+  const r = await h.call("start", { projectId: P, opts: { provider: "custom", model: "m1" } }); await h.settle();
+  const j = h.db.st.jobs.get(r.json.job.id);
+  ok(j.phase === "chapters_review" && !bad1 && h.ai.log.length >= 2 && resolves === h.ai.log.length, "自定义接口：每次请求前都重新检查（含 JSON 无效后的重试），解析次数 = 请求数", `解析 ${resolves} 次 / 请求 ${h.ai.log.length} 次`);
+}
 // 生成的 index.ts：内联的检查和 ai-proxy 完全相同，并且真正接到了 checkBase 上（用假的 Deno 环境把 index.ts 跑起来，拿到它传给 createHandler 的 checkBase）
 {
   const src = readFileSync(new URL("../../supabase/functions/learn-gen/index.ts", import.meta.url), "utf8");

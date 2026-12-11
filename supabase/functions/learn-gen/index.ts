@@ -233,13 +233,13 @@ function createHandler(deps) {
     if (!key) { const e = new Error("未设置 API 密钥"); e.fatal = true; throw e; }
     const base = (provider === "custom" ? row.base || "" : PROVIDER_BASE[provider] || "").replace(/\/+$/, "");
     if (provider !== "claude" && !/^https:\/\//.test(base)) { const e = new Error("未设置接口地址"); e.fatal = true; throw e; }
-    // 自定义接口地址：每次请求前做网络安全检查（地址格式、DNS 解析后的每个 IP 都须为公网），和 ai-proxy 用同一份检查代码（deps.checkBase）。
-    // 没有接入检查时一律拒绝，不放行。
-    if (provider === "custom") {
-      const bad = deps.checkBase ? await deps.checkBase(base) : "AI 生成暂不支持自定义接口，请选择其他服务商";
-      if (bad) { const e = new Error(bad); e.fatal = true; throw e; }
-    }
     const ask = async (extra) => {
+      // 自定义接口地址：每次发请求前（含 JSON 无效后的重试）都做网络安全检查（地址格式、DNS 解析后的每个 IP 都须为公网），不沿用上一次的结果；
+      // 检查代码和 ai-proxy 同一份（deps.checkBase）。没有接入检查时一律拒绝，不放行。检查和下面的 deps.fetch 之间没有其他等待。
+      if (provider === "custom") {
+        const bad = deps.checkBase ? await deps.checkBase(base) : "AI 生成暂不支持自定义接口，请选择其他服务商";
+        if (bad) { const e = new Error(bad); e.fatal = true; throw e; }
+      }
       const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), AI_TIMEOUT);
       let url, headers = { "content-type": "application/json" }, body;
       const user = prompt.user + (extra ? "\n\n" + extra : "");
