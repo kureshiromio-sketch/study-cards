@@ -101,7 +101,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500);
     const before = st.bodies.length;
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500);
+    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500); // 选完回到学习计划页（#73）
     const words = st.bodies.slice(before).flatMap(b => [...b.messages[1].content.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1]));
     const gre = await p.evaluate(async ws => { const d = await (await fetch('data/en.json')).json(); const m = new Map(d.rows.map(x => [x[0], x[3]])); return ws.filter(w => (m.get(w) & (1 << 7)) > 0).length; }, words);
     ok('T36 换词库后立即为新词库的词请求例句（和旧词库重合、已备好的不重复请求）', words.length >= 5 && gre === words.length, `${gre}/${words.length}`);
@@ -144,12 +144,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next');
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w');
+    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w'); // 选完回到学习计划页（#73）
     const word = (await p.textContent('.study-card .w')).toLowerCase();
     const isGre = await p.evaluate(async w => { const d = await (await fetch('data/en.json')).json(); const r = d.rows.find(x => x[0] === w); return !!r && (r[3] & (1 << 7)) > 0; }, word);
     ok('T08 换到 GRE 后，新一轮的词来自 GRE（不混入四级的旧一轮）', isGre, word);
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:cet4"]');
-    await p.waitForSelector('#go-learn');
+    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); // 选完回到学习计划页（#73）
     ok('T08 换回四级：显示「继续学习」，接着上次那一轮', (await p.textContent('#go-learn')).includes('继续学习'));
     await c.close(); }
 
@@ -482,15 +482,20 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   const answerAll = async (p, g, n) => { for (let i = 0; i < n; i++) { await answer(p, g); await p.click('#next'); } };
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE); await p.waitForSelector('#go-learn');
-    await p.click('#book-more'); await p.waitForSelector('.menu button[data-i="1"]');
-    const labels = await p.$$eval('.menu button.secondary', b => b.map(x => x.textContent));
-    ok('T28 首页当前词库右侧是「⋯」，里面是「选择词库」「学习计划」', JSON.stringify(labels) === JSON.stringify(['选择词库', '学习计划']) && !(await p.$('#edit-plan')), JSON.stringify(labels));
-    await p.click('.menu button[data-i="1"]'); await p.waitForSelector('#pl-round');
+    await p.click('#book-more'); await p.waitForSelector('#pl-round');
+    ok('T28 首页当前词库右侧的「⋯」直接打开学习计划页，不弹菜单（#73）', /#\/plan$/.test(p.url()) && !(await p.$('.menu')) && !(await p.$('#edit-plan')), p.url());
+    ok('T28 学习计划页最上面是当前词库和「更换」（#73）', /当前词库/.test(await p.textContent('.plan-book')) && /四级词汇/.test(await p.textContent('.plan-book')) && /更换/.test(await p.textContent('#pl-book')));
+    ok('T28 每日新词上限默认不限，显示「—」（#73）', (await p.$eval('#pl-max', i => i.value)) === '' && (await p.$eval('#pl-max', i => i.placeholder)) === '—');
     await p.click('#pl-round button[data-v="30"]');
     await p.click('#pl-mode button[data-v="adaptive"]'); await p.click('#pl-level button[data-v="high"]');
     await p.fill('#pl-max', '80'); await p.dispatchEvent('#pl-max', 'change');
     let cf = (await idbAll(p)).find(x => x.id === 'wgconf').data;
-    ok('T28 学习计划保存每轮 30、自适应高、每日上限 80', cf.round === 30 && cf.mode === 'high' && cf.dailyMax === 80 && cf.book === 'tag:cet4', JSON.stringify(cf));
+    ok('T28 学习计划保存每轮 30、自适应高、每日上限 80', cf.round === 30 && cf.mode === 'high' && cf.dailyCap === 80 && cf.book === 'tag:cet4', JSON.stringify(cf));
+    await p.fill('#pl-max', ''); await p.dispatchEvent('#pl-max', 'change');
+    cf = (await idbAll(p)).find(x => x.id === 'wgconf').data;
+    ok('T28 每日新词上限清空 = 不限（#73）', cf.dailyCap === null && (await p.$eval('#pl-max', i => i.value)) === '', JSON.stringify(cf));
+    await p.click('#pl-book'); await p.waitForSelector('.bookrow'); await p.click('.bookrow:has-text("六级词汇")'); await p.waitForSelector('#pl-round');
+    ok('T28 「更换」选别的词库后回到学习计划页，显示新词库（#73）', /#\/plan$/.test(p.url()) && /六级词汇/.test(await p.textContent('.plan-book')) && (await idbAll(p)).find(x => x.id === 'wgconf').data.book === 'tag:cet6', p.url());
     await p.click('#pl-round button[data-v="custom"]'); await p.fill('#pl-round-n', '25'); await p.dispatchEvent('#pl-round-n', 'change');
     await p.click('#pl-mode button[data-v="fixed"]');
     cf = (await idbAll(p)).find(x => x.id === 'wgconf').data;
@@ -513,12 +518,18 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('#st-next');
     ok('T28 自适应中：只有 1 个模糊（不足 2 个不认识）→ 不停止', !(await p.$('#home')));
     await c.close(); }
-  { const { c, p } = await ctx({ items: planItems({ round: 3, mode: 'high', dailyMax: 3 }) });
+  { const { c, p } = await ctx({ items: planItems({ round: 3, mode: 'high', dailyCap: 3 }) });
     await p.goto(BASE + '#/learn'); await answerAll(p, 3, 3); await p.waitForSelector('#home');
     const t = await p.textContent('#view');
     ok('T28 达到每日新词上限：停止且不再提供「继续学习」', /今日新词已达每日上限/.test(t) && !(await p.$('#more')), t.replace(/\s+/g, ' ').slice(0, 60));
     await p.goto(BASE); await p.waitForSelector('#go-learn');
     ok('T28 首页按钮显示已达每日上限并禁用', await p.isDisabled('#go-learn') && /已达每日上限/.test(await p.textContent('#go-learn')));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: planItems({ round: 3, mode: 'high', dailyMax: 3 }) });
+    await p.goto(BASE + '#/learn'); await answerAll(p, 3, 3); await p.waitForSelector('#st-next');
+    ok('T28 已有用户保存过的旧每日上限（dailyMax）不再生效，改为不限（#73）', !(await p.$('#home')));
+    await p.goto(BASE + '#/plan'); await p.waitForSelector('#pl-max');
+    ok('T28 已有用户的每日新词上限显示「—」（#73）', (await p.$eval('#pl-max', i => i.value)) === '');
     await c.close(); }
   { const { c, p } = await ctx({ items: planItems({ round: 3, mode: 'fixed' }) });
     await p.goto(BASE + '#/learn'); await answerAll(p, 1, 9).catch(() => {}); await p.waitForSelector('#home', { timeout: 20000 });

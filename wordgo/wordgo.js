@@ -6,8 +6,8 @@
 //   wgs     例句            id wgs_<语言>_<词>   { s:[{ en, zh?, m, p?, v, src }], hidden:[换掉或退役的句子], u:{句子: 出现次数}, st:[学习段展示过的句子], short?, shortMax?, at }（zh=译文，显示时才翻译；m=这句里的意思，p=这句里的词性，v=校验规则版本）
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, src, at }（旧记录可能还有 mem，不再显示）
-//   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=每日新词上限；旧字段 daily 作为 round 的初始值）
-//                           id wgconf_<语言>     日语、韩语的学习计划 { book, round, mode, dailyMax, maxExtra, skipInferred }；题型 qtypes 各语言共用，只存在 wgconf
+//   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=旧版的每日新词上限（1.05 起不再使用，保留给旧版本读）；dailyCap=每日新词上限，空 = 不限；旧字段 daily 作为 round 的初始值）
+//                           id wgconf_<语言>     日语、韩语的学习计划 { book, round, mode, dailyCap, maxExtra, skipInferred }；题型 qtypes 各语言共用，只存在 wgconf
 // 语言：英语 en / 日语 ja / 韩语 ko。英语的记录 id 和本机键与 1.05 及以前完全相同
 // 另外：刷题 App 的「单词本」（deck vocabulary-book，card id vocab_<词> {q:词, a:释义}）在这里也能当单词本背，也能往里加词。
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
@@ -218,15 +218,17 @@ const scheduleSync = delay => store.schedule(delay);
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
 const DEF_BOOK = { en: "tag:cet4", ja: "", ko: "" };
-const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "maxExtra", "skipInferred"];
+const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
   const shared = get("wgconf")?.data || {};
   const own = L === "en" ? shared : Object.fromEntries(LANG_FIELDS.filter(k => k in (get(confId(L))?.data || {})).map(k => [k, get(confId(L)).data[k]]));
-  const c = Object.assign({ book: DEF_BOOK[L] || "", daily: 10, mode: "fixed", dailyMax: 50, qtypes: { choice: true, rate: true }, maxExtra: 0, skipInferred: false }, own);
+  const c = Object.assign({ book: DEF_BOOK[L] || "", daily: 10, mode: "fixed", dailyMax: 50, dailyCap: null, qtypes: { choice: true, rate: true }, maxExtra: 0, skipInferred: false }, own);
   if (shared.qtypes) c.qtypes = shared.qtypes;
   c.round ??= c.daily; return c;
 }
+// 每日新词上限（#73）：默认不限。新字段 dailyCap（空 = 不限），旧字段 dailyMax 不再读，这样已有用户也都变成不限，旧版本照常读 dailyMax
+const dayCap = c => (c.dailyCap > 0 ? c.dailyCap : Infinity);
 // 自适应学习强度：一轮新词中「不认识」的比例达到该值就停止（「模糊」算半个），且至少 2 个不认识
 const MODES = { low: "低", mid: "中", high: "高" };
 const STOP_AT = { low: 0.2, mid: 0.3, high: 0.5 };
@@ -235,7 +237,7 @@ function roundVerdict(s) {
   let miss = 0;
   for (const w of nw) { const f = s.first[w]; if (!f) continue; if (f.g === 1) miss += 1; else if (f.g === 2) miss += 0.5; }
   const ratio = nw.length ? miss / nw.length : 0;
-  const capLeft = Math.max(0, c.dailyMax - todayCounts().fresh);
+  const capLeft = Math.max(0, dayCap(c) - todayCounts().fresh);
   const stop = c.mode !== "fixed" && STOP_AT[c.mode] != null && nw.length > 0 && miss >= 2 && ratio >= STOP_AT[c.mode];
   return { miss, ratio, n: nw.length, stop, capLeft };
 }
@@ -1056,7 +1058,7 @@ async function homeView(g) {
     bindLangBtn(); return;
   }
   const st = bookStats(b.id);
-  const newLeft = Math.max(0, c.dailyMax - tc.fresh);
+  const newLeft = Math.max(0, dayCap(c) - tc.fresh);
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
@@ -1077,11 +1079,7 @@ async function homeView(g) {
   $("#go-learn").onclick = () => { location.hash = "#/learn"; };
   bindLangBtn();
   $("#go-review").onclick = () => { location.hash = "#/review"; };
-  $("#book-more").onclick = async () => {
-    sfx("click");
-    const i = await menuPick(b.name, ["选择词库", "学习计划"]);
-    if (i === 0) location.hash = "#/lex"; else if (i === 1) location.hash = "#/plan";
-  };
+  $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; }; // #73：直接打开学习计划页
   topUp(); // 空闲时为接下来要学的词备好例句
 }
 
@@ -1317,7 +1315,7 @@ async function wordView(g, raw) {
 
 // ---------- 选择词库（首页当前词库的「⋯」）----------
 async function lexView(g) {
-  setTop("#/"); setTab("home");
+  setTop("#/plan"); setTab("home");
   if (!(await needDict(g))) return;
   const cur = bookById(conf().book)?.id;
   V().innerHTML = `${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
@@ -1332,7 +1330,7 @@ async function lexView(g) {
     if (ev.target.closest("a")) return;
     const row = ev.target.closest(".bookrow"); if (!row) return;
     if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换"); topUp(); } // 换词库：立即为新词库接下来的词准备例句
-    location.hash = "#/";
+    location.hash = "#/plan"; // 从学习计划页的「更换」进来，选完回去
   };
   $("#cb-add").onclick = () => {
     const name = $("#cb-name").value.trim() || "自定义词库";
@@ -1398,7 +1396,7 @@ function loadSess(book) {
 function saveSess(book, s) { writeLS(sessKey(book, s?.lang || curLang), s); }
 function newSess(book) {
   const review = book === REVIEW; const c = conf();
-  const ws = review ? dueWords().slice(0, 80) : freshWords(Math.min(c.round, Math.max(0, c.dailyMax - todayCounts().fresh)));
+  const ws = review ? dueWords().slice(0, 80) : freshWords(Math.min(c.round, Math.max(0, dayCap(c) - todayCounts().fresh)));
   return { owner: ownerKey(), lang: curLang, book, kind: review ? "review" : "learn", day: dayKey(), created: Date.now(), q: ws.map(w => ({ w, isNew: !review })), words: [...ws], newWords: review ? [] : [...ws],
     study: review ? [] : [...ws], phase: !review && ws.length ? "study" : "quiz", si: 0, tries: {}, first: {}, res: {} };
 }
@@ -1597,7 +1595,9 @@ async function planView(g) {
   if (!(await needDict(g))) return;
   const c = conf(); const custom = !ROUND_OPTS.includes(c.round);
   const adaptive = c.mode !== "fixed";
-  V().innerHTML = `<div class="card plan">
+  const b = bookById(c.book);
+  V().innerHTML = `<div class="card plan-book"><div class="book-head"><div class="grow"><div class="muted">当前词库</div><h3 class="book-name">${b ? esc(b.name) : "暂无词库"}</h3></div><a class="ghost small btn" id="pl-book" href="#/lex">更换</a></div></div>
+    <div class="card plan">
       <label>每轮新词数</label>
       <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">自定义</button></div>
       <input id="pl-round-n" type="number" min="5" max="50" step="1" value="${c.round}" ${custom ? "" : "hidden"}>
@@ -1605,7 +1605,7 @@ async function planView(g) {
       <div class="seg" id="pl-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">固定</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">自适应</button></div>
       <div class="seg" id="pl-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>
       <label>每日新词上限</label>
-      <input id="pl-max" type="number" min="5" max="300" step="5" value="${c.dailyMax}">
+      <input id="pl-max" type="number" inputmode="numeric" min="5" max="300" step="5" placeholder="—" value="${c.dailyCap > 0 ? c.dailyCap : ""}">
     </div>`;
   const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
   $("#pl-round").onclick = e => {
@@ -1620,7 +1620,11 @@ async function planView(g) {
     else { $("#pl-level").hidden = false; const cur = conf().mode; const lv = cur === "fixed" ? "mid" : cur; pick($("#pl-level"), $(`#pl-level button[data-v="${lv}"]`)); setConf({ mode: lv }); }
   };
   $("#pl-level").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-level"), b); sfx("click"); setConf({ mode: b.dataset.v }); };
-  $("#pl-max").onchange = e => { const n = Math.max(5, Math.min(300, Math.round(+e.target.value) || 50)); e.target.value = n; setConf({ dailyMax: n }); };
+  $("#pl-max").onchange = e => { // 留空 = 不限
+    const v = e.target.value.trim();
+    if (!v || !(+v > 0)) { e.target.value = ""; setConf({ dailyCap: null }); return; }
+    const n = Math.max(5, Math.min(300, Math.round(+v))); e.target.value = n; setConf({ dailyCap: n });
+  };
 }
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
