@@ -1,8 +1,12 @@
 // 四个 App 共用的账号区：未登录时显示 Google 登录、邮箱登录、注册、忘记密码；已登录时显示账号、密码设置、同步、退出。
-// 用法：renderAccount(容器, store, { toast, sound, onSync, onLogout, onChange })
+// 用法：renderAccount(容器, store, { toast, sound, onSync, onLogout, onChange, ai, aiDefaultModel, onAISaved })
+//   ai：shared/ai.js 的 createAI 实例。传了就在已登录的账号区下面显示「AI 服务」一节（服务商、API 密钥、模型、上限、用量），
+//   三个用 AI 的 App 都放在这里；App 专属的 AI 选项（书读目标语言等）留在各 App 自己的设置页。
 //   sound(kind)：kind 为 click / success / error，由各 App 映射到自己的音效（音量和静音沿用 App 的设置）。
 //   onSync / onLogout 由各 App 自己处理（退出前的确认、提示文字各 App 不同）；onChange 在登录状态变化后调用（App 重新渲染设置页）。
 // 登录成功后的数据归属核对、锁定、暂存都在 store 里（onAuthStateChange → adopt），这里只调 store 的方法。
+
+import { renderAISettings } from "./ai.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -22,6 +26,9 @@ const CSS = `
 .acc .acc-link{background:none;border:0;padding:4px 0;color:var(--accent,#2563eb);font-size:14px;align-self:flex-start;cursor:pointer;width:auto}
 .acc .acc-title{font-weight:600}
 .acc .acc-email{word-break:break-all}
+.acc-ai{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#ddd)}
+.acc-ai label{display:block;margin:8px 0 4px}
+.acc-ai input,.acc-ai select{width:100%;box-sizing:border-box}
 `;
 function ensureCss() {
   if (document.getElementById("acc-css")) return;
@@ -63,7 +70,7 @@ export function renderAccount(el, store, opts = {}) {
         </div>
       </details>
       <div class="acc-btns"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>
-    </div>`;
+    </div>${opts.ai ? `<div class="acc-ai"><div class="acc-title">AI 服务</div><div id="ai-box"></div></div>` : ""}`;
     el.querySelector("#acc-setpw").onclick = async e => {
       snd("click");
       const a = el.querySelector("#acc-npw").value, b = el.querySelector("#acc-npw2").value;
@@ -77,6 +84,21 @@ export function renderAccount(el, store, opts = {}) {
     };
     el.querySelector("#sync").onclick = () => { snd("click"); opts.onSync?.(); };
     el.querySelector("#logout").onclick = () => { snd("click"); opts.onLogout?.(); };
+    if (opts.ai) {
+      const box = el.querySelector("#ai-box");
+      // 从服务器读到最新状态后重画这一节；用户已经在填写（改过内容或焦点在里面）时不重画，免得把正在输入的密钥清掉
+      let touched = false;
+      const touch = () => { touched = true; };
+      box.addEventListener("input", touch); box.addEventListener("change", touch);
+      const paintAI = () => { touched = false; renderAISettings(box, opts.ai, { toast: opts.toast, sound: opts.sound, defaultModel: opts.aiDefaultModel, onSaved: () => { touched = false; opts.onAISaved?.(); } }); };
+      paintAI();
+      const off = opts.ai.subscribe?.(() => {
+        if (!box.isConnected) return off?.();
+        if (touched || box.contains(document.activeElement) || box.querySelector("#ai-key")?.value) return;
+        paintAI();
+      });
+      if (!opts.ai.fresh?.(5000)) opts.ai.refresh().catch(() => {});
+    }
     return;
   }
 

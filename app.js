@@ -1,7 +1,7 @@
 
 import { createStore } from "./shared/store.js";
 import { renderAccount } from "./shared/account.js";
-import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "./shared/ai.js";
+import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "./shared/ai.js";
 const SUPABASE_ESM = "./vendor/supabase.js";
 const ANTHROPIC_ESM = "./vendor/anthropic.js";
 const DAY = 86400000;
@@ -1358,6 +1358,7 @@ function settingsView() {
   $("#shuf").onchange = e => { settings.shuffleOptions = e.target.checked; saveSettings(); }; $("#sound-volume").oninput = e => { settings.soundVolume = +e.target.value; $("#sound-volume-value").textContent = settings.soundVolume + "%"; saveSettings(); };
   if ($("#acc")) renderAccount($("#acc"), store, {
     toast, sound: k => playSound({ success: "correct", error: "wrong" }[k] || k), onChange: () => { sbUser = store.user; settingsView(); },
+    ai, aiDefaultModel: p => (p === "claude" ? "claude-opus-5-5" : undefined), onAISaved: () => renderAISettings(),
     onSync: () => syncNow(true),
     // 退出：先尽量上传，再把本机数据换成「未登录」；没上传的记录按账号保管在这台设备上，不删除
     onLogout: async () => { const kept = await store.logout(); sbUser = store.user; toast(kept ? `已退出。${kept} 条未同步的记录已保留在本设备，重新登录后上传` : "已退出", 4500); settingsView(); },
@@ -1610,8 +1611,10 @@ const DEEPSEEK_ESTIMATE_RATES = {
 
 function renderAISettings() {
   const box = $("#ai-card"); if (!box) return;
+  const why = ai.ready(); // 没登录、服务器未就绪：AI 不可用，这里只显示原因（服务商、密钥在「云同步」的账号区里设置）
+  if (why === "请先登录" || why === "云同步未配置" || why === "AI 服务暂不可用") { box.innerHTML = `<div class="muted">${why}</div>`; return; }
   const prov = curProv(); const cur = aiModel();
-  box.innerHTML = `<div id="ai-box"></div>
+  box.innerHTML = `
     ${prov === "claude" ? `<label>思考深度</label><select id="effort">${[["low", "快速"], ["medium", "标准"], ["high", "深入"]].map(([v, t]) => `<option value="${v}" ${settings.effort === v ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}
     <label>API 余额与预计剩余请求</label>
     <label for="usage-currency">币种</label><select id="usage-currency"><option>USD</option><option>CNY</option></select>
@@ -1619,7 +1622,6 @@ function renderAISettings() {
     <label for="usage-cost">单次成本</label><input id="usage-cost" type="number" min="0" step="any" inputmode="decimal">
     <button id="usage-refresh" style="width:100%;margin-top:10px">${prov === "deepseek" ? "查询余额并估算" : "计算剩余次数"}</button>
     <div id="usage-result" class="muted" role="status" style="margin-top:8px"></div>`;
-  renderAIBox($("#ai-box"), ai, { toast, sound: k => playSound({ success: "correct", error: "wrong" }[k] || k), onSaved: renderAISettings, defaultModel: p => (p === "claude" ? "claude-opus-5-5" : undefined) });
   $("#effort")?.addEventListener("change", e => { settings.effort = e.target.value; saveSettings(); });
   renderAPIUsage(box, prov, cur);
 }
@@ -1676,7 +1678,8 @@ const ai = createAI(store, {
 });
 // 登录状态变化后：读取账号的 AI 偏好和密钥状态（只有末四位），再问一次是否上传本机旧密钥
 function refreshAI() {
-  ai.refresh().then(() => { if (location.hash === "#/settings") renderAISettings(); return ai.offerLegacy(); }).catch(e => console.warn("AI 设置读取失败", e?.message || e));
+  // 账号区里的「AI 服务」一节自己订阅刷新结果（shared/account.js）；这里只更新刷题自己的「AI 解析」卡片
+  ai.refresh().then(() => { if (location.hash === "#/settings") renderAISettings(); return ai.offerLegacy(); }).catch(e => { if (location.hash === "#/settings") renderAISettings(); console.warn("AI 设置读取失败", e?.message || e); });
 }
 
 async function main() {

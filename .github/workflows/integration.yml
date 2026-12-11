@@ -8,7 +8,7 @@ defaults:
     shell: bash
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # 固定版本：ubuntu-latest 换成 26.04 后 playwright 装不上字体依赖
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
   postgres:
     # 真实 PostgreSQL 16 引擎 + Supabase 最小兼容层（auth.uid()、authenticated/anon 角色）上的检查。不是真实 Supabase/PostgREST。
     # 任何一项断言失败 ⇒ 脚本非零退出 ⇒ 这一步失败 ⇒ job 失败。日志上传（always）不影响结果。
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # 固定版本：ubuntu-latest 换成 26.04 后 playwright 装不上字体依赖
     timeout-minutes: 15
     services:
       pg:
@@ -45,6 +45,8 @@ jobs:
       - run: $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql 2>&1 | tee logs/pg-verify-rls-before-migration.log
       - run: bash tests/pg/version-guard.sh 2>&1 | tee logs/pg-version-guard.log
       - run: bash tests/pg/ai-keys.sh 2>&1 | tee logs/pg-ai-keys.log   # 迁移 002：密钥只写不读、每日上限（Vault 为模拟）
+      - run: bash tests/pg/learn-gen.sh 2>&1 | tee logs/pg-learn-gen.log   # 迁移 003：知万物 AI 生成（资料、任务、租约、结果写入 items）
+      - run: bash tests/pg/ai-hardening.sh 2>&1 | tee logs/pg-ai-hardening.log   # 迁移 004：每小时/每日上限、失败退还、并发、限流、地址校验、回滚
       - name: RLS after migration 001 installed, then rollback
         run: |
           $PSQL -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f supabase/migrations/001-items-version-guard.sql
