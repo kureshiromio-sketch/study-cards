@@ -269,7 +269,7 @@ T('AI13', 'R26-2 密钥 58 个字符：390 和 320 宽下掩码都放得下，�
 // #68 起三栏名称加了「上限」，最长的一个约 96px（字号 12px）。账号区够宽（约 375 宽及以上的手机）时三栏并排，
 // 不够宽时三栏各占一行，不缩小字号、不折行、不互相压住。
 const LIM_NAMES = ['每日请求数上限', '每小时请求数上限', '每日 token 数上限'];
-T('AI14', 'R26-3、#68 三栏上限在 320/360/375/390 宽：名称是新名称、一行放得下、互不压住；并排时输入框对齐，放不下时各占一行；「2000」显示完整、「用量」不折行', async b => {
+T('AI14', 'R26-3、#68 三栏上限在 320/360/375/390 宽：名称是新名称、一行放得下、互不压住；并排时输入框对齐，放不下时各占一行（这时名称字号、输入框内边距和同页其他栏目一样，R80-2）；「2000」显示完整、「用量」不折行；不刷新改变宽度也跟着变', async b => {
   const { ctx } = await newCtx(b); const out = {};
   const measure = p => p.evaluate(() => {
     const box = document.querySelector('.ai-lims').getBoundingClientRect();
@@ -279,7 +279,12 @@ T('AI14', 'R26-3、#68 三栏上限在 320/360/375/390 宽：名称是新名称�
     const row = new Set(ir.map(r => Math.round(r.top))).size === 1;
     const stack = new Set(ir.map(r => Math.round(r.left))).size === 1 && ir.every((r, i) => !i || r.top >= ir[i - 1].bottom) && ir.every(r => Math.abs(r.width - box.width) <= 1);
     const lim = document.querySelector('#ai-lim'), kv = document.querySelector('#ai-used').previousElementSibling;
+    // 和同页的普通栏目比：名称比「模型」，输入框比「API 密钥」
+    const css = (e, ks) => { const c = getComputedStyle(e); return ks.map(k => c[k]).join(' '); };
+    const LK = ['fontSize', 'letterSpacing', 'fontWeight'], IK = ['paddingLeft', 'paddingRight', 'fontSize'];
+    const refL = css(document.querySelector('label[for="ai-model"]'), LK), refI = css(document.querySelector('#ai-key'), IK);
     return { names: Ls.map(l => l.textContent), mode: row ? 'row' : stack ? 'stack' : 'other',
+      plain: Ls.every(l => css(l, LK) === refL) && Is.every(i => css(i, IK) === refI), labelCss: css(Ls[0], LK), refL, inputCss: css(Is[0], IK), refI,
       labelH: Ls.map(l => Math.round(l.getBoundingClientRect().height)), labelFit: Ls.map(l => l.scrollWidth <= l.clientWidth + 1),
       textInBox: text.every(r => r.left >= box.left - 1 && r.right <= box.right + 1),
       textApart: text.every((r, i) => text.every((q, j) => i >= j || r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top)),
@@ -294,12 +299,23 @@ T('AI14', 'R26-3、#68 三栏上限在 320/360/375/390 宽：名称是新名称�
       await p.setViewportSize({ width: w, height: 800 }); await p.goto(L.BASE + L.APPS[app] + h); await p.reload(); await p.waitForSelector(sel); await sleep(900);
       out[app + w] = { w, ...(await measure(p)) };
     }
+    // 不刷新，直接改变宽度（转屏、分屏）：390 → 320 → 390
+    for (const [w, tag] of [[320, 'to320'], [390, 'to390']]) { await p.setViewportSize({ width: w, height: 800 }); await sleep(400); out[app + tag] = { w, ...(await measure(p)) }; }
+    // 样式表的写法：一条容器声明、一段「容器够宽时」、一段「浏览器不支持容器查询时」，后两段各两条规则
+    const sheet = await p.evaluate(() => { const st = document.querySelector('.ai-lims').previousElementSibling; return st && st.tagName === 'STYLE' ? [...st.sheet.cssRules].map(r => r.constructor.name + (r instanceof CSSStyleRule ? '' : ':' + r.cssRules.length)) : null; });
+    out[app + 'sheet'] = { w: 0, sheet };
+    // 模拟不支持容器查询的旧浏览器（本机的浏览器关不掉这个功能，只能模拟）：容器那段不生效，「不支持时」那段生效。结果应当和改动前一样：任何宽度都放得下、不互相压住
+    await p.evaluate(() => { const st = document.querySelector('.ai-lims').previousElementSibling; st.textContent = st.textContent.replace('@supports not (container-type:inline-size)', '@supports not (no-such-property:1)').replace(/@container [^{]*\{/, '@media not all{'); });
+    for (const [w, tag] of [[390, 'old390'], [320, 'old320']]) { await p.setViewportSize({ width: w, height: 800 }); await sleep(400); out[app + tag] = { w, old: true, ...(await measure(p)) }; }
     await p.close();
   }
   await ctx.close();
-  const good = x => JSON.stringify(x.names) === JSON.stringify(LIM_NAMES) && WANT[x.w].includes(x.mode) && new Set(x.labelH).size === 1 && x.labelFit.every(Boolean) && x.textInBox && x.textApart && x.sameW && !x.limClipped && x.used < x.usedFont * 2 && !x.wide;
+  // 各占一行时样式和普通栏目一样（plain）；并排时不要求（用小一号的名称才放得下）
+  const SHEET = JSON.stringify(['CSSStyleRule', 'CSSContainerRule:2', 'CSSSupportsRule:2']);
+  const good = x => x.sheet !== undefined ? JSON.stringify(x.sheet) === SHEET
+    : JSON.stringify(x.names) === JSON.stringify(LIM_NAMES) && WANT[x.w].includes(x.mode) && (x.mode !== 'stack' || x.plain || x.old) && (!x.old || x.labelCss.startsWith('12px ')) && new Set(x.labelH).size === 1 && x.labelFit.every(Boolean) && x.textInBox && x.textApart && x.sameW && !x.limClipped && x.used < x.usedFont * 2 && !x.wide;
   const bad = Object.entries(out).filter(([, x]) => !good(x));
-  return { ok: Object.keys(out).length === 16 && !bad.length, info: bad.length ? Object.fromEntries(bad) : Object.fromEntries(Object.entries(out).map(([k, x]) => [k, x.mode])) };
+  return { ok: Object.keys(out).length === 36 && !bad.length, info: bad.length ? Object.fromEntries(bad.map(([k, x]) => [k, x.sheet !== undefined ? x.sheet : { mode: x.mode, plain: x.plain, labelCss: x.labelCss, refL: x.refL, inputCss: x.inputCss, refI: x.refI, labelFit: x.labelFit, textApart: x.textApart, sameW: x.sameW, wide: x.wide }])) : Object.fromEntries(Object.entries(out).filter(([, x]) => x.sheet === undefined).map(([k, x]) => [k, x.mode + (x.plain ? '/plain' : '')])) };
 });
 
 T('AI15', 'R26-4 先填密钥再切换服务商：已填内容保留；R26-5 token 数上限提示写明范围', async b => {
