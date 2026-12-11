@@ -116,5 +116,23 @@ ok("词性归组：vt. vi. v. 都是动词；a. 是 adj；ad. 是 adv", C.posGro
   q = C.nextProg(C.nextProg(q, 3, 4), 3, 5); ok("连对三次 → cr=3", q.cr === 3 && q.cw === 0);
   q = C.nextProg(q, 2, 6); ok("「模糊」：连对、连错都清零，累计答错不变", q.cr === 0 && q.cw === 0 && q.wr === 3, JSON.stringify(q));
   const old = C.nextProg({ n: 2, iv: 3, ef: 2.5, lap: 0, first: 0, due: 0 }, 1, 9); ok("旧记录（没有计数字段）答错：从 1 开始计", old.cw === 1 && old.wr === 1 && old.cr === 0, JSON.stringify(old)); }
+// ---------- #42 流式：只取写完整的例句；SSE 两种格式 ----------
+{ const full = '{"items":[{"word":"run","s":[{"en":"I run every day.","m":"跑","p":"v"},{"en":"He said \\"run\\" {now}.","m":"跑","p":"v"},{"en":"We ran';
+  const a = C.partialSentences(full);
+  ok("#42 半截 JSON：取出写完整的两句（含转义引号和花括号），没写完的第三句不算", a.length === 2 && a[0].en === "I run every day." && a[1].en === 'He said "run" {now}.', JSON.stringify(a));
+  ok("#42 还没写到 s 数组：空", C.partialSentences('{"items":[{"word":"ru').length === 0);
+  ok("#42 写完整的 JSON：全部取出", C.partialSentences(full + ' home.","m":"跑","p":"v"}]}]}').length === 3);
+  ok("#42 代码块包着也能取", C.partialSentences('```json\n{"items":[{"word":"x","s":[{"en":"A b c.","m":"m"}').length === 1);
+  const two = '{"items":[{"word":"run","s":[{"en":"I run.","m":"跑"},{"en":"Run now.","m":"跑"}]},{"word":"set","s":[{"en":"Set it.","m":"放"},{"en":"Set';
+  const it = C.partialItems(two);
+  ok("#42 几个词一起：按词分开，各取写完整的句子", it.length === 2 && it[0].word === "run" && it[0].s.length === 2 && it[1].word === "set" && it[1].s.length === 1, JSON.stringify(it));
+  let r = C.sseText("", 'data: {"choices":[{"delta":{"content":"{\\"it"}}]}\n\ndata: {"choices":[{"delta":{"content":"ems\\""}}]}\ndata: {"choi');
+  ok("#42 SSE（OpenAI 兼容）：拼出正文，半行留到下次", r.text === '{"items"' && r.buf === 'data: {"choi', JSON.stringify(r));
+  r = C.sseText(r.buf, 'ces":[{"delta":{"content":":"}}]}\ndata: [DONE]\n');
+  ok("#42 SSE：接上半行；[DONE] 忽略", r.text === ":" && r.buf === "", JSON.stringify(r));
+  r = C.sseText("", 'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}\n\nevent: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":3}}\n');
+  ok("#42 SSE（Claude）：取 content_block_delta 的文字", r.text === "Hi", JSON.stringify(r));
+  r = C.sseText("", 'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hmm"}}\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":4000}}\n');
+  ok("Claude 流式：思考内容不算正文；读出结束原因 max_tokens", r.text === "" && r.stop === "max_tokens", JSON.stringify(r)); }
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }
