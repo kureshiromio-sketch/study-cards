@@ -271,3 +271,6 @@ body.vb-editing { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !impo
 .lang-btn { display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 0; margin: 0 0 6px; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font-size: 14px; font-weight: 600; box-shadow: none; }
 .hero .lang-btn { color: var(--muted, #5b6b80); }
 .est-card .lang-btn { position: relative; z-index: 1; }
+/* 词库页：智能筛除熟词 */
+.skip-card { display: flex; align-items: center; gap: 10px; }
+.skip-card button { flex: none; }

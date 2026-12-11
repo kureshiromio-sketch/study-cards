@@ -219,7 +219,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
 
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
-    await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');
+    await p.goto(BASE + '#/test/full'); await p.waitForSelector('#test-ask button');
     for (let i = 0; i < 6; i++) { await p.waitForSelector('#test-ask button'); if (await p.$('#test-ask .opt')) await p.click('#test-ask .opt'); else await p.click('#test-ask button[data-y="0"]'); }
     const w = await p.textContent('.test-word');
     await p.reload(); await p.waitForSelector('.menu button');
@@ -1151,6 +1151,81 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const all2 = await idbAll(p);
       ok('T50 切回英语后可以正常重新请求（单词解析写入英语）', all2.some(x => x.id === 'wgn_en_abandon'));
       ok('T50 无脚本错误（晚到结果）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+  }
+
+  // T60 词汇量测评 V2（#76）：快速 / 完整测验、首页标签、跳过测试、按词库的智能筛除熟词
+  {
+    const C = await import('../core.js'); const V2 = await import('../vocab-test-v2.js?v=1.05'); const VP = await import('../vocab-profile.js?v=1.05');
+    const fs = require('fs'); const d = JSON.parse(fs.readFileSync(__dirname + '/../data/en.json')); const fk = JSON.parse(fs.readFileSync(__dirname + '/../data/en-fake.json'));
+    const pools = C.BANDS.map(([a, b]) => d.rows.filter(r => r[4] >= a && r[4] <= b && r[0].length > 2 && !r[0].includes('-') && !['abbr', 'int', 'art'].includes(r[5])).map(r => ({ w: r[0], rank: r[4] })));
+    const pop = V2.population(pools); const rk = new Map(pools.flat().map(e => [e.w, e.rank]));
+    // 构造一次高水平用户（前 12000 都认识）的完整测验记录（合成数据）
+    const T = V2.newTestV2('full', pop, fk, 4242); let it; const r = C.rng(5);
+    while ((it = V2.nextItemV2(T, pop))) { if (it.fake) { V2.answerV2(T, it, false); continue; } const k = rk.get(it.w) <= 12000; const y = k ? r() < 0.97 : r() < 0.02; V2.answerV2(T, it, y, y && it.verify ? (k ? 'correct' : 'wrong') : undefined); }
+    const fullRec = VP.testRecord(T, V2.estimateV2(T, pop), { testId: 'fulltest1', startedAt: 1, completedAt: 2 });
+    const noTestBase = [item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 3, qtypes: { choice: false, rate: true }, maxExtra: 0 })];
+
+    { const { c, p } = await ctx({ items: noTestBase });
+      await p.goto(BASE); await p.waitForSelector('#no-test');
+      ok('T60 没测过：首页有「开始测试」和「跳过」', /开始测试/.test(await p.textContent('#view')) && /跳过/.test(await p.textContent('#view')));
+      await p.click('#no-test'); await p.waitForTimeout(500); await p.goto(BASE); await p.waitForSelector('.est-card');
+      ok('T60 跳过后可直接学习：首页显示「词汇量 未测试」和「测试」入口', /未测试/.test(await p.textContent('.est-card')) && !!(await p.$('#go-learn')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
+      await p.goto(BASE + '#/test'); await p.waitForSelector('#t-quick');
+      ok('T60 测试入口：快速测试、完整测试两个选项', !!(await p.$('#t-quick')) && !!(await p.$('#t-full')));
+      await p.click('#t-quick'); await p.waitForSelector('#test-ask button');
+      let n = 0, verifies = 0;
+      while (await p.$('.test-word') && n++ < 60) {
+        if (await p.$('#test-ask .opt')) { verifies++; await p.click('#test-ask .opt'); } else await p.click('#test-ask button[data-y="1"]');
+        await p.waitForTimeout(15);
+      }
+      await p.waitForSelector('.est-big', { timeout: 15000 });
+      const res = await p.textContent('#view');
+      const all = await idbAll(p); const v = all.filter(x => x.kind === 'wgv');
+      ok('T60 快速测试：30 题以内结束，结果页标明「快速测试」并显示区间', n <= 31 && /快速测试/.test(res) && /估计区间/.test(res), `题数=${n} 抽查=${verifies}`);
+      ok('T60 完成后写入一条 wgv_en_<id>（mode=quick），不写旧的 wgt', v.length === 1 && /^wgv_en_/.test(v[0].id) && v[0].data.mode === 'quick' && !all.some(x => x.id === 'wgt_en'), JSON.stringify(v.map(x => x.id)));
+      ok('T60 草稿已清除', await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_test2')).length === 0));
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      ok('T60 首页显示最近一次测验并标明「快速测试」', /快速测试 · 估计区间/.test(await p.textContent('.est-card')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
+      await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4')); await p.waitForSelector('#skip-go');
+      await p.click('#skip-go'); await p.waitForSelector('.menu');
+      ok('T60 只有快速测验：智能筛除要求先做完整测试（快速结果不授权筛除）', /需要先完成一次完整测试/.test(await p.textContent('.menu')));
+      ok('T60 无脚本错误（快速测试）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+
+    { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_fulltest1', fullRec)] });
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      const st0 = (await p.textContent('#view')).replace(/\s+/g, ' ');
+      ok('T61 有完整测验：首页标明「完整测试」', /完整测试 · 估计区间/.test(st0), st0.slice(0, 120));
+      await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4')); await p.waitForSelector('#skip-go');
+      const all0 = await idbAll(p);
+      await p.click('#skip-go'); await p.waitForSelector('.menu');
+      const prev = await p.textContent('.menu');
+      const nCand = +(prev.match(/可筛除（推测已掌握）：(\d+)/) || [])[1];
+      ok('T61 预览：显示总数和各类数量，确认前不写数据', nCand > 0 && /共 \d+ 个单词/.test(prev) && /学习中：/.test(prev) && (await idbAll(p)).length === all0.length, prev.replace(/\s+/g, ' ').slice(0, 160));
+      await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#skip-undo');
+      const all1 = await idbAll(p); const k = all1.find(x => x.id === 'wgk_en_tag:cet4');
+      ok('T61 确认后写入 wgk_en_<词库>（active，依据完整测验），不写清单', k && k.data.status === 'active' && k.data.testId === 'fulltest1' && Array.isArray(k.data.excl) && !k.data.words, JSON.stringify(k?.data).slice(0, 200));
+      ok('T61 没有改动任何学习记录（wgw）', !all1.some(x => x.kind === 'wgw'));
+      const chips = await p.textContent('.chips');
+      ok('T61 词库页：「已筛除 N」与预览数量一致', new RegExp('已筛除 ' + nCand).test(chips), chips.replace(/\s+/g, ' '));
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      const home = (await p.textContent('#view')).replace(/\s+/g, ' ');
+      const m = home.match(/总数 (\d+).*学习中 (\d+).*已掌握 (\d+).*未学习 (\d+).*已筛除 (\d+)/);
+      ok('T61 首页统计：已筛除单独列出，各项相加等于总数', m && +m[5] === nCand && +m[2] + +m[3] + +m[4] + +m[5] === +m[1], home.slice(0, 200));
+      // 逐词取消：点一个已筛除的词 → 取消筛除
+      await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4')); await p.waitForSelector('.chips');
+      await p.click('.chip[data-f="skipped"]'); await p.waitForSelector('.list-item');
+      const w1 = await p.getAttribute('.list-item', 'data-w');
+      await p.click('.list-item'); await p.waitForSelector('.menu');
+      await p.click('.menu button:has-text("取消筛除")'); await p.waitForTimeout(300);
+      const k2 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4');
+      ok('T61 逐词取消：该词记入 excl，seq 增加，已筛除数量减 1', k2.data.excl.includes(w1) && k2.data.seq === 2 && new RegExp('已筛除 ' + (nCand - 1)).test(await p.textContent('.chips')), JSON.stringify(k2.data.excl));
+      await p.click('#skip-undo'); await p.waitForSelector('.menu'); await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#skip-go');
+      const k3 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4');
+      ok('T61 恢复：状态改为 undone，已筛除消失', k3.data.status === 'undone' && !/已筛除/.test(await p.textContent('.chips')));
+      ok('T61 有 V2 测验后，设置里不再显示旧的「跳过推测已掌握的单词」开关', await (async () => { await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra'); return !(await p.$('#skipinf')); })());
+      ok('T61 无脚本错误（智能筛除）', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
   }
 
