@@ -18,6 +18,7 @@ run 6c-learn-gen-handler node tests/learn-gen/handler.test.mjs
 run 6d-learn-gen-build node tools/build-learn-gen.mjs --check
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/
 run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regression/reader/regression-suite.js
+run 7b-reader-layout node tests/regression/reader/qbtn-overlap.cjs
 # 第二轮（R17）专项。R07 需要集成前的旧版放在 /old/（同源），没有就记 NOT RUN。
 # 固定用集成前的 main（0674c45，IndexedDB 版本 1）：集成版上线后 origin/main 已经是新版，不能再当「旧版」用
 OLD_SHA=0674c45e957f2625134b155454776593b8d8381f
