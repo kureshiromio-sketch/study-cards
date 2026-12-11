@@ -2,7 +2,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 const root = resolve(dirname(new URL(import.meta.url).pathname), "../..");
-const files = ["app.js", "learn/learn.js", "reader/reader.js", "wordgo/wordgo.js", "shared/db-guard.js", "shared/store.js", "shared/ai.js"].filter(f => existsSync(resolve(root, f)));
+const files = ["app.js", "learn/learn.js", "reader/reader.js", "wordgo/wordgo.js", "shared/db-guard.js", "shared/store.js", "shared/ai.js", "learn/gen.js", "supabase/functions/learn-gen/handler.js"].filter(f => existsSync(resolve(root, f)));
 const exportsOf = f => {
   const s = readFileSync(f, "utf8"); const out = new Set();
   for (const m of s.matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/g)) out.add(m[1]);

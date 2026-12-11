@@ -1,5 +1,5 @@
 // 书读的离线缓存（只管 shudu- 开头的缓存，不动其他 App 的）
-const CACHE = "shudu-1.03a"; // 跟 reader.js 的 VERSION 一起改
+const CACHE = "shudu-1.03"; // 跟 reader.js 的 VERSION 一起改
 const DICT = "shudu-dict-v1"; // 分词词典、音标词典、第三方库：大文件，下载一次就一直用缓存
 const SHELL = ["./", "index.html", "reader.css", "reader.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

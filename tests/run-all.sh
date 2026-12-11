@@ -3,7 +3,8 @@
 set -uo pipefail
 OUT=${1:-/tmp/study-cards-test-logs}; mkdir -p "$OUT"
 python3 -m http.server 8765 >/dev/null 2>&1 & SRV=$!; trap 'kill $SRV' EXIT; sleep 1
-rc=0; run() { local name=$1; shift; echo "== $name"; "$@" > "$OUT/$name.log" 2>&1 || rc=1; tail -2 "$OUT/$name.log"; }
+# 每组打印最后两行；有失败时把失败的那几行也打印出来（CI 的日志里直接看得到是哪一项，不用下载日志包）
+rc=0; run() { local name=$1; shift; echo "== $name"; "$@" > "$OUT/$name.log" 2>&1 || { rc=1; grep -E "^(FAIL|not ok|✗)" "$OUT/$name.log" | head -20 | cut -c1-600; }; tail -2 "$OUT/$name.log"; }
 run 0-imports node tests/integration/check-imports.mjs
 run 1-guard env OUT="$OUT/guard.json" node tests/integration/guard.test.cjs
 run 2-apps env OUT="$OUT/apps.json" node tests/integration/apps.test.cjs
@@ -11,6 +12,10 @@ run 3-wordgo-core node wordgo/tests/core.test.mjs
 run 4-wordgo-guard node wordgo/tests/guard.run.cjs
 run 5-wordgo-ui node wordgo/tests/ui.test.cjs
 run 6-learn node tests/regression/learn/t2.js
+run 6b-learn-gen node tests/regression/learn/gen.test.cjs
+run 6e-learn-ui node tests/regression/learn/ui.test.cjs
+run 6c-learn-gen-handler node tests/learn-gen/handler.test.mjs
+run 6d-learn-gen-build node tools/build-learn-gen.mjs --check
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/
 run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regression/reader/regression-suite.js
 # 第二轮（R17）专项。R07 需要集成前的旧版放在 /old/（同源），没有就记 NOT RUN。
@@ -22,13 +27,15 @@ run 9-round2 env OUT="$OUT/round2.json" node tests/integration/round2.test.cjs
 run 9b-round3 env OUT="$OUT/round3.json" node tests/integration/round3.test.cjs
 run 9c-round4 env OUT="$OUT/round4.json" node tests/integration/round4.test.cjs
 run 9d-manifest node tests/integration/manifest.test.cjs
+run 9d-sw-shell node tests/integration/sw-shell.test.mjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
 # AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
 run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs
+run 9i-stall node tests/integration/stall.test.cjs
 run 9f-ai-proxy node tests/ai/proxy.test.mjs
 run 9f-ai-client node tests/ai/client.test.mjs
 run 9g-ai-proxy-build node tools/build-ai-proxy.mjs --check
 run 9h-ai-deno bash tests/ai/deno-run.sh
 # 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
-if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; run 14-pg-ai-keys bash tests/pg/ai-keys.sh; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
+if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 11b-pg-learn-gen bash tests/pg/learn-gen.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; run 14-pg-ai-keys bash tests/pg/ai-keys.sh; run 15-pg-ai-hardening bash tests/pg/ai-hardening.sh; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
 exit $rc

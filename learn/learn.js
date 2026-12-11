@@ -16,8 +16,10 @@
 //   type 是项目题型列表里的 id；题型的 ui 决定答题界面（见 UIS）
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
+import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
+import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.03a";
+const VERSION = "1.04";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -131,7 +133,9 @@ const scoreSound = sc => playSound(sc >= 1 ? "correct" : sc > 0 ? "part" : "wron
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 let sb = null, sbUser = null, booted = false;
-const setDot = s => { $("#sync-dot").className = s || ""; };
+// 不显示同步状态点；同步失败只提示一次，恢复后再失败再提示
+let syncErrShown = false;
+const setDot = s => { if (s === "err") { if (!syncErrShown) { syncErrShown = true; toast("同步失败，稍后会自动重试", 3000); } } else if (s === "ok") syncErrShown = false; };
 const store = createStore({
   app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
@@ -170,6 +174,74 @@ const remove = (ids, ctx) => writeBatch([], ids, undefined, ctx);
 const reloadItems = () => store.reload();
 const syncNow = manual => store.syncNow(manual);
 const scheduleSync = delay => store.schedule(delay);
+
+// ---------- AI 生成（第二期）：资料在 lg_sources，任务在 lg_jobs，云端函数 learn-gen 分步生成，结果经同步回到本机 ----------
+const gen = createGenClient(store, { sbUrl, sbKey });
+const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => playSound(k === "success" ? "correct" : k === "error" ? "wrong" : "click") });
+const genJobs = new Map(); // 项目 id → 最近的任务（缓存，供首页 / 项目页显示）
+let genTimer = null, genSig = "";
+const stopGenPoll = () => { clearTimeout(genTimer); genTimer = null; };
+const GEN_ACTIVE = ["running", "waiting", "paused", "error"];
+const genActiveText = j => (j && GEN_ACTIVE.includes(j.status) ? jobText(j) : "");
+const genBanner = pid => { const j = genJobs.get(pid); const t = genActiveText(j); return t ? `<a class="card gen-banner ${j.status}" href="#/gen/${pid}"><span class="grow">AI 生成：${esc(t)}</span><span>›</span></a>` : ""; };
+// 因每日用量上限暂停的任务：到了第二天打开 App 就自动接着跑
+const dayOf = t => new Date(t).toDateString();
+async function genAutoResume(j) {
+  if (!j || j.status !== "paused" || dayOf(j.updated_at) === dayOf(Date.now())) return j;
+  try { return (await gen.call("run", { jobId: j.id })).job || j; } catch { return j; }
+}
+// 重新开始生成：云端写入新章节、替换旧内容之后（阶段已过 chapters），本机作废该项目未交卷的模拟考、清掉上次学到的位置；每个任务只做一次
+const REPL_KEY = "zw_replaced";
+function applyReplaced(list) {
+  let done = {}; try { done = JSON.parse(localStorage.getItem(REPL_KEY) || "{}"); } catch {}
+  let changed = false;
+  for (const j of list || []) {
+    if (!j?.opts?.replace || done[j.id] || ["outline", "chapters"].includes(j.phase)) continue;
+    // 替换时间 = 本任务写入新章节的时间（服务器时间，gen.born 写入后不再改写；gen.at 会在写练习题时更新，不能用）；新章节还没同步到本机时下次再处理
+    const t = Math.min(...all("lc").filter(c => c.data.projectId === j.project_id && c.data.gen?.job === j.id && c.data.gen.born).map(c => c.data.gen.born));
+    if (!Number.isFinite(t)) continue;
+    done[j.id] = Date.now(); changed = true;
+    // 只作废替换之前开始的考试、只清替换之前的位置：另一台设备上替换之后新开的考试、新学到的位置都保留
+    const ex = activeExam(j.project_id); if (ex && (ex.startedAt || 0) < t) remove(["lex_" + j.project_id]);
+    forgetProjectPos(j.project_id, t);
+  }
+  if (changed) { const old = Date.now() - 60 * 86400000; for (const k of Object.keys(done)) if (done[k] < old) delete done[k]; try { localStorage.setItem(REPL_KEY, JSON.stringify(done)); } catch {} }
+  return changed;
+}
+// 读取所有未结束的任务；有变化时返回 true
+async function refreshGenJobs() {
+  if (gen.ready()) { const had = genJobs.size > 0; genJobs.clear(); return had; }
+  let replaced = false;
+  try { replaced = applyReplaced(await gen.recent(new Date(Date.now() - 30 * 86400000).toISOString())); } catch {}
+  let list; try { list = await gen.active(); } catch { return replaced; }
+  genJobs.clear(); for (const j of list) if (!genJobs.has(j.project_id)) genJobs.set(j.project_id, await genAutoResume(j));
+  const sig = [...genJobs.values()].map(j => `${j.project_id}:${j.phase}:${j.status}:${j.progress?.done}`).join("|");
+  const changed = sig !== genSig; genSig = sig; return changed || replaced;
+}
+// 每 4 秒看一次任务；阶段 / 进度有变化时先同步（把服务器写好的章节、知识点拉下来）再回调
+function startGenPoll(pid, cb) {
+  stopGenPoll();
+  const tick = async () => {
+    let j = null; try { j = await gen.latest(pid); } catch {}
+    if (!j) { genTimer = null; return; }
+    const prev = genJobs.get(pid); genJobs.set(pid, j); applyReplaced([j]);
+    const moved = !prev || prev.status !== j.status || prev.phase !== j.phase || (prev.progress?.done || 0) !== (j.progress?.done || 0);
+    if (moved) await syncNow();
+    // 云端执行者超过租约时长没有任何更新（例如函数实例被回收、自调用没发出去）：从断点接着跑
+    if (j.status === "running" && Date.now() - new Date(j.updated_at).getTime() > 170000) { try { await gen.call("run", { jobId: j.id }); } catch {} }
+    cb?.(j, moved);
+    genTimer = j.status === "running" ? setTimeout(tick, 4000) : null;
+  };
+  genTimer = setTimeout(tick, 4000);
+}
+const fmtChars = n => (n >= 10000 ? `${(n / 10000).toFixed(1)} 万字` : `${n} 字`);
+const genErr = e => { playSound("wrong"); toast(e?.message || String(e), 4000); };
+async function regen(pid, body) {
+  try { await gen.call("regen", { projectId: pid, ...body }); playSound("click"); toast("已加入生成队列"); await syncNow(); }
+  catch (e) { genErr(e); return false; }
+  startGenPoll(pid, (j, moved) => { if (moved && !guard && !document.body.classList.contains("busy")) route(true); });
+  return true;
+}
 
 // ---------- 题型 ----------
 // ui：答题界面。以后的新学科只要在项目里定义题型、选一个 ui，不用改代码
@@ -405,16 +477,20 @@ function lastPos() {
 function savePos(hash, point) {
   const prev = lastPos() || {};
   const pid = (hash.match(/^#\/(?:p|c|prac|exam|wrong)\/([^/]+)/) || [])[1];
-  const proj = { ...(prev.proj || {}) }; if (pid && get(pid)) proj[pid] = { hash, point: point || "" };
+  const proj = { ...(prev.proj || {}) }; if (pid && get(pid)) proj[pid] = { hash, point: point || "", at: Date.now() };
   const pos = { hash, point: point || "", at: Date.now(), proj };
   try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch {}
   const c0 = store.ctx(); // 定时器触发时仍用安排时的账号代次（换过账号就写不进去，onCancel 也会清掉定时器）
   clearTimeout(savePos.t); savePos.t = setTimeout(() => put("lpos", "lpos", pos, 15000, c0), 1500);
 }
-function forgetProjectPos(pid) {
+// before：只清掉这个时间之前记下的位置（之后在别的设备上新学到的位置保留）
+function forgetProjectPos(pid, before = Infinity) {
   const pos = lastPos(); if (!pos) return;
-  if (pos.proj) delete pos.proj[pid];
-  if (pos.hash.includes("/" + pid)) { pos.hash = "#/"; pos.point = ""; }
+  let hit = false;
+  const pp = pos.proj?.[pid];
+  if (pp && (pp.at || 0) < before) { delete pos.proj[pid]; hit = true; }
+  if (pos.hash.includes("/" + pid) && (pos.at || 0) < before) { pos.hash = "#/"; pos.point = ""; hit = true; }
+  if (!hit) return;
   pos.at = Date.now();
   try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch {}
   put("lpos", "lpos", pos);
@@ -424,11 +500,49 @@ function forgetProjectPos(pid) {
 const view = () => $("#view");
 // 每次渲染换一个新的页面容器：旧容器上的监听器随之丢弃
 function render(html) { const pg = document.createElement("div"); pg.className = "page"; pg.innerHTML = html; view().replaceChildren(pg); renderMath(pg); return pg; }
+// 顶层页面（学习、设置）不显示标题栏，内容从顶部开始；二级页面保留小返回图标和标题
 function setBar(title, back, more) {
-  $("#title").textContent = title;
-  const bk = $("#back"); bk.style.visibility = back ? "visible" : "hidden"; bk.onclick = () => { location.hash = back; };
+  $("#title").textContent = title; document.title = back ? `${title} · 知万物` : "知万物";
+  document.body.classList.toggle("no-bar", !back);
+  const bk = $("#back"); bk.onclick = () => { location.hash = back; };
   const m = $("#bar-more"); if (more) { m.style.display = ""; m.href = more; } else m.style.display = "none";
+  closeMenu();
 }
+// ---------- 右上角 ☰ 菜单：字号、音效音量 ----------
+function closeMenu() { const m = $("#menu-pop"); m.hidden = true; m.innerHTML = ""; }
+function openMenu() {
+  const m = $("#menu-pop"); if (!m.hidden) return closeMenu();
+  m.hidden = false;
+  m.innerHTML = `<div class="menu-card">
+    <div class="menu-row"><span>正文字号</span><span class="stepper"><button class="small ghost" id="fs-dn" aria-label="减小">−</button><b id="fs-v">${readSize()}</b><button class="small ghost" id="fs-up" aria-label="增大">＋</button></span></div>
+    <div class="menu-row"><span>音效音量</span><span class="stepper"><input id="snd" type="range" min="0" max="100" value="${soundVolume()}"><b id="sv">${soundVolume()}</b></span></div></div>`;
+  const setFs = d => { const v = Math.min(24, Math.max(14, readSize() + d)); localStorage.setItem("zw_fs", v); $("#fs-v", m).textContent = v; applySize(); playSound("click"); };
+  $("#fs-dn", m).onclick = () => setFs(-1); $("#fs-up", m).onclick = () => setFs(1);
+  $("#snd", m).oninput = e => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = +e.target.value; localStorage.setItem("sc_settings", JSON.stringify(o)); $("#sv", m).textContent = e.target.value; };
+  $("#snd", m).onchange = () => playSound("correct");
+  m.onclick = e => { if (e.target === m) closeMenu(); };
+}
+$("#menu").onclick = openMenu;
+// ---------- 卡片左右滑：左滑下一张、右滑上一张（和刷题 App 一致）----------
+const swipeFns = new WeakMap();
+const swipeOn = (el, fn) => { el.dataset.swipe = "1"; swipeFns.set(el, fn); };
+(function swipe() {
+  let x0 = null, y0 = 0, t0 = 0, el = null;
+  document.addEventListener("touchstart", e => {
+    // 手指落在题目下方空白处（页面容器以外）时，按整页处理；弹窗、菜单、底部导航不算
+    const tg = e.target;
+    el = e.touches.length !== 1 || tg.closest("input,textarea,select,.modal,#menu-pop,#tabs,#bar") ? null
+      : tg.closest("[data-swipe]") || (tg === document.body || tg === document.documentElement || tg.id === "view" ? $("#view > .page[data-swipe]") : null);
+    if (!el) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (x0 == null || !el || window.getSelection()?.isCollapsed === false) { x0 = null; return; }
+    const t = e.changedTouches[0]; const dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.7 || Date.now() - t0 > 800) return;
+    swipeFns.get(el)?.(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
 function setTab(t) { document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 const modals = new Set();
 // 弹窗打开时记下账号代次；关闭时账号代次变了，一律按「取消」返回（账号切换时 onCancel 也会直接关掉所有弹窗）
@@ -498,7 +612,7 @@ function homeView() {
   const pg = render(`
     ${ps.length ? ps.map(p => {
       const pr = progressOf(p.id); const lp = last?.proj?.[p.id];
-      return `<div class="card proj">
+      return `<div class="card proj">${genBanner(p.id)}
         <a class="proj-main" href="#/p/${p.id}">
           <h3>${esc(p.data.name)}</h3>
           <div class="muted">${esc(p.data.exam || "")}${p.data.exam ? " · " : ""}${pr.chapters} 章 · 学完 ${pr.done} 章 · 知识点已读 ${pr.seen}/${pr.points}</div>
@@ -512,6 +626,7 @@ function homeView() {
     ${ps.some(p => p.id === DEMO_ID) ? "" : `<button id="demo" class="ghost" style="width:100%;margin-top:8px">添加示例项目</button>`}`);
   $("#new-p", pg).onclick = async () => { const c = store.ctx(); const name = await promptBox("学习项目名称"); if (!name) return; const id = "lp-" + sid(); if (!(await put("lp", id, { name, exam: "", qtypes: DEFAULT_QTYPES, order: ps.length }, undefined, c))) return; location.hash = `#/pm/${id}`; };
   $("#imp", pg).onclick = () => { location.hash = "#/import"; };
+  refreshGenJobs().then(changed => { if (changed && pg.isConnected && !guard) route(true); });
   $("#demo", pg)?.addEventListener("click", async () => { const plan = planImport(DEMO, { pid: DEMO_ID }); if (plan.errors.length) return toast(plan.errors[0], 5000); await applyImport(plan); toast("已添加示例项目"); location.hash = `#/p/${DEMO_ID}`; });
 }
 
@@ -521,7 +636,7 @@ function projectView(pid) {
   setBar(p.data.name, "#/", `#/pm/${pid}`); setTab("home");
   const cs = chaptersOf(pid), st = statOf(pid), pr = progressOf(pid);
   const ex = activeExam(pid);
-  render(`
+  const pg = render(`${genBanner(pid)}
     ${p.data.desc ? `<div class="card md">${md(p.data.desc)}</div>` : ""}
     ${cs.length ? `<div class="card">${bar("知识点已读", pr.seen, pr.points)}${bar("课后练习完成", pr.pracDone, pr.pracTotal)}${bar("已掌握题目", pr.mastered, pr.questions)}</div>
     <div class="row quick-row"><a class="btn" href="#/exam/${pid}">${ex ? "继续考试" : "模拟考试"}</a><a class="btn secondary" href="#/wrong/${pid}">错题本${pr.wrong ? `（${pr.wrong}）` : ""}</a></div>
@@ -533,6 +648,7 @@ function projectView(pid) {
         <span class="grow"><b>${esc(c.data.title)}</b><span class="muted">知识点 ${seen}/${ks.length} 已读${practiceOf(c).length ? ` · 练习 ${prc ? `${fmtScore(prc.last)}/${prc.total}` : "未完成"}` : ""}${done ? " · 已完成" : ""}</span></span><span class="muted">›</span></a>`;
     }).join("")}</div>` : `<div class="empty">暂无章节<br><a href="#/pm/${pid}">导入内容 ›</a></div>`}`);
   savePos(`#/p/${pid}`);
+  refreshGenJobs().then(changed => { if (changed && pg.isConnected && !guard) route(true); });
 }
 
 // ---------- 章节阅读 ----------
@@ -552,17 +668,28 @@ function chapterView(pid, cid, focus) {
     ${ks.map((k, j) => `<section class="point" id="k-${esc(k.id)}" data-k="${esc(k.id)}">
       <h2>${i + 1}.${j + 1} ${esc(k.data.title)}${st.seen[k.id] ? ` <span class="seen">已读</span>` : ""}</h2>
       ${k.data.flag ? `<div class="tag bad" style="margin-bottom:6px">已标记有误</div>` : ""}
-      ${ed ? `<div class="ed-row"><a class="btn small secondary" href="#/k/${pid}/${k.id}">修改</a><button class="small ghost" data-mv="${j}" data-d="-1" ${j ? "" : "disabled"}>上移</button><button class="small ghost" data-mv="${j}" data-d="1" ${j < ks.length - 1 ? "" : "disabled"}>下移</button><button class="small danger" data-delk="${k.id}">删除</button></div>` : ""}
-      <div class="md body">${md(k.data.body)}</div>
-      ${(k.data.quiz || []).length ? `<div class="mini-quiz"><div class="mini-title">小练习</div>${k.data.quiz.map(q => qHTML(p, q, { compact: true, pick: st.mini[q.id], locked: st.mini[q.id] !== undefined })).join("")}</div>` : ""}
+      ${ed ? `<div class="ed-row"><a class="btn small secondary" href="#/k/${pid}/${k.id}">修改</a><button class="small ghost" data-mv="${j}" data-d="-1" ${j ? "" : "disabled"}>上移</button><button class="small ghost" data-mv="${j}" data-d="1" ${j < ks.length - 1 ? "" : "disabled"}>下移</button><button class="small ghost" data-regen="${esc(k.id)}" ${k.data.gen?.pending ? "disabled" : ""}>重新生成</button><button class="small danger" data-delk="${k.id}">删除</button></div>` : ""}
+      ${k.data.gen?.pending ? `<div class="muted gen-pending">生成中…</div>` : `<div class="md body">${md(k.data.body)}</div>`}
+      ${(k.data.quiz || []).length ? `<div class="mini-quiz" data-mk="${esc(k.id)}"></div>` : ""}
     </section>`).join("") || `<div class="empty">暂无知识点</div>`}
     <div class="chap-end">
       ${miniDone ? `<button class="ghost" id="redo-mini">重做小练习</button>` : ""}
       <button class="${st.done[cid] ? "secondary" : "ghost"}" id="mark-done">${st.done[cid] ? "✓ 已完成" : "标记为已完成"}</button>
       ${prac.length ? `<button id="go-prac" class="big">课后练习（${prac.length} 题）</button>` : ""}
       ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">下一章：${esc(next.data.title)} ›</a>` : `<a class="btn secondary" href="#/p/${pid}">返回目录</a>`}
-      ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">＋ 添加知识点</a><a class="btn secondary" href="#/ce/${pid}/${cid}">编辑课后练习</a></div>` : `<button class="ghost" id="ed-on">管理本章内容（修改、添加、排序）</button>`}
+      ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">＋ 添加知识点</a><a class="btn secondary" href="#/ce/${pid}/${cid}">编辑课后练习</a></div><button class="ghost" id="regen-prac" ${c.data.gen?.pracPending ? "disabled" : ""}>重新生成课后练习</button>` : `<button class="ghost" id="ed-on">管理本章内容（修改、添加、排序）</button>`}
     </div>`);
+  // 小练习：一题一张卡，左滑下一张、右滑上一张
+  const miniIdx = new Map();
+  const drawMini = box => {
+    const k = get(box.dataset.mk), qs = k?.data.quiz || []; if (!qs.length) return;
+    const s = statOf(pid), i = Math.min(miniIdx.get(k.id) || 0, qs.length - 1), q = qs[i];
+    box.innerHTML = `<div class="mini-title"><span>小练习</span>${qs.length > 1 ? `<span class="mini-nav"><button class="small ghost" data-mn="-1" ${i ? "" : "disabled"} aria-label="上一题">‹</button><span>${i + 1}/${qs.length}</span><button class="small ghost" data-mn="1" ${i < qs.length - 1 ? "" : "disabled"} aria-label="下一题">›</button></span>` : ""}</div>
+      ${qHTML(p, q, { compact: true, pick: s.mini[q.id], locked: s.mini[q.id] !== undefined })}`;
+    renderMath(box);
+  };
+  const miniGo = (box, d) => { const k = get(box.dataset.mk), n = (k?.data.quiz || []).length; const i = (miniIdx.get(k.id) || 0) + d; if (i < 0 || i >= n) return; miniIdx.set(k.id, i); playSound("navigate"); drawMini(box); };
+  pg.querySelectorAll(".mini-quiz").forEach(box => { drawMini(box); swipeOn(box, d => miniGo(box, d)); box.addEventListener("click", e => { const b = e.target.closest("[data-mn]"); if (b) miniGo(box, +b.dataset.mn); }); });
   bindInstant(pg, p, id => qmap.get(id), (q, pick, sc) => { const s = statOf(pid); s.mini[q.id] = pick; saveStat(pid, s, 8000); recordQ(pid, q, sc); });
   $("#redo-mini", pg)?.addEventListener("click", () => { const s = statOf(pid); for (const id of qmap.keys()) delete s.mini[id]; saveStat(pid, s); chapterView(pid, cid, cur); });
   $("#mark-done", pg).onclick = () => { const s = statOf(pid); if (s.done[cid]) { delete s.done[cid]; playSound("click"); } else { s.done[cid] = Date.now(); playSound("done"); } saveStat(pid, s); chapterView(pid, cid, cur); };
@@ -570,6 +697,8 @@ function chapterView(pid, cid, focus) {
   $("#ed-on", pg)?.addEventListener("click", () => { sessionStorage.setItem("zw_edit", "1"); chapterView(pid, cid, cur); });
   $("#ed-off", pg)?.addEventListener("click", () => { sessionStorage.removeItem("zw_edit"); chapterView(pid, cid, cur); });
   pg.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const j = +b.dataset.mv, d = +b.dataset.d; const list = ks.slice(); [list[j], list[j + d]] = [list[j + d], list[j]]; writeBatch(list.map((k, n) => ({ kind: "lk", id: k.id, data: { ...k.data, order: n } }))); chapterView(pid, cid, ks[j].id); });
+  pg.querySelectorAll("[data-regen]").forEach(b => b.onclick = async () => { const k = get(b.dataset.regen); if (!k || !await confirmBox("重新生成", `重新生成「${k.data.title}」的讲解和小题，现有内容将被替换。`, "重新生成", "取消")) return; if (await regen(pid, { pointId: k.id })) chapterView(pid, cid, cur); });
+  $("#regen-prac", pg)?.addEventListener("click", async () => { if (!await confirmBox("重新生成课后练习", "现有课后练习将被替换。", "重新生成", "取消")) return; if (await regen(pid, { chapterId: cid })) chapterView(pid, cid, cur); });
   pg.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => { const c = store.ctx(); const k = get(b.dataset.delk); if (!await confirmBox("删除知识点", `确定删除「${k.data.title}」？`, "删除", "取消", true)) return; if (await remove([k.id], c)) chapterView(pid, cid); });
   // 读到哪：知识点在屏幕中部停留 1.5 秒算已读，并记住位置
   readObs?.disconnect();
@@ -635,6 +764,7 @@ function practiceView(pid, key, restart) {
   });
   $("#prev", pg).onclick = () => { playSound("navigate"); P.idx--; saveP(); practiceView(pid, key); };
   $("#next", pg).onclick = () => { playSound("navigate"); P.idx++; saveP(); window.scrollTo(0, 0); practiceView(pid, key); };
+  swipeOn(pg, d => { if (d < 0) { if (P.idx) $("#prev", pg).click(); } else if ($("#next", pg).disabled) toast("请先作答"); else $("#next", pg).click(); });
 }
 function practiceDone(p, key, qm, back) {
   const pid = p.id;
@@ -732,6 +862,7 @@ function examView(pid, sub, hid) {
   $("#clear", pg).onclick = () => { setPick(undefined); examView(pid); };
   $("#prev", pg).onclick = () => { playSound("navigate"); ex.idx--; saveEx(); window.scrollTo(0, 0); examView(pid); };
   $("#next", pg).onclick = () => { playSound("navigate"); if (ex.idx + 1 < ex.qs.length) { ex.idx++; saveEx(); window.scrollTo(0, 0); examView(pid); } else location.hash = `#/exam/${pid}/sheet`; };
+  swipeOn(pg, d => { if (d < 0) { if (ex.idx) $("#prev", pg).click(); } else $("#next", pg).click(); });
 }
 async function askSubmit(p, pid) {
   const ex = activeExam(pid); if (!ex) return;
@@ -858,6 +989,7 @@ function projectMenuView(pid) {
   const pg = render(`
     <div class="section-title">资料与内容</div>
     <div class="card">
+      <a class="list-item link" href="#/gen/${pid}"><span class="grow">AI 生成</span><span class="muted">${esc(genActiveText(genJobs.get(pid)))} ›</span></a>
       <a class="list-item link" href="#/import/${pid}"><span class="grow">导入内容</span><span class="muted">›</span></a>
       <a class="list-item link" href="#" id="export"><span class="grow">导出项目</span><span class="muted">›</span></a>
     </div>
@@ -1292,13 +1424,11 @@ const TEMPLATE = {
 // ---------- 设置 ----------
 function settingsView(sub) {
   if (sub === "account") return accountView();
-  if (sub === "read") return readSettingsView();
-  if (sub === "sound") return soundSettingsView();
+  if (sub === "ai") return aiSettingsView();
   setBar("设置"); setTab("settings");
   render(`<div class="card">
       <a class="list-item link" href="#/settings/account"><span class="grow">账号与同步</span><span class="muted">${sbUser ? esc(sbUser.email) : "未登录"} ›</span></a>
-      <a class="list-item link" href="#/settings/read"><span class="grow">阅读</span><span class="muted">›</span></a>
-      <a class="list-item link" href="#/settings/sound"><span class="grow">音效</span><span class="muted">${soundVolume() ? soundVolume() + "%" : "关闭"} ›</span></a>
+      <a class="list-item link" href="#/settings/ai"><span class="grow">AI 服务</span><span class="muted">›</span></a>
     </div>`);
 }
 function accountView() {
@@ -1315,39 +1445,158 @@ function accountView() {
     },
   });
 }
-function readSettingsView() {
-  setBar("阅读", "#/settings"); setTab("settings");
-  const pg = render(`<div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">正文字号 <span id="fs-v">${readSize()}</span></label><input id="fs" type="range" min="14" max="24" value="${readSize()}" style="width:100%"></div>`);
-  $("#fs", pg).oninput = e => { localStorage.setItem("zw_fs", e.target.value); $("#fs-v", pg).textContent = e.target.value; applySize(); };
-}
-function soundSettingsView() {
-  setBar("音效", "#/settings"); setTab("settings");
-  const pg = render(`<div class="card"><label style="display:flex;justify-content:space-between;margin-top:0">音量 <span id="sv">${soundVolume()}%</span></label><input id="snd" type="range" min="0" max="100" value="${soundVolume()}" style="width:100%"></div>`);
-  $("#snd", pg).oninput = e => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = +e.target.value; localStorage.setItem("sc_settings", JSON.stringify(o)); $("#sv", pg).textContent = e.target.value + "%"; };
-  $("#snd", pg).onchange = () => playSound("correct");
-}
 const readSize = () => +(localStorage.getItem("zw_fs") || 17);
 const applySize = () => document.documentElement.style.setProperty("--read-size", readSize() + "px");
 
+// ---------- AI 生成页 ----------
+async function genView(pid) {
+  const p = get(pid); if (!p) return homeView();
+  setBar("AI 生成", `#/pm/${pid}`); setTab("home");
+  const why = gen.ready();
+  if (why) { render(`<div class="card"><div class="muted">${esc(why)}</div>${why === "请先登录" ? `<a class="btn secondary" style="margin-top:10px" href="#/settings/account">登录</a>` : ""}</div>`); return; }
+  const pg = render(`<div class="card"><div class="muted">正在读取…</div></div>`);
+  const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false, qtOff: new Set() }; // qtOff：用户取消勾选的题型（重绘时保留）
+  try { [S.job, S.sources] = await Promise.all([gen.latest(pid), gen.sources(pid)]); S.job = await genAutoResume(S.job); applyReplaced([S.job]); await ai.refresh().catch(() => {}); }
+  catch (e) { if (pg.isConnected) pg.innerHTML = `<div class="card"><div class="muted">${esc(e.message)}</div></div>`; return; }
+  if (!pg.isConnected) return;
+  if (S.job) genJobs.set(pid, S.job);
+  // 重新生成时题型默认沿用上一次任务的选择（讲解语言本来就记住了）
+  const lastQt = S.job?.opts?.qtypes;
+  if (Array.isArray(lastQt) && lastQt.length) for (const t of qtypesOf(p)) if (!lastQt.includes(t.id)) S.qtOff.add(t.id);
+  const active = () => S.job && GEN_ACTIVE.includes(S.job.status);
+  const poll = () => { if (S.job?.status === "running") startGenPoll(pid, (j, moved) => { if (!pg.isConnected) return stopGenPoll(); S.job = j; if (moved) draw(); }); };
+  const jobCard = () => {
+    const j = S.job; if (!j) return "";
+    const pr = j.progress || {};
+    const action = j.status === "waiting" && j.phase === "chapters_review" ? `<a class="btn secondary" href="#/pm/${pid}">检查章节</a><button id="gconfirm">确认章节，生成知识点</button>`
+      : j.status === "waiting" && j.phase === "points_review" ? `<a class="btn secondary" href="#/p/${pid}">检查知识点</a><button id="gconfirm">确认知识点，生成讲解和题目</button>`
+      : j.status === "running" ? `<button id="gcancel" class="ghost">停止</button>`
+      : j.status === "paused" || j.status === "error" ? `<button id="gcancel" class="ghost">停止</button><button id="gretry">继续</button>`
+      : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">查看内容</a>` : "";
+    const label = j.status === "running" || j.status === "waiting" ? PHASE_TEXT[j.phase] || j.phase : j.status === "done" ? "已完成" : j.status === "cancelled" ? "已停止" : j.status === "paused" ? "已暂停" : "出错";
+    return `<div class="card gen-card ${esc(j.status)}">
+      <div class="kv"><span>${esc(label)}</span><b>${esc(j.status === "running" && pr.total ? `${pr.done || 0}/${pr.total}` : "")}</b></div>
+      ${j.status === "running" && pr.total ? `<div class="deck-bar"><div style="width:${Math.round((pr.done || 0) / pr.total * 100)}%"></div></div>` : ""}
+      ${(j.status === "error" || j.status === "paused") && j.error ? `<div class="err-text">${esc(j.error)}</div>` : ""}
+      ${action ? `<div class="row" style="margin-top:10px">${action}</div>` : ""}
+      <div class="kv muted" style="margin-top:8px"><span>已用</span><span>${j.requests || 0} 次请求 · ${fmtTokens(j.tokens || 0)} tokens</span></div></div>`;
+  };
+  function draw() {
+    if (!pg.isConnected) return;
+    const chars = S.sources.reduce((n, x) => n + x.chars, 0), est = estimate(chars), keyWhy = ai.ready() || (ai.provider() === "custom" ? "AI 生成暂不支持自定义接口，请选择其他服务商" : "");
+    const qts = qtypesOf(p).filter(t => ["choice", "multi", "tf", "fill", "num"].includes(t.ui));
+    const locked = active() && S.job.status !== "error";
+    // 项目里已有 AI 生成的章节时，一律按「重新生成」处理（否则云端会直接沿用现有章节）
+    const hasGen = chaptersOf(pid).some(c => c.data.gen);
+    const showGen = !S.job || S.job.status === "cancelled" || S.job.status === "done", redo = showGen && hasGen;
+    pg.innerHTML = `${jobCard()}
+      <div class="section-title">资料</div>
+      <div class="card">
+        ${S.sources.map(x => `<div class="list-item"><span class="grow">${esc(x.name)}</span><span class="muted">${fmtChars(x.chars)}</span>${locked ? "" : `<button class="small ghost" data-del="${esc(x.id)}">删除</button>`}</div>`).join("") || `<div class="muted">暂无资料</div>`}
+        ${locked ? "" : `<div class="row" style="margin-top:10px"><label class="btn secondary" style="margin:0">添加文件<input id="gfile" type="file" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label><button id="gpaste" class="secondary">粘贴文本</button></div>
+        <div id="gpaste-box" style="display:none"><textarea id="gtxt" style="min-height:140px;margin-top:10px"></textarea><div class="row" style="margin-top:8px"><button class="ghost" id="gpaste-cancel">取消</button><button id="gpaste-ok">添加</button></div></div>`}
+      </div>
+      ${showGen ? `<div class="section-title">${redo ? "重新生成" : "生成"}</div>
+      <div class="card">
+        <label style="margin-top:0">讲解语言</label><select id="glang">${Object.entries(LANG_NAMES).map(([k, v]) => `<option value="${k}" ${k === S.lang ? "selected" : ""}>${v}</option>`).join("")}</select>
+        <label>题型</label><div class="chk-list">${qts.map(t => `<label class="chk"><input type="checkbox" class="gqt" value="${esc(t.id)}" ${S.qtOff.has(t.id) ? "" : "checked"}> ${esc(t.name)}</label>`).join("") || `<span class="muted">项目里没有可自动出题的题型</span>`}</div>
+        <div class="kv" style="margin-top:12px"><span>模型</span><a href="#/settings/ai">${esc(keyWhy ? keyWhy : `${PROVIDERS[ai.provider()]?.name || ai.provider()} · ${ai.model()}`)}</a></div>
+        <div class="kv"><span>预计用量</span><b>${est.calls} 次请求 · 约 ${fmtTokens(est.tokens)} tokens</b></div>
+        <button id="gstart" style="width:100%;margin-top:12px" ${S.sources.length && !keyWhy ? "" : "disabled"}>${redo ? "重新开始生成" : "开始生成"}</button>
+      </div>` : ""}`;
+    const busy = (on, el) => { S.busy = on; pg.querySelectorAll("button, input").forEach(b => { b.disabled = on; }); if (!on) draw(); };
+    $("#gfile", pg)?.addEventListener("change", async e => {
+      const files = [...e.target.files]; if (!files.length) return; busy(true);
+      let total = S.sources.reduce((n, x) => n + x.chars, 0);
+      for (const f of files) {
+        try {
+          const { name, text } = await fileToText(f);
+          if (total + text.length > MAX_TOTAL_CHARS) throw new Error(`资料总量超过 ${MAX_TOTAL_CHARS / 10000} 万字`);
+          S.sources.push(await gen.addSource(pid, name, text)); total += text.length; playSound("click");
+        } catch (er) { genErr(new Error(`${f.name}：${er.message}`)); }
+      }
+      busy(false);
+    });
+    $("#gpaste", pg)?.addEventListener("click", () => { $("#gpaste-box", pg).style.display = ""; $("#gtxt", pg).focus(); });
+    $("#gpaste-cancel", pg)?.addEventListener("click", () => { $("#gpaste-box", pg).style.display = "none"; });
+    $("#gpaste-ok", pg)?.addEventListener("click", async () => {
+      const text = $("#gtxt", pg).value.trim(); if (!text) return;
+      busy(true);
+      try { S.sources.push(await gen.addSource(pid, `粘贴的文本 ${Math.max(0, ...S.sources.map(x => +(/^粘贴的文本 (\d+)$/.exec(x.name)?.[1] || 0))) + 1}`, text)); playSound("click"); } catch (er) { genErr(er); }
+      busy(false);
+    });
+    pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const x = S.sources.find(y => y.id === b.dataset.del); if (!x || !await confirmBox("删除资料", `确定删除「${x.name}」？`, "删除", "取消", true)) return;
+      try { await gen.delSource(x.id); S.sources = S.sources.filter(y => y !== x); draw(); } catch (er) { genErr(er); }
+    });
+    pg.querySelectorAll(".gqt").forEach(x => x.addEventListener("change", () => { if (x.checked) S.qtOff.delete(x.value); else S.qtOff.add(x.value); }));
+    $("#glang", pg)?.addEventListener("change", e => { S.lang = e.target.value; localStorage.setItem("zw_gen_lang", S.lang); });
+    $("#gstart", pg)?.addEventListener("click", async () => {
+      const qtypes = [...pg.querySelectorAll(".gqt:checked")].map(x => x.value); if (!qtypes.length) return toast("请至少选择一种题型");
+      const use = `预计 ${est.calls} 次请求、约 ${fmtTokens(est.tokens)} tokens（按实际用量计费）。`;
+      if (redo ? !await confirmBox("重新开始生成", `按当前资料重新生成。新章节生成后，本项目现有的全部章节、知识点和题目将被替换，未交卷的模拟考作废。${use}`, "重新生成", "取消", true)
+        : !await confirmBox("开始生成", `${use}生成在云端进行，可以关闭 App。`, "开始", "取消")) return;
+      busy(true);
+      try {
+        await syncNow();
+        const r = await gen.call("start", { projectId: pid, opts: { lang: S.lang, qtypes, provider: ai.provider(), model: ai.model(), ...(redo ? { replace: true } : {}) } });
+        S.job = r.job; genJobs.set(pid, r.job); playSound("done");
+      }
+      catch (er) { genErr(er); if (er.code === "job_exists") { try { S.job = await gen.latest(pid); } catch {} } }
+      busy(false); poll();
+    });
+    $("#gconfirm", pg)?.addEventListener("click", async () => {
+      busy(true);
+      try { await syncNow(); const r = await gen.call("confirm", { jobId: S.job.id }); S.job = r.job; genJobs.set(pid, r.job); playSound("click"); }
+      catch (er) { genErr(er); }
+      busy(false); poll();
+    });
+    $("#gretry", pg)?.addEventListener("click", async () => {
+      busy(true);
+      try { const r = await gen.call("run", { jobId: S.job.id }); S.job = r.job; genJobs.set(pid, r.job); } catch (er) { genErr(er); }
+      busy(false); poll();
+    });
+    $("#gcancel", pg)?.addEventListener("click", async () => {
+      if (!await confirmBox("停止生成", "已生成的内容保留。确定停止？", "停止", "取消", true)) return;
+      busy(true);
+      try { const r = await gen.call("cancel", { jobId: S.job.id }); S.job = r.job; genJobs.delete(pid); stopGenPoll(); } catch (er) { genErr(er); }
+      busy(false);
+    });
+  }
+  draw(); poll();
+}
+function aiSettingsView() {
+  setBar("AI 服务", "#/settings"); setTab("settings");
+  const pg = render(`<div class="card" id="ai-box"><div class="muted">正在读取…</div></div>`);
+  const show = () => { if (pg.isConnected) renderAISettings($("#ai-box", pg), ai, { toast, sound: k => playSound(k === "success" ? "correct" : k === "error" ? "wrong" : "click") }); };
+  ai.refresh().then(show, e => { if (ai.ready() === "AI 服务暂不可用") show(); else if (pg.isConnected) $("#ai-box", pg).innerHTML = `<div class="muted">${esc(e?.message || e)}</div>`; });
+}
+
 // ---------- router ----------
+let leaving = false;
 async function onHashChange() {
   const to = location.hash;
   if (guard) {
     const msg = guard(to);
     if (msg) {
       history.replaceState(null, "", curHash);
-      if (!await confirmBox("离开此页面？", msg, "离开", "取消")) return;
+      if (leaving) return; // 已经有一个「离开此页面？」确认框
+      leaving = true;
+      let go; try { go = await confirmBox("离开此页面？", msg, "离开", "取消"); } finally { leaving = false; }
+      if (!go) return;
       guard = null; history.pushState(null, "", to);
     }
   }
   route();
 }
 function route(fromSync) {
+  const keep0 = fromSync === true;
   curHash = location.hash;
   const h = location.hash.replace(/^#\/?/, "").split("/");
   if (!fromSync) guard = null;
   if (!["exam", "prac", "k", "ce"].includes(h[0])) document.body.classList.remove("busy");
   if (h[0] !== "c") readObs?.disconnect();
+  if (h[0] !== "gen" && !(keep0 && genTimer)) stopGenPoll();
   const keep = fromSync === true; const y = window.scrollY;
   if (!keep && !(h[0] === "c" && h[3])) window.scrollTo(0, 0);
   switch (h[0]) {
@@ -1360,6 +1609,7 @@ function route(fromSync) {
     case "k": pointEditView(h[1], h[2]); break;
     case "ce": practiceEditView(h[1], h[2]); break;
     case "import": importView(h[1]); break;
+    case "gen": genView(h[1]); break;
     case "settings": settingsView(h[1]); break;
     default: homeView(); savePos("#/");
   }

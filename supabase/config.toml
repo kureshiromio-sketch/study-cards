@@ -1,0 +1,7 @@
+# Supabase CLI 部署设置（supabase functions deploy ai-proxy 会读取）。
+# ai-proxy 必须关闭网关的旧版 JWT 校验：本项目使用新式密钥，网关校验会在请求进入函数之前就拒绝；
+# 函数内部用 Supabase Auth 核对登录（见 supabase/functions/ai-proxy/handler.js）。
+# 在后台网页「Deploy updates」不会改这个开关；如果在后台重新创建函数，要在 Settings 里把「Verify JWT with legacy secret」关掉。
+# 部署后可打开 https://<项目>.supabase.co/functions/v1/ai-proxy/health 检查：返回 {"ok":true,"build":…} 说明网关没有拦截。
+[functions.ai-proxy]
+verify_jwt = false

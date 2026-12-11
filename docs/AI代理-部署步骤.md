@@ -28,7 +28,7 @@
 
 1. 左侧菜单点 **SQL Editor** → **New query**。
 2. 打开这个文件，全选、复制全部内容：
-   https://github.com/kureshiromio-sketch/study-cards/blob/claude/project-thread-6r9j90/supabase/migrations/002-ai-keys.sql
+   https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/migrations/002-ai-keys.sql
    （点页面右上角的「Copy raw file」按钮最方便）
 3. 粘贴到 SQL Editor，点 **Run**。
 4. 看到 `Success. No rows returned` 就完成了。
@@ -40,11 +40,11 @@
 
 1. 左侧菜单点 **Edge Functions**。
 2. 点 **Deploy a new function** → **Via Editor**。
-3. 函数名填 `ai-proxy`（必须完全一样，App 按这个名字调用）。
+3. 先记住：编辑器右下角「Deploy function」按钮旁有函数名输入框，默认是随机名字（如 rapid-api），**部署前必须改成 `ai-proxy`**（App 按这个名字调用；部署后不能改名，填错只能用正确名字重新部署再删掉错的）。
 4. 把编辑器里的示例代码全部删掉，粘贴这个文件的全部内容：
-   https://github.com/kureshiromio-sketch/study-cards/blob/claude/project-thread-6r9j90/supabase/functions/ai-proxy/index.ts
-5. 点 **Deploy function**，等 10～30 秒，显示部署成功即可。
-6. 函数设置里的 **Verify JWT**（验证 JWT）保持默认的开启状态。
+   https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/functions/ai-proxy/index.ts
+5. 确认函数名是 `ai-proxy` 后点 **Deploy function**，等 10～30 秒；回到 Edge Functions 列表，确认有一行名字是 ai-proxy、网址以 /functions/v1/ai-proxy 结尾。
+6. 打开函数的 **Details** 页，把 **Verify JWT with legacy secret**（或 **Enforce JWT Verification**）开关**关掉**并保存。本项目使用新式 API 密钥，这个开关只认旧式凭证，开着会在请求进入函数之前就拒绝（App 里显示「无法连接 AI 服务」）。函数自己会核对登录，关掉后未登录的请求仍会被拒绝。
 
 不需要另外填任何密钥：函数需要的项目地址和服务端密钥由 Supabase 自动提供。
 
@@ -62,9 +62,10 @@
 ## 出问题时
 
 - **App 里显示「AI 服务暂不可用」**：第 2 步没执行或执行失败。重新执行第 2 步。
-- **测试连接显示「请先登录」，但已经登录了**：先退出再登录一次。还不行的话，在第 3 步的函数设置里把 **Verify JWT** 关掉再试（函数自己也会核对登录，关掉不会让未登录的人用到）。
+- **App 显示「无法连接 AI 服务」**：检查 Edge Functions 列表里函数名是否正好是 ai-proxy，以及第 3 步第 6 项的 JWT 开关是否已关掉。
+- **测试连接显示「请先登录」，但已经登录了**：先退出再登录一次。
 - **想撤销这次改动**：在 SQL Editor 里执行
-  https://github.com/kureshiromio-sketch/study-cards/blob/claude/project-thread-6r9j90/supabase/migrations/002-ai-keys.rollback.sql
+  https://github.com/kureshiromio-sketch/study-cards/blob/main/supabase/migrations/002-ai-keys.rollback.sql
   然后在 Edge Functions 里删除 ai-proxy。注意：撤销会删除服务器上保存的所有 API 密钥，之后需要重新填写。
 
 ## 安全说明（简要）
