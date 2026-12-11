@@ -273,6 +273,27 @@ T('IT22', '四 App 独立 PWA 缓存：断网可打开、互不删除', async b 
   return { ok: need.every(k => has(keys, k) && has(keys2, k)) && Object.values(off).every(Boolean) && !errs.length, info: { caches: keys2, offline: off, errs: errs.slice(0, 2) } };
 });
 
+// IT27 刷题禁用浏览器下拉刷新（Issue #31）：html 和 body 的 overscroll-behavior-y 为 none；页面本身和页面里的横向滚动区仍能滚动
+T('IT27', '刷题各页禁用下拉刷新，页面内滚动正常', async b => {
+  const { ctx } = await newCtx(b);
+  const p = await open(ctx, 'root'); await p.setViewportSize({ width: 390, height: 500 }); await login(p, A.email, A.pw);
+  const seen = {};
+  for (const h of ['#/', '#/banks', '#/wrong', '#/settings']) {
+    await p.goto(L.BASE + h); await sleep(500);
+    seen[h] = await p.evaluate(() => [getComputedStyle(document.documentElement).overscrollBehaviorY, getComputedStyle(document.body).overscrollBehaviorY].join('/'));
+  }
+  // 设置页比一屏长：页面本身要能往下滚
+  const scrolled = await p.evaluate(async () => { const max = document.documentElement.scrollHeight - innerHeight; scrollTo(0, max); await new Promise(r => setTimeout(r, 200)); return { max, y: Math.round(scrollY) }; });
+  // 页面里的滚动区（溢出的 pre.fmt 用 overflow-x:auto）不受影响
+  const inner = await p.evaluate(async () => {
+    const pre = document.createElement('pre'); pre.className = 'fmt'; pre.style.width = '200px'; pre.textContent = 'x'.repeat(400); document.querySelector('#view').appendChild(pre);
+    pre.scrollLeft = 120; await new Promise(r => setTimeout(r, 100)); const x = pre.scrollLeft; pre.remove(); return x;
+  });
+  await ctx.close();
+  const okStyle = Object.values(seen).every(v => v === 'none/none');
+  return { ok: okStyle && scrolled.max > 50 && scrolled.y >= scrolled.max - 2 && inner === 120, info: JSON.stringify({ seen, scrolled, inner }) };
+});
+
 (async () => {
   const b = await L.chromium.launch();
   for (const t of tests) {
