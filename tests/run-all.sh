@@ -9,6 +9,8 @@ run 0-imports node tests/integration/check-imports.mjs
 run 1-guard env OUT="$OUT/guard.json" node tests/integration/guard.test.cjs
 run 2-apps env OUT="$OUT/apps.json" node tests/integration/apps.test.cjs
 run 3-wordgo-core node wordgo/tests/core.test.mjs
+run 3b-wordgo-vocab-v2 node wordgo/tests/vocab-v2.test.mjs
+run 3c-wordgo-vocab-profile node wordgo/tests/vocab-profile.test.mjs
 run 4-wordgo-guard node wordgo/tests/guard.run.cjs
 run 5-wordgo-ui node wordgo/tests/ui.test.cjs
 run 6-learn node tests/regression/learn/t2.js

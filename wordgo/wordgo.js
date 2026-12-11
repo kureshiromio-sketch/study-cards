@@ -1462,6 +1462,7 @@ async function skipUndo(b, id) {
   if (!(await confirmBox(`恢复已筛除的 ${skipSet(b.id).size} 个单词？`, "恢复"))) return;
   const old = skipRec(b.id, L); if (!old || curLang !== L) return;
   inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), { ...old, status: "undone", op: uid(), seq: (old.seq || 0) + 1, at: Date.now() }));
+  if (view.filter === "skipped") view.filter = null;
   toast("已恢复"); bookView(view.gen, id);
 }
 function skipExclude(b, w) {
@@ -1762,7 +1763,7 @@ async function settingsView(g, sub) {
       ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk"><input type="checkbox" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}> ${esc(q.name)}</label>`).join("")}
       <label>例句生词上限</label>
       <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>
-      ${knownInfo().last ? "" : `<label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过推测已掌握的单词</label>`}
+      ${knownInfo().idx ? "" : `<label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过推测已掌握的单词</label>`}
     </div>
     <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
