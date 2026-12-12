@@ -1807,7 +1807,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.waitForSelector('.est-big', { timeout: 15000 });
       const res = await p.textContent('#view');
       const all = await idbAll(p); const v = all.filter(x => x.kind === 'wgv');
-      ok('T60 快速测试：30 题以内结束，结果页标明「快速测试」并显示估计范围（全答认识可信度低：只显示范围）', n <= 31 && /快速测试/.test(res) && (/估计范围/.test(res) || /可信度低/.test(res)) && !/区间/.test(res), `题数=${n} 抽查=${verifies}`);
+      ok('T60 快速测试：30 题以内结束（四选一抽查是同一题的追问，不另算题数），结果页标明「快速测试」并显示估计范围（全答认识可信度低：只显示范围）', n - verifies <= 31 && /快速测试/.test(res) && (/估计范围/.test(res) || /可信度低/.test(res)) && !/区间/.test(res), `题数=${n} 抽查=${verifies}`);
       ok('T60 完成后写入一条 wgv_en_<id>（mode=quick），不写旧的 wgt', v.length === 1 && /^wgv_en_/.test(v[0].id) && v[0].data.mode === 'quick' && !all.some(x => x.id === 'wgt_en'), JSON.stringify(v.map(x => x.id)));
       ok('T60 草稿已清除', await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_test2')).length === 0));
       await p.goto(BASE); await p.waitForSelector('.est-card');
