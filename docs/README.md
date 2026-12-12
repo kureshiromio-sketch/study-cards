@@ -23,6 +23,7 @@
 | [operations/RELEASE.md](operations/RELEASE.md) | 发布链路、版本号、发布检查表、回滚限制 | 发布运维（未启动期间架构统合代管） |
 | [adr/](adr/README.md) | 架构决定记录 | 架构统合 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 上线记录 | 发布运维（未启动期间架构统合代管） |
+| `research/` | 教研证据索引。教研启动后建立 | 教研 |
 
 既有的技术报告，保持原样，由架构统合维护：
 - [AI代理-部署步骤.md](AI代理-部署步骤.md)
@@ -43,6 +44,7 @@
 | 开发成果和自测 | PR、commit、CI 结果 | 开发线程 |
 | 审核结论 | PR 评论（带 SHA） | 审核员 |
 | 上线记录、恢复手册 | CHANGELOG.md、`docs/operations/` | 发布运维 |
+| 教研结论 | `docs/research/` | 教研 |
 
 PR 证明代码是否合并，上线记录证明是否上线，两者不能互相代替。
 
