@@ -263,7 +263,7 @@ export function partialSentences(text) {
       if (ch === '"') inStr = true; else if (ch === "{") depth++; else if (ch === "}") { depth--; if (!depth) break; }
     }
     if (j >= text.length) break; // 这个对象还没写完
-    try { const o = JSON.parse(text.slice(i, j + 1)); if (o && typeof o.en === "string" && o.en.trim()) out.push(o); } catch {}
+    try { const o = JSON.parse(text.slice(i, j + 1)); if (o && typeof (o.en ?? o.t) === "string" && (o.en ?? o.t).trim()) out.push(o); } catch {} // 日韩的句子字段是 t
     i = j + 1;
   }
   return out;
@@ -280,14 +280,109 @@ export function partialItems(text) {
 // buf 是上次没处理完的半行；返回 { text, buf, stop }
 export function sseText(buf, chunk) {
   const lines = (buf + chunk).split(/\r?\n/); const rest = lines.pop();
-  let text = "", stop = "";
+  let text = "", stop = "", error = "", end = false;
   for (const l of lines) {
-    const m = l.match(/^data:\s?(.*)$/); if (!m || m[1] === "[DONE]") continue;
+    const m = l.match(/^data:\s?(.*)$/); if (!m) continue;
+    if (m[1] === "[DONE]") { end = true; continue; }
     try {
       const j = JSON.parse(m[1]);
       text += j.choices?.[0]?.delta?.content || (j.type === "content_block_delta" && j.delta?.type !== "thinking_delta" ? j.delta?.text || "" : "");
       if (j.type === "message_delta" && j.delta?.stop_reason) stop = j.delta.stop_reason;
+      if (j.choices?.[0]?.finish_reason) stop = j.choices[0].finish_reason; // OpenAI 兼容接口的结束原因（length = 被截断）
+      if (j.type === "message_stop" || j.choices?.[0]?.finish_reason) end = true;
+      // 流式中途的错误事件（Claude：type=error，如高峰时的 overloaded_error；OpenAI 兼容：error 字段）
+      if (j.type === "error" || (j.error && !j.choices)) error = j.error?.message || j.error?.type || "AI 服务出错";
     } catch {}
   }
-  return { text, buf: rest, stop };
+  return { text, buf: rest, stop, error, end };
+}
+
+
+// ---------- 日语例句（#62）----------
+// 句子生成时先用 kuromoji 分好词，存成 k = [[表层, 原形, 品词, 细分, 读音(片假名)], …]，读取、显示时同步用（分词库要下载约 18MB，只在生成时用）
+export const kata2hira = s => String(s || "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+export const jaPack = toks => toks.map(t => [t.surface_form, !t.basic_form || t.basic_form === "*" ? t.surface_form : t.basic_form, t.pos || "", t.pos_detail_1 || "", t.reading || ""]);
+// 不算生词的：助词、助动词、符号；数词；只有标点、数字、空白、拉丁字母的
+const JA_FREE = new Set(["助詞", "助動詞", "記号", "フィラー"]);
+const JA_PLAIN = /^[\s\p{P}\p{S}\p{N}A-Za-zＡ-Ｚａ-ｚ]+$/u;
+// 句中每个词的字符位置
+function jaOffsets(k) { const o = []; let p = 0; for (const t of k) { o.push(p); p += t[0].length; } o.push(p); return o; }
+// 目标词的位置：一个词的原形（或表层）是目标的表记、读音或别的写法；或者连续几个词拼起来（前面取表层、最后一个取原形）等于它们，最多 4 个词
+export function jaTargetSpans(k, target, forms = []) {
+  const [head, rd] = String(target).split("|");
+  const keys = new Set([head, rd, ...forms].filter(Boolean));
+  const off = jaOffsets(k), out = [];
+  for (let i = 0; i < k.length; i++) {
+    if (JA_FREE.has(k[i][2]) && !keys.has(k[i][0])) continue;
+    let pre = "";
+    for (let j = i; j < Math.min(k.length, i + 4); j++) {
+      if (keys.has(pre + k[j][1]) || keys.has(pre + k[j][0])) { out.push([off[i], off[j + 1], i, j + 1]); i = j; break; }
+      pre += k[j][0];
+    }
+  }
+  return out;
+}
+// lookup(原形, 这个词) → 词库里的候选词键（最可信的在前）；known(词键) → 是否掌握
+export function checkJa(k, target, lookup, known, forms = []) {
+  const spans = jaTargetSpans(k, target, forms);
+  const inT = new Set(); for (const [, , a, b] of spans) for (let i = a; i < b; i++) inT.add(i);
+  const unknown = [], names = [];
+  k.forEach((t, idx) => {
+    if (inT.has(idx)) return;
+    const [sf, base, pos, p1] = t;
+    if (JA_FREE.has(pos) || p1 === "数" || JA_PLAIN.test(sf)) return;
+    if (p1 === "固有名詞") { if (!names.includes(sf)) names.push(sf); return; }
+    const c = lookup(base, t);
+    if (!c.length) { if (p1 === "非自立" || p1 === "接尾" || pos === "接頭詞") return; if (!unknown.includes(base)) unknown.push(base); return; }
+    if (!known(c[0]) && !unknown.includes(c[0])) unknown.push(c[0]);
+  });
+  return { hit: spans.length > 0, spans, unknown, names, extra: unknown.length + names.length };
+}
+
+// ---------- 韩语例句（#63）：AI 在每句后列出句中实词的原形 w，这里按规则核对后再判断生词 ----------
+// 韩语活用会改词干的最后一个音节（쓰다→써요、듣다→들어요、하다→해요），所以「在句中出现」按：词干除最后一个音节外原样出现，
+// 紧接着的音节和词干最后一个音节的首辅音相同；只有一个音节的词干同样按首辅音比较
+const isHangul = ch => !!ch && ch >= "가" && ch <= "힣";
+// 可以接在词中间的补助用言（只有一个音节的词干）
+const KO_AUX = new Set(["지", "보", "주", "두", "놓", "있", "싶", "않", "말", "하", "되", "오", "가", "내"]);
+const cho = ch => Math.floor((ch.charCodeAt(0) - 0xac00) / 588);
+export const koStemOf = lemma => { const h = String(lemma).replace(/#.*$/, ""); return h.length > 1 && h.endsWith("다") ? h.slice(0, -1) : h; };
+// 返回词在句中所有可能的位置 [[起, 止], …]（没有就是空数组）
+export function koFindAll(text, lemma) {
+  const stem = koStemOf(lemma); if (!stem) return [];
+  const out = [];
+  for (let i = text.indexOf(stem); i >= 0; i = text.indexOf(stem, i + 1)) out.push([i, i + stem.length]);
+  const last = stem[stem.length - 1]; if (!isHangul(last)) return out;
+  const pre = stem.slice(0, -1);
+  for (let i = 0; i + pre.length < text.length; i++) {
+    if (pre && !text.startsWith(pre, i)) continue;
+    if (!pre && i > 0 && isHangul(text[i - 1]) && !KO_AUX.has(stem)) continue; // 单音节词干只在一个词的开头找（补助动词 -어 주다、-어 보다、-어지다 等可以接在词中间）
+    const ch = text[i + pre.length];
+    if (isHangul(ch) && ch !== last && cho(ch) === cho(last)) out.push([i, i + pre.length + 1]);
+  }
+  // 르 不规则：모르다→몰라요、부르다→불러요（词干倒数第二个音节加收音 ㄹ）
+  if (last === "르" && pre && isHangul(pre[pre.length - 1])) { const p2 = pre.slice(0, -1) + String.fromCharCode(pre.charCodeAt(pre.length - 1) + 8 * ((pre.charCodeAt(pre.length - 1) - 0xac00) % 28 === 0)); for (let i = text.indexOf(p2); i >= 0; i = text.indexOf(p2, i + 1)) out.push([i, i + p2.length]); }
+  return out;
+}
+export const koFind = (text, lemma) => koFindAll(text, lemma)[0] || null;
+// lemmas：AI 给的原形；lookup(原形) → 词键候选；known(词键)。
+// 不合格（返回 hit=false）：目标词不在原形里或句中找不到；有原形在句中找不到（AI 写错原形）；有一个词（按空格分）没有任何原形对得上（可能漏报了生词）
+export function checkKo(text, lemmas, target, lookup, known) {
+  const bad = { hit: false, spans: [], unknown: [], names: [], extra: 0 };
+  if (!Array.isArray(lemmas) || !lemmas.length) return bad;
+  const th = String(target).replace(/#.*$/, "");
+  const ls = [...new Set(lemmas.map(x => String(x || "").trim()).filter(Boolean))];
+  // 이다（이에요、예요、입니다，在元音后常常整个省掉）不核对位置
+  const found = ls.filter(l => l !== "이다").map(l => [l, koFindAll(text, l)]);
+  if (found.some(([, f]) => !f.length)) return bad;
+  const tg = found.find(([l]) => l === th); if (!tg) return bad;
+  // 每个「词」（空格分开、去掉标点）至少有一个原形可能落在里面
+  const cover = new Set(); for (const [, fs] of found) for (const [a, b] of fs) for (let i = a; i < b; i++) cover.add(i);
+  for (const m of text.matchAll(/[가-힣]+/g)) { let ok = false; for (let i = m.index; i < m.index + m[0].length; i++) if (cover.has(i)) { ok = true; break; } if (!ok) return bad; }
+  const unknown = [];
+  for (const [l] of found) { if (l === th) continue; const c = lookup(l); if (!c.length) { if (!unknown.includes(l)) unknown.push(l); continue; } if (!known(c[0]) && !unknown.includes(c[0])) unknown.push(c[0]); }
+  // 目标词的位置：词干原样出现的优先，其次在一个词开头的，最后是接在词中间的
+  const stem = koStemOf(th), score = ([a, b]) => (text.slice(a, b) === stem ? 0 : a === 0 || !isHangul(text[a - 1]) ? 1 : 2);
+  const best = tg[1].slice().sort((x, y) => score(x) - score(y) || x[0] - y[0])[0];
+  return { hit: true, spans: [best], unknown, names: [], extra: unknown.length };
 }

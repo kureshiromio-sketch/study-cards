@@ -38,7 +38,9 @@
 | `shared/store.js` | 账号、数据、同步的统一入口。各 App 只通过 `createStore` 读写，不直接碰 IndexedDB 或 `items` 表。登录、Google 登录、注册、重设密码也在这里。启动时本地数据库被同源的其他页面占用超过约 8 秒，会显示占用提示 |
 | `shared/account.js` | 共用的账号区界面 `renderAccount`：Google 登录、邮箱登录、注册、忘记密码、修改密码。传入 `ai` 选项时，在账号区下方显示「AI 服务」一节 |
 | `shared/ai.js` | 共用的 AI 接入 `createAI`：密钥只写不读、请求经云端函数 `ai-proxy` 代发、用量和上限、机器翻译 `ai.translate`、设置界面 `renderAISettings`、错误提示 `aiError` |
+| `shared/ai-call.js` | AI 请求组装和响应读取的纯函数（#54）：`aiRequest` 按服务商和型号定额度（思考型号放大、Claude 下拉型号 effort low、DeepSeek 旧名换算），`aiResult` 只取正文并统一结束原因，`aiStopError` 统一「超出长度上限、拒绝、未返回内容」三种提示。书读、单词go 直接引入；`learn-gen` 构建时原样内联 |
 | `shared/kuromoji.js` | 日语分词库的加载入口 `loadKuromoji()`：调用时才从 `vendor/kuromoji/` 下载，同一页面只加载一次，失败可重试。下载前先等接管页面的 `sw.js` 认识共用缓存（最多 10 秒），见下面「共用的大文件」 |
+| `shared/press.js`、`shared/press.css` | 按钮按下反馈 `installPress({ sound })`：给元素加 `data-press="primary | secondary | icon | row | card"`，按下立刻有位移、缩放或变色，手指移出或页面滚动就取消；松开按类型出声，主按钮和开关在安卓上震动 10ms。开关整行可点 `switchRow()`（`role="switch"`，键盘空格、回车可切换）。系统开了「减少动态效果」时只变颜色。演示页 `tests/integration/press.html` |
 
 各 App 的 `sw.js` 离线清单要包含入口脚本直接或间接引用的全部共享模块，`tests/integration/sw-shell.test.mjs` 会检查。
 
@@ -65,6 +67,7 @@
   - 书读：`rb rbt rbx rbg rbp`。见 `reader/reader.js`。
   - 单词go：`wgt wgw wgs wgc wgn wgconf`。见 `wordgo/wordgo.js`。
   - 单词本各 App 共用：deck `vocabulary-book`。
+- 记录的 `id` 可以含任意字符（日语 `表记|读音`、韩语 `词#同形号`、空格、引号、反斜杠）。`shared/db-guard.js` 拼 PostgREST 过滤条件时一律用 `pgQuote()` 加引号转义，按 id 列表查询时用 `idBatches()` 按网址长度分批（#81）。词键本身的要求（NFC、上线后不变）见 #59。
 - 本机数据放在 IndexedDB `study-cards`，四个 App 共用。记录带账号归属，换账号时原子切换，标了 `local` 的记录永不上传。
 - AI 相关的表和函数：
   - 迁移 002：`ai_keys`、`ai_prefs`、`ai_usage`，密钥本身在 Supabase Vault。能读出密钥明文的函数只给 `service_role`。

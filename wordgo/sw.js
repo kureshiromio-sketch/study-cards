@@ -1,7 +1,7 @@
 // 单词go 的离线缓存（只管 wordgo- 开头的缓存，不动其他 App 的）
-const CACHE = "wordgo-1.05"; // 跟 wordgo.js 的 VERSION 一起改
+const CACHE = "wordgo-1.06"; // 跟 wordgo.js 的 VERSION 一起改
 const DATA = "wordgo-data-v1"; // 词库：大文件，下载一次就一直用缓存（词库更新时改这里的版本）
-const SHELL = ["./", "index.html", "wordgo.css", "wordgo.js", "core.js", "manifest.webmanifest", "manifest-dog.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/gull/icon.svg", "icons/gull/icon-180.png", "icons/gull/icon-192.png", "icons/gull/icon-512.png", "icons/dog/icon.svg", "icons/dog/icon-180.png", "icons/dog/icon-192.png", "icons/dog/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js"];
+const SHELL = ["./", "index.html", "wordgo.css", "wordgo.js", "core.js", "vocab-test-v2.js", "vocab-profile.js", "manifest.webmanifest", "manifest-dog.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/gull/icon.svg", "icons/gull/icon-180.png", "icons/gull/icon-192.png", "icons/gull/icon-512.png", "icons/dog/icon.svg", "icons/dog/mascot.svg", "icons/dog/icon-180.png", "icons/dog/icon-192.png", "icons/dog/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js", "../shared/ai-call.js", "../shared/kuromoji.js", "../shared/press.js", "../shared/press.css"];
 // ---- 共用的日语分词库缓存：这一段在 reader/sw.js 和 wordgo/sw.js 里必须逐字相同（tests/integration/vendor.test.cjs 会核对）----
 // 日语分词库和词典在根目录 vendor/kuromoji/（约 18 MB），书读和单词go 共用同一份缓存：下载一次就一直用，不随 App 版本删除。
 // 缓存名不能以任何 App 的缓存前缀（study-cards- shudu- wordgo- zhiwanwu-）开头，否则会被各自的清理删掉。
@@ -32,7 +32,23 @@ async function adoptVendor(prefix) {
 self.addEventListener("message", e => { if (e.data === "vendor-kuromoji?" && e.ports[0]) e.ports[0].postMessage(VENDOR); });
 // ---- 共用段结束 ----
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(adoptVendor("wordgo-").then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith("wordgo-") && k !== CACHE && k !== DATA).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// 词库文件更新：只换改过的那几个文件，不让所有人重下全部词库。DATA_REV 里写每组文件的当前版本，缓存里记着的版本不同就删掉这组旧文件（下次用到时重新下载）
+// ja：1.05 时日语只对内部测试开放，1.06 正式开放并换了词库（词键、释义都有变化）
+const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ } };
+async function refreshData() {
+  try {
+    const c = await caches.open(DATA); const mark = new URL("data/.rev", self.location).href;
+    const old = await c.match(mark).then(r => (r ? r.json() : {})).catch(() => ({}));
+    let changed = false;
+    for (const [k, { v, re }] of Object.entries(DATA_REV)) {
+      if (old[k] === v) continue;
+      for (const req of await c.keys()) if (re.test(new URL(req.url).pathname)) await c.delete(req);
+      old[k] = v; changed = true;
+    }
+    if (changed) await c.put(mark, new Response(JSON.stringify(old), { headers: { "Content-Type": "application/json" } }));
+  } catch {}
+}
+self.addEventListener("activate", e => { e.waitUntil(adoptVendor("wordgo-").then(refreshData).then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith("wordgo-") && k !== CACHE && k !== DATA).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);

@@ -1,0 +1,71 @@
+/* 按钮按下反馈（#91，方向 D，规格：单词go/设计稿/按钮互动/按钮互动规格-D定稿.md）。
+   用法：给元素加 data-press="primary | secondary | icon | row | card"，开关整行用 shared/press.js 的 switchRow()。
+   按下时 press.js 给元素加 .is-pressed；只用位移、缩放、颜色三种变化。
+   颜色跟各 App 的变量走：主色 --btn（没有时 --accent），厚度边 --btn-edge（没有时用主色加深），浅色 --accent-soft。App 可以直接改下面三个变量。 */
+:root {
+  --press-pri: var(--btn, var(--accent, #1E90FF));
+  --press-edge: var(--btn-edge, color-mix(in srgb, var(--press-pri) 68%, #000));
+  --press-chip: var(--accent-soft, #EAF4FF);
+}
+[data-press] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+
+/* 主按钮：底部 5px 厚度边，按下 34ms 内下沉 5px、厚度边消失，松开 250ms 略过冲弹回 */
+[data-press="primary"] { box-shadow: 0 5px 0 var(--press-edge); margin-bottom: 5px; transform: translateY(0);
+  transition: transform 250ms cubic-bezier(.3,.7,.4,1.5), box-shadow 250ms cubic-bezier(.3,.7,.4,1.5); }
+[data-press="primary"].is-pressed { transform: translateY(5px); box-shadow: 0 0 0 var(--press-edge); transition-duration: 34ms; transition-timing-function: ease-out; }
+
+/* 次按钮、图标按钮、列表行、卡片：80ms 内缩小、变浅色，松开 200ms 复原 */
+[data-press="secondary"], [data-press="icon"], [data-press="row"], [data-press="card"], .press-switch {
+  transition: transform 200ms ease-out, background-color 200ms ease-out, box-shadow 200ms ease-out; }
+[data-press="secondary"].is-pressed { transform: scale(.97); background-color: var(--press-chip); transition-duration: 80ms; }
+[data-press="icon"].is-pressed { transform: scale(.92); background-color: var(--press-chip); box-shadow: 0 0 0 6px var(--press-chip); transition-duration: 80ms; }
+[data-press="row"].is-pressed { background-color: var(--press-chip); transition-duration: 80ms; }
+[data-press="card"].is-pressed { transform: scale(.98); background-color: var(--press-chip); transition-duration: 80ms; }
+
+/* 不能点：透明度 45%，按下没有任何变化 */
+:where([data-press]:disabled, [data-press][aria-disabled="true"]) { opacity: .45; cursor: default; } /* 用 :where 降低优先级：App 自己定了某个不能点的按钮怎么显示时以 App 为准 */
+[data-press]:disabled.is-pressed, [data-press][aria-disabled="true"].is-pressed { transform: none; background-color: inherit; }
+
+/* 开关整行：整行是一个控件（role="switch"），点文字也切换；高度不小于 48px */
+.press-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 12px; margin: 0 -12px;
+  border-radius: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.press-switch.is-pressed { transform: scale(.98); background-color: var(--press-chip); transition-duration: 80ms; }
+.press-switch:focus-visible { outline: 2px solid var(--press-pri); outline-offset: 2px; }
+.press-switch .press-sw { position: relative; flex: none; width: 48px; height: 28px; border-radius: 14px; background: var(--line, #D6E7FB); transition: background-color 180ms ease-out; }
+.press-switch .press-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: left 180ms cubic-bezier(.3,.7,.4,1.4), width 180ms cubic-bezier(.3,.7,.4,1.4); }
+.press-switch[aria-checked="true"] .press-sw { background: var(--press-pri); }
+.press-switch[aria-checked="true"] .press-sw::after { left: 23px; }
+.press-switch.is-pressed .press-sw::after { width: 32px; transition-duration: 80ms; }                 /* 按下：圆钮横向拉长 */
+.press-switch.is-pressed[aria-checked="true"] .press-sw::after { left: 13px; }                         /* 已开时向左拉长，右边缘不动 */
+.press-switch[aria-disabled="true"] { opacity: .45; cursor: default; }
+.press-switch[aria-disabled="true"].is-pressed { transform: none; background-color: transparent; }
+.press-switch[aria-disabled="true"].is-pressed .press-sw::after { width: 22px; }
+
+/* 原生勾选框做的开关整行：<label data-press="switch"><span>文字</span><input type="checkbox" role="switch"></label> */
+label[data-press="switch"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 12px; margin-left: -12px; margin-right: -12px;
+  border-radius: 12px; cursor: pointer; user-select: none; -webkit-user-select: none; transition: transform 200ms ease-out, background-color 200ms ease-out; }
+label[data-press="switch"].is-pressed { transform: scale(.98); background-color: var(--press-chip); transition-duration: 80ms; }
+label[data-press="switch"] > input[type="checkbox"] { -webkit-appearance: none; appearance: none; position: relative; flex: none; order: 2; width: 48px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 0;
+  border-radius: 14px; background: var(--line, #D6E7FB); cursor: pointer; transition: background-color 180ms ease-out; }
+label[data-press="switch"] > input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: left 180ms cubic-bezier(.3,.7,.4,1.4), width 180ms cubic-bezier(.3,.7,.4,1.4); }
+label[data-press="switch"] > input[type="checkbox"]:checked { background: var(--press-pri); }
+label[data-press="switch"] > input[type="checkbox"]:checked::after { left: 23px; }
+label[data-press="switch"].is-pressed > input[type="checkbox"]::after { width: 32px; transition-duration: 80ms; }
+label[data-press="switch"].is-pressed > input[type="checkbox"]:checked::after { left: 13px; }
+label[data-press="switch"] > input[type="checkbox"]:focus-visible { outline: 2px solid var(--press-pri); outline-offset: 2px; }
+label[data-press="switch"]:has(> input:disabled) { opacity: .45; cursor: default; }
+label[data-press="switch"]:has(> input:disabled).is-pressed { transform: none; background-color: transparent; }
+
+/* 系统「减少动态效果」：只变颜色，不位移、不缩放、不做过渡 */
+@media (prefers-reduced-motion: reduce) {
+  [data-press], .press-switch, .press-switch .press-sw, .press-switch .press-sw::after,
+  label[data-press="switch"] > input, label[data-press="switch"] > input::after { transition: none !important; }
+  [data-press].is-pressed, .press-switch.is-pressed { transform: none !important; }
+  [data-press="primary"].is-pressed { box-shadow: 0 5px 0 var(--press-edge); filter: brightness(.9); }
+  .press-switch.is-pressed .press-sw::after { width: 22px; }
+  .press-switch.is-pressed[aria-checked="true"] .press-sw::after { left: 23px; }
+  label[data-press="switch"].is-pressed > input::after { width: 22px; }
+  label[data-press="switch"].is-pressed > input:checked::after { left: 23px; }
+}
