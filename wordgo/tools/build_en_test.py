@@ -223,6 +223,15 @@ for lv in range(1, 26):
             f = OF_REP[h]; e2, why2 = entry(f, by[f])
             if e2: e2.insert(1, lv); e2 += [h, "ecdict"]; rows.append(e2)
             else: print("代表词没有释义", f, why2)
+# ECDICT 的旧写法：作「好像」讲的「象」改成「像」（大象、现象、象征、象甲 等不动）；只列实际出现的写法
+XIANG = [("a象闪电一样", "像闪电一样的"), ("蝥", "螯"), ("膺象", "赝像"), ("偶象", "偶像"), ("摄象", "摄像"), ("相象", "相像"), ("象是", "像是"),
+         ("prep. 象，", "prep. 像，")] + [("象" + x, "像" + x) for x in
+         ["猪", "下", "吉", "风筝", "巨浪", "肝", "要", "薄", "马", "鬼", "公", "螯", "猫", "天", "黑", "蒙", "结"]]
+def xiang(t):
+    for a, b in XIANG: t = t.replace(a, b)
+    return t
+for row in rows:
+    row[3] = xiang(row[3]); row[5] = xiang(row[5])
 cols = ["w", "lv", "ph", "mean", "pos", "short", "frq", "bnc", "tags", "forms", "of", "src"]
 sha = hashlib.sha256(open(src, "rb").read()).hexdigest()
 outd = {"v": 1, "src": f"ECDICT (MIT, Copyright (c) 2017 Linwei) ecdict.csv sha256 {sha[:16]}；词族表 Nation (2017) BNC/COCA",
