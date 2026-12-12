@@ -433,6 +433,21 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T58 英语句子不算合格日语例句', !(await p.$('.study-card .all-sents .s')) && !((await idbAll(p)).find(x => x.id === 'wgs_ja_書く|かく')?.data.s || []).length);
     ok('T58 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T58b 日语词典下载失败：提示「日语词典加载失败」和「重试」；恢复后点重试能生成；下载期间提示正在下载
+  { const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3 })], 1) });
+    st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私はそう思います。', '明日は雨だと思う。', 'それはいいと思いました。', '母も同じことを思った。'].map(t => ({ t, m: '想', p: 'v' })) })) });
+    let block = true, slow = null; await c.route(/\/vendor\/kuromoji\//, async r => { if (block) return r.abort(); if (slow) await slow; return r.fallback(); });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/word/' + encodeURIComponent('思う|おもう')); await p.waitForSelector('.study-card .retry-gen', { timeout: 20000 }).catch(() => {});
+    const why = await p.textContent('.study-card .all-sents').catch(() => '');
+    ok('T58b 日语词典下载失败：显示「日语词典加载失败」和「重试」，没有发例句请求', /日语词典加载失败/.test(why) && !!(await p.$('.study-card .retry-gen')) && st.calls === 0, why);
+    block = false; let go; slow = new Promise(r => (go = r));
+    await p.click('.study-card .retry-gen'); await p.waitForTimeout(400);
+    const wait = await p.textContent('.study-card .all-sents').catch(() => '');
+    go(); await p.waitForSelector('.study-card .all-sents .s', { timeout: 60000 }).catch(() => {});
+    ok('T58b 下载期间提示正在下载日语词典；恢复后点「重试」生成出例句', /正在下载日语词典/.test(wait) && (await p.$$('.study-card .all-sents .s')).length === 3, wait);
+    ok('T58b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');

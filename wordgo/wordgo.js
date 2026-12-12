@@ -542,7 +542,8 @@ Targets:
 ${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMean(entry(x.w))}` : ""} (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
 }
 // 日语句子收下时就分好词（分词库在 genFor 开始前已载入）
-let jaTok = null;
+let jaTok = null, jaTokWait = false;
+const refreshWaits = () => $$(".gen-wait").forEach(el => { el.textContent = genWaitText(); });
 const cleanSent = (s, model) => ({ en: String(s.en ?? s.t).trim().slice(0, 300), ...(curLang === "ja" && jaTok ? { k: C.jaPack(jaTok.tokenize(String(s.en ?? s.t).trim().slice(0, 300))) } : {}), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model });
 // 回答里的 word → 请求里的词键：英语原样；日韩照抄了词键就用它，只写了词头（或读音）就按词头找回
 function sentWord(raw, list) {
@@ -593,7 +594,11 @@ function sentTarget(w, L = curLang) {
 // 流式请求：每收到一句合格的就存下并通知界面显示（#42）；中途失败时已显示的句子保留，下次只补缺的
 async function genFor(words) {
   const ep = epoch, L = curLang;
-  if (L === "ja" && !jaTok) { jaTok = await loadKuromoji(); if (ep !== epoch) return; } // 日语：先载入分词库（第一次约 18MB），失败时抛出「日语词典加载失败」，可重试
+  if (L === "ja" && !jaTok) {
+    jaTokWait = true; refreshWaits();
+    try { jaTok = await loadKuromoji(); } finally { jaTokWait = false; }
+    if (ep !== epoch) return;
+  } // 日语：先载入分词库（第一次约 18MB），失败时抛出「日语词典加载失败」，可重试
   const max = conf(L).maxExtra;
   const pool = new Map(words.map(w => [w, validSentences(w, L).map(s => ({ ...s, c: sentenceOk(s, w, max) }))]));
   const target = new Map(words.map(w => [w, sentTarget(w, L)]));
@@ -1393,6 +1398,8 @@ function studySents(w) {
   return out;
 }
 // 没有例句时的原因
+// 日语第一次生成例句前要下载分词词典（约 18MB），这期间提示下载；失败时显示原因和「重试」（走例句生成失败的流程）
+const genWaitText = () => (jaTokWait ? "正在下载日语词典（约 18 MB，只下载一次）…" : "生成中…");
 function whyNoSent(w) {
   const A = aiConf(); const d = wgsOf(w);
   return A.off ? "AI 未启用" : A.why ? A.why : gen.failed.has(w) ? "例句生成失败：" + gen.failed.get(w).msg : gen.noKey ? gen.err || "未设置 API 密钥"
@@ -1418,7 +1425,7 @@ function renderSentList(w, cur, alive, study) {
   box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}" data-en="${esc(s.en)}">
       <div class="s-row"><div class="s-txt" role="button">${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="显示释义和译文" aria-expanded="false">${ICON.eyeOff}</button></div>
       <div class="s-more" hidden>${s.m ? `<div class="s-m">本句：${esc(s.m)}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>
-      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">生成中…</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
+      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
@@ -1689,7 +1696,7 @@ function showQuiz() {
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en">${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
-          : `<div class="sent-en"><b>${headHTML(x.w)}</b></div><p class="muted">${pending ? "例句生成中…" : esc(whyNoSent(x.w))}</p>${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
+          : `<div class="sent-en"><b>${headHTML(x.w)}</b></div><p class="muted">${pending ? (jaTokWait ? genWaitText() : "例句生成中…") : esc(whyNoSent(x.w))}</p>${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
       <button class="icon-btn say-btn" id="say-s" aria-label="朗读">🔊</button>
     </div>
     <div class="card" id="qbox"></div>
