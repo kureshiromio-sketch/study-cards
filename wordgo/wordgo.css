@@ -383,3 +383,39 @@ body.studying #view { overflow-x: clip; }
 .ws-kanji .okuri { color: var(--muted, #6b7a90); }
 /* 提示条在长按查词弹层（z-index 30）之上：弹层里加入、移出单词本时看得到提示（R55-10） */
 #toast { z-index: 40; }
+/* 学习卡片 v3：第 1 栏首行释义 + 眼睛，展开后虚线下面是词典释义 */
+.mean-first { flex: 1; min-width: 0; font-size: calc(15px * var(--fs, 1)); font-weight: 600; color: var(--c-ink); }
+.mean-eye { color: var(--c-sub); }
+.mean-eye[aria-expanded="true"] { color: var(--c-pri); }
+.wgrp .mean-more { border-top: 1px dashed var(--c-line); margin-top: 6px; padding-top: 6px; }
+/* 播放点（卡片 v3）：能朗读的文字前面一个实心圆；例句 22px、大单词 28px、题目句 26px；点击区向外扩到 40×40，不挤文字 */
+.pdot { position: relative; display: inline-flex; vertical-align: top; width: 22px; height: 22px; margin: calc((1.6em - 22px) / 2) 8px 0 0; color: var(--c-pri); flex-shrink: 0; }
+.pdot::before { content: ""; position: absolute; inset: -9px; }
+.pdot svg { width: 100%; height: 100%; }
+.pdot .pd-pause, .speaking > .pdot .pd-play { display: none; }
+.speaking > .pdot .pd-pause { display: block; }
+.word-card .wline .w > .pdot { width: 28px; height: 28px; vertical-align: middle; margin: -4px 8px 0 0; }
+.sent-en > .pdot { width: 26px; height: 26px; margin-top: calc((1.6em - 26px) / 2); }
+.s-txt:has(ruby) > .pdot { margin-top: calc((2em - 22px) / 2); }
+.sent-en.speaking { background: var(--c-chip); border-radius: 8px; }
+.tk.rd { background: var(--c-grp); border-radius: 4px; }
+/* 按下 80ms 内整句变底色（按钮互动 D） */
+.s-txt:active, .sent-en:active, .word-card .wline .w.say-w:active { background: var(--c-chip); border-radius: 8px; transition: background 80ms; }
+/* 长按查词动效（卡片 v3）：按住 560ms 内缩到 88%、底色渐变；按满弹回 100% 并变选中色；弹层 320ms 滑入（轻微过冲），关闭 200ms 滑出 */
+.s-txt .tk { display: inline-block; transition: transform 150ms ease-out, background-color 150ms; border-radius: 4px; }
+.s-txt .tk.pressing { transform: scale(.88); background: rgba(30,144,255,.18); transition: transform 560ms linear, background-color 560ms linear; }
+.s-txt .tk.sel { animation: tk-pop 220ms cubic-bezier(.3,.7,.4,1.5); }
+@keyframes tk-pop { from { transform: scale(.88); } to { transform: scale(1); } }
+html[data-theme="light"] .tk.sel, :root .tk.sel { background: #BFDDFF; }
+html[data-theme="dark"] .tk.sel { background: #2A5299; }
+.wsheet-mask { animation: ws-fade 200ms ease-out; }
+.wsheet { animation: ws-in 320ms cubic-bezier(.2,.9,.3,1.12); }
+.wsheet-mask-out { position: fixed; inset: 0; z-index: 30; background: rgba(0,35,102,.28); display: flex; align-items: flex-end; justify-content: center; animation: ws-fade 200ms ease-in reverse forwards; pointer-events: none; }
+.wsheet-out { width: 100%; max-width: 640px; max-height: 80vh; overflow: hidden; background: var(--c-card); border-radius: 22px 22px 0 0; padding: 10px 16px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 8px; animation: ws-out 200ms ease-in forwards; }
+@keyframes ws-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ws-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes ws-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .s-txt .tk, .s-txt .tk.pressing { transform: none; transition: background-color 0s; }
+  .s-txt .tk.sel, .wsheet-mask, .wsheet { animation: none; }
+}
