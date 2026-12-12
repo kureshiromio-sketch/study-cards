@@ -1529,11 +1529,11 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     let r = await claudeCase('claude-haiku-5-5', 'think');
     const b0 = r.sent[0] || {}, b1 = r.sent[1] || {};
     ok('T45 Claude 下拉型号：请求带 effort low，额度放大到至少 4000', b0.output_config?.effort === 'low' && b0.max_tokens >= 4000, JSON.stringify({ max: b0.max_tokens, oc: b0.output_config }));
-    ok('T45 只有思考块、被截断：加大额度重试一次，仍截断时提示「AI 输出被截断」，不再说「未返回内容」', r.sent.length === 2 && b1.max_tokens === b0.max_tokens * 2 && /AI 输出被截断/.test(r.text) && !/未返回内容/.test(r.text), JSON.stringify({ calls: r.sent.length, max: r.sent.map(b => b.max_tokens), text: r.text }));
+    ok('T45 只有思考块、被截断：加大额度重试一次，仍截断时提示「AI 输出超出长度上限」，不再说「未返回内容」', r.sent.length === 2 && b1.max_tokens === b0.max_tokens * 2 && /AI 输出超出长度上限/.test(r.text) && !/未返回内容/.test(r.text), JSON.stringify({ calls: r.sent.length, max: r.sent.map(b => b.max_tokens), text: r.text }));
     r = await claudeCase('claude-haiku-5-5', n => (n === 1 ? 'think' : 'ok'));
     ok('T45 第一次被截断、加大额度后正常：例句照常显示', r.n === 3 && r.sent.length === 2, JSON.stringify({ calls: r.sent.length, n: r.n, text: r.text.slice(0, 120) }));
     r = await claudeCase('claude-haiku-5-5', 'refusal');
-    ok('T45 AI 拒绝（stop_reason=refusal）：提示「AI 拒绝了这个请求」，不重试', /AI 拒绝了这个请求/.test(r.text) && r.sent.length === 1, JSON.stringify({ calls: r.sent.length, text: r.text }));
+    ok('T45 AI 拒绝（stop_reason=refusal）：提示「AI 拒绝处理此请求」，不重试', /AI 拒绝处理此请求/.test(r.text) && r.sent.length === 1, JSON.stringify({ calls: r.sent.length, text: r.text }));
     r = await claudeCase('claude-haiku-4-5', 'ok');
     ok('T45 自定义的旧型号：只放大额度，不带 effort', r.n === 3 && !r.sent[0]?.output_config && r.sent[0]?.max_tokens >= 4000, JSON.stringify({ oc: r.sent[0]?.output_config, max: r.sent[0]?.max_tokens, n: r.n, calls: r.sent.length, text: r.text }));
     ok('T45 没有脚本错误', !r.errors.length, r.errors.join(';')); }

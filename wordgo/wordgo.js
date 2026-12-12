@@ -16,6 +16,7 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
+import { aiRequest, aiResult, aiStopError, stopKind } from "../shared/ai-call.js";
 import * as C from "./core.js?v=1.06";
 import * as V2 from "./vocab-test-v2.js?v=1.06";
 import * as VP from "./vocab-profile.js?v=1.06";
@@ -505,11 +506,8 @@ async function callAI(system, user, maxTokens = 2500, onText) {
   if (!A.model) throw new Error("未设置模型");
   let auth; try { auth = await ai.headers(); } catch (e) { throw Object.assign(e, { noKey: true }); }
   const ep = epoch;
-  const stream = onText ? (A.p === "claude" ? { stream: true } : { stream: true, ...(A.p !== "custom" ? { stream_options: { include_usage: true } } : {}) }) : {};
-  // Claude：现在的型号默认会先「思考」，思考用的 token 也算在 max_tokens 里。额度放大到 4 倍（至少 4000，和 OpenAI 一样），
-  // 下拉里的型号再把思考深度设为 low；自定义型号可能是不支持 effort 的旧型号，只放大额度。不发 thinking disabled（Sonnet 5.5、Opus 5.5 会报错）
-  const known = (PROVIDERS.claude.models || []).some(([id]) => id === A.model);
-  let boost = 1; // 输出被截断（stop_reason=max_tokens）时额度再翻倍重试一次
+  // 请求组装和响应读取用共用的 shared/ai-call.js（#54）：思考型号放大额度、Claude 下拉型号设 effort low、统一结束原因和提示用语
+  let boost = 1; // 输出被截断时额度翻倍重试一次
   for (let attempt = 0; ; attempt++) {
     const ac = new AbortController(); aborters.add(ac);
     let timedOut = false, timer = 0, stop = "";
@@ -518,16 +516,9 @@ async function callAI(system, user, maxTokens = 2500, onText) {
     arm();
     let res, err, text = "";
     try {
-      if (A.p === "claude") {
-        res = await fetch(ai.url("claude") + "/v1/messages", { method: "POST", signal: ac.signal,
-          headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...auth },
-          body: JSON.stringify({ model: A.model, max_tokens: Math.max(4000, maxTokens * 4) * boost, ...(known ? { output_config: { effort: "low" } } : {}), ...stream, system, messages: [{ role: "user", content: user }] }) });
-      } else {
-        const tokenField = A.p === "openai" ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens };
-        res = await fetch(ai.url(A.p) + "/chat/completions", { method: "POST", signal: ac.signal,
-          headers: { "Content-Type": "application/json", ...auth },
-          body: JSON.stringify({ model: A.model, ...tokenField, ...stream, ...(PROVIDERS[A.p].json ? { response_format: { type: "json_object" } } : {}), messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
-      }
+      const q = aiRequest(A.p, { model: A.model, system, user, maxTokens, json: !!PROVIDERS[A.p]?.json, stream: !!onText, boost });
+      res = await fetch(ai.url(A.p) + q.path, { method: "POST", signal: ac.signal,
+        headers: { "content-type": "application/json", ...q.headers, ...auth }, body: JSON.stringify(q.body) });
       if (res.ok && onText && /event-stream/.test(res.headers.get("content-type") || "")) {
         const rd = res.body.getReader(); const dec = new TextDecoder(); let buf = "", ended = false;
         for (;;) {
@@ -535,7 +526,7 @@ async function callAI(system, user, maxTokens = 2500, onText) {
           if (ep !== epoch) { try { ac.abort(); } catch {} break; }
           arm();
           const r = C.sseText(buf, done ? dec.decode() + "\n" : dec.decode(value, { stream: true })); buf = r.buf;
-          if (r.stop) stop = r.stop;
+          if (r.stop) stop = stopKind(A.p, r.stop);
           if (r.text) { text += r.text; onText(text); }
           if (r.end) ended = true;
           // 中途的错误事件、没有结束标记就断开：和断网一样处理（已显示的句子保留，自动再请求一次补缺的），不当作格式错误（R55-1）
@@ -559,16 +550,12 @@ async function callAI(system, user, maxTokens = 2500, onText) {
     }
     if (!res.streamed) {
       let j; try { j = await res.json(); } catch { throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" }); }
-      text = A.p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
-      if (A.p === "claude") stop = j.stop_reason || "";
+      const r = aiResult(A.p, j); text = r.text; stop = r.stop;
       if (text && onText) onText(text);
     }
-    if (A.p === "claude" && stop === "refusal") throw Object.assign(new Error("AI 拒绝了这个请求"), { kind: "refusal" });
-    if (A.p === "claude" && stop === "max_tokens") { // 没写完（多半是思考用掉了额度）：JSON 不完整，加大额度重试一次（已经显示的句子会当作重复跳过）
-      if (boost === 1) { boost = 2; continue; }
-      throw Object.assign(new Error("AI 输出被截断"), { kind: "truncated" });
-    }
-    if (!text) throw new Error("AI 未返回内容");
+    // 没写完（多半是思考用掉了额度）：JSON 不完整，加大额度重试一次（已经显示的句子会当作重复跳过）；被拒绝不重试
+    if (stop === "truncated" && boost === 1) { boost = 2; continue; }
+    const se = aiStopError({ text, stop }); if (se) throw se;
     return { text, model: A.model };
   }
 }

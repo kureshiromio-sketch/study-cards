@@ -288,6 +288,7 @@ export function sseText(buf, chunk) {
       const j = JSON.parse(m[1]);
       text += j.choices?.[0]?.delta?.content || (j.type === "content_block_delta" && j.delta?.type !== "thinking_delta" ? j.delta?.text || "" : "");
       if (j.type === "message_delta" && j.delta?.stop_reason) stop = j.delta.stop_reason;
+      if (j.choices?.[0]?.finish_reason) stop = j.choices[0].finish_reason; // OpenAI 兼容接口的结束原因（length = 被截断）
       if (j.type === "message_stop" || j.choices?.[0]?.finish_reason) end = true;
       // 流式中途的错误事件（Claude：type=error，如高峰时的 overloaded_error；OpenAI 兼容：error 字段）
       if (j.type === "error" || (j.error && !j.choices)) error = j.error?.message || j.error?.type || "AI 服务出错";
