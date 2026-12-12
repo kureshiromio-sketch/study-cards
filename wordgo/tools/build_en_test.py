@@ -231,6 +231,13 @@ if os.path.exists(sp):
     for ln in open(sp, encoding="utf-8"):
         p = ln.rstrip("\n").split("\t")
         if len(p) == 6: SENT[p[1]] = p
+def frame(w, forms, sent):
+    # 句式 = 短句遮掉目标词（含 forms 里的变形，找不到时按词头前缀）后的样子，a/an 合并成 a；干扰项从同句式里抽
+    ws = {w} | set(forms.split())
+    t = re.sub(r"[A-Za-z]+", lambda m: "____" if m.group().lower() in ws else m.group(), sent)
+    if "____" not in t:
+        t = re.sub(r"\b" + re.escape(w[:max(3, len(w) - 2)]) + r"[a-z]*\b", "____", sent, flags=re.I)
+    return re.sub(r"\b[Aa]n ____", lambda m: m.group()[0] + " ____", t)
 dropped = set(); kept = []
 for row in rows:
     w, lv, of = row[0], row[1], row[10]
@@ -240,9 +247,9 @@ for row in rows:
     if s5 and s5[3] == "-":
         excluded.append([w, lv, s5[5] or "unclear"]); per[lv][s5[5] or "unclear"] += 1
         per[lv]["ok" if row[11] != "ai" else "ai"] -= 1; dropped.add(w); continue
-    row += [s5[3], s5[4], s5[5]] if s5 else ["", "", ""]
+    row += [s5[3], s5[4], s5[5], frame(w, row[9], s5[3])] if s5 else ["", "", "", ""]
     kept.append(row)
-rows = [r + ["", "", ""] if r[10] else r for r in kept if not (r[10] and r[10] in dropped)]
+rows = [r + ["", "", "", ""] if r[10] else r for r in kept if not (r[10] and r[10] in dropped)]
 # ECDICT 的旧写法：作「好像」讲的「象」改成「像」（大象、现象、象征、象甲 等不动）；只列实际出现的写法
 XIANG = [("a象闪电一样", "像闪电一样的"), ("蝥", "螯"), ("膺象", "赝像"), ("偶象", "偶像"), ("摄象", "摄像"), ("相象", "相像"), ("象是", "像是"),
          ("prep. 象，", "prep. 像，")] + [("象" + x, "像" + x) for x in
@@ -252,7 +259,7 @@ def xiang(t):
     return t
 for row in rows:
     row[3] = xiang(row[3]); row[5] = xiang(row[5])
-cols = ["w", "lv", "ph", "mean", "pos", "short", "frq", "bnc", "tags", "forms", "of", "src", "sent", "sense", "note"]
+cols = ["w", "lv", "ph", "mean", "pos", "short", "frq", "bnc", "tags", "forms", "of", "src", "sent", "sense", "note", "frame"]
 sha = hashlib.sha256(open(src, "rb").read()).hexdigest()
 outd = {"v": 1, "src": f"ECDICT (MIT, Copyright (c) 2017 Linwei) ecdict.csv sha256 {sha[:16]}；词族表 Nation (2017) BNC/COCA",
         "cols": cols, "excl_codes": {"noentry": "ECDICT 没有这个词或没有中文释义", "nomean": "去掉 [网络] 等后没有可用释义",
