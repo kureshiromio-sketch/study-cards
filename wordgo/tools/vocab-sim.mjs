@@ -12,7 +12,7 @@ const root = new URL("../", import.meta.url);
 const d = JSON.parse(readFileSync(new URL("data/en.json", root)));
 const fakes = JSON.parse(readFileSync(new URL("data/en-fake.json", root)));
 // 和 wordgo.js loadDict 同一条抽样规则
-const pools = C.BANDS.map(([a, b]) => d.rows.filter(r => r[4] >= a && r[4] <= b && r[0].length > 2 && !r[0].includes("-") && !["abbr", "int", "art"].includes(r[5])).map(r => ({ w: r[0], rank: r[4] })));
+const pools = C.BANDS.map(([a, b]) => d.rows.filter(r => r[4] >= a && r[4] <= b && r[0].length > 2 && !r[0].includes("-") && !["abbr", "int", "art"].includes(r[5])).map(r => ({ w: r[0], rank: r[4], sub: (r[3] & 3) !== 0 })));
 const pop = V2.population(pools);
 const v1pools = pop.bands.map(b => b.words);
 const rankOf = new Map(pools.flat().map(e => [e.w, e.rank]));
@@ -56,6 +56,8 @@ function makeUser(gen, V50, seed) {
   for (const b of pop.bands) for (const w of b.words) if (ur() < f(w, rankOf.get(w))) { know.add(w); truth++; }
   return { know, truth };
 }
+// 逐段确认的四选一（带「不认识」）：认识的词按 c1 选对；不认识的词按虚报倾向去猜（v 或 yes），猜对率 c0，否则点「不认识」
+function confirmOk(user, beh, w, r) { if (user.know.has(w)) return r() < beh.c1; return r() < (beh.v ?? beh.yes) && r() < beh.c0; }
 function respond(user, beh, w, fake, r) {
   if (fake) return r() < beh.g;
   if (beh.yes != null) return r() < beh.yes;
@@ -101,6 +103,13 @@ function runV2(user, beh, mode, seed, max) {
     // 阈值扫描用（教研 #76 第 2 节）：每段的后验 p、下限，没测过的词数 / 其中实际不认识 / 实际认识；带中考高考标签的同样单列
     out.bandSk = e.bands.map((b, i) => { let n = 0, miss = 0, kn = 0, tn = 0, tmiss = 0, tkn = 0; for (const w of pop.bands[i].words) { if (tested.has(w)) continue; const k = user.know.has(w), tg = (tagOf.get(w) & 3) !== 0; n++; if (k) kn++; else miss++; if (tg) { tn++; if (k) tkn++; else tmiss++; } } return [b.pm, b.lo, n, miss, kn, tn, tmiss, tkn, b.n, b.yes]; });
     out.gate = e.skipGate; out.vMean = e.vMean;
+    // 方案 B 原始数据：每个可确认单位抽 15 个没测过的词模拟作答（8、10 档取前几个）。码 = (实际不认识 ? 2 : 0) + (选对 ? 1 : 0)
+    const rc = C.rng(seed * 131 + 17);
+    out.units = V2.confirmUnits(e, pop, tested, { ...V2.CONFIRM, m: 15, preT: 0.5, vMax: null, maxUnits: null }).map(u => {
+      const ws = C.shuffle(u.words.slice(), rc).slice(0, 15);
+      let miss = 0, kn = 0, tkn = 0; for (const w of u.words) { if (user.know.has(w)) kn++; else miss++; }
+      return [u.band, u.sub ? 1 : 0, u.prior.pm, u.prior.psd, u.words.length, miss, kn, ws.map(w => (user.know.has(w) ? 0 : 2) + (confirmOk(user, beh, w, rc) ? 1 : 0)).join("")];
+    });
     out.bandErr = e.bands.map((b, i) => ({ t: b.tested, err: Math.abs(b.p - pop.bands[i].words.filter(w => user.know.has(w)).length / pop.bands[i].N) }));
   }
   return out;
@@ -111,6 +120,7 @@ function oneRep(sc, i, seedBase, lite, sens) {
   const [, gen, resp, V50] = sc; const beh = RESP[resp];
   const user = makeUser(gen, V50, seedBase + i);
   const out = { truth: user.truth };
+  if (sens === "quick") { for (const k of [0, 1]) out["V2快速#" + k] = runV2(user, beh, "quick", (seedBase + i) * 2 + k + 1); return out; } // 只调快速模式
   if (sens) { out["V2完整#0"] = runV2(user, beh, "full", (seedBase + i) * 2 + 1); return out; }
   if (lite) {
     const s = (seedBase + i) * 2 + 1;
@@ -135,6 +145,7 @@ const Z5 = [-1.2816, -0.5244, 0, 0.5244, 1.2816], Z3 = [-0.9674, 0, 0.9674];
 // Beta(a,b) 的 n 个等概率分箱中点（分位 (i+0.5)/n），数值积分；只给调参用的先验变体
 function betaBins(a, b, n) { const M = 20000, xs = [], cdf = []; let c = 0; for (let i = 0; i < M; i++) { const x = (i + 0.5) / M; c += x ** (a - 1) * (1 - x) ** (b - 1); xs.push(x); cdf.push(c); }
   return Array.from({ length: n }, (_, k) => { const q = (k + 0.5) / n * c; return +xs[cdf.findIndex(y => y >= q)].toFixed(4); }); }
+function patchModes(js) { const m = JSON.parse(js); for (const k of Object.keys(m)) Object.assign(V2.MODES[k], m[k]); }
 export const PRIOR_VARIANTS = {
   // v 先验（教研 #76：v 已按联合似然更新，所以只调先验，并只用开发种子决定）
   v8: { v: betaBins(2, 8, 8), vW: Array(8).fill(1) },
@@ -195,19 +206,21 @@ function summarize(reps) {
 if (isMainThread) {
   const arg = k => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : null; };
   const coreReps = +(arg("reps") || 100), stressReps = +(arg("stress") || coreReps), seedBase = +(arg("seedBase") || 1000);
-  const onlyRe = arg("only") ? new RegExp(arg("only")) : null; const sens = process.argv.includes("--sens"); const coreOnly = process.argv.includes("--core");
+  const onlyRe = arg("only") ? new RegExp(arg("only")) : null; const sens = process.argv.includes("--quickOnly") ? "quick" : process.argv.includes("--sens"); const coreOnly = process.argv.includes("--core");
   const scs = SCENARIOS.filter(s => (!onlyRe || onlyRe.test(s[0])) && (!coreOnly || CORE.has(s[0])));
   const nw = Math.max(1, Math.min(cpus().length, 8));
   console.log(`总体 N=${pop.total}，指纹 ${pop.hash}，问题 ${pop.issues.length} 条；各段 N=${pop.bands.map(b => b.N).join(",")}`);
   console.log(`场景 ${scs.length} 个（核心 ${coreReps} 人/格，其余 ${stressReps} 人/格），种子基数 ${seedBase}，${nw} 个进程；算法 ${V2.ALGORITHM_VERSION}`);
   const pv = arg("priors") || "main"; V2.setPriors(PRIOR_VARIANTS[pv]); console.log("先验变体：" + pv);
+  // --modes '{"quick":{"probe":[0,2,4]}}'：调参时临时改测验模式参数（只用开发种子）
+  if (arg("modes")) { patchModes(arg("modes")); console.log("模式改动：" + arg("modes")); }
   const t0 = Date.now(); const results = {};
   // 每个场景的用户种子 = seedBase + 场景序号 * 100000 + i（场景之间不共用种子）
   const jobs = []; scs.forEach(sc => { const n = CORE.has(sc[0]) ? coreReps : stressReps; const si = SCENARIOS.findIndex(x => x[0] === sc[0]); for (let i = 0; i < n; i++) jobs.push([sc, si * 100000 + i]); });
   for (let i = jobs.length - 1; i > 0; i--) { const j = (i * 7919) % (i + 1); [jobs[i], jobs[j]] = [jobs[j], jobs[i]]; } // 打散，各进程负载均匀
   const per = Math.ceil(jobs.length / nw);
   const outs = await Promise.all(Array.from({ length: nw }, (_, k) => new Promise((res, rej) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.slice(k * per, (k + 1) * per), seedBase, pv, sens } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.slice(k * per, (k + 1) * per), seedBase, pv, sens, modes: arg("modes") } });
     w.on("message", res); w.on("error", rej);
   })));
   const by = {}; for (const o of outs.flat()) (by[o.sc] ||= []).push(o.r);
@@ -215,12 +228,12 @@ if (isMainThread) {
   for (const sc of scs) {
     const R = results[sc[0]] = summarize(by[sc[0]]);
     // --raw：保存 V2 完整每人每段的筛除原始数据，离线试筛除规则用：[gate, vMean, est, lo, [[pm, lo, 未测词数, 其中不认识, 其中认识, 标签词数, 标签不认识, 标签认识, 段内已测, 段内认识], …]]
-    if (process.argv.includes("--raw")) R.raw = by[sc[0]].map(r => r["V2完整#0"]).filter(a => a && a.bandSk).map(a => [a.gate ? 1 : 0, a.vMean, a.est, a.lo, a.bandSk]);
+    if (process.argv.includes("--raw")) R.raw = by[sc[0]].map(r => r["V2完整#0"]).filter(a => a && a.bandSk).map(a => [a.gate ? 1 : 0, a.vMean, a.est, a.lo, a.bandSk, a.units]);
     for (const m of METHODS) { const x = R[m]; if (!x) continue; console.log([sc[0] + (CORE.has(sc[0]) ? "*" : ""), R.truthMean, m, x.bias, x.relMAE, x.retestSD, x.cover90, x.width, x.realMedian, x.ops, x.lowQuality ?? "", x.skip ? x.skip.cand : "", x.skip ? x.skip.missRate ?? "不适用" : ""].join("\t")); }
   }
   console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
   const out = arg("out"); if (out) writeFileSync(out, JSON.stringify({ algorithm: V2.ALGORITHM_VERSION, commit: process.env.COMMIT || null, priorVariant: pv, sens, priors: V2.PRIORS, modes: V2.MODES, skip: V2.SKIP, population: { N: pop.total, hash: pop.hash, bands: pop.bands.map(b => ({ a: b.a, b: b.b, N: b.N, rankMid: b.rankMid })) }, coreReps, stressReps, seedBase, results }, null, 1));
 } else {
-  const { jobs, seedBase, pv, sens } = workerData; V2.setPriors(PRIOR_VARIANTS[pv]);
+  const { jobs, seedBase, pv, sens, modes } = workerData; V2.setPriors(PRIOR_VARIANTS[pv]); if (modes) patchModes(modes);
   parentPort.postMessage(jobs.map(([sc, i]) => ({ sc: sc[0], r: oneRep(sc, i, seedBase, !CORE.has(sc[0]), sens) })));
 }

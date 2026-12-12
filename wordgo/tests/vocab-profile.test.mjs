@@ -11,7 +11,7 @@ const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " 
 const root = new URL("../", import.meta.url);
 const d = JSON.parse(readFileSync(new URL("data/en.json", root)));
 const fakes = JSON.parse(readFileSync(new URL("data/en-fake.json", root)));
-const pools = C.BANDS.map(([a, b]) => d.rows.filter(r => r[4] >= a && r[4] <= b && r[0].length > 2 && !r[0].includes("-") && !["abbr", "int", "art"].includes(r[5])).map(r => ({ w: r[0], rank: r[4] })));
+const pools = C.BANDS.map(([a, b]) => d.rows.filter(r => r[4] >= a && r[4] <= b && r[0].length > 2 && !r[0].includes("-") && !["abbr", "int", "art"].includes(r[5])).map(r => ({ w: r[0], rank: r[4], sub: (r[3] & 3) !== 0 })));
 const pop = V2.population(pools);
 const rankOf = new Map(pools.flat().map(e => [e.w, e.rank]));
 
@@ -57,7 +57,7 @@ ok("A06 测验里自评不认识 → CONFIRMED_UNKNOWN，不可筛除", K(wNo).s
 ok("A06 抽查答对 → CONFIRMED_KNOWN（直接证据），不算推断筛除候选", !wOk || (K(wOk).state === "CONFIRMED_KNOWN" && !K(wOk).skipEligible));
 ok("A06 只自评认识 → SELF_REPORTED_KNOWN", !wSelf || K(wSelf).state === "SELF_REPORTED_KNOWN");
 const topUntested = pop.bands[0].words.find(w => !idx.obs.has(w));
-ok("A06 没测过的高频词（高水平用户）→ INFERRED_KNOWN，可筛除", K(topUntested).state === "INFERRED_KNOWN" && K(topUntested).skipEligible, JSON.stringify(K(topUntested)));
+ok("A06 没测过的高频词：只靠测验推断不筛除（UNCERTAIN，带段认识率，要逐段确认）", K(topUntested).state === "UNCERTAIN" && !K(topUntested).skipEligible && K(topUntested).p > 0.9, JSON.stringify(K(topUntested)));
 ok("A06 主动重学优先于一切推测", K(topUntested, { want: true }).state === "LEARNING");
 ok("A06 手动标为掌握 → CONFIRMED_KNOWN", K(wNo, { known: true, n: 1 }).state === "CONFIRMED_KNOWN");
 ok("A06 近期忘记（lap 且间隔 <7 天）优先于测验认识", K(wOk || wSelf, { n: 3, lap: 1, iv: 1 }).state === "CONFIRMED_UNKNOWN");
@@ -76,23 +76,34 @@ const ctx = { progOf: w => prog.get(w), rankOf: w => rankOf.get(w) ?? null, idx,
 const P = VP.skipPreview(book, ctx);
 const sum = P.candidates.length + P.direct.length + P.learning.length + P.negative.length + P.uncertain.length;
 ok("A10 预览分类互不重叠、合计等于总数", sum === P.total && new Set([...P.candidates, ...P.direct, ...P.learning, ...P.negative, ...P.uncertain]).size === P.total);
-ok("A07 学习中、重学、已掌握、负面证据、词库外的词都不在候选里", ![book[0], book[1], book[2], wNo, "zzqx"].some(w => P.candidates.includes(w)));
-ok("A07 低频段（不认识）的词不在候选里", !pop.bands[13].words.slice(0, 100).some(w => P.candidates.includes(w)));
-ok("A07 高频段有候选（规则不是保守到不起作用）", P.candidates.length > 100, P.candidates.length);
-{ const qIdx = VP.indexProfile({ ...quick, skipGate: false });
-  ok("A07 快速测验或不合格的测验：没有任何候选", VP.skipPreview(book, { ...ctx, idx: qIdx }).candidates.length === 0);
-  ok("A07 没有档案：没有候选", VP.skipPreview(book, { ...ctx, idx: null }).candidates.length === 0); }
+ok("A07 只靠推断没有任何候选（方案 B）", P.candidates.length === 0);
+// 逐段确认
+const plan = VP.confirmPlan(book, ctx, full, pop, C.rng(3));
+ok("B01 高频段有可确认的单位，每个单位抽 " + V2.CONFIRM.m + " 个词，不超过 " + V2.CONFIRM.maxUnits + " 个单位", plan.length > 0 && plan.length <= V2.CONFIRM.maxUnits && plan.every(u => u.sample.length === V2.CONFIRM.m && u.words.length >= V2.CONFIRM.m), plan.map(u => u.key + ":" + u.words.length).join());
+ok("B01 学习中、重学、已掌握、负面证据、测过的、词库外的词都不在确认单位里", plan.every(u => ![book[0], book[1], book[2], wNo, "zzqx"].some(w => u.words.includes(w)) && u.words.every(w => !idx.obs.has(w))));
+ok("B01 低频段（用户不认识）没有确认单位", plan.every(u => u.band < 13));
+ok("B01 快速测验、不合格的测验、没有档案：没有确认单位", VP.confirmPlan(book, ctx, { ...quick, skipGate: false }, pop).length === 0 && VP.confirmPlan(book, ctx, null, pop).length === 0);
+ok("B01 规则改版前的记录（缺段后验均值）：不能确认", VP.confirmPlan(book, ctx, { ...full, bands: full.bands.map(({ pm, ...b }) => b) }, pop).length === 0);
+const u0 = plan[0]; const allOk = u0.sample.map(w => [w, 1]);
+const twoBad = u0.sample.map((w, i) => [w, i < 2 ? 0 : 1]);
+ok("B02 全部答对：通过；错 2 题（含「不认识」）：不通过（硬性保护）", VP.unitDecision(full, u0.key, allOk).skip && !VP.unitDecision(full, u0.key, twoBad).skip);
+ok("B02 题数不够 m：不通过", !VP.unitDecision(full, u0.key, allOk.slice(0, V2.CONFIRM.m - 1)).skip);
 const hash = VP.bookHash(book);
-const rec = { status: "active", op: "o1", testId: full.testId, pop: pop.hash, bookHash: hash, policy: VP.POLICY, excl: [], at: 1 };
-const act = VP.activeSkip(rec, [full], book, ctx);
-ok("A08 确认后生效集合 = 预览的候选", act.active && act.set.size === P.candidates.length && P.candidates.every(w => act.set.has(w)));
-ok("A08 逐词取消：被排除的词回到队列", VP.activeSkip({ ...rec, excl: [P.candidates[0]] }, [full], book, ctx).set.has(P.candidates[0]) === false);
-ok("A08 整体恢复（undone）：不再筛除任何词", VP.activeSkip({ ...rec, status: "undone" }, [full], book, ctx).set.size === 0);
-ok("A08 词库内容变了：决定不再生效（需要重新预览）", VP.activeSkip(rec, [full], book.slice(1), ctx).reason === "book-changed");
-ok("A08 依据的测验记录不见了：不生效", VP.activeSkip(rec, [], book, ctx).reason === "test-missing");
-ok("A08 规则版本变了：不生效", VP.activeSkip({ ...rec, policy: "old" }, [full], book, ctx).reason === "policy-changed");
-{ const c = P.candidates[5]; const p2 = new Map(prog); p2.set(c, { n: 1, iv: 0, lap: 1, due: 1 });
-  ok("A09 筛除后又学了 / 忘了的词：自动回到学习（学习记录优先）", !VP.activeSkip(rec, [full], book, { ...ctx, progOf: w => p2.get(w) }).set.has(c)); }
+const ctxP = { ...ctx, pop };
+const oneBad = u0.sample.map((w, i) => [w, i === 0 ? 0 : 1]);
+const rec = { status: "active", op: "o1", testId: full.testId, pop: pop.hash, bookHash: hash, policy: VP.POLICY, units: [{ k: u0.key, ans: oneBad }], excl: [], at: 1 };
+const act = VP.activeSkip(rec, [full], book, ctxP);
+const expect = u0.words.filter(w => w !== u0.sample[0]);
+ok("A08 生效集合 = 通过的单位里的词，去掉确认时答错的词", act.active && act.set.size === expect.length && expect.every(w => act.set.has(w)) && !act.set.has(u0.sample[0]), act.set.size + "/" + expect.length);
+ok("A08 没通过的单位不筛", VP.activeSkip({ ...rec, units: [{ k: u0.key, ans: twoBad }] }, [full], book, ctxP).set.size === 0);
+ok("A08 逐词取消：被排除的词回到队列", VP.activeSkip({ ...rec, excl: [expect[0]] }, [full], book, ctxP).set.has(expect[0]) === false);
+ok("A08 整体恢复（undone）：不再筛除任何词", VP.activeSkip({ ...rec, status: "undone" }, [full], book, ctxP).set.size === 0);
+ok("A08 词库内容变了：决定不再生效（需要重新预览）", VP.activeSkip(rec, [full], book.slice(1), ctxP).reason === "book-changed");
+ok("A08 依据的测验记录不见了：不生效", VP.activeSkip(rec, [], book, ctxP).reason === "test-missing");
+ok("A08 规则版本变了：不生效", VP.activeSkip({ ...rec, policy: "v2-band-lo95" }, [full], book, ctxP).reason === "policy-changed");
+ok("A08 坏数据（units 缺 ans）不报错、不筛", VP.activeSkip({ ...rec, units: [{ k: u0.key }, null].filter(Boolean) }, [full], book, ctxP).set.size === 0);
+{ const c = expect[5]; const p2 = new Map(prog); p2.set(c, { n: 1, iv: 0, lap: 1, due: 1 });
+  ok("A09 筛除后又学了 / 忘了的词：自动回到学习（学习记录优先）", !VP.activeSkip(rec, [full], book, { ...ctxP, progOf: w => p2.get(w) }).set.has(c)); }
 ok("A11 预览令牌绑定账号、语言、词库、内容、测验", VP.previewToken("A", "en", "tag:cet4", hash, "t1") !== VP.previewToken("B", "en", "tag:cet4", hash, "t1") && VP.previewToken("A", "en", "tag:cet4", hash, "t1") !== VP.previewToken("A", "ja", "tag:cet4", hash, "t1"));
 
 console.log(`\n${pass} 通过，${fail} 失败`);

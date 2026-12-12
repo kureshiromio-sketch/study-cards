@@ -1314,6 +1314,18 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     while ((it = V2.nextItemV2(T, pop))) { if (it.fake) { V2.answerV2(T, it, false); continue; } const k = rk.get(it.w) <= 12000; const y = k ? r() < 0.97 : r() < 0.02; V2.answerV2(T, it, y, y && it.verify ? (k ? 'correct' : 'wrong') : undefined); }
     const fullRec = VP.testRecord(T, V2.estimateV2(T, pop), { testId: 'fulltest1', startedAt: 1, completedAt: 2 });
     const noTestBase = [item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 3, qtypes: { choice: false, rate: true }, maxExtra: 0 })];
+    // 逐段确认答题用：词 → 正确释义（和 App 的 shortMean 同一算法）
+    const rightOf = new Map(d.rows.map(r => [r[0], C.normPos(r[2]).replace(/\.{3,}/g, '…').split('\n')[0]]));
+    // 逐段确认答题：wrongN(组序号, 题序号) 为真时点「不认识」，否则点正确释义；返回答了多少题
+    const doConfirm = async (p, wrongN = () => false) => {
+      let n = 0;
+      while (await p.$('#cf-ask') && n < 200) {
+        const w = (await p.textContent('.test-word')).trim(); const opts = await p.$$eval('#cf-ask .opt', bs => bs.map(b => b.textContent));
+        const i = wrongN(n) ? opts.length - 1 : opts.indexOf(rightOf.get(w));
+        await p.click(`#cf-ask .opt[data-i="${i === opts.length - 1 ? -1 : i}"]`); n++; await p.waitForTimeout(10);
+      }
+      return n;
+    };
 
     { const { c, p } = await ctx({ items: noTestBase });
       await p.goto(BASE); await p.waitForSelector('#no-test');
@@ -1348,13 +1360,31 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T61 有完整测验：首页标明「完整测试」', /完整测试 · 估计区间/.test(st0), st0.slice(0, 120));
       await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4')); await p.waitForSelector('#skip-go');
       const all0 = await idbAll(p);
+      // ① 全部点「不认识」：不通过，不写数据
       await p.click('#skip-go'); await p.waitForSelector('.menu');
-      const prev = await p.textContent('.menu');
-      const nCand = +(prev.match(/可筛除（推测已掌握）：(\d+)/) || [])[1];
-      ok('T61 预览：显示总数和各类数量，确认前不写数据', nCand > 0 && /共 \d+ 个单词/.test(prev) && /学习中：/.test(prev) && (await idbAll(p)).length === all0.length, prev.replace(/\s+/g, ' ').slice(0, 160));
+      const prev = await p.textContent('.menu'); const groups = +(prev.match(/(\d+) 组单词待确认/) || [])[1];
+      ok('T61 预览：显示待确认的组数和题数，开始前不写数据', groups > 0 && groups <= V2.CONFIRM.maxUnits && /每组 10 题/.test(prev) && (await idbAll(p)).length === all0.length, prev.replace(/\s+/g, ' ').slice(0, 160));
+      await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#cf-ask');
+      const q0 = await p.$$eval('#cf-ask .opt', bs => bs.map(b => b.textContent));
+      ok('T61 确认题：只有四选一和「不认识」，不先问认不认识', q0.length === 5 && q0[4] === '不认识' && !(await p.$('#cf-ask button[data-y]')), q0.join('|'));
+      const nq = await doConfirm(p, () => true);
+      await p.waitForSelector('.menu'); const r0 = await p.textContent('.menu');
+      ok('T61 全部不认识：题数 = 组数 × 10，提示没有通过，不写数据', nq === groups * 10 && /都没有通过确认/.test(r0) && (await idbAll(p)).length === all0.length, nq + ' ' + r0);
+      await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#skip-go');
+      // ② 中途退出：不写数据
+      await p.click('#skip-go'); await p.waitForSelector('.menu'); await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#cf-ask');
+      await p.click('#cf-ask .opt[data-i="-1"]'); await p.click('#cf-quit'); await p.waitForSelector('#skip-go');
+      ok('T61 中途退出：回到词库页，不写数据', (await idbAll(p)).length === all0.length);
+      // ③ 第一组错 2 题、其余全对：第一组不通过（硬性保护），其余通过
+      await p.click('#skip-go'); await p.waitForSelector('.menu'); await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#cf-ask');
+      await doConfirm(p, n => n < 2);
+      await p.waitForSelector('.menu'); const r1 = await p.textContent('.menu');
+      const pm = r1.match(/通过 (\d+) \/ (\d+) 组，可筛除 (\d+) 个单词/); const nCand = pm ? +pm[3] : 0;
+      ok('T61 第一组错 2 题不通过，其余组通过，显示可筛除数量', pm && +pm[1] === groups - 1 && +pm[2] === groups && nCand > 0, r1);
+      ok('T61 确认前不写数据', (await idbAll(p)).length === all0.length);
       await p.click('.menu button[data-v="1"]'); await p.waitForSelector('#skip-undo');
       const all1 = await idbAll(p); const k = all1.find(x => x.id === 'wgk_en_tag:cet4');
-      ok('T61 确认后写入 wgk_en_<词库>（active，依据完整测验），不写清单', k && k.data.status === 'active' && k.data.testId === 'fulltest1' && Array.isArray(k.data.excl) && !k.data.words, JSON.stringify(k?.data).slice(0, 200));
+      ok('T61 确认后写入 wgk_en_<词库>（active，依据完整测验，存确认答题），不写清单', k && k.data.status === 'active' && k.data.testId === 'fulltest1' && k.data.units.length === groups && k.data.units.every(u => u.ans.length === 10) && Array.isArray(k.data.excl) && !k.data.words, JSON.stringify(k?.data).slice(0, 200));
       ok('T61 没有改动任何学习记录（wgw）', !all1.some(x => x.kind === 'wgw'));
       const chips = await p.textContent('.chips');
       ok('T61 词库页：「已筛除 N」与预览数量一致', new RegExp('已筛除 ' + nCand).test(chips), chips.replace(/\s+/g, ' '));

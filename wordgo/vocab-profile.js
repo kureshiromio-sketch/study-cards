@@ -4,16 +4,17 @@
 // 记录（数据方案：/mnt/project-files/单词go/词汇量测评V2/M2-数据方案.md，架构统合已评审：M2-架构统合评审意见.md）
 //   wgv  wgv_<语言>_<testId>   一次完成的 V2 测验，只写一次：
 //        { v:2, testId, mode, alg, pop, seed, startedAt, completedAt, est, lo, hi, quality, reasons, stop,
-//          bands:[{a,b,N,n,yes,p,lo,hi,skip}], skipGate, obs:"词\t码\n…" }
+//          bands:[{a,b,N,n,yes,p,pm,psd,lo,hi,skip}], skipGate, vMean, obs:"词\t码\n…" }
 //        obs 码：0 自评不认识 / 1 认识（未抽查）/ 2 抽查答对 / 3 抽查答错或不确定 / 4 抽查出不了题 / 5 假词说不认识 / 6 假词说认识
 //   wgk  wgk_<语言>_<bookId>   某个词库的智能筛除决定：
-//        { status:"active"|"undone", op, testId, pop, bookHash, policy, excl:[词], at }
+//        { status:"active"|"undone", op, testId, pop, bookHash, policy, units:[{ k: 段号×2+是否标签词, ans:[[词, 1|0]] }], swapped, excl:[词], at }
+//        units = 逐段确认的答题（每组 m 题，最多 maxUnits 组）；swapped = 出不了四选一而换掉的词数
 //        整条记录以最后一次操作为准（和其他 kind 一样按 updated_at 后写胜出；共用层不支持按字段守卫）：
 //        离线设备上的操作联网后可能盖掉另一台设备更早的撤销或筛除，用户可在词库页再操作一次。
-//        不存被筛除的词清单：由 (testId 对应的测验, 词库内容, 规则版本) 重算；词库内容或词库总体变了就不再生效（需要重新预览）
-import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=1.05";
+//        不存被筛除的词清单：由 (testId 对应的测验, 确认答题, 词库内容, 规则版本) 重算；词库内容或词库总体变了就不再生效（需要重新预览）
+import { ALGORITHM_VERSION, BANDS, CONFIRM, confirmUnits, confirmDecision } from "./vocab-test-v2.js?v=1.05";
 
-export const POLICY = "v2-band-eu"; // 筛除规则版本：完整测验合格 + 段内随机一个词不认识的后验期望 ≤ 阈值（vocab-test-v2.js SKIP），只针对没有直接证据的词
+export const POLICY = "v2-confirm-1"; // 筛除规则版本：完整测验合格 + 段内随机一个词不认识的后验期望 ≤ 阈值（vocab-test-v2.js SKIP），只针对没有直接证据的词
 export const KEEP_TESTS = 20;          // 每种语言每种模式保留最近几次测验（被筛除决定引用的不删）
 
 // ---------- 测验记录 ----------
@@ -27,8 +28,8 @@ export function testRecord(T, res, meta) {
     v: 2, testId: meta.testId, mode: T.mode, alg: ALGORITHM_VERSION, pop: res.populationHash, seed: T.seed,
     startedAt: meta.startedAt, completedAt: meta.completedAt,
     est: res.est, lo: res.lo, hi: res.hi, quality: res.quality, reasons: res.qualityReasons, stop: res.stopReason,
-    bands: res.bands.map(b => ({ a: b.a, b: b.b, N: b.N, n: b.n, yes: b.yes, p: b.p, lo: b.lo, hi: b.hi, skip: !!b.skip })),
-    skipGate: !!res.skipGate,
+    bands: res.bands.map(b => ({ a: b.a, b: b.b, N: b.N, n: b.n, yes: b.yes, p: b.p, pm: b.pm, psd: b.psd, lo: b.lo, hi: b.hi, skip: !!b.skip })),
+    skipGate: !!res.skipGate, vMean: res.vMean,
     obs: T.ans.map(a => String(a.w).replace(/[\t\n]/g, " ") + "\t" + obsCode(a)).join("\n"),
   };
 }
@@ -105,8 +106,40 @@ export function skipPreview(words, ctx) {
 }
 // 预览令牌：绑定账号、语言、词库、词库内容、测验和规则版本；确认时重新计算，令牌不一致就要求重新预览
 export function previewToken(owner, L, bookId, hash, testId) { return [owner, L, bookId, hash, testId, POLICY].join("|"); }
+
+// ---------- 逐段确认（方案 B） ----------
+// 词 → 所在段和是否标签词（来自测评总体）
+function unitOf(pop) {
+  if (pop._unit) return pop._unit;
+  const m = new Map(); pop.bands.forEach((b, i) => { const sub = new Set(b.sub || []); for (const w of b.words) m.set(w, i * 2 + (sub.has(w) ? 1 : 0)); });
+  Object.defineProperty(pop, "_unit", { value: m }); return m;
+}
+// 这个词库里可以确认的单位：只含「无法判断」的词（没有直接证据、没在学），每个单位在词库里至少 m 个词；
+// 单位先验来自测验档案（rec 的段后验）。返回 [{ key, band, sub, words, sample }]，sample = 随机抽的 m 个确认词
+export function confirmPlan(words, ctx, rec, pop, rand = Math.random, C = CONFIRM) {
+  if (!rec || !rec.skipGate || !rec.bands.every(b => Number.isFinite(b.pm))) return []; // 缺段后验均值的记录（规则改版前）不能确认
+  const idx = indexProfile(rec); if (!idx) return [];
+  const unc = new Set(skipPreview(words, { ...ctx, idx }).uncertain);
+  const um = unitOf(pop); const tested = new Set(idx.obs.keys());
+  const units = confirmUnits({ skipGate: rec.skipGate, vMean: rec.vMean, bands: rec.bands }, pop, tested, { ...C, maxUnits: null });
+  const out = [];
+  for (const u of units) {
+    const key = u.band * 2 + (u.sub ? 1 : 0);
+    const ws = words.filter(w => unc.has(w) && um.get(w) === key);
+    if (ws.length < C.m) continue;
+    const pool = ws.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    out.push({ key, band: u.band, sub: u.sub, words: ws, sample: pool.slice(0, C.m), spare: pool.slice(C.m), prior: u.prior });
+  }
+  return out.sort((x, y) => y.words.length - x.words.length || x.key - y.key).slice(0, C.maxUnits ?? Infinity);
+}
+// 单位的判定：ans = [[词, 1 选对 / 0 选错或不认识], …]
+export function unitDecision(rec, key, ans, C = CONFIRM) {
+  const b = rec.bands[key >> 1]; if (!b || !Number.isFinite(b.pm)) return { skip: false, mean: 0, err: ans.length };
+  return confirmDecision({ pm: b.pm, psd: b.psd ?? 0.1 }, ans.map(a => a[1] === 1), C);
+}
 // 某个词库当前生效的筛除集合；不生效时返回 { active:false, reason }
-// rec = wgk 记录；tests = 该语言的 wgv 记录；words = 词库当前的词
+// rec = wgk 记录 { status, testId, pop, bookHash, policy, units:[{ k: 单位, ans:[[词, 0|1]] }], excl }；tests = 该语言的 wgv 记录
+// 生效的集合 = 通过确认的单位里、现在仍「无法判断」的词，去掉确认时答错的词和手动取消的词（之后学过、忘过的词自动回到队列）
 export function activeSkip(rec, tests, words, ctx) {
   if (!rec || rec.status !== "active") return { active: false, reason: rec ? "undone" : "none", set: new Set() };
   if (rec.policy !== POLICY) return { active: false, reason: "policy-changed", set: new Set() };
@@ -114,8 +147,11 @@ export function activeSkip(rec, tests, words, ctx) {
   if (!t) return { active: false, reason: "test-missing", set: new Set() };
   if (rec.bookHash !== bookHash(words)) return { active: false, reason: "book-changed", set: new Set() };
   if (ctx.popHash && rec.pop !== ctx.popHash) return { active: false, reason: "population-changed", set: new Set() };
+  if (!ctx.pop) return { active: false, reason: "population-changed", set: new Set() };
   const idx = indexProfile(t); const excl = new Set(rec.excl || []);
-  // 重算：只在决定生效时还够资格的词才跳过；之后学过、忘过、手动重学的词自动回到队列（负面证据和学习进度优先）
-  const set = new Set(skipPreview(words, { ...ctx, idx }).candidates.filter(w => !excl.has(w)));
+  const unc = new Set(skipPreview(words, { ...ctx, idx }).uncertain); const um = unitOf(ctx.pop);
+  const pass = new Set(), wrong = new Set();
+  for (const u of rec.units || []) { if (!Array.isArray(u.ans)) continue; for (const [w, ok] of u.ans) if (ok !== 1) wrong.add(w); if (unitDecision(t, u.k, u.ans).skip) pass.add(u.k); }
+  const set = new Set(words.filter(w => unc.has(w) && pass.has(um.get(w)) && !wrong.has(w) && !excl.has(w)));
   return { active: true, set, testId: rec.testId };
 }

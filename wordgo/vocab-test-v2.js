@@ -85,7 +85,7 @@ export function population(pools) {
     }
     const rs = ok.map(e => e.rank).sort((x, y) => x - y);
     const mid = rs.length ? rs[rs.length >> 1] : Math.round((a + b) / 2);
-    return { a, b, N: ok.length, rankMid: mid, words: ok.map(e => e.w) };
+    return { a, b, N: ok.length, rankMid: mid, words: ok.map(e => e.w), sub: ok.filter(e => e.sub).map(e => e.w) }; // sub：带中考/高考标签的词（逐段确认时单独成一个单位）
   });
   let h = 2166136261; for (const b of bands) for (const w of b.words) for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w.charCodeAt(i), 16777619) >>> 0;
   return { bands, total: bands.reduce((s, b) => s + b.N, 0), hash: h.toString(16), issues };
@@ -308,6 +308,7 @@ function shouldStop(T, pop) {
 }
 
 // ---------- 结果 ----------
+const sdOf = a => { let m = 0; for (const x of a) m += x; m /= a.length || 1; let v = 0; for (const x of a) v += (x - m) ** 2; return Math.sqrt(v / (a.length || 1)); };
 export function estimateV2(T, pop) {
   const post = posterior(T, pop); const { G, nv } = post, { H, B, J } = G;
   const w = post.w;
@@ -336,7 +337,7 @@ export function estimateV2(T, pop) {
   const { c, fy, fn } = post;
   const bands = pop.bands.map((bd, b) => {
     const x = c[b]; const n = x.no + x.nv + x.ok + x.bad;
-    return { a: bd.a, b: bd.b, N: bd.N, n, yes: x.nv + x.ok + x.bad, ok: x.ok, bad: x.bad, p: +q(bandS[b], 0.5).toFixed(3), pm: +(bandS[b].reduce((a, x) => a + x, 0) / S).toFixed(4), lo: +q(bandS[b], 0.05).toFixed(3), hi: +q(bandS[b], 0.95).toFixed(3), tested: n > 0 };
+    return { a: bd.a, b: bd.b, N: bd.N, n, yes: x.nv + x.ok + x.bad, ok: x.ok, bad: x.bad, p: +q(bandS[b], 0.5).toFixed(3), pm: +(bandS[b].reduce((a, x) => a + x, 0) / S).toFixed(4), psd: +sdOf(bandS[b]).toFixed(4), lo: +q(bandS[b], 0.05).toFixed(3), hi: +q(bandS[b], 0.95).toFixed(3), tested: n > 0 };
   });
   const reasons = [];
   const nf = fy + fn, verified = T.ans.filter(a => a.ver === "correct" || a.ver === "wrong" || a.ver === "uncertain");
@@ -352,7 +353,7 @@ export function estimateV2(T, pop) {
   // （教研 #76 第一次正式评估后的调整：旧规则「5% 分位 ≥ 0.95」双重保守，覆盖率只有 0%～1.4%）。阈值用开发种子按「每格误筛 95% 上限 ≤ 5%」选定
   const gate = T.mode === "full" && T.done && quality !== "low" && !reasons.includes("low-coverage");
   const vMean = vSum / S; // 虚报率 v 的后验期望（随抽查结果更新）
-  for (const b of bands) { b.skip = skipOk(gate, b, vMean); }
+  for (const b of bands) b.skip = false; // 只靠模型推断不筛除（教研 #76 方案 B：必须逐段确认，见 confirmUnits / confirmDecision）；skipOk 只留给模拟对比
   return {
     mode: T.mode, algorithmVersion: ALGORITHM_VERSION, populationHash: pop.hash, seed: T.seed,
     estRaw: est, loRaw: lo, hiRaw: hi, est: Math.min(total, round(est)), lo: Math.min(round(lo), round(est), total), hi: Math.min(total, Math.max(round(hi), round(est))),
@@ -381,4 +382,40 @@ export function wordKnowledge(res, T, w, rank) {
   const b = res.bands[bi];
   if (b.skip) return { state: "INFERRED_KNOWN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: true, reason: "band-expected-unknown" };
   return { state: "UNCERTAIN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: false, reason: res.skipGate ? "band-below-threshold" : "no-qualified-full-test" };
+}
+
+// ---------- 逐段确认（教研 #76 方案 B） ----------
+// 确认单位：一个词频段里没测过的词；英语里带中考/高考标签的词单独成一个单位（sub）。
+// 每个单位随机抽 CONFIRM.m 个没测过的词，只出四选一（带「不认识」），不先问认不认识。
+// 判定：单位认识率的先验 = 该段测验后验（均值、标准差配成 Beta，集中度不超过 kMax，让确认数据说了算），
+//   每题「通过」的概率 = p·c1 + (1 − p)·gq（gq = 不认识却选对的概率，在 gqBins 上边际化，均值约 0.15），
+//   筛除条件：完整测验合格（gate）、虚报率后验均值 ≤ vMax、错题（含选「不认识」）< maxErr、且 1 − E[p | 确认] ≤ t。
+export const CONFIRM = { m: 10, t: 0.05, maxErr: 2, kMax: 10, vMax: 0.15, preT: 0.25, maxUnits: 6, gqBins: [0.08, 0.12, 0.17, 0.28] };
+export function confirmUnits(res, pop, tested = new Set(), C = CONFIRM) {
+  // 值得确认的单位：段内没测过的词至少 m 个，且测验后不认识的期望 ≤ preT（明显不熟的段不浪费题）
+  const out = [];
+  if (!res || !res.skipGate || (C.vMax != null && res.vMean > C.vMax)) return out;
+  res.bands.forEach((b, i) => {
+    if (1 - b.pm > C.preT) return;
+    const sub = new Set(pop.bands[i].sub || []);
+    for (const isSub of [false, true]) {
+      const words = pop.bands[i].words.filter(w => sub.has(w) === isSub && !tested.has(w));
+      if (words.length >= C.m) out.push({ band: i, sub: isSub, words, prior: { pm: b.pm, psd: b.psd } });
+    }
+  });
+  // 题量上限：最多确认 maxUnits 个单位，先确认词多的（同样题量筛掉的词最多）
+  return out.sort((x, y) => y.words.length - x.words.length || x.band - y.band).slice(0, C.maxUnits ?? Infinity);
+}
+// answers：每题 true = 选对，false = 选错或「不认识」。返回 { mean, err, skip }
+export function confirmDecision(prior, answers, C = CONFIRM, P = PRIORS) {
+  const n = answers.length, k = answers.filter(Boolean).length, err = n - k;
+  const mu = Math.min(0.999, Math.max(0.001, prior.pm)), v = Math.max(prior.psd ** 2, 1e-6);
+  let kk = mu * (1 - mu) / v - 1; kk = Math.max(2, Math.min(C.kMax, kk));
+  const a = mu * kk, b = (1 - mu) * kk, G = 400; let Z = 0, M = 0;
+  for (let i = 0; i < G; i++) {
+    const p = (i + 0.5) / G, lp = (a - 1) * Math.log(p) + (b - 1) * Math.log(1 - p);
+    for (const gq of C.gqBins) { const q = p * P.c1 + (1 - p) * gq; const w = Math.exp(lp + k * Math.log(q) + err * Math.log(1 - q)); Z += w; M += w * p; }
+  }
+  const mean = Z > 0 ? M / Z : 0;
+  return { mean, err, skip: n >= C.m && err < C.maxErr && 1 - mean <= C.t };
 }

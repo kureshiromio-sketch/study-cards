@@ -7,7 +7,7 @@
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, src, at }（旧记录可能还有 mem，不再显示）
 //   wgv     词汇量测评 V2  id wgv_<语言>_<testId> 一次完成的测验（快速或完整），只写一次；字段见 vocab-profile.js（旧的 wgt 不再写，保留为历史）
-//   wgk     智能筛除熟词    id wgk_<语言>_<词库id> 某个词库的筛除决定 { status, op, testId, pop, bookHash, policy, excl, at }，最后一次操作为准；被筛除的词由规则重算，不存清单
+//   wgk     智能筛除熟词    id wgk_<语言>_<词库id> 某个词库的筛除决定 { status, op, testId, pop, bookHash, policy, units:[{ k: 单位, ans:[[词, 1 选对 / 0 没选对]] }], swapped, excl, at }，最后一次操作为准；存确认答题，被筛除的词由规则重算，不存清单
 //   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=旧版的每日新词上限（1.05 起不再使用，保留给旧版本读）；dailyCap=每日新词上限，空 = 不限；旧字段 daily 作为 round 的初始值）
 //                           id wgconf_<语言>     日语、韩语的学习计划 { book, round, mode, dailyCap, maxExtra, skipInferred }；题型 qtypes 各语言共用，只存在 wgconf
 // 语言：英语 en / 日语 ja / 韩语 ko。英语的记录 id 和本机键与 1.05 及以前完全相同
@@ -283,7 +283,7 @@ function loadDict(L = curLang) {
     // 测验抽样的总体：每个词频段里的普通词（和计算词汇量时用的 N_b 是同一批词）
     const pe = C.BANDS.map(([a, b]) => dict.list.filter(e => e.rank >= a && e.rank <= b && e.w.length > 2 && !e.w.includes("-") && !["abbr", "int", "art"].includes(e.pos)));
     dict.pools = pe.map(p => p.map(e => e.w));
-    dict.pop = V2.population(pe.map(p => p.map(e => ({ w: e.w, rank: e.rank })))); // V2 测评总体（N_b、代表排名、指纹）
+    dict.pop = V2.population(pe.map(p => p.map(e => ({ w: e.w, rank: e.rank, sub: L === "en" && (e.tags & 3) !== 0 })))); // V2 测评总体（N_b、代表排名、指纹）；sub = 中考/高考词（逐段确认时单独成组）
     dict.ready = true;
   })().catch(e => { delete dictPromises[L]; throw e; });
 }
@@ -357,7 +357,7 @@ function skipSet(bookId) {
   if (!bookId) return new Set();
   if (skipCache.has(bookId)) return skipCache.get(bookId);
   const K = knownInfo();
-  const r = VP.activeSkip(skipRec(bookId), K.tests, bookWords(bookId), { progOf: w => K.prog.get(w), rankOf: w => dict.byWord.get(w)?.rank ?? null, popHash: dict.pop?.hash });
+  const r = VP.activeSkip(skipRec(bookId), K.tests, bookWords(bookId), { progOf: w => K.prog.get(w), rankOf: w => dict.byWord.get(w)?.rank ?? null, popHash: dict.pop?.hash, pop: dict.pop });
   skipCache.set(bookId, r.set); return r.set;
 }
 function skipAsKnown(w, bookId = conf().book) {
@@ -1171,9 +1171,11 @@ function showTestItem() {
   };
 }
 // 抽查题：选项由测验种子和题号决定（刷新后选项和顺序都不变）
-function verifyOpts(it) {
-  const e = entry(it.w); const right = shortMean(e); if (!right) return null;
-  const r = C.rng((test.T.seed ^ Math.imul(it.n + 1, 2654435761)) >>> 0);
+function verifyOpts(it) { return meanOpts(it.w, (test.T.seed ^ Math.imul(it.n + 1, 2654435761)) >>> 0); }
+// 四选一释义题：正确释义 + 3 个同词性、词频相近的干扰项；出不了合格的题时返回 null
+function meanOpts(w, seed) {
+  const e = entry(w); const right = shortMean(e); if (!right) return null;
+  const r = C.rng(seed);
   const pool = dict.list.filter(x => x.pos === e.pos && Math.abs(x.rank - e.rank) < 4000 && x.w !== e.w).slice(0, 3000);
   const cands = C.shuffle(pool, r).slice(0, 40).map(shortMean);
   const ds = C.pickDistractors((e.mean || "").split("\n"), cands);
@@ -1496,23 +1498,60 @@ function skipBox(b) {
 function skipCtx() { const K = knownInfo(); return { progOf: w => K.prog.get(w), rankOf: w => dict.byWord.get(w)?.rank ?? null, idx: K.idx, popHash: dict.pop?.hash }; }
 async function skipFlow(b, id) {
   sfx("click");
-  const K = knownInfo(); const L = curLang, owner = ownerKey(); const c0 = store.ctx();
+  const K = knownInfo(); const L = curLang, owner = ownerKey(); const c0 = store.ctx(); const g = view.gen;
   if (!K.prof || !K.prof.skipGate) {
     if (await confirmBox("需要先完成一次完整测试", "完整测试")) location.hash = "#/test/full";
     return;
   }
   const words = bookWords(b.id); const hash = VP.bookHash(words);
-  const P = VP.skipPreview(words, skipCtx());
   const token = VP.previewToken(owner, L, b.id, hash, K.prof.testId);
-  if (!P.candidates.length) { toast("暂无可筛除的单词"); return; }
-  const text = `${b.name}：共 ${P.total} 个单词\n可筛除（推测已掌握）：${P.candidates.length}\n已认识或已掌握：${P.direct.length}\n学习中：${P.learning.length}\n未掌握：${P.negative.length}\n无法判断：${P.uncertain.length}`;
-  if (!(await confirmBox(text, `筛除 ${P.candidates.length} 个`))) return;
-  // 确认后重新核对：账号、语言、词库内容、档案都没变才写入（确认框期间别的标签可能改了数据）
+  const plan = VP.confirmPlan(words, skipCtx(), K.prof, dict.pop);
+  if (!plan.length) { toast("暂无可筛除的单词"); return; }
+  const m = V2.CONFIRM.m, total = plan.reduce((s, u) => s + u.words.length, 0);
+  if (!(await confirmBox(`${b.name}：${plan.length} 组单词待确认（共 ${total} 个），每组 ${m} 题`, `开始（${plan.length * m} 题）`))) return;
+  if (g !== view.gen || ownerKey() !== owner || curLang !== L) return;
+  // 出题：每组抽到的词出不了四选一就换组里的备用词（记下换了几次）
+  const items = []; let swapped = 0; const seed = (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.random() * 2 ** 32) >>> 0;
+  for (const u of plan) {
+    const pool = [...u.sample, ...u.spare]; let n = 0;
+    for (let i = 0; i < pool.length && n < m; i++) { const q = meanOpts(pool[i], (seed ^ Math.imul(items.length + 1, 2654435761)) >>> 0); if (!q) { if (i < u.sample.length) swapped++; continue; } items.push({ u: u.key, w: pool[i], ...q }); n++; }
+  }
+  const ans = await confirmQuiz(items, g);
+  if (!ans) { if (g === view.gen) bookView(view.gen, id); return; } // 中途退出：不筛除、不记录
+  const units = plan.map(u => ({ k: u.key, ans: items.map((it, i) => it.u === u.key ? [it.w, ans[i] ? 1 : 0] : null).filter(Boolean) })).filter(u => u.ans.length);
+  const pass = units.filter(u => VP.unitDecision(K.prof, u.k, u.ans).skip);
+  // 确认后重新核对：账号、语言、词库内容、档案都没变才写入（答题期间别的标签可能改了数据）
   const K2 = knownInfo();
-  if (ownerKey() !== owner || curLang !== L || !K2.prof || VP.previewToken(ownerKey(), curLang, b.id, VP.bookHash(bookWords(b.id)), K2.prof.testId) !== token) { toast("数据已变化，请重新预览"); return; }
-  const old = skipRec(b.id, L);
-  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), { status: "active", op: uid(), testId: K2.prof.testId, pop: dict.pop.hash, bookHash: hash, policy: VP.POLICY, excl: [], at: Date.now() }));
+  if (ownerKey() !== owner || curLang !== L || !K2.prof || VP.previewToken(ownerKey(), curLang, b.id, VP.bookHash(bookWords(b.id)), K2.prof.testId) !== token) { toast("数据已变化，请重新预览"); bookView(view.gen, id); return; }
+  const rec = { status: "active", op: uid(), testId: K2.prof.testId, pop: dict.pop.hash, bookHash: hash, policy: VP.POLICY, units, swapped, excl: [], at: Date.now() };
+  const n = VP.activeSkip(rec, K2.tests, bookWords(b.id), { ...skipCtx(), pop: dict.pop }).set.size;
+  if (!pass.length || !n) { sfx("wrong"); await confirmBox(`${units.length} 组都没有通过确认，没有筛除单词`, "好"); bookView(view.gen, id); return; }
+  if (!(await confirmBox(`通过 ${pass.length} / ${units.length} 组，可筛除 ${n} 个单词`, `筛除 ${n} 个`))) { bookView(view.gen, id); return; }
+  if (ownerKey() !== owner || curLang !== L) return;
+  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), rec));
   sfx("done"); toast(`已筛除 ${skipSet(b.id).size} 个单词`); bookView(view.gen, id);
+}
+// 确认答题：只出四选一，带「不认识」。返回每题是否选对；离开页面、换账号返回 null
+function confirmQuiz(items, g) {
+  return new Promise(done => {
+    const ans = []; document.body.classList.add("studying");
+    const end = v => { document.body.classList.remove("studying"); if (g === view.gen) V().innerHTML = ""; done(v); };
+    const show = () => {
+      if (g !== view.gen) return end(null);
+      const i = ans.length; if (i >= items.length) return end(ans);
+      const it = items[i];
+      V().innerHTML = `<div class="progress"><div style="width:${Math.round(i / items.length * 100)}%"></div></div>
+        <div class="card test-card"><div class="test-word">${esc(it.w)}</div><div id="cf-ask"><div class="opts">${it.opts.map((o, j) => `<button class="opt" data-i="${j}">${esc(o)}</button>`).join("")}<button class="opt" data-i="-1">不认识</button></div></div></div>
+        <button id="cf-quit" class="ghost">退出</button>`;
+      $("#cf-ask").onclick = ev => {
+        const b = ev.target.closest(".opt"); if (!b || ans.length !== i || g !== view.gen) return;
+        const j = +b.dataset.i; const ok = j >= 0 && it.opts[j] === it.right;
+        sfx(ok ? "correct" : "wrong"); ans.push(ok); show();
+      };
+      $("#cf-quit").onclick = () => { sfx("click"); end(null); };
+    };
+    show();
+  });
 }
 async function skipUndo(b, id) {
   sfx("click"); const L = curLang; const c0 = store.ctx();
