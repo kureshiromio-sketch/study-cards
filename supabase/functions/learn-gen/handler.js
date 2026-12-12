@@ -269,11 +269,19 @@ export function createHandler(deps) {
     let tokens = 0, parsed = null, calls = 1;
     let r = await ask(); tokens += r.tokens;
     // 撞到长度上限（多半是思考用掉了额度）：额度加倍重试一次
-    if (r.stop === "truncated") { calls++; r = await ask("", 2).catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; }
+    // 加倍后的请求被服务商拒绝（多半是超过了它的输出上限）：报「超出长度上限」，不报服务商的拒绝（#103 R88-3）
+    let boost = 1;
+    if (r.stop === "truncated") { calls++; boost = 2; r = await ask("", 2).catch(async e => { await recordTokens(); if (!e.fatal && /拒绝了请求/.test(e.message)) { const t = aiStopError({ text: "", stop: "truncated" }); t.fatal = true; throw t; } throw e; }); tokens += r.tokens; }
     const stopErr = aiStopError({ text: r.out, stop: r.stop });
     if (stopErr && stopErr.kind !== "empty") { stopErr.fatal = true; await recordTokens(); throw stopErr; } // 加大额度后仍被截断、被拒绝：这一步不再重试
     parsed = parseJSON(r.out);
-    if (parsed == null) { calls++; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。").catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; parsed = parseJSON(r.out); }
+    // JSON 无效时再问一次：沿用上一次的额度（加倍过就仍然加倍），并且照样看是否被截断、被拒绝（#103 R88-4）
+    if (parsed == null) {
+      calls++; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。", boost).catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens;
+      const e2 = aiStopError({ text: r.out, stop: r.stop });
+      if (e2 && e2.kind !== "empty") { e2.fatal = true; await recordTokens(); throw e2; }
+      parsed = parseJSON(r.out);
+    }
     await recordTokens();
     if (parsed == null) throw new Error("AI 返回的内容不是有效的 JSON");
     return parsed;
