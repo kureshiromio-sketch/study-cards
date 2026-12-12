@@ -22,7 +22,7 @@ import * as V2 from "./vocab-test-v2.js?v=1.06";
 import * as VP from "./vocab-profile.js?v=1.06";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
-import { openMenu as openUIMenu, closeAllLayers } from "../shared/ui.js";
+import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
 const VERSION = "1.06";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
@@ -40,7 +40,11 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 12);
-function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms); }
+function toast(msg, ms = 2200, onTap = null) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show"); t.classList.toggle("tap", !!onTap);
+  t.onclick = onTap ? () => { clearTimeout(toast.t); t.classList.remove("show", "tap"); t.onclick = null; onTap(); } : null;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.classList.remove("show", "tap"); t.onclick = null; }, ms);
+}
 // 音效（与刷题 App 相同的合成音；音量 settings.soundVolume，0 为关闭）
 let audioCtx = null;
 // 每个音：[波形, 开始秒, 起频, 终频, 时长秒, 峰值音量, 做法]；峰值音量是音量设置为默认 30 时的值，再乘设置比例，0 = 静音
@@ -193,15 +197,14 @@ function aiConf(p = ai.provider()) {
 const sbUrl = () => readLS("sc_settings").supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => readLS("sc_settings").supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 let sb = null, sbUser = null;
-// 不显示同步状态；同步失败时提示一次，恢复正常后下次失败再提示
-let syncFailed = false;
+// 不显示同步状态；同步失败时提示一次「同步失败，点按重试」，恢复正常后下次失败再提示（共用 syncNotice，#46）
 // 启动超过 10 秒还没完成（本地数据库被其他页面占住、网络慢等，原因这里无法确定）：给出「加载超时」和重试按钮；具体原因由共用层的提示说明
 let stallTimer = 0, asking = 0;
 function armStall() {
   clearTimeout(stallTimer);
   stallTimer = setTimeout(() => { if (!booted && !asking && !document.querySelector('[data-kind="stall"]')) V().innerHTML = `<div class="card empty stall"><p>加载超时</p><button onclick="location.reload()">重试</button></div>`; }, 10000);
 }
-const setDot = s => { if (s === "err") { if (!syncFailed) { syncFailed = true; toast("同步失败", 3500); } } else if (s === "ok") syncFailed = false; };
+const setDot = syncNotice({ toast, retry: () => syncNow(true) });
 const store = createStore({
   app: "wordgo", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, banner: false, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
@@ -1225,23 +1228,28 @@ function say(text, auto, el) {
 // ---------- 页面 ----------
 // 没有标题栏：右上角固定「☰」菜单；二级页面左上角有小返回图标（系统返回手势同样有效）
 const view = { name: "", gen: 0, filter: null, vb: { all: false, open: new Set() }, vbEdit: null };
-function setTop(back) {
+// 二级页顶部：左上返回图标 + 页名 + 右上 ☰（#46）。返回仍走单词go 自己的浏览记录（goBack），不用共用的 navBack
+function setTop(back, title = "") {
   const b = $("#back"); b.hidden = !back; b.onclick = back ? () => goBack(back) : null;
+  const t = $("#page-title"); t.textContent = back ? title : ""; t.hidden = !(back && title);
   document.body.classList.toggle("has-back", !!back);
+  document.body.classList.toggle("has-title", !!(back && title));
 }
 // 「☰」菜单：音效音量、字号、朗读、显示、单词卡片各部分；改动立即生效
 // 外壳用共用的 ☰ 菜单（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩收起；里面的选项还是单词go 自己的。
 // 浏览记录仍由单词go 自己的弹层层级管（trackSheet），共用菜单不进浏览记录（history: false），侧滑返回先关菜单
 let closeOpts = null;
+const pct = r => Math.round(r * 100) + "%"; // 语速 0.9 → 90%
+const FONT_SIZES = [[0.85, "小"], [1, "标准"], [1.2, "大"], [1.4, "特大"]];
 function openMenu() {
   if (closeOpts) return closeOpts();
   const sw = (attr, label, on) => `<label class="chk" data-press="switch"><span class="grow">${label}</span><input type="checkbox" role="switch" ${attr} ${on ? "checked" : ""}></label>`;
   const html = `<div class="box">
-    <div class="kv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}</b></div>
-    <div class="kv"><span>字号</span><div class="seg" id="o-fs">${[[0.85, "小"], [1, "标准"], [1.2, "大"], [1.4, "特大"]].map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <div class="kv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}%</b></div>
+    <div class="kv"><span>字号</span><div class="seg" id="o-fs">${FONT_SIZES.map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
     <div class="grp">朗读</div>
     ${sw(`id="o-say"`, "自动朗读", settings.autoSay)}
-    <div class="kv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${settings.rate}</b></div>
+    <div class="kv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${pct(settings.rate)}</b></div>
     <div class="grp">显示</div>
     ${sw(`id="o-zh"`, "例句翻译", settings.showZh !== false)}
     ${sw(`id="o-gloss"`, "生词释义", settings.showGloss !== false)}
@@ -1255,11 +1263,11 @@ function openMenu() {
   closeOpts = done; rel = trackSheet(() => { popped = true; L.close(); });
   L.mask.classList.add("opts-sheet"); L.el.classList.add("opts-box"); const m = L.el;
   const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
-  $("#o-vol", m).oninput = e => { set({ soundVolume: +e.target.value }); $("#o-vol-v", m).textContent = settings.soundVolume; };
+  $("#o-vol", m).oninput = e => { set({ soundVolume: +e.target.value }); $("#o-vol-v", m).textContent = settings.soundVolume + "%"; };
   $("#o-vol", m).onchange = () => sfx("correct");
   $("#o-fs", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ fontScale: +b.dataset.v }); };
   $("#o-say", m).onchange = e => set({ autoSay: e.target.checked });
-  $("#o-rate", m).oninput = e => { set({ rate: +e.target.value }); $("#o-rate-v", m).textContent = settings.rate; };
+  $("#o-rate", m).oninput = e => { set({ rate: +e.target.value }); $("#o-rate-v", m).textContent = pct(settings.rate); };
   $("#o-zh", m).onchange = e => { set({ showZh: e.target.checked }); if (e.target.checked) fillZh(); };
   $("#o-gloss", m).onchange = e => set({ showGloss: e.target.checked });
   $$("input[data-show]", m).forEach(i => i.onchange = () => { set({ ["show" + i.dataset.show]: i.checked }); if (i.checked && i.dataset.show === "Ety") refreshNotes(); });
@@ -1956,7 +1964,7 @@ async function wordView(g, raw) {
 
 // ---------- 选择词库（首页当前词库的「⋯」）----------
 async function lexView(g) {
-  setTop("#/plan"); setTab("home");
+  setTop("#/plan", "选择词库"); setTab("home");
   if (!(await needDict(g))) return;
   const cur = bookById(conf().book)?.id;
   V().innerHTML = `${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
@@ -2041,7 +2049,7 @@ function restoreWords(bookId, ws) { const drop = new Set(ws); saveRemoved(bookId
 const REMOVE_BLOCK = { none: "请先完成词汇量测试", low: "测试结果可信度低，请重新测试", old: "测试已超过 30 天，请重新测试", pop: "词库已更新，请重新测试" };
 async function removeView(g, id) {
   if (!(await needDict(g))) return;
-  const b = bookById(id); setTop("#/book/" + encodeURIComponent(id)); setTab("home");
+  const b = bookById(id); setTop("#/book/" + encodeURIComponent(id), "按测验结果去除"); setTab("home");
   if (!b) { replaceHash("#/lex"); return; }
   const rec = knownInfo().last, why = VP.removeBlock(rec, dict.pop?.hash);
   if (why) {
@@ -2312,7 +2320,7 @@ function finishSession() {
 // ---------- 学习计划（首页当前词库的「⋯」）：每轮新词数、学习强度、每日新词上限 ----------
 const ROUND_OPTS = [5, 10, 20, 30];
 async function planView(g) {
-  setTop("#/"); setTab("home");
+  setTop("#/", "学习计划"); setTab("home");
   if (!(await needDict(g))) return;
   const c = conf(); const custom = !ROUND_OPTS.includes(c.round);
   const adaptive = c.mode !== "fixed";
@@ -2350,7 +2358,9 @@ async function planView(g) {
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
 // AI 服务（服务商、密钥、模型、上限）在「账号与同步」里，三个 App 共用（#30）；单词go 自己的「启用 AI 例句」在「学习」里
-const SETTING_PAGES = { study: "学习", display: "显示", account: "账号与同步", about: "关于" };
+const SETTING_PAGES = { study: "学习", display: SETTINGS_LABELS.display, sound: SETTINGS_LABELS.sound, account: SETTINGS_LABELS.account, about: "关于" };
+// 设置首页顺序（共用 settingsHomeHTML，#46）：本 App 专有分类 → 显示 → 声音 → 账号与同步；「关于」在最后
+const SETTING_KIND = { study: "app", display: "display", sound: "sound", account: "account" };
 // 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名（文字按词库线程整理的署名文字）
 const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://creativecommons.org/licenses/by-sa/2.0/kr/";
 const DATA_SOURCES = [
@@ -2379,7 +2389,7 @@ const DATA_SOURCES = [
 async function settingsView(g, sub) {
   setTab("settings");
   if (sub === "sources") {
-    setTop("#/settings/about");
+    setTop("#/settings/about", "数据来源");
     const a = (u, t) => `<a class="small-link src-url" href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u.replace(/^https?:\/\//, ""))}</a>`;
     V().innerHTML = DATA_SOURCES.map(g => `<div class="section-title">${esc(g.g)}</div>${g.items.map(d => `<div class="card src-card"><h3>${esc(d.name)}</h3>
       <p class="src-by">${esc(d.by)}</p>${d.lic ? `<div class="src-lic">${d.licUrl ? a(d.licUrl, d.lic) : esc(d.lic)}</div>` : ""}${d.urls.map(u => a(u)).join("")}</div>`).join("")}`).join("");
@@ -2388,10 +2398,12 @@ async function settingsView(g, sub) {
   if (sub === "ai") { replaceHash("#/settings/account"); return; } // 旧网址
   if (!SETTING_PAGES[sub]) {
     setTop(null);
-    V().innerHTML = `<div class="card setlist top-gap">${Object.entries(SETTING_PAGES).map(([k, v]) => `<a class="list-item" href="#/settings/${k}"><span class="grow">${v}</span><span class="chev">›</span></a>`).join("")}</div>`;
+    const home = settingsHomeHTML(Object.keys(SETTING_KIND).map(k => ({ href: "#/settings/" + k, label: SETTING_PAGES[k], kind: SETTING_KIND[k] })));
+    const about = `<a class="ui-setrow" data-press="row" href="#/settings/about"><span class="ui-grow">${SETTING_PAGES.about}</span><span class="ui-chev" aria-hidden="true">›</span></a>`;
+    V().innerHTML = `<div class="top-gap">${home.replace(/<\/div>$/, about + "</div>")}</div>`;
     return;
   }
-  setTop("#/settings");
+  setTop("#/settings", SETTING_PAGES[sub]);
   const on = (sel, ev, fn) => { const el = $(sel); if (el) el[ev] = fn; };
   const c = conf();
   const aiReset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
@@ -2404,6 +2416,13 @@ async function settingsView(g, sub) {
       <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>
       ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>跳过推测已掌握的单词</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}
     </div>
+    <div class="card">
+      <label>显示</label>
+      <label class="chk" data-press="switch"><span>例句翻译</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>
+      <label class="chk" data-press="switch"><span>生词释义</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>
+      <label>单词卡片</label>
+      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}
+    </div>
     <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = { ...(conf().qtypes || {}) }; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
@@ -2413,21 +2432,37 @@ async function settingsView(g, sub) {
     on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); aiReset(); if (e.target.checked) topUp(); });
     on("#maxextra", "onchange", e => setConf({ maxExtra: +e.target.value }));
     on("#skipinf", "onchange", e => setConf({ skipInferred: e.target.checked }));
+    const setS = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
+    on("#st-zh", "onchange", e => { setS({ showZh: e.target.checked }); if (e.target.checked) fillZh(); });
+    on("#st-gloss", "onchange", e => setS({ showGloss: e.target.checked }));
+    $$("input[data-show]").forEach(i => i.onchange = () => { setS({ ["show" + i.dataset.show]: i.checked }); if (i.checked && i.dataset.show === "Ety") refreshNotes(); });
     on("#retest", "onclick", () => { location.hash = "#/test"; });
   } else if (sub === "display") {
-    const seg = (id, cur, list) => `<div class="seg" id="${id}">${list.map(([v, t]) => `<button data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div>`;
-    V().innerHTML = `<div class="card plan">
-      <label>主题</label>${seg("d-skin", skin(), Object.entries(SKINS))}
-      <label>深色模式</label>${seg("d-th", settings.theme || "auto", [["auto", "跟随系统"], ["light", "浅色"], ["dark", "深色"]])}
-      <label>字体</label>${seg("d-ff", settings.fontFamily || "sans", [["sans", "无衬线"], ["serif", "衬线"]])}
-      <label>亮度</label><div class="kv"><input type="range" id="d-br" min="60" max="100" step="5" value="${settings.brightness ?? 100}"><b id="d-br-v">${settings.brightness ?? 100}%</b></div>
-    </div>`;
+    // 共用「显示」页（#46）：主题（单词go 专有）→ 字号 → 字体 → 深色模式 → 亮度
+    V().innerHTML = `<div class="card plan">${displayHTML({
+      sizes: FONT_SIZES, size: settings.fontScale || 1, fonts: [["sans", "无衬线"], ["serif", "衬线"]], font: settings.fontFamily || "sans",
+      dark: settings.theme || "auto", brightness: settings.brightness ?? 100,
+      extraTop: `<div class="ui-field"><div class="ui-field-label">主题</div>${segHTML("d-skin", skin(), Object.entries(SKINS), "主题")}</div>`,
+    })}</div>`;
     const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
-    for (const [id, key] of [["d-skin", "skin"], ["d-ff", "fontFamily"], ["d-th", "theme"]]) {
-      $("#" + id).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; sfx("click");
-        $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ [key]: b.dataset.v }); };
-    }
-    on("#d-br", "oninput", e => { set({ brightness: +e.target.value }); $("#d-br-v").textContent = settings.brightness + "%"; });
+    bindSeg($("#d-skin"), v => set({ skin: v }));
+    bindDisplay(V(), ch => {
+      if ("size" in ch) set({ fontScale: ch.size });
+      else if ("font" in ch) set({ fontFamily: ch.font });
+      else if ("dark" in ch) set({ theme: ch.dark });
+      else if ("brightness" in ch) set({ brightness: ch.brightness });
+    });
+  } else if (sub === "sound") {
+    // 「声音」页（#46）：☰ 里的音效音量、自动朗读、语速在这里也能改
+    V().innerHTML = `<div class="card plan">
+      ${sliderHTML({ id: "s-vol", label: "音效音量", min: 0, max: 100, step: 5, value: settings.soundVolume })}
+      <label class="chk" data-press="switch"><span>自动朗读</span><input type="checkbox" role="switch" id="s-say" ${settings.autoSay ? "checked" : ""}></label>
+      ${sliderHTML({ id: "s-rate", label: "语速", min: 50, max: 130, step: 10, value: Math.round(settings.rate * 100) })}
+    </div>`;
+    bindSlider(V(), "s-vol", v => { settings.soundVolume = v; saveSettings(); });
+    on("#s-vol", "onchange", () => sfx("correct"));
+    on("#s-say", "onchange", e => { settings.autoSay = e.target.checked; saveSettings(); });
+    bindSlider(V(), "s-rate", v => { settings.rate = v / 100; saveSettings(); });
   } else if (sub === "about") {
     V().innerHTML = `<div class="card setlist"><a class="list-item" href="#/settings/sources"><span class="grow">数据来源</span><span class="chev">›</span></a></div>`;
   } else if (sub === "account") {

@@ -531,3 +531,14 @@ html[data-theme="dark"] .next-info .res.ok { color: #5EE0A8; }
 .lsheet .wsheet-bar { align-self: center; flex: 0 0 4px; }
 html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card)::before { height: calc(254px + env(safe-area-inset-top)); }
 html[data-skin][data-theme="light"] .est-card { padding-bottom: 16px; }
+
+/* #46：返回图标加底色（和 ☰ 一样的圆底）；二级页页名在返回和 ☰ 之间；提示条可点按（同步失败点按重试） */
+#back { left: max(12px, calc(50vw - 308px)); width: 40px; border-radius: 50%; background: var(--card); box-shadow: 0 2px 8px rgba(0,35,102,.12); padding-bottom: 3px; font-size: 28px; }
+html[data-theme="dark"] #back { box-shadow: none; background: #143A80; color: #fff; }
+#page-title { position: fixed; z-index: 6; top: calc(8px + env(safe-area-inset-top)); left: max(60px, calc(50vw - 260px)); right: max(60px, calc(50vw - 260px)); margin: 0;
+  height: 40px; line-height: 40px; font-size: 18px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#page-title[hidden] { display: none; }
+body.has-title::before { content: ""; position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: calc(56px + env(safe-area-inset-top)); background: var(--bg); pointer-events: none; }
+#toast.tap { pointer-events: auto; cursor: pointer; }
+.card .ui-display .ui-field + .ui-field { margin-top: 12px; }
+.card.plan .ui-slider + .chk, .card.plan .chk + .ui-slider { margin-top: 10px; }

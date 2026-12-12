@@ -353,7 +353,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close(); }
   // T53 数据来源页（#67）：设置 › 关于 › 数据来源，列出各来源、用途、许可和署名文字
   { const { c, p } = await ctx({ items: base([], 1) });
-    await p.goto(BASE + '#/settings'); await p.click('.setlist a[href="#/settings/about"]');
+    await p.goto(BASE + '#/settings'); await p.click('.ui-setlist a[href="#/settings/about"]');
     await p.waitForSelector('a[href="#/settings/sources"]'); await p.click('a[href="#/settings/sources"]'); await p.waitForSelector('.src-card');
     const cards = await p.$$eval('.src-card', a => a.map(x => ({ h: x.querySelector('h3').textContent, t: x.innerText, links: [...x.querySelectorAll('a')].map(l => l.href) })));
     const groups = await p.$$eval('#view .section-title', a => a.map(x => x.textContent));
@@ -665,12 +665,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
 
   // T24 设置首页只有分类入口；不显示版本号、不放其他 App 的链接
   { const { c, p } = await ctx({ items: base([], 1) });
-    await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
-    const entries = await p.$$eval('.setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
-    ok('T24 设置首页只有 4 个分类入口（#67 加「关于」；#30 AI 服务并入账号与同步）', JSON.stringify(entries) === JSON.stringify(['学习', '显示', '账号与同步', '关于']), JSON.stringify(entries));
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist');
+    const entries = await p.$$eval('.ui-setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
+    ok('T24 设置首页分类入口：学习 → 显示 → 声音 → 账号与同步 → 关于（#46 共用顺序；#67 加「关于」；#30 AI 服务并入账号与同步）', JSON.stringify(entries) === JSON.stringify(['学习', '显示', '声音', '账号与同步', '关于']), JSON.stringify(entries));
     ok('T24 设置首页没有输入控件', (await p.$$('#view input, #view select')).length === 0);
     let bad = [];
-    for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/ai', '#/settings/account', '#/settings/about', '', '#/books', '#/lex', '#/plan']) {
+    for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/sound', '#/settings/ai', '#/settings/account', '#/settings/about', '', '#/books', '#/lex', '#/plan']) {
       await p.goto(BASE + h); await p.waitForTimeout(600);
       const t = await p.evaluate(() => document.body.innerText);
       if (/1\.0\d[a-z]?|版本|刷题|书读|当前生效|测试一下/.test(t)) bad.push(h);
@@ -679,7 +679,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T24 各页面不显示版本号、其他 App 名称或跳转链接', bad.length === 0, bad.join(','));
     await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
     ok('T24 「学习」设置页不再放学习计划', !/学习计划|每轮|每日新词上限/.test(await p.textContent('#view')));
-    await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist'); await p.screenshot({ path: '/tmp/wordgo-u-settings.png' });
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist'); await p.screenshot({ path: '/tmp/wordgo-u-settings.png' });
     await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save'); await p.screenshot({ path: '/tmp/wordgo-u-settings-ai.png', fullPage: true });
     // T90 AI 服务并入「账号与同步」（#30）：账号页有共用的「AI 服务」一节；旧网址跳到账号页；「启用 AI 例句」在学习设置里
     { const acc = await p.evaluate(() => ({ hash: location.hash, title: [...document.querySelectorAll('.acc-ai .acc-title')].map(x => x.textContent), email: /a@test/.test(document.querySelector('#view').textContent) }));
@@ -745,18 +745,18 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T26 字号「特大」生效', fs1 > fs0 * 1.3, `${fs0}→${fs1}`);
     await p.mouse.click(20, 500); await p.waitForTimeout(250); // 收起动画 160ms（#108）
     ok('T26 点菜单以外的地方关闭菜单', !(await p.$('.opts-sheet')));
-    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th');
-    await p.click('#d-th button[data-v="dark"]');
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-dark');
+    await p.click('#ui-d-dark button[data-v="dark"]');
     const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
     ok('T26 设置「显示」页：深色模式以皇家蓝为底', bg === 'rgb(0, 26, 74)', bg);
-    await p.fill('#d-br', '60'); await p.dispatchEvent('#d-br', 'input');
-    const dim = await p.evaluate(() => ({ o: +getComputedStyle(document.getElementById('dim')).opacity, min: document.querySelector('#d-br').min, z: +getComputedStyle(document.getElementById('dim')).zIndex, tabs: +getComputedStyle(document.getElementById('tabs')).zIndex }));
+    await p.fill('#ui-d-br', '60'); await p.dispatchEvent('#ui-d-br', 'input');
+    const dim = await p.evaluate(() => ({ o: +getComputedStyle(document.getElementById('dim')).opacity, min: document.querySelector('#ui-d-br').min, z: +getComputedStyle(document.getElementById('dim')).zIndex, tabs: +getComputedStyle(document.getElementById('tabs')).zIndex }));
     ok('T26 设置「显示」页：亮度 60% 时页面变暗；下限 60%，遮罩不盖底栏（R25-12）', Math.abs(dim.o - 0.4) < 0.01 && dim.min === '60' && dim.z < dim.tabs, JSON.stringify(dim));
     const nb = await p.evaluate(() => { const d = document.createElement('div'); d.className = 'next-bar'; document.getElementById('view').appendChild(d); const z = +getComputedStyle(d).zIndex; d.remove(); return { bar: z, dim: +getComputedStyle(document.getElementById('dim')).zIndex, o: +getComputedStyle(document.getElementById('dim')).opacity }; });
     ok('R25-16 亮度 60% 时学习页底部按钮栏也被压暗', nb.bar < nb.dim && nb.o > 0.3, JSON.stringify(nb));
-    await p.click('#d-ff button[data-v="serif"]');
+    await p.click('#ui-d-font button[data-v="serif"]');
     await p.screenshot({ path: '/tmp/wordgo-u-display.png' });
-    await p.reload(); await p.waitForSelector('#d-th');
+    await p.reload(); await p.waitForSelector('#ui-d-dark');
     const kept = await p.evaluate(() => ({ th: document.documentElement.dataset.theme, zh: document.documentElement.classList.contains('no-zh'), serif: document.documentElement.classList.contains('serif') }));
     ok('T26 重新打开后设置保留', kept.th === 'dark' && kept.zh && kept.serif, JSON.stringify(kept));
     await c.close(); }
@@ -1133,8 +1133,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('#go-learn');
     await p.waitForFunction(() => (window.__toasts || []).some(t => /同步失败/.test(t)), null, { timeout: 20000 }).catch(() => {});
     await p.waitForTimeout(6000);
-    const ts = (await p.evaluate(() => window.__toasts)).filter(t => /^同步失败$/.test(t));
-    ok('T37 同步连续失败：只提示一次「同步失败」', ts.length === 1, JSON.stringify(await p.evaluate(() => window.__toasts)));
+    const ts = (await p.evaluate(() => window.__toasts)).filter(t => /^同步失败，点按重试$/.test(t));
+    ok('T37 同步连续失败：只提示一次「同步失败，点按重试」（#46 共用文字）', ts.length === 1, JSON.stringify(await p.evaluate(() => window.__toasts)));
     await c.close(); }
   // T39 译文请求失败：显示原因，点一下重试
   { const { c, p, st } = await ctx({ items: base([], 1) });
@@ -1699,6 +1699,57 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T89 翻页音不变（正弦 440Hz）', nav.log.join() === 'navigate' && nav.osc.length === 1 && nav.osc[0].type === 'sine' && nav.osc[0].f[0] === 440, JSON.stringify(nav));
     ok('T89 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T91 共用界面组件（#46）：设置首页顺序、「声音」页、「显示」页、数值带 %、☰ 和设置两处同步、二级页页名、返回图标底色、同步失败点按重试
+  { const { c, p, st } = await ctx({ items: base([], 1), settings: { keyMode: 'off', rate: 0.9, soundVolume: 30 } });
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist');
+    ok('T91 设置首页用共用列表（.ui-setlist），没有方框勾选', (await p.$$('.ui-setlist .ui-setrow')).length === 5 && !(await p.$('#view input[type=checkbox]:not([role=switch])')));
+    await p.goto(BASE + '#/settings/sound'); await p.waitForSelector('#s-vol');
+    const snd = await p.evaluate(() => ({ vol: document.querySelector('#s-vol-v').textContent, rate: document.querySelector('#s-rate-v').textContent, say: !!document.querySelector('#s-say[role=switch]'), title: document.querySelector('#page-title').textContent, tv: !document.querySelector('#page-title').hidden }));
+    ok('T91 「声音」页：音效音量、自动朗读、语速，数值带 %；顶部页名「声音」', snd.vol === '30%' && snd.rate === '90%' && snd.say && snd.title === '声音' && snd.tv, JSON.stringify(snd));
+    await p.fill('#s-rate', '110'); await p.dispatchEvent('#s-rate', 'input');
+    await p.fill('#s-vol', '50'); await p.dispatchEvent('#s-vol', 'input');
+    const saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wg_settings')); return { rate: s.rate, vol: s.soundVolume, v: document.querySelector('#s-rate-v').textContent }; });
+    ok('T91 拖动语速、音量：立即保存（110% → 1.1）', Math.abs(saved.rate - 1.1) < 1e-9 && saved.vol === 50 && saved.v === '110%', JSON.stringify(saved));
+    await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-rate');
+    const m = await p.evaluate(() => ({ vol: document.querySelector('#o-vol-v').textContent, rate: document.querySelector('#o-rate-v').textContent }));
+    ok('T91 ☰ 里的音量、语速和「声音」页一致，带 %', m.vol === '50%' && m.rate === '110%', JSON.stringify(m));
+    await p.click('label:has(#o-zh)'); await p.waitForTimeout(100);
+    await p.mouse.click(20, 500); await p.waitForTimeout(250);
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-zh');
+    const sd = await p.evaluate(() => ({ zh: document.querySelector('#st-zh').checked, parts: [...document.querySelectorAll('#view input[data-show]')].length, title: document.querySelector('#page-title').textContent }));
+    ok('T91 ☰ 关掉「例句翻译」后，「学习」设置里同一开关也是关的；单词卡片各部分在设置里也有', !sd.zh && sd.parts === 4 && sd.title === '学习', JSON.stringify(sd));
+    await p.click('label:has(#st-zh)'); await p.waitForTimeout(100);
+    ok('T91 在设置里打开「例句翻译」，☰ 同步', !(await p.evaluate(() => document.documentElement.classList.contains('no-zh'))) && (await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).showZh)) === true);
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-size');
+    const dp = await p.evaluate(() => ({ labels: [...document.querySelectorAll('.ui-display .ui-field-label, .ui-display .ui-slider-label')].map(x => x.textContent), sizes: [...document.querySelectorAll('#ui-d-size button')].map(b => b.textContent), on: document.querySelector('#ui-d-size button.on')?.textContent, br: document.querySelector('#ui-d-br-v').textContent }));
+    ok('T91 「显示」页：主题 → 字号（四档）→ 字体 → 深色模式 → 亮度', JSON.stringify(dp.labels) === JSON.stringify(['主题', '字号', '字体', '深色模式', '亮度']) && dp.sizes.join() === '小,标准,大,特大' && dp.on === '标准' && dp.br === '100%', JSON.stringify(dp));
+    await p.click('#ui-d-size button[data-v="1.2"]'); await p.waitForTimeout(100);
+    const fs = await p.evaluate(() => ({ v: getComputedStyle(document.documentElement).getPropertyValue('--fs').trim(), s: JSON.parse(localStorage.getItem('wg_settings')).fontScale }));
+    await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-fs');
+    const mfs = await p.$eval('#o-fs button.on', b => b.textContent);
+    ok('T91 「显示」页改字号「大」：立即生效，☰ 里也是「大」', fs.v === '1.2' && fs.s === 1.2 && mfs === '大', JSON.stringify({ fs, mfs }));
+    await p.mouse.click(20, 500); await p.waitForTimeout(250);
+    const back = await p.evaluate(() => { const b = getComputedStyle(document.querySelector('#back')); return { bg: b.backgroundColor, r: b.borderRadius, w: b.width }; });
+    ok('T91 返回图标有底色（圆底）', back.bg !== 'rgba(0, 0, 0, 0)' && back.r === '50%' && back.w === '40px', JSON.stringify(back));
+    await p.goto(BASE + '#/plan'); await p.waitForSelector('#pl-round');
+    ok('T91 学习计划页顶部页名「学习计划」', (await p.textContent('#page-title')) === '学习计划');
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist');
+    ok('T91 一级页面没有页名', await p.$eval('#page-title', e => e.hidden));
+    ok('T91 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  { const { c, p, st } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
+    st.sb.failUpsert = 99;
+    await p.addInitScript(() => { window.__toasts = []; const t = setInterval(() => { const el = document.querySelector('#toast'); if (!el) return; clearInterval(t); new MutationObserver(() => { if (el.textContent) window.__toasts.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true }); }, 20); });
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    await p.waitForFunction(() => document.querySelector('#toast.show.tap'), null, { timeout: 20000 }).catch(() => {});
+    const t0 = await p.evaluate(() => ({ text: document.querySelector('#toast').textContent, tap: document.querySelector('#toast').classList.contains('tap'), pe: getComputedStyle(document.querySelector('#toast')).pointerEvents }));
+    st.sb.failUpsert = 0; const posts = () => st.sb.log.filter(x => x.method === 'POST' && /items/.test(x.path)).length; const up0 = posts();
+    await p.click('#toast'); await p.waitForTimeout(1500);
+    const t1 = await p.evaluate(() => ({ show: document.querySelector('#toast').classList.contains('show') && /同步失败/.test(document.querySelector('#toast').textContent), tap: document.querySelector('#toast').classList.contains('tap') }));
+    ok('T91 同步失败提示「同步失败，点按重试」，可以点按', t0.text === '同步失败，点按重试' && t0.tap && t0.pe === 'auto', JSON.stringify(t0));
+    ok('T91 点按提示：提示收起并立即重试（这次成功，不再提示）', !t1.show && !t1.tap && posts() > up0, JSON.stringify({ t1, up0, up1: posts() }));
+    ok('T91 同步失败点按重试：没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
@@ -1759,7 +1810,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('.done-big .mascot');
     await p.waitForFunction(() => { const i = document.querySelector('.done-big .mascot'); return i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 }).catch(() => {});
     ok('T40 App 内图标（本轮完成页）跟随主题', /icons\/dog\/icon\.svg$/.test(await p.getAttribute('.done-big .mascot', 'src')) && (await p.$eval('.done-big .mascot', i => i.complete && i.naturalWidth > 0)));
-    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th'); await p.click('#d-th button[data-v="dark"]'); await p.waitForTimeout(100);
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-dark'); await p.click('#ui-d-dark button[data-v="dark"]'); await p.waitForTimeout(100);
     const dk = await look();
     await p.click('#d-skin button[data-v="gull"]'); await p.waitForTimeout(100);
     const gk = await look();
