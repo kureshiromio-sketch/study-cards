@@ -23,9 +23,12 @@ const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
 const LANGS = { en: "英语", ja: "日语", ko: "韩语" };
 const LANG_KEY = "wg_lang";
-let curLang = (() => { try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
+// 日语、韩语正式上线前不显示切换入口，只用英语（本机键 wg_lang_open=1 时打开，供测试和内部试用）
+const LANG_OPEN = (() => { try { return localStorage.getItem("wg_lang_open") === "1"; } catch { return false; } })();
+let curLang = (() => { if (!LANG_OPEN) return "en"; try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
 // 按语言的记录 id（wgt_en、wgw_en_<词>…）；后台请求在开始时定下语言 L，之后读写都用 L，切换语言后晚到的结果不会写进另一种语言
-const idOf = (kind, L, w) => (w == null ? `${kind}_${L}` : `${kind}_${L}_${w}`);
+// 词键拼进 id 前统一成 NFC（韩文组合型 / 分解型、日文浊音两种写法算同一个词，和词库生成时一致）
+const idOf = (kind, L, w) => (w == null ? `${kind}_${L}` : `${kind}_${L}_${String(w).normalize("NFC")}`);
 // 本机键：英语沿用旧键，日语、韩语在前缀后加语言（账号 id 是 UUID 或 guest，不会和语言撞）
 const lsKey = (base, L, rest) => (L === "en" ? `${base}_${rest}` : `${base}_${L}_${rest}`);
 
@@ -851,7 +854,7 @@ function parseWordList(text) {
   const words = [], m = {};
   for (const l of lines) {
     const mm = l.match(/^(.+?)\s*(?:\t|=|：|:)\s*(.+)$/);
-    const w = (mm ? mm[1] : l).trim(); if (!w) continue;
+    const w = (mm ? mm[1] : l).replace(/[\\"]/g, "").trim(); if (!w) continue; // 词键不能含反斜杠和双引号（同步游标的限制）
     words.push(w); if (mm) m[w] = mm[2].trim();
   }
   return { words, m };
@@ -1026,7 +1029,7 @@ function lockedView() {
 
 // 首页
 // 首页最上方的当前语言：点击弹出列表切换
-const langBtn = () => `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
+const langBtn = () => !LANG_OPEN ? "" : `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
 function bindLangBtn() {
   const el = $("#lang-btn"); if (!el) return;
   el.onclick = async () => {
@@ -1038,7 +1041,7 @@ function bindLangBtn() {
 }
 // 切换语言：先作废这一语言所有的后台请求和会话（bumpEpoch），再同步地换语言（中间不能有 await，否则晚到的结果可能在代次已变、语言未变的空档里通过检查），最后载入新语言的词库
 function switchLang(L) {
-  if (!Object.hasOwn(LANGS, L) || L === curLang) return;
+  if (!LANG_OPEN || !Object.hasOwn(LANGS, L) || L === curLang) return;
   bumpEpoch(); closeBoxes();
   curLang = L; dict = dicts[L] ||= newDict();
   try { localStorage.setItem(LANG_KEY, L); } catch {}
@@ -1216,7 +1219,10 @@ const EYE = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke=
 const LONG_PRESS = 500;
 function vbEnterEdit(w) {
   if (view.vbEdit) return;
-  view.vbEdit = new Set([w]); view.vbEditAt = Date.now();
+  view.vbEdit = new Set([w]); view.vbHeld = true; view.vbUpAt = 0;
+  // 手指在哪里松开都算（松开的位置可能已不在列表上）
+  const up = () => { view.vbHeld = false; view.vbUpAt = Date.now(); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); };
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
   history.pushState({ vbEdit: 1 }, "", location.href);
   sfx("click"); booksView(view.gen);
 }
@@ -1256,7 +1262,7 @@ async function booksView(g) {
     };
     V().onclick = ev => {
       const row = ev.target.closest(".vb-row"); if (!row) return;
-      if (Date.now() - (view.vbEditAt || 0) < 400) return; // 长按松手时的那次点击不算（不然刚选中的行又被取消）
+      if (view.vbHeld || Date.now() - (view.vbUpAt || 0) < 400) return; // 长按松手时的那次点击不算（不然刚选中的行又被取消）：手指还按着、或松手后 400ms 内
       const w = row.dataset.w;
       if (edit.has(w)) edit.delete(w); else edit.add(w);
       sfx("click"); booksView(view.gen);
@@ -1356,7 +1362,7 @@ function renderSentList(w, cur, alive, study) {
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
-    txt.onclick = () => { if (txt.dataset.lp) { delete txt.dataset.lp; return; } say(s.en, false, txt); }; // 点句子读整句（长按查词后的那次点击不读）
+    txt.onclick = e => { if (txt._lp?.blocks(e)) return; say(s.en, false, txt); }; // 点句子读整句（长按查词松手的那次点击不读；之后再点照常读）
     bindLongPress(txt);
     const eye = $(".s-eye", el), more = $(".s-more", el);
     const setOpen = on => {
@@ -1383,19 +1389,29 @@ function wrapTokens(root) {
   }
 }
 // 长按（≥450ms，手指不移动）例句里的某个词：选中它，从底部弹出这个词的小卡片；长按不朗读
+// 长按松手时带出的那次点击不算（触摸时这次点击会落在刚弹出的遮罩上）：手指还按着时的点击、和抬起后紧接着的那一次点击都挡住，之后的点击照常。在窗口上监听，手指在哪里抬起都算
+function releaseGuard() {
+  const g = { held: true, ev: null, blocks: e => g.held || (!!e && e === g.ev) };
+  const eat = e => { g.ev = e; off(); };
+  const off = () => removeEventListener("click", eat, true);
+  const up = () => { g.held = false; removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); addEventListener("click", eat, true); setTimeout(off, 600); };
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  return g;
+}
 function bindLongPress(txt) {
   let timer = 0, x0 = 0, y0 = 0;
   const stop = () => { clearTimeout(timer); timer = 0; };
   txt.addEventListener("pointerdown", e => {
     const tk = e.target.closest(".tk"); if (!tk) return;
     x0 = e.clientX; y0 = e.clientY; stop();
-    timer = setTimeout(() => { timer = 0; txt.dataset.lp = "1"; openWordSheet(tk); }, 450);
+    timer = setTimeout(() => { timer = 0; const g = releaseGuard(); txt._lp = g; openWordSheet(tk, g); }, 450);
   });
   txt.addEventListener("pointermove", e => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
   for (const ev of ["pointerup", "pointercancel", "pointerleave"]) txt.addEventListener(ev, stop);
   txt.addEventListener("contextmenu", e => e.preventDefault());
 }
-function openWordSheet(tk) {
+let closeSheet = null;
+function openWordSheet(tk, guard) {
   closeBoxes();
   $$(".tk.sel").forEach(x => x.classList.remove("sel")); tk.classList.add("sel");
   const raw = tk.textContent.replace(/’/g, "'"); const w = toWord(raw); const known = !!(w && dict.byWord.has(w));
@@ -1403,9 +1419,9 @@ function openWordSheet(tk) {
   m.innerHTML = `<div class="wsheet" role="dialog" aria-label="${esc(known ? w : raw)}"><div class="wsheet-bar"></div>
     ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">查看完整卡片</a>`
       : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">词库中没有这个词</p>`}</div>`;
-  const done = () => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); tk.classList.remove("sel"); };
-  openBoxes.add(done);
-  m.onclick = e => { if (e.target === m) done(); };
+  const done = () => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); };
+  openBoxes.add(done); closeSheet = done;
+  m.onclick = e => { if (e.target === m && !guard?.blocks(e)) done(); }; // 松手带出的点击落在遮罩上，不算点遮罩关闭
   $(".sheet-more", m)?.addEventListener("click", done);
   // 下拉关闭
   const sh = $(".wsheet", m); let sy = null;
@@ -1761,25 +1777,38 @@ async function planView(g) {
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
 const SETTING_PAGES = { study: "学习", display: "显示", ai: "AI 服务", account: "账号与同步", about: "关于" };
-// 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名
+// 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名（文字按词库线程整理的署名文字）
+const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://creativecommons.org/licenses/by-sa/2.0/kr/";
 const DATA_SOURCES = [
-  { name: "ECDICT", use: "英语词库", lic: "MIT License", url: "https://github.com/skywind3000/ECDICT", by: "ECDICT, Copyright (c) 2017 Linwei (skywind3000), MIT License." },
-  { name: "JMdict / KANJIDIC2", use: "日语词库", lic: "CC BY-SA 4.0", url: "https://www.edrdg.org/edrdg/licence.html", by: "This application uses the JMdict/EDICT and KANJIDIC dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence." },
-  { name: "中文维基词典", use: "日语中文释义", lic: "CC BY-SA 4.0", url: "https://zh.wiktionary.org", by: "中文维基词典贡献者；经 Wiktextract / Kaikki.org（Tatu Ylonen 等）提取。" },
-  { name: "zh-ja-dict", use: "日语中文释义", lic: "CC BY-SA 4.0", url: "https://github.com/inakaegg/zh-ja-dict", by: "zh-ja-dict (inakaegg), CC BY-SA 4.0." },
-  { name: "JLPT 词表（tanos.co.uk）", use: "日语 JLPT 分级", lic: "—", url: "https://www.tanos.co.uk/jlpt/", by: "JLPT vocabulary lists by Jonathan Waller, tanos.co.uk." },
-  { name: "한국어기초사전", use: "韩语词库", lic: "CC BY-SA 2.0 KR", url: "https://krdict.korean.go.kr", by: "한국어기초사전(국립국어원), https://krdict.korean.go.kr, CC BY-SA 2.0 KR" },
-  { name: "wordfreq", use: "词频和按词频分级", lic: "CC BY-SA 4.0", url: "https://github.com/rspeer/wordfreq", by: "Robyn Speer. (2022). rspeer/wordfreq: v3.0 (v3.0.2). Zenodo. https://doi.org/10.5281/zenodo.7199437" },
-  { name: "Unihan", use: "汉字信息", lic: "Unicode License v3", url: "https://www.unicode.org/license.txt", by: "Copyright © 1991-2025 Unicode, Inc." },
+  { g: "英语", items: [
+    { name: "ECDICT", by: "skywind3000（Linwei）", lic: "MIT", licUrl: "https://github.com/skywind3000/ECDICT/blob/master/LICENSE", urls: ["https://github.com/skywind3000/ECDICT"] },
+  ] },
+  { g: "日语", items: [
+    { name: "JMdict / EDICT", by: "This application uses the JMdict/EDICT and KANJIDIC dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/edrdg/licence.html"] },
+    { name: "中文维基词典（日语词条）", by: "维基词典贡献者，经 Wiktextract / Kaikki.org 提取，Hanbin Zhang 整理（nichu-offline-dictionary）", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://zh.wiktionary.org/", "https://kaikki.org/", "https://github.com/Hanbin-Zhang-JPN/nichu-offline-dictionary"] },
+    { name: "zh-ja-dict", by: "inakaegg", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/inakaegg/zh-ja-dict"] },
+    { name: "KANJIDIC2", by: "汉字的音读、训读：Electronic Dictionary Research and Development Group", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/wiki/index.php/KANJIDIC_Project"] },
+    { name: "OpenCC", by: "日本汉字对应的简体字：BYVoid 等", lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/BYVoid/OpenCC"] },
+    { name: "JLPT 分级词表", by: "Jonathan Waller，tanos.co.uk；经 open-anki-jlpt-decks（Jamie Sinclair，MIT 许可）整理", lic: "", licUrl: "", urls: ["http://www.tanos.co.uk/jlpt/", "https://github.com/jamsinclair/open-anki-jlpt-decks"] },
+    { name: "日语词库", by: "据以上资料整理，含本 App 补写的释义", lic: "CC BY-SA 4.0", licUrl: CC4, urls: [] },
+    { name: "kuromoji.js", by: "日语分词", lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/takuyaa/kuromoji.js"] },
+    { name: "mecab-ipadic", by: "日语分词词典", lic: "NAIST-2003", licUrl: "https://spdx.org/licenses/NAIST-2003.html", urls: [] },
+  ] },
+  { g: "韩语", items: [
+    { name: "한국어기초사전（韩国语基础词典）", by: "国立国语院（국립국어원）", lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: ["https://krdict.korean.go.kr"] },
+    { name: "韩语词库", by: "据上述词典整理", lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: [] },
+  ] },
+  { g: "词频", items: [
+    { name: "wordfreq", by: "Robyn Speer. (2022). rspeer/wordfreq: v3.0 (v3.0.2). Zenodo. https://doi.org/10.5281/zenodo.7199437 。数据来源包括 SUBTLEX、OpenSubtitles、Google Books Ngrams、Wikipedia、Twitter、Reddit、Common Crawl 等", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/rspeer/wordfreq#sources-and-supported-languages"] },
+  ] },
 ];
 async function settingsView(g, sub) {
   setTab("settings");
   if (sub === "sources") {
     setTop("#/settings/about");
-    V().innerHTML = DATA_SOURCES.map(d => `<div class="card src-card"><h3>${esc(d.name)}</h3>
-      <div class="kv"><span>用途</span><b>${esc(d.use)}</b></div>
-      <div class="kv"><span>许可</span><b>${esc(d.lic)}</b></div>
-      <p class="src-by">${esc(d.by)}</p><a class="small-link src-url" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url.replace(/^https?:\/\//, ""))}</a></div>`).join("");
+    const a = (u, t) => `<a class="small-link src-url" href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u.replace(/^https?:\/\//, ""))}</a>`;
+    V().innerHTML = DATA_SOURCES.map(g => `<div class="section-title">${esc(g.g)}</div>${g.items.map(d => `<div class="card src-card"><h3>${esc(d.name)}</h3>
+      <p class="src-by">${esc(d.by)}</p>${d.lic ? `<div class="src-lic">${d.licUrl ? a(d.licUrl, d.lic) : esc(d.lic)}</div>` : ""}${d.urls.map(u => a(u)).join("")}</div>`).join("")}`).join("");
     return;
   }
   if (!SETTING_PAGES[sub]) {
@@ -1866,7 +1895,7 @@ async function route() {
   view.name = study ? "learn" : name || "home";
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
   applyChrome();
-  $(".opts-sheet")?.remove();
+  $(".opts-sheet")?.remove(); closeSheet?.(); // 查词弹层开着时按返回或跳转：一起关掉
   V().onclick = null;
   window.scrollTo(0, 0);
   const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };

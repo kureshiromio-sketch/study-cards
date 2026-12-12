@@ -16,6 +16,7 @@ async function fresh(opts = {}) {
   // 下面的「服务商」回答逻辑不变，只是由代理调用（st.aiRoute），不再拦截浏览器直连 api.openai.com
   const st = fake.createState(); await fake.install(ctx, st);
   if (!opts.noKey) st.aiKey('a@test', 'openai', 'sk-test-server-key');
+  if (opts.claude) { st.aiKey('a@test', 'claude', 'sk-ant-test-server-key'); st.ai.prefs[st.users['a@test'].id] = { provider: 'claude', models: { claude: opts.claude } }; }
   if (!opts.anon) await ctx.addInitScript(s => { const k = 'sb-cymouumznkfprjzrlhlp-auth-token'; if (!localStorage.getItem(k) && !sessionStorage.getItem('__out')) localStorage.setItem(k, s); }, JSON.stringify(st.session('a@test')));
   await ctx.route(/api\.(openai|anthropic)\.com/, r => { ai.direct = (ai.direct || 0) + 1; r.fulfill({ status: 500, body: 'direct AI request blocked' }); });
   st.aiRoute = async r => {
@@ -290,12 +291,13 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const rows = await pg.$$eval('.set-row', r => r.map(x => x.textContent.replace('›', '').trim()));
     const hub = await pg.textContent('#view');
     const pages = {};
-    for (const sub of ['ai', 'reading', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { title: await pg.textContent('#title'), text: await pg.textContent('#view') }; }
+    for (const sub of ['ai', 'sound', 'display', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { back: await pg.isVisible('#back'), text: await pg.textContent('#view') }; }
     await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200); const imp = await pg.textContent('#view');
     const all = hub + Object.values(pages).map(p => p.text).join('') + imp;
-    const banned = ['当前生效', '用哪家', 'Key 来源', '用什么语言', '翻译方式', '只发一个', '版本', '1.0', '刷题 App', '打开刷题', '识别为', '只存', '说明'].filter(w => all.includes(w));
-    ok('T17 设置首页只有三个入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '阅读与朗读', '账号与同步']), JSON.stringify(rows));
-    ok('T17 二级页面标题正确', pages.ai.title === 'AI 服务' && pages.reading.title === '阅读与朗读' && pages.account.title === '账号与同步', JSON.stringify(Object.values(pages).map(p => p.title)));
+    const banned = ['当前生效', '同步状态', '用哪家', 'Key 来源', '用什么语言', '翻译方式', '只发一个', '版本', '1.0', '刷题 App', '打开刷题', '识别为', '只存', '说明'].filter(w => all.includes(w));
+    ok('T17 设置首页只有分类入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '显示', '朗读与声音', '账号与同步']), JSON.stringify(rows));
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); const hubBack = await pg.isVisible('#back');
+    ok('T17 无标题栏、无同步状态点；二级页面有返回图标，首页没有', !(await pg.$('#bar')) && !(await pg.$('#sync-dot')) && !hubBack && Object.values(pages).every(p => p.back), JSON.stringify({ hubBack, sub: Object.values(pages).map(p => p.back) }));
     ok('T17 无口语/说明/版本号/跨 App 链接', banned.length === 0 && errs.length === 0, 'found=' + banned.join(',') + ' errs=' + errs.join(';'));
     await ctx.close(); }
   // ---- T18 sound effects ----
@@ -322,6 +324,97 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     ok('T18 导入完成/点词/加入单词本有音效', afterImport.includes(1040) && tap.join() === '520' && add.join() === '660,880', JSON.stringify({ afterImport, tap, add }));
     ok('T18 音量为 0 时不发声', muted === 0 && errs.length === 0, 'muted=' + muted + ' errs=' + errs.join(';'));
     await ctx.close(); }
+  // ---- T19 ☰ 菜单、显示设置、禁用下拉刷新 ----
+  { const { ctx, pg, errs } = await fresh({ settings: { trMode: 'manual' } });
+    await importText(pg, '今日は晴れです。明日は雨です。', { mode: 'manual' }); await pg.waitForSelector('.sent');
+    const ob = await pg.evaluate(() => getComputedStyle(document.body).overscrollBehaviorY);
+    await pg.setViewportSize({ width: 320, height: 700 }); await pg.waitForTimeout(200);
+    const narrow = await pg.evaluate(() => { const a = document.querySelector('#trctl'), r = document.querySelector('#rstat'); if (!a) return null; const ab = a.getBoundingClientRect(), rb = r.getBoundingClientRect(); const q = document.querySelector('#qbtn').getBoundingClientRect(); return { a: Math.round(ab.right), r: Math.round(rb.right), qL: Math.round(q.left), q: true }; });
+    await pg.setViewportSize({ width: 412, height: 860 });
+    await pg.click('#qbtn'); await pg.waitForTimeout(200);
+    const open1 = await pg.isVisible('#qmenu');
+    await pg.evaluate(() => { const r = document.querySelector('#q-size'); r.value = 26; r.dispatchEvent(new Event('input')); });
+    await pg.click('#q-tr');
+    const st1 = await pg.evaluate(() => ({ size: getComputedStyle(document.documentElement).getPropertyValue('--r-size').trim(), hide: document.querySelector('#sents').classList.contains('hide-tr'), saved: JSON.parse(localStorage.sd_settings) }));
+    await pg.mouse.click(200, 700); await pg.waitForTimeout(150); const closedOut = !(await pg.isVisible('#qmenu'));
+    await pg.click('#qbtn'); await pg.waitForTimeout(150); await pg.click('#close'); await pg.waitForTimeout(300); const closedNav = !(await pg.isVisible('#qmenu'));
+    await pg.goto(BASE + '#/settings/display'); await pg.waitForTimeout(300);
+    await pg.click('#qbtn'); await pg.waitForTimeout(150);
+    await pg.evaluate(() => { const r = document.querySelector('#q-size'); r.value = 22; r.dispatchEvent(new Event('input')); });
+    const mirrored = await pg.evaluate(() => ({ v: document.querySelector('#size').value, t: document.querySelector('#size-v').textContent }));
+    ok('T19 在显示页用 ☰ 改字号，页面上的字号同步更新（R27-15）', mirrored.v === '22' && mirrored.t === '22', JSON.stringify(mirrored));
+    await pg.mouse.click(200, 700); await pg.waitForTimeout(100);
+    await pg.selectOption('#theme', 'dark'); await pg.selectOption('#font', 'serif');
+    await pg.evaluate(() => { const r = document.querySelector('#bright'); r.value = 70; r.dispatchEvent(new Event('input')); });
+    await pg.reload(); await pg.waitForTimeout(400);
+    const st2 = await pg.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, serif: document.body.classList.contains('font-serif'), dim: document.querySelector('#dim').style.opacity }));
+    ok('T19 禁用下拉刷新', ob === 'none', ob);
+    await pg.goto(BASE + '#/settings/reading'); await pg.waitForTimeout(300);
+    ok('T19 旧地址 #/settings/reading 跳到朗读与声音', /#\/settings\/sound$/.test(pg.url()) && !!(await pg.$('#voices')) && !!(await pg.$('#rate')) && !(await pg.$('#size')), pg.url());
+    ok('T19 320 宽：翻译入口完整可见、不被 ☰ 挡住', !!narrow && narrow.a <= narrow.r && narrow.r <= narrow.qL, JSON.stringify(narrow));
+    const widths = {};
+    for (const h of ['#/', '#/import', '#/settings', '#/settings/sound', '#/settings/display']) { await pg.goto(BASE + h); await pg.waitForTimeout(250); widths[h] = { w: await pg.$$eval('#view > .card', e => [...new Set(e.map(x => Math.round(x.getBoundingClientRect().width)))]), q: await pg.isVisible('#qbtn'), back: await pg.isVisible('#back') }; }
+    ok('T19 ☰ 每页右上角；每页卡片同宽；返回图标只在设置二级页', Object.entries(widths).every(([h, x]) => x.w.length === 1 && x.q && x.back === h.startsWith('#/settings/')), JSON.stringify(widths));
+    ok('T19 ☰ 菜单：打开、改字号/译文立即生效并保存、点外面或换页关闭', open1 && st1.size === '26px' && st1.hide && st1.saved.size === 26 && st1.saved.showTr === false && closedOut && closedNav, JSON.stringify({ open1, st1: { size: st1.size, hide: st1.hide }, closedOut, closedNav }));
+    ok('T19 显示：主题/字体/亮度生效且重开后保留', st2.theme === 'dark' && st2.bg === 'rgb(0, 0, 0)' && st2.serif && st2.dim === '0.3' && errs.length === 0, JSON.stringify(st2) + ' errs=' + errs.join(';'));
+    await ctx.close(); }
+  // ---- T20 审核第 2 轮：长文件名、状态分隔、同步失败重试 ----
+  { const { ctx, pg, errs } = await fresh({ settings: { trMode: 'manual' } });
+    for (const w of [412, 320]) {
+      await pg.setViewportSize({ width: w, height: 800 });
+      await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200);
+      await pg.setInputFiles('#file', { name: 'これはとても長いファイル名のテキストファイルでございます_2026年12月11日版.txt', mimeType: 'text/plain', buffer: Buffer.from('今日は晴れです。') });
+      await pg.waitForTimeout(400);
+      const r = await pg.evaluate(() => { const b = document.querySelector('.filepick .btn').getBoundingClientRect(), f = document.querySelector('#fname').getBoundingClientRect(); return { bh: Math.round(b.height), fr: Math.round(f.right), cardR: Math.round(document.querySelector('.importbox').getBoundingClientRect().right) }; });
+      ok(`T20 ${w} 宽长文件名：按钮不竖排、文件名不溢出`, r.bh <= 44 && r.fr <= r.cardR, JSON.stringify(r));
+    }
+    await pg.setViewportSize({ width: 412, height: 860 });
+    await importText(pg, '今日は晴れです。明日は雨です。', { mode: 'manual' }); await pg.waitForSelector('.sent');
+    const stat = await pg.evaluate(() => document.querySelector('#rstat').textContent);
+    ok('T20 状态栏分隔点前后有空格', /^手动翻译 · 1\/2 句 · 译文 0$/.test(stat.replace(/\u00a0/g, ' ')), JSON.stringify(stat));
+    const sync = await pg.evaluate(async () => {
+      const S = window.__shudu; let calls = 0;
+      S.store.syncNow = async () => { calls++; S.setDot('busy'); S.setDot('err'); return { ok: false }; };
+      S.setDot('err');
+      const t = document.querySelector('#toast'); const first = { text: t.textContent, tap: t.classList.contains('tap') };
+      t.click(); await new Promise(r => setTimeout(r, 100));
+      const second = { text: t.textContent, tap: t.classList.contains('tap'), show: t.classList.contains('show') };
+      t.click(); await new Promise(r => setTimeout(r, 100));
+      return { first, second, calls };
+    });
+    ok('T20 同步失败可点按重试，再次失败仍可点按重试', sync.first.text === '同步失败，点按重试' && sync.first.tap && sync.second.text === '同步失败，点按重试' && sync.second.tap && sync.second.show && sync.calls === 2 && errs.length === 0, JSON.stringify(sync));
+    await ctx.close(); }
+  // ---- T21 Claude：effort low、放宽 max_tokens、stop_reason 处理（只用模拟回答） ----
+  for (const [model, mode] of [['claude-haiku-5-5', 'ok'], ['claude-sonnet-5-5', 'thinkfirst'], ['claude-opus-5-5', 'maxtok'], ['claude-haiku-5-5', 'refusal'], ['my-claude-custom', 'ok']]) {
+    const { ctx, pg, st, errs } = await fresh({ claude: model }); const bodies = [];
+    st.aiRoute = async r => {
+      const body = JSON.parse(r.request().postData()); bodies.push(body); const u = body.messages[0].content;
+      const empty = { content: [{ type: 'thinking', thinking: '' }], usage: { input_tokens: 100, output_tokens: body.max_tokens } };
+      if (mode === 'maxtok' || (mode === 'thinkfirst' && bodies.length === 1)) return r.fulfill({ json: { ...empty, stop_reason: 'max_tokens' } });
+      if (mode === 'refusal') return r.fulfill({ json: { content: [], stop_reason: 'refusal', usage: { input_tokens: 100, output_tokens: 0 } } });
+      let out;
+      if (u.includes('逐句翻译')) { const arr = JSON.parse(u.slice(u.lastIndexOf('\n') + 1)); out = Object.fromEntries(arr.map(([id, t]) => [id, '[译]' + t.slice(0, 6)])); }
+      else out = { reading: 'よみ', pos: '名词', base: 'B', def: '[中文]释义', note: '' };
+      await r.fulfill({ json: { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } } });
+    };
+    await importText(pg, '今日はいい天気ですね。明日も晴れるでしょう。', { mode: 'ondemand' }); await pg.waitForTimeout(mode === 'ok' || mode === 'thinkfirst' ? 1500 : 6000);
+    const tr = await pg.textContent('.sent[data-sid="0"] .tr'); const title = await pg.getAttribute('#rstat', 'title') || '';
+    const listed = model !== 'my-claude-custom';
+    const effortOk = bodies.length > 0 && bodies.every(b => listed ? b.output_config?.effort === 'low' : !('output_config' in b));
+    const info = JSON.stringify({ model, mode, n: bodies.length, max: bodies.map(b => b.max_tokens), eff: bodies.map(b => b.output_config?.effort || '-'), tr, title });
+    if (mode === 'ok') {
+      await pg.locator('.sent[data-sid="1"] .t').nth(0).click(); await pg.waitForTimeout(1000);
+      const g = bodies.find(b => !b.messages[0].content.includes('逐句翻译'));
+      ok(`T21 ${model}：${listed ? '带 effort low' : '自定义型号不带 effort'}，max_tokens 放宽（翻译 ≥16000、查词 ≥4000），译文和释义正常`, effortOk && bodies[0].max_tokens >= 16000 && g?.max_tokens >= 4000 && /\[译\]/.test(tr) && /释义/.test(await pg.textContent('.sent[data-sid="1"] .gl')) && errs.length === 0, info);
+    } else if (mode === 'thinkfirst') {
+      ok('T21 只返回思考（max_tokens）时自动加大上限重试一次并成功', effortOk && bodies.length === 2 && bodies[1].max_tokens > bodies[0].max_tokens && /\[译\]/.test(tr), info);
+    } else if (mode === 'maxtok') {
+      ok('T21 加大上限后仍超出：给明确提示，不再反复请求', effortOk && bodies.length === 2 && /长度上限/.test(title) && !/\[译\]/.test(tr), info);
+    } else {
+      ok('T21 拒绝（refusal）：给明确提示，不重试', effortOk && bodies.length === 1 && /拒绝/.test(title), info);
+    }
+    await ctx.close();
+  }
   await browser.close();
   fs.writeFileSync(process.env.OUT || '/tmp/results.json', JSON.stringify(results, null, 1));
   console.log(`\n${results.filter(r => r.pass).length}/${results.length} passed`);

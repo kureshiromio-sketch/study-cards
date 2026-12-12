@@ -2,12 +2,43 @@
 const CACHE = "wordgo-1.05"; // 跟 wordgo.js 的 VERSION 一起改
 const DATA = "wordgo-data-v1"; // 词库：大文件，下载一次就一直用缓存（词库更新时改这里的版本）
 const SHELL = ["./", "index.html", "wordgo.css", "wordgo.js", "core.js", "vocab-test-v2.js", "vocab-profile.js", "manifest.webmanifest", "manifest-dog.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/gull/icon.svg", "icons/gull/icon-180.png", "icons/gull/icon-192.png", "icons/gull/icon-512.png", "icons/dog/icon.svg", "icons/dog/icon-180.png", "icons/dog/icon-192.png", "icons/dog/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js"];
+// ---- 共用的日语分词库缓存：这一段在 reader/sw.js 和 wordgo/sw.js 里必须逐字相同（tests/integration/vendor.test.cjs 会核对）----
+// 日语分词库和词典在根目录 vendor/kuromoji/（约 18 MB），书读和单词go 共用同一份缓存：下载一次就一直用，不随 App 版本删除。
+// 缓存名不能以任何 App 的缓存前缀（study-cards- shudu- wordgo- zhiwanwu-）开头，否则会被各自的清理删掉。
+const VENDOR = "vendor-kuromoji-v1";
+const VENDOR_DIR = new URL("../vendor/kuromoji/", self.location).pathname;
+const OLD_KUROMOJI = /\/reader\/vendor\/(kuromoji\.js|dict\/[^/]+)$/; // 书读 1.03 及以前的位置；升级时还开着的旧页面会继续请求它
+// 请求的路径属于分词库（新位置，或旧位置）时返回新位置的路径，否则返回 null
+const vendorUrl = p => (p.startsWith(VENDOR_DIR) ? p : OLD_KUROMOJI.test(p) ? VENDOR_DIR + OLD_KUROMOJI.exec(p)[1] : null);
+// 先用缓存，没有再下载并存起来（只存完整下载成功的）
+const fromVendor = to => caches.open(VENDOR).then(c => c.match(to, { ignoreSearch: true, ignoreVary: true }).then(hit => hit || fetch(to).then(r => { if (r.ok && r.type === "basic") c.put(to, r.clone()).catch(() => {}); return r; })));
+// 把本 App 各个缓存里已有的分词库文件搬进共用缓存（书读旧位置下载过的词典；新旧版本交替的几秒里被旧 sw 存进普通缓存的），
+// 升级后不用重新下载。搬不动（空间不足等）就留在原处，下次升级再试
+async function adoptVendor(prefix) {
+  try {
+    const nu = await caches.open(VENDOR);
+    for (const name of (await caches.keys()).filter(k => k.startsWith(prefix))) {
+      const c = await caches.open(name);
+      for (const req of await c.keys()) {
+        const to = vendorUrl(new URL(req.url).pathname); if (!to) continue;
+        if (!(await nu.match(to, { ignoreSearch: true, ignoreVary: true }))) { const r = await c.match(req); if (r && r.ok) await nu.put(to, r); }
+        await c.delete(req);
+      }
+    }
+  } catch {}
+}
+// 页面加载分词库之前会先问一句（shared/kuromoji.js 的 vendorSwReady）。认识共用缓存的 sw 回答缓存名；上线版的旧 sw 不回答，
+// 页面就等新版接管并激活完再请求，免得升级后第一次加载时绕过缓存、把词典重新下载一遍
+self.addEventListener("message", e => { if (e.data === "vendor-kuromoji?" && e.ports[0]) e.ports[0].postMessage(VENDOR); });
+// ---- 共用段结束 ----
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("wordgo-") && k !== CACHE && k !== DATA).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(adoptVendor("wordgo-").then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith("wordgo-") && k !== CACHE && k !== DATA).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
+  const vend = vendorUrl(url.pathname);
+  if (vend) { e.respondWith(fromVendor(vend)); return; }
   if (url.pathname.includes("/wordgo/data/")) {
     e.respondWith(caches.open(DATA).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(async r => { if (r.ok) { const copy = r.clone(); try { JSON.parse(await r.clone().text()); await c.put(e.request, copy); } catch {} } return r; }))));
     return;
