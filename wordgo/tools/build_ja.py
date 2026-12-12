@@ -161,7 +161,9 @@ for t, ws in tok_ents.items():
         if len(t) >= 2 and via_stem[t]:
             ex_w = max((w for i, w in ws.items() if i not in via_stem[t] and ents[i]["surf"] == t), default=0)
             if ex_w:
-                for i in via_stem[t]: ws[i] = min(ws[i], ex_w)
+                # 只对五段动词和形容词（悲しみ←悲しむ、近く←近い）：一段动词的词干（止め、切れ、聞こえ）就是它活用时最常见的词形，不压
+                for i in via_stem[t]:
+                    if any(p.startswith("v5") or p == "adj-i" for p in ents[i]["allpos"]) and not any(p.startswith("v1") for p in ents[i]["allpos"]): ws[i] = min(ws[i], ex_w)
         # 一个汉字有几个读音：没有任何常用标记的读音（子|ね、菜|な）少分
         if any(ents[i]["w"] >= 20 for i in ws):
             for i in ws:
