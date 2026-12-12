@@ -18,9 +18,10 @@ import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { installPress, pressedRecently } from "../shared/press.js";
+import { scheduleSound } from "./sounds.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.06";
+const VERSION = "1.07a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -108,12 +109,6 @@ const settings = (() => { try { return JSON.parse(localStorage.getItem("sc_setti
 // ---------- 音效（与刷题 App 同一套音色，音量存在共用的 sc_settings.soundVolume）----------
 let audioCtx;
 const soundVolume = () => { try { const v = JSON.parse(localStorage.getItem("sc_settings") || "{}").soundVolume; return v ?? 30; } catch { return 30; } };
-const SOUNDS = {
-  click: [[720, 0, 0.04, 0.08]], navigate: [[440, 0, 0.045, 0.045]],
-  correct: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]], part: [[660, 0.05, 0.11, 0.1], [740, 0.18, 0.13, 0.1]],
-  wrong: [[220, 0.05, 0.13, 0.11], [165, 0.2, 0.17, 0.11]], done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
-  tap: [[880, 0, 0.03, 0.06]], // 图标按钮轻点（#91）
-};
 // fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
 function playSound(kind, fromPress = false) {
   try {
@@ -121,15 +116,7 @@ function playSound(kind, fromPress = false) {
     const vol = soundVolume(); if (!vol) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     audioCtx ||= new AC();
-    const run = () => {
-      const now = audioCtx.currentTime;
-      for (const [f, delay, dur, v] of SOUNDS[kind] || []) {
-        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = "sine"; o.frequency.setValueAtTime(f, now + delay);
-        g.gain.setValueAtTime(0.0001, now + delay); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * vol / 30), now + delay + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
-        o.connect(g); g.connect(audioCtx.destination); o.start(now + delay); o.stop(now + delay + dur + 0.01);
-      }
-    };
+    const run = () => scheduleSound(audioCtx, kind, vol);
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}
 }
@@ -139,10 +126,12 @@ installPress({
   map: {
     // 主按钮：每屏最主要的那一个（实心按钮：开始、下一个、提交、确定、课后练习、继续学习）
     primary: 'button:not([class]), button[class=""], button.o, button.big, button.q-submit, a.btn:not(.secondary):not(.ghost):not(.small)',
-    // 次按钮：描边 / 浅色按钮、小按钮、答题选项、考试题号、项目卡片下方的快捷入口
-    secondary: "button.secondary, button.ghost, button.danger, button.small, a.secondary, a.ghost, a.btn.small, .chip, .opt, .sheet a, .quick a",
-    icon: ".icon-btn",
-    row: ".list-item, a.proj-main, a.chap",
+    // 次按钮：描边 / 浅色按钮、小按钮、「添加文件」、答题选项、考试题号、项目卡片下方的快捷入口、生成页的模型链接；错题本的筛选按钮在模板里直接标了 secondary
+    secondary: "button.secondary, button.ghost, button.danger, button.small, a.secondary, a.ghost, a.btn.small, label.btn, button.acc-google, button.acc-link, .chip, .opt, .sheet a, .quick a, .kv a",
+    // 图标按钮：☰、返回、⋯，底部标签
+    icon: ".icon-btn, #tabs a",
+    // 列表行：设置入口、项目、章节；勾选项（题型、评分要点、标记有误）和可展开的小节标题
+    row: ".list-item, a.proj-main, a.chap, label.chk, summary",
     card: "a.card",
   },
   // 点了之后 App 自己放判分音的：按下有反馈，但不再先响一声点击音（当场判分的单选、提交、自评、评分要点）
@@ -985,7 +974,7 @@ function wrongView(pid, filter = sessionStorage.getItem("zw_wf") || "open") {
   const list = [...qm.entries()].filter(([id]) => filter === "star" ? R(id).star : filter === "all" ? R(id).wrong > 0 : isWrongOpen(R(id)));
   list.sort((a, b) => (R(b[0]).wrong || 0) - (R(a[0]).wrong || 0) || (R(b[0]).lastAt || 0) - (R(a[0]).lastAt || 0));
   const pg = render(`
-    <div class="seg">${[["open", "未掌握"], ["all", "全部"], ["star", "收藏"]].map(([k, v]) => `<button class="${filter === k ? "on" : ""}" data-f="${k}">${v}</button>`).join("")}</div>
+    <div class="seg">${[["open", "未掌握"], ["all", "全部"], ["star", "收藏"]].map(([k, v]) => `<button class="${filter === k ? "on" : ""}" data-f="${k}" data-press="secondary">${v}</button>`).join("")}</div>
     ${list.length ? `<button id="drill" style="width:100%">练习（${list.length} 题）</button>
     <div class="card res-list">${list.map(([id, v]) => {
       const r = R(id); const ci = cs.findIndex(c => c.id === v.chapterId); const k = v.pointId && get(v.pointId);
@@ -1502,7 +1491,7 @@ async function genView(pid) {
     const action = j.status === "waiting" && j.phase === "chapters_review" ? `<a class="btn secondary" href="#/pm/${pid}">检查章节</a><button id="gconfirm">确认章节，生成知识点</button>`
       : j.status === "waiting" && j.phase === "points_review" ? `<a class="btn secondary" href="#/p/${pid}">检查知识点</a><button id="gconfirm">确认知识点，生成讲解和题目</button>`
       : j.status === "running" ? `<button id="gcancel" class="ghost">停止</button>`
-      : j.status === "paused" || j.status === "error" ? `<button id="gcancel" class="ghost">停止</button><button id="gretry">继续</button>`
+      : j.status === "paused" || j.status === "error" ? `<button id="gcancel" class="ghost">停止</button><a class="btn secondary" id="gai" href="#/settings/ai">AI 服务</a><button id="gretry">继续</button>`
       : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">查看内容</a>` : "";
     const label = j.status === "running" || j.status === "waiting" ? PHASE_TEXT[j.phase] || j.phase : j.status === "done" ? "已完成" : j.status === "cancelled" ? "已停止" : j.status === "paused" ? "已暂停" : "出错";
     return `<div class="card gen-card ${esc(j.status)}">
