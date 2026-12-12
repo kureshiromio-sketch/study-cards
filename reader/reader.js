@@ -9,6 +9,7 @@
 // 单词本和刷题 App、单词go 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"；日语书进 vocabulary-book-ja（vocab_ja_<词>），韩语书进 vocabulary-book-ko（vocab_ko_<词>）
 import { createStore } from "../shared/store.js";
 import { loadKuromoji } from "../shared/kuromoji.js";
+import { installPress, pressedRecently } from "../shared/press.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
@@ -29,9 +30,14 @@ const SOUNDS = {
   success: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
   error: [[220, 0.05, 0.13, 0.11], [165, 0.20, 0.17, 0.11]],
   done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+  tap: [[880, 0, 0.03, 0.06]],                                // 图标按钮轻点（#91）
+  on: [[740, 0, 0.04, 0.07], [990, 0.05, 0.05, 0.07]],         // 开关打开
+  off: [[740, 0, 0.04, 0.07], [520, 0.05, 0.05, 0.07]],        // 开关关闭
 };
-function playSound(kind) {
+// fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
+function playSound(kind, fromPress = false) {
   try {
+    if (!fromPress && kind === "click" && pressedRecently()) return;
     const vol = (settings.soundVolume ?? 30) / 30; if (!vol || !SOUNDS[kind]) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     audioCtx ||= new AC();
@@ -772,7 +778,7 @@ function importView() {
     <select id="lang"><option value="auto">自动检测</option>${Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
     <label>翻译模式</label>
     <select id="trmode">${Object.entries(TR_MODES).map(([k, n]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}</option>`).join("")}</select>
-    <label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="localonly" style="width:auto"> 仅保存在本机</label>
+    <label class="chk" data-press="switch"><span>仅保存在本机</span><input type="checkbox" role="switch" id="localonly"></label>
     <button id="go" style="width:100%;margin-top:12px">导入</button>
   </div>`;
   let file = null; // { kind, bytes, enc, text, name }
@@ -1171,7 +1177,7 @@ function savePos(id = reader.id) {
 }
 
 // 设置：首页只放分类入口，具体选项在二级页面
-const chk = (id, on, label) => `<label class="chk" style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="${id}" style="width:auto" ${on ? "checked" : ""}> ${label}</label>`;
+const chk = (id, on, label) => `<label class="chk" data-press="switch"><span>${label}</span><input type="checkbox" role="switch" id="${id}" ${on ? "checked" : ""}></label>`; // 开关整行（#91）
 function settingsView(sub) {
   if (sub === "ai") return aiSettingsView();
   if (sub === "reading") { location.replace("#/settings/sound"); return; } // 旧地址
@@ -1297,6 +1303,18 @@ function refreshAI() {
   $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
   document.addEventListener("click", e => { if (!e.target.closest("#qmenu, #qbtn")) closeQuick(); });
   document.addEventListener("click", e => { if (e.target.closest("[data-tab], .set-row, #back, a.book, #close")) playSound("navigate"); }, true);
+  // 按钮按下反馈（#91，规格 D）：按选择器给现有按钮加类型，不改各处模板；开关整行在 chk() 里
+  installPress({
+    sound: k => playSound(k, true),
+    map: {
+      primary: 'button:not([class]), button[class=""]',
+      secondary: "button.secondary, button.ghost, button.danger, a.btn, .addv",
+      icon: ".icon-btn, .more-btn, .say, .smore, #qbtn",
+      row: ".set-row",
+      card: "a.book",
+    },
+    quiet: ".addv", // 加入单词本：App 自己放成功音
+  });
   window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });
   window.addEventListener("pagehide", () => { if (view.name === "read") savePos(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && view.name === "read") savePos(); });
