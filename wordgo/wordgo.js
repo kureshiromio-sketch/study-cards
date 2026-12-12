@@ -214,6 +214,8 @@ installPress({
     row: ".list-item, .bookrow, .vb-row, .sheet-more, .stat-btn, .band-head",
     card: "button.opt",
   },
+  // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
+  quiet: "#st-next, #st-prev, #next, .rate3 button, .qx button",
 });
 const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, "上传", "以后再说") });
 function refreshAI() {
