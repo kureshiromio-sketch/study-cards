@@ -3,7 +3,14 @@
 //       node tools/build-learn-gen.mjs --check 只检查是否和 handler.js 一致（测试用）
 import { readFileSync, writeFileSync } from "node:fs";
 const dir = new URL("../supabase/functions/learn-gen/", import.meta.url);
-const handler = readFileSync(new URL("handler.js", dir), "utf8").replace(/^export /gm, "");
+// AI 请求组装和响应读取（#54）：handler.js 用 import 引入 shared/ai-call.js（Node 测试直接用）；生成 index.ts 时把这一行换成那个文件的内容（去掉 export）。
+// import 行找不到、或内联的内容缺 aiRequest / aiResult / aiStopError，构建直接失败。
+const IMPORT_AI = 'import { aiRequest, aiResult, aiStopError } from "../../../shared/ai-call.js";';
+const handlerSrc = readFileSync(new URL("handler.js", dir), "utf8");
+if (handlerSrc.split(IMPORT_AI).length !== 2) { console.error("learn-gen/handler.js 里找不到（或不止一处）引入 shared/ai-call.js 的那一行"); process.exit(1); }
+const aiCall = readFileSync(new URL("../shared/ai-call.js", import.meta.url), "utf8").replace(/^export /gm, "").trimEnd();
+for (const name of ["function aiRequest", "function aiResult", "function aiStopError"]) if (!aiCall.includes(name)) { console.error("shared/ai-call.js 里缺少 " + name); process.exit(1); }
+const handler = handlerSrc.replace(IMPORT_AI, "// ---- 以下一节由构建脚本从 shared/ai-call.js 原样复制 ----\n" + aiCall + "\n// ---- 复制结束 ----").replace(/^export /gm, "");
 // 自定义接口地址检查：从 ai-proxy/handler.js 整段截取「自定义接口地址的网络安全检查」一节（到「登录凭证的快速检查」之前），去掉 export，
 // 两个函数用同一份规则。标记找不到、或截出的内容缺 BAD_HOST / checkBaseUrl / resolveAll / v4 / isPublicIp 任何一个，构建直接失败。
 // ai-proxy 改了这一节而这里没重新生成时，--check 会报不一致。
