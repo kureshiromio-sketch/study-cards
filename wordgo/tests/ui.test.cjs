@@ -448,6 +448,29 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T58b 下载期间提示正在下载日语词典；恢复后点「重试」生成出例句', /正在下载日语词典/.test(wait) && (await p.$$('.study-card .all-sents .s')).length === 3, wait);
     ok('T58b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T59 韩语例句（#63）：提示要求列出原形 w；存 t 和 b；按原形核对（原形在句中找不到、漏报的句子不要）；目标词所在的整个词加粗；长按句中的词查到它的原形
+  { const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ko', wgt(3000)), item('wgconf', 'wgconf_ko', { maxExtra: 3 })], 1) });
+    st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: [
+      { t: '저는 매일 학교에 가요.', m: '去', p: 'v', w: ['저', '매일', '학교', '가다'] },
+      { t: '주말에 친구와 바다에 갔어요.', m: '去', p: 'v', w: ['주말', '친구', '바다', '가다'] },
+      { t: '버스를 타고 회사에 갑니다.', m: '去', p: 'v', w: ['버스', '타다', '회사', '가다'] },
+      { t: '내일 병원에 같이 갈까요?', m: '去', p: 'v', w: ['내일', '가다'] }, // 漏报：不要
+      { t: '어제 공원에 갔어요.', m: '去', p: 'v', w: ['어제', '공원', '가다', '우유'] }, // 多报：不要
+    ] })) });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ko'));
+    await p.goto(BASE + '#/word/' + encodeURIComponent('가다#0')); await p.waitForSelector('.study-card .all-sents .s', { timeout: 20000 });
+    const u = st.bodies[0]?.messages[1].content || '';
+    ok('T59 请求：韩语提示，要求列出原形 w', /Korean vocabulary app/.test(st.bodies[0]?.messages[0].content || '') && /"w"/.test(u) && u.includes('[id: 가다#0]'), u.slice(0, 160));
+    const v = await p.$$eval('.study-card .all-sents .s .s-txt', a => a.map(x => ({ t: x.textContent, b: x.querySelector('b')?.textContent || '' })));
+    ok('T59 只收核对通过的 3 句；目标词所在的整个词加粗（가요、갔어요、갑니다）', v.length === 3 && JSON.stringify(v.map(x => x.b).sort()) === JSON.stringify(['가요', '갑니다', '갔어요'].sort()), JSON.stringify(v));
+    const rec = (await idbAll(p)).find(x => x.id === 'wgs_ko_가다#0');
+    ok('T59 存储：句子字段 t 和原形 b，没有 en；没核对通过的两句没存', !!rec && rec.data.s.length === 3 && rec.data.s.every(x => typeof x.t === 'string' && Array.isArray(x.b) && !('en' in x)) && !rec.data.s.some(x => /갈까요|공원/.test(x.t)), JSON.stringify(rec?.data.s));
+    const box = await p.evaluate(() => { const t = [...document.querySelectorAll('.study-card .all-sents .tk')].find(x => x.textContent === '학교에'); if (!t) return null; const b = t.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, t.dataset.k]; });
+    if (box) { await p.mouse.move(box[0], box[1]); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300); }
+    const sh = await p.evaluate(() => document.querySelector('.wsheet .w')?.textContent || '');
+    ok('T59 长按「학교에」弹出「학교」的小卡片', !!box && /^학교#/.test(box[2]) && /학교/.test(sh), JSON.stringify({ box, sh }));
+    ok('T59 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');

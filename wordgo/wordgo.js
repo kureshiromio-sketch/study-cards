@@ -378,12 +378,12 @@ function jaLookup(base, t) {
   const rd = t[0] === t[1] ? C.kata2hira(t[4]) : "";
   return c.sort((x, y) => (rd ? (entry(y).ph === rd) - (entry(x).ph === rd) : 0) || rankOf(x) - rankOf(y));
 }
-// 韩语（#63 规则核对待验证）：暂时只看句子里有没有这个词（动词、形容词去掉词尾「다」看词干），不判断生词
-const koStem = w => { const h = headOf(w); return /[다]$/.test(h) && h.length > 1 ? h.slice(0, -1) : h; };
+// 韩语（#63）：AI 在每句后列出句中实词的原形 b，按规则核对后查词库判断生词（验证见项目文件 63-韩语原形核对验证.md）
+const koLookup = l => dict.byHead.get(l) || [];
 const NO_CHECK = { hit: false, spans: [], unknown: [], names: [], extra: 0 };
 function checkS(s, w) {
   if (curLang === "ja") return s.k && (s.en.match(/[A-Za-zＡ-Ｚａ-ｚ]/g) || []).length <= 3 ? C.checkJa(s.k, w, jaLookup, usableInSentence, entry(w).forms) : NO_CHECK; // 拉丁字母超过 3 个（英语句子、夹英文）不算合格日语句子
-  if (curLang === "ko") { const i = s.en.indexOf(koStem(w)); return i < 0 ? NO_CHECK : { ...NO_CHECK, hit: true, spans: [[i, i + koStem(w).length]] }; }
+  if (curLang === "ko") return C.checkKo(s.en, s.b, w, koLookup, usableInSentence);
   return C.checkSentence(s.en, w, lex, usableInSentence);
 }
 function sentenceOk(s, w, maxExtra = conf().maxExtra) {
@@ -407,9 +407,26 @@ function jaSentHTML(s, target) {
   });
   return html;
 }
+// 韩语句子：每个词（连续的谚文）包成 .tk，data-k 是落在这个词里的原形（取最长的）查到的词键，长按查词；目标词所在的词加粗
+function koSentHTML(s, target) {
+  const text = s.en, c = checkS(s, target);
+  const tspan = c.hit ? c.spans[0] : null;
+  const marks = (s.b || []).flatMap(l => C.koFindAll(text, l).map(([a, b]) => [a, b, l]));
+  return text.split(/([가-힣]+)/).reduce((acc, part, i) => {
+    const at = acc.pos; acc.pos += part.length;
+    if (!(i % 2)) { acc.html += esc(part); return acc; }
+    const end = at + part.length;
+    const l = marks.filter(([a, b]) => a >= at && b <= end).sort((x, y) => y[2].length - x[2].length)[0]?.[2];
+    const key = l ? koLookup(l)[0] || "" : "";
+    const h = `<span class="tk" data-k="${esc(key)}" data-b="${esc(l || part)}">${esc(part)}</span>`;
+    acc.html += tspan && tspan[0] >= at && tspan[1] <= end ? `<b>${h}</b>` : h; return acc;
+  }, { html: "", pos: 0 }).html;
+}
 function boldTarget(text, target, s) {
   if (curLang === "ja") return jaSentHTML(s || { en: text }, target);
-  const spans = curLang === "ko" ? checkS({ en: text }, target).spans : C.targetSpans(text, target, lex);
+  if (curLang === "ko" && s) return koSentHTML(s, target);
+  // 韩语：加粗目标词所在的整个词（连同词尾、助词）
+  const spans = curLang === "ko" ? checkS(s || { en: text }, target).spans.map(([a, b]) => { while (a > 0 && /[가-힣]/.test(text[a - 1])) a--; while (b < text.length && /[가-힣]/.test(text[b])) b++; return [a, b]; }) : C.targetSpans(text, target, lex);
   let html = "", last = 0;
   for (const [a, b] of spans) { html += esc(text.slice(last, a)) + "<b>" + esc(text.slice(a, b)) + "</b>"; last = b; }
   return html + esc(text.slice(last));
@@ -522,8 +539,9 @@ For each target, write the number of different example sentences given in bracke
 ${style}
 - "t": the ${lang} sentence; "m": the short Chinese meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
 - "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
-- "word": copy the target's id exactly as given in [id: …].
-Return {"items":[{"word":"...","s":[{"t":"...","m":"...","p":"..."}]}]}
+- "word": copy the target's id exactly as given in [id: …].${L === "ko" ? `
+- "w": the dictionary (base) forms of EVERY content word in the sentence, in order (nouns, verbs and adjectives ending in 다, adverbs, determiners, pronouns, numbers); leave out particles and endings. Example: "저는 어제 친구를 만났어요." → ["저", "어제", "친구", "만나다"].` : ""}
+Return {"items":[{"word":"...","s":[{"t":"...","m":"...","p":"..."${L === "ko" ? ',"w":["..."]' : ""}}]}]}
 
 Targets:
 ${list.map((x, i) => { const e = entry(x.w); const rd = L === "ja" && e.ph && e.ph !== headOf(x.w) ? `（${e.ph}）` : ""; return `${i + 1}. ${headOf(x.w)}${rd}${shortMean(e) ? ` — ${shortMean(e)}` : ""} [id: ${x.w}] (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.map(headOf).join("、")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning or usage: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`; }).join("\n")}`;
@@ -544,7 +562,7 @@ ${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMea
 // 日语句子收下时就分好词（分词库在 genFor 开始前已载入）
 let jaTok = null, jaTokWait = false;
 const refreshWaits = () => $$(".gen-wait").forEach(el => { el.textContent = genWaitText(); });
-const cleanSent = (s, model) => ({ en: String(s.en ?? s.t).trim().slice(0, 300), ...(curLang === "ja" && jaTok ? { k: C.jaPack(jaTok.tokenize(String(s.en ?? s.t).trim().slice(0, 300))) } : {}), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model });
+const cleanSent = (s, model) => ({ en: String(s.en ?? s.t).trim().slice(0, 300), ...(curLang === "ja" && jaTok ? { k: C.jaPack(jaTok.tokenize(String(s.en ?? s.t).trim().slice(0, 300))) } : {}), ...(curLang === "ko" && Array.isArray(s.w) ? { b: s.w.filter(x => typeof x === "string").map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 30) } : {}), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model });
 // 回答里的 word → 请求里的词键：英语原样；日韩照抄了词键就用它，只写了词头（或读音）就按词头找回
 function sentWord(raw, list) {
   const w = normWord(raw); if (curLang === "en" || list.some(x => x.w === w)) return w;
@@ -576,8 +594,8 @@ async function aiSentences(list, onSentence) {
   }
   return out;
 }
-// 存储：英语句子字段 en；日韩是 t（日语另存分词结果 k）。读出来一律换成 en，程序里只用 en
-const toStored = (s, L = curLang) => ({ ...(L === "en" ? { en: s.en } : { t: s.en, ...(s.k ? { k: s.k } : {}) }), ...(s.zh ? { zh: s.zh } : {}), ...(s.m ? { m: s.m } : {}), ...(s.p ? { p: s.p } : {}), v: C.VALIDATOR_VERSION, src: s.src });
+// 存储：英语句子字段 en；日韩是 t（日语另存分词结果 k，韩语另存 AI 给的原形 b）。读出来一律换成 en，程序里只用 en
+const toStored = (s, L = curLang) => ({ ...(L === "en" ? { en: s.en } : { t: s.en, ...(s.k ? { k: s.k } : {}), ...(s.b ? { b: s.b } : {}) }), ...(s.zh ? { zh: s.zh } : {}), ...(s.m ? { m: s.m } : {}), ...(s.p ? { p: s.p } : {}), v: C.VALIDATOR_VERSION, src: s.src });
 const fromStored = s => (s && s.en == null && typeof s.t === "string" ? (({ t, ...r }) => ({ ...r, en: t }))(s) : s);
 const wgsOf = (w, L = curLang) => { const d = get(idOf("wgs", L, w))?.data; return !d ? {} : L === "en" || !d.s ? d : { ...d, s: d.s.map(fromStored) }; };
 // 写回例句记录：日韩把句子换回存储格式

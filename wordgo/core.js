@@ -333,3 +333,51 @@ export function checkJa(k, target, lookup, known, forms = []) {
   });
   return { hit: spans.length > 0, spans, unknown, names, extra: unknown.length + names.length };
 }
+
+// ---------- 韩语例句（#63）：AI 在每句后列出句中实词的原形 w，这里按规则核对后再判断生词 ----------
+// 韩语活用会改词干的最后一个音节（쓰다→써요、듣다→들어요、하다→해요），所以「在句中出现」按：词干除最后一个音节外原样出现，
+// 紧接着的音节和词干最后一个音节的首辅音相同；只有一个音节的词干同样按首辅音比较
+const isHangul = ch => !!ch && ch >= "가" && ch <= "힣";
+// 可以接在词中间的补助用言（只有一个音节的词干）
+const KO_AUX = new Set(["지", "보", "주", "두", "놓", "있", "싶", "않", "말", "하", "되", "오", "가", "내"]);
+const cho = ch => Math.floor((ch.charCodeAt(0) - 0xac00) / 588);
+export const koStemOf = lemma => { const h = String(lemma).replace(/#.*$/, ""); return h.length > 1 && h.endsWith("다") ? h.slice(0, -1) : h; };
+// 返回词在句中所有可能的位置 [[起, 止], …]（没有就是空数组）
+export function koFindAll(text, lemma) {
+  const stem = koStemOf(lemma); if (!stem) return [];
+  const out = [];
+  for (let i = text.indexOf(stem); i >= 0; i = text.indexOf(stem, i + 1)) out.push([i, i + stem.length]);
+  const last = stem[stem.length - 1]; if (!isHangul(last)) return out;
+  const pre = stem.slice(0, -1);
+  for (let i = 0; i + pre.length < text.length; i++) {
+    if (pre && !text.startsWith(pre, i)) continue;
+    if (!pre && i > 0 && isHangul(text[i - 1]) && !KO_AUX.has(stem)) continue; // 单音节词干只在一个词的开头找（补助动词 -어 주다、-어 보다、-어지다 等可以接在词中间）
+    const ch = text[i + pre.length];
+    if (isHangul(ch) && ch !== last && cho(ch) === cho(last)) out.push([i, i + pre.length + 1]);
+  }
+  // 르 不规则：모르다→몰라요、부르다→불러요（词干倒数第二个音节加收音 ㄹ）
+  if (last === "르" && pre && isHangul(pre[pre.length - 1])) { const p2 = pre.slice(0, -1) + String.fromCharCode(pre.charCodeAt(pre.length - 1) + 8 * ((pre.charCodeAt(pre.length - 1) - 0xac00) % 28 === 0)); for (let i = text.indexOf(p2); i >= 0; i = text.indexOf(p2, i + 1)) out.push([i, i + p2.length]); }
+  return out;
+}
+export const koFind = (text, lemma) => koFindAll(text, lemma)[0] || null;
+// lemmas：AI 给的原形；lookup(原形) → 词键候选；known(词键)。
+// 不合格（返回 hit=false）：目标词不在原形里或句中找不到；有原形在句中找不到（AI 写错原形）；有一个词（按空格分）没有任何原形对得上（可能漏报了生词）
+export function checkKo(text, lemmas, target, lookup, known) {
+  const bad = { hit: false, spans: [], unknown: [], names: [], extra: 0 };
+  if (!Array.isArray(lemmas) || !lemmas.length) return bad;
+  const th = String(target).replace(/#.*$/, "");
+  const ls = [...new Set(lemmas.map(x => String(x || "").trim()).filter(Boolean))];
+  // 이다（이에요、예요、입니다，在元音后常常整个省掉）不核对位置
+  const found = ls.filter(l => l !== "이다").map(l => [l, koFindAll(text, l)]);
+  if (found.some(([, f]) => !f.length)) return bad;
+  const tg = found.find(([l]) => l === th); if (!tg) return bad;
+  // 每个「词」（空格分开、去掉标点）至少有一个原形可能落在里面
+  const cover = new Set(); for (const [, fs] of found) for (const [a, b] of fs) for (let i = a; i < b; i++) cover.add(i);
+  for (const m of text.matchAll(/[가-힣]+/g)) { let ok = false; for (let i = m.index; i < m.index + m[0].length; i++) if (cover.has(i)) { ok = true; break; } if (!ok) return bad; }
+  const unknown = [];
+  for (const [l] of found) { if (l === th) continue; const c = lookup(l); if (!c.length) { if (!unknown.includes(l)) unknown.push(l); continue; } if (!known(c[0]) && !unknown.includes(c[0])) unknown.push(c[0]); }
+  // 目标词的位置：词干原样出现的优先，其次在一个词开头的，最后是接在词中间的
+  const stem = koStemOf(th), score = ([a, b]) => (text.slice(a, b) === stem ? 0 : a === 0 || !isHangul(text[a - 1]) ? 1 : 2);
+  const best = tg[1].slice().sort((x, y) => score(x) - score(y) || x[0] - y[0])[0];
+  return { hit: true, spans: [best], unknown, names: [], extra: unknown.length };
+}
