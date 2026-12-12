@@ -1467,7 +1467,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
 
   // T79 日语「读音选择」题型（#96）：看写法选读音；作答前题目句里目标词不显示假名；四个读音各不相同、只有一个正确；纯假名词不出；英语设置里没有这个题型
   { const W = '思う|おもう';
-    const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: false, reading: true } } } : x) });
+    const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: false, reading: true } } } : x), settings: { autoSay: true } });
+    await p.addInitScript(() => { window.__said = []; speechSynthesis.speak = u => window.__said.push(u.text); });
     st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私はそう思います。', '明日は雨だと思う。', 'それはいいと思いました。', '母も同じことを思った。', '友達もそう思っています。'].map(t => ({ t, m: '想', p: 'v' })) })) });
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
     await p.goto(BASE + '#/review'); await toQuiz(p);
@@ -1476,10 +1477,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       rtHidden: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'hidden'), nRt: document.querySelectorAll('.sent-card .sent-en b rt').length }));
     ok('T79 日语汉字词出「读音选择」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゟー]+$/.test(x)), JSON.stringify(q));
     ok('T79 作答前题目句里目标词的假名注音看不到', q.nRt > 0 && q.rtHidden, JSON.stringify(q));
+    await p.click('.sent-card .sent-en'); await p.waitForTimeout(100);
+    const said0 = await p.evaluate(() => window.__said.slice());
+    ok('T79 开了自动朗读：读音题作答前不朗读，点题目句子也不读（读出来就是答案）', said0.length === 0, JSON.stringify(said0));
     await p.click('#qbox .opt:has-text("おもう")'); await p.waitForSelector('#next');
     const after = await p.evaluate(() => ({ res: document.querySelector('.res')?.textContent, rt: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'visible') }));
     const prog = (await idbAll(p)).find(x => x.id === 'wgw_ja_' + W)?.data;
     ok('T79 答对：显示回答正确、注音重新显示、复习间隔照常推进', after.res === '回答正确' && after.rt && prog.iv > 1, JSON.stringify({ after, prog }));
+    const said1 = await p.evaluate(() => window.__said.slice());
+    ok('T79 作答后按设置自动朗读题目句', said1.length === 1 && /思/.test(said1[0]), JSON.stringify(said1));
     // 纯假名词、写法和读音相同的词不出这种题
     await p.goto(BASE + '#/settings/study'); await p.waitForSelector('input[data-q]');
     const jaQ = await p.$$eval('input[data-q]', a => a.map(x => x.dataset.q));
@@ -1491,6 +1497,19 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const qt = (await idbAll(p)).find(x => x.id === 'wgconf')?.data.qtypes;
     ok('T79 英语改题型后日语的「读音选择」设置保留', qt.reading === true && qt.choice === true, JSON.stringify(qt));
     ok('T79 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T79c 只写假名的词（词库 hz="-"，如 丈|だけ）：词头只显示假名、不注汉字、不显示汉字构成、不出读音题
+  { const W = '丈|だけ';
+    const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3 }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: true, reading: true } } } : x) });
+    await p.route('**/wordgo/data/ja.json*', async r => { const res = await r.fetch(); const j = await res.json(); const ci = j.cols.indexOf('hz'); for (const row of j.rows) if (row[0] === W) row[ci] = '-'; await r.fulfill({ response: res, body: JSON.stringify(j) }); });
+    st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['これだけです。', '少しだけ食べた。', '私だけが行く。', '一つだけ買った。'].map(t => ({ t, m: '只', p: 'part' })) })) });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/word/' + encodeURIComponent(W)); await p.waitForSelector('.word-card .w');
+    const head = await p.evaluate(() => ({ html: document.querySelector('.word-card .w').innerHTML, txt: document.querySelector('.word-card .w').textContent, kanji: !!document.querySelector('.ws-kanji') }));
+    ok('T79c 词头只显示「だけ」，不注汉字，不显示汉字构成', head.txt.trim() === 'だけ' && !/ruby|丈/.test(head.html) && !head.kanji, JSON.stringify(head));
+    await p.goto(BASE + '#/review'); await toQuiz(p); await p.waitForSelector('#qbox button', { timeout: 60000 });
+    ok('T79c 不出读音题', !(await p.$('#qbox .q-head')), '');
+    ok('T79c 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T79b 纯假名词不出「读音选择」，换成其他题型
   { const W = 'いる|いる';

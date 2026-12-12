@@ -347,6 +347,7 @@ function headHTML(w) {
   if (curLang === "en") return esc(w);
   const e = dict.byWord.get(w), h = headOf(w);
   if (!e) return esc(h);
+  if (e.hz === "-" && curLang === "ja") return esc(e.ph || h); // 只写假名的词（だけ、など）：词库 hz="-"，只显示假名，不注汉字
   if (e.hz && curLang === "ja") return rubyHTML(e.ph || h, e.hz.split(" ")[0].trim()); // 习惯写假名的词：正文写假名，汉字小字注在上面（ある 上注 有る）
   if (e.hz) return rubyHTML(h, e.hz.split("/")[0].trim());
   if (curLang === "ja" && e.ph && HAN.test(h)) return rubyHTML(h, e.ph);
@@ -1131,7 +1132,8 @@ const QTYPES = {
       const opts = shuffle([right, ...ds]);
       ctx.el.innerHTML = `<div class="q-prompt"><b class="q-head">${esc(head)}</b> 的读音</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
         <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">跳过</button></div>`;
-      const fin = () => { ctx.el.dataset.done = 1; card?.classList.remove("hide-rt"); };
+      ctx.noSay = true; // 作答前不朗读（读出来就是答案），作答后再按设置自动朗读
+      const fin = () => { ctx.el.dataset.done = 1; card?.classList.remove("hide-rt"); if (settings.autoSay) say(ctx.s ? ctx.s.en : ctx.w, true); };
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
         const x = ev.target.closest("[data-x]")?.dataset.x;
@@ -1616,7 +1618,8 @@ const refreshKanji = () => $$(".ws-kanji[data-w]").forEach(el => { el.outerHTML 
 const kunHTML = r => esc(r.replace(/-/g, "")).replace(/([^、.]+)\.([^、]+)/g, "$1<span class=\"okuri\">$2</span>");
 function kanjiHTML(w) {
   if (curLang !== "ja") return "";
-  const e = dict.byWord.get(w); const src = headOf(w) + (e?.hz ? e.hz.split(" ")[0] : "");
+  const e = dict.byWord.get(w); if (e?.hz === "-") return ""; // 只写假名的词不显示汉字构成
+  const src = headOf(w) + (e?.hz ? e.hz.split(" ")[0] : "");
   const ks = [...new Set([...src].filter(ch => HAN.test(ch)))];
   if (!ks.length) return "";
   if (!jaKanji) { loadJaKanji(); return `<div class="wsec ws-kanji" data-w="${esc(w)}"></div>`; }
@@ -2041,11 +2044,12 @@ function showQuiz() {
     </div>
     <div class="card" id="qbox"></div>
     <div id="reveal"></div>`;
-  { const se = $(".sent-card .sent-en"); se.onclick = () => say(s ? s.en : x.w, false, se); } // 点题目句子朗读（不放喇叭，与学习卡片一致；R55-12）
+  // 点题目句子朗读（不放喇叭，与学习卡片一致；R55-12）；读音题作答前不朗读
+  { const se = $(".sent-card .sent-en"); se.onclick = () => { if (!$(".sent-card.hide-rt")) say(s ? s.en : x.w, false, se); }; }
   $("#retry-gen")?.addEventListener("click", () => { retryGen(x.w); showCard(); });
-  if (settings.autoSay) say(s ? s.en : x.w, true);
   const ctx = { w: x.w, s, el: $("#qbox"), done: (gr, objective, pick) => answered(x, gr, objective, s, my, pick), skip: () => skipWord(x, my) };
   for (const k of qtypeOrder()) { if (QTYPES[k].render(ctx) !== false) break; }
+  if (settings.autoSay && !ctx.noSay) say(s ? s.en : x.w, true);
   // 例句还在生成：先显示单词和题目，生成完且还没作答时换成例句
   const again = () => waitGen().then(() => {
     if (!inLearn(my) || $("#qbox")?.dataset.done) return;
