@@ -1,0 +1,86 @@
+/* 共用界面组件（#43）：☰ 按钮和菜单、底部弹层、二级页顶部、设置首页、显示页、分段按钮、滑块、亮度遮罩。
+   脚本在 shared/ui.js、shared/layer.js。颜色跟各 App 的变量走：--card、--text、--muted、--line、--accent、--accent-soft、--bg。
+   层级：页面内容、底部按钮条 < 亮度遮罩 < 底部标签、☰、返回图标 < 弹出层 < 提示条。App 的底部标签栏和提示条请用下面的变量给 z-index。 */
+:root {
+  --ui-z-dim: 4; --ui-z-chrome: 25; --ui-z-layer: 50; --ui-z-toast: 70; /* App 已有的层级可以改这几个变量对齐；页面内容和底部按钮条要低于 --ui-z-dim 才会被压暗 */
+  --ui-card: var(--card, #fff); --ui-text: var(--text, #1c1c1e); --ui-muted: var(--muted, #6b7280); --ui-line: var(--line, #e5e7eb);
+  --ui-acc: var(--accent, #4f46e5); --ui-chip: var(--accent-soft, #eef2ff);
+  --ui-menu-size: 40px; --ui-menu-gap: 10px;
+  --ui-spring: cubic-bezier(.3,.7,.4,1.5);     /* 按钮互动方案 D 的回弹曲线 */
+  --ui-sheet-in: cubic-bezier(.2,.9,.3,1.12);  /* 底部弹层滑入（同学习卡片 v3 长按查词） */
+}
+
+/* ---------- ☰ 按钮：固定右上角，白色圆形带阴影 ---------- */
+.ui-menu-btn { position: fixed; z-index: var(--ui-z-chrome); top: calc(env(safe-area-inset-top, 0px) + var(--ui-menu-gap)); right: var(--ui-menu-gap);
+  width: var(--ui-menu-size); height: var(--ui-menu-size); min-height: 0; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1;
+  background: var(--ui-card); color: var(--ui-acc); box-shadow: 0 2px 10px rgba(0,0,0,.14); cursor: pointer; }
+/* 让位：只让页面第一行文字避开 ☰，卡片不收窄、不下移 */
+.ui-avoid-menu { padding-right: calc(var(--ui-menu-size) + var(--ui-menu-gap) + 4px); }
+
+/* ---------- 弹出层公共：遮罩 ---------- */
+.ui-mask { position: fixed; inset: 0; z-index: var(--ui-z-layer); }
+.ui-menu-mask { background: rgba(0,0,0,.18); }
+.ui-sheet-mask { background: rgba(0,0,0,.32); display: flex; align-items: flex-end; justify-content: center; }
+.ui-mask.ui-in { animation: ui-fade-in 200ms ease-out; }
+.ui-mask.ui-out { animation: ui-fade-out 200ms ease-in forwards; pointer-events: none; }
+.ui-menu-mask.ui-out { animation-duration: 160ms; }
+
+/* ---------- ☰ 菜单：从 ☰ 展开（#108） ---------- */
+.ui-menu { position: fixed; width: 290px; max-width: calc(100vw - 16px); max-height: min(70vh, calc(100vh - 80px - env(safe-area-inset-top, 0px))); overflow-y: auto;
+  background: var(--ui-card); color: var(--ui-text); border-radius: 14px; padding: 8px 14px 10px; box-shadow: 0 8px 28px rgba(0,0,0,.2); outline: none; }
+.ui-in > .ui-menu { animation: ui-menu-in 200ms var(--ui-spring); }
+.ui-out > .ui-menu { animation: ui-menu-out 160ms ease-in forwards; }
+
+/* ---------- 底部弹层（T-37） ---------- */
+.ui-sheet { width: 100%; max-width: 640px; max-height: 85vh; display: flex; flex-direction: column; background: var(--ui-card); color: var(--ui-text);
+  border-radius: 22px 22px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); outline: none; transition: transform 200ms ease-out; }
+.ui-sheet-inner { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ui-sheet-bar { width: 40px; height: 4px; border-radius: 2px; background: var(--ui-line); align-self: center; margin: 2px 0 10px; flex: none; }
+.ui-sheet-title { font-weight: 600; font-size: 17px; margin: 0 0 8px; flex: none; }
+.ui-sheet-body { overflow-y: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
+.ui-in > .ui-sheet { animation: ui-sheet-in 320ms var(--ui-sheet-in); }
+.ui-out > .ui-sheet { animation: ui-sheet-out 200ms ease-in forwards; }
+
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ui-menu-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes ui-menu-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.9); } }
+@keyframes ui-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes ui-sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+
+/* ---------- 二级页顶部：左上角返回图标（固定，有底色，滚动时不和文字叠在一起）+ 同一行页名；右边留给 ☰ ---------- */
+.ui-subtop { display: flex; align-items: center; min-height: calc(var(--ui-menu-size) + 2 * var(--ui-menu-gap));
+  padding: env(safe-area-inset-top, 0px) calc(var(--ui-menu-size) + var(--ui-menu-gap) + 4px) 0 calc(var(--ui-menu-size) + 12px); box-sizing: border-box; }
+.ui-back { position: fixed; z-index: var(--ui-z-chrome); top: calc(env(safe-area-inset-top, 0px) + var(--ui-menu-gap)); left: var(--ui-menu-gap);
+  width: var(--ui-menu-size); height: var(--ui-menu-size); min-height: 0; padding: 0 0 3px; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 28px; line-height: 1;
+  background: var(--ui-card); color: var(--ui-acc); box-shadow: 0 2px 10px rgba(0,0,0,.14); cursor: pointer; }
+.ui-subtitle { margin: 0; font-size: 18px; font-weight: 600; color: var(--ui-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 设置首页 ---------- */
+.ui-setlist { background: var(--ui-card); border: 1px solid var(--ui-line); border-radius: 14px; overflow: hidden; }
+.ui-setrow { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; color: var(--ui-text); text-decoration: none; font-size: 16px; }
+.ui-setrow + .ui-setrow { border-top: 1px solid var(--ui-line); }
+.ui-grow { flex: 1; min-width: 0; }
+.ui-chev { color: var(--ui-muted); font-size: 22px; line-height: 1; }
+
+/* ---------- 显示页、分段按钮、滑块 ---------- */
+.ui-display { display: grid; gap: 16px; }
+.ui-field-label { font-size: 14px; color: var(--ui-muted); margin: 0 2px 6px; }
+.ui-seg { display: flex; gap: 6px; }
+.ui-seg > button { flex: 1; min-height: 40px; padding: 6px 4px; font-size: 15px; border-radius: 12px; border: 1px solid var(--ui-line); background: var(--ui-card); color: var(--ui-text); }
+.ui-seg > button.on { background: var(--ui-acc); border-color: var(--ui-acc); color: #fff; }
+.ui-slider { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.ui-slider-label { flex: none; min-width: 4em; color: var(--ui-text); font-size: 15px; }
+.ui-slider input[type="range"] { flex: 1; min-width: 0; accent-color: var(--ui-acc); background: transparent; }
+.ui-slider-v { flex: none; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--ui-text); }
+
+/* ---------- 亮度遮罩：盖住页面内容和底部按钮条；☰、底部标签、弹出层、提示条在它之上 ---------- */
+#ui-dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: var(--ui-z-dim); }
+
+/* ---------- 系统「减少动态效果」：直接显示、直接消失 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ui-mask.ui-in, .ui-mask.ui-out, .ui-in > .ui-menu, .ui-out > .ui-menu, .ui-in > .ui-sheet, .ui-out > .ui-sheet { animation: none !important; }
+  .ui-sheet { transition: none; }
+}
