@@ -18,6 +18,7 @@ run 6c-learn-gen-handler node tests/learn-gen/handler.test.mjs
 run 6d-learn-gen-build node tools/build-learn-gen.mjs --check
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/
 run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regression/reader/regression-suite.js
+run 7b-reader-layout node tests/regression/reader/qbtn-overlap.cjs
 # 第二轮（R17）专项。R07 需要集成前的旧版放在 /old/（同源），没有就记 NOT RUN。
 # 固定用集成前的 main（0674c45，IndexedDB 版本 1）：集成版上线后 origin/main 已经是新版，不能再当「旧版」用
 OLD_SHA=0674c45e957f2625134b155454776593b8d8381f
@@ -28,6 +29,8 @@ run 9b-round3 env OUT="$OUT/round3.json" node tests/integration/round3.test.cjs
 run 9c-round4 env OUT="$OUT/round4.json" node tests/integration/round4.test.cjs
 run 9d-manifest node tests/integration/manifest.test.cjs
 run 9d-sw-shell node tests/integration/sw-shell.test.mjs
+# 日语分词库在共用位置 vendor/kuromoji/（#61）：自带服务器（8767 端口），含已安装用户升级、回滚；基线提交取不到时记 NOT RUN 并算失败
+run 9d-vendor node tests/integration/vendor.test.cjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
 # AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
 run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs
