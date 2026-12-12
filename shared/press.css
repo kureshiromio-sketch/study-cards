@@ -23,7 +23,7 @@
 [data-press="card"].is-pressed { transform: scale(.98); background-color: var(--press-chip); transition-duration: 80ms; }
 
 /* 不能点：透明度 45%，按下没有任何变化 */
-[data-press]:disabled, [data-press][aria-disabled="true"] { opacity: .45; cursor: default; }
+:where([data-press]:disabled, [data-press][aria-disabled="true"]) { opacity: .45; cursor: default; } /* 用 :where 降低优先级：App 自己定了某个不能点的按钮怎么显示时以 App 为准 */
 [data-press]:disabled.is-pressed, [data-press][aria-disabled="true"].is-pressed { transform: none; background-color: inherit; }
 
 /* 开关整行：整行是一个控件（role="switch"），点文字也切换；高度不小于 48px */
