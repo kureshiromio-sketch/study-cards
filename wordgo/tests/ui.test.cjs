@@ -1417,6 +1417,21 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok(`T67 ${skin} ${theme} 没有脚本错误`, !p.errors.length, p.errors.join(';'));
     await c.close(); }
 
+  // T68 日韩词汇量测试（#64）这一版还没有：日韩首页不要求先测试、显示「暂未开放」、没有重新测试；能直接开始学习；#/test 回首页；英语照旧
+  { const { c, p } = await ctx({ items: base([], 3), settings: { showZh: false } });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/'); await p.waitForSelector('.est-card', { timeout: 15000 });
+    const h = await p.evaluate(() => ({ t: document.querySelector('.est-card').textContent, test: !!document.querySelector('#go-test, .est-card a[href="#/test"]'), learn: !!document.querySelector('#go-learn:not([disabled])') }));
+    ok('T68 日语没有测试结果：首页照常（词库、开始学习），词汇量处写「暂未开放」，没有测试入口', /日语词汇量测试暂未开放/.test(h.t) && !h.test && h.learn, JSON.stringify(h));
+    await p.click('#go-learn'); await p.waitForSelector('.study-card .w', { timeout: 15000 }).catch(() => {});
+    ok('T68 日语直接开始学习：进入学习卡片', /#\/learn/.test(await p.evaluate(() => location.hash)) && !!(await p.$('.study-card .w')));
+    await p.goto(BASE + '#/test'); await p.waitForTimeout(800);
+    ok('T68 日语打开 #/test：回到首页', (await p.evaluate(() => location.hash)) === '#/' && !!(await p.$('.est-card')));
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
+    ok('T68 日语的学习设置里没有「重新测试词汇量」', !(await p.$('#retest')));
+    ok('T68 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
@@ -1615,7 +1630,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T50 升级后：没有 wg_lang 时是英语，首页最上方显示「英语」', (await p.textContent('#lang-btn')).includes('英语') && (await lsGet(p, 'wg_lang')) === null);
       ok('T50 升级后：1.05 留下的未完成学习段（旧键）照常可以继续', /继续学习（剩余 1）/.test(await p.textContent('#go-learn')), await p.textContent('#go-learn'));
       await pickLang(p, '日语');
-      ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试/.test(await p.textContent('#view')));
+      ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；日语词汇量测试未开放，首页提示且不要求先测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试暂未开放/.test(await p.textContent('#view')) && !(await p.$('#go-test')));
       ok('T50 切换菜单里当前语言打勾', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.menu'); const t = await p.$$eval('.menu button', b => b.map(x => x.textContent)); await p.click('.menu button:has-text("取消")'); return t.includes('✓ 日语') && t.includes('英语') && t.includes('韩语'); })());
       await pickLang(p, '韩语');
       ok('T50 还没有词库的语言（韩语）：显示「暂无词库」，不报错', /暂无词库/.test(await p.textContent('#view')) && !p.errors.length, p.errors.join('|'));

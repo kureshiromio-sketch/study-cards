@@ -1191,7 +1191,7 @@ async function homeView(g) {
     bindLangBtn(); return;
   }
   const t = knownInfo().t;
-  if (!t) {
+  if (!t && testOpen()) {
     const saved = readLS(testKey()).T;
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>词汇量测试</h2>
       <button id="go-test" class="big">${saved ? "继续测试" : "开始测试"}</button></div>`;
@@ -1208,8 +1208,8 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
-      ${t.lo != null ? `<div class="muted small">估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 可信度低" : ""}</div>` : ""}</div>
+    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${t ? `<div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b>${testOpen() ? `<a href="#/test" class="muted small-link">重新测试</a>` : ""}</div>` : `<div class="est"><span>词汇量</span><b class="est-none">—</b><span class="muted small">${LANGS[curLang]}词汇量测试暂未开放</span></div>`}
+      ${t?.lo != null ? `<div class="muted small">估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 可信度低" : ""}</div>` : ""}</div>
     <div class="card book-card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
@@ -1232,7 +1232,10 @@ async function homeView(g) {
 // ---------- 词汇量测试（状态存在本机，可以中途离开再继续）----------
 const testKey = () => lsKey("wg_test", curLang, ownerKey());
 let test = null;
+// 日语、韩语的词汇量测试（#64）还没上线：不进测试，首页不要求先测试，例句难度按最常用的 1000 词估计
+const testOpen = () => curLang === "en";
 async function testView(g) {
+  if (!testOpen()) { location.replace("#/"); return; }
   setTop("#/"); setTab("home");
   if (!(await needDict(g))) return;
   document.body.classList.add("studying");
@@ -1687,7 +1690,7 @@ let sess = null, cardGen = 0;
 async function learnView(g, review) {
   setTop("#/"); setTab("home");
   if (!(await needDict(g))) return;
-  if (!knownInfo().t) { location.hash = "#/test"; return; }
+  if (!knownInfo().t && testOpen()) { location.hash = "#/test"; return; }
   document.body.classList.add("studying");
   const id = review ? REVIEW : bookById(conf().book)?.id || "";
   if (!sess || sess.book !== id || sess.owner !== ownerKey()) sess = loadSess(id) || newSess(id);
@@ -1967,7 +1970,7 @@ async function settingsView(g, sub) {
       <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>
       <label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过推测已掌握的单词</label>
     </div>
-    <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
+    ${testOpen() ? `<button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>` : ""}`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = {}; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
       if (!Object.values(q).some(Boolean)) { toast("请至少选择一种题型"); i.checked = true; return; }
