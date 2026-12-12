@@ -41,5 +41,7 @@ grep -q 'DENO-secret' "$T/deno.log" && no D09 "函数日志里出现密钥" || o
 echo "$S" | grep -q "\"svc\"" && ! echo "$S" | grep -q "other:" && ok D10 "函数用服务端密钥（SUPABASE_SECRET_KEYS）调数据库函数" || no D10 "$S"
 c=$(curl -s -o "$T/out" -w '%{http_code}' "$U/health"); [ "$c" = 200 ] && grep -q '"ok":true' "$T/out" && ok D11 "/health 不需要登录：$(cat $T/out)" || no D11 "$c $(cat $T/out)"
 S=$(curl -s http://127.0.0.1:$SB/__state); echo "$S" | grep -q '"inflight":{}' && ok D12 "每个请求都结束记账（进行中记录清空）" || no D12 "$S"
+# #53：生成的入口里注入的域名解析（真实 Deno.resolveDns）：不存在的域名算「没有记录」→ 502，不当作解析出错，也不调用上游
+c=$(call -X POST -H "authorization: Bearer $GOOD" "$U/p/custom/chat/completions" -d '{"model":"m","messages":[]}'); grep -q '无法连接 AI 服务' "$T/out" && [ "$c" = 502 ] && ! grep -q 'dns failed' "$T/deno.log" && ok D13 "自定义地址域名不存在：502，按没有记录处理" || no D13 "$c $(cat $T/out) $(grep 'dns failed' $T/deno.log | head -2)"
 echo "SUMMARY {\"PASS\":$pass,\"FAIL\":$fail}"
 [ $fail -eq 0 ]

@@ -1,6 +1,6 @@
 // AI 代理核心逻辑（supabase/functions/ai-proxy/handler.js）单元测试：Node 22 自带 Request/Response/ReadableStream。
 // 登录核对、数据库函数、上游 AI 服务都是模拟的；真实 Deno 运行见 tests/ai/deno-run.sh。
-import { createHandler, scrub, tokenCounter, streamScrubber, keyPatterns, checkBaseUrl, isPublicIp, quickTokenCheck } from "../../supabase/functions/ai-proxy/handler.js";
+import { createHandler, scrub, tokenCounter, streamScrubber, keyPatterns, checkBaseUrl, isPublicIp, quickTokenCheck, resolveAll } from "../../supabase/functions/ai-proxy/handler.js";
 const KEY = "sk-proj-REALSECRET-abcdef123456";
 let pass = 0, fail = 0;
 const ok = (id, cond, info = "") => { console.log(`${cond ? "PASS" : "FAIL"}  ${id}  ${info}`); cond ? pass++ : fail++; };
@@ -16,7 +16,7 @@ function setup(over = {}) {
     allowedOrigins: [ORIGIN],
     log: (...a) => st.logs.push(a.join(" ")),
     getUser: async t => (t === GOOD ? { id: "u1" } : t === ANONJWT ? { id: "anon1", is_anonymous: true } : null),
-    resolve: async h => st.dns[h] || [],
+    resolve: over.resolve || (async h => st.dns[h] || []),
     translateKey: over.translateKey ?? "GOOGLE-TRANSLATE-KEY-123456789",
     limits: over.limits,
     rpc: async (fn, a) => {
@@ -201,5 +201,31 @@ ok("S26 凭证快速检查：只接受 authenticated 且未过期的 JWT", quick
   ok("S31 非流式响应超过上限：502「返回内容过长」，不计次", r.status === 502 && /过长/.test(b.error.message) && st.usage.requests === 0 && st.inflight.size === 0, JSON.stringify(st.usage)); }
 { const { st, handle } = setup({ totalFull: true }); const r = await handle(req("/translate", { body: { q: ["abc"], target: "zh-CN" } })); const b = await j(r);
   ok("S32 翻译合计额度用完：429，提示「翻译服务今日额度已用完」，不调 Google", r.status === 429 && b.error.code === "limit" && b.error.reason === "chars_total" && b.error.message === "翻译服务今日额度已用完" && st.upstream.length === 0, JSON.stringify(b)); }
+// #53：域名解析（resolveAll + 生成的入口里注入的写法）。NotFound 算「没有这一种记录」，其他错误向上抛
+{
+  class NotFound extends Error {} class TimedOut extends Error {}
+  const isNF = e => e instanceof NotFound;
+  const fake = map => async (h, t) => { const v = map[t]; if (v instanceof Error) throw v; return v; };
+  const order = []; const slow = async (h, t) => { order.push("start " + t); await new Promise(r => setTimeout(r, 30)); order.push("end " + t); return t === "A" ? ["93.184.216.34"] : []; };
+  const r1 = await resolveAll("x.example", fake({ A: ["93.184.216.34"], AAAA: new NotFound("no AAAA") }), isNF);
+  ok("S33 A 有地址、AAAA 没有记录：返回 A 的地址", JSON.stringify(r1) === '["93.184.216.34"]', JSON.stringify(r1));
+  let e2 = null; try { await resolveAll("x.example", fake({ A: ["93.184.216.34"], AAAA: new TimedOut("timeout") }), isNF); } catch (e) { e2 = e; }
+  ok("S34 一种查询超时、另一种返回公网地址：整体报错（不当作没有记录）", e2 instanceof TimedOut, String(e2));
+  let e3 = null; try { await resolveAll("x.example", fake({ A: new Error("SERVFAIL"), AAAA: ["2606:2800:220:1::"] }), isNF); } catch (e) { e3 = e; }
+  ok("S35 查询出了别的错误：整体报错", e3?.message === "SERVFAIL", String(e3));
+  const r4 = await resolveAll("x.example", fake({ A: new NotFound("a"), AAAA: new NotFound("b") }), isNF);
+  ok("S36 两种都没有记录：返回空", Array.isArray(r4) && r4.length === 0);
+  await resolveAll("x.example", slow, isNF);
+  ok("S37 A 和 AAAA 同时查（不是一个等完再查另一个）", order[0] === "start A" && order[1] === "start AAAA", order.join(","));
+  let e6 = null; try { await resolveAll("x.example", () => { throw new TimedOut("sync"); }, isNF); } catch (e) { e6 = e; }
+  ok("S38 解析函数同步抛错也按出错处理", e6 instanceof TimedOut);
+  // 接进 handler：解析出错 → 502「无法连接 AI 服务」，不调上游、不计次
+  const { st, handle } = setup({ resolve: h => resolveAll(h, fake({ A: ["93.184.216.34"], AAAA: new TimedOut("timeout") }), isNF) });
+  const r = await handle(req("/p/custom/chat/completions")); const b = await j(r);
+  ok("S39 接进 handler：一种查询超时时 502「无法连接 AI 服务」，不调上游、不计次", r.status === 502 && b.error.message === "无法连接 AI 服务" && st.upstream.length === 0 && st.usage.requests === 0, JSON.stringify(b));
+  const z = setup({ resolve: h => resolveAll(h, fake({ A: ["93.184.216.34"], AAAA: new NotFound("none") }), isNF) });
+  const r2 = await z.handle(req("/p/custom/chat/completions"));
+  ok("S40 接进 handler：只有 A 记录的公网域名照常转发", r2.status === 200 && z.st.upstream.length === 1, String(r2.status));
+}
 console.log(`SUMMARY {"PASS":${pass},"FAIL":${fail}}`);
 process.exit(fail ? 1 : 0);
