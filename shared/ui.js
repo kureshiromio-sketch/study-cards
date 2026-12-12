@@ -2,7 +2,7 @@
 // 都是「返回 HTML 字符串 + 绑定函数」的写法，和 shared/account.js 一样：App 把 HTML 放进自己的页面，再调对应的 bind。
 // 界面文字按 docs/DESIGN_SYSTEM.md：浅色和深色统一叫「深色模式」，「主题」只留给单词go 的两套外观。
 import { openLayer } from "./layer.js";
-export { openLayer, closeAllLayers, navBack, trackNav, layerOpen } from "./layer.js";
+export { openLayer, closeAllLayers, navBack, trackNav, replaceNav, layerOpen } from "./layer.js";
 export { switchRow, isOn, setSwitch } from "./press.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,22 +14,23 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 //   content 是菜单里的选项（HTML 或节点），由 App 传入；菜单的外框、圆角、阴影、宽度由共用样式给。
 export const menuButtonHTML = (label = "菜单") => `<button id="ui-menu-btn" class="ui-menu-btn" data-press="icon" aria-label="${esc(label)}" aria-haspopup="dialog" aria-expanded="false"><span aria-hidden="true">☰</span></button>`;
 let curMenu = null;
-export function openMenu({ anchor = document.getElementById("ui-menu-btn"), content = "", label = "菜单", onClose = null } = {}) {
+// history: false 时不往浏览记录里放记录（App 自己管系统返回时用），系统返回就不会关它，要 App 自己关。
+export function openMenu({ anchor = document.getElementById("ui-menu-btn"), content = "", label = "菜单", onClose = null, history = true } = {}) {
   if (curMenu) { const m = curMenu; curMenu = null; m.close(); return null; } // 菜单开着时再点 ☰ = 收起
   anchor?.setAttribute("aria-expanded", "true");
-  const L = openLayer({ kind: "menu", anchor, content, label, onClose: r => { anchor?.setAttribute("aria-expanded", "false"); if (curMenu === L) curMenu = null; onClose?.(r); } });
+  const L = openLayer({ kind: "menu", anchor, content, label, history, onClose: r => { anchor?.setAttribute("aria-expanded", "false"); if (curMenu === L) curMenu = null; onClose?.(r); } });
   curMenu = L; return L;
 }
 export const menuOpen = () => !!curMenu;
 
 // ---------- 底部弹层 ----------
 // openSheet({ content, label, title })：从底部滑出（T-37 动效），顶部有拖动条，内容超出时在 .ui-sheet-body 里滚动；下滑、点遮罩、系统返回都能关。
-export function openSheet({ content = "", label = "", title = "", cls = "", onClose = null } = {}) {
+export function openSheet({ content = "", label = "", title = "", cls = "", onClose = null, history = true } = {}) {
   const head = `<div class="ui-sheet-bar" aria-hidden="true"></div>${title ? `<div class="ui-sheet-title">${esc(title)}</div>` : ""}`;
   const body = document.createElement("div"); body.className = "ui-sheet-body";
   if (typeof content === "string") body.innerHTML = content; else if (content) body.append(content);
   const wrap = document.createElement("div"); wrap.className = "ui-sheet-inner"; wrap.innerHTML = head; wrap.append(body);
-  return openLayer({ kind: "sheet", content: wrap, label: label || title, cls, onClose });
+  return openLayer({ kind: "sheet", content: wrap, label: label || title, cls, onClose, history });
 }
 
 // ---------- 二级页顶部 ----------

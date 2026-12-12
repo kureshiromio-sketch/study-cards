@@ -149,8 +149,11 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     ok('U18 320 宽：第一行文字避开 ☰、卡片整宽、菜单在屏幕内', r.textRight <= r.btnLeft && r.cardW === r.vw - 32 && m.l >= 0 && m.r <= 320, JSON.stringify({ ...r, ...m }));
     await R.c.close();
     const D = await open({ hash: '#/b' }); await D.p.click('.ui-back'); await D.p.waitForTimeout(300);
-    const h = await D.p.evaluate(() => [location.hash || '#/', history.length]);
-    ok('U18 直接打开的二级页：返回去上级地址（不是离开 App）', h[0] === '#/', JSON.stringify(h)); await D.c.close(); }
+    const h = await D.p.evaluate(() => [location.hash || '#/', history.length, JSON.stringify(history.state)]);
+    ok('U18 直接打开的二级页：返回去上级地址（不是离开 App），换上来的那条仍是起点', h[0] === '#/' && /"uiNav":0/.test(h[2]), JSON.stringify(h));
+    await D.p.click('#go-a'); await D.p.waitForTimeout(200); await D.p.click('.ui-back'); await D.p.waitForTimeout(300);
+    const h2 = await D.p.evaluate(() => [location.hash || '#/', JSON.stringify(history.state)]);
+    ok('U18 之后再进 A 页按返回：回到首页，仍在 App 里', h2[0] === '#/' && /"uiNav":0/.test(h2[1]), JSON.stringify(h2)); await D.c.close(); }
 
   console.log(`SUMMARY {"PASS":${pass},"FAIL":${fail}}`);
   await b.close(); process.exit(fail ? 1 : 0);

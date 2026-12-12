@@ -112,17 +112,25 @@ function dragToClose(L) {
 // 每条浏览记录标一个记号 history.state.uiNav：直接打开（或刷新前就是直接打开）的那条是 0，App 里跳转产生的是 1。
 // 返回按钮在记号为 1 时后退（回到来的地方），为 0 时没有上一页，换成上级地址（不新增记录）。
 // App 启动时调一次 trackNav()；之后的跳转照常改 location.hash。
-let navWired = false;
+// 换掉当前记录（不新增）时用 replaceNav(hash)，不要直接 location.replace：新记录沿用原来的记号，
+//   否则直接打开的页面被换掉后会被当成「App 里跳来的」，再按返回会退出 App。
+let navWired = false, keepNav = null;
+export function replaceNav(hash) {
+  const s = history.state || {}; keepNav = typeof s.uiNav === "number" ? s.uiNav : 0;
+  location.replace(hash);
+  if (location.hash === hash || location.href.endsWith(hash)) setTimeout(() => { keepNav = null; }, 0); // 同一地址不触发 hashchange
+}
 export function trackNav() {
   if (navWired) return; navWired = true;
   const s = history.state || {};
   if (typeof s.uiNav !== "number") { try { history.replaceState({ ...s, uiNav: 0 }, "", location.href); } catch {} }
   addEventListener("hashchange", () => {
     const st = history.state || {};
-    if (typeof st.uiNav !== "number") { try { history.replaceState({ ...st, uiNav: 1 }, "", location.href); } catch {} }
+    const v = keepNav != null ? keepNav : 1; keepNav = null;
+    if (typeof st.uiNav !== "number") { try { history.replaceState({ ...st, uiNav: v }, "", location.href); } catch {} }
   });
 }
 export function navBack(fallback = "#/") {
   const s = history.state || {};
-  if (s.uiNav === 1) history.back(); else location.replace(fallback);
+  if (s.uiNav === 1) history.back(); else replaceNav(fallback);
 }
