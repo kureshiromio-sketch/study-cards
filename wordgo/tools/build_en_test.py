@@ -49,6 +49,8 @@ def norm_ph(p):
     return "" if re.search(r"[^a-zA-Zɑɒæʌəɜɪʊɔθðʃʒŋɡːˈˌ:'.,\- ()ɛɚɝɐɯɨʉøœɶɘɵɤʏɥʁʀɾɹɫʔ̃]", p) else p.strip()
 
 PPOS = {"n": "n", "j": "adj", "v": "v", "r": "adv", "i": "prep", "u": "int", "m": "num", "p": "pron", "c": "conj", "d": "pron", "a": "art", "t": "prep"}
+# m（序数词、数量词，如 last first）也可能写成 adj.；a、d（冠词、限定词）可能写成 art. pron. adj.
+PMULTI = {"m": ["num", "adj"], "a": ["art", "pron", "adj"], "d": ["pron", "adj", "art"]}
 share = {}
 if posdb:
     import sqlite3
@@ -57,7 +59,10 @@ if posdb:
         if k not in share or w == k:
             d = collections.Counter()
             for x in p.split("/"):
-                if ":" in x and x.split(":")[0] in PPOS: d[PPOS[x.split(":")[0]]] += int(x.split(":")[1] or 0)
+                if ":" not in x: continue
+                t, n = x.split(":")[0], int(x.split(":")[1] or 0)
+                for q in PMULTI.get(t, [PPOS.get(t)]):
+                    if q: d[q] += n
             share[k] = d
 
 def def_pos(r):
@@ -94,6 +99,8 @@ def clean(r, depth=0):
         ln = INFL_RE.sub("", ln)
         m = re.match(r"^([a-z]+)\.\s*(.*)$", ln.strip())
         pos, body = (POS.get(m.group(1), ""), m.group(2)) if m else ("", ln)
+        mt = re.match(r"^\[([^\]]+)\]\s*(.*)$", body.strip())
+        if m and mt and not tag: tag, body, m = mt.group(1).strip(), mt.group(2), None
         body = re.sub(r"\[[^\]]*\]|［[^］]*］|【[^】]*】|〈[^〉]*〉", "", body).replace("...", "…")
         # 先按括号外的逗号分号切义项，再去括号；括号在义项中间的（「把(人造卫星)射入(轨道)」）去掉后不通顺，排到后面
         parts, depth, cur = [], 0, ""
@@ -139,7 +146,7 @@ def clean(r, depth=0):
         merged.setdefault(p, [])
         for s in ss:
             if s not in merged[p] and len(merged[p]) < 4: merged[p].append(s)
-    return list(merged.items())[:3], None
+    return list(merged.items()), None
 
 def guess_pos(w):
     if re.search(r"(ic|al|ous|ive|ful|less|able|ible|ary|ish)$", w): return "adj"
@@ -156,8 +163,15 @@ def entry(w, r, extra=None):
     lines = [(p or dp or guess_pos(w), ss) for p, ss in lines]
     # ECDICT 标 abbr. 但英文释义是普通词性的（sitcom）按英文释义的词性；仍是 abbr. 的不出题（缩写词）
     if dp and dp != "abbr": lines = [(dp if p == "abbr" else p, ss) for p, ss in lines]
+    # 同一词性合并（参见词、补词性后可能重复）
+    mg = collections.OrderedDict()
+    for p, ss in lines:
+        for x in ss:
+            if x not in mg.setdefault(p, []) and len(mg[p]) < 4: mg[p].append(x)
+    lines = list(mg.items())
     sh = share.get(w)
     if sh: lines.sort(key=lambda x: -sh.get(x[0], 0))
+    lines = lines[:3]  # 先按词性比例排序再截，否则 well 的 adv. 行（第 4 行）会被截掉
     pos = lines[0][0]
     if pos == "abbr": return None, "abbr"
     mean = "\n".join(f"{p}. " + "，".join(ss) for p, ss in lines)
@@ -193,7 +207,12 @@ for lv in range(1, 26):
                 row = [h, norm_ph(r["phonetic"]) if r else "", "", "", "", int(r["frq"] or 0) if r else 0, int(r["bnc"] or 0) if r else 0,
                        " ".join(t for t in TAGS if r and t in r["tag"].split()),
                        " ".join(sorted({f.lower() for k, f in ex.items() if k in "pdi3rts" and re.fullmatch(r"[A-Za-z]+", f) and f.lower() != h}))]
-            row[2], row[3], row[4] = mean.replace("\\n", "\n"), p, short
+            # 释义列留空 = 只改出题用的 short 和词性（1～5 级逐条过时用），mean 里同词性那行换成 short
+            if mean:
+                mean = mean.replace("\\n", "\n")
+            else:  # 释义列留空：出题用的这一行换到最前，其他词性的行照自动结果
+                mean = "\n".join([short] + [l for l in row[2].split("\n") if l and not l.startswith(p + ".")])
+            row[2], row[3], row[4] = mean, p, short
             why = None
         else:
             srcv = "ecdict"

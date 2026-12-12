@@ -559,7 +559,7 @@ attainers	-	unclear
 dobies	-	unclear
 yellowfin	n	n. 黄鳍金枪鱼	n. 黄鳍金枪鱼	fix
 bren	n	n. 布伦式轻机枪	n. 布伦式轻机枪	ai
-ick	n	n. 白点病	n. 白点病（鱼病）\nint. 呃（表示厌恶）	fix
+ick	int	int. 呃，恶心（表示厌恶）	int. 呃，恶心（表示厌恶）\nn. 白点病（鱼病）	fix
 mucoid	adj	adj. 黏液样的	adj. 黏液样的	fix
 sandgrouse	n	n. 沙鸡	n. 沙鸡	fix
 soave	n	n. 苏瓦韦白葡萄酒	n. 苏瓦韦白葡萄酒\nadj. 柔和的，甜蜜的	fix
@@ -589,3 +589,248 @@ adios	int	int. 再见	int. 再见（西班牙语借词）	ai
 ack	int	int. 呃，啊	int. 呃，啊（表示厌恶或惊慌）	ai
 rad	adj	adj. 极好的，很酷的	adj. 极好的，很酷的（俚语）\nn. 拉德（辐射剂量单位）	ai
 config	n	n. 配置	n. 配置，配置文件	ai
+worth	adj	adj. 值得…的，价值…的	adj. 值得…的，价值…的\nn. 价值，财产	fix
+yes	int	int. 是，对	int. 是，对\nn. 赞成票	fix
+etc	adv	adv. 等等，及其他	adv. 等等，及其他	fix
+wells	n	n. 井，泉	n. 井，泉（well 的复数）	fix
+webs	n	n. 网，蜘蛛网，网状物	n. 网，蜘蛛网，网状物	fix
+id	n	n. 身份证明，本我	n. 身份证明（ID），本我（精神分析）	fix
+founded	v	v. 建立，创办	v. 建立，创办（found 的过去式和过去分词）\nadj. 有根据的	fix
+th	-	frag
+et	-	frag
+un	-	frag
+# 教研复抽第 1 轮和 1～5 级逐条过（2026-12-13）
+a	art	art. 一个，一		fix
+address	n	n. 地址，演讲，称呼		fix
+base	n	n. 基础，底部，基地		fix
+can	v	v. 能，可以，会		fix
+cat	n	n. 猫		fix
+fat	adj	adj. 胖的，肥的，油腻的		fix
+fellow	n	n. 家伙，伙伴，同事		fix
+further	adv	adv. 更远地，进一步地，此外	adv. 更远地，进一步地，此外\nadj. 更远的，更多的\nv. 促进，增进	fix
+grey	adj	adj. 灰色的，灰白的		fix
+honour	n	n. 荣誉，尊敬，光荣		fix
+internet	n	n. 互联网，因特网		fix
+kid	n	n. 小孩，小山羊		fix
+lot	n	n. 许多，大量，一块地	n. 许多，大量，一块地，运气，签	fix
+hardly	adv	adv. 几乎不，几乎没有		fix
+hurry	v	v. 赶快，匆忙，催促		fix
+free	adj	adj. 自由的，免费的，空闲的		fix
+handle	v	v. 处理，操作，触摸		fix
+awful	adj	adj. 可怕的，糟糕的，极坏的		fix
+clock	n	n. 时钟，钟		fix
+bit	n	n. 一点，少量，比特		fix
+dress	n	n. 连衣裙，服装		fix
+draw	v	v. 画，拉，吸引		fix
+chip	n	n. 芯片，碎片，炸薯条		fix
+film	n	n. 电影，胶卷，薄膜		fix
+apart	adv	adv. 分开，相距，除外		fix
+mark	n	n. 标记，记号，分数		fix
+may	v	v. 可以，可能，也许		fix
+mess	n	n. 混乱，脏乱，食堂		fix
+mum	n	n. 妈妈		fix
+note	n	n. 笔记，便条，注释		fix
+odd	adj	adj. 奇怪的，古怪的，奇数的		fix
+off	adv	adv. 离开，掉，关		fix
+orange	n	n. 橙子，橙色		fix
+pick	v	v. 挑选，捡起，摘		fix
+pop	adj	adj. 流行的，通俗的		fix
+post	n	n. 邮件，职位，柱		fix
+present	v	v. 呈现，赠送，介绍		fix
+press	n	n. 新闻界，报刊，压		fix
+race	n	n. 比赛，赛跑，种族		fix
+rid	v	v. 摆脱，清除		fix
+round	prep	prep. 围绕，在…周围		fix
+secure	adj	adj. 安全的，可靠的		fix
+serve	v	v. 服务，提供，适合		fix
+settle	v	v. 定居，解决，安顿		fix
+stay	v	v. 停留，保持，暂住		fix
+steal	v	v. 偷，窃取		fix
+stick	v	v. 粘贴，坚持，插进		fix
+stuff	n	n. 东西，材料		fix
+tend	v	v. 倾向，往往会，照料		fix
+term	n	n. 学期，术语，期限		fix
+that	pron	pron. 那，那个		fix
+tire	v	v. 使疲倦，厌倦		fix
+train	n	n. 火车，列车		fix
+treat	v	v. 对待，治疗，款待		fix
+video	n	n. 视频，录像		fix
+will	v	v. 将，会，愿意	v. 将，会，愿意，立遗嘱\nn. 意志，决心，遗嘱	fix
+worse	adj	adj. 更坏的，更差的		fix
+matter	n	n. 事情，问题，物质		fix
+miss	v	v. 错过，想念，未达到		fix
+according	prep	prep. 根据，按照		fix
+account	n	n. 账户，账目，解释		fix
+ace	n	n. 王牌，高手，A 牌		fix
+agent	n	n. 代理人，代理商，特工		fix
+august	n	n. 八月		fix
+buck	n	n. 美元（口语），雄鹿		fix
+calm	adj	adj. 平静的，冷静的		fix
+chase	v	v. 追逐，追捕，追求		fix
+coach	n	n. 教练，长途汽车，四轮马车		fix
+commit	v	v. 犯罪，承诺，投入		fix
+cope	v	v. 应付，处理		fix
+counter	n	n. 柜台，计数器		fix
+engage	v	v. 参与，从事，吸引		fix
+estate	n	n. 地产，庄园，财产		fix
+exercise	n	n. 锻炼，练习，运动		fix
+feature	n	n. 特征，特色，容貌		fix
+fry	v	v. 油炸，煎		fix
+gay	adj	adj. 同性恋的，快乐的		fix
+inch	n	n. 英寸		fix
+instance	n	n. 例子，实例，情况		fix
+instant	adj	adj. 立即的，即时的，速食的		fix
+keen	adj	adj. 热衷的，渴望的，敏锐的		fix
+lower	adj	adj. 较低的，下面的，下级的		fix
+march	n	n. 三月，行军，进行曲		fix
+mate	n	n. 伙伴，配偶，朋友		fix
+mass	n	n. 大量，团，质量		fix
+nerve	n	n. 神经，勇气，胆量		fix
+pattern	n	n. 模式，图案，式样		fix
+pie	n	n. 馅饼，派		fix
+pitch	n	n. 球场，音高，程度		fix
+plane	n	n. 飞机，平面		fix
+pole	n	n. 杆，柱，极点		fix
+polish	v	v. 擦亮，磨光，润色		fix
+pressure	n	n. 压力，压强，压迫		fix
+range	n	n. 范围，排，山脉		fix
+refer	v	v. 提到，参考，查阅		fix
+seconds	n	n. 秒，次级品		fix
+series	n	n. 系列，连续，丛书		fix
+shed	v	v. 流出，脱落，摆脱		fix
+soup	n	n. 汤		fix
+spare	adj	adj. 多余的，备用的，空闲的		fix
+stock	n	n. 股票，库存，储备		fix
+tip	n	n. 小费，尖端，提示		fix
+upset	v	v. 使心烦，打翻，扰乱		fix
+affection	n	n. 喜爱，感情，爱慕		fix
+alien	n	n. 外星人，外国人		fix
+album	n	n. 专辑，相册，唱片		fix
+approximate	adj	adj. 大约的，近似的		fix
+armed	adj	adj. 武装的，持枪的		fix
+communicate	v	v. 交流，传达，沟通		fix
+conduct	v	v. 进行，指挥，管理		fix
+draft	n	n. 草稿，草案，汇票		fix
+executive	n	n. 主管，经理，行政部门		fix
+format	n	n. 格式，版式，形式		fix
+formula	n	n. 公式，配方，准则		fix
+function	n	n. 功能，函数，职务		fix
+gender	n	n. 性别		fix
+cell	n	n. 细胞，单元，牢房		fix
+commission	n	n. 委员会，佣金，委任		fix
+craft	n	n. 工艺，手艺，船		fix
+crew	n	n. 全体船员，工作人员，一群人		fix
+jet	n	n. 喷气式飞机，喷射，喷嘴		fix
+luxury	n	n. 奢侈，奢华，奢侈品		fix
+organ	n	n. 器官，风琴，机构		fix
+peer	n	n. 同龄人，同等的人，贵族		fix
+plot	n	n. 情节，阴谋，小块土地		fix
+rail	n	n. 铁轨，栏杆，横杆		fix
+rape	n	n. 强奸，掠夺		fix
+recognition	n	n. 认出，承认，赞誉		fix
+recruit	v	v. 招募，招收，吸收		fix
+render	v	v. 使成为，给予，表达		fix
+resolution	n	n. 决议，决心，分辨率		fix
+retreat	n	n. 撤退，隐退处，休养所		fix
+stake	n	n. 赌注，股份，桩		fix
+submit	v	v. 提交，服从，呈递		fix
+tackle	v	v. 处理，解决，抢断		fix
+tissue	n	n. 组织，纸巾，薄纱		fix
+utility	n	n. 效用，公用事业，实用		fix
+virtual	adj	adj. 虚拟的，实际上的，事实上的		fix
+volume	n	n. 体积，音量，卷		fix
+aboard	prep	prep. 在船上，在车上，在飞机上		fix
+anonymous	adj	adj. 匿名的，无名的	adj. 匿名的，无名的，无特色的	fix
+bass	n	n. 低音，男低音，鲈鱼		fix
+booking	n	n. 预订，预约		fix
+boxed	adj	adj. 盒装的，装箱的		fix
+coup	n	n. 政变，妙计，意外成功		fix
+fleet	n	n. 舰队，船队，车队		fix
+gut	n	n. 内脏，肠子，勇气		fix
+hybrid	n	n. 杂交种，混合物，混血儿		fix
+casualty	n	n. 伤亡人员，受害者，意外事故		fix
+fare	n	n. 车费，票价，食物		fix
+lap	n	n. 膝部，一圈，舔		fix
+matrix	n	n. 矩阵，母体，基质		fix
+optic	adj	adj. 视觉的，眼的		fix
+ozone	n	n. 臭氧，新鲜空气		fix
+plague	n	n. 瘟疫，鼠疫，灾祸		fix
+premier	n	n. 总理，首相		fix
+rap	n	n. 说唱乐，敲击，责骂		fix
+scout	n	n. 侦察员，童子军，侦察		fix
+spark	n	n. 火花，火星		fix
+stall	n	n. 货摊，厩，停车处		fix
+turnover	n	n. 营业额，人员流动率，翻转		fix
+utter	adj	adj. 完全的，彻底的		fix
+venue	n	n. 场地，会场，举办地点		fix
+wan	adj	adj. 苍白的，无力的		fix
+ranger	n	n. 护林员，骑警，漫游者		fix
+script	n	n. 剧本，手稿，脚本		fix
+angler	n	n. 钓鱼的人，垂钓者		fix
+allergy	n	n. 过敏，反感		fix
+batch	n	n. 一批，一组		fix
+cock	n	n. 公鸡，龙头		fix
+dairy	n	n. 乳制品，牛奶场		fix
+demise	n	n. 死亡，终止，消亡		fix
+groom	v	v. 打扮，培养，喂马		fix
+gown	n	n. 长袍，礼服		fix
+grate	v	v. 磨碎，摩擦，发出刺耳声		fix
+mall	n	n. 购物中心，商场		fix
+gig	n	n. 演出，临时工作		fix
+logo	n	n. 标志，商标		fix
+icon	n	n. 图标，偶像，画像		fix
+grammar	n	n. 语法		fix
+meditate	v	v. 沉思，冥想，考虑		fix
+mug	n	n. 大杯，马克杯，脸		fix
+niche	n	n. 壁龛，合适的位置，细分市场		fix
+orient	v	v. 使适应，确定方向，以…为方向		fix
+pragmatic	adj	adj. 务实的，实用主义的		fix
+probation	n	n. 缓刑，试用期，见习	n. 缓刑，试用期，见习，鉴定	fix
+reckless	adj	adj. 鲁莽的，不顾后果的		fix
+replicate	v	v. 复制，重复		fix
+singular	adj	adj. 单数的，非凡的，单一的		fix
+stereo	n	n. 立体声，立体声音响		fix
+tablet	n	n. 药片，平板电脑，碑		fix
+teen	n	n. 青少年		fix
+tee	n	n. 球座，发球区		fix
+token	n	n. 代币，记号，象征		fix
+voucher	n	n. 代金券，凭证，收据		fix
+zip	v	v. 拉上拉链，压缩，快速移动		fix
+pickup	n	n. 皮卡，拾起，接人		fix
+tan	adj	adj. 黄褐色的，晒黑的		fix
+wrinkle	n	n. 皱纹，褶皱		fix
+mint	n	n. 薄荷，造币厂		fix
+moulding	n	n. 模制品，装饰线条		fix
+pyrrhic	adj	adj. 代价惨重的（胜利）	adj. 代价惨重的（胜利），出征舞的\nn. 出征舞	fix
+malus	n	n. 苹果属（植物）	n. 苹果属（植物）	fix
+monopole	n	n. 单极，磁单极子	n. 单极，磁单极子	fix
+spermatophore	n	n. 精包，精荚	n. 精包，精荚	fix
+crumhorn	n	n. 克鲁姆管（古代木管乐器）	n. 克鲁姆管（古代木管乐器）	fix
+formers	n	n. 年级学生（英），成形器	n. 年级学生（英），成形器	fix
+smoothie	n	n. 果昔，奶昔，圆滑的人	n. 果昔，奶昔\nn. 举止优雅的人，油嘴滑舌的人	fix
+own	adj	adj. 自己的，本人的	adj. 自己的，本人的\nv. 拥有，承认	fix
+polycarbonate	n	n. 聚碳酸酯（化）	n. 聚碳酸酯（化）	fix
+multitalented	adj	adj. 多才多艺的	adj. 多才多艺的	fix
+peritonsillar	adj	adj. 扁桃体周的（医）	adj. 扁桃体周的（医）	fix
+thrombolytic	adj	adj. 溶解血栓的（医）	adj. 溶解血栓的（医）	fix
+niggardly	adj	adj. 吝啬的，小气的	adj. 吝啬的，小气的，很少量的\nadv. 吝啬地	fix
+softie	n	n. 心软的人，柔弱的人	n. 心软的人，柔弱的人	fix
+fellahin	n	n. 农民（阿拉伯国家）	n. 农民（阿拉伯国家）	fix
+orca	n	n. 虎鲸，逆戟鲸	n. 虎鲸，逆戟鲸	fix
+vive	-	foreign
+nom	-	foreign
+domini	-	foreign
+amici	-	foreign
+madre	-	foreign
+jai	-	foreign
+contes	-	foreign
+initio	-	foreign
+mensa	-	name
+karaoke	n	n. 卡拉OK		fix
+camembert	n	n. 卡门贝尔奶酪		fix
+capuchin	n	n. 卷尾猴，嘉布遣会修士		fix
+strontium	n	n. 锶（化）		fix
+babu	n	n. 先生（印度称谓）		fix
+mestiza	n	n. 女混血儿		fix
+patristics	n	n. 教父学		fix
+netware	-	name
