@@ -501,3 +501,26 @@ body[data-page="hello"] #tabs, body[data-page="hello"] #menu-btn, body[data-page
 .ls-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ls-tools .chips { margin: 0; flex: 1; }
 .ls-remove { margin-left: auto; }
+/* 答对反馈（#111，方案 2）：选项变绿色填充、白色勾号弹出、轻轻放大回弹 + 绿色光圈；选错轻轻摇一下；减少动态效果时只变色 */
+#qbox .opt { position: relative; }
+#qbox .opt.ok-pick { background: #1FA971; border-color: #1FA971; color: #fff; animation: ok-bump 500ms cubic-bezier(.2,.9,.3,1.5); }
+#qbox .opt.ok-pick .n { color: #fff; }
+#qbox .opt.ok-pick .mk { position: absolute; right: 14px; top: 50%; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%; background: #fff; color: #1FA971; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; animation: ok-pop 420ms cubic-bezier(.2,.9,.3,1.45) 60ms both; }
+#qbox .opt.ok-pick::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; box-shadow: 0 0 0 0 rgba(31,169,113,.55); animation: ok-ring 700ms ease-out forwards; pointer-events: none; }
+#qbox .opt.wrong { animation: bad-shake 320ms; }
+@keyframes ok-bump { 0% { transform: scale(.97); } 45% { transform: scale(1.045); } 100% { transform: scale(1); } }
+@keyframes ok-pop { 0% { opacity: 0; transform: scale(0) rotate(-30deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes ok-ring { to { box-shadow: 0 0 0 14px rgba(31,169,113,0); } }
+@keyframes bad-shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
+@media (prefers-reduced-motion: reduce) { #qbox .opt.ok-pick, #qbox .opt.ok-pick .mk, #qbox .opt.wrong { animation: none; } #qbox .opt.ok-pick::after { display: none; } }
+/* 答题后底部结果：圆形图标 + 回答正确 / 回答错误，后面是下次复习或正确答案 */
+.next-info .res { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.next-info .res::before { content: ""; flex: 0 0 22px; height: 22px; border-radius: 50%; background: currentColor center / 14px no-repeat; }
+.next-info .res.ok::before { background-color: #1FA971; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.next-info .res.bad::before { background-color: var(--bad); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E"); }
+.next-info .res.ok { color: #1A8F60; }
+html[data-theme="dark"] .next-info .res.ok { color: #5EE0A8; }
+.next-info .ans-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-info { min-width: 0; }
+#qbox .opt.ok-pick { padding-right: 50px; }
+.all-sents .sent-zh { margin: 2px 0 0 34px; } .all-sents .s.open > .sent-zh { display: none; }

@@ -1117,12 +1117,12 @@ const QTYPES = {
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
         const x = ev.target.closest("[data-x]")?.dataset.x;
-        if (x) { ctx.el.dataset.done = 1; $$("button", ctx.el).forEach(b => { b.disabled = true; if (opts[+b.dataset.i] === right) b.classList.add("right"); }); return x === "skip" ? ctx.skip() : ctx.done(1, true, { right }); }
+        if (x) { ctx.el.dataset.done = 1; $$("button", ctx.el).forEach(b => { b.disabled = true; if (opts[+b.dataset.i] === right) b.classList.add("right"); }); return x === "skip" ? ctx.skip() : ctx.done(1, true, { right, ans: right }); }
         const btn = ev.target.closest(".opt"); if (!btn) return; ctx.el.dataset.done = 1;
         const ok = opts[+btn.dataset.i] === right;
         $$("button", ctx.el).forEach(b2 => { b2.disabled = true; if (opts[+b2.dataset.i] === right) b2.classList.add("right"); });
         if (!ok) btn.classList.add("wrong");
-        ctx.done(ok ? 3 : 1, true, { right, picked: ok ? "" : opts[+btn.dataset.i] });
+        ctx.done(ok ? 3 : 1, true, { right, ans: right, picked: ok ? "" : opts[+btn.dataset.i] });
       };
     },
   },
@@ -1145,12 +1145,12 @@ const QTYPES = {
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
         const x = ev.target.closest("[data-x]")?.dataset.x;
-        if (x) { fin(); $$("button", ctx.el).forEach(b => { b.disabled = true; if (opts[+b.dataset.i] === right) b.classList.add("right"); }); return x === "skip" ? ctx.skip() : ctx.done(1, true, {}); }
+        if (x) { fin(); $$("button", ctx.el).forEach(b => { b.disabled = true; if (opts[+b.dataset.i] === right) b.classList.add("right"); }); return x === "skip" ? ctx.skip() : ctx.done(1, true, { ans: right }); }
         const btn = ev.target.closest(".opt"); if (!btn) return; fin();
         const ok = opts[+btn.dataset.i] === right;
         $$("button", ctx.el).forEach(b2 => { b2.disabled = true; if (opts[+b2.dataset.i] === right) b2.classList.add("right"); });
         if (!ok) btn.classList.add("wrong");
-        ctx.done(ok ? 3 : 1, true, { picked: ok ? "" : opts[+btn.dataset.i] });
+        ctx.done(ok ? 3 : 1, true, { ans: right, picked: ok ? "" : opts[+btn.dataset.i] });
       };
     },
   },
@@ -1821,6 +1821,7 @@ function renderSentList(w, cur, alive, study) {
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
   box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}" data-en="${esc(s.en)}">
       <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="显示释义和译文" aria-expanded="false">${ICON.eyeOff}</button></div>
+      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}
       <div class="s-more" hidden>${s.m ? `<div class="s-m">本句：${esc(s.m)}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>
       ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
   $$(".s", box).forEach((el, i) => {
@@ -2207,27 +2208,40 @@ function answered(x, g, objective, s, my, pick) {
   if (g === 1 && sess.tries[x.w] < MAX_TRIES) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); // 过几个再出一次
   else sess.res[x.w] = g === 1 ? "weak" : "ok";                                                                      // 出满 3 次还不会：留到下次复习
   saveSess(sess.book, sess);
-  // 答题后一屏显示：收起题目，例句下方显示译文，单词卡紧凑排列，操作按钮固定在底部
-  const qb = $("#qbox"); if (qb) { qb.hidden = true; qb.dataset.done = 1; }
-  // 「标记为已掌握」「加入单词本」放在单词卡大单词正下方（和学习段同一位置），远离底部的「下一个」，避免误触（#71）
-  if (s) $(".sent-card")?.insertAdjacentHTML("beforeend", zhHTML(x.w, s, "div", "sent-zh"));
-  const result = objective ? (g === 3 ? `<span class="res ok">回答正确</span>` : `<span class="res bad">回答错误</span>`) : "";
-  $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>`, { cur: s?.m, right: pick?.right })}</div>
+  const qb = $("#qbox"); if (qb) qb.dataset.done = 1;
+  // 选对：选项变绿、勾号弹出、轻轻放大回弹 + 绿色光圈（方案 2），和答对音同时；安卓轻震两下。减少动态效果时只变色（#111）
+  const okPick = objective && g === 3, rm = reduceMotion();
+  if (okPick) {
+    const b = $("#qbox .opt.right"); if (b) { b.classList.add("ok-pick"); b.insertAdjacentHTML("beforeend", `<span class="mk" aria-hidden="true">✓</span>`); }
+    try { navigator.vibrate?.([12, 40, 12]); } catch {}
+  }
+  // 反馈放完再换成单词卡片（选错时让人看清选的和对的）
+  const wait = okPick ? (rm ? 250 : 650) : pick?.picked ? (rm ? 250 : 450) : 0;
+  const show = () => {
+    if (!inLearn(my)) return;
+    // 答题后只留单词卡片（题目句就是卡片里的第 1 句例句）；底部写结果（答错写出正确答案），「下一个」固定在底部
+    $(".sent-card")?.remove(); if (qb) qb.hidden = true;
+    // 「标记为已掌握」「加入单词本」放在单词卡大单词正下方（和学习段同一位置），远离底部的「下一个」，避免误触（#71）
+    const info = !objective ? `<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span>`
+      : g === 3 ? `<span class="res ok">回答正确</span><span class="muted">下次复习：${p.iv} 天后</span>`
+      : `<span class="res bad">回答错误</span>${pick?.ans ? `<span class="muted ans-txt">正确答案：${esc(pick.ans)}</span>` : ""}`;
+    $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>`, { cur: s?.m, right: pick?.right })}</div>
     <div class="next-bar">
-      ${pick?.picked ? `<div class="my-pick"><span class="muted">所选</span> <s>${esc(pick.picked)}</s></div>` : ""}
-      <div class="next-info">${result}<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span></div>
+      <div class="next-info">${info}</div>
       <button id="next" class="big">下一个</button>
     </div>`;
-  renderSentList(x.w, s, () => my === cardGen, false);
-  refreshNotes(); fillZh();
-  { const sw = $("#reveal .say-w"); sw.onclick = () => say(x.w, false, sw); }
-  $("#too-easy").onclick = () => {
-    sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
-    toast("已标记为已掌握"); showCard();
+    renderSentList(x.w, s, () => my === cardGen, false);
+    refreshNotes(); fillZh();
+    { const sw = $("#reveal .say-w"); sw.onclick = () => say(x.w, false, sw); }
+    $("#too-easy").onclick = () => {
+      sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
+      toast("已标记为已掌握"); showCard();
+    };
+    bindVbBtn(x.w);
+    $("#next").onclick = () => { sfx("navigate"); showCard(); };
+    window.scrollTo(0, 0);
   };
-  bindVbBtn(x.w);
-  $("#next").onclick = () => { sfx("navigate"); showCard(); };
-  window.scrollTo(0, 0);
+  if (wait) setTimeout(show, wait); else show();
 }
 // 例句出现满 RETIRE_AT 次就退役（移入 hidden，不再出现也不会再生成），合格句不足时在后台补新句，学习时不用等
 const RETIRE_AT = 3;
