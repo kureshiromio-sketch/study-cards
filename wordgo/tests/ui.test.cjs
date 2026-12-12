@@ -1568,11 +1568,11 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const { c, p } = await ctx({ items, settings: { keyMode: 'off' } }); await jaRoute(c);
       await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
       await p.goto(BASE); await p.waitForSelector('.est-card');
-      ok('T50 日语设置里的词库指向英语自建词库：退回日语的词库，不改写设置', /日语自建/.test(await p.textContent('.book-name')), await p.textContent('.book-name'));
+      ok('T50 日语设置里的词库指向英语自建词库：退回日语的默认词库（JLPT N5），不改写设置', /JLPT N5/.test(await p.textContent('.book-name')), await p.textContent('.book-name'));
       ok('T50 日语用自己的每轮词数（wgconf_ja.round=7）', /每轮\s*7/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
       const jaBooks = await p.$$eval('.bookrow h3', h => h.map(x => x.textContent.trim()));
-      ok('T50 日语词库列表：只有日语自建词库（没有英语考试词库、英语自建、旧自建）', jaBooks.length === 1 && /日语自建/.test(jaBooks[0]), JSON.stringify(jaBooks));
+      ok('T50 日语词库列表：日语的分级、常用词库和日语自建词库（没有英语考试词库、英语自建、旧自建）', jaBooks.some(x => /^JLPT N5/.test(x)) && jaBooks.some(x => /^常用 1,000 词/.test(x)) && jaBooks.filter(x => /自建/.test(x)).length === 1 && /日语自建/.test(jaBooks.find(x => /自建/.test(x))) && !jaBooks.some(x => /四级|六级|英语/.test(x)), JSON.stringify(jaBooks));
       await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
       await p.selectOption('#maxextra', '2'); await p.uncheck('input[data-q="choice"]'); await p.waitForTimeout(600);
       let all = await idbAll(p); let by = id => all.find(x => x.id === id);
@@ -1593,21 +1593,21 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T50 无脚本错误（设置、词库）', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
 
-    // 未完成的测试按语言各自保留；单词本在日语模式下不读不写
+    // 未完成的测试按语言各自保留；日语模式只读写日语单词本（#65），英语单词本里的词不出现、不改
     { const vbc = item('card', 'vocab_ねこ', { type: 'flash', q: 'ねこ', a: '中文单词本里的释义', deckId: 'vocabulary-book', order: 1 });
       const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vbc, wgcJ, item('wgt', 'wgt_ja', wgt(30))], 3), settings: { keyMode: 'off' } }); await jaRoute(c);
       await p.goto(BASE + 'tests/blank.html'); await p.evaluate(([u]) => { localStorage.setItem('wg_test_ko_' + u, JSON.stringify({ T: { ans: [], sizes: [] } })); localStorage.setItem('wg_lang', 'ja'); }, [UID]);
       await p.goto(BASE + '#/books'); await p.waitForTimeout(800);
       ok('T50 日语模式：单词本页为空（不显示英语单词本里的词）', /暂无单词/.test(await p.textContent('#view')) && !(await p.$('.vb-row')));
       await p.goto(BASE + '#/word/' + encodeURIComponent('ねこ')); await p.waitForSelector('.word-card');
-      ok('T50 日语模式：单词卡片没有「加入单词本」，释义不取单词本里的', !(await p.$('#w-vb')) && !/中文单词本里的释义/.test(await p.textContent('.word-card')), await p.textContent('.ws-mean'));
+      ok('T50 日语模式：单词卡片的「加入单词本」是日语单词本的（未加入），释义不取英语单词本里的', !!(await p.$('#w-vb:not(.on)')) && !/中文单词本里的释义/.test(await p.textContent('.word-card')), await p.textContent('.ws-mean'));
       await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
       ok('T50 日语模式：词库列表没有「我的单词本」', !/我的单词本/.test(await p.textContent('#view')));
       await pickLang(p, '韩语').catch(() => {}); await p.goto(BASE); await pickLang(p, '英语'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
       ok('T50 英语模式：「我的单词本」照常', /我的单词本/.test(await p.textContent('#view')));
       ok('T50 未完成测试的本机键按语言分开：韩语的测试存档没被英语、日语读走或清掉', (await lsGet(p, 'wg_test_ko_' + UID)) !== null && (await lsGet(p, 'wg_test_' + UID)) === null);
       const all = await idbAll(p);
-      ok('T50 日语模式下没有写单词本', all.filter(x => x.kind === 'card').length === 1 && !all.find(x => x.id === 'vocab_ねこ').deleted);
+      ok('T50 日语模式下没有写英语单词本', all.filter(x => x.kind === 'card').length === 1 && !all.find(x => x.id === 'vocab_ねこ').deleted);
       ok('T50 无脚本错误（单词本、测试存档）', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
 
