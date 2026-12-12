@@ -12,6 +12,7 @@ import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
+import { aiRequest, aiResult, aiStopError } from "../shared/ai-call.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 const VERSION = "1.04";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -417,31 +418,25 @@ function aiReady() {
   if (!settings.aiOn) return "AI 功能已关闭";
   return ai.ready();
 }
-// 下拉里列出的 Claude 型号默认会思考，思考也占 max_tokens：设 effort low，并放宽上限
-const CLAUDE_LISTED = new Set((AI_PROVIDERS.claude?.models || []).map(m => Array.isArray(m) ? m[0] : m));
+// 请求组装和响应读取用共用的 shared/ai-call.js（#54）：思考型号放大额度、Claude 下拉型号设 effort low、统一结束原因和提示用语
 // 返回 { text, usage:{in,out} }
 async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 } = {}) {
   const why = aiReady(); if (why) { const e = new Error(why); e.noKey = true; throw e; }
   const p = curProv(); const model = aiModel(p);
-  if (p !== "claude") return callOnce(p, model, system, user, maxTokens, signal, timeout);
-  const listed = CLAUDE_LISTED.has(model);
-  const first = Math.max(4000, maxTokens * 4);
-  let r = await callOnce(p, model, system, user, first, signal, timeout, listed);
-  // 撞到长度上限（没有正文，或正文被截断）：加大上限重试一次；两次的用量都要记，第二次失败也一样
-  if (r.stop === "max_tokens") {
+  let r = await callOnce(p, { model, system, user, maxTokens }, signal, timeout);
+  // 撞到长度上限（没有正文，或正文被截断）：额度加倍重试一次；两次的用量都要记，第二次失败也一样
+  if (r.stop === "truncated") {
     const add = u => ({ in: r.usage.in + (u?.in || 0), out: r.usage.out + (u?.out || 0) });
-    let r2; try { r2 = await callOnce(p, model, system, user, Math.max(8000, first * 2), signal, timeout, listed); }
+    let r2; try { r2 = await callOnce(p, { model, system, user, maxTokens, boost: 2 }, signal, timeout); }
     catch (e) { e.usage = add(e.usage); throw e; }
     r2.usage = add(r2.usage); r = r2;
   }
-  if (!r.text || r.stop === "max_tokens") {
-    const msg = r.stop === "max_tokens" ? "AI 输出超出长度上限，未返回结果" : r.stop === "refusal" ? "AI 拒绝处理此请求" : "AI 未返回内容";
-    const e = new Error(msg); e.retry = !r.stop || r.stop === "end_turn"; e.usage = r.usage; throw e; // 已加大上限重试过、或被拒绝：不再重试
-  }
+  const e = aiStopError(r);
+  if (e) { e.retry = e.kind === "empty"; e.usage = r.usage; throw e; } // 已加大上限重试过、或被拒绝：不再重试
   return { text: r.text, usage: r.usage };
 }
-// 发一次请求。Claude 返回 { text, usage, stop }（正文为空不抛错，由 callAI 判断）；其他服务商正文为空直接抛错
-async function callOnce(p, model, system, user, maxTokens, signal, timeout, lowEffort = false) {
+// 发一次请求，返回 { text, usage, stop }（正文为空、被截断不抛错，由 callAI 判断）
+async function callOnce(p, opts, signal, timeout) {
   let auth; try { auth = await ai.headers(); } catch (e) { e.noKey = true; throw e; }
   const ctrl = new AbortController(); let reason = "";
   const t = setTimeout(() => { reason = "timeout"; ctrl.abort(); }, timeout);
@@ -449,34 +444,19 @@ async function callOnce(p, model, system, user, maxTokens, signal, timeout, lowE
   if (signal?.aborted) onAbort(); else signal?.addEventListener("abort", onAbort);
   let res;
   try {
-    if (p === "claude") {
-      const body = { model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] };
-      if (lowEffort) body.output_config = { effort: "low" };
-      res = await fetch(ai.url("claude") + "/v1/messages", {
-        method: "POST", signal: ctrl.signal,
-        headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...auth },
-        body: JSON.stringify(body),
-      });
-    } else {
-      const tokenField = p === "openai" ? { max_completion_tokens: maxTokens * 4 } : { max_tokens: maxTokens };
-      res = await fetch(ai.url(p) + "/chat/completions", {
-        method: "POST", signal: ctrl.signal,
-        headers: { "Content-Type": "application/json", ...auth },
-        body: JSON.stringify({ model, ...tokenField, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-      });
-    }
+    const q = aiRequest(p, opts);
+    res = await fetch(ai.url(p) + q.path, {
+      method: "POST", signal: ctrl.signal,
+      headers: { "content-type": "application/json", ...q.headers, ...auth },
+      body: JSON.stringify(q.body),
+    });
   } catch (e) {
     const err = new Error(reason === "timeout" ? "请求超时" : reason === "cancel" ? "已取消" : "无法连接 AI 服务");
     err.cancelled = reason === "cancel"; err.retry = !err.cancelled; throw err;
   } finally { clearTimeout(t); signal?.removeEventListener("abort", onAbort); }
   if (!res.ok) throw await aiError(res);
   let j; try { j = await res.json(); } catch { const e = new Error("AI 返回内容无法解析"); e.retry = true; throw e; }
-  const text = p === "claude" ? (j.content || []).filter(b => b.type === "text").map(b => b.text).join("") : j.choices?.[0]?.message?.content || "";
-  const u = j.usage || {};
-  const usage = { in: u.input_tokens ?? u.prompt_tokens ?? 0, out: u.output_tokens ?? u.completion_tokens ?? 0 };
-  if (p === "claude") return { text, usage, stop: j.stop_reason || "" };
-  if (!text) { const e = new Error("AI 未返回内容"); e.retry = true; e.usage = usage; throw e; }
-  return { text, usage };
+  return aiResult(p, j);
 }
 const SYS = "你是外语阅读助手，用户是中文母语者，正在逐句精读外语文章。严格按要求只输出 JSON，不要任何其他文字。";
 const READING_HINT = { ja: "平假名", zh: "汉语拼音（带声调）", en: "IPA 音标", ko: "罗马字" };
