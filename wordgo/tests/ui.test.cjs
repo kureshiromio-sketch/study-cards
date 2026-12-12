@@ -1205,6 +1205,42 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T44 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T44c 逐句显示时不逐句请求译文（R55-2）：例句收起时 3 句流式到达也不请求翻译；点开哪句只翻译那一句
+  { const { c, p, st } = await ctx({ items: base([], 1), settings: { showZh: true } });
+    await p.addInitScript(() => {
+      const of = window.fetch; window.__sx = [];
+      window.fetch = (u, o) => {
+        const body = typeof o?.body === 'string' ? o.body : '';
+        if (!/\/functions\/v1\/ai-proxy\/p\//.test(String(u)) || !/"stream":true/.test(body) || !/example sentences/.test(body)) return of(u, o);
+        let ctl; const enc = new TextEncoder();
+        const rs = new ReadableStream({ start(c) { ctl = c; } });
+        window.__sx.push({ body: JSON.parse(body).messages[1].content, push: t => ctl.enqueue(enc.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: t } }] }) + '\n\n')), end: () => { ctl.enqueue(enc.encode('data: [DONE]\n\n')); ctl.close(); } });
+        return Promise.resolve(new Response(rs, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
+      };
+    });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .w');
+    const w = (await p.textContent('.study-card .w')).trim();
+    await p.waitForFunction(w => window.__sx.some(r => new RegExp('^\\d+\\. ' + w + '(?: — | \\(|$)', 'm').test(r.body)), w, { timeout: 15000 });
+    const i = await p.evaluate(w => window.__sx.findIndex(r => new RegExp('^\\d+\\. ' + w + '(?: — | \\(|$)', 'm').test(r.body)), w);
+    const S = [`I want to ${w} it now.`, `We can ${w} this today.`, `They will ${w} that again.`];
+    for (let k = 0; k < 3; k++) {
+      await p.evaluate(([i, t]) => window.__sx[i].push(t), [i, (k ? ',' : `{"items":[{"word":"${w}","s":[`) + `{"en":"${S[k]}","m":"义${k}","p":"v"}`]);
+      await p.waitForFunction(n => document.querySelectorAll('.study-card .all-sents .s').length === n, k + 1, { timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(400);
+    }
+    const tr0 = (st.trCalls || 0) + (st.mtCalls || 0);
+    await p.evaluate(i => { window.__sx[i].push(']}]}'); window.__sx[i].end(); }, i);
+    await p.waitForFunction(() => !document.querySelector('.study-card .gen-wait'), null, { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    const tr1 = (st.trCalls || 0) + (st.mtCalls || 0);
+    await p.click('.study-card .all-sents .s:nth-child(2) .s-eye');
+    await p.waitForFunction(() => /译：/.test(document.querySelector('.study-card .all-sents .s:nth-child(2) .s-zh')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    const tr2 = (st.trCalls || 0) + (st.mtCalls || 0);
+    const zh2 = await p.textContent('.study-card .all-sents .s:nth-child(2) .s-zh').catch(() => '');
+    ok('T44c 例句流式逐句到达（3 句）：例句收起时不请求翻译；点开第 2 句只请求 1 次', tr0 === 0 && tr1 === 0 && tr2 === 1 && /^译：/.test(zh2), JSON.stringify({ tr0, tr1, tr2, zh2 }));
+    ok('T44c 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
