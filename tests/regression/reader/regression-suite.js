@@ -416,6 +416,18 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const btn2 = await pg.textContent('.addv'); const wg = (await items(pg)).find(i => i.id === 'vocab_ja_' + encodeURIComponent('明日'));
     ok('T22 单词go 加的卡（带 k）在书读里显示已加入，字段不被改动', /已加入/.test(btn2) && wg.data.k === '明日|あした' && wg.data.a === 'あした 明天', JSON.stringify({ btn2, wg: wg.data }));
     await ctx.close(); }
+  // ---- T25 #102：查询中「加入单词本」不可点（R98-2）；韩语原形带数字同形号时去掉（R98-3） ----
+  { const { ctx, pg, st, errs } = await fresh({ settings: { trMode: 'none' } });
+    st.aiRoute = async r => { await new Promise(res => setTimeout(res, 1200)); await r.fulfill({ json: { choices: [{ message: { content: JSON.stringify({ reading: 'bae', pos: '名词', base: '배01', def: '船', note: '' }) } }], usage: { prompt_tokens: 10, completion_tokens: 5 } } }); };
+    await importText(pg, '배가 왔다.', { mode: 'none' }); await pg.waitForSelector('.sent .t');
+    await pg.locator('.sent .t').nth(0).click(); await pg.waitForTimeout(300);
+    const during = await pg.isDisabled('.addv'); await pg.click('.addv', { force: true }).catch(() => {}); await pg.waitForTimeout(100);
+    const early = (await items(pg)).filter(i => i.kind === 'card' && !i.deleted).length;
+    await pg.waitForTimeout(1500); const afterOk = !(await pg.isDisabled('.addv'));
+    await pg.click('.addv'); await pg.waitForTimeout(300);
+    const cards = (await items(pg)).filter(i => i.kind === 'card' && !i.deleted).map(i => i.id);
+    ok('T25 查询中加入按钮不可点，回答后可点；韩语「배01」存为「배」，只有一张卡', during && early === 0 && afterOk && cards.join() === 'vocab_ko_' + encodeURIComponent('배') && errs.length === 0, JSON.stringify({ during, early, afterOk, cards }));
+    await ctx.close(); }
   // ---- T24 #91 按钮按下反馈：类型标注、开关整行可点、按下变化 ----
   { const { ctx, pg, errs } = await fresh();
     await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300);

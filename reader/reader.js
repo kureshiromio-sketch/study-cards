@@ -1029,7 +1029,7 @@ const vocabBook = lang => VOCAB_BOOKS[lang] || VOCAB_DEFAULT;
 function vocabTerm(tok, g, lang = reader.lang) {
   const clean = v => String(v || "").normalize("NFC").replace(/\s+/g, " ").trim();
   if (lang === "ja") return clean(tok.base || g?.base || tok.t);
-  if (lang === "ko") return clean(String(g?.base || "").replace(/(?:[#＃]\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/, "")) || clean(tok.t);
+  if (lang === "ko") return clean(String(g?.base || "").replace(/(?:[#＃]\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+|(?<=[\uAC00-\uD7A3])\d{1,2})$/, "")) || clean(tok.t);
   return clean(g?.base || tok.base || tok.t);
 }
 const vocabId = (tok, g, lang = reader.lang) => vocabBook(lang).pre + encodeURIComponent(vocabTerm(tok, g, lang));
@@ -1050,7 +1050,8 @@ function addVocab(tok, g, sentence, btn) {
 }
 function glossHTML(tok, g, loading) {
   const inBook = !!get(vocabId(tok, g));
-  return `<button class="addv small ghost" ${inBook ? "disabled" : ""}>${inBook ? "已加入" : "加入单词本"}</button><span class="w">${esc(g?.base && g.base !== tok.t ? `${tok.t}（${g.base}）` : tok.t)}</span>` +
+  // 查询中先不让加：AI 回答前加进去的是原样写法、没有释义，回答后又会算出原形，多出一张卡（R98-2）
+  return `<button class="addv small ghost" ${inBook || loading ? "disabled" : ""}>${inBook ? "已加入" : "加入单词本"}</button><span class="w">${esc(g?.base && g.base !== tok.t ? `${tok.t}（${g.base}）` : tok.t)}</span>` +
     (g?.pos ? `<span class="pos">${esc(g.pos)}</span>` : !g && tok.pos ? `<span class="pos">${esc(tok.pos.split(",")[0])}</span>` : "") +
     (loading ? `<span class="muted"> 查询中…</span>` : esc(g?.def || "")) + (g?.note ? `<span class="gnote">${esc(g.note)}</span>` : "");
 }
