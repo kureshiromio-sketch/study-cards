@@ -20,7 +20,7 @@ import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.05";
+const VERSION = "1.06a";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
@@ -137,12 +137,16 @@ function playSound(kind, fromPress = false) {
 installPress({
   sound: k => playSound(k, true),
   map: {
-    primary: 'button:not([class]), button[class=""], a.btn:not(.secondary):not(.ghost)',
-    secondary: "button.secondary, button.ghost, button.danger, button.small, a.secondary, a.ghost, .chip",
+    // 主按钮：每屏最主要的那一个（实心按钮：开始、下一个、提交、确定、课后练习、继续学习）
+    primary: 'button:not([class]), button[class=""], button.o, button.big, button.q-submit, a.btn:not(.secondary):not(.ghost):not(.small)',
+    // 次按钮：描边 / 浅色按钮、小按钮、答题选项、考试题号、项目卡片下方的快捷入口
+    secondary: "button.secondary, button.ghost, button.danger, button.small, a.secondary, a.ghost, a.btn.small, .chip, .opt, .sheet a, .quick a",
     icon: ".icon-btn",
-    row: ".list-item, a.proj-main, a.chap, .qt-row",
-    card: ".opt",
+    row: ".list-item, a.proj-main, a.chap",
+    card: "a.card",
   },
+  // 点了之后 App 自己放判分音的：按下有反馈，但不再先响一声点击音（当场判分的单选、提交、自评、评分要点）
+  quiet: ".qbox[data-mode=instant] .opt[data-pick], .q-submit, .self-ok, .self-ng, .rubric-go",
 });
 const scoreSound = sc => playSound(sc >= 1 ? "correct" : sc > 0 ? "part" : "wrong");
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";

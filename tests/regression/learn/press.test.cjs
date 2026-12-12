@@ -1,0 +1,109 @@
+// 知万物按钮按下反馈（#91，规格 D）：各类控件都标了类型；按下立刻有变化；滑出后松开不触发；不能点的没有反馈；一次点击只响一声
+// 用法：先在仓库根目录 python3 -m http.server 8765，再 node tests/regression/learn/press.test.cjs
+const { chromium } = require('playwright');
+const ROOT = process.env.BASE || 'http://localhost:8765/';
+const B = ROOT + 'learn/';
+let pass = 0, fail = 0;
+const ok = (c, m, extra = '') => { if (c) { pass++; console.log('PASS ', m, extra); } else { fail++; console.log('FAIL ', m, extra); } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 820 } });
+  // 数一数实际放出的音（每个音调一次 oscillator.start）
+  await ctx.addInitScript(() => {
+    localStorage.setItem('sc_settings', JSON.stringify({ soundVolume: 60 }));
+    window.__tones = 0;
+    const AC = window.AudioContext; if (!AC) return;
+    const orig = AC.prototype.createOscillator;
+    AC.prototype.createOscillator = function () { const o = orig.call(this); const s = o.start.bind(o); o.start = (...a) => { window.__tones++; return s(...a); }; return o; };
+  });
+  const pg = await ctx.newPage();
+  const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  const type = sel => pg.evaluate(s => document.querySelector(s)?.dataset.press || '', sel);
+  const tones = () => pg.evaluate(() => window.__tones);
+  const nav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(500); };
+  // 当前页面上可点但没标类型的元素（底部标签栏不在规格里）
+  const untagged = () => pg.evaluate(() => [...document.querySelectorAll('#view button, #view a[href], #view .opt, #bar button, #bar a, #menu, .modal-card button')]
+    .filter(el => el.offsetParent !== null && !el.dataset.press).map(el => el.tagName + (el.id ? '#' + el.id : '') + '.' + el.className + '「' + el.textContent.trim().slice(0, 8) + '」'));
+
+  await pg.goto(B + '#/'); await sleep(800);
+  await pg.click('#demo'); await sleep(1200);
+  await nav('#/');
+  ok(await type('#menu') === 'icon' && await type('#new-p') === 'secondary' && await type('a.btn.cont') === 'primary' && await type('a.proj-main') === 'row' && await type('.quick a') === 'secondary',
+    '首页：☰ 图标按钮、主按钮「开始学习」、次按钮、项目卡片列表行、快捷入口');
+  let un = await untagged(); ok(!un.length, '首页：可点的元素都有类型', un.join(' '));
+  // 按下立刻有变化，松开复原
+  const r = await pg.locator('a.btn.cont').boundingBox();
+  await pg.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await pg.mouse.down();
+  const pressed = await pg.evaluate(() => document.querySelector('a.btn.cont').classList.contains('is-pressed'));
+  const tr = await pg.evaluate(() => getComputedStyle(document.querySelector('a.btn.cont')).transitionDuration);
+  // 滑出 12px 以外再回来松开：不触发
+  await pg.mouse.move(r.x + r.width / 2, r.y + r.height + 40, { steps: 3 });
+  const cancelled = await pg.evaluate(() => !document.querySelector('a.btn.cont').classList.contains('is-pressed'));
+  await pg.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); const h0 = await pg.evaluate(() => location.hash); const t0 = await tones();
+  await pg.mouse.up(); await sleep(400);
+  ok(pressed && cancelled, '主按钮：按下立刻加按下状态，手指滑出后取消', tr);
+  ok(await pg.evaluate(() => location.hash) === h0 && await tones() === t0, '滑出后再回到按钮上松开：不跳转、不出声');
+  // 正常点：跳转，只响一声
+  let t1 = await tones(); await pg.click('a.proj-main'); await sleep(600);
+  ok(/#\/p\//.test(await pg.evaluate(() => location.hash)) && await tones() === t1, '列表行（项目卡片）：点了进入下一页，不出声');
+  ok(await type('#back') === 'icon', '二级页：返回是图标按钮');
+  un = await untagged(); ok(!un.length, '项目页：可点的元素都有类型', un.join(' '));
+  ok(await type('a.chap') === 'row', '章节目录：列表行');
+  // 章节页：小题选项（当场判分）只响判分音，不先响点击音
+  await pg.click('a.chap'); await sleep(800);
+  un = await untagged(); ok(!un.length, '章节页：可点的元素都有类型', un.join(' '));
+  const opt = pg.locator('.qbox[data-mode=instant] .opt[data-pick]').first();
+  ok(await opt.count() && await opt.evaluate(el => el.dataset.press) === 'secondary', '小题选项：次按钮');
+  t1 = await tones(); await opt.click(); await sleep(500);
+  const d = await tones() - t1;
+  ok(d === 2, '当场判分的选项：只响判分音（2 个音调），不叠加点击音', `${d} 个音调`);
+  // 判分后选项不能点：没有按下反馈
+  const dis = pg.locator('.qbox .opt[disabled]').first();
+  if (await dis.count()) {
+    const rb = await dis.boundingBox(); await pg.mouse.move(rb.x + 10, rb.y + 10); await pg.mouse.down();
+    const pr = await dis.evaluate(el => el.classList.contains('is-pressed')); await pg.mouse.up();
+    ok(!pr && await dis.evaluate(el => getComputedStyle(el).opacity) === '0.45', '不能点的选项：按下没有反馈，透明度 45%', await dis.evaluate(el => getComputedStyle(el).opacity));
+  } else ok(false, '判分后选项应为不能点');
+  // ☰ 菜单：字号按钮一次只响一声
+  await pg.click('#menu'); await sleep(200);
+  ok(await type('#fs-up') === 'secondary', '☰ 菜单的字号按钮：次按钮');
+  t1 = await tones(); await pg.click('#fs-up'); await sleep(300);
+  ok(await tones() - t1 === 1, '字号按钮：一次点击只响一声（App 的点击音不重复）', `${await tones() - t1}`);
+  await pg.mouse.click(5, 790); await sleep(200);
+  // 项目设置页、弹窗
+  const pid = await pg.evaluate(() => location.hash.split('/')[2]);
+  await nav('#/pm/' + pid);
+  un = await untagged(); ok(!un.length, '项目设置页：可点的元素都有类型', un.join(' '));
+  ok(await type('a.list-item') === 'row' && await type('#save') === 'secondary' && await type('#del') === 'secondary', '项目设置：入口是列表行，小按钮、删除是次按钮');
+  await pg.click('#add-c'); await sleep(300);
+  ok(await type('.modal-card .o') === 'primary' && await type('.modal-card .c') === 'secondary', '弹窗：确定是主按钮，取消是次按钮');
+  un = await untagged(); ok(!un.length, '弹窗：按钮都有类型', un.join(' '));
+  await pg.click('.modal-card .c'); await sleep(300);
+  // 模拟考：题号格、选项、主按钮
+  await nav('#/exam/' + pid);
+  const start = pg.locator('#start'); if (await start.count()) { await start.click(); await sleep(800); }
+  un = await untagged(); ok(!un.length, '模拟考：可点的元素都有类型', un.join(' '));
+  for (let i = 0; i < 15 && !(await pg.locator('.opt').count()); i++) { await pg.click('#next'); await sleep(400); }
+  ok(await type('.opt') === 'secondary' && await type('#next') === 'primary', '模拟考：选项是次按钮，下一题是主按钮');
+  t1 = await tones(); await pg.locator('.opt').first().click(); await sleep(300);
+  ok(await tones() - t1 === 1, '模拟考选项：响一声点击音', `${await tones() - t1}`);
+  await nav('#/exam/' + pid + '/sheet');
+  un = await untagged(); ok(!un.length && await type('.sheet a') === 'secondary', '答题卡：题号格是次按钮，可点的元素都有类型', un.join(' '));
+  await nav('#/exam/' + pid);
+  // 其他页面：可点的元素都有类型
+  for (const h of ['#/settings', '#/settings/account', '#/settings/ai', '#/import', `#/import/${pid}`, `#/wrong/${pid}`, `#/gen/${pid}`, `#/p/${pid}`]) {
+    await nav(h); await sleep(300);
+    un = await untagged(); ok(!un.length, `${h}：可点的元素都有类型`, un.join(' '));
+  }
+  // 减少动态效果：只变颜色
+  await pg.emulateMedia({ reducedMotion: 'reduce' });
+  const rr = await pg.locator('.opt').first().boundingBox(); await pg.mouse.move(rr.x + 10, rr.y + 10); await pg.mouse.down(); await sleep(120);
+  const st = await pg.evaluate(() => { const s = getComputedStyle(document.querySelector('.opt')); return s.transform; }); await pg.mouse.up();
+  ok(st === 'none', '减少动态效果：按下不缩放', st);
+  await pg.emulateMedia({ reducedMotion: 'no-preference' });
+  ok(errs.length === 0, '没有页面错误', errs.slice(0, 3).join(' | '));
+  await b.close();
+  console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
