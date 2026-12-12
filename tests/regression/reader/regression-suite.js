@@ -305,8 +305,8 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.addInitScript(() => {
       window.__snd = [];
       class FakeAC { constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
-        createOscillator() { const o = { type: '', frequency: { setValueAtTime: f => o.f = f }, connect() {}, start: () => window.__snd.push(o.f), stop() {} }; return o; }
-        createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; } resume() { return Promise.resolve(); } }
+        createOscillator() { const o = { type: '', frequency: { setValueAtTime: f => o.f = f, exponentialRampToValueAtTime: f => o.f1 = f }, connect: g => o.g = g, start: t => { o.t0 = t; window.__snd.push(o.f); }, stop: t => { (window.__snd2 ||= []).push({ w: o.type, f0: o.f, f1: o.f1, v: o.g?.peak, dur: +(t - o.t0).toFixed(3) }); } }; return o; }
+        createGain() { const g = { gain: { setValueAtTime: v => { if (g.peak == null) g.peak = v; }, exponentialRampToValueAtTime() {} }, connect() {} }; return g; } resume() { return Promise.resolve(); } }
       window.AudioContext = FakeAC;
     });
     await pg.reload(); await pg.waitForTimeout(300);
@@ -325,6 +325,10 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const back = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
     ok('T18 收起、返回只响一声翻页音（不再加点击音）；返回按钮是图标按钮', close.join() === '440' && back.join() === '440' && backType === 'icon', JSON.stringify({ close, back, backType }));
     await pg.goto(readUrl); await pg.waitForSelector('.sent .t');
+    // #109 按钮互动四个音和试玩页一致（音量为默认 30 时）
+    const press = await pg.evaluate(() => { window.__snd2 = []; window.__shudu.playSound('click', true); window.__shudu.playSound('tap', true); window.__shudu.playSound('on', true); window.__shudu.playSound('off', true); return window.__snd2.slice(); });
+    const want = [{ w: 'triangle', f0: 880, f1: 520, v: 0.22, dur: 0.1 }, { w: 'sine', f0: 1200, f1: 1000, v: 0.12, dur: 0.085 }, { w: 'sine', f0: 660, f1: 990, v: 0.16, dur: 0.14 }, { w: 'sine', f0: 880, f1: 560, v: 0.14, dur: 0.14 }];
+    ok('T18 按钮互动 click/tap/on/off：波形、频率、峰值音量、时长与试玩页一致（#109）', JSON.stringify(press) === JSON.stringify(want), JSON.stringify(press));
     await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.soundVolume = 0; localStorage.sd_settings = JSON.stringify(s); });
     await pg.reload(); await pg.waitForSelector('.sent .t'); await pg.evaluate(() => window.__snd.length = 0);
     await pg.locator('.sent .t').nth(2).click(); await pg.waitForTimeout(200);
@@ -419,7 +423,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
   // ---- T25 #102：查询中「加入单词本」不可点（R98-2）；韩语原形带数字同形号时去掉（R98-3） ----
   { const { ctx, pg, st, errs } = await fresh({ settings: { trMode: 'none' } });
     st.aiRoute = async r => { await new Promise(res => setTimeout(res, 1200)); await r.fulfill({ json: { choices: [{ message: { content: JSON.stringify({ reading: 'bae', pos: '名词', base: '배01', def: '船', note: '' }) } }], usage: { prompt_tokens: 10, completion_tokens: 5 } } }); };
-    await importText(pg, '배가 왔다.', { mode: 'none' }); await pg.waitForSelector('.sent .t');
+    await importText(pg, '배가 항구에 왔다. 오늘은 날씨가 좋네요.', { mode: 'none' }); await pg.waitForSelector('.sent .t');
     await pg.locator('.sent .t').nth(0).click(); await pg.waitForTimeout(300);
     const during = await pg.isDisabled('.addv'); await pg.click('.addv', { force: true }).catch(() => {}); await pg.waitForTimeout(100);
     const early = (await items(pg)).filter(i => i.kind === 'card' && !i.deleted).length;
@@ -439,9 +443,10 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const types = await pg.evaluate(() => ({ go: document.querySelector('#go')?.dataset.press, q: document.querySelector('#qbtn')?.dataset.press, file: document.querySelector('.filepick .btn')?.dataset.press }));
     await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300);
     types.row = await pg.evaluate(() => document.querySelector('.set-row')?.dataset.press);
+    types.tab = await pg.evaluate(() => [...document.querySelectorAll('#tabs a')].map(a => a.dataset.press).join());
     const el = await pg.locator('#qbtn').boundingBox(); await pg.mouse.move(el.x + el.width / 2, el.y + el.height / 2); await pg.mouse.down(); await pg.waitForTimeout(120);
     const pressed = await pg.evaluate(() => document.querySelector('#qbtn').classList.contains('is-pressed')); await pg.mouse.up();
-    ok('T24 按钮类型：导入=主按钮、☰=图标、选择文件=次按钮、设置行=列表行；按住时有按下状态', types.go === 'primary' && types.q === 'icon' && types.file === 'secondary' && types.row === 'row' && pressed && errs.length === 0, JSON.stringify({ types, pressed, errs }));
+    ok('T24 按钮类型：导入=主按钮、☰=图标、选择文件=次按钮、设置行=列表行；按住时有按下状态', types.go === 'primary' && types.q === 'icon' && types.file === 'secondary' && types.row === 'row' && types.tab === 'row,row,row' && pressed && errs.length === 0, JSON.stringify({ types, pressed, errs }));
     await ctx.close(); }
   // ---- T23 #84：Claude 截断重试、重试失败的用量；日语词典失败后重试；英语书不等日语词典 ----
   for (const mode of ['trunc', 'fail2']) {

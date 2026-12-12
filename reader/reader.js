@@ -25,25 +25,37 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 // 音效：与刷题卡片相同的合成音，音量用 settings.soundVolume（0–100，默认 30）
 let audioCtx;
 const SOUNDS = {
-  click: [[720, 0, 0.04, 0.08]],
   select: [[520, 0, 0.06, 0.07]],
   navigate: [[440, 0, 0.045, 0.045]],
   success: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
   error: [[220, 0.05, 0.13, 0.11], [165, 0.20, 0.17, 0.11]],
   done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
-  tap: [[880, 0, 0.03, 0.06]],                                // 图标按钮轻点（#91）
-  on: [[740, 0, 0.04, 0.07], [990, 0.05, 0.05, 0.07]],         // 开关打开
-  off: [[740, 0, 0.04, 0.07], [520, 0.05, 0.05, 0.07]],        // 开关关闭
+};
+// 按钮互动的四个音（#109，和按钮互动试玩页完全相同，参数见按钮互动规格第 5 节）：
+// 一个振荡器，频率在时长内指数滑到终点；音量从峰值指数降到 0.001（时长 + 0.04 秒）；时长 + 0.05 秒停。峰值是默认音量 30 时的值
+const PRESS_SOUNDS = {
+  click: { w: "triangle", f0: 880, f1: 520, dur: 0.05, v: 0.22 },  // 主按钮、次按钮
+  tap: { w: "sine", f0: 1200, f1: 1000, dur: 0.035, v: 0.12 },     // 图标按钮
+  on: { w: "sine", f0: 660, f1: 990, dur: 0.09, v: 0.16 },         // 开关打开
+  off: { w: "sine", f0: 880, f1: 560, dur: 0.09, v: 0.14 },        // 开关关闭
 };
 // fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
 function playSound(kind, fromPress = false) {
   try {
     if (!fromPress && kind === "click" && pressedRecently()) return;
-    const vol = (settings.soundVolume ?? 30) / 30; if (!vol || !SOUNDS[kind]) return;
+    const vol = (settings.soundVolume ?? 30) / 30; if (!vol || !(SOUNDS[kind] || PRESS_SOUNDS[kind])) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     audioCtx ||= new AC();
     const run = () => {
       const now = audioCtx.currentTime;
+      const P = PRESS_SOUNDS[kind];
+      if (P) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = P.w; o.frequency.setValueAtTime(P.f0, now); o.frequency.exponentialRampToValueAtTime(P.f1, now + P.dur);
+        g.gain.setValueAtTime(P.v * vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + P.dur + 0.04);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + P.dur + 0.05);
+        return;
+      }
       for (const [f, d, dur, v] of SOUNDS[kind]) {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain();
         o.type = "sine"; o.frequency.setValueAtTime(f, now + d);
@@ -188,7 +200,7 @@ function detectLang(text) {
   if (/[éèêàçœ]/i.test(s) && / (le|la|les|des|est|et|une) /i.test(s)) return "fr";
   if (/[äöüß]/i.test(s) && / (der|die|das|und|ist) /i.test(s)) return "de";
   if (/[ñ¿¡]/i.test(s) || / (el|los|las|que|y|es) /.test(s) && /[áéíóú]/.test(s)) return "es";
-  return latin ? "en" : han ? "zh" : "other";
+  return latin ? "en" : han ? "zh" : hangul ? "ko" : kana ? "ja" : "other"; // 很短的韩文、日文（5 个字以内）也认得出
 }
 
 // ---------- 分句 ----------
@@ -1291,7 +1303,7 @@ function refreshAI() {
       primary: 'button:not([class]), button[class=""]',
       secondary: "button.secondary, button.ghost, button.danger, a.btn, label.btn, .addv",
       icon: ".icon-btn, .more-btn, .say, .smore, #qbtn, #back",
-      row: ".set-row",
+      row: ".set-row, #tabs a, details > summary", // 设置分类、底部标签、账号页「修改密码」展开（T-48）
       card: "a.book",
     },
     quiet: ".addv, #rd-save, #back, #close", // 这些按钮 App 自己放成功音或翻页音，按下时不再放点击音（免得响两声，R100-1）
@@ -1306,4 +1318,4 @@ function refreshAI() {
   }
 })();
 // 测试用：只在本机调试时暴露内部状态
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__shudu = { items, tr, reader, speech, settings, store, setDot, idbAll: () => store.G.idbAll(store.idb), addVocab: (...a) => addVocab(...a) };
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__shudu = { items, tr, reader, speech, settings, store, setDot, idbAll: () => store.G.idbAll(store.idb), addVocab: (...a) => addVocab(...a), playSound };
