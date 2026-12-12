@@ -1935,7 +1935,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // ---------- T50 语言切换和按语言分开存储（#60）----------
   { const JA = { rows: Array.from({ length: 40 }, (_, i) => [['ねこ', 'いぬ', 'みず', 'やま', 'かわ', 'そら', 'はな', 'くるま', 'ほん', 'いえ'][i % 10] + (i >= 10 ? i : ''), '', 'n. 词' + i, 0, i + 1, 'n', '']) };
     const jaRoute = async c => { await c.route(/\/wordgo\/data\/ja\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(JA) })); await c.route(/\/wordgo\/data\/ja-fake\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' })); await c.route(/\/wordgo\/data\/ko(-fake)?\.json/, r => r.fulfill({ status: 404, body: '' })); };
-    const pickLang = async (p, name) => { await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.menu'); await p.click(`.menu button:has-text("${name}")`); await p.waitForTimeout(600); };
+    // #104：新语言第一次进入先出欢迎页和 4 个问题，没有语言按钮；先全部跳过回主页
+    const skipOnb = async p => { if (await p.waitForSelector('.hello, #lang-btn', { timeout: 15000 }).then(() => p.$('.hello')).catch(() => null)) { await p.click('#hello-start'); for (let i = 0; i < 4; i++) { await p.waitForSelector('.onb-skip'); await p.click('.onb-skip'); await p.waitForTimeout(80); } } };
+    const pickLang = async (p, name) => { await skipOnb(p); await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.menu'); await p.click(`.menu button:has-text("${name}")`); await p.waitForTimeout(600); };
     const lsGet = (p, k) => p.evaluate(k => localStorage.getItem(k), k);
     const wgcJ = item('wgc', 'wgc_j1', { name: '日语自建', lang: 'ja', words: ['ねこ', 'いぬ', 'みず'], m: {}, at: 2 });
     const wgcE = item('wgc', 'wgc_e1', { name: '英语自建', lang: 'en', words: ['apple', 'book'], m: {}, at: 1 });
@@ -1949,7 +1951,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T50 升级后：没有 wg_lang 时是英语，首页最上方显示「英语」', (await p.textContent('#lang-btn')).includes('英语') && (await lsGet(p, 'wg_lang')) === null);
       ok('T50 升级后：1.05 留下的未完成学习段（旧键）照常可以继续', /继续学习（剩余 1）/.test(await p.textContent('#go-learn')), await p.textContent('#go-learn'));
       await pickLang(p, '日语');
-      ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试/.test(await p.textContent('#view')));
+      // #104 起新语言第一次进入先出欢迎页和 4 个问题：全部跳过后回主页
+      await skipOnb(p); await p.waitForSelector('#lang-btn');
+      ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试|还未测试/.test(await p.textContent('#view')));
       ok('T50 切换菜单里当前语言打勾', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.menu'); const t = await p.$$eval('.menu button', b => b.map(x => x.textContent)); await p.click('.menu button:has-text("取消")'); return t.includes('✓ 日语') && t.includes('英语') && t.includes('韩语'); })());
       await pickLang(p, '韩语');
       ok('T50 还没有词库的语言（韩语）：显示「暂无词库」，不报错', /暂无词库/.test(await p.textContent('#view')) && !p.errors.length, p.errors.join('|'));
