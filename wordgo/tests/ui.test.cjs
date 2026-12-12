@@ -1465,6 +1465,42 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T78 没有脚本错误', !p.errors.length, p.errors.join(';'));
     await c.close(); }
 
+  // T79 日语「读音选择」题型（#96）：看写法选读音；作答前题目句里目标词不显示假名；四个读音各不相同、只有一个正确；纯假名词不出；英语设置里没有这个题型
+  { const W = '思う|おもう';
+    const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: false, reading: true } } } : x) });
+    st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私はそう思います。', '明日は雨だと思う。', 'それはいいと思いました。', '母も同じことを思った。', '友達もそう思っています。'].map(t => ({ t, m: '想', p: 'v' })) })) });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/review'); await toQuiz(p);
+    await p.waitForSelector('#qbox .opt', { timeout: 60000 }); await p.waitForTimeout(300);
+    const q = await p.evaluate(() => ({ head: document.querySelector('#qbox .q-head')?.textContent, opts: [...document.querySelectorAll('#qbox .opt span:last-child')].map(x => x.textContent),
+      rtHidden: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'hidden'), nRt: document.querySelectorAll('.sent-card .sent-en b rt').length }));
+    ok('T79 日语汉字词出「读音选择」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゟー]+$/.test(x)), JSON.stringify(q));
+    ok('T79 作答前题目句里目标词的假名注音看不到', q.nRt > 0 && q.rtHidden, JSON.stringify(q));
+    const i = q.opts.indexOf('おもう'); await p.click(`#qbox .opt[data-i="${i}"]`); await p.waitForSelector('#next');
+    const after = await p.evaluate(() => ({ res: document.querySelector('.res')?.textContent, rt: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'visible') }));
+    const prog = (await idbAll(p)).find(x => x.id === 'wgw_ja_' + W)?.data;
+    ok('T79 答对：显示回答正确、注音重新显示、复习间隔照常推进', after.res === '回答正确' && after.rt && prog.iv > 1, JSON.stringify({ after, prog }));
+    // 纯假名词、写法和读音相同的词不出这种题
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('input[data-q]');
+    const jaQ = await p.$$eval('input[data-q]', a => a.map(x => x.dataset.q));
+    await p.evaluate(() => localStorage.setItem('wg_lang', 'en')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/settings/study'); await p.waitForSelector('input[data-q]');
+    const enQ = await p.$$eval('input[data-q]', a => a.map(x => x.dataset.q));
+    ok('T79 日语题型设置里有「读音选择」，英语没有', jaQ.includes('reading') && !enQ.includes('reading') && enQ.includes('choice'), JSON.stringify({ jaQ, enQ }));
+    // 英语设置里改题型不会把日语的「读音选择」开关冲掉
+    await p.click('label:has(input[data-q="choice"])'); await p.waitForTimeout(200);
+    const qt = (await idbAll(p)).find(x => x.id === 'wgconf')?.data.qtypes;
+    ok('T79 英语改题型后日语的「读音选择」设置保留', qt.reading === true && qt.choice === true, JSON.stringify(qt));
+    ok('T79 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T79b 纯假名词不出「读音选择」，换成其他题型
+  { const W = 'いる|いる';
+    const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: true, reading: true } } } : x) });
+    st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私は家にいる。', '猫がいる。', '母は部屋にいました。', '友達もいた。'].map(t => ({ t, m: '在', p: 'v' })) })) });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/review'); await toQuiz(p); await p.waitForSelector('#qbox button', { timeout: 60000 });
+    ok('T79 纯假名词（いる）不出「读音选择」', !(await p.$('#qbox .q-head')) && !!(await p.$('#qbox button[data-g]')), '');
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥

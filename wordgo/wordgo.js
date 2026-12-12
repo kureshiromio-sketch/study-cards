@@ -1086,6 +1086,18 @@ function todayCounts() {
 }
 
 // ---------- 题型（可插拔：以后在这里加新题型）----------
+// 日语词的读音（平假名）：词库的 ph，没有就取词键「写法|读音」的读音部分
+const jaReadingOf = w => { const e = dict.byWord.get(w); const i = String(w).indexOf("|"); return C.kata2hira(e?.ph || (i > 0 ? w.slice(i + 1) : "")); };
+// 干扰项：词库里其他词的读音，长度接近、首音相同的优先；不能和正确读音相同，同一写法的其他读音（也是正确读音）不能用
+function jaReadingDistractors(w, right) {
+  const head = headOf(w), e = entry(w);
+  const bad = new Set([right, ...(dict.byHead.get(head) || []).map(jaReadingOf)]);
+  const pool = shuffle(dict.list.filter(x => x.w !== w && Math.abs(x.rank - Math.min(e.rank, 30000)) < 6000).map(x => jaReadingOf(x.w)).filter(r => r && !bad.has(r) && Math.abs(r.length - right.length) <= 1 && /^[ぁ-ゟー]+$/.test(r)));
+  const score = r => (r[0] === right[0] ? 0 : 2) + Math.abs(r.length - right.length);
+  const out = [];
+  for (const r of pool.slice(0, 400).sort((a, b) => score(a) - score(b))) { if (!out.includes(r)) out.push(r); if (out.length === 3) break; }
+  return out;
+}
 // render(ctx) 返回 false 表示这个词出不了这种题（比如找不到可靠的干扰项），会换别的题型
 const QTYPES = {
   choice: {
@@ -1118,6 +1130,33 @@ const QTYPES = {
       };
     },
   },
+  // 日语「选读音」（#96）：看写法（汉字）选读音；只给写法含汉字、且写法和读音不同的词；作答前题目里不显示这个词的假名注音
+  reading: {
+    name: "读音选择",
+    langs: ["ja"],
+    render(ctx) {
+      if (curLang !== "ja") return false;
+      const right = jaReadingOf(ctx.w), head = headOf(ctx.w);
+      if (!right || !HAN.test(head) || right === head || dict.byWord.get(ctx.w)?.hz) return false; // 习惯写假名的词（正文显示假名）也不出
+      const ds = jaReadingDistractors(ctx.w, right);
+      if (ds.length < 3) return false;
+      const card = $(".sent-card"); card?.classList.add("hide-rt");
+      const opts = shuffle([right, ...ds]);
+      ctx.el.innerHTML = `<div class="q-prompt"><b class="q-head">${esc(head)}</b> 的读音</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+        <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">跳过</button></div>`;
+      const fin = () => { ctx.el.dataset.done = 1; card?.classList.remove("hide-rt"); };
+      ctx.el.onclick = ev => {
+        if (ctx.el.dataset.done) return;
+        const x = ev.target.closest("[data-x]")?.dataset.x;
+        if (x) { fin(); $$("button", ctx.el).forEach(b => { b.disabled = true; if (opts[+b.dataset.i] === right) b.classList.add("right"); }); return x === "skip" ? ctx.skip() : ctx.done(1, true, {}); }
+        const btn = ev.target.closest(".opt"); if (!btn) return; fin();
+        const ok = opts[+btn.dataset.i] === right;
+        $$("button", ctx.el).forEach(b2 => { b2.disabled = true; if (opts[+b2.dataset.i] === right) b2.classList.add("right"); });
+        if (!ok) btn.classList.add("wrong");
+        ctx.done(ok ? 3 : 1, true, { picked: ok ? "" : opts[+btn.dataset.i] });
+      };
+    },
+  },
   rate: {
     name: "自我评估",
     render(ctx) {
@@ -1133,9 +1172,11 @@ const QTYPES = {
     },
   },
 };
+// 题型可以只给某些语言（langs）；不属于当前语言的不出、设置里也不列
+const qtypeKeys = () => Object.keys(QTYPES).filter(k => !QTYPES[k].langs || QTYPES[k].langs.includes(curLang));
 function qtypeOrder() {
-  const on = Object.keys(QTYPES).filter(k => conf().qtypes?.[k] !== false);
-  return shuffle(on.length ? on : ["rate"]).concat(Object.keys(QTYPES).filter(k => !on.includes(k)));
+  const keys = qtypeKeys(), on = keys.filter(k => conf().qtypes?.[k] !== false);
+  return shuffle(on.length ? on : ["rate"]).concat(keys.filter(k => !on.includes(k)));
 }
 
 // ---------- 朗读 ----------
@@ -2198,15 +2239,15 @@ async function settingsView(g, sub) {
   if (sub === "study") {
     V().innerHTML = `<div class="card">
       <label>题型</label>
-      ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}
+      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}
       <label>例句生词上限</label>
       <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>
       ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>跳过推测已掌握的单词</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}
     </div>
     <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
-      const q = {}; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
-      if (!Object.values(q).some(Boolean)) { toast("请至少选择一种题型"); i.checked = true; return; }
+      const q = { ...(conf().qtypes || {}) }; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
+      if (!qtypeKeys().some(k => q[k] !== false)) { toast("请至少选择一种题型"); i.checked = true; return; }
       setConf({ qtypes: q });
     });
     on("#maxextra", "onchange", e => setConf({ maxExtra: +e.target.value }));

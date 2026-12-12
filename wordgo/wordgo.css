@@ -463,3 +463,7 @@ html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; border-
 .band-head { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 15px; }
 .band-head .muted { font-size: 13px; text-align: right; }
 .band-list { padding-left: 8px; }
+/* 日语「读音选择」（#96）：作答前题目句里目标词不显示假名注音 */
+.sent-card.hide-rt .sent-en b rt { visibility: hidden; }
+.q-prompt { margin: 0 0 10px; color: var(--muted); }
+.q-prompt .q-head { font-size: 22px; color: var(--text); margin-right: 4px; }
