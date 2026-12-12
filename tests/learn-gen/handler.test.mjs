@@ -2,7 +2,7 @@
 // 用法：node tests/learn-gen/handler.test.mjs
 import { createHarness, createFakeDb } from "./fake-db.mjs";
 import { splitSources, parseJSON, normalizeQuestion, choiceIndex, stripTitle, makeCheckBase } from "../../supabase/functions/learn-gen/handler.js";
-import { checkBaseUrl, isPublicIp } from "../../supabase/functions/ai-proxy/handler.js";
+import { checkBaseUrl, isPublicIp, resolveAll } from "../../supabase/functions/ai-proxy/handler.js";
 import { readFileSync } from "node:fs";
 
 let pass = 0, fail = 0;
@@ -339,6 +339,12 @@ const realCheck = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async h => 
   ok(!bad.length, "地址检查：公网通过；内网、本机、元数据、混有内网、IPv4 映射、解析不到、非公网域名、HTTP、非默认端口都拒绝", bad.join("；"));
   const thrown = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async () => { throw new Error("dns down"); } });
   ok(await thrown("https://llm.example.com/v1") === "无法连接 AI 服务", "地址检查：解析出错按解析不到处理（拒绝）");
+  // #53：和生成的入口一样用 resolveAll；一种查询超时、另一种返回公网地址时拒绝；只有 A 记录时通过
+  class NotFound extends Error {} const nf = e => e instanceof NotFound;
+  const via = m => makeCheckBase({ checkBaseUrl, isPublicIp, resolve: h => resolveAll(h, async (x, t) => { if (m[t] instanceof Error) throw m[t]; return m[t]; }, nf) });
+  ok(await via({ A: ["93.184.216.34"], AAAA: new Error("timed out") })("https://llm.example.com/v1") === "无法连接 AI 服务", "地址检查（#53）：AAAA 查询超时、A 是公网地址：拒绝");
+  ok(await via({ A: ["93.184.216.34"], AAAA: new NotFound("none") })("https://llm.example.com/v1") === "", "地址检查（#53）：只有 A 记录的公网域名：通过");
+  ok(await via({ A: new NotFound("none"), AAAA: ["fd00::1"] })("https://llm.example.com/v1") === "接口地址须为公网地址", "地址检查（#53）：只有内网 AAAA：拒绝");
 }
 // 用真实检查跑完整流程：公网地址正常生成；内网地址出错且不发请求；公网地址但上游跳转仍拒绝
 {

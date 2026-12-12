@@ -2,7 +2,7 @@
 // Supabase Edge Function「ai-proxy」：AI 请求代发（密钥只在服务器端读取）。
 // 需要的环境变量：SUPABASE_URL、SUPABASE_SECRET_KEYS 或 SUPABASE_SERVICE_ROLE_KEY（Supabase 自动提供）；ALLOWED_ORIGINS（可选，逗号分隔，默认 App 网址）；
 // GOOGLE_TRANSLATE_KEY（可选，机器翻译用，在 Edge Functions → Secrets 里设置；不设置时翻译接口返回「暂不可用」）。
-// 部署设置：verify_jwt 必须为 false（见 supabase/config.toml；函数内部自己核对登录）。版本号：1f7fb9886bb9
+// 部署设置：verify_jwt 必须为 false（见 supabase/config.toml；函数内部自己核对登录）。版本号：c21c678342c1
 // @ts-nocheck
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -408,7 +408,7 @@ const handle = createHandler({
   fetch: (u, o) => fetch(u, o),
   resolve: host => resolveAll(host, (h, t) => Deno.resolveDns(h, t), e => e instanceof Deno.errors.NotFound),
   translateKey: Deno.env.get("GOOGLE_TRANSLATE_KEY") || "",
-  build: "1f7fb9886bb9",
+  build: "c21c678342c1",
   allowedOrigins: (Deno.env.get("ALLOWED_ORIGINS") || "https://kureshiromio-sketch.github.io").split(",").map(s => s.trim()),
   log: (...a) => console.error("[ai-proxy]", ...a),
 });

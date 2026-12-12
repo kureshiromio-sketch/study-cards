@@ -529,6 +529,12 @@ function checkBaseUrl(base) {
   if (!h.includes(".") || /^[0-9.]+$/.test(h) || h.startsWith("[") || h.includes(":") || BAD_HOST.test(h)) return "接口地址须为公网域名";
   return "";
 }
+// 解析域名的全部地址：A 和 AAAA 同时查。某一种「没有记录」(isNotFound) 算空；查询出错（超时、服务器故障等）向上抛，调用方按解析失败拒绝（#53）
+async function resolveAll(host, resolveDns, isNotFound) {
+  const one = t => Promise.resolve().then(() => resolveDns(host, t)).catch(e => { if (isNotFound(e)) return []; throw e; });
+  const [a, b] = await Promise.all([one("A"), one("AAAA")]);
+  return [...a, ...b];
+}
 function v4(ip) { const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip); return m ? m.slice(1).map(Number) : null; }
 function isPublicIp(ip) {
   ip = String(ip || "").toLowerCase();
@@ -570,7 +576,7 @@ const handle = createHandler({
   rpc: (fn, args) => admin.rpc(fn, args),
   fetch: (u, o) => fetch(u, o),
   internalKey: secretKey,
-  checkBase: makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async host => { const out = []; for (const t of ["A", "AAAA"]) { try { out.push(...(await Deno.resolveDns(host, t))); } catch {} } return out; } }),
+  checkBase: makeCheckBase({ checkBaseUrl, isPublicIp, resolve: host => resolveAll(host, (h, t) => Deno.resolveDns(h, t), e => e instanceof Deno.errors.NotFound) }),
   selfUrl: supabaseUrl + "/functions/v1/learn-gen",
   allowedOrigins: (Deno.env.get("ALLOWED_ORIGINS") || "https://kureshiromio-sketch.github.io").split(",").map(s => s.trim()),
   log: (...a) => console.error("[learn-gen]", ...a),
