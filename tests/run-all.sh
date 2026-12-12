@@ -7,8 +7,11 @@ python3 -m http.server 8765 >/dev/null 2>&1 & SRV=$!; trap 'kill $SRV' EXIT; sle
 rc=0; run() { local name=$1; shift; echo "== $name"; "$@" > "$OUT/$name.log" 2>&1 || { rc=1; grep -E "^(FAIL|not ok|✗)" "$OUT/$name.log" | head -20 | cut -c1-600; }; tail -2 "$OUT/$name.log"; }
 run 0-imports node tests/integration/check-imports.mjs
 run 1-guard env OUT="$OUT/guard.json" node tests/integration/guard.test.cjs
+run 1b-sync-ids env OUT="$OUT/sync-ids.json" node tests/integration/sync-ids.test.cjs
 run 2-apps env OUT="$OUT/apps.json" node tests/integration/apps.test.cjs
 run 3-wordgo-core node wordgo/tests/core.test.mjs
+run 3b-wordgo-vocab-v2 node wordgo/tests/vocab-v2.test.mjs
+run 3c-wordgo-vocab-profile node wordgo/tests/vocab-profile.test.mjs
 run 4-wordgo-guard node wordgo/tests/guard.run.cjs
 run 5-wordgo-ui node wordgo/tests/ui.test.cjs
 run 6-learn node tests/regression/learn/t2.js
@@ -31,12 +34,14 @@ run 9d-manifest node tests/integration/manifest.test.cjs
 run 9d-sw-shell node tests/integration/sw-shell.test.mjs
 # 日语分词库在共用位置 vendor/kuromoji/（#61）：自带服务器（8767 端口），含已安装用户升级、回滚；基线提交取不到时记 NOT RUN 并算失败
 run 9d-vendor node tests/integration/vendor.test.cjs
+run 9d-press node tests/integration/press.test.cjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
 # AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
 run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs
 run 9i-stall node tests/integration/stall.test.cjs
 run 9f-ai-proxy node tests/ai/proxy.test.mjs
 run 9f-ai-client node tests/ai/client.test.mjs
+run 9f-ai-call node tests/ai/ai-call.test.mjs
 run 9g-ai-proxy-build node tools/build-ai-proxy.mjs --check
 run 9h-ai-deno bash tests/ai/deno-run.sh
 # 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
