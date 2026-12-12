@@ -95,6 +95,12 @@ export function checkBaseUrl(base) {
   if (!h.includes(".") || /^[0-9.]+$/.test(h) || h.startsWith("[") || h.includes(":") || BAD_HOST.test(h)) return "接口地址须为公网域名";
   return "";
 }
+// 解析域名的全部地址：A 和 AAAA 同时查。某一种「没有记录」(isNotFound) 算空；查询出错（超时、服务器故障等）向上抛，调用方按解析失败拒绝（#53）
+export async function resolveAll(host, resolveDns, isNotFound) {
+  const one = t => Promise.resolve().then(() => resolveDns(host, t)).catch(e => { if (isNotFound(e)) return []; throw e; });
+  const [a, b] = await Promise.all([one("A"), one("AAAA")]);
+  return [...a, ...b];
+}
 function v4(ip) { const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip); return m ? m.slice(1).map(Number) : null; }
 export function isPublicIp(ip) {
   ip = String(ip || "").toLowerCase();

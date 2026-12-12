@@ -34,7 +34,8 @@ function createState() {
 }
 
 // PostgREST 过滤（只实现本项目用到的写法）
-function parseVal(v) { v = v.trim(); if (v.startsWith('"') && v.endsWith('"')) return v.slice(1, -1).replace(/\\"/g, '"'); return v; }
+// 引号规则同 PostgREST：双引号里「\ 后面的一个字符照原样」（见 pgrest.mjs）
+function parseVal(v) { v = v.trim(); if (v.startsWith('"') && v.endsWith('"')) return v.slice(1, -1).replace(/\\(.)/gs, '$1'); return v; }
 function cond(expr) { // server_ts.gt."x" / id.gt."y" / id.in.("a","b")
   const mi = /^([a-z_]+)\.in\.\((.*)\)$/s.exec(expr);
   if (mi) { const set = new Set(splitTop(mi[2]).map(parseVal)); return r => set.has(String(r[mi[1]])); }
@@ -42,7 +43,7 @@ function cond(expr) { // server_ts.gt."x" / id.gt."y" / id.in.("a","b")
   const [, col, op, raw] = m; const val = parseVal(raw);
   return r => { const a = String(r[col]); const c = a < val ? -1 : a > val ? 1 : 0; return op === 'eq' ? c === 0 : op === 'gt' ? c > 0 : op === 'gte' ? c >= 0 : op === 'lt' ? c < 0 : c <= 0; };
 }
-function splitTop(s) { const out = []; let d = 0, q = false, cur = ''; for (const ch of s) { if (ch === '"') q = !q; if (!q && ch === '(') d++; if (!q && ch === ')') d--; if (!q && d === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } if (cur) out.push(cur); return out; }
+function splitTop(s) { const out = []; let d = 0, q = false, esc = false, cur = ''; for (const ch of s) { if (esc) { esc = false; cur += ch; continue; } if (q && ch === '\\') { esc = true; cur += ch; continue; } if (ch === '"') q = !q; if (!q && ch === '(') d++; if (!q && ch === ')') d--; if (!q && d === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } if (cur) out.push(cur); return out; }
 function logic(s, op) { // or=(a,b) and(a,b)
   const inner = s.replace(/^\(/, '').replace(/\)$/, '');
   const parts = splitTop(inner).map(p => /^and\(/.test(p) ? logic(p.slice(3), 'and') : /^or\(/.test(p) ? logic(p.slice(2), 'or') : cond(p));

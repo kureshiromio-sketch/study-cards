@@ -19,7 +19,7 @@ http.createServer(async (req, res) => {
   if (m) {
     const a = JSON.parse(await body(req) || '{}'); st.rpc.push([m[1], a.p_user, a.p_provider, req.headers.authorization === 'Bearer service-test' && req.headers.apikey === 'service-test' ? 'svc' : 'other:' + (req.headers.authorization || '').slice(0, 20)]);
     if (m[1] === 'ai_rate_hit') { st.rate[a.p_key] = (st.rate[a.p_key] || 0) + 1; return send(200, st.rate[a.p_key] <= a.p_limit); }
-    if (m[1] === 'ai_key_get') return send(200, a.p_provider === 'openai' ? [{ key: KEY, base: null }] : []);
+    if (m[1] === 'ai_key_get') return send(200, a.p_provider === 'openai' ? [{ key: KEY, base: null }] : a.p_provider === 'custom' ? [{ key: KEY, base: 'https://no-such-host-zzz.invalid/v1' }] : []);
     if (m[1] === 'ai_usage_begin') { if (st.usage >= st.limit) return send(200, [{ ok: false, reason: 'daily', requests: st.usage, tokens: st.tokens, daily_requests: st.limit, daily_tokens: 0, hour_requests: st.usage, hourly_requests: 400 }]); st.usage++; const res2 = 'res-' + st.usage; st.inflight[res2] = 1; return send(200, [{ ok: true, res: res2 }]); }
     if (m[1] === 'ai_usage_end') { st.ended++; if (st.inflight[a.p_res]) { delete st.inflight[a.p_res]; if (!a.p_ok) st.usage--; st.tokens += a.p_tokens || 0; } return send(200, true); }
   }

@@ -4,6 +4,7 @@
 const results = []; window.__results = null;
 const log = (name, ok, info = "") => results.push({ name, ok: !!ok, info: typeof info === "string" ? info : JSON.stringify(info) });
 let G;
+const PG = await import("./pgrest.mjs"); // PostgREST 过滤语法（引号和反斜杠规则）
 try { G = await import("../../shared/db-guard.js"); } catch (e) { log("加载 shared/db-guard.js", false, e.message); window.__results = results; throw e; }
 const need = ["openDB", "migrate", "switchOwner", "writeItems", "claimUnclaimed", "syncItems", "withSyncLock", "getState", "idbAll", "metaGet"];
 const missing = need.filter(n => typeof G[n] !== "function");
@@ -29,7 +30,7 @@ function fakeSb(rows = [], opts = {}) {
     const api = {
       select() { return api; }, eq(c, v) { f.push(r => String(r[c]) === String(v)); return api; },
       gt(c, v) { f.push(r => String(r[c]) > v); return api; }, gte(c, v) { f.push(r => String(r[c]) >= v); return api; },
-      or(s) { const m = /^server_ts\.gt\."(.*)",and\(server_ts\.eq\."(.*)",id\.gt\."(.*)"\)$/.exec(s); f.push(r => r.server_ts > m[1] || (r.server_ts === m[2] && r.id > m[3].replace(/\\"/g, '"'))); return api; },
+      or(s) { f.push(PG.paramPred("or", `(${s})`)); return api; }, filter(c, op, v) { f.push(PG.paramPred(c, `${op}.${v}`)); return api; },
       order() { return api; }, limit(n) { lim = n; return api; },
       then(res, rej) { opts.onPull?.(); const d = rows.filter(r => f.every(g => g(r))).sort((a, b) => a.server_ts < b.server_ts ? -1 : a.server_ts > b.server_ts ? 1 : a.id < b.id ? -1 : 1).slice(0, lim); return Promise.resolve({ data: JSON.parse(JSON.stringify(d)), error: null }).then(res, rej); },
       in(c, vals) { const set = new Set(vals.map(String)); f.push(r => set.has(String(r[c]))); return api; },
@@ -245,7 +246,7 @@ function server(opts = {}) {
     const api = {
       select(c) { cols = c || ""; return api; }, eq(c, v) { f.push(r => String(r[c]) === String(v)); return api; },
       gte(c, v) { f.push(r => String(r[c]) >= v); return api; }, gt(c, v) { f.push(r => String(r[c]) > v); return api; },
-      or(s) { const m = /^server_ts\.gt\."(.*)",and\(server_ts\.eq\."(.*)",id\.gt\."(.*)"\)$/.exec(s); f.push(r => r.server_ts > m[1] || (r.server_ts === m[2] && r.id > m[3].replace(/\\"/g, '"'))); return api; },
+      or(s) { f.push(PG.paramPred("or", `(${s})`)); return api; }, filter(c, op, v) { f.push(PG.paramPred(c, `${op}.${v}`)); return api; },
       in(c, vals) { const set = new Set(vals.map(String)); f.push(r => set.has(String(r[c]))); return api; },
       order() { return api; }, limit(n) { lim = n; return api; },
       then(res, rej) {

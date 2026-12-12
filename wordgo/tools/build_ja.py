@@ -74,6 +74,8 @@ for E in ents:
     if nf: w += max(0, 50 - min(nf))
     E["w"] = w
     E["allpos"] = [p for s in E["senses"] for p in s["pos"]]
+    # 助词、助动词（丈|だけ、等|など）和 否|いや 的汉字写法很少见，标在上面反而误导，不标
+    if E["hz"] and (E["key"] in {"否|いや"} or (E["allpos"] and E["allpos"][0] in {"prt", "aux", "aux-v", "aux-adj", "cop"})): E["hz"] = ["-"]   # 「-」：只写假名、不注汉字（App 只显示读音）
     E["arch"] = all(s["misc"] & {"arch", "obs", "rare", "obsc"} for s in E["senses"])
 
 # ---------- 词键固定：词键一旦上线就是进度记录的 id，以后重建词库时同一个 JMdict 词条（ent_seq）沿用原来的词键 ----------
@@ -106,34 +108,91 @@ def wpri(pri):
     nf = [int(p[2:]) for p in pri if p.startswith("nf")]
     if nf: w += max(0, 50 - min(nf))
     return w
+def wcat(pri):   # 不看 nf 的常用度：JMdict 单个汉字写法的 news/nf 标记按写法统计，常常落在冷僻读音上（石|こく、下|もと、文|ふみ）
+    if pri & {"ichi1", "spec1", "gai1"}: return 20
+    if pri & {"news1", "ichi2", "spec2", "gai2"}: return 5
+    return 2 if pri & {"news2"} else 1
+JLREAD = {}   # tanos 表里的（写法，读音）→ 加权（级别越低越常用），单字分读音时用
+for lv, jw in zip(["n1", "n2", "n3", "n4", "n5"], [1.5, 2, 3, 4, 5]):
+    for row in csv.DictReader(open(os.path.join(JLPT, lv + ".csv"), encoding="utf-8")):
+        JLREAD[(row["expression"].strip().strip("～~〜 "), hira(row["reading"].strip().strip("～~〜 ")))] = jw
 # 一个词形（token）对应多个词条时，按「这个写法」本身的常用度标记（ke_pri / re_pri）分摊词频
 tok_ents = collections.defaultdict(dict)
+via_stem = collections.defaultdict(set)
+dilute = collections.defaultdict(set)
 for i, E in enumerate(ents):
     if E["arch"]: continue
     pairs = [(k[0], k[2]) for k in E["kebs"] if not (k[1] & BAD_K)]
     # 假名写法只在两种情况下算：本来就没有汉字写法的词，或这个假名写法本身标了常用（re_pri）。免得冷僻词（須義）分走常见假名（すぎ）的词频
     if E["uk"] or not pairs: pairs += [(r[0], r[4]) for r in E["rebs"] if not (r[3] & BAD_R) and (not E["vk"] or wpri(r[4]) > 1)]
-    for f, pri in pairs:
-        w = wpri(pri) * (4 if f == E["surf"] and not E["vk"] else 1)
+    else: pairs += [(r[0], r[4], 0.05) for r in E["rebs"] if not (r[3] & BAD_R) and wpri(r[4]) > 1]   # 平时写汉字的常用词，假名写法只用来稀释同音的假名词（とっ 不全给 摂る），本身不计这部分词频
+    rpri = next((r[4] for r in E["rebs"] if hira(r[0]) == E["read"]), set())
+    old = bool(E["senses"]) and sum(bool(x["misc"] & {"arch", "obs", "rare", "obsc"}) for x in E["senses"]) * 2 >= len(E["senses"])
+    for f, pri, *sc in pairs:
+        w = wpri(pri) * (4 if f == E["surf"] and not E["vk"] else 1) * (sc[0] if sc else 1)
+        if KANJI.search(f): w *= wpri(rpri)   # 汉字写法按「写法 × 这个读音」的常用度分摊（子：こ ≫ ね）
+        if len(f) == 1 and KANJI.search(f):   # 单个汉字：只按 ichi/spec 等和 JLPT 分读音
+            w = wcat(pri) * wcat(rpri) * JLREAD.get((f, E["read"]), 1) * (sc[0] if sc else 1)
+        elif E["vk"]: w *= wpri(next((k[2] for k in E["kebs"] if k[0] == E["vk"][0]), set()))   # 平时写假名的词：假名写法再乘汉字写法的常用度（成る ≫ 生る）
+        if old: w /= 500                      # 首义是古语、罕用的词条（子|ね）
         for t in {f} | (stems(f, E["allpos"]) if KANJI.search(f) or wpri(pri) > 1 else set()):
             if t in fd and (len(t) >= 2 or KANJI.search(t) or t == E["surf"]):
-                tok_ents[t][i] = max(tok_ents[t].get(i, 0), w)
+                wt = w / 50 if t != f and not KANJI.search(t) else w   # 假名活用词干（それ ← 逸れる）让位给本身就是这个词形的词（それ）
+                tok_ents[t][i] = max(tok_ents[t].get(i, 0), wt)
+                if t != f: via_stem[t].add(i)
+                if sc and not KANJI.search(t): dilute[t].add(i)
 # 假名词形对应多个词条（同音词）时，再按各词条汉字写法在 wordfreq 里的常用度调整：汉字写法很少见的词（生る、鱒）分得少；
 # 没有汉字写法的词（助词、助动词等）按竞争者里最高的算
 GRAM = {"prt", "aux", "aux-v", "aux-adj", "cop", "conj"}
+# 每个词条从汉字写法（含活用词干）分到的词频：吐く 这个写法主要是 はく，つく 只分到一点
+kfreq = collections.Counter()
 for t, ws in tok_ents.items():
-    if len(ws) < 2 or KANJI.search(t): continue
-    fac = {i: (1e6 * sum(fd.get(k, 0) for k in ents[i]["vk"]) + 1) for i in ws if ents[i]["vk"]}
+    if KANJI.search(t):
+        tw = sum(ws.values())
+        for i, w in ws.items(): kfreq[i] += fd[t] * w / tw
+for t, ws in tok_ents.items():
+    if len(ws) < 2: continue
+    if KANJI.search(t):
+        # 单个汉字既是常用动词的词干又是名词（出←出る、寝←寝る）：词频主要归动词
+        if via_stem[t] and any(ents[via]["w"] >= 20 for via in via_stem[t]):
+            for i in ws:
+                if i not in via_stem[t] and len(ents[i]["surf"]) == 1: ws[i] *= 0.1
+        # 名词本身就是动词连用形（悲しみ←悲しむ、戸惑い←戸惑う）：动词经词干分到的权重不超过名词本身
+        if len(t) >= 2 and via_stem[t]:
+            ex_w = max((w for i, w in ws.items() if i not in via_stem[t] and ents[i]["surf"] == t), default=0)
+            if ex_w:
+                # 只对五段动词和形容词（悲しみ←悲しむ、近く←近い）：一段动词的词干（止め、切れ、聞こえ）就是它活用时最常见的词形，不压
+                for i in via_stem[t]:
+                    if any(p.startswith("v5") or p == "adj-i" for p in ents[i]["allpos"]) and not any(p.startswith("v1") for p in ents[i]["allpos"]): ws[i] = min(ws[i], ex_w)
+        # 一个汉字有几个读音：没有任何常用标记的读音（子|ね、菜|な）少分
+        if any(ents[i]["w"] >= 20 for i in ws):
+            for i in ws:
+                if ents[i]["w"] < 5: ws[i] *= 0.1
+        continue
+    # 假名词形如果有同形的助词、助动词等（ます、たい、かも、な、ね），词频只给它们，不分给同音的汉字词（鱒、鯛、鴨）
+    gram = [i for i in ws if not ents[i]["vk"] and set(ents[i]["allpos"]) & GRAM]
+    if gram:
+        for i in list(ws):
+            if i not in gram: del ws[i]
+        continue
+    # 稀释用的（平时写汉字的词的假名写法）：本身就是这个假名的词（その、ここ、うん）在场时不参与；只按常用标记算，不乘汉字词频
+    if any(not ents[i]["vk"] and ents[i]["surf"] == t for i in ws):
+        for i in list(ws):
+            if i in dilute[t]: del ws[i]
+    if len(ws) < 2: continue
+    fac = {i: (1e6 * kfreq[i] + 1) ** 2 for i in ws if ents[i]["vk"] and i not in dilute[t]}
     top = max(fac.values(), default=1)
     for i in ws:
         ws[i] *= fac.get(i, top)
+        if i in fac and fac[i] * 10 < top: ws[i] *= 0.01   # 汉字写法比竞争者少见一个数量级以上的（生る 对 成る）基本不分
         if not ents[i]["vk"] and set(ents[i]["allpos"]) & GRAM: ws[i] = max(ws[i], 1000 * top)
 for t in os.environ.get("JA_DEBUG", "").split():
     print(t, fd.get(t), [(ents[i]["key"], w, ents[i]["allpos"][:2]) for i, w in tok_ents[t].items()], file=sys.stderr)
 score = collections.Counter()
 for t, ws in tok_ents.items():
     tw = sum(ws.values())
-    for i, w in ws.items(): score[i] += fd[t] * w / tw
+    for i, w in ws.items():
+        if i not in dilute[t]: score[i] += fd[t] * w / tw
 
 for k in os.environ.get("JA_DEBUGK", "").split():
     for i, E in enumerate(ents):
@@ -157,15 +216,31 @@ for b, lv in enumerate(["n5", "n4", "n3", "n2", "n1"]):
             if ex.endswith(suf) and len(ex) > 2 and not by_k.get(ex) and not by_r.get(hira(ex)) and (by_k.get(ex[:-1]) or by_r.get(hira(ex[:-1]))): ex, rd = ex[:-1], rd[:-1]
         cand = [i for i in by_k.get(ex, []) if rd in {hira(r[0]) for r in ents[i]["rebs"]}] or by_r.get(hira(ex), []) or by_k.get(ex, [])
         if not cand: jl_miss.append((lv, ex, rd)); continue
-        i = max(cand, key=lambda i: (score[i], ents[i]["w"]))
+        # 表达式只有假名时（たて），不选这个读音只是次要读音的汉字词条（館|たち 的たて）
+        pri = (lambda i: not (ents[i]["vk"] and not ents[i]["uk"] and hira(ents[i]["rebs"][0][0]) != rd)) if not KANJI.search(ex) else (lambda i: True)
+        # 只写假名的行有几个同音候选时，按 tanos 的英文释义和 JMdict 英文释义重合的词数选（やかん kettle → 薬缶 而不是 夜間；ついで occasion → 序で）
+        mw = set(re.findall(r"[a-z]{3,}", row["meaning"].lower())) - {"the", "and", "for", "something", "one", "someone", "with", "used", "form", "colloquial", "typically", "esp", "etc", "usu", "person", "people", "thing"}
+        ov = (lambda i: len(mw & set(re.findall(r"[a-z]{3,}", " ".join(g for x in ents[i]["senses"] for g in x["gloss"]).lower())))) if not KANJI.search(ex) and len(cand) > 1 else (lambda i: 0)
+        i = max(cand, key=lambda i: (pri(i), ov(i) > 0, ov(i), score[i], ents[i]["w"]))
         jlpt[i] |= 1 << b
 print("JLPT matched", len(jlpt), "missed", len(jl_miss), file=sys.stderr)
 if MISSING: open(MISSING + ".jlpt", "w", encoding="utf-8").write("\n".join("\t".join(x) for x in jl_miss))
 
 # ---------- 选词 ----------
+extra = {}
+if os.path.exists(EXTRA):
+    for line in open(EXTRA, encoding="utf-8"):
+        if line.startswith("#") or "\t" not in line: continue
+        k, m = line.rstrip("\n").split("\t", 1); extra[k] = re.sub(r" / (?=[a-z]+\. )", "\n", m)
+# 补写表里释义以「↓」开头的：这个读音在同一写法里少见（文|ふみ、主|おも），词频只算一小部分
+demote = set()
+for k in list(extra):
+    if extra[k].startswith("↓"): extra[k] = extra[k][1:].strip(); demote.add(k)
+for i in list(score):
+    if ents[i]["key"] in demote: score[i] *= 0.02
 ranked = sorted((i for i in score if score[i] > 0), key=lambda i: -score[i])
 rank = {i: n + 1 for n, i in enumerate(ranked)}
-chosen = set(ranked[:N_FREQ]) | set(jlpt)
+chosen = set(ranked[:N_FREQ]) | set(jlpt) | {i for i in score if extra.get(ents[i]["key"], "-") != "-"}   # 补写表写了释义的词也收（戸惑い 排在 2 万名附近）
 
 # ---------- 中文释义 ----------
 NPOS = {"noun": "n", "verb": "v", "adj": "adj", "adj_noun": "adj", "adv": "adv", "intj": "int", "pron": "pron", "particle": "part",
@@ -228,19 +303,26 @@ for line in gzip.open(NICHU, "rt", encoding="utf-8"):
 zhja = {}
 for line in open(ZHJA, encoding="utf-8"):
     d = json.loads(line); zhja.setdefault(d["word"], [t2s(x["s"]) for x in d["zh"] if x.get("s")])
-extra = {}
-if os.path.exists(EXTRA):
-    for line in open(EXTRA, encoding="utf-8"):
-        if line.startswith("#") or "\t" not in line: continue
-        k, m = line.rstrip("\n").split("\t", 1); extra[k] = re.sub(r" / (?=[a-z]+\. )", "\n", m)
 
-def mean_of(E):
+# 同一个汉字写法有几个读音（空|そら、空|から；官|かん、官|つかさ）：zh-ja-dict 按写法给释义、不分读音，只给词频最高的那个；
+# 其余读音只用标了读音的维基释义或补写
+by_surf = collections.defaultdict(list)
+for i in chosen:
+    if KANJI.search(ents[i]["surf"]): by_surf[ents[i]["surf"]].append(i)
+homo_minor = set()
+for sf, ii in by_surf.items():
+    if len({ents[i]["read"] for i in ii}) > 1:
+        top_i = max(ii, key=lambda i: (JLREAD.get((sf, ents[i]["read"]), 0), ents[i]["w"] >= 20, score[i]))
+        homo_minor |= {i for i in ii if ents[i]["read"] != ents[top_i]["read"]}
+def mean_of(E, i=None):
     if E["key"] in extra: return extra[E["key"]], "extra"
+    minor = i in homo_minor
+    zok = lambda nm: nm in zhja and zhja[nm] and not (minor and KANJI.search(nm)) and (KANJI.search(nm) or not E["vk"] or (E["uk"] and hira(nm) == E["read"]))
     jp = jm_pos(E["allpos"][0]) if E["allpos"] else "other"
     names = [E["surf"]] + [k for k in E["vk"] if k != E["surf"]] + ([r[0] for r in E["rebs"]] if (E["uk"] or not E["vk"]) else [])
     eps = {jm_pos(p) for p in E["allpos"]} | {"phr", None}
     for nm in names:
-        recs = [r for r in nichu.get(nm, []) if (not r["read"] or E["read"] in r["read"]) and r["pos"] in eps]
+        recs = [r for r in nichu.get(nm, []) if (E["read"] in r["read"] if minor else (not r["read"] or E["read"] in r["read"])) and r["pos"] in eps]
         if not KANJI.search(nm) and E["vk"]:  # 用假名查到的：同音词多，只要写法对得上本词汉字的
             recs = [r for r in recs if r["kj"] & set(E["vk"])]
         if not KANJI.search(nm) and E["vk"] and any(r["kj"] & set(E["vk"]) for r in recs):
@@ -252,9 +334,15 @@ def mean_of(E):
                 lines.setdefault(p, [])
                 for g in r["gl"]:
                     if g not in lines[p] and len(lines[p]) < 4: lines[p].append(g)
-            return "\n".join(f"{p}. " + "；".join(gs) for p, gs in lines.items() if gs), "nichu"
+            wiki = "\n".join(f"{p}. " + "；".join(gs) for p, gs in lines.items() if gs)
+            # 创始人 2026-12-12 定（折中）：维基释义只有一个词性时改用 zh-ja-dict（有的话）；多词性的保留维基，前 2000 由补写表校对
+            if "\n" not in wiki:
+                for nm2 in names:
+                    if zok(nm2):
+                        return f"{wiki.split('.')[0]}. " + "，".join(zhja[nm2][:4]), "zhja"
+            return wiki, "nichu"
     for nm in names:
-        if nm in zhja and zhja[nm] and (KANJI.search(nm) or not E["vk"] or (E["uk"] and hira(nm) == E["read"])): return f"{jp}. " + "，".join(zhja[nm][:4]), "zhja"
+        if zok(nm): return f"{jp}. " + "，".join(zhja[nm][:4]), "zhja"
     return "", None
 
 rows, src_count, missing = [], collections.Counter(), []
@@ -263,7 +351,7 @@ for i in sorted(chosen, key=lambda i: rank.get(i, 10**9)):
     E = ents[i]
     if E["sym"] and not jlpt.get(i): continue
     if extra.get(E["key"]) == "-": continue  # 补写表里标了「-」的：碎片、冷僻、不适合学的词，不收
-    m, src = mean_of(E)
+    m, src = mean_of(E, i)
     src_count[src] += 1
     if not m:
         missing.append((rank.get(i, 0), E["key"], E["hz"], "; ".join("/".join(s["gloss"][:3]) for s in E["senses"][:3]), jlpt.get(i, 0)))
@@ -275,6 +363,7 @@ for i in sorted(chosen, key=lambda i: rank.get(i, 10**9)):
         r[3] |= jlpt.get(i, 0); continue
     forms = [x for x in dict.fromkeys(E["vk"] + [hira(r[0]) for r in E["rebs"] if not (r[3] & BAD_R)]) if x != E["surf"]]
     pos = jm_pos(E["allpos"][0]) if E["allpos"] else "other"
+    if src == "extra" or not E["allpos"]: pos = re.match(r"([a-z]+)\.", m).group(1)   # 补写的释义：词性列和释义第一行一致
     seen[E["key"]] = len(rows)
     rows.append([E["key"], E["read"], m, jlpt.get(i, 0), rank.get(i, 100000 + len(rows)), pos, " ".join(forms[:6]), " ".join(E["hz"][:3])])
 # 词键检查（同步游标的要求）：NFC、不含 \\ " 和控制字符、首尾无空格；含 , ( ) 的列出来
@@ -289,6 +378,14 @@ for i in chosen:
 with open(KEYMAP, "w", encoding="utf-8") as f:
     f.write("# JMdict ent_seq → 单词go 日语词键。词键上线后不能改（进度记录的 id 就是它），重建词库时沿用；只增不改\n")
     for sq in sorted(km, key=int): f.write(f"{sq}\t{km[sq]}\n")
+if os.environ.get("JA_HOMO"):   # 调试：同写法多读音的词条清单，用来逐条校对
+    with open(os.environ["JA_HOMO"], "w", encoding="utf-8") as f:
+        for sf, ii in sorted(by_surf.items(), key=lambda x: min(rank.get(i, 10**6) for i in x[1])):
+            if len({ents[i]["read"] for i in ii}) < 2: continue
+            for i in sorted(ii, key=lambda i: rank.get(i, 10**6)):
+                E = ents[i]; m, src = mean_of(E, i)
+                f.write("\t".join(map(str, [E["key"], rank.get(i, 0), jlpt.get(i, 0), E["w"], "M" if i not in homo_minor else "", "; ".join("/".join(x["gloss"][:3]) for x in E["senses"][:3]), (m or "").replace("\n", " / "), src])) + "\n")
+            f.write("\n")
 print("rows", len(rows), "mean source", dict(src_count), "missing", len(missing), file=sys.stderr)
 if MISSING:
     with open(MISSING, "w", encoding="utf-8") as f:

@@ -1,0 +1,166 @@
+<!doctype html><meta charset="utf-8"><title>同步层：含特殊字符的 id（#81）</title>
+<script type="module">
+// 用真实的 vendor/supabase.js 发请求，在 fetch 这一层模拟 PostgREST（过滤语法见 pgrest.mjs），
+// 测含 | # \ " , ( ) . : 空格、日文韩文的 id 走完整的 syncItems：翻页游标、上传确认、取回云端权威版本（按网址长度分批）、删除。
+// 这是模拟：不能证明真实 PostgREST、网关的网址长度上限和数据库排序规则。
+const results = []; window.__results = null;
+const log = (name, ok, info = "") => results.push({ name, ok: !!ok, info: typeof info === "string" ? info : JSON.stringify(info) });
+const T = async (name, fn) => { try { const r = await fn(); log(name, r.ok, r.info); } catch (e) { log(name, false, "exception " + (e.stack || e.message)); } };
+const G = await import("../../shared/db-guard.js");
+const PG = await import("./pgrest.mjs");
+const { createClient } = await import("../../vendor/supabase.js");
+const SB = "https://fake.supabase.co", A = "11111111-1111-4111-8111-111111111111";
+
+// 特殊 id：每一种都单独出现，也混在一起出现
+const SPECIAL = ["\\", '"', '\\"', '"\\', ",", "(", ")", ".", ":", "|", "#", " ", "%", "&", "=", "+", "?", "/", "*", "'", "日", "한"];
+function specialIds() {
+  const out = [];
+  for (const c of SPECIAL) out.push("wgw_ja_a" + c + "b", "wgw_ja_" + c, "wgw_ja_" + c + c);
+  out.push("wgw_ja_勉強|べんきょう", "wgw_ko_눈#1", "wgw_ko_온#0.600949", "wgw_en_give up", "wgw_ja_a\\\\\"\"b", "wgw_ja_(a,b)", "wgw_ja_and(x,y)", "wgw_ja_or.gt.1");
+  return [...new Set(out)];
+}
+const longJa = n => Array.from({ length: n }, (_, i) => "wgw_ja_" + "勉強する|べんきょうする".repeat(1) + "＃" + i + "\\\"" + "見積もり|みつもり");
+
+// 假 PostgREST：items 表、RLS（只看自己的）、可选版本保护（模拟迁移 001：较旧的写入被丢弃）、网址长度上限
+function server(opts = {}) {
+  const rows = new Map(); let clock = 0; const log = [];
+  const ts = () => opts.fixedTs || new Date(Date.UTC(2026, 0, 1) + (++clock) * 1000).toISOString().replace("Z", "000+00:00");
+  const maxUrl = opts.maxUrl || 8000;
+  const reply = (status, body) => new Response(body === undefined ? "" : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url); const method = (init.method || "GET").toUpperCase();
+    const full = url.href; log.push({ method, url: full, len: full.length });
+    if (full.length > maxUrl) return reply(414, { message: "URI Too Long" });
+    if (url.pathname !== "/rest/v1/items") return reply(404, { message: "not mocked" });
+    if (method === "GET") {
+      let list = [...rows.values()].filter(r => r.user_id === A);
+      try { for (const [k, v] of url.searchParams) { if (["select", "order", "limit", "offset"].includes(k)) continue; list = list.filter(PG.paramPred(k, v)); } }
+      catch (e) { return reply(400, { code: "PGRST100", message: e.message }); }
+      const ord = (url.searchParams.get("order") || "").split(",").filter(Boolean).map(o => o.split(".")[0]);
+      list.sort((a, b) => { for (const c of ord) { const x = String(a[c]), y = String(b[c]); if (x !== y) return x < y ? -1 : 1; } return 0; });
+      list = list.slice(0, +(url.searchParams.get("limit") || 1e9));
+      const sel = (url.searchParams.get("select") || "*").split(",");
+      return reply(200, list.map(r => Object.fromEntries(sel.map(c => [c, r[c]]))));
+    }
+    if (method === "POST") {
+      const body = JSON.parse(init.body); const out = [];
+      for (const r of body) {
+        const k = r.id, o = rows.get(k);
+        if (opts.versionGuard && o && Number(r.updated_at) <= Number(o.updated_at)) continue; // 较旧或相同：丢弃
+        const row = { ...r, server_ts: ts() }; rows.set(k, row); out.push(row);
+      }
+      const sel = (url.searchParams.get("select") || "*").split(",");
+      return reply(201, out.map(r => Object.fromEntries(sel.map(c => [c, r[c]]))));
+    }
+    return reply(405, { message: "not used" });
+  };
+  const sb = createClient(SB, "anon-key", { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch } });
+  return { sb, rows, log, put: r => rows.set(r.id, { user_id: A, ...r, server_ts: ts() }) };
+}
+
+const opened = [];
+async function freshDB() {
+  for (const d of opened.splice(0)) d.close();
+  await new Promise(r => { const q = indexedDB.deleteDatabase("study-cards"); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+  const d = await G.openDB(); opened.push(d); await G.migrate(d); await G.switchOwner(d, A); return d;
+}
+const it = (id, data, t, del) => ({ id, kind: "wgw", data, updated_at: t, deleted: !!del, dirty: true });
+const syncAll = async (sv, idb, extra = {}) => { const c = await G.getState(idb); const rs = []; for (let i = 0; i < 6; i++) { const r = await G.syncItems({ sb: sv.sb, idb, userId: A, ctx: c, ...extra }); rs.push(r); if (!r.pulled.length && !r.pushed && !r.rejected && !r.left) break; } return rs; };
+
+await T("S01 pgQuote：每种特殊 id 加引号后按 PostgREST 规则解析，得到的值和原来逐字相同", async () => {
+  const bad = [];
+  for (const id of specialIds()) {
+    const [v, j] = PG.parseValue(G.pgQuote(id), 0); if (v !== id || j !== G.pgQuote(id).length) bad.push(id);
+    const p = PG.paramPred("id", "in." + "(" + [id, "x"].map(G.pgQuote).join(",") + ")"); if (!p({ id }) || p({ id: id + "z" })) bad.push("in:" + id);
+  }
+  return { ok: !bad.length, info: { n: specialIds().length, bad } };
+});
+
+await T("S02 idBatches：每批 id 部分编码后不超过预算、不超过 200 个，合起来和原列表一样、顺序不变；超长的单个 id 单独一批", async () => {
+  const ids = [...longJa(500), ...specialIds(), ...Array.from({ length: 300 }, (_, i) => "wgw_ja_('!~)" + i + "'".repeat(20)), "wgw_ja_" + "長".repeat(2000)];
+  const bs = G.idBatches(ids);
+  const enc = b => new URLSearchParams({ id: "in.(" + b.map(G.pgQuote).join(",") + ")" }).toString().length - 3; // 和实际请求一样的编码（R88-1）
+  const over = bs.filter(b => b.length > 1 && enc(b) > G.ID_URL_BUDGET);
+  const flat = bs.flat(); const same = flat.length === ids.length && flat.every((x, i) => x === ids[i]);
+  const big = bs.find(b => b.includes(ids[ids.length - 1]));
+  const en = G.idBatches(Array.from({ length: 450 }, (_, i) => "wgw_en_w" + i));
+  return { ok: !over.length && same && bs.every(b => b.length <= 200) && big.length === 1 && bs.length > 3 && en.every(b => b.length <= 200) && en.length === 3, info: { batches: bs.length, maxEnc: Math.max(...bs.filter(b => b.length > 1).map(enc)), en: en.map(b => b.length) } };
+});
+
+await T("S03 上传：含特殊字符的 id 全部被服务器按原样收下，本机都标为已同步", async () => {
+  const sv = server(); const idb = await freshDB(); const c = await G.getState(idb);
+  const ids = specialIds(); const t = Date.now();
+  await G.writeItems(idb, c, ids.map((id, i) => it(id, { n: i }, t)));
+  const r = await G.syncItems({ sb: sv.sb, idb, userId: A, ctx: c });
+  const all = await G.idbAll(idb); const dirty = all.filter(x => x.dirty).map(x => x.id);
+  const missing = ids.filter(id => !sv.rows.has(id));
+  return { ok: r.pushed === ids.length && !dirty.length && !missing.length, info: { pushed: r.pushed, dirty, missing } };
+});
+
+await T("S04 拉取翻页：同一个 server_ts 下全是特殊 id，每页 7 条，另一台设备不漏、不重复", async () => {
+  const sv = server({ fixedTs: "2026-01-01T00:00:10.000000+00:00" }); const ids = [...specialIds(), ...longJa(20)];
+  ids.forEach((id, i) => sv.put({ id, kind: "wgw", data: { n: i }, updated_at: 1000 + i, deleted: false }));
+  const idb = await freshDB(); const c = await G.getState(idb);
+  const r = await G.syncItems({ sb: sv.sb, idb, userId: A, ctx: c, pageSize: 7 });
+  const got = r.pulled.map(x => x.id); const dup = got.filter((x, i) => got.indexOf(x) !== i);
+  const all = new Set((await G.idbAll(idb)).map(x => x.id)); const miss = ids.filter(id => !all.has(id));
+  const errs = sv.log.filter(x => x.method === "GET").length;
+  return { ok: !dup.length && !miss.length && got.length === ids.length, info: { n: ids.length, pulled: got.length, dup, miss, requests: errs } };
+});
+
+await T("S04b 对照：用旧的游标写法（只转义双引号），含反斜杠的 id 会让翻页出错", async () => {
+  // 只为证明 S04 能发现这个问题：旧表达式拼出的条件，按 PostgREST 规则解析出来的 id 和原 id 不同
+  const old = id => `server_ts.gt."t",and(server_ts.eq."t",id.gt."${id.replace(/"/g, '\\"')}")`;
+  const wrong = specialIds().filter(id => { try { const p = PG.paramPred("or", "(" + old(id) + ")"); return p({ server_ts: "t", id }) || !p({ server_ts: "t", id: id + "\u0000" }); } catch { return true; } });
+  return { ok: wrong.some(id => id.includes("\\")), info: { wrong: wrong.length } };
+});
+
+await T("S05 被服务器拒绝的上传（版本保护）：取回权威版本按网址长度分批，每个请求网址都不超过 8000 字符，本机拿到服务器的版本", async () => {
+  const sv = server({ versionGuard: true, maxUrl: 8000 }); const ids = [...longJa(400), ...specialIds()];
+  ids.forEach((id, i) => sv.put({ id, kind: "wgw", data: { v: "server", n: i }, updated_at: 5000, deleted: false }));
+  const idb = await freshDB(); const c = await G.getState(idb);
+  await G.writeItems(idb, c, ids.map(id => it(id, { v: "local" }, 4000))); // 本机较旧
+  // 先只上传不拉取：把游标设到最新，模拟「拉取之后服务器才有新版本」
+  await G.metaPut(idb, "cursor2_" + A, { ts: "2099-01-01T00:00:00.000000+00:00", id: "" });
+  const r = await G.syncItems({ sb: sv.sb, idb, userId: A, ctx: c });
+  const gets = sv.log.filter(x => x.method === "GET" && /[?&]id=in\./.test(x.url));
+  const all = await G.idbAll(idb); const byId = new Map(all.map(x => [x.id, x]));
+  const wrong = ids.filter(id => byId.get(id)?.data?.v !== "server" || byId.get(id)?.dirty);
+  const tooLong = sv.log.filter(x => x.len > 8000).length;
+  return { ok: r.rejected === ids.length && !wrong.length && gets.length > 2 && !tooLong, info: { rejected: r.rejected, gets: gets.length, maxLen: Math.max(...gets.map(x => x.len)), wrong: wrong.length, tooLong } };
+});
+
+await T("S05b 对照：不分批时同样的 id 一次请求超过 8000 字符（服务器返回 414）", async () => {
+  const ids = longJa(200);
+  const sv = server({ maxUrl: 8000 });
+  const { error } = await sv.sb.from("items").select("id").eq("user_id", A).filter("id", "in", "(" + ids.map(G.pgQuote).join(",") + ")");
+  return { ok: !!error && sv.log[0].len > 8000, info: { len: sv.log[0].len, error: error?.message } };
+});
+
+await T("S06 删除：特殊 id 的删除标记传到另一台设备，另一台标为已删除", async () => {
+  const sv = server(); const ids = specialIds();
+  const a = await freshDB(); const ca = await G.getState(a); const t = Date.now();
+  await G.writeItems(a, ca, ids.map(id => it(id, { n: 1 }, t)));
+  await syncAll(sv, a);
+  await G.writeItems(a, ca, ids.map(id => it(id, {}, t + 10, true)));
+  await syncAll(sv, a);
+  const b = await freshDB(); await syncAll(sv, b);
+  const all = await G.idbAll(b); const notDel = ids.filter(id => !all.find(x => x.id === id)?.deleted);
+  return { ok: !notDel.length && ids.every(id => sv.rows.get(id)?.deleted), info: { notDel } };
+});
+
+await T("S07 冲突和连续多轮：两台设备交替修改同一批特殊 id，多轮同步后两边一致，第二轮起没有重复拉取", async () => {
+  const sv = server(); const ids = specialIds();
+  const a = await freshDB(); const ca = await G.getState(a);
+  let t = Date.now();
+  await G.writeItems(a, ca, ids.map(id => it(id, { v: "a1" }, t))); await syncAll(sv, a);
+  // 换成设备 B（同一个浏览器里只有一个库：清库重建 = 另一台全新设备）
+  const b = await freshDB(); const cb = await G.getState(b); await syncAll(sv, b);
+  await G.writeItems(b, cb, ids.map(id => it(id, { v: "b2" }, t + 100))); await syncAll(sv, b);
+  const second = await G.syncItems({ sb: sv.sb, idb: b, userId: A, ctx: cb, overlapMs: 0 });
+  const all = await G.idbAll(b); const bad = ids.filter(id => all.find(x => x.id === id)?.data?.v !== "b2" || sv.rows.get(id)?.data?.v !== "b2");
+  return { ok: !bad.length && second.pulled.length === 0 && second.pushed === 0, info: { bad, again: second.pulled.length } };
+});
+
+window.__results = results;
+</script>

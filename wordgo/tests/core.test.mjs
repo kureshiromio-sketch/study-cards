@@ -134,5 +134,19 @@ ok("词性归组：vt. vi. v. 都是动词；a. 是 adj；ad. 是 adv", C.posGro
   ok("#42 SSE（Claude）：取 content_block_delta 的文字", r.text === "Hi", JSON.stringify(r));
   r = C.sseText("", 'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hmm"}}\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":4000}}\n');
   ok("Claude 流式：思考内容不算正文；读出结束原因 max_tokens", r.text === "" && r.stop === "max_tokens", JSON.stringify(r)); }
+// #62 日语：用手写的分词结果测 checkJa（不依赖 kuromoji）
+{ const k = [["私", "私", "名詞", "代名詞", "ワタシ"], ["は", "は", "助詞", "係助詞", "ハ"], ["田中", "田中", "名詞", "固有名詞", "タナカ"], ["と", "と", "助詞", "格助詞", "ト"], ["りんご", "りんご", "名詞", "一般", "リンゴ"], ["を", "を", "助詞", "格助詞", "ヲ"], ["食べ", "食べる", "動詞", "自立", "タベ"], ["まし", "ます", "助動詞", "*", "マシ"], ["た", "た", "助動詞", "*", "タ"], ["。", "。", "記号", "句点", "。"]];
+  const dictJ = { "私": ["私|わたし"], "りんご": ["林檎|りんご"], "食べる": ["食べる|たべる"] };
+  const r = C.checkJa(k, "食べる|たべる", b => dictJ[b] || [], w => w !== "林檎|りんご");
+  ok("#62 checkJa：找到目标词（原形）；助词、助动词、符号不算；专有名词另记；没掌握的词按词键记生词", r.hit && JSON.stringify(r.unknown) === '["林檎|りんご"]' && JSON.stringify(r.names) === '["田中"]' && r.extra === 2, JSON.stringify(r));
+  ok("#62 jaTargetSpans：字符位置对", JSON.stringify(C.jaTargetSpans(k, "食べる|たべる").map(x => x.slice(0, 2))) === "[[9,11]]", JSON.stringify(C.jaTargetSpans(k, "食べる|たべる")));
+  ok("#62 checkJa：句中没有目标词时 hit=false", !C.checkJa(k, "飲む|のむ", b => dictJ[b] || [], () => true).hit);
+  ok("#62 kata2hira", C.kata2hira("タベ") === "たべ"); }
+// #63 韩语：原形核对
+{ const look = l => [l + "#0"], yes = () => true;
+  ok("#63 checkKo：不规则活用也能找到（들었어요、써요、공부했어요）", ["어제 음악을 들었어요.|어제,음악,듣다|듣다#0", "편지를 써요.|편지,쓰다|쓰다#0", "도서관에서 공부했어요.|도서관,공부하다|공부하다#0", "이 단어의 뜻을 몰라요.|이,단어,뜻,모르다|모르다#0"].every(x => { const [t, l, w] = x.split("|"); return C.checkKo(t, l.split(","), w, look, yes).hit; }));
+  ok("#63 checkKo：漏报实词、多报句中没有的词、目标不在原形里 → 不合格", !C.checkKo("저는 매일 학교에 가요.", ["저", "학교", "가다"], "가다#0", look, yes).hit && !C.checkKo("아침에 빵을 먹었어요.", ["아침", "빵", "먹다", "우유"], "먹다#0", look, yes).hit && !C.checkKo("그 책은 다 팔렸어요.", ["그", "책", "다", "팔리다"], "팔다#0", look, yes).hit);
+  const r = C.checkKo("버스를 타고 회사에 갑니다.", ["버스", "타다", "회사", "가다"], "가다#0", look, w => w !== "회사#0");
+  ok("#63 checkKo：目标位置取词开头的「갑」，不取「타고」里的「고」；没掌握的词记生词", r.hit && JSON.stringify(r.spans) === "[[11,12]]" && JSON.stringify(r.unknown) === '["회사#0"]', JSON.stringify(r)); }
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }

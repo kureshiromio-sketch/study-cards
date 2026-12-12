@@ -14,6 +14,8 @@
 //   confirm {jobId}                                            用户确认章节 / 知识点，进入下一阶段
 //   cancel  {jobId}
 //   regen   {projectId, pointId | chapterId}                   重新生成一个知识点 / 一章的课后练习
+// 请求组装和响应读取和书读、单词go 共用（#54）；构建 index.ts 时由 tools/build-learn-gen.mjs 原样内联
+import { aiRequest, aiResult, aiStopError } from "../../../shared/ai-call.js";
 export const PROVIDER_BASE = {
   openai: "https://api.openai.com/v1",
   deepseek: "https://api.deepseek.com/v1",
@@ -226,7 +228,7 @@ export function createHandler(deps) {
     if (!key) { const e = new Error("未设置 API 密钥"); e.fatal = true; throw e; }
     const base = (provider === "custom" ? row.base || "" : PROVIDER_BASE[provider] || "").replace(/\/+$/, "");
     if (provider !== "claude" && !/^https:\/\//.test(base)) { const e = new Error("未设置接口地址"); e.fatal = true; throw e; }
-    const ask = async (extra) => {
+    const ask = async (extra, boost = 1) => {
       // 自定义接口地址：每次发请求前（含 JSON 无效后的重试）都做网络安全检查（地址格式、DNS 解析后的每个 IP 都须为公网），不沿用上一次的结果；
       // 检查代码和 ai-proxy 同一份（deps.checkBase）。没有接入检查时一律拒绝，不放行。检查和下面的 deps.fetch 之间没有其他等待。
       if (provider === "custom") {
@@ -236,13 +238,11 @@ export function createHandler(deps) {
       const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), AI_TIMEOUT);
       let url, headers = { "content-type": "application/json" }, body;
       const user = prompt.user + (extra ? "\n\n" + extra : "");
-      if (provider === "claude") { url = ANTHROPIC; headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01"; body = { model, max_tokens: prompt.max || 4000, system: prompt.system, messages: [{ role: "user", content: user }] }; }
-      else {
-        url = base + "/chat/completions"; headers.authorization = "Bearer " + key;
-        body = { model, messages: [{ role: "system", content: prompt.system }, { role: "user", content: user }] };
-        if (provider === "openai") body.max_completion_tokens = prompt.max || 4000; else body.max_tokens = prompt.max || 4000;
-        if (provider !== "custom") body.response_format = { type: "json_object" };
-      }
+      // 思考型号放大额度、Claude 下拉型号设 effort low、DeepSeek 旧名换算（shared/ai-call.js）；JSON 输出：自定义接口不发 response_format
+      const q = aiRequest(provider, { model, system: prompt.system, user, maxTokens: prompt.max || 4000, json: true, boost });
+      if (provider === "claude") { url = ANTHROPIC; headers["x-api-key"] = key; }
+      else { url = base + q.path; headers.authorization = "Bearer " + key; }
+      Object.assign(headers, q.headers); body = q.body;
       let res;
       // 不跟随跳转：自定义接口地址跳到别处（如内网）时直接拒绝
       try { res = await deps.fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ac.signal, redirect: "manual" }); }
@@ -259,14 +259,22 @@ export function createHandler(deps) {
       let j; try { j = JSON.parse(text); } catch { throw new Error("AI 服务返回了无法解析的内容"); }
       const usage = j.usage || {};
       const tokens = Number.isFinite(usage.total_tokens) ? usage.total_tokens : (usage.prompt_tokens || usage.input_tokens || 0) + (usage.completion_tokens || usage.output_tokens || 0);
-      const out = provider === "claude" ? (j.content || []).filter(c => c.type === "text").map(c => c.text).join("") : j.choices?.[0]?.message?.content ?? "";
-      return { out, tokens };
+      const r = aiResult(provider, j);
+      return { out: r.text, stop: r.stop, tokens };
     };
+    let recorded = false;
+    const recordTokens = async () => { if (recorded) return; recorded = true;
+      if (tokens > 0) await rpc("ai_usage_add_tokens", { p_user: job.user_id, p_tokens: tokens }).catch(e => log("token record failed", e.message));
+      await rpc("lg_job_update", { p_job: job.id, p_patch: { addRequests: calls, addTokens: tokens }, p_release: false }).catch(() => {}); };
     let tokens = 0, parsed = null, calls = 1;
-    let r = await ask(); tokens += r.tokens; parsed = parseJSON(r.out);
-    if (parsed == null) { calls = 2; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。"); tokens += r.tokens; parsed = parseJSON(r.out); }
-    if (tokens > 0) await rpc("ai_usage_add_tokens", { p_user: job.user_id, p_tokens: tokens }).catch(e => log("token record failed", e.message));
-    await rpc("lg_job_update", { p_job: job.id, p_patch: { addRequests: calls, addTokens: tokens }, p_release: false }).catch(() => {});
+    let r = await ask(); tokens += r.tokens;
+    // 撞到长度上限（多半是思考用掉了额度）：额度加倍重试一次
+    if (r.stop === "truncated") { calls++; r = await ask("", 2).catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; }
+    const stopErr = aiStopError({ text: r.out, stop: r.stop });
+    if (stopErr && stopErr.kind !== "empty") { stopErr.fatal = true; await recordTokens(); throw stopErr; } // 加大额度后仍被截断、被拒绝：这一步不再重试
+    parsed = parseJSON(r.out);
+    if (parsed == null) { calls++; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。").catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; parsed = parseJSON(r.out); }
+    await recordTokens();
     if (parsed == null) throw new Error("AI 返回的内容不是有效的 JSON");
     return parsed;
   }
