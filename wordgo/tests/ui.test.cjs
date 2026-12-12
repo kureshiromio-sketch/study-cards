@@ -200,7 +200,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
         chips: document.querySelectorAll('#reveal .chip-h').length, sents: ss.length, firstCur: ss[0]?.classList.contains('cur'), curEn: document.querySelector('.sent-card .sent-en').textContent.trim(), firstEn: ss[0]?.querySelector('.s-txt').textContent.trim(),
         speakers: document.querySelectorAll('#reveal .say1, #reveal button.say-w').length, swap: !!document.querySelector('.swap'), tag: !!document.querySelector('#reveal .all-sents .tag'),
         vb: !!document.querySelector('#reveal .wline #to-vb'), actsVb: !!document.querySelector('#reveal .word-acts #to-vb, #reveal .word-acts .act-vb'), acts: document.querySelectorAll('#reveal .word-acts button').length }; });
-    ok('T51 分栏组：1px 外框、圆角 14、栏紧贴（无空隙）、只用一种底色；顺序 本句 → 释义 → 词根词源 → 例句', lay.grpBorder === '1px' && lay.radius === '14px' && lay.bgs === 1 && lay.gaps.every(g => g <= 0) && JSON.stringify(lay.order) === JSON.stringify(['ws-cur', 'ws-mean', 'ws-ety', 'ws-ex']), JSON.stringify(lay));
+    ok('T51 分栏组：1px 外框、圆角 14、栏紧贴（无空隙）、只用一种底色；顺序 释义（首行本句）→ 词根词源 → 例句（卡片 v3）', lay.grpBorder === '1px' && lay.radius === '14px' && lay.bgs === 1 && lay.gaps.every(g => g <= 0) && JSON.stringify(lay.order) === JSON.stringify(['ws-mean', 'ws-ety', 'ws-ex']), JSON.stringify(lay));
     ok('T51 不显示任何栏名标签；答题后也是 3 个例句，第 1 句是本题句子', lay.chips === 0 && lay.sents === 3 && lay.firstCur && lay.firstEn === lay.curEn, JSON.stringify(lay));
     ok('T51 没有喇叭图标、「更换」按钮和词义小标签', lay.speakers === 0 && !lay.swap && !lay.tag, JSON.stringify(lay));
     ok('T51 单词行右上角是书签按钮；卡片下方只有「标记为已掌握」', lay.vb && !lay.actsVb && lay.acts === 1, JSON.stringify(lay));
@@ -1298,6 +1298,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click('.sent-card .sent-en'); await p.waitForTimeout(200);
     const r = await p.evaluate(() => ({ said: window.__said, btn: !!document.querySelector('.sent-card #say-s, .sent-card .say-btn'), spk: /🔊/.test(document.querySelector('.sent-card').textContent) }));
     ok('T62 题目句没有喇叭；点句子朗读整句', !r.btn && !r.spk && r.said.length === 1 && r.said[0] === en, JSON.stringify({ r, en }));
+    ok('T62 题目句前面有播放点（卡片 v3）', !!(await p.$('.sent-card .sent-en > .pdot')));
+    await p.waitForSelector('#qbox button[data-g]', { timeout: 20000 }); await p.click('#qbox button[data-g="3"]'); await p.waitForSelector('#next');
+    const mf = await p.evaluate(() => document.querySelector('#reveal .mean-first')?.textContent || '');
+    ok('T62 答题后卡片：释义首行是本句释义（义N），版式和学习段相同', /^义\d$/.test(mf) && !!(await p.$('#reveal .mean-eye')) && !!(await p.$('#reveal .say-w .pdot')), mf);
     ok('T62 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
@@ -1352,6 +1356,52 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-row', { timeout: 8000 }).catch(() => {});
     ok('T65 英语单词本内容和以前一样（只有 apple）', JSON.stringify(en) === '["apple"]', JSON.stringify(en));
     ok('T65 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
+  // T66 学习卡片 v3（#90）：释义首行 + 眼睛（全局记住）；播放点；朗读中再点停止；长按 560ms 动效、提前松手朗读、移动取消；旧解析补构词类型
+  { const { c, p, st } = await ctx({ items: base([item('wgn', 'wgn_en_satisfy', { root: '', ety: '旧的词源说明', at: 1 })], 3), settings: { showZh: false, showEty: true } });
+    st.noteRoot = '拟声词'; st.noteEty = '模拟声音';
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s .tk'); await p.waitForTimeout(500);
+    const w = (await p.textContent('.study-card .w')).trim();
+    const m0 = await p.evaluate(() => ({ first: document.querySelector('.study-card .mean-first')?.textContent || '', hid: document.querySelector('.study-card .mean-more')?.hidden, eye: !!document.querySelector('.study-card .mean-eye') }));
+    ok('T66 学习段释义栏：首行最常用释义，词典释义默认收起，右侧有眼睛', !!m0.first && !/[a-z]+\./.test(m0.first) && m0.hid === true && m0.eye, JSON.stringify(m0));
+    await p.click('.study-card .mean-eye'); await p.waitForTimeout(200);
+    const open1 = await p.evaluate(() => !document.querySelector('.study-card .mean-more').hidden && JSON.parse(localStorage.getItem('wg_settings') || '{}').meanOpen === true);
+    await p.click('#st-next'); await p.waitForTimeout(700);
+    const open2 = await p.evaluate(() => !document.querySelector('.study-card .mean-more')?.hidden);
+    ok('T66 点释义眼睛：展开词典释义并记住，翻到下一张仍展开', open1 && open2, JSON.stringify({ open1, open2 }));
+    await p.click('#st-prev'); await p.waitForTimeout(700);
+    const dots = await p.evaluate(() => ({ w: !!document.querySelector('.study-card .say-w .pdot'), s: [...document.querySelectorAll('.study-card .s-txt')].every(x => x.firstElementChild?.classList.contains('pdot')), n: document.querySelectorAll('.study-card .s-txt').length }));
+    ok('T66 大单词和每句例句前面都有播放点', dots.w && dots.s && dots.n === 3, JSON.stringify(dots));
+    // 朗读：点播放点读，朗读中变暂停，再点停止
+    await p.evaluate(() => { window.__said = []; window.__cancel = 0; speechSynthesis.speak = u => window.__said.push(u.text); const oc = speechSynthesis.cancel.bind(speechSynthesis); speechSynthesis.cancel = () => { window.__cancel++; oc(); }; });
+    await p.click('.study-card .all-sents .s:nth-child(2) .pdot'); await p.waitForTimeout(150);
+    const r1 = await p.evaluate(() => ({ said: window.__said.slice(), spk: document.querySelector('.study-card .all-sents .s:nth-child(2) .s-txt').classList.contains('speaking'), pause: getComputedStyle(document.querySelector('.study-card .all-sents .s:nth-child(2) .pd-pause')).display }));
+    await p.click('.study-card .all-sents .s:nth-child(2) .pdot'); await p.waitForTimeout(150);
+    const r2 = await p.evaluate(() => ({ said: window.__said.length, spk: document.querySelector('.study-card .all-sents .s:nth-child(2) .s-txt').classList.contains('speaking') }));
+    ok('T66 点播放点朗读这一句，播放点变暂停；再点一次停止', r1.said.length === 1 && r1.spk && r1.pause !== 'none' && r2.said === 1 && !r2.spk, JSON.stringify({ r1, r2 }));
+    // 长按：按住 300ms 时正在缩小、还没弹卡片；按满 560ms 弹出
+    const box = await p.evaluate(w => { const t = [...document.querySelectorAll('.study-card .all-sents .s:nth-child(1) .tk')].find(x => x.textContent.trim().toLowerCase() === w); const b = t.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, w);
+    await p.mouse.move(box[0], box[1]); await p.mouse.down(); await p.waitForTimeout(300);
+    const mid = await p.evaluate(() => ({ pressing: !!document.querySelector('.tk.pressing'), sheet: !!document.querySelector('.wsheet') }));
+    await p.waitForTimeout(400); await p.mouse.up(); await p.waitForTimeout(400);
+    const end = await p.evaluate(() => ({ sheet: !!document.querySelector('.wsheet'), sel: !!document.querySelector('.tk.sel') }));
+    ok('T66 长按：按住 300ms 正在缩小、还没弹出；按满后弹出小卡片并选中', mid.pressing && !mid.sheet && end.sheet && end.sel, JSON.stringify({ mid, end }));
+    await p.mouse.click(200, 40); await p.waitForTimeout(300);
+    ok('T66 点遮罩关闭（滑出后移除）', !(await p.$('.wsheet')) && !(await p.$('.wsheet-mask')));
+    await p.waitForTimeout(300); await p.evaluate(() => { window.__said = []; });
+    await p.mouse.move(box[0], box[1]); await p.mouse.down(); await p.waitForTimeout(250); await p.mouse.up(); await p.waitForTimeout(300);
+    const short = await p.evaluate(() => ({ said: window.__said.length, sheet: !!document.querySelector('.wsheet'), pressing: !!document.querySelector('.tk.pressing') }));
+    ok('T66 不到 560ms 松手：不弹卡片，朗读整句，单词复原', short.said === 1 && !short.sheet && !short.pressing, JSON.stringify(short));
+    await p.evaluate(() => { window.__said = []; speechSynthesis.cancel(); document.querySelectorAll('.speaking').forEach(x => x.classList.remove('speaking')); });
+    await p.mouse.move(box[0], box[1]); await p.mouse.down(); await p.waitForTimeout(100); await p.mouse.move(box[0] + 30, box[1] + 2, { steps: 3 }); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300);
+    const moved = await p.evaluate(() => ({ said: window.__said.length, sheet: !!document.querySelector('.wsheet') }));
+    ok('T66 按住时手指移动超过 10px：取消，不弹卡片也不朗读', moved.said === 0 && !moved.sheet, JSON.stringify(moved));
+    // 旧解析（root 为空）重新生成，首行写构词类型
+    await p.goto(BASE + '#/word/satisfy'); await p.waitForSelector('.study-card .ws-ety .ety-root', { timeout: 15000 }).catch(() => {});
+    const ety = await p.evaluate(() => ({ root: document.querySelector('.study-card .ety-root')?.textContent || '', eye: !!document.querySelector('.study-card .ety-eye') }));
+    ok('T66 1.05 的旧解析拆不出词根：重新生成一次，首行写构词类型（拟声词）并有眼睛', ety.root === '拟声词' && ety.eye && st.noteCalls >= 1, JSON.stringify({ ety, calls: st.noteCalls }));
+    ok('T66 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示

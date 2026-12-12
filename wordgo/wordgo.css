@@ -419,3 +419,7 @@ html[data-theme="dark"] .tk.sel { background: #2A5299; }
   .s-txt .tk, .s-txt .tk.pressing { transform: none; transition: background-color 0s; }
   .s-txt .tk.sel, .wsheet-mask, .wsheet { animation: none; }
 }
+/* 句子换行后第二行和文字对齐（悬挂缩进），不排到播放点下面 */
+.s-txt { padding-left: 34px; text-indent: -30px; }
+.sent-en { padding-left: 34px; text-indent: -34px; }
+.s-txt .tk, .sent-en .tk, .s-txt b, .sent-en b { text-indent: 0; }

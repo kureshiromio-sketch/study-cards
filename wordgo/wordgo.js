@@ -751,7 +751,7 @@ const notesOf = (w, L = curLang) => get(idOf("wgn", L, w))?.data;
 const notesWanted = () => settings.showEty !== false;
 const notes = { busy: new Set(), failed: new Map() };
 async function genNotes(words) {
-  words = words.filter(w => !notesOf(w) && !notes.busy.has(w) && !notes.failed.has(w)).slice(0, 4);
+  words = words.filter(w => notesStale(w) && !notes.busy.has(w) && !notes.failed.has(w)).slice(0, 4);
   if (!words.length || !notesWanted() || aiConf().off || aiConf().why) return;
   const ep = epoch, L = curLang;
   words.forEach(w => notes.busy.add(w));
@@ -770,7 +770,7 @@ ${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(e
     const str = v => typeof v === "string" ? v.trim().slice(0, 200) : "";
     for (const w of words) {
       const it = got.get(w);
-      if (it) put("wgn", idOf("wgn", L, w), { ety: str(it.ety), root: str(it.root), src: model, at: Date.now() }, 8000);
+      if (it) put("wgn", idOf("wgn", L, w), { ety: str(it.ety), root: str(it.root), src: model, at: Date.now(), v: 3 }, 8000);
       else notes.failed.set(w, "AI 未返回内容");
     }
   } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => notes.failed.set(w, errText(e))); } }
@@ -778,6 +778,8 @@ ${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(e
 }
 // 词根词源一栏：首行词根拆分（加粗），下面是词源；没有词根可拆时只写词源；两样都没有时整栏不显示
 const NO_ROOT = /^(?:单一词根|无法拆分|不可拆分|无词根|—|-)?$/;
+// 1.05 以前生成的解析里，拆不出词根时 root 是空的；卡片 v3 首行要写构词类型，这样的记录重新生成一次（v: 3 之后不再重来）
+const notesStale = w => { const n = notesOf(w); return !n || (n.v !== 3 && NO_ROOT.test((n.root || "").trim()) && !!(n.ety || "").trim()); };
 function notesHTML(w) {
   const n = notesOf(w);
   if (n) {
@@ -794,7 +796,7 @@ function notesHTML(w) {
 function refreshNotes() {
   for (const el of $$(".wnotes")) {
     const w = el.dataset.w;
-    if (!notesOf(w) && !notes.busy.has(w) && !notes.failed.has(w) && notesWanted()) genNotes([w]);
+    if (notesStale(w) && !notes.busy.has(w) && !notes.failed.has(w) && notesWanted()) genNotes([w]);
     el.innerHTML = notesHTML(w);
     $(".notes-retry", el)?.addEventListener("click", () => { notes.failed.delete(w); genNotes([w]); refreshNotes(); });
     // 词源的眼睛是全局开关：存进设置，之后所有卡片（翻页、下次打开）都保持
