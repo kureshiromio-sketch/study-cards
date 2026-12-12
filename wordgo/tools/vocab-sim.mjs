@@ -154,6 +154,8 @@ export const PRIOR_VARIANTS = {
   v_b1_10: { v: betaBins(1, 10, 8), vW: Array(8).fill(1) },
   v_b2_12: { v: betaBins(2, 12, 8), vW: Array(8).fill(1) },
   main: {},
+  // 诊断用（开发种子）：把某个参数固定为 R1 的真值，看区间过宽来自哪一项
+  诊断v0_03: { v: [0.03], vW: [1] }, 诊断u0_95v0_03: { u: 0.95, v: [0.03], vW: [1] },
   m正态: (() => { const n = V2.defaultPriors().theta.n; return { thetaW: Array.from({ length: n }, (_, t) => { const th = Math.log(200) + (Math.log(40000) - Math.log(200)) * t / (n - 1); return Math.exp(-0.5 * ((th - Math.log(3000)) / 1.2) ** 2); }) }; })(),
   s中位1_5: { s: lnq(1.5, 0.5, Z5) }, s中位4: { s: lnq(4, 0.5, Z5) },
   任务书原式λ0: { lambda: [0], lambdaW: [1] }, eps0: { eps: 0 }, eps0_05: { eps: 0.05 },
