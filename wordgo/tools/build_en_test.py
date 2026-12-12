@@ -223,6 +223,26 @@ for lv in range(1, 26):
             f = OF_REP[h]; e2, why2 = entry(f, by[f])
             if e2: e2.insert(1, lv); e2 += [h, "ecdict"]; rows.append(e2)
             else: print("代表词没有释义", f, why2)
+# 测试短句（照 VST，创始人 2026-12-13 定）：en_test_sent.tsv 每行 级、词、义项词性、短句、正确项、标记。
+# 短句「-」= 写句时判定不出题，标记是原因代码；标记 idiom = 句子用了固定习语。正确项 sense 取代 short 作四选一的正确项。
+SENT = {}
+sp = os.path.join(here, "en_test_sent.tsv")
+if os.path.exists(sp):
+    for ln in open(sp, encoding="utf-8"):
+        p = ln.rstrip("\n").split("\t")
+        if len(p) == 6: SENT[p[1]] = p
+dropped = set(); kept = []
+for row in rows:
+    w, lv, of = row[0], row[1], row[10]
+    if of:
+        kept.append(row); continue
+    s5 = SENT.get(w)
+    if s5 and s5[3] == "-":
+        excluded.append([w, lv, s5[5] or "unclear"]); per[lv][s5[5] or "unclear"] += 1
+        per[lv]["ok" if row[11] != "ai" else "ai"] -= 1; dropped.add(w); continue
+    row += [s5[3], s5[4], s5[5]] if s5 else ["", "", ""]
+    kept.append(row)
+rows = [r + ["", "", ""] if r[10] else r for r in kept if not (r[10] and r[10] in dropped)]
 # ECDICT 的旧写法：作「好像」讲的「象」改成「像」（大象、现象、象征、象甲 等不动）；只列实际出现的写法
 XIANG = [("a象闪电一样", "像闪电一样的"), ("蝥", "螯"), ("膺象", "赝像"), ("偶象", "偶像"), ("摄象", "摄像"), ("相象", "相像"), ("象是", "像是"),
          ("prep. 象，", "prep. 像，")] + [("象" + x, "像" + x) for x in
@@ -232,13 +252,14 @@ def xiang(t):
     return t
 for row in rows:
     row[3] = xiang(row[3]); row[5] = xiang(row[5])
-cols = ["w", "lv", "ph", "mean", "pos", "short", "frq", "bnc", "tags", "forms", "of", "src"]
+cols = ["w", "lv", "ph", "mean", "pos", "short", "frq", "bnc", "tags", "forms", "of", "src", "sent", "sense", "note"]
 sha = hashlib.sha256(open(src, "rb").read()).hexdigest()
 outd = {"v": 1, "src": f"ECDICT (MIT, Copyright (c) 2017 Linwei) ecdict.csv sha256 {sha[:16]}；词族表 Nation (2017) BNC/COCA",
         "cols": cols, "excl_codes": {"noentry": "ECDICT 没有这个词或没有中文释义", "nomean": "去掉 [网络] 等后没有可用释义",
                                      "name": "只有人名、地名", "infl": "只写了变形说明（××的复数等）", "bad": "抽查判定释义不对",
                                      "spell": "拼写错误或不规范拼写", "frag": "外语短语或固定短语的一部分（raison d'être 的 raison）",
-                                     "foreign": "外语词", "unclear": "查不到确切意思", "abbr": "ECDICT 只有缩写词的释义"},
+                                     "foreign": "外语词", "unclear": "查不到确切意思", "abbr": "ECDICT 只有缩写词的释义",
+                                     "sex": "性相关（有中学生用户，不出题）", "vulgar": "粗俗、侮辱性的词", "drug": "毒品俗称"},
         "rows": rows, "excluded": excluded}
 json.dump(outd, open(os.path.join(out, "en-test.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("rows", len(rows), "excluded", len(excluded))
