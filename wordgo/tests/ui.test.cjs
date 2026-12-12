@@ -1241,6 +1241,26 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T44c 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T44d 新设备首次打开（本机没有 AI 设置）：设置读到之前按默认服务商请求、得到「未设置 API 密钥」；读到后正在显示的卡片自动恢复（R55-4）
+  { const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } });
+    st.sb.aiKey('a@test', 'claude', 'sk-ant-test-server-key'); st.sb.ai.prefs[UID] = { ...(st.sb.ai.prefs[UID] || {}), provider: 'claude' };
+    st.sb.aiRoute = async r => {
+      const body = JSON.parse(r.request().postData()); const u = body.messages[0].content;
+      const words = [...u.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1].trim());
+      const items = words.map(w => ({ word: w, s: TPL.map((t, i) => ({ en: t.replace('{w}', w), m: `义${i + 1}`, p: 'v' })) }));
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ items }) }], stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 } }) });
+    };
+    let slow = true; // 读取 AI 设置的两个请求晚 3 秒才回来
+    await c.route(/\/rest\/v1\/(ai_prefs|rpc\/ai_key_status)/, async r => { if (slow) await new Promise(f => setTimeout(f, 3000)); return r.fallback(); });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .w');
+    await p.waitForFunction(() => /未设置 API 密钥/.test(document.querySelector('.study-card .all-sents')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    const t0 = (await p.textContent('.study-card .all-sents')).replace(/\s+/g, ' ');
+    await p.waitForFunction(() => document.querySelectorAll('.study-card .all-sents .s').length >= 3, null, { timeout: 15000 }).catch(() => {});
+    const n = (await p.$$('.study-card .all-sents .s')).length; const t1 = (await p.textContent('.study-card .all-sents')).replace(/\s+/g, ' ');
+    ok('T44d 新设备：设置读到前显示「未设置 API 密钥」，读到后不用点重试，自动出 3 句例句', /未设置 API 密钥/.test(t0) && n === 3 && !/未设置/.test(t1), JSON.stringify({ t0: t0.slice(0, 80), n, t1: t1.slice(0, 80) }));
+    ok('T44d 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥

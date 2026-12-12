@@ -197,8 +197,14 @@ const store = createStore({
 });
 const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, "上传", "以后再说") });
 function refreshAI() {
-  ai.refresh().then(() => { gen.err = ""; gen.noKey = false; gen.failed.clear(); topUp(); if (view.name === "settings" && location.hash === "#/settings/ai") settingsView(view.gen, "ai"); return ai.offerLegacy(); })
+  ai.refresh().then(() => { gen.err = ""; gen.noKey = false; gen.failed.clear(); topUp(); retryShown(); if (view.name === "settings" && location.hash === "#/settings/ai") settingsView(view.gen, "ai"); return ai.offerLegacy(); })
     .catch(e => console.warn("AI 设置读取失败", e?.message || e));
+}
+// 设置读到之前先发的请求可能失败（新设备上还不知道服务商，按默认服务商请求 → 「未设置 API 密钥」）：读到后正在显示的失败卡片自动重试一次（R55-4）
+function retryShown() {
+  if (!aiUsable()) return;
+  const b = $(".all-sents .retry-gen") || (!$("#qbox")?.dataset.done && $("#retry-gen"));
+  b?.click();
 }
 const items = store.items;
 const live = it => it && !it.deleted;
