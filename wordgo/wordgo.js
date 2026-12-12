@@ -888,6 +888,15 @@ function dueWords() {
   const now = Date.now();
   return [...knownInfo().prog].filter(([, p]) => !p.known && !p.want && p.due <= now + 3600000).sort((a, b) => a[1].due - b[1].due).map(([w]) => w);
 }
+// 选词顺序（不删词）：V2 测验里答「认识」的词、按测验估计多半认识的词排在后面，先学多半不认识的。
+// 有合格的完整测验按完整测验；只有快速测验时，用最近一次可信度正常的快速测验的段认识率排序（只影响顺序，不跳词、不影响例句）
+function likelyKnown(w) {
+  const K = knownInfo();
+  if (K.idx) { const l = knownLevel(w); return l === "known" || l === "inferred"; }
+  const q = K.tests.find(r => r.mode === "quick" && r.quality !== "low" && r.pop === dict.pop?.hash);
+  if (q) { const e = dict.byWord.get(w); const b = e && q.bands.find(b => e.rank >= b.a && e.rank <= b.b); return !!b && b.p >= VP.SENTENCE_P; }
+  return knownLevel(w) === "inferred";
+}
 function freshWords(n) {
   if (n <= 0) return [];
   const K = knownInfo(); const fresh = [], later = [];
@@ -895,7 +904,7 @@ function freshWords(n) {
   for (const w of bookWords(conf().book)) {
     if (fresh.length >= n) break;
     if (K.prog.has(w) || skipAsKnown(w)) continue;
-    (knownLevel(w) === "inferred" ? later : fresh).push(w);
+    (likelyKnown(w) ? later : fresh).push(w);
   }
   return [...fresh, ...later].slice(0, n);
 }
@@ -1074,8 +1083,8 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card est-card">${langBtn()}<div class="est"><span>词汇量</span><b>${t ? t.est.toLocaleString() : "未测试"}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "测试"}</a></div>
-      ${t?.lo != null ? `<div class="muted small">${testLabel(t)} · 估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${(t.v === 2 ? t.quality === "low" : t.quality && t.quality !== "ok") ? " · 可信度低" : ""}</div>` : ""}</div>
+    <div class="card est-card">${langBtn()}<div class="est"><span>词汇量</span><b>${!t ? "未测试" : lowQ(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "测试"}</a></div>
+      ${t?.lo != null ? `<div class="muted small">${testLabel(t)}${lowQ(t) ? " · 可信度低" : ` · 估计范围 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}`}</div>` : ""}</div>
     <div class="card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
@@ -1199,12 +1208,13 @@ function finishTest() {
   sfx("done"); document.body.classList.remove("studying");
   showTestResult(rec);
 }
+const lowQ = t => (t.v === 2 ? t.quality === "low" : !!t.quality && t.quality !== "ok"); // 可信度低：只显示估计范围，不显示单一数字
 function testLabel(r) { return r ? (r.v === 2 ? TEST_MODES[r.mode] : "旧版测试") : ""; }
 function showTestResult(r) {
   const warn = r.quality === "low" ? `<p class="warn">结果可信度低，建议重新测试</p>` : "";
   const bands = r.mode === "full" ? `<div class="card"><div class="muted">各词频段认识率</div>${r.bands.map(b => `<div class="band"><span>${b.a.toLocaleString()}–${b.b.toLocaleString()}</span><div class="bar"><div style="width:${b.p * 100}%"></div></div><b>${Math.round(b.p * 100)}%</b><i>(${b.yes}/${b.n})</i></div>`).join("")}</div>` : "";
-  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${r.est.toLocaleString()}</div>
-      <div class="muted">估计区间 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>${warn}</div>
+  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${lowQ(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
+      ${lowQ(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}${warn}</div>
     ${bands}
     <button id="to-books" class="big">选择词库</button>
     ${r.mode === "quick" ? `<button id="to-full" class="ghost" style="width:100%;margin-top:10px">完整测试</button>` : ""}`;

@@ -1391,18 +1391,18 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.waitForSelector('.est-big', { timeout: 15000 });
       const res = await p.textContent('#view');
       const all = await idbAll(p); const v = all.filter(x => x.kind === 'wgv');
-      ok('T60 快速测试：30 题以内结束，结果页标明「快速测试」并显示区间', n <= 31 && /快速测试/.test(res) && /估计区间/.test(res), `题数=${n} 抽查=${verifies}`);
+      ok('T60 快速测试：30 题以内结束，结果页标明「快速测试」并显示估计范围（全答认识可信度低：只显示范围）', n <= 31 && /快速测试/.test(res) && (/估计范围/.test(res) || /可信度低/.test(res)) && !/区间/.test(res), `题数=${n} 抽查=${verifies}`);
       ok('T60 完成后写入一条 wgv_en_<id>（mode=quick），不写旧的 wgt', v.length === 1 && /^wgv_en_/.test(v[0].id) && v[0].data.mode === 'quick' && !all.some(x => x.id === 'wgt_en'), JSON.stringify(v.map(x => x.id)));
       ok('T60 草稿已清除', await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_test2')).length === 0));
       await p.goto(BASE); await p.waitForSelector('.est-card');
-      ok('T60 首页显示最近一次测验并标明「快速测试」', /快速测试 · 估计区间/.test(await p.textContent('.est-card')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
+      ok('T60 首页显示最近一次测验并标明「快速测试」', /快速测试 · (估计范围|可信度低)/.test(await p.textContent('.est-card')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
       ok('T60 无脚本错误（快速测试）', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
 
     { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_fulltest1', fullRec)] });
       await p.goto(BASE); await p.waitForSelector('.est-card');
       const st0 = (await p.textContent('#view')).replace(/\s+/g, ' ');
-      ok('T61 有完整测验：首页标明「完整测试」', /完整测试 · 估计区间/.test(st0), st0.slice(0, 120));
+      ok('T61 有完整测验：首页标明「完整测试」', /完整测试 · 估计范围/.test(st0), st0.slice(0, 120));
       // 本版不开放智能筛除（教研 #76）：词库页没有筛除入口；只靠测验结果不跳过任何词
       await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4')); await p.waitForSelector('.chips');
       const chips = (await p.textContent('.chips')).replace(/\s+/g, ' ');
@@ -1415,6 +1415,33 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T61 没有写任何 wgk 记录', !(await idbAll(p)).some(x => x.kind === 'wgk'));
       ok('T61 有 V2 测验后，设置里不再显示旧的「跳过推测已掌握的单词」开关', await (async () => { await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra'); return !(await p.$('#skipinf')); })());
       ok('T61 无脚本错误（完整测验后词库页）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T62 测验结果决定先学哪些词：测验里答「认识」的、估计多半认识的排在后面（不删词）；可信度低时只显示估计范围
+    const yesW = new Set(T.ans.filter(a => !a.fake && a.yes).map(a => a.w));
+    const newWordsOf = async p => p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('wg_sess_')) return JSON.parse(localStorage.getItem(k)).newWords; });
+    const roundBase = [item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 10, round: 10, qtypes: { choice: false, rate: true }, maxExtra: 0 })];
+    { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_fulltest1', fullRec)] });
+      await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card'); const nw = await newWordsOf(p) || [];
+      const hi = nw.filter(w => rk.get(w) <= 12000).length;
+      ok('T62 有完整测验：这一轮新词没有测验里答「认识」的词，多半是前 12000 以外的词', nw.length === 10 && nw.every(w => !yesW.has(w)) && hi <= 2, JSON.stringify(nw.map(w => [w, rk.get(w)])));
+      ok('T62 无脚本错误（完整测验后学习）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    { const TQ = V2.newTestV2('quick', pop, fk, 777); const rq = C.rng(9);
+      while ((it = V2.nextItemV2(TQ, pop))) { if (it.fake) { V2.answerV2(TQ, it, false); continue; } const k = rk.get(it.w) <= 12000; const y = k ? rq() < 0.97 : rq() < 0.02; V2.answerV2(TQ, it, y, y && it.verify ? (k ? 'correct' : 'wrong') : undefined); }
+      const qRec = VP.testRecord(TQ, V2.estimateV2(TQ, pop), { testId: 'quick1', startedAt: 1, completedAt: 2 });
+      const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_quick1', qRec)] });
+      await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card'); const nw = await newWordsOf(p) || [];
+      const hiBands = qRec.bands.filter(b => b.p >= 0.8);
+      const inHi = w => hiBands.some(b => rk.get(w) >= b.a && rk.get(w) <= b.b);
+      ok('T62 只有快速测验：也按它排序，估计认识率 ≥80% 的段里的词排在后面', qRec.quality !== 'low' && hiBands.length > 0 && nw.length === 10 && nw.filter(inHi).length <= 2, JSON.stringify({ q: qRec.quality, nw: nw.map(w => rk.get(w)) }));
+      await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4')); await p.waitForSelector('.chips');
+      const mm = (await p.textContent('.chips')).replace(/\s+/g, ' ').match(/全部 (\d+)\s*未学习 (\d+)/);
+      ok('T62 排序不删词：词库页总数不变', mm && +mm[1] > 0, mm && mm[0]);
+      await c.close(); }
+    { const low = { ...fullRec, testId: 'low1', quality: 'low', completedAt: 3 };
+      const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_low1', low)] });
+      await p.goto(BASE); await p.waitForSelector('.est-card'); const t = (await p.textContent('.est-card')).replace(/\s+/g, ' ');
+      ok('T62 可信度低：首页不显示单一数字，只显示估计范围并标「可信度低」', t.includes(`${low.lo.toLocaleString('en-US')}–${low.hi.toLocaleString('en-US')}`) && /可信度低/.test(t) && !t.includes(` ${low.est.toLocaleString('en-US')} `), t);
       await c.close(); }
   }
 
