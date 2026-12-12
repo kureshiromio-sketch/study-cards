@@ -1581,8 +1581,8 @@ function finishTest() {
   const res = V21.result(cur.bank, cur.T);
   const rec = testRec(cur, res); const L = cur.lang;
   put("wgv", idOf("wgv", L, cur.testId), rec);
-  // 旧测验每种只留最近 20 次
-  const old = v3Tests(L).filter(r => r.kind === cur.kind && r.testId !== rec.testId).slice(19).map(r => idOf("wgv", L, r.testId)); if (old.length) remove(old);
+  // 旧测验每种只留最近 20 次；词库测试按词库分开算（每个词库各留最近 20 次）
+  const old = v3Tests(L).filter(r => r.kind === cur.kind && (cur.kind !== "book" || r.book === cur.book) && r.testId !== rec.testId).slice(19).map(r => idOf("wgv", L, r.testId)); if (old.length) remove(old);
   test = null; sfx("done");
   showTestResult(rec);
 }

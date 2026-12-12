@@ -28,8 +28,8 @@ const sel = f => all.filter(f);
 const avgOf = (cs, m) => { const ss = cs.map(c => stat(c, m)).filter(Boolean); if (!ss.length) return null; const o = {}; for (const k of Object.keys(ss[0])) o[k] = k === "cal" ? mean(ss.filter(s => s.cal != null).map(s => s.cal)) : k === "negBad" ? ss.reduce((a, s) => a + s.negBad, 0) : mean(ss.map(s => s[k])); o.cells = ss.length; return o; };
 const R0 = x => Math.round(x), pct = x => (x == null || isNaN(x) ? "—" : Math.round(x * 100) + "%"), pp = x => (x == null || isNaN(x) ? "—" : (x >= 0 ? "+" : "") + (x * 100).toFixed(1));
 const minutes = s => s.sec / 60; // 按模拟的作答时间
-const METHODS = [["V1", "现行旧版（V1）", false], ...[20, 40, 60, 100].map(x => [`进阶${x}`, `基础 + 进阶 ${x} 题（按 BNC/COCA 级别分段）`, true]),
-  ...["100", "200", "300", "产品"].map(x => [`进阶+词库${x}`, `基础 + 进阶 100 + 词库测试 ${x === "产品" ? "按词库 4%" : x + " 题"}`, true]),
+const METHODS = [["V1", "旧版（V1，自评 + 假词，参照）", false], ...[20, 40, 60, 100].map(x => [`进阶${x}`, `进阶测试做到第 ${x} 题（按 BNC/COCA 级别分段）`, true]), ["进阶产品", "进阶测试（产品：100 题，可信度低时加到 150）", true],
+  ...["100", "200", "300", "产品"].map(x => [`进阶+词库${x}`, `进阶测试 + 词库测试 ${x === "产品" ? "按词库 4%" : x + " 题"}`, true]),
   ...["100", "200", "300", "产品"].map(x => [`进阶+词库教育${x}`, `同上，教育体系分段开（${x === "产品" ? "4%" : x + " 题"}）`, true]), ["理想100", "参照：已知每 100 词真实认识率（没有测量误差）", true]];
 const lab = (m, t) => (m === "V1" ? "V1" : `${m}@${t}`);
 const out = []; const P = s => out.push(s);
@@ -68,7 +68,7 @@ P(`## 3. 一键筛除是否开放（可信度低就不开放）`); P(``);
 // 门槛：只做了进阶测试时更严（证据少），做完词库测试后放宽一点
 const O = meta.opt || {};
 const openAdv = o => !o.lowAdv, openEnd = o => !o.lowEnd;
-P(`判断：基础测试质量为低，或估计的「不认识时去猜」比例 ≥ ${Math.round((O.lowAdv ?? 0) * 100)}%（只做进阶测试）/ ≥ ${Math.round((O.lowEnd ?? 0) * 100)}%（做完词库测试），或 ${O.fastSec} 秒内答完的题占 ${Math.round((O.fastShare ?? 0) * 100)}% 以上，就不开放。`); P(``);
+P(`判断（App 里同一段代码）：估计的「不认识时去猜」比例 ≥ ${Math.round((O.lowAdv ?? 0) * 100)}%，或 ${O.fastSec} 秒内作答的题 ≥ ${Math.round((O.fastShare ?? 0) * 100)}%，或答错 ≥ 28%，或几乎不选「不认识」「不确定」（< 6%）且答错 ≥ 12%。进阶测试可信度低时一直加题，到 150 题还低就要求重测（不开放）；词库测试结束时可信度低也不开放。`); P(``);
 P(`| 作答者 | 只做进阶测试后开放的比例 | 做完词库测试后开放的比例 |`); P(`|---|---|---|`);
 for (const rp of Object.keys(RN)) { const cs = sel(c => c.rp === rp); if (!cs.length) continue; const rows = cs.flatMap(c => c.rows);
   P(`| ${RN[rp]}（${rp}） | ${pct(mean(rows.map(o => (openAdv(o) ? 1 : 0))))}（${rows.filter(openAdv).length}/${rows.length} 人） | ${pct(mean(rows.map(o => (openEnd(o) ? 1 : 0))))}（${rows.filter(openEnd).length}/${rows.length} 人） |`); }
@@ -85,6 +85,26 @@ for (const g of Object.keys(UN)) { const cs = sel(c => c.g === g && ["R1", "R2"]
 for (const rp of Object.keys(RN)) { const cs = sel(c => c.rp === rp && ["B1", "B2", "B3"].includes(c.b) && c.share === 0.8); if (!cs.length) continue; P(`### 作答者：${RN[rp]}（${rp}），7 类用户，B1～B3，认识 80%`); P(``); prodRows(cs); }
 for (const b of Object.keys(BN)) { const cs = sel(c => c.b === b && ["R1", "R2"].includes(c.rp) && c.share === 0.8); if (!cs.length) continue; const n = cs[0].rows[0].n; P(`### 词库：${BN[b]}（${b}，${n} 词），诚实+爱猜，7 类用户，认识 80%`); P(``); prodRows(cs); }
 for (const sh of [0.5, 0.9]) { const cs = sel(c => c.share === sh && ["R1", "R2"].includes(c.rp)); if (!cs.length) continue; P(`### 认识词库的 ${sh * 100}%（B2、B3，诚实+爱猜）`); P(``); prodRows(cs); }
+// 5. 词汇量估计（基础、进阶）
+P(`## 5. 词汇量估计的准确度（真值 = 模拟用户认识的可测词族数，上限 ${meta.fam ?? "—"}）`); P(``);
+P(`| 作答者 | 测试 | 相对误差中位数 | 误差绝对值 ≤10% 的比例 | 真值落在估计范围内的比例 | 平均题数 | 平均用时 |`); P(`|---|---|---|---|---|---|---|`);
+const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : NaN; };
+for (const rp of Object.keys(RN)) { const rows = sel(c => c.rp === rp).flatMap(c => c.rows); if (!rows.length || rows[0].trueFam == null) continue;
+  for (const [k, name, ph] of [["basic", "基础", 1], ["adv", "进阶", 2]]) { const xs = rows.filter(o => o[k]); const e = xs.map(o => o[k].est / o.trueFam - 1);
+    P(`| ${RN[rp]}（${rp}） | ${name} | ${pp(med(e))} | ${pct(mean(e.map(x => (Math.abs(x) <= 0.1 ? 1 : 0))))} | ${pct(mean(xs.map(o => (o.trueFam >= o[k].lo && o.trueFam <= o[k].hi ? 1 : 0))))} | ${R0(mean(xs.map(o => o.ph[ph].items)))} | ${(mean(xs.map(o => o.ph[ph].sec)) / 60).toFixed(1)} 分钟 |`); } }
+P(``);
+// 6. #75 学新词选词
+P(`## 6. 学新词选词（#75，预注册补充四）：每档按词频取前 N 个词，真实认识率`); P(``);
+P(`档：巩固 60～85%、适中 25～60%、挑战 <25%。偏差 = 真实认识率落在档的区间外多少个点（在区间内为 0）。只统计诚实和爱猜、可信度正常的人。`); P(``);
+P(`| 依据 | 档 | N | 真实认识率（平均） | 偏差中位数 | 偏差 >10 点的人 | 答错/不认识/不确定的词（单独统计）真实认识率 |`); P(`|---|---|---|---|---|---|---|`);
+const TB = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] };
+for (const L of ["进阶产品", "进阶+词库产品"]) { const rows = sel(c => ["R1", "R2"].includes(c.rp)).flatMap(c => c.rows).filter(o => o.sel?.[L] && !o.sel[L].low);
+  for (const [t, [lo, hi]] of Object.entries(TB)) for (const [ni, N] of [[0, 50], [1, 200]]) {
+    const xs = rows.map(o => o.sel[L][t][ni]).filter(([n]) => n > 0).map(([n, k]) => k / n); if (!xs.length) continue;
+    const dev = xs.map(x => (x < lo ? lo - x : x > hi ? x - hi : 0));
+    const ng = rows.map(o => o.sel[L].neg).filter(([n]) => n > 0);
+    P(`| ${L === "进阶产品" ? "进阶测试" : "进阶 + 词库测试"} | ${t} | ${N} | ${pct(mean(xs))} | ${pp(med(dev))} | ${dev.filter(d => d > 0.1).length}/${dev.length} | ${ni === 0 ? pct(mean(ng.map(([n, k]) => k / n))) : ""} |`); } }
+P(``);
 console.log(out.join("\n"));
 // 每格明细
 const csv = ["格子,人数,做法,档位,一共筛掉,其中认识,误筛生词,还要学的认识词,还要学的生词,筛后要学,达到3500比例,校准误差,题数,其中不确定,用时秒,不开放比例"];

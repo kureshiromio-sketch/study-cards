@@ -137,6 +137,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
     const rec = recOf(T); const S = E.scorer(rec, itemOf);
     for (const t of THRESH) { const rm = new Set(E.removable(rec, book, itemOf, t));
       let negBad = 0; for (const w of rm) if (S.isNeg(w)) negBad++; // 恒为 0：硬条件 2 的直接核对
+      if (process.env.V21_DIAG) { const d = [0, 0, 0, 0]; for (const w of rm) { const k = DER.has(w) ? 2 : 0; d[k + (user.knowsWord(w) ? 0 : 1)]++; } (out.diag ||= {})[`${label}@${t}`] = d; }
       out.m[`${label}@${t}`] = { r: tally(rm, w => S.unitP(w)), items: T.n, unsure: T.unsure, sec: Math.round(T.sec), low: E.isLow(T) ? 1 : 0, g: +E.guessRate(T).toFixed(3), negBad }; }
     return rec;
   };
@@ -168,7 +169,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   const sa = run(Ta, T => { if (ADV_LEVELS.includes(T.used)) snapshot("进阶" + T.used, T); });
   for (const x of ADV_LEVELS) if (!out.m[`进阶${x}@0.6`]) snapshot("进阶" + x, Ta);
   out.advItems = Ta.used; out.advStatus = sa; out.pickAdv = +(Ta.nopick / Ta.n).toFixed(3); out.wrongAdv = +(Ta.wrong / Ta.n).toFixed(3); out.lowAdv = sa === "ok" ? 0 : 1; out.gAdv = +E.guessRate(Ta).toFixed(3); out.fastAdv = +(Ta.fast / Ta.n).toFixed(3);
-  const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est;
+  const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est; out.adv = { est: ra.est, lo: ra.lo, hi: ra.hi };
   out.ph[2] = { items: Ta.used, sec: Ta.sec, unsure: Ta.unsure };
   // --- 词库测试（接在进阶测试后面；两种分段）---
   const prod = prodBudget(book.length); const snaps = [...new Set([...BOOK_LEVELS, prod])].sort((a, b) => a - b);

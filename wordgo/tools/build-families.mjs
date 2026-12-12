@@ -32,7 +32,7 @@ const POS = { n: "n", v: "v", a: "adj" };
 // 题源：wordgo/data/en-test.json（「导入完整 ECDICT」线程做的，每个 BNC/COCA 词头一行）。考词头本身；of 非空的行（being 等）只在词头没有行时才用
 const T = JSON.parse(readFileSync(new URL("data/en-test.json", root)));
 const ci = n => T.cols.indexOf(n);
-const [cW, cLv, cPos, cShort, cFrq, cBnc, cForms, cOf, cSrc, cSent, cSense] = ["w", "lv", "pos", "short", "frq", "bnc", "forms", "of", "src", "sent", "sense"].map(ci);
+const [cW, cLv, cPos, cShort, cFrq, cBnc, cForms, cOf, cSrc, cSent, cSense, cFrame] = ["w", "lv", "pos", "short", "frq", "bnc", "forms", "of", "src", "sent", "sense", "frame"].map(ci);
 const allowAI = process.argv.includes("--allow-ai"); // src=ai 的补写释义要教研审过才出题，默认不用
 const needSent = cSent >= 0; // 有短句列以后，没写短句的词不出题
 const trow = new Map(); for (const r of T.rows) if (!r[cOf]) trow.set(r[cW], r); for (const r of T.rows) if (r[cOf] && !trow.has(r[cOf])) trow.set(r[cOf], r);
@@ -69,7 +69,7 @@ for (let lv = 1; lv <= 25; lv++) {
   lvl.forEach((f, i) => {
     const sense = cSense >= 0 && f.t[cSense] ? f.t[cSense] : f.t[cShort];
     const sent = cSent >= 0 ? f.t[cSent] || "" : "";
-    fams.push([f.rep, (lv - 1) * 1000 + i + 1, lv, f.head, f.inEn.length, f.t[cPos], sense, sent, frameOf(sent, f.rep, f.t[cForms])]);
+    fams.push([f.rep, (lv - 1) * 1000 + i + 1, lv, f.head, f.inEn.length, f.t[cPos], sense, sent, cFrame >= 0 ? f.t[cFrame] || "" : frameOf(sent, f.rep, f.t[cForms])]); // 题源有 frame 列就用题源的
     for (const w of f.inEn) { if (w !== f.rep) rep[w] = f.rep; if (w !== f.head && w !== f.rep && !isInfl(w, f.head)) der.push(w); }
   });
 }

@@ -21,7 +21,7 @@ export const KINDS = {
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
-export const OPT = { k0: 6, mcap: 0.9, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.06, wrongMin: 0.12, wrongMax: 0.28 };
+export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.06, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
@@ -46,7 +46,7 @@ export function makeBank(items) {
 }
 
 function postW(m0, cnt, th, opt = OPT) {
-  m0 = Math.min(opt.mcap, Math.max(1 - opt.mcap, m0)); const a = opt.k0 * m0, b = opt.k0 * (1 - m0);
+  m0 = Math.min(opt.mcap, Math.max(opt.mfloor ?? 0.02, m0)); const a = opt.k0 * m0, b = opt.k0 * (1 - m0); // 上限封顶防止先验把段推过筛除门槛；下限放低，高级别没考到的段不被抬高
   const lw = new Float64Array(GRID.length); let mx = -Infinity;
   for (let i = 0; i < GRID.length; i++) { const p = GRID[i]; let s = (a - 1) * LG[i] + (b - 1) * LG1[i];
     for (let k = 0; k < NC; k++) if (cnt[k]) s += cnt[k] * Math.log(p * th.a[k] + (1 - p) * th.b[k]);
@@ -161,8 +161,9 @@ export function answer(bank, T, item, o, sec) {
 export function result(bank, T) {
   refit(bank, T);
   const segs = T.segs.map((u, i) => { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); const s = bank.segs[i]; return { a: s.a, b: s.b, N: u.ws.length, n: u.cnt.reduce((x, y) => x + y, 0), p: +m.mean.toFixed(4), sd: +Math.sqrt(m.var).toFixed(4) }; });
-  let est = 0, v = 0; for (const s of segs) { est += s.N * s.p; v += (s.N * s.sd) ** 2; }
-  const z = 1.645 * Math.sqrt(v);
+  // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
+  let est = 0, v = 0; for (const s of segs) { est += s.N * s.p; v += s.N * s.sd; }
+  const z = 1.645 * v;
   const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(est), lo: Math.max(0, Math.round(est - z)), hi: Math.min(bank.total, Math.round(est + z)), total: bank.total,
     segs, th: { a: T.th.a.map(x => +x.toFixed(4)), b: T.th.b.map(x => +x.toFixed(4)) }, cv: T.cv.map(x => +x.toFixed(4)), guess: +guessRate(T).toFixed(3), fastShare: +(T.fast / Math.max(1, T.n)).toFixed(3),
     low: isLow(T), n: T.n, used: T.used, unsure: T.unsure, sec: Math.round(T.sec) };
@@ -183,14 +184,16 @@ export function scorer(rec, itemOf) {
   // 词库测试的记录：项在哪个单位就用哪个单位；词库测试没考到的项（不在词库里）退回按段。进阶/基础：按段
   const unitOf = it => { if (rec.units && rec.unitOfItem && it.w in rec.unitOfItem) { const i = rec.unitOfItem[it.w]; return { p: rec.units[i].p, i, kind: "u" }; }
     const s = rec.segs[segOf(it.r)]; return s && s.N ? { p: s.p, i: segOf(it.r), kind: "s" } : null; };
-  const unitP = w => { const it = itemOf(w); if (!it) return null; const u = unitOf(it); return u ? u.p : null; };
+  const unitP0 = w => { const it = itemOf(w); if (!it) return null; const u = unitOf(it); return u ? u.p : null; };
   const wordP = w => {
     const it = itemOf(w); if (!it) return null; if (neg.has(it.w)) return 0; const u = unitOf(it); if (!u) return null;
     if (u.kind === "u") return u.p; // 100 词的单位已经很窄，不再调
     const mid = Math.sqrt(rec.segs[u.i].a * rec.segs[u.i].b);
     return sig(lgt(u.p) + lgt(curveAt(rec.cv, it.r)) - lgt(curveAt(rec.cv, mid)));
   };
-  return { neg, pos, unitP, wordP, isNeg: w => { const it = itemOf(w); return !!it && neg.has(it.w); } };
+  // 筛除用的估计：词库测试的单位（100 词，已经很窄）用单位估计；只有段（1000 个词族一级）时用按曲线调过的逐词估计，避免一级里常用、少用的词一样对待
+  const unitP = w => { const it = itemOf(w); if (!it) return null; const u = unitOf(it); if (!u) return null; return u.kind === "u" ? u.p : wordP(w); };
+  return { neg, pos, unitP, unitP0, wordP, isNeg: w => { const it = itemOf(w); return !!it && neg.has(it.w); } };
 }
 // 筛除：词库里单位估计认识率 ≥ 档位、且所在题库项没有答错/不确定/不认识的词（答过的负面词一律不筛）
 export function removable(rec, words, itemOf, tier) {
@@ -212,7 +215,7 @@ export function learnOrder(rec, words, itemOf, tier = "适中") {
 }
 
 // ---------- 出题：四个选项（正确项 + 3 个干扰项）----------
-// 干扰项（教研 2026-12-13）：同一句式（frame）、同词性、上下 3 级（段）以内的其他项的 sense；不够放宽到 5 级；再不够用同词性、上下 3 级的
+// 干扰项（教研 2026-12-13）：同一句式（frame）、同词性、上下 3 级（段）以内的其他项的 sense；不够 6 个候选放宽到 5 级；再凑不齐用同词性、上下 5 级的
 // 都要和正确项、彼此之间不重叠（core.overlaps：义项有包含关系算重叠），和正确项完全相同的不要
 // field = "sense"（意思题）或 "read"（日语读音题）。返回 { opts:[4 个], right } 或 null（凑不齐）
 export function options(bank, item, r, field = "sense") {
@@ -221,8 +224,9 @@ export function options(bank, item, r, field = "sense") {
   const ok = x => x.w !== item.w && x[field] && x[field] !== right && (field === "read" || x.pos === item.pos)
     && !(field === "sense" ? overlaps(right, x[field]) : false) && !ds.some(d => d === x[field] || (field === "sense" && overlaps(d, x[field])));
   const near = k => bank.list.filter(x => Math.abs(segOf(x.r) - s0) <= k);
+  const same = k => near(k).filter(x => x.frame === item.frame && x.pos === item.pos && x.w !== item.w);
   const tries = field === "sense" && item.frame
-    ? [near(3).filter(x => x.frame === item.frame), near(5).filter(x => x.frame === item.frame), near(3)]
+    ? [same(3).length >= 6 ? same(3) : same(5), near(5)] // 教研 2026-12-13：同句式上下 3 级不够 6 个放宽到 5 级；虚词凑不出同句式的退回同词性上下 5 级
     : field === "read" ? [near(1).filter(x => Math.abs(x.read.length - right.length) <= 1), near(3)] : [near(3)];
   for (const pool of tries) { for (const x of shuffle(pool.slice(), r)) { if (ds.length >= 3) break; if (ok(x)) ds.push(x[field]); } if (ds.length >= 3) break; }
   if (ds.length < 3) return null;
