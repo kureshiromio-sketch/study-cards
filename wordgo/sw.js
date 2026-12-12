@@ -1,7 +1,7 @@
 // 单词go 的离线缓存（只管 wordgo- 开头的缓存，不动其他 App 的）
 const CACHE = "wordgo-1.06"; // 跟 wordgo.js 的 VERSION 一起改
 const DATA = "wordgo-data-v1"; // 词库：大文件，下载一次就一直用缓存（词库更新时改这里的版本）
-const SHELL = ["./", "index.html", "wordgo.css", "wordgo.js", "core.js", "vocab-test-v2.js", "vocab-profile.js", "manifest.webmanifest", "manifest-dog.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/gull/icon.svg", "icons/gull/icon-180.png", "icons/gull/icon-192.png", "icons/gull/icon-512.png", "icons/dog/icon.svg", "icons/dog/mascot.svg", "icons/dog/icon-180.png", "icons/dog/icon-192.png", "icons/dog/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js", "../shared/kuromoji.js"];
+const SHELL = ["./", "index.html", "wordgo.css", "wordgo.js", "core.js", "vocab-test-v2.js", "vocab-profile.js", "manifest.webmanifest", "manifest-dog.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/gull/icon.svg", "icons/gull/icon-180.png", "icons/gull/icon-192.png", "icons/gull/icon-512.png", "icons/dog/icon.svg", "icons/dog/mascot.svg", "icons/dog/icon-180.png", "icons/dog/icon-192.png", "icons/dog/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js", "../shared/kuromoji.js", "../shared/press.js", "../shared/press.css"];
 // ---- 共用的日语分词库缓存：这一段在 reader/sw.js 和 wordgo/sw.js 里必须逐字相同（tests/integration/vendor.test.cjs 会核对）----
 // 日语分词库和词典在根目录 vendor/kuromoji/（约 18 MB），书读和单词go 共用同一份缓存：下载一次就一直用，不随 App 版本删除。
 // 缓存名不能以任何 App 的缓存前缀（study-cards- shudu- wordgo- zhiwanwu-）开头，否则会被各自的清理删掉。

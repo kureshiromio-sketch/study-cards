@@ -139,6 +139,8 @@ body.has-back #view > .meta-row:first-child { margin: -40px 44px 10px 34px; min-
 .opts-sheet .grp { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
 .opts-sheet label.chk { margin: 0; min-height: 34px; }
 .opts-sheet label.chk .grow { flex: 1; }
+.opts-sheet label.chk[data-press="switch"] { margin: 0 -12px; min-height: 48px; } /* 开关整行（#91）：点击区域不小于 48px，整行按下反馈和其他行对齐 */
+.opts-sheet .box { max-height: min(58vh, calc(100vh - 60px - env(safe-area-inset-top))); } /* 开关行变高后菜单仍不超过屏幕 60%，多出的部分在菜单里滚动 */
 html.no-ph .ws-ph, html.no-mean .ws-mean, html.no-ety .ws-ety, html.no-ex .ws-ex { display: none; }
 .zh-wait { color: var(--muted); font-size: 12px; }
 .zh-fail { cursor: pointer; text-decoration: underline dotted; }
@@ -191,7 +193,7 @@ button.small { border-radius: 10px; }
 button.big, #st-next, #next, #cb-add, #home { background: var(--btn); color: #fff; font-weight: 700; }
 button.ghost { color: var(--accent); }
 html[data-skin="gull"] button.big, html[data-skin="gull"] .next-bar button, html[data-skin="gull"] #more, html[data-skin="gull"] #home { border-radius: 26px; }
-html[data-skin="dog"] button.big, html[data-skin="dog"] #st-next, html[data-skin="dog"] #next { box-shadow: 0 4px 0 var(--btn-edge); margin-bottom: 4px; }
+/* 主按钮的厚度边和按下下沉在 shared/press.css（#91），两个主题都有 */
 html[data-skin="gull"][data-theme="light"] #go-review { background: #002366; }
 html[data-skin="dog"][data-theme="light"] #go-review { background: var(--card); color: var(--accent); border: 2px solid var(--btn); box-shadow: none; margin-bottom: 0; }
 html[data-theme="dark"] #go-review { background: transparent; color: #CFE3FB; border: 2px solid #3AA0FF; box-shadow: none; margin-bottom: 0; }

@@ -20,6 +20,7 @@ import * as C from "./core.js?v=1.06";
 import * as V2 from "./vocab-test-v2.js?v=1.06";
 import * as VP from "./vocab-profile.js?v=1.06";
 import { loadKuromoji } from "../shared/kuromoji.js";
+import { installPress, pressedRecently } from "../shared/press.js";
 const VERSION = "1.06";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
@@ -46,9 +47,14 @@ const SFX = {
   wrong: [[220, 0.05, 0.13, 0.11], [165, 0.2, 0.17, 0.11]],
   navigate: [[440, 0, 0.045, 0.045]],
   done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+  tap: [[880, 0, 0.03, 0.06]],                                // 图标按钮轻点（#91）
+  on: [[740, 0, 0.04, 0.07], [990, 0.05, 0.05, 0.07]],         // 开关打开
+  off: [[740, 0, 0.04, 0.07], [520, 0.05, 0.05, 0.07]],        // 开关关闭
 };
-function sfx(kind) {
+// fromPress：按下反馈（shared/press.js）自己出的声；App 里其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
+function sfx(kind, fromPress = false) {
   try {
+    if (!fromPress && kind === "click" && pressedRecently()) return;
     const vol = (settings.soundVolume ?? 30) / 30;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!vol || !AC || !SFX[kind]) return;
@@ -195,6 +201,17 @@ const store = createStore({
     let changed = false;
     for (const it of info.items) { dirtyCaches(it.kind); if (/^wg/.test(it.kind) || it.kind === "card" || it.kind === "deck") changed = true; }
     if (changed && info.pulled && ["home", "books", "book", "lex"].includes(view.name)) route();
+  },
+});
+// 按钮按下反馈（#91，规格 D）：按选择器给现有按钮加类型，不改各处模板；开关整行在模板里写 data-press="switch"
+installPress({
+  sound: k => sfx(k, true),
+  map: {
+    primary: "button.big:not(#go-review), #st-next, #next, #cb-add, #home",
+    secondary: "#go-review, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
+    icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back",
+    row: ".list-item, .bookrow, .vb-row, .sheet-more",
+    card: "button.opt",
   },
 });
 const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, "上传", "以后再说") });
@@ -1159,7 +1176,7 @@ function setTop(back) {
 function openMenu() {
   const cur = $(".opts-sheet"); if (cur) return cur.remove();
   sfx("click");
-  const sw = (attr, label, on) => `<label class="chk"><span class="grow">${label}</span><input type="checkbox" ${attr} ${on ? "checked" : ""}></label>`;
+  const sw = (attr, label, on) => `<label class="chk" data-press="switch"><span class="grow">${label}</span><input type="checkbox" role="switch" ${attr} ${on ? "checked" : ""}></label>`;
   const m = document.createElement("div"); m.className = "menu opts-sheet";
   m.innerHTML = `<div class="box">
     <div class="kv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}</b></div>
@@ -2105,10 +2122,10 @@ async function settingsView(g, sub) {
   if (sub === "study") {
     V().innerHTML = `<div class="card">
       <label>题型</label>
-      ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk"><input type="checkbox" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}> ${esc(q.name)}</label>`).join("")}
+      ${Object.entries(QTYPES).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}
       <label>例句生词上限</label>
       <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>
-      ${knownInfo().idx ? "" : `<label class="chk"><input type="checkbox" id="skipinf" ${c.skipInferred ? "checked" : ""}> 跳过推测已掌握的单词</label>`}
+      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>跳过推测已掌握的单词</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}
     </div>
     <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
@@ -2136,7 +2153,7 @@ async function settingsView(g, sub) {
   } else if (sub === "ai") {
     const enabled = settings.keyMode !== "off";
     V().innerHTML = `<div class="card">
-      <label class="chk"><input type="checkbox" id="ai-on" ${enabled ? "checked" : ""}> 启用 AI 例句</label>
+      <label class="chk" data-press="switch"><span>启用 AI 例句</span><input type="checkbox" role="switch" id="ai-on" ${enabled ? "checked" : ""}></label>
       ${enabled ? `<div id="ai-box" style="margin-top:8px"></div>` : ""}
     </div>`;
     const reset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
