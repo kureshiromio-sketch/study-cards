@@ -339,10 +339,12 @@ export const pgQuote = v => '"' + String(v).replace(/[\\"]/g, "\\$&") + '"';
 // 「取回云端权威版本」按 id 列表查：按网址长度分批。日语、韩语的 id 编码后很长（日语 200 个约 16 KB），
 // supabase-js 在网址超过 8000 字符时就提示可能超出服务器限制；这里每批 id 部分编码后不超过 ID_URL_BUDGET 字符，也不超过 maxIds 个。
 export const ID_URL_BUDGET = 4000;
+// 按查询参数实际的编码方式（URLSearchParams，和 supabase-js 拼网址时一样）算长度：( ) ' ! ~ 也会被编码（R88-1）
+const qsLen = v => new URLSearchParams({ x: v }).toString().length - 2;
 export function idBatches(ids, budget = ID_URL_BUDGET, maxIds = 200) {
   const out = []; let cur = [], len = 2;
   for (const id of ids) {
-    const n = encodeURIComponent(pgQuote(id)).length + 3; // 加上分隔的逗号（%2C）
+    const n = qsLen(pgQuote(id)) + 3; // 加上分隔的逗号（%2C）
     if (cur.length && (len + n > budget || cur.length >= maxIds)) { out.push(cur); cur = []; len = 2; }
     cur.push(id); len += n;
   }

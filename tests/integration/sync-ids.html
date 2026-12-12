@@ -77,9 +77,9 @@ await T("S01 pgQuote：每种特殊 id 加引号后按 PostgREST 规则解析，
 });
 
 await T("S02 idBatches：每批 id 部分编码后不超过预算、不超过 200 个，合起来和原列表一样、顺序不变；超长的单个 id 单独一批", async () => {
-  const ids = [...longJa(500), ...specialIds(), "wgw_ja_" + "長".repeat(2000)];
+  const ids = [...longJa(500), ...specialIds(), ...Array.from({ length: 300 }, (_, i) => "wgw_ja_('!~)" + i + "'".repeat(20)), "wgw_ja_" + "長".repeat(2000)];
   const bs = G.idBatches(ids);
-  const enc = b => encodeURIComponent("(" + b.map(G.pgQuote).join(",") + ")").length;
+  const enc = b => new URLSearchParams({ id: "in.(" + b.map(G.pgQuote).join(",") + ")" }).toString().length - 3; // 和实际请求一样的编码（R88-1）
   const over = bs.filter(b => b.length > 1 && enc(b) > G.ID_URL_BUDGET);
   const flat = bs.flat(); const same = flat.length === ids.length && flat.every((x, i) => x === ids[i]);
   const big = bs.find(b => b.includes(ids[ids.length - 1]));
