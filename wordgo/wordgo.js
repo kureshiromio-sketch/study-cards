@@ -7,6 +7,7 @@
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, src, at }（旧记录可能还有 mem，不再显示）
 //   wgv     词汇量测评 V2  id wgv_<语言>_<testId> 一次完成的测验（快速或完整），只写一次；字段见 vocab-profile.js（旧的 wgt 不再写，保留为历史）
+//   wgk     按测验结果去除  id wgk_<语言>_<词库id> 用户自己选择去除的词 { v:1, words:[词], at }；不算已掌握、可以恢复；字段见 vocab-profile.js
 //   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=旧版的每日新词上限（1.05 起不再使用，保留给旧版本读）；dailyCap=每日新词上限，空 = 不限；旧字段 daily 作为 round 的初始值）
 //                           id wgconf_<语言>     日语、韩语的学习计划 { book, round, mode, dailyCap, maxExtra, skipInferred }；题型 qtypes 各语言共用，只存在 wgconf
 // 语言：英语 en / 日语 ja / 韩语 ko。英语的记录 id 和本机键与 1.05 及以前完全相同
@@ -315,7 +316,7 @@ function toWord(raw) {
 const ALWAYS_KNOWN = 250;
 const KNOWN_P = 0.8;
 let knownCache = null;
-function dirtyCaches(kind) { if (kind === "wgt" || kind === "wgw" || kind === "wgv") knownCache = null; if (kind === "wgc" || kind === "card") wordsCache.clear(); }
+function dirtyCaches(kind) { if (kind === "wgt" || kind === "wgw" || kind === "wgv" || kind === "wgk") knownCache = null; if (kind === "wgc" || kind === "card") wordsCache.clear(); }
 const v2Tests = (L = curLang) => { const pre = idOf("wgv", L, ""); return VP.sortTests(all("wgv").filter(it => it.id.startsWith(pre)).map(it => it.data)); };
 function knownInfo() {
   if (knownCache && knownCache.popHash === dict.pop?.hash) return knownCache; // 词库加载完成前后的总体不同：重算
@@ -325,7 +326,12 @@ function knownInfo() {
   const pre = idOf("wgw", curLang, "");
   for (const it of all("wgw")) if (it.id.startsWith(pre)) prog.set(it.id.slice(pre.length), it.data);
   const tests = v2Tests(); const prof = VP.pickProfile(tests, dict.pop?.hash);
-  return (knownCache = { popHash: dict.pop?.hash, t, yes, no, prog, bands: t?.bands || [], tests, last: tests[0] || null, prof, idx: VP.indexProfile(prof) });
+  return (knownCache = { popHash: dict.pop?.hash, t, yes, no, prog, bands: t?.bands || [], tests, last: tests[0] || null, prof, idx: VP.indexProfile(prof), removed: new Map() });
+}
+// 用户按测验结果去除的词（按词库；只在当前语言）
+function removedFor(bookId) {
+  const K = knownInfo(); if (!K.removed.has(bookId)) K.removed.set(bookId, VP.removedWords(get(idOf("wgk", curLang, bookId))?.data));
+  return K.removed.get(bookId);
 }
 // 做过测验（旧版或 V2，任一模式）
 const hasTest = () => { const K = knownInfo(); return !!(K.t || K.last); };
@@ -351,10 +357,11 @@ function knownLevel(w) { // "known" | "no" | "inferred" | "unknown"
   return "unknown";
 }
 const usableInSentence = w => { const l = knownLevel(w); return l === "known" || l === "inferred"; };
-function skipAsKnown(w) {
+function skipAsKnown(w, bookId = conf().book) {
   const p = knownInfo().prog.get(w);
   if (p?.want) return false;
   if (p) return !!p.known;
+  if (removedFor(bookId).has(w)) return true; // 用户自己去除的
   if (knownInfo().idx) return false; // V2：测验里的自评、抽查答对、推测都不作为跳词依据
   const l = knownLevel(w);
   return l === "known" || (l === "inferred" && conf().skipInferred);
@@ -797,19 +804,20 @@ function bookEntries(id) {
   wordsCache.set(b.id, out); return out;
 }
 const bookWords = id => bookEntries(id).map(x => x.w);
-function wordStatus(w) {
+function wordStatus(w, bookId = conf().book) {
   const p = knownInfo().prog.get(w);
+  if (!p && removedFor(bookId).has(w)) return "removed";
   if (p?.known) return "mastered";
   if (p?.want) return "new";
   if (p) return p.iv >= 21 ? "mastered" : (p.due || 0) <= Date.now() + 3600000 ? "due" : "learning";
-  if (skipAsKnown(w)) return knownLevel(w) === "known" ? "known" : "inferred";
+  if (skipAsKnown(w, bookId)) return knownLevel(w) === "known" ? "known" : "inferred";
   return knownLevel(w) === "inferred" ? "new-inferred" : "new";
 }
 function bookStats(id) {
-  const st = { total: 0, learning: 0, mastered: 0, skip: 0, left: 0 };
+  const st = { total: 0, learning: 0, mastered: 0, skip: 0, left: 0, removed: 0 };
   for (const w of bookWords(id)) {
-    st.total++; const s = wordStatus(w);
-    if (s === "mastered") st.mastered++; else if (s === "learning" || s === "due") st.learning++; else if (s === "known" || s === "inferred") st.skip++; else st.left++;
+    st.total++; const s = wordStatus(w, id);
+    if (s === "removed") st.removed++; else if (s === "mastered") st.mastered++; else if (s === "learning" || s === "due") st.learning++; else if (s === "known" || s === "inferred") st.skip++; else st.left++;
   }
   return st;
 }
@@ -1089,7 +1097,7 @@ async function homeView(g) {
       <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
-      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span></div>
+      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div>
     </div>
     <div class="card">
       <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b></span></div>
@@ -1469,7 +1477,7 @@ async function lexView(g) {
   const cur = bookById(conf().book)?.id;
   V().innerHTML = `${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
       <div class="grow"><h3>${esc(b.name)} ${b.id === cur ? `<span class="tag">当前</span>` : ""}</h3>
-      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span></div></div>
+      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div></div>
       <a class="ghost small btn" href="#/book/${encodeURIComponent(b.id)}">详情</a></div>`; }).join("")}
     <div class="section-title">新建词库</div>
     <div class="card"><label>名称</label><input id="cb-name">
@@ -1495,28 +1503,36 @@ async function lexView(g) {
 }
 
 // 词库详情：浏览、筛选、撤销「已掌握」、把不会出现的词找回来学
-const STATUS_NAME = { new: "未学习", "new-inferred": "未学习", learning: "学习中", due: "待复习", mastered: "已掌握", known: "未学习", inferred: "未学习" };
-const GROUPS = { all: "全部", new: "未学习", learning: "学习中", mastered: "已掌握", outside: "词库外" };
-const inGroup = (k, x) => k === "all" || (k === "new" && (x.st.startsWith("new") || x.st === "known" || x.st === "inferred")) || (k === "learning" && (x.st === "learning" || x.st === "due")) || (k === "mastered" && x.st === "mastered") || (k === "outside" && !x.inDict);
-// ---------- 智能筛除熟词（按词库；先预览再确认，可逐词取消、可整体恢复）----------
-// 只筛除「推测已掌握」的词（合格完整测验 + 段认识率 5% 分位 ≥0.95，且没有任何直接证据）；不删词条、不改学习记录、不影响其他词库；
-// 学习中、到期复习、主动重学、有负面证据的词不会被筛除。正在进行的一轮不受影响，从下一轮生效。
+const STATUS_NAME = { new: "未学习", "new-inferred": "未学习", learning: "学习中", due: "待复习", mastered: "已掌握", known: "未学习", inferred: "未学习", removed: "已去除" };
+const GROUPS = { all: "全部", new: "未学习", learning: "学习中", mastered: "已掌握", removed: "已去除", outside: "词库外" };
+const inGroup = (k, x) => k === "all" || (k === "new" && (x.st.startsWith("new") || x.st === "known" || x.st === "inferred")) || (k === "learning" && (x.st === "learning" || x.st === "due")) || (k === "mastered" && x.st === "mastered") || (k === "removed" && x.st === "removed") || (k === "outside" && !x.inDict);
+// ---------- 词库详情 ----------
 async function bookView(g, id) {
   if (!(await needDict(g))) return;
   const b = bookById(id); setTop("#/lex"); setTab("home");
   if (!b) { location.replace("#/lex"); return; }
   const filt = view.filter || "all";
-  const list = bookEntries(b.id).map(x => ({ ...x, st: wordStatus(x.w) }));
+  const list = bookEntries(b.id).map(x => ({ ...x, st: wordStatus(x.w, b.id) }));
   const shown = list.filter(x => inGroup(filt, x));
-  V().innerHTML = `<div class="chips">${Object.entries(GROUPS).map(([k, v]) => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${v} ${list.filter(x => inGroup(k, x)).length}</button>`).join("")}</div>
+  const cnt = k => list.filter(x => inGroup(k, x)).length;
+  const groups = Object.entries(GROUPS).filter(([k]) => k !== "removed" || cnt(k) || filt === k);
+  // 已去除的词：按词频段整段恢复
+  const remBands = filt === "removed" ? C.BANDS.map(([a, z], i) => ({ i, a, z, ws: shown.filter(x => { const r = dict.byWord.get(x.w)?.rank; return r >= a && r <= z; }).map(x => x.w) })).filter(x => x.ws.length) : [];
+  V().innerHTML = `<div class="chips">${groups.map(([k, v]) => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${v} ${cnt(k)}</button>`).join("")}</div>
+    ${filt === "removed" && shown.length ? `<div class="card"><button id="rm-all" class="ghost" style="width:100%">全部恢复</button>${remBands.map(x => `<div class="list-item"><div class="grow">第 ${x.a.toLocaleString()}–${x.z.toLocaleString()} 名 · ${x.ws.length} 个</div><button class="ghost small" data-rb="${x.i}">恢复这一段</button></div>`).join("")}</div>`
+      : knownInfo().last ? `<button id="go-remove" class="ghost" style="width:100%;margin-bottom:10px">按测验结果去除</button>` : ""}
     <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || "（无释义）"}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">无</div>`}
     ${shown.length > 300 ? `<p class="muted center">仅显示前 300 条</p>` : ""}</div>
     ${b.custom ? `<button id="del-book" class="ghost small">删除词库</button>` : ""}`;
   V().onclick = async ev => {
     const f = ev.target.closest("[data-f]"); if (f) { view.filter = f.dataset.f; bookView(view.gen, id); return; }
+    if (ev.target.closest("#go-remove")) { location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; return; }
+    if (ev.target.closest("#rm-all")) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(b.id, shown.map(x => x.w))); toast("已恢复"); bookView(view.gen, id); return; }
+    const rb = ev.target.closest("[data-rb]"); if (rb) { const x = remBands.find(y => y.i === +rb.dataset.rb); const c0 = store.ctx(); inCtx(c0, () => restoreWords(b.id, x.ws)); toast("已恢复"); bookView(view.gen, id); return; }
     const row = ev.target.closest("[data-w]"); if (!row) return;
-    const w = row.dataset.w; const st = wordStatus(w);
+    const w = row.dataset.w; const st = wordStatus(w, b.id);
     const acts = [];
+    if (st === "removed") acts.push(["恢复", () => restoreWords(b.id, [w])]);
     if (st === "mastered" && progOf(w)?.known) acts.push(["取消已掌握", () => unmarkKnown(w)]);
     if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学习", () => relearn(w)]);
     if (st !== "mastered") acts.push(["标记为已掌握", () => markKnown(w)]);
@@ -1530,6 +1546,55 @@ async function bookView(g, id) {
     if (!(await confirmBox("确定删除此词库？", "删除"))) return;
     inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: DEF_BOOK[curLang] }); }); location.hash = "#/lex";
   });
+}
+
+// ---------- 按测验结果去除（用户自己选；可以恢复）----------
+// 规则见 vocab-profile.js removeCandidates：测验里认识且四选一答对的词默认勾上；估计认识率 ≥80% 的段列出来逐个勾（默认不勾）；
+// 段的 90% 范围下限也 ≥80% 才有「去除这一段」（日语不给）；答过「不认识」或四选一答错的、正在学或学过的词不列。
+// 去除的词不算已掌握、不进学习统计、不影响词汇量；不改学习记录、不影响其他词库。正在进行的一轮不受影响，从下一轮生效。
+function saveRemoved(bookId, words, L = curLang) { put("wgk", idOf("wgk", L, bookId), VP.removeRecord(words)); }
+function restoreWords(bookId, ws) { const drop = new Set(ws); saveRemoved(bookId, [...removedFor(bookId)].filter(w => !drop.has(w))); }
+const REMOVE_BLOCK = { none: "请先完成词汇量测试", low: "测试结果可信度低，请重新测试", old: "测试已超过 30 天，请重新测试", pop: "词库已更新，请重新测试" };
+async function removeView(g, id) {
+  if (!(await needDict(g))) return;
+  const b = bookById(id); setTop("#/book/" + encodeURIComponent(id)); setTab("home");
+  if (!b) { location.replace("#/lex"); return; }
+  const rec = knownInfo().last, why = VP.removeBlock(rec, dict.pop?.hash);
+  if (why) {
+    V().innerHTML = `<div class="card center"><p>${REMOVE_BLOCK[why]}</p><a class="btn" href="#/test" style="display:block;text-align:center">${why === "none" ? "开始测试" : "重新测试"}</a></div>`;
+    return;
+  }
+  const removed = removedFor(b.id);
+  const cand = VP.removeCandidates(rec, bookWords(b.id), { progOf: w => knownInfo().prog.get(w), rankOf: w => dict.byWord.get(w)?.rank ?? null, removed, oneTap: curLang !== "ja" });
+  const sel = new Set(cand.verified); const open = new Set();
+  const pct = p => Math.round(p * 100);
+  const wordRow = w => `<label class="chk"><span class="grow"><b>${esc(w)}</b> <span class="muted">${esc(shortMean(entry(w)))}</span></span><input type="checkbox" data-sw="${esc(w)}" ${sel.has(w) ? "checked" : ""}></label>`;
+  const draw = () => {
+    const n = sel.size;
+    V().innerHTML = `${cand.verified.length ? `<div class="card"><div class="book-head"><div class="grow"><b>测试中确认认识</b> <span class="muted">${cand.verified.length} 个</span></div><button class="ghost small" data-open="v">${open.has("v") ? "收起" : "查看"}</button></div>
+        ${open.has("v") ? cand.verified.map(wordRow).join("") : ""}</div>` : ""}
+      ${cand.bands.map((x, i) => { const on = x.words.every(w => sel.has(w)); return `<div class="card"><div class="book-head"><div class="grow"><b>第 ${x.a.toLocaleString()}–${x.b.toLocaleString()} 名</b>
+          <div class="muted small">估计认识 ${pct(x.p)}%，约 ${x.unsure} 个可能不认识 · ${x.words.length} 个</div></div><button class="ghost small" data-open="${i}">${open.has(String(i)) ? "收起" : "查看"}</button></div>
+        ${x.oneTap ? `<label class="chk"><span class="grow">去除这一段</span><input type="checkbox" data-band="${i}" ${on ? "checked" : ""}></label>` : ""}
+        ${open.has(String(i)) ? x.words.map(wordRow).join("") : ""}</div>`; }).join("")}
+      ${!cand.verified.length && !cand.bands.length ? `<div class="card empty">暂无可去除的单词</div>` : ""}
+      <button id="rm-go" class="big" ${n ? "" : "disabled"}>去除所选（${n}）</button>`;
+  };
+  draw();
+  V().onclick = ev => {
+    const o = ev.target.closest("[data-open]"); if (o) { const k = o.dataset.open; open.has(k) ? open.delete(k) : open.add(k); draw(); return; }
+    if (ev.target.closest("#rm-go")) {
+      if (!sel.size) return;
+      const c0 = store.ctx(), n = sel.size;
+      inCtx(c0, () => saveRemoved(b.id, [...removedFor(b.id), ...sel]));
+      sfx("done"); toast(`已去除 ${n} 个`); location.hash = "#/book/" + encodeURIComponent(b.id); return;
+    }
+  };
+  V().onchange = ev => {
+    const t = ev.target;
+    if (t.dataset.band != null) { for (const w of cand.bands[+t.dataset.band].words) t.checked ? sel.add(w) : sel.delete(w); draw(); return; }
+    if (t.dataset.sw != null) { t.checked ? sel.add(t.dataset.sw) : sel.delete(t.dataset.sw); draw(); }
+  };
 }
 
 // ---------- 学习（新词）和复习（到期的词）：两个入口，各自一轮 ----------
@@ -1906,7 +1971,7 @@ async function route() {
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
   applyChrome();
   $(".opts-sheet")?.remove(); closeSheet?.(); // 查词弹层开着时按返回或跳转：一起关掉
-  V().onclick = null;
+  V().onclick = V().onchange = null;
   window.scrollTo(0, 0);
   const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };
   try {
@@ -1918,7 +1983,7 @@ async function route() {
       case "word": await wordView(g, dec(arg)); break;
       case "lex": await lexView(g); break;
       case "plan": await planView(g); break;
-      case "book": await bookView(g, dec(arg)); break;
+      case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
       case "learn": await learnView(g, name === "review"); break;
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);

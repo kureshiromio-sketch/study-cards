@@ -6,7 +6,10 @@
 //        { v:2, testId, mode, alg, pop, seed, startedAt, completedAt, est, lo, hi, quality, reasons, stop,
 //          bands:[{a,b,N,n,yes,p,pm,psd,lo,hi}], skipGate, vMean, obs:"词\t码\n…" }
 //        obs 码：0 自评不认识 / 1 认识（未抽查）/ 2 抽查答对 / 3 抽查答错或不确定 / 4 抽查出不了题 / 5 假词说不认识 / 6 假词说认识
-//   本版不开放按词库的智能筛除（教研 #76 退回方案 A）：跳词只依据手动标记和学习记录，不写 wgk。
+//   wgk  wgk_<语言>_<词库id>   用户按测验结果自己选择去除的词（不是推断筛除：每个词都是用户确认的，可以恢复）：
+//        { v:1, words:[词], at }。整条记录以最后一次操作为准（和其他 kind 一样按 updated_at 后写胜出）。
+//        去除的词不算已掌握、不进学习统计、不影响词汇量；不在词库里的词忽略。
+//   模型不会自己去除任何词（教研 #76 退回方案 A）。
 import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=1.06";
 
 export const KEEP_TESTS = 20; // 每种语言每种模式保留最近几次测验（当前档案不删）
@@ -80,3 +83,43 @@ export function usableInSentence(k) {
   if (k.state === "UNCERTAIN" && k.p != null) return k.p >= SENTENCE_P;
   return false;
 }
+
+// ---------- 按测验结果去除（用户自己勾选；教研 2026-12-12 的规则）----------
+export const REMOVE_P = 0.8;        // 估计认识率 ≥80% 的段列出来，逐个勾（默认不勾）
+export const REMOVE_ONE_TAP = 0.8;  // 段认识率的 90% 范围下限也 ≥80% 才给「去除这一段」
+export const REMOVE_MAX_AGE = 30 * 86400000; // 测验超过 30 天提示先重测
+export const removedWords = rec => new Set(Array.isArray(rec?.words) ? rec.words : []);
+export function removeRecord(words) { return { v: 1, words: [...new Set(words)], at: Date.now() }; }
+// 能不能按这次测验去除：返回 null = 可以，否则是原因（"none" 没测过 / "low" 可信度低 / "old" 超过 30 天 / "pop" 词库版本变了）
+export function removeBlock(rec, popHash, now = Date.now()) {
+  if (!rec) return "none";
+  if (rec.quality === "low") return "low";
+  if (popHash && rec.pop !== popHash) return "pop";
+  if (now - (rec.completedAt || 0) > REMOVE_MAX_AGE) return "old";
+  return null;
+}
+// 候选：words = 词库里的词（按顺序）；ctx = { progOf, rankOf, removed:Set, oneTap:boolean（日语 false）}
+//   verified：测验里答「认识」且四选一答对的词（默认勾上）
+//   bands：估计认识率 ≥80% 的段 [{ a, b, p, unsure, oneTap, words }]，unsure = 段内候选词数 ×（1 − 估计认识率）
+//   答「不认识」或四选一答错的词、正在学或学过的词、已经去除的词都不列
+export function removeCandidates(rec, words, ctx) {
+  const obs = parseObs(rec).words, verified = [], byBand = new Map();
+  for (const w of words) {
+    if (ctx.removed?.has(w) || ctx.progOf(w)) continue;
+    const c = obs.get(w);
+    if (c === 0 || c === 3) continue;
+    if (c === 2) { verified.push(w); continue; }
+    const i = bandIndex(ctx.rankOf(w)); if (i < 0) continue;
+    const b = rec.bands[i]; const p = Number.isFinite(b?.pm) ? b.pm : b?.p;
+    if (!(p >= REMOVE_P)) continue;
+    if (!byBand.has(i)) byBand.set(i, []);
+    byBand.get(i).push(w);
+  }
+  const bands = [...byBand].sort((x, y) => x[0] - y[0]).map(([i, ws]) => {
+    const b = rec.bands[i]; const p = Number.isFinite(b.pm) ? b.pm : b.p;
+    return { a: b.a, b: b.b, p, unsure: Math.round(ws.length * (1 - p)), oneTap: !!ctx.oneTap && b.lo >= REMOVE_ONE_TAP, words: ws };
+  });
+  return { verified, bands };
+}
+function bandIndex(rank) { return rank == null ? -1 : BANDS.findIndex(([a, b]) => rank >= a && rank <= b); }
+

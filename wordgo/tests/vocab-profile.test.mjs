@@ -74,5 +74,24 @@ ok("M4 例句可用：负面证据优先于高频推断", !VP.usableInSentence(K
   ok("A07 没测过的词：无论段认识率多高都不可筛除、不是 INFERRED_KNOWN", sample.every(w => { const k = K(w); return !k.skipEligible && k.state === "UNCERTAIN"; }));
   ok("A07 测验记录不再带段级筛除标记", full.bands.every(b => !("skip" in b)) && full.bands.every(b => Number.isFinite(b.pm) && Number.isFinite(b.psd))); }
 
+// ---------- 按测验结果去除（用户自己选；教研 2026-12-12 规则） ----------
+{ const words = pools.flat().map(e => e.w); const obs = VP.parseObs(full).words;
+  const ctx = { progOf: () => null, rankOf: w => rankOf.get(w) ?? null, removed: new Set(), oneTap: true };
+  const c = VP.removeCandidates(full, words, ctx); const listed = new Set([...c.verified, ...c.bands.flatMap(b => b.words)]);
+  ok("K01 测验里认识且四选一答对的词进「确认认识」（默认勾上）", c.verified.length > 0 && c.verified.every(w => obs.get(w) === 2));
+  ok("K02 答「不认识」或四选一答错的词一律不列（整段去除也不含）", [...obs].filter(([, v]) => v === 0 || v === 3).every(([w]) => !listed.has(w)));
+  ok("K03 只列估计认识率 ≥80% 的段", c.bands.length > 0 && c.bands.every(b => b.p >= 0.8));
+  ok("K04 每段写「约 N 个可能不认识」：N = 段内词数 ×（1 − 估计认识率）", c.bands.every(b => b.unsure === Math.round(b.words.length * (1 - b.p))));
+  ok("K05 一键整段去除只给 90% 范围下限也 ≥80% 的段", c.bands.every(b => b.oneTap === (full.bands.find(x => x.a === b.a).lo >= 0.8)) && c.bands.some(b => b.oneTap));
+  ok("K06 日语：不给一键整段去除", VP.removeCandidates(full, words, { ...ctx, oneTap: false }).bands.every(b => !b.oneTap));
+  ok("K07 低频段（用户不认识）不列", !c.bands.some(b => b.a >= 20000));
+  const someW = c.bands[0].words[0];
+  ok("K08 正在学或学过的词、已经去除的词不列", !VP.removeCandidates(full, words, { ...ctx, progOf: w => (w === someW ? { n: 1 } : null) }).bands[0].words.includes(someW)
+    && !VP.removeCandidates(full, words, { ...ctx, removed: new Set([someW]) }).bands[0].words.includes(someW));
+  ok("K09 可信度低、超过 30 天、词库版本变了、没测过：不提供", VP.removeBlock({ ...full, quality: "low" }, pop.hash) === "low" && VP.removeBlock(full, pop.hash, full.completedAt + 31 * 86400000) === "old"
+    && VP.removeBlock(full, "other", full.completedAt) === "pop" && VP.removeBlock(null) === "none" && VP.removeBlock(full, pop.hash, full.completedAt + 1000) === null);
+  const r = VP.removeRecord(["a", "b", "a"]);
+  ok("K10 去除记录：只存词清单（去重），可 JSON 往返", r.v === 1 && r.words.length === 2 && VP.removedWords(JSON.parse(JSON.stringify(r))).has("b") && VP.removedWords(null).size === 0); }
+
 console.log(`\n${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

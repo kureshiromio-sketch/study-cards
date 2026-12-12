@@ -1443,6 +1443,43 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE); await p.waitForSelector('.est-card'); const t = (await p.textContent('.est-card')).replace(/\s+/g, ' ');
       ok('T62 可信度低：首页不显示单一数字，只显示估计范围并标「可信度低」', t.includes(`${low.lo.toLocaleString('en-US')}–${low.hi.toLocaleString('en-US')}`) && /可信度低/.test(t) && !t.includes(` ${low.est.toLocaleString('en-US')} `), t);
       await c.close(); }
+    // T63 按测验结果去除：用户自己勾选或整段去除，可以恢复；去除的词不算已掌握、不进学习
+    { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_fulltest1', { ...fullRec, completedAt: Date.now() - 3600000 })] });
+      const BK = '#/book/' + encodeURIComponent('tag:cet4');
+      await p.goto(BASE + BK); await p.waitForSelector('#go-remove');
+      ok('T63 词库页有「按测验结果去除」，没去除时不显示「已去除」分组', !/已去除/.test(await p.textContent('.chips')));
+      await p.click('#go-remove'); await p.waitForSelector('#rm-go');
+      const t = (await p.textContent('#view')).replace(/\s+/g, ' ');
+      ok('T63 去除页：按段写「估计认识 X%，约 N 个可能不认识」，不写「已掌握」「区间」', /估计认识 \d+%，约 \d+ 个可能不认识/.test(t) && !/已掌握|区间/.test(t), t.slice(0, 200));
+      const n0 = +(t.match(/去除所选（(\d+)）/) || [])[1];
+      ok('T63 测试中确认认识的词默认勾上', /测试中确认认识/.test(t) && n0 > 0, t.match(/去除所选（\d+）/)?.[0]);
+      const band = await p.$('input[data-band]');
+      ok('T63 有可以整段去除的段', !!band);
+      await p.click('input[data-band]'); await p.waitForTimeout(100);
+      const n1 = +((await p.textContent('#rm-go')).match(/（(\d+)）/) || [])[1];
+      ok('T63 勾上「去除这一段」：所选数增加', n1 > n0, `${n0}→${n1}`);
+      await p.click('#rm-go'); await p.waitForSelector('.chips');
+      const chips = (await p.textContent('.chips')).replace(/\s+/g, ' '); const m = chips.match(/已去除 (\d+)/);
+      ok('T63 去除后词库页立刻显示「已去除 N」，总数不变', m && +m[1] === n1 && /全部 3810/.test(chips), chips);
+      const rec = (await idbAll(p)).find(x => x.kind === 'wgk');
+      ok('T63 写一条 wgk_en_<词库>，只存词清单', rec && rec.id === 'wgk_en_tag:cet4' && rec.data.words.length === n1, rec && rec.id);
+      ok('T63 去除的词不算已掌握', /已掌握 0/.test(chips), chips);
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      ok('T63 首页显示「已去除」', new RegExp('已去除 ' + n1).test((await p.textContent('#view')).replace(/\s+/g, ' ')));
+      await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card'); const nw = await newWordsOf(p) || [];
+      ok('T63 去除的词不进学习', nw.length > 0 && nw.every(w => !rec.data.words.includes(w)), JSON.stringify(nw));
+      await p.goto(BASE + BK); await p.waitForSelector('.chips');
+      await p.click('.chip[data-f="removed"]'); await p.waitForSelector('#rm-all');
+      ok('T63 「已去除」分组：可以整段恢复', !!(await p.$('[data-rb]')));
+      await p.click('#rm-all'); await p.waitForTimeout(300);
+      const chips2 = (await p.textContent('.chips')).replace(/\s+/g, ' ');
+      ok('T63 全部恢复后不再有已去除的词', !/已去除 [1-9]/.test(chips2) && ((await idbAll(p)).find(x => x.kind === 'wgk')?.data.words.length === 0), chips2);
+      ok('T63 无脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_low1', { ...fullRec, testId: 'low1', quality: 'low', completedAt: Date.now() })] });
+      await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4') + '/remove'); await p.waitForSelector('.card');
+      ok('T63 测试结果可信度低：不提供去除，提示重新测试', /可信度低，请重新测试/.test(await p.textContent('#view')) && !(await p.$('#rm-go')));
+      await c.close(); }
   }
 
   const f = results.filter(r => !r.c);
