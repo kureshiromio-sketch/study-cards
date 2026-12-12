@@ -2,7 +2,7 @@
 // 用法：node tests/learn-gen/handler.test.mjs
 import { createHarness, createFakeDb } from "./fake-db.mjs";
 import { splitSources, parseJSON, normalizeQuestion, choiceIndex, stripTitle, makeCheckBase } from "../../supabase/functions/learn-gen/handler.js";
-import { checkBaseUrl, isPublicIp } from "../../supabase/functions/ai-proxy/handler.js";
+import { checkBaseUrl, isPublicIp, resolveAll } from "../../supabase/functions/ai-proxy/handler.js";
 import { readFileSync } from "node:fs";
 
 let pass = 0, fail = 0;
@@ -228,6 +228,34 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
   ok(j.phase === "chapters_review" && h.ai.log.every(x => x.url.includes("anthropic") && x.body.max_tokens && x.body.system), "Claude：走 messages 接口，system / max_tokens", h.ai.log.map(x => x.url).join());
 }
 
+// ---- #54：请求组装和响应读取用 shared/ai-call.js ----
+{
+  const run = async (provider, model, respond) => {
+    const h = await createHarness({ noKick: true, respond }); seed(h.db, { chars: 100 }); h.db.st.keys[U] = { [provider]: { key: "sk-x-12345678" } };
+    const r = await h.call("start", { projectId: P, opts: { provider, model } });
+    await h.call("run", { jobId: r.json.job.id }); await h.settle();
+    return { h, j: h.db.st.jobs.get(r.json.job.id) };
+  };
+  { const { h, j } = await run("claude", "claude-sonnet-5-5");
+    const b = h.ai.log[0].body;
+    ok(j.phase === "chapters_review" && b.output_config?.effort === "low" && b.max_tokens >= 4000, "#54 Claude 下拉型号：effort low，额度放大（至少 4000）", JSON.stringify({ eff: b.output_config, max: b.max_tokens })); }
+  { const { h } = await run("claude", "claude-custom-old");
+    ok(!h.ai.log[0].body.output_config && h.ai.log[0].body.max_tokens >= 4000, "#54 Claude 自定义型号：不带 effort，只放大额度"); }
+  { let n = 0; const { h, j } = await run("claude", "claude-haiku-5-5", (kind, u, body) => (kind === "outline" && ++n === 1 ? { status: 200, body: { content: [{ type: "thinking", thinking: "…" }], stop_reason: "max_tokens", usage: { input_tokens: 10, output_tokens: 4000 } } } : null));
+    const outl = h.ai.log.filter(x => x.kind === "outline");
+    ok(j.phase === "chapters_review" && outl.length >= 2 && outl[1].body.max_tokens === outl[0].body.max_tokens * 2, "#54 只有思考、被截断：额度加倍重试一次后正常", JSON.stringify(outl.map(x => x.body.max_tokens))); }
+  { const { h, j } = await run("claude", "claude-opus-5-5", () => ({ status: 200, body: { content: [], stop_reason: "refusal", usage: { input_tokens: 10, output_tokens: 1 } } }));
+    ok(j.status === "error" && j.error === "AI 拒绝处理此请求" && h.ai.log.length === 1, "#54 被拒绝：提示「AI 拒绝处理此请求」，不重试", `${j.status} ${j.error} calls=${h.ai.log.length}`); }
+  { const { h, j } = await run("claude", "claude-opus-5-5", () => ({ status: 200, body: { content: [{ type: "text", text: "{\"top" }], stop_reason: "max_tokens", usage: { input_tokens: 10, output_tokens: 9 } } }));
+    ok(j.status === "error" && j.error === "AI 输出超出长度上限" && h.ai.log.length === 2, "#54 加大额度后仍被截断：提示「AI 输出超出长度上限」，这一步不再重试", `${j.status} ${j.error} calls=${h.ai.log.length}`); }
+  { const { h } = await run("deepseek", "deepseek-chat");
+    const b = h.ai.log[0].body;
+    ok(b.model === "deepseek-flash" && b.thinking?.type === "disabled" && b.response_format?.type === "json_object", "#54 DeepSeek 旧名 deepseek-chat：换成 deepseek-flash 并关闭思考", JSON.stringify({ m: b.model, t: b.thinking, max: b.max_tokens })); }
+  { const { h } = await run("openai", "gpt-6-luna");
+    const b = h.ai.log[0].body;
+    ok(b.max_completion_tokens >= 4 * 1500 && b.response_format?.type === "json_object", "#54 OpenAI：max_completion_tokens 放大 4 倍", String(b.max_completion_tokens)); }
+}
+
 // ---- 重新开始生成（replace）：新章节生成前旧内容不动，生成后一次写入替换 ----
 {
   let failChapters = true;
@@ -339,6 +367,12 @@ const realCheck = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async h => 
   ok(!bad.length, "地址检查：公网通过；内网、本机、元数据、混有内网、IPv4 映射、解析不到、非公网域名、HTTP、非默认端口都拒绝", bad.join("；"));
   const thrown = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async () => { throw new Error("dns down"); } });
   ok(await thrown("https://llm.example.com/v1") === "无法连接 AI 服务", "地址检查：解析出错按解析不到处理（拒绝）");
+  // #53：和生成的入口一样用 resolveAll；一种查询超时、另一种返回公网地址时拒绝；只有 A 记录时通过
+  class NotFound extends Error {} const nf = e => e instanceof NotFound;
+  const via = m => makeCheckBase({ checkBaseUrl, isPublicIp, resolve: h => resolveAll(h, async (x, t) => { if (m[t] instanceof Error) throw m[t]; return m[t]; }, nf) });
+  ok(await via({ A: ["93.184.216.34"], AAAA: new Error("timed out") })("https://llm.example.com/v1") === "无法连接 AI 服务", "地址检查（#53）：AAAA 查询超时、A 是公网地址：拒绝");
+  ok(await via({ A: ["93.184.216.34"], AAAA: new NotFound("none") })("https://llm.example.com/v1") === "", "地址检查（#53）：只有 A 记录的公网域名：通过");
+  ok(await via({ A: new NotFound("none"), AAAA: ["fd00::1"] })("https://llm.example.com/v1") === "接口地址须为公网地址", "地址检查（#53）：只有内网 AAAA：拒绝");
 }
 // 用真实检查跑完整流程：公网地址正常生成；内网地址出错且不发请求；公网地址但上游跳转仍拒绝
 {
@@ -375,7 +409,7 @@ const realCheck = makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async h => 
   const src = readFileSync(new URL("../../supabase/functions/learn-gen/index.ts", import.meta.url), "utf8");
   const proxy = readFileSync(new URL("../../supabase/functions/ai-proxy/handler.js", import.meta.url), "utf8");
   const START = "// ---------- 自定义接口地址的网络安全检查（SSRF） ----------";
-  const inl = src.slice(src.indexOf(START), src.indexOf("// ---- 复制结束 ----")).trimEnd();
+  const inl = src.slice(src.indexOf(START), src.indexOf("// ---- 复制结束 ----", src.indexOf(START))).trimEnd();
   const orig = proxy.slice(proxy.indexOf(START), proxy.indexOf("// 登录凭证的快速检查")).replace(/^export /gm, "").trimEnd();
   ok(inl === orig && ["const BAD_HOST", "function checkBaseUrl", "function v4", "function isPublicIp"].every(n => inl.includes(n)), "index.ts 内联的地址检查与 ai-proxy/handler.js 一致（含 BAD_HOST、checkBaseUrl、v4、isPublicIp）");
   const body = src.replace(/^import .*$/m, "").replace("const handle = createHandler(", "globalThis.__net = { checkBaseUrl, isPublicIp }; globalThis.__deps = (");
