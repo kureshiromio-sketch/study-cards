@@ -339,7 +339,7 @@ function knownLevel(w) { // "known" | "no" | "inferred" | "unknown"
     if (k.state === "CONFIRMED_UNKNOWN") return "no";
     if (k.state === "LEARNING") return "unknown";
     if (e && e.rank <= ALWAYS_KNOWN) return "inferred";
-    return k.state === "INFERRED_KNOWN" || VP.usableInSentence(k) ? "inferred" : "unknown";
+    return VP.usableInSentence(k) ? "inferred" : "unknown";
   }
   if (p && (p.known || p.iv >= 7)) return "known";
   if (p && p.lap && p.iv < 7) return "no";
