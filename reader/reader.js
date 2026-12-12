@@ -10,9 +10,9 @@
 import { createStore } from "../shared/store.js";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
-import { openMenu as openUIMenu, closeAllLayers } from "../shared/ui.js";
+import { openMenu as openUIMenu, closeAllLayers, subTopHTML, bindSubTop, settingsHomeHTML, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, setBrightness, applyDark, syncNotice, replaceNav } from "../shared/ui.js";
 import { renderAccount } from "../shared/account.js";
-import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
+import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError } from "../shared/ai-call.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 const VERSION = "1.06";
@@ -113,8 +113,10 @@ let sb = null, sbUser = null, booted = false, importGen = 0;
 // 不显示同步状态点；同步失败时提示一次，恢复正常后再失败才会再提示
 let syncState = "";
 // 点按重试：重新允许提示，再次失败时同样显示可点按的提示（不用共享层的手动同步提示）
-const retrySync = () => { syncState = ""; store.syncNow(false).then(r => { if (r?.ok) toast("同步完成"); }).catch(() => {}); };
-const setDot = s => { if (s === "err" && syncState !== "err") { playSound("error"); toast("同步失败，点按重试", 5000, retrySync); } if (s !== "busy") syncState = s || ""; };
+// 同步失败提示用共用的 syncNotice（#45）：同一次失败只提示一次；点按重试是新的一次，再失败会再提示
+const retrySync = () => { syncState = ""; syncReport("idle"); store.syncNow(false).then(r => { if (r?.ok) toast("同步完成"); }).catch(() => {}); };
+const syncReport = syncNotice({ toast: (t, ms, onTap) => { playSound("error"); toast(t, ms, onTap); }, retry: () => retrySync() });
+const setDot = s => { syncReport(s); if (s !== "busy") syncState = s || ""; };
 const store = createStore({
   app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
@@ -427,6 +429,8 @@ function extractJSON(s) {
   if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
   const e = new Error("AI 返回格式错误"); e.retry = true; throw e;
 }
+// AI 关着时去「翻译」打开；没有密钥等去「账号与同步」的 AI 服务区（#30）
+const noKeyHref = () => (settings.aiOn ? "#/settings/account" : "#/settings/translate");
 function aiReady() {
   if (!settings.aiOn) return "AI 功能已关闭";
   return ai.ready();
@@ -641,38 +645,46 @@ function playFrom(idx) {
 // ---------- 页面 ----------
 const view = { name: "", id: null };
 // 没有标题栏：二级页面在左上角显示返回图标（阅读页有「收起」，不再重复）
-function setBar(title, back) {
-  const sub = !!back && view.name !== "read";
-  document.body.classList.toggle("sub", sub);
-  const b = $("#back"); b.onclick = sub ? () => { location.hash = back; } : null;
+function setBar(title, back) { document.body.classList.toggle("sub", !!back && view.name !== "read"); }
+// 二级页（#45）：共用的二级页顶部（左上角返回 + 页名，右上角留给 ☰），返回回到来的地方，没有来源时去 back
+function subPage(title, html, back = "#/settings") {
+  setBar(title, back);
+  $("#view").innerHTML = subTopHTML(title) + html;
+  bindSubTop($("#view"), back);
 }
+// 字号四档（#45）；旧版本存的任意字号按最近的一档显示
+const SIZES = [[16, "小"], [20, "标准"], [24, "大"], [28, "特大"]];
+const sizeStep = v => SIZES.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
+function darkOf() { return settings.theme === "system" ? "auto" : settings.theme; }
 // 右上角 ☰：阅读与朗读的常用选项，改动立即生效
 // ☰ 菜单用共用外壳（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩或系统返回收起；里面的选项还是书读自己的
 let quick = null;
 function closeQuick() { if (quick) { const q = quick; quick = null; q.close(); } }
 function openQuick() {
   if (quick) return closeQuick();
-  const range = (id, label, min, max, step, val) => `<div class="kv"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><b id="${id}-v">${val}</b></div>`;
-  const html = range("q-size", "字号", 14, 30, 1, settings.size) + range("q-rate", "朗读语速", 0.5, 1.5, 0.1, settings.rate) +
-    chk("q-tr", settings.showTr, "显示译文") + chk("q-follow", settings.follow, "朗读时自动滚动") + range("q-snd", "音效音量", 0, 100, 1, settings.soundVolume ?? 30);
+  // ☰ 是快捷入口：每一项在设置里都有（字号在「显示」，语速、自动滚动、音量在「朗读与声音」，译文在阅读页工具条）
+  const html = `<div class="ui-field"><div class="ui-field-label">字号</div>${segHTML("q-size", sizeStep(settings.size), SIZES, "字号")}</div>` +
+    sliderHTML({ id: "q-rate", label: "朗读语速", min: 50, max: 150, step: 10, value: Math.round(settings.rate * 100) }) +
+    chk("q-tr", settings.showTr, "显示译文") + chk("q-follow", settings.follow, "朗读时自动滚动") +
+    sliderHTML({ id: "q-snd", label: "音效音量", value: settings.soundVolume ?? 30 });
   const L = openUIMenu({ anchor: $("#qbtn"), content: html, label: "菜单", onClose: () => { if (quick === L) quick = null; } });
   if (!L) return;
   quick = L; L.el.id = "qmenu"; L.el.classList.add("qmenu-body");
   // 设置页上同一项同时显示时一起更新（R27-15）
   const mirror = (id, v, label = v) => { const el = $("#" + id); if (!el) return; if (el.type === "checkbox") el.checked = v; else el.value = v; const t = $("#" + id + "-v"); if (t) t.textContent = label; };
-  $("#q-size").oninput = e => { settings.size = +e.target.value; $("#q-size-v").textContent = settings.size; applySize(); saveSettings(); mirror("size", settings.size); };
-  $("#q-rate").oninput = e => { settings.rate = +e.target.value; $("#q-rate-v").textContent = settings.rate; saveSettings(); mirror("rate", settings.rate); };
-  $("#q-snd").oninput = e => { settings.soundVolume = +e.target.value; $("#q-snd-v").textContent = settings.soundVolume; saveSettings(); mirror("sndvol", settings.soundVolume); };
+  const mirrorSeg = (id, v) => $$(`#${id} button[data-v]`).forEach(b => { const on = b.dataset.v === String(v); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+  bindSeg($("#q-size"), v => { settings.size = +v; applySize(); saveSettings(); mirrorSeg("ui-d-size", settings.size); });
+  bindSlider(L.el, "q-rate", v => { settings.rate = v / 100; saveSettings(); mirror("rate", v, v + "%"); });
+  bindSlider(L.el, "q-snd", v => { settings.soundVolume = v; saveSettings(); mirror("sndvol", v, v + "%"); });
   $("#q-snd").onchange = () => playSound("click");
   $("#q-tr").onchange = e => { settings.showTr = e.target.checked; saveSettings(); $("#sents")?.classList.toggle("hide-tr", !settings.showTr); };
   $("#q-follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); mirror("follow", settings.follow); };
 }
 // 显示：字体、主题、亮度
 function applyDisplay() {
-  const de = document.documentElement;
-  if (settings.theme === "light" || settings.theme === "dark") de.dataset.theme = settings.theme; else delete de.dataset.theme;
+  applyDark(darkOf()); // 共用：深色模式（跟随系统时随系统切换）
   document.body.classList.toggle("font-serif", settings.font === "serif");
-  $("#dim").style.opacity = String(Math.max(0, Math.min(0.4, (100 - (Number(settings.brightness) || 100)) / 100)));
+  setBrightness(settings.brightness); // 共用：亮度遮罩（☰、底部标签、弹出层、提示条不变暗）
 }
 function setTab(t) { $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 // 应用内菜单（书籍 ⋯、翻译方式、翻译控制、句子菜单）。第四轮 R4-01：
@@ -969,7 +981,7 @@ function trControl() {
   if (tr.state === "running" || tr.state === "retry") btns.push({ label: "暂停翻译", fn: () => trCancel("paused") });
   if (["paused", "error", "offline"].includes(tr.state)) btns.push({ label: "继续翻译", fn: trResume });
   if (tr.state === "budget") btns.push({ label: `上限提高至 ${fmtN(budgetOf(b) * 2)} tokens`, fn: () => { put("rb", b.id, { ...get(b.id).data, budget: budgetOf(b) * 2 }); trResume(); } });
-  if (tr.state === "nokey") btns.push({ label: "前往设置", fn: () => { location.hash = "#/settings/ai"; } });
+  if (tr.state === "nokey") btns.push({ label: "前往设置", fn: () => { location.hash = noKeyHref(); } });
   btns.push({ label: `翻译模式：${TR_MODES[trModeOf(b)]}`, fn: () => pickTrMode(reader.id) });
   menu((tr.err ? tr.err + " · " : "") + `AI 用量 ${fmtN(usedTokens(b))} / ${fmtN(budgetOf(b))} tokens`, btns);
 }
@@ -1031,7 +1043,7 @@ function onSentClick(e) {
 // 点了还没有译文的译文栏
 function trTap(sid) {
   const b = get("rb_" + reader.id); if (!b || !needTr(b)) return speakOne(sid);
-  if (tr.state === "nokey") { location.hash = "#/settings/ai"; return; }
+  if (tr.state === "nokey") { location.hash = noKeyHref(); return; }
   if (["paused", "error", "offline"].includes(tr.state)) return trResume();
   if (tr.state === "budget") return trControl();
   if (trModeOf(b) === "manual") { tr.manual.add(sid); paintTr(sid); kickTranslate(0); }
@@ -1104,7 +1116,7 @@ async function showGloss(sid, tok) {
   } catch (err) {
     if (!stillHere()) return;
     const r2 = rowEl(sid); if (!r2) return;
-    $(".gl", r2).innerHTML = `<span class="w">${esc(tok.t)}</span> <span class="muted">${err.noKey ? `<a href="#/settings/ai">${esc(err.message)}</a>` : esc(err.message) + "，点按重试"}</span>`;
+    $(".gl", r2).innerHTML = `<span class="w">${esc(tok.t)}</span> <span class="muted">${err.noKey ? `<a href="${noKeyHref()}">${esc(err.message)}</a>` : esc(err.message) + "，点按重试"}</span>`;
   }
 }
 // 句子菜单：朗读 / 翻译 / 合并 / 拆开
@@ -1176,28 +1188,32 @@ function savePos(id = reader.id) {
 // 设置：首页只放分类入口，具体选项在二级页面
 const chk = (id, on, label) => `<label class="chk" data-press="switch"><span>${label}</span><input type="checkbox" role="switch" id="${id}" ${on ? "checked" : ""}></label>`; // 开关整行（#91）
 function settingsView(sub) {
-  if (sub === "ai") return aiSettingsView();
-  if (sub === "reading") { location.replace("#/settings/sound"); return; } // 旧地址
+  if (sub === "translate") return aiSettingsView();
+  if (sub === "ai") { replaceNav("#/settings/translate"); return; } // 旧地址（AI 服务商和密钥已移到「账号与同步」，#30）
+  if (sub === "reading") { replaceNav("#/settings/sound"); return; } // 旧地址
   if (sub === "sound") return readingSettingsView();
   if (sub === "account") return accountSettingsView();
   if (sub === "display") return displaySettingsView();
   setBar("设置"); setTab("settings");
-  const row = (href, label) => `<a class="card set-row" href="${href}"><span>${label}</span><span class="chev">›</span></a>`;
-  $("#view").innerHTML = row("#/settings/ai", "AI 服务") + row("#/settings/display", "显示") + row("#/settings/sound", "朗读与声音") + row("#/settings/account", "账号与同步");
+  // 共用的设置首页（#45）：本 App 专有分类 → 显示 → 声音 → 账号与同步；AI 服务在账号页里（#30）
+  $("#view").innerHTML = settingsHomeHTML([
+    { href: "#/settings/translate", label: "翻译", kind: "app" },
+    { href: "#/settings/display", label: "显示", kind: "display" },
+    { href: "#/settings/sound", label: "朗读与声音", kind: "sound" },
+    { href: "#/settings/account", label: "账号与同步", kind: "account" },
+  ]);
 }
 function aiSettingsView() {
-  setBar("AI 服务", "#/settings"); setTab("settings");
-  $("#view").innerHTML = `<div class="card">${chk("aion", settings.aiOn, "启用 AI 功能")}<div id="ai-box" style="margin-top:8px"></div></div>
+  setTab("settings");
+  // 书读专有的翻译选项；服务商、密钥、模型、用量上限在「账号与同步」的 AI 服务区（#30）
+  subPage("翻译", `<div class="card">${chk("aion", settings.aiOn, "启用 AI 功能")}</div>
   <div class="card">
     <label>目标语言</label><select id="target">${Object.entries(TARGETS).map(([k, v]) => `<option value="${k}" ${k === settings.target ? "selected" : ""}>${v}</option>`).join("")}</select>
     <label>默认翻译模式</label><select id="trmode">${Object.entries(TR_MODES).map(([k, n]) => `<option value="${k}" ${k === settings.trMode ? "selected" : ""}>${n}</option>`).join("")}</select>
     <label>单本用量上限（tokens）</label><input id="budget" type="number" min="1000" step="10000" value="${settings.budget}">
     <div class="row" style="margin-top:14px"><button id="rd-save">保存</button><button id="ai-test" class="secondary">测试连接</button></div>
-  </div>`;
-  const box = $("#ai-box");
-  const paintBox = () => { box.style.display = settings.aiOn ? "" : "none"; if (settings.aiOn) renderAIBox(box, ai, { toast, sound: k => playSound(k), onSaved: () => { if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; } }); };
-  paintBox();
-  $("#aion").onchange = e => { settings.aiOn = e.target.checked; saveSettings(); if (!settings.aiOn) trCancel("idle"); else if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; paintBox(); };
+  </div>`);
+  $("#aion").onchange = e => { settings.aiOn = e.target.checked; saveSettings(); if (!settings.aiOn) trCancel("idle"); else if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; };
   const save = () => {
     const tgt = $("#target").value; const tgtChanged = tgt !== settings.target; settings.target = tgt;
     settings.trMode = $("#trmode").value;
@@ -1215,16 +1231,16 @@ function aiSettingsView() {
   };
 }
 function readingSettingsView() {
-  setBar("朗读与声音", "#/settings"); setTab("settings");
-  $("#view").innerHTML = `<div class="card">
-    <div class="kv"><span>朗读语速</span><input type="range" id="rate" min="0.5" max="1.5" step="0.1" value="${settings.rate}"><b id="rate-v">${settings.rate}</b></div>
+  setTab("settings");
+  subPage("朗读与声音", `<div class="card">
+    ${sliderHTML({ id: "rate", label: "朗读语速", min: 50, max: 150, step: 10, value: Math.round(settings.rate * 100) })}
     ${chk("follow", settings.follow, "朗读时自动滚动")}
-    <div class="kv"><span>音效音量</span><input type="range" id="sndvol" min="0" max="100" step="1" value="${settings.soundVolume ?? 30}"><b id="sndvol-v">${settings.soundVolume ?? 30}</b></div>
+    ${sliderHTML({ id: "sndvol", label: "音效音量", value: settings.soundVolume ?? 30 })}
   </div>
-  <div class="card"><div id="voices"></div><button id="test-say" class="secondary small" style="margin-top:12px">试听</button></div>`;
-  $("#rate").oninput = e => { settings.rate = +e.target.value; $("#rate-v").textContent = settings.rate; saveSettings(); };
+  <div class="card"><div id="voices"></div><button id="test-say" class="secondary small" style="margin-top:12px">试听</button></div>`);
+  bindSlider($("#view"), "rate", v => { settings.rate = v / 100; saveSettings(); });
   $("#follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); };
-  $("#sndvol").oninput = e => { settings.soundVolume = +e.target.value; $("#sndvol-v").textContent = settings.soundVolume; saveSettings(); };
+  bindSlider($("#view"), "sndvol", v => { settings.soundVolume = v; saveSettings(); });
   $("#sndvol").onchange = () => playSound("click");
   const paintVoices = () => {
     if (!("speechSynthesis" in window)) { $("#voices").innerHTML = `<p class="muted">当前浏览器不支持朗读</p>`; return; }
@@ -1239,24 +1255,24 @@ function readingSettingsView() {
   $("#test-say").onclick = () => { const b = books()[0]; say(b ? textOf(b.id.slice(3)).s[0]?.[1] || "こんにちは" : "こんにちは。今日はいい天気ですね。", b?.data.lang || "ja", (ok, err) => { if (!ok) toast("朗读失败：" + err); }); };
 }
 function displaySettingsView() {
-  setBar("显示", "#/settings"); setTab("settings");
-  const opts = (m, cur) => Object.entries(m).map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join("");
-  $("#view").innerHTML = `<div class="card">
-    <label>字体</label><select id="font">${opts({ sans: "无衬线体", serif: "衬线体" }, settings.font)}</select>
-    <div class="kv" style="margin-top:12px"><span>字号</span><input type="range" id="size" min="14" max="30" value="${settings.size}"><b id="size-v">${settings.size}</b></div>
-    <label>主题</label><select id="theme">${opts({ system: "跟随系统", light: "浅色", dark: "深色" }, settings.theme)}</select>
-    <div class="kv" style="margin-top:12px"><span>亮度</span><input type="range" id="bright" min="60" max="100" step="5" value="${settings.brightness}"><b id="bright-v">${settings.brightness}%</b></div>
-  </div>`;
-  $("#size").oninput = e => { settings.size = +e.target.value; $("#size-v").textContent = settings.size; applySize(); saveSettings(); };
-  $("#font").onchange = e => { settings.font = e.target.value; saveSettings(); applyDisplay(); };
-  $("#theme").onchange = e => { settings.theme = e.target.value; saveSettings(); applyDisplay(); };
-  $("#bright").oninput = e => { settings.brightness = +e.target.value; $("#bright-v").textContent = settings.brightness + "%"; saveSettings(); applyDisplay(); };
+  setTab("settings");
+  // 共用的「显示」页（#45）：字号四档、字体、深色模式、亮度
+  subPage("显示", `<div class="card">${displayHTML({ sizes: SIZES, size: sizeStep(settings.size), fonts: [["sans", "无衬线体"], ["serif", "衬线体"]], font: settings.font, dark: darkOf(), brightness: settings.brightness })}</div>`);
+  bindDisplay($("#view"), c => {
+    if ("size" in c) { settings.size = c.size; applySize(); }
+    if ("font" in c) settings.font = c.font;
+    if ("dark" in c) settings.theme = c.dark === "auto" ? "system" : c.dark;
+    if ("brightness" in c) settings.brightness = c.brightness;
+    saveSettings(); applyDisplay();
+  });
 }
 function accountSettingsView() {
-  setBar("账号与同步", "#/settings"); setTab("settings");
-  $("#view").innerHTML = `<div class="card" id="acc"></div>`;
+  setTab("settings");
+  subPage("账号与同步", `<div class="card" id="acc"></div>`);
+  // AI 服务区（服务商、密钥、模型、用量上限）和刷题、单词go 共用（#30）
   renderAccount($("#acc"), store, {
     toast, sound: playSound,
+    ai, onAISaved: () => refreshAI(),
     onChange: () => { sbUser = store.user; accountSettingsView(); },
     onSync: () => syncNow(true),
     onLogout: async () => {
@@ -1287,7 +1303,7 @@ function route() {
 
 const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => playSound(k), confirm: m => Promise.resolve(confirm(m)) });
 function refreshAI() {
-  ai.refresh().then(() => { if (view.name === "settings" && location.hash === "#/settings/ai") aiSettingsView(); if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; return ai.offerLegacy(); })
+  ai.refresh().then(() => { if (["nokey", "error"].includes(tr.state)) tr.state = "idle"; return ai.offerLegacy(); })
     .catch(e => console.warn("AI 设置读取失败", e?.message || e));
 }
 
@@ -1298,18 +1314,18 @@ function refreshAI() {
   refreshAI();
   window.addEventListener("hashchange", route);
   $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
-  document.addEventListener("click", e => { if (e.target.closest("[data-tab], .set-row, #back, a.book, #close")) playSound("navigate"); }, true);
+  document.addEventListener("click", e => { if (e.target.closest("[data-tab], .ui-setrow, .ui-back, a.book, #close")) playSound("navigate"); }, true);
   // 按钮按下反馈（#91，规格 D）：按选择器给现有按钮加类型，不改各处模板；开关整行在 chk() 里
   installPress({
     sound: k => playSound(k, true),
     map: {
       primary: 'button:not([class]), button[class=""]',
       secondary: "button.secondary, button.ghost, button.danger, a.btn, label.btn, .addv",
-      icon: ".icon-btn, .more-btn, .say, .smore, #qbtn, #back",
-      row: ".set-row, #tabs a, details > summary", // 设置分类、底部标签、账号页「修改密码」展开（T-48）
+      icon: ".icon-btn, .more-btn, .say, .smore, #qbtn",
+      row: "#tabs a, details > summary", // 设置分类、底部标签、账号页「修改密码」展开（T-48）
       card: "a.book",
     },
-    quiet: ".addv, #rd-save, #back, #close", // 这些按钮 App 自己放成功音或翻页音，按下时不再放点击音（免得响两声，R100-1）
+    quiet: ".addv, #rd-save, .ui-back, #close", // 这些按钮 App 自己放成功音或翻页音，按下时不再放点击音（免得响两声，R100-1）
   });
   window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });
   window.addEventListener("pagehide", () => { if (view.name === "read") savePos(); });
