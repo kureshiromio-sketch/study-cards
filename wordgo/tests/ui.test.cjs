@@ -1417,6 +1417,54 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok(`T77 ${skin} ${theme} 没有脚本错误`, !p.errors.length, p.errors.join(';'));
     await c.close(); }
 
+  // T78 主页数字可点开清单（#95）：底部拉出列表弹层、数量和主页一致、点行显示释义、下滑或点遮罩关闭不跳转；词汇量分段清单；点「每轮」直接改
+  { const now = Date.now();
+    const { c, p } = await ctx({ items: base([item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: now, due: 1 }), item('wgw', 'wgw_en_water', { n: 1, iv: 3, ef: 2.5, lap: 0, first: 1, due: now + 5 * 86400000 })], 3), settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+    const num = k => p.$eval(`[data-list="${k}"] b`, e => +e.textContent);
+    const openList = async k => { await p.click(`[data-list="${k}"]`); await p.waitForSelector('.lsheet'); await p.waitForTimeout(350); return p.evaluate(() => ({ n: document.querySelectorAll('.lsheet .lrow').length, head: document.querySelector('.lsheet .vb-head').textContent, words: [...document.querySelectorAll('.lsheet .lrow')].map(r => r.dataset.w) })); };
+    const closeMask = async () => { await p.mouse.click(195, 40); await p.waitForTimeout(300); return !(await p.$('.lsheet')); };
+    const hash0 = await p.evaluate(() => location.hash);
+    const due = await openList('due');
+    ok('T78 点「待复习」：底部拉出清单，词和数量与主页一致', due.n === await num('due') && due.words.includes('apple') && /待复习/.test(due.head), JSON.stringify(due));
+    await p.click('.lsheet .lrow'); const opened = await p.$eval('.lsheet .lrow', r => r.classList.contains('open') && getComputedStyle(r.querySelector('.vb-m span')).visibility === 'visible');
+    ok('T78 点清单的一行显示释义（只看，不跳转）', opened && await p.evaluate(() => location.hash) === hash0, '');
+    ok('T78 点遮罩关闭清单，留在主页', await closeMask() && await p.evaluate(() => location.hash) === hash0 && !!(await p.$('.est-card')), '');
+    const fresh = await openList('fresh'); await closeMask();
+    ok('T78 点「今日新词」：数量一致', fresh.n === await num('fresh') && fresh.words.includes('apple') && !fresh.words.includes('water'), JSON.stringify(fresh));
+    for (const k of ['learning', 'mastered']) { const r = await openList(k); const n = await num(k); ok(`T78 点「${k === 'learning' ? '学习中' : '已掌握'}」：数量一致`, r.n === n || (n > 200 && r.n === 200), `${r.n}/${n}`); await closeMask(); }
+    // 几千个词：分批画，先画 200 行，滑到底再加
+    const t0 = Date.now(); const left = await openList('left'); const ms = Date.now() - t0; const nLeft = await num('left');
+    const head = await p.$eval('.lsheet .vb-head', e => e.textContent);
+    await p.$eval('.ls-body', e => { e.scrollTop = e.scrollHeight; }); await p.waitForTimeout(200);
+    const more = await p.$$eval('.lsheet .lrow', r => r.length);
+    ok('T78 「未学习」几千个词：标题数和主页一致，先画 200 行，滑到底再加载，打开不卡', nLeft > 1000 && head.includes(`${nLeft} 个单词`) && left.n === 200 && more === 400 && ms < 3000, `${nLeft} ${left.n} ${more} ${ms}ms`);
+    // 下滑关闭（真实触摸）
+    const cdp = await c.newCDPSession(p);
+    const tp = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] });
+    const top = await p.$eval('.lsheet', e => e.getBoundingClientRect().top + 8);
+    await tp('touchStart', top); for (let d = 20; d <= 160; d += 20) await tp('touchMove', top + d); await tp('touchEnd'); await p.waitForTimeout(350);
+    ok('T78 从顶部向下滑关闭清单', !(await p.$('.lsheet')) && !(await p.$('.wsheet-out')), '');
+    await p.click('[data-list="left"]'); await p.waitForSelector('.lsheet'); await p.waitForTimeout(350);
+    await tp('touchStart', top); await tp('touchMove', top + 30); await tp('touchEnd'); await p.waitForTimeout(350);
+    ok('T78 只下滑一点：弹回，不关闭', !!(await p.$('.lsheet')) && await p.$eval('.lsheet', e => e.style.transform === ''), '');
+    await closeMask();
+    // 词汇量：分段清单
+    await p.click('[data-list="vocab"]'); await p.waitForSelector('.lsheet .band-head'); await p.waitForTimeout(300);
+    const bands = await p.$$eval('.lsheet .band-head', h => h.map(x => x.textContent));
+    await p.click('.lsheet .band-head'); await p.waitForTimeout(200);
+    const bandRows = await p.$$eval('.lsheet .band-list .lrow', r => r.length);
+    ok('T78 点「词汇量」：按词频分段列出估计认识率，点开一段列出估计认识的词', bands.length > 3 && /第 1–/.test(bands[0]) && /估计认识 \d+%/.test(bands[0]) && bandRows > 0, `${bands.slice(0, 2)} ${bandRows}`);
+    await closeMask();
+    // 每轮：直接改，学习计划一致
+    await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]');
+    await p.click('.menu button[data-i="3"]'); await p.waitForTimeout(300);
+    const r1 = await p.$eval('#round-edit b', e => e.textContent);
+    await p.goto(BASE + '#/plan'); await p.waitForSelector('#pl-round'); const on = await p.$eval('#pl-round button.on', e => e.dataset.v);
+    ok('T78 点「每轮」直接改成 30，主页和学习计划一致', r1 === '30' && on === '30', `${r1} ${on}`);
+    ok('T78 没有脚本错误', !p.errors.length, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
