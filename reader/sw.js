@@ -1,7 +1,7 @@
 // 书读的离线缓存（只管 shudu- 开头的缓存，不动其他 App 的）
 const CACHE = "shudu-1.04"; // 跟 reader.js 的 VERSION 一起改
 const DICT = "shudu-dict-v1"; // 分词词典、音标词典、第三方库：大文件，下载一次就一直用缓存
-const SHELL = ["./", "index.html", "reader.css", "reader.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js", "../shared/kuromoji.js"];
+const SHELL = ["./", "index.html", "reader.css", "reader.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js", "../shared/ai-call.js", "../shared/kuromoji.js", "../shared/press.js", "../shared/press.css"];
 // ---- 共用的日语分词库缓存：这一段在 reader/sw.js 和 wordgo/sw.js 里必须逐字相同（tests/integration/vendor.test.cjs 会核对）----
 // 日语分词库和词典在根目录 vendor/kuromoji/（约 18 MB），书读和单词go 共用同一份缓存：下载一次就一直用，不随 App 版本删除。
 // 缓存名不能以任何 App 的缓存前缀（study-cards- shudu- wordgo- zhiwanwu-）开头，否则会被各自的清理删掉。
