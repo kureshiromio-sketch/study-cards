@@ -48,6 +48,7 @@ async function ctx(opts = {}) {
     }
     st.calls++; st.bodies.push(body);
     if (st.hold) await st.hold;
+    if (st.sentFn) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(st.sentFn(u, body)) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } }) }); // 日韩：测试自己给回答
     if (st.mode === '429') return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":{"message":"rate limited"}}' });
     if (st.mode === 'badjson') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: 'not json at all' } }] }) });
     const items = words.map(w => ({ word: w, s: st.mode === 'hard'
@@ -403,6 +404,26 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const kn = await p.textContent('#view');
     ok('T57 韩语词库：初级、中级、高级词汇和常用词', ['初级词汇', '中级词汇', '高级词汇', '常用 5,000 词'].every(x => kn.includes(x)), kn.slice(0, 300));
     ok('T57 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T58 日语例句（#62）：请求用日语提示、目标词标词键；收下时用 kuromoji 分词，存 t 和 k（不存 en）；显示时有汉字的词注假名、目标词连同助动词加粗；长按句中的词弹出这个词的小卡片
+  { const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3 })], 1) });
+    st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私はそう思います。', '明日は雨だと思う。', 'それはいいと思いました。', '母も同じことを思った。', '友達もそう思っています。'].map((t, i) => ({ t, m: '想', p: 'v' })) })) });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/word/' + encodeURIComponent('思う|おもう')); await p.waitForSelector('.study-card .all-sents .s', { timeout: 60000 });
+    const sys = st.bodies[0]?.messages[0].content || '', u = st.bodies[0]?.messages[1].content || '';
+    ok('T58 请求：日语提示，目标写词头和读音、标出词键', /Japanese vocabulary app/.test(sys) && u.includes('思う') && u.includes('[id: 思う|おもう]') && /"t"/.test(u), u.slice(0, 200));
+    const v = await p.$$eval('.study-card .all-sents .s .s-txt', a => a.map(x => ({ b: (y => y ? [...y.childNodes].map(function g(n) { return n.nodeName === 'RT' ? '' : n.childNodes.length ? [...n.childNodes].map(g).join('') : n.textContent; }).join('') : '')(x.querySelector('b')), rt: [...x.querySelectorAll('rt')].map(r => r.textContent), tk: x.querySelectorAll('.tk').length, txt: [...x.childNodes].map(function f(n) { return n.nodeName === 'RT' ? '' : n.childNodes.length ? [...n.childNodes].map(f).join('') : n.textContent; }).join('') })));
+    ok('T58 显示 3 句；目标词加粗（思います / 思う / 思いました）', v.length === 3 && v.every(x => /^思/.test(x.b)) && v.some(x => x.b === '思います'), JSON.stringify(v));
+    ok('T58 有汉字的词注假名（私 → わたし、思 → おも），去掉注音后文字和原句一样', v.some(x => x.rt.includes('わたし')) && v.every(x => x.rt.includes('おも')) && v.every(x => ['私はそう思います。', '明日は雨だと思う。', 'それはいいと思いました。', '母も同じことを思った。', '友達もそう思っています。'].includes(x.txt)), JSON.stringify(v.map(x => [x.txt, x.rt])));
+    await p.screenshot({ path: '/tmp/wordgo-ja-card.png' });
+    const rec = (await idbAll(p)).find(x => x.id === 'wgs_ja_思う|おもう');
+    ok('T58 存储：wgs_ja_<词键>，句子字段 t 和分词结果 k，没有 en', !!rec && rec.data.s.length >= 3 && rec.data.s.every(x => typeof x.t === 'string' && Array.isArray(x.k) && x.k.length > 2 && !('en' in x)), JSON.stringify(rec?.data.s?.[0]).slice(0, 200));
+    // 长按句中的「私」：弹出「私」的小卡片
+    const box = await p.evaluate(() => { const t = [...document.querySelectorAll('.study-card .all-sents .s .tk')].find(x => x.dataset.b === '私'); if (!t) return null; const b = t.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, t.dataset.k]; });
+    if (box) { await p.mouse.move(box[0], box[1]); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300); }
+    const sh = await p.evaluate(() => ({ w: document.querySelector('.wsheet .w')?.textContent || '', none: !!document.querySelector('.wsheet .sheet-none') }));
+    ok('T58 长按「私」弹出「私」的小卡片', !!box && /私/.test(sh.w) && !sh.none && /^私\|/.test(box[2]), JSON.stringify({ box, sh }));
+    ok('T58 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });

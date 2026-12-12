@@ -263,7 +263,7 @@ export function partialSentences(text) {
       if (ch === '"') inStr = true; else if (ch === "{") depth++; else if (ch === "}") { depth--; if (!depth) break; }
     }
     if (j >= text.length) break; // 这个对象还没写完
-    try { const o = JSON.parse(text.slice(i, j + 1)); if (o && typeof o.en === "string" && o.en.trim()) out.push(o); } catch {}
+    try { const o = JSON.parse(text.slice(i, j + 1)); if (o && typeof (o.en ?? o.t) === "string" && (o.en ?? o.t).trim()) out.push(o); } catch {} // 日韩的句子字段是 t
     i = j + 1;
   }
   return out;
@@ -290,4 +290,46 @@ export function sseText(buf, chunk) {
     } catch {}
   }
   return { text, buf: rest, stop };
+}
+
+
+// ---------- 日语例句（#62）----------
+// 句子生成时先用 kuromoji 分好词，存成 k = [[表层, 原形, 品词, 细分, 读音(片假名)], …]，读取、显示时同步用（分词库要下载约 18MB，只在生成时用）
+export const kata2hira = s => String(s || "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+export const jaPack = toks => toks.map(t => [t.surface_form, !t.basic_form || t.basic_form === "*" ? t.surface_form : t.basic_form, t.pos || "", t.pos_detail_1 || "", t.reading || ""]);
+// 不算生词的：助词、助动词、符号；数词；只有标点、数字、空白、拉丁字母的
+const JA_FREE = new Set(["助詞", "助動詞", "記号", "フィラー"]);
+const JA_PLAIN = /^[\s\p{P}\p{S}\p{N}A-Za-zＡ-Ｚａ-ｚ]+$/u;
+// 句中每个词的字符位置
+function jaOffsets(k) { const o = []; let p = 0; for (const t of k) { o.push(p); p += t[0].length; } o.push(p); return o; }
+// 目标词的位置：一个词的原形（或表层）是目标的表记、读音或别的写法；或者连续几个词拼起来（前面取表层、最后一个取原形）等于它们，最多 4 个词
+export function jaTargetSpans(k, target, forms = []) {
+  const [head, rd] = String(target).split("|");
+  const keys = new Set([head, rd, ...forms].filter(Boolean));
+  const off = jaOffsets(k), out = [];
+  for (let i = 0; i < k.length; i++) {
+    if (JA_FREE.has(k[i][2]) && !keys.has(k[i][0])) continue;
+    let pre = "";
+    for (let j = i; j < Math.min(k.length, i + 4); j++) {
+      if (keys.has(pre + k[j][1]) || keys.has(pre + k[j][0])) { out.push([off[i], off[j + 1], i, j + 1]); i = j; break; }
+      pre += k[j][0];
+    }
+  }
+  return out;
+}
+// lookup(原形, 这个词) → 词库里的候选词键（最可信的在前）；known(词键) → 是否掌握
+export function checkJa(k, target, lookup, known, forms = []) {
+  const spans = jaTargetSpans(k, target, forms);
+  const inT = new Set(); for (const [, , a, b] of spans) for (let i = a; i < b; i++) inT.add(i);
+  const unknown = [], names = [];
+  k.forEach((t, idx) => {
+    if (inT.has(idx)) return;
+    const [sf, base, pos, p1] = t;
+    if (JA_FREE.has(pos) || p1 === "数" || JA_PLAIN.test(sf)) return;
+    if (p1 === "固有名詞") { if (!names.includes(sf)) names.push(sf); return; }
+    const c = lookup(base, t);
+    if (!c.length) { if (p1 === "非自立" || p1 === "接尾" || pos === "接頭詞") return; if (!unknown.includes(base)) unknown.push(base); return; }
+    if (!known(c[0]) && !unknown.includes(c[0])) unknown.push(c[0]);
+  });
+  return { hit: spans.length > 0, spans, unknown, names, extra: unknown.length + names.length };
 }
