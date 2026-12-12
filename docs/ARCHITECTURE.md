@@ -65,6 +65,7 @@
   - 书读：`rb rbt rbx rbg rbp`。见 `reader/reader.js`。
   - 单词go：`wgt wgw wgs wgc wgn wgconf`。见 `wordgo/wordgo.js`。
   - 单词本各 App 共用：deck `vocabulary-book`。
+- 记录的 `id` 可以含任意字符（日语 `表记|读音`、韩语 `词#同形号`、空格、引号、反斜杠）。`shared/db-guard.js` 拼 PostgREST 过滤条件时一律用 `pgQuote()` 加引号转义，按 id 列表查询时用 `idBatches()` 按网址长度分批（#81）。词键本身的要求（NFC、上线后不变）见 #59。
 - 本机数据放在 IndexedDB `study-cards`，四个 App 共用。记录带账号归属，换账号时原子切换，标了 `local` 的记录永不上传。
 - AI 相关的表和函数：
   - 迁移 002：`ai_keys`、`ai_prefs`、`ai_usage`，密钥本身在 Supabase Vault。能读出密钥明文的函数只给 `service_role`。
