@@ -269,6 +269,10 @@ function dotsThatFit(input, last4) {
 // 三栏上限并排所需的最小宽度：最长的名称「每日 token 数上限」12px 时约 96px，三栏加两处间距。
 // 容器比这窄（约 360 宽及以下的手机）时，三栏改为各占一行，名称不会互相压住（#68）。
 const LIMS_ROW = 306;
+// 并排时名称小一号、输入框内边距窄一些才放得下；各占一行时不加这些，和同页其他栏目一样（R80-2）。
+// 按容器宽度切换，和上面的换行用同一个宽度；不支持容器查询的旧浏览器一律用并排的样式。
+const LIMS_TIGHT = ".ai-lims label{font-size:12px!important;letter-spacing:-.2px!important}.ai-lims input{padding-left:6px!important;padding-right:6px!important}";
+const LIMS_CSS = `.ai-lims{container-type:inline-size}@container (min-width:${LIMS_ROW}px){${LIMS_TIGHT}}@supports not (container-type:inline-size){${LIMS_TIGHT}}`;
 // 设置里的「AI 服务」一节（服务商、接口地址、API 密钥、模型、上限、用量）。放在账号页里（shared/account.js），三个 App 共用。
 // opts: { toast, sound(kind), onSaved, defaultModel(p) }
 export function renderAISettings(el, ai, opts = {}) {
@@ -291,9 +295,10 @@ export function renderAISettings(el, ai, opts = {}) {
     <label for="ai-model">模型</label>
     <select id="ai-model">${P.models.map(m => `<option value="${esc(m[0])}" ${listed && m[0] === cur ? "selected" : ""}>${esc(m[1])}</option>`).join("")}<option value="" ${listed ? "" : "selected"}>自定义</option></select>
     <input id="ai-model-custom" value="${listed ? "" : esc(cur)}" placeholder="模型名称" autocomplete="off" style="margin-top:6px;${listed ? "display:none" : ""}">
+    <style>${LIMS_CSS}</style>
     <div class="ai-lims" style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin-top:6px">
       ${[["ai-lim", "每日请求数上限", lim.daily_requests, ""], ["ai-hour", "每小时请求数上限", lim.hourly_requests, ""], ["ai-tok", "每日 token 数上限", lim.daily_tokens || "", "—"]].map(([id, t, v, ph]) =>
-        `<div style="flex:1 1 calc((${LIMS_ROW}px - 100%) * 999);min-width:0"><label for="${id}" style="font-size:12px;white-space:nowrap;letter-spacing:-.2px">${t}</label><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v}" placeholder="${ph}" style="width:100%;min-width:0;box-sizing:border-box;padding-left:6px;padding-right:6px"></div>`).join("")}
+        `<div style="flex:1 1 calc((${LIMS_ROW}px - 100%) * 999);min-width:0"><label for="${id}" style="white-space:nowrap">${t}</label><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v}" placeholder="${ph}" style="width:100%;min-width:0;box-sizing:border-box"></div>`).join("")}
     </div>
     <div class="kv" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px"><span style="white-space:nowrap">用量</span><b id="ai-used" style="text-align:right;font-size:13px">—</b></div>
     <button id="ai-save" style="width:100%;margin-top:10px">保存</button>`;
