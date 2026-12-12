@@ -8,6 +8,12 @@
 // - 不能点的（disabled、aria-disabled="true"）：不加 .is-pressed、不出声。
 // 开关整行：switchRow({ id, label, checked }) 返回一行 HTML；点这一行任何位置都切换，切换后在这一行上派发 change 事件（detail.checked）。
 //   键盘：空格、回车切换。读屏软件读作「开关」和开关状态（role="switch"、aria-checked），里面的圆钮只是显示（aria-hidden）。
+// 现有的勾选框也能直接变成开关整行：<label data-press="switch"><span>文字</span><input type="checkbox" role="switch"></label>。
+//   label 本来就整行可点，切换和 change 事件都是浏览器原生的，App 原来的 onchange 不用改；press.js 只加按下反馈、开 / 关音和震动。
+// 不想逐个改模板时，可以传 map：{ primary: "button.big", secondary: "button.ghost", ... }，按选择器自动给元素加 data-press
+//   （页面后来加的元素也会加上；已经写了 data-press 的不覆盖）。
+// App 自己的点击音：press.js 出声后 150ms 内 App 再发「click」会重复，App 的音效函数里先问 pressedRecently()，是 true 就不发。
+//   列表行、卡片按规格不出声，所以按过它们之后 App 的「click」也会被跳过。
 export const PRESS_CANCEL_PX = 12;
 const SOUND = { primary: "click", secondary: "click", icon: "tap" };
 const VIBRATE = new Set(["primary", "switch"]);
@@ -19,14 +25,30 @@ export function switchRow({ id = "", label = "", checked = false, disabled = fal
 export const isOn = el => el?.getAttribute("aria-checked") === "true";
 export function setSwitch(el, on) { if (el) el.setAttribute("aria-checked", on ? "true" : "false"); }
 
-const typeOf = el => (el.classList.contains("press-switch") ? "switch" : el.dataset.press || "");
-const disabledEl = el => el.disabled || el.getAttribute("aria-disabled") === "true" || !!el.closest("fieldset:disabled");
+const typeOf = el => (el.classList.contains("press-switch") || el.dataset.press === "switch" ? "switch" : el.dataset.press || "");
+const nativeBox = el => (el.tagName === "LABEL" ? el.querySelector('input[type="checkbox"]') : null);
+let lastPressAt = 0;
+export const pressedRecently = (ms = 150) => Date.now() - lastPressAt < ms;
+const disabledEl = el => el.disabled || el.getAttribute("aria-disabled") === "true" || !!el.closest("fieldset:disabled") || !!nativeBox(el)?.disabled;
 
-export function installPress({ sound = () => {}, root = document, vibrate = true } = {}) {
+const TYPES = ["primary", "secondary", "icon", "row", "card", "switch"];
+export function installPress({ sound = () => {}, root = document, vibrate = true, map = null } = {}) {
   if (root.__pressInstalled) return root.__pressInstalled;
+  let mo = null;
+  if (map) {
+    const entries = TYPES.filter(t => map[t]).map(t => [t, map[t]]);
+    const tag = () => { for (const [t, sel] of entries) for (const el of root.querySelectorAll(sel)) if (!el.dataset.press && !el.classList.contains("press-switch")) el.dataset.press = t; };
+    let queued = false;
+    tag();
+    if (typeof MutationObserver === "function") {
+      mo = new MutationObserver(() => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; tag(); }); } });
+      mo.observe(root.documentElement || root, { childList: true, subtree: true });
+    }
+  }
   let cur = null; // { el, id, x, y, rect, cancelled }
   let suppress = null, suppressAt = 0; // 取消后紧跟着（600ms 内）的那次 click 不算
   const find = t => t?.closest?.(".press-switch, [data-press]") || null;
+  const mark = () => { lastPressAt = Date.now(); };
   const buzz = type => { if (vibrate && VIBRATE.has(type) && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") { try { navigator.vibrate(10); } catch {} } };
   const play = name => { if (name) { try { sound(name); } catch (e) { console.error(e); } } };
   const release = () => { if (cur) { cur.el.classList.remove("is-pressed"); cur = null; } };
@@ -54,13 +76,19 @@ export function installPress({ sound = () => {}, root = document, vibrate = true
     if (!el) return;
     if (disabledEl(el)) { if (el.classList.contains("press-switch")) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const type = typeOf(el);
+    if (type === "switch" && nativeBox(el)) {
+      // 原生勾选框：点 label 时浏览器先在 label 上派发一次 click，再在勾选框上派发一次；只在勾选框那次（状态已经切换）出声
+      if (e.target !== nativeBox(el)) return;
+      mark(); play(e.target.checked ? "on" : "off"); buzz(type); return;
+    }
     if (type === "switch") {
+      mark();
       const on = !isOn(el); setSwitch(el, on);
       play(on ? "on" : "off"); buzz(type);
       el.dispatchEvent(new CustomEvent("change", { bubbles: true, detail: { checked: on } }));
       return;
     }
-    play(SOUND[type]); buzz(type);
+    mark(); play(SOUND[type]); buzz(type);
   };
   const key = e => {
     const el = e.target?.classList?.contains("press-switch") ? e.target : null; if (!el || disabledEl(el)) return;
@@ -72,7 +100,7 @@ export function installPress({ sound = () => {}, root = document, vibrate = true
   root.addEventListener("pointercancel", pcancel, true);
   root.addEventListener("click", clickCapture, true);
   root.addEventListener("keydown", key);
-  const off = () => { for (const [t, f, c] of [["pointerdown", down, true], ["pointermove", move, true], ["pointerup", up, true], ["pointercancel", pcancel, true], ["click", clickCapture, true], ["keydown", key, false]]) root.removeEventListener(t, f, c); root.__pressInstalled = null; };
+  const off = () => { mo?.disconnect(); for (const [t, f, c] of [["pointerdown", down, true], ["pointermove", move, true], ["pointerup", up, true], ["pointercancel", pcancel, true], ["click", clickCapture, true], ["keydown", key, false]]) root.removeEventListener(t, f, c); root.__pressInstalled = null; };
   root.__pressInstalled = { off };
   return root.__pressInstalled;
 }

@@ -29,6 +29,10 @@
 <div class="card row-wrap"><button id="b-sec" class="secondary" data-press="secondary">稍后再说</button><button id="b-icon" class="icon" data-press="icon" aria-label="菜单">☰</button><button class="icon" data-press="icon" aria-label="更多">⋯</button></div>
 <h2>开关（整行可点）</h2>
 <div class="card" id="sw-box"></div>
+<h2>原生勾选框做的开关</h2>
+<div class="card"><label id="n-a" data-press="switch"><span>朗读时自动滚动</span><input type="checkbox" role="switch" id="n-a-box"></label><label id="n-off" data-press="switch"><span>不能改的项</span><input type="checkbox" role="switch" disabled></label></div>
+<h2>按选择器自动加（App 不改模板时）</h2>
+<div class="card row-wrap" id="m-box"><button id="m-big" class="primary big">下一个</button><button id="plain" class="secondary">没有按下反馈的按钮</button></div>
 <h2>列表行</h2>
 <div class="list"><div id="r-1" data-press="row">显示</div><div data-press="row">声音</div><div data-press="row">账号与同步</div></div>
 <h2>卡片</h2>
@@ -37,21 +41,26 @@
 <div id="log"></div>
 
 <script type="module">
-import { installPress, switchRow } from "../../shared/press.js";
+import { installPress, switchRow, pressedRecently } from "../../shared/press.js";
 const $ = s => document.querySelector(s);
-window.__sounds = []; window.__clicks = []; window.__changes = []; window.__vib = [];
+window.__sounds = []; window.__clicks = []; window.__changes = []; window.__vib = []; window.__appsfx = []; window.__nchg = [];
 // 演示用的音效：短促的合成音（正式接入时用各 App 现有的互动音和音量设置）
 let ac = null;
 const tone = (f, ms) => { try { ac ||= new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + ms / 1000); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000); } catch {} };
 const FREQ = { click: [660, 60], tap: [880, 40], on: [990, 70], off: [520, 70] };
 const log = m => { const el = $("#log"); el.textContent = (m + "\n" + el.textContent).split("\n").slice(0, 6).join("\n"); };
-installPress({ sound: n => { window.__sounds.push(n); tone(...(FREQ[n] || [600, 50])); } });
+installPress({ sound: n => { window.__sounds.push(n); tone(...(FREQ[n] || [600, 50])); }, map: { primary: "button.big", secondary: "button.ghost" } });
+// 模拟 App 自己的点击音：press.js 刚出过声（或按的是不出声的行、卡片）就不再发
+const appClick = () => { if (!pressedRecently()) window.__appsfx.push("click"); };
+$("#m-big").addEventListener("click", appClick); $("#plain").addEventListener("click", appClick); $("#r-1").addEventListener("click", appClick);
+$("#n-a-box").addEventListener("change", e => window.__nchg.push(e.target.checked));
+setTimeout(() => { const b = document.createElement("button"); b.id = "m-late"; b.className = "ghost"; b.textContent = "后来加的按钮"; $("#m-box").append(b); }, 50);
 $("#sw-box").innerHTML = switchRow({ id: "s-auto", label: "自动朗读", checked: true }) + switchRow({ id: "s-zh", label: "显示中文释义" }) + switchRow({ id: "s-off", label: "不能改的项", disabled: true });
 document.addEventListener("click", e => { const t = e.target.closest("[data-press], .press-switch"); if (t) { window.__clicks.push(t.id || t.textContent.trim()); log("点击：" + (t.textContent.trim() || t.getAttribute("aria-label"))); } });
 document.addEventListener("change", e => { if (e.target.classList?.contains("press-switch")) { window.__changes.push([e.target.id, e.detail.checked]); log(`开关「${e.target.textContent.trim()}」：${e.detail.checked ? "开" : "关"}`); } });
 $("#t-gull").onclick = () => { document.documentElement.dataset.skin = "gull"; document.documentElement.dataset.theme = "light"; };
 $("#t-dog").onclick = () => { document.documentElement.dataset.skin = "dog"; document.documentElement.dataset.theme = "light"; };
 $("#t-dark").onclick = () => { document.documentElement.dataset.theme = "dark"; };
-window.__ready = true;
+setTimeout(() => { window.__ready = true; }, 100);
 </script>
 </html>

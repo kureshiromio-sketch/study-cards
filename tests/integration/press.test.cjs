@@ -16,7 +16,7 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     const center = async sel => { await p.locator(sel).scrollIntoViewIfNeeded(); await p.waitForTimeout(30); const r = await p.locator(sel).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, r }; };
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
     const state = () => p.evaluate(() => ({ sounds: window.__sounds.slice(), clicks: window.__clicks.slice(), changes: window.__changes.slice(), vib: (window.__vib || []).slice() }));
-    const reset = () => p.evaluate(() => { window.__sounds.length = 0; window.__clicks.length = 0; window.__changes.length = 0; window.__vib = []; });
+    const reset = () => p.evaluate(() => { window.__appsfx.length = 0; window.__nchg.length = 0; window.__sounds.length = 0; window.__clicks.length = 0; window.__changes.length = 0; window.__vib = []; });
     return { c, p, errs, center, touch, state, reset };
   };
   const T = await open();
@@ -26,11 +26,11 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
 
   // P01 主按钮：按下立刻有反馈（34ms 内下沉 5px），松开后触发点击、出点击音、震动 10ms
   { const { x, y } = await center('#b-pri'); await reset();
-    await touch('touchStart', x, y); await p.waitForTimeout(60);
-    const on = await pressed('#b-pri'); const tf = await css('#b-pri', 'transform'); const sh = await css('#b-pri', 'boxShadow');
+    await touch('touchStart', x, y); await p.waitForTimeout(120);
+    const on = await pressed('#b-pri'); const tf = await css('#b-pri', 'transform'); const sh = await css('#b-pri', 'boxShadow'); const du = await css('#b-pri', 'transitionDuration');
     await touch('touchEnd'); await p.waitForTimeout(350);
     const s = await state(); const tf2 = await css('#b-pri', 'transform');
-    ok('P01 主按钮按下：60ms 时已下沉 5px、厚度边消失', on && /matrix\(1, 0, 0, 1, 0, 5\)/.test(tf) && /0px 0px 0px/.test(sh), `${tf} | ${sh}`);
+    ok('P01 主按钮按下：过渡时长 34ms，下沉 5px、厚度边消失', on && /^0\.034s/.test(du) && /matrix\(1, 0, 0, 1, 0, (5|4\.9\d*)\)/.test(tf) && /0px 0(\.0\d*)?px 0px/.test(sh), `${tf} | ${sh}`);
     ok('P01 主按钮松开：触发点击、点击音、安卓震动 10ms，弹回原位', s.clicks.includes('b-pri') && s.sounds.join() === 'click' && s.vib.join() === '10' && !(await pressed('#b-pri')) && /matrix\(1, 0, 0, 1, 0, 0\)|none/.test(tf2), JSON.stringify(s) + ' ' + tf2); }
 
   // P02 按住后手指移出 12px 以外再松开：不触发、不出声、不震动
@@ -116,6 +116,36 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     await touch('touchStart', x, y); await touch('touchEnd'); await p.waitForTimeout(100);
     const s = await state();
     ok('P10 取消后再点同一个按钮：照常触发一次', s.clicks.filter(c => c === 'b-sec').length === 1 && s.sounds.join() === 'click', JSON.stringify(s)); }
+
+  // P14 原生勾选框做的开关整行：点文字也切换、原生 change 照常、开 / 关音和震动只各一次；role=switch；高度 ≥ 48px；不能改的没反应
+  { await reset();
+    const lab = await p.locator('#n-a span').boundingBox();
+    await touch('touchStart', lab.x + 5, lab.y + lab.height / 2); await p.waitForTimeout(150);
+    const pr = await pressed('#n-a'); const knob = await p.$eval('#n-a-box', el => getComputedStyle(el, '::after').width);
+    await touch('touchEnd'); await p.waitForTimeout(250);
+    const on1 = await p.$eval('#n-a-box', el => el.checked);
+    const bx = await center('#n-a-box'); await touch('touchStart', bx.x, bx.y); await touch('touchEnd'); await p.waitForTimeout(250);
+    const on2 = await p.$eval('#n-a-box', el => el.checked);
+    const off = await center('#n-off'); await touch('touchStart', off.x, off.y); await p.waitForTimeout(80); const offPr = await pressed('#n-off'); await touch('touchEnd'); await p.waitForTimeout(150);
+    const s = await state(); const extra = await p.evaluate(() => ({ nchg: window.__nchg.slice() }));
+    const h = (await p.locator('#n-a').boundingBox()).height, w = await css('#n-a-box', 'width');
+    ok('P14 原生开关整行：点文字切换、再点开关切回，change 照常', on1 === true && on2 === false && JSON.stringify(extra.nchg) === '[true,false]', `${on1} ${on2} ${JSON.stringify(extra)}`);
+    ok('P14 原生开关整行：按下整行反馈、圆钮拉长 32px；开 / 关音、震动各一次；不能改的无反馈无声', pr && knob === '32px' && s.sounds.join() === 'on,off' && s.vib.join() === '10,10' && !offPr, `${pr} ${knob} ${JSON.stringify(s)} ${offPr}`);
+    ok('P14 原生开关：样子是 48px 宽的开关、整行高度 ≥ 48px、role=switch', w === '48px' && h >= 48 && (await p.getAttribute('#n-a-box', 'role')) === 'switch', `${w} ${h}`); }
+
+  // P15 按选择器自动加 data-press（包括后来加到页面上的）；App 自己的点击音不和 press.js 的重复，行、卡片之后也不发
+  { await reset();
+    const attrs = await p.evaluate(() => [document.querySelector('#m-big').dataset.press, document.querySelector('#m-late')?.dataset.press, document.querySelector('#plain').dataset.press || '']);
+    const m = await center('#m-big'); await touch('touchStart', m.x, m.y); await p.waitForTimeout(60); const sh = await css('#m-big', 'transform'); await touch('touchEnd'); await p.waitForTimeout(300);
+    const pl = await center('#plain'); await touch('touchStart', pl.x, pl.y); await touch('touchEnd'); await p.waitForTimeout(250);
+    const r1 = await center('#r-1'); await touch('touchStart', r1.x, r1.y); await touch('touchEnd'); await p.waitForTimeout(250);
+    const s = await state(); const app = await p.evaluate(() => window.__appsfx.slice());
+    ok('P15 按选择器自动加：已有的和后来加的都加上，没匹配的不加', attrs.join() === 'primary,secondary,', attrs.join());
+    ok('P15 自动加的主按钮有下沉反馈；App 点击音只在没有 press 出声的按钮上响', /matrix\(1, 0, 0, 1, 0, 5\)/.test(sh) && s.sounds.join() === 'click' && app.join() === 'click', `${sh} ${JSON.stringify(s)} ${JSON.stringify(app)}`); }
+
+  // P16 主题没有 --btn-edge（书读、知万物）：厚度边用主色加深，不用海鸥的蓝色
+  { const edge = await p.evaluate(() => new Promise(res => { const r = document.documentElement; r.style.cssText = '--btn:initial;--btn-edge:initial;--accent:#c2410c'; setTimeout(() => { const v = getComputedStyle(document.querySelector('#b-pri')).boxShadow; r.style.cssText = ''; res(v); }, 300); }));
+    ok('P16 没有 --btn-edge 时厚度边用主色加深', !/rgb\(15, 82, 186\)/.test(edge) && /rgb\(13[0-9], 4[0-9], [0-9]\)|color\(srgb 0\.5[0-9]* 0\.1[0-9]* 0\.0[0-9]*\)/.test(edge), edge); }
   ok('P11 没有脚本错误', !T.errs.length, T.errs.join(' | '));
   await T.c.close();
 

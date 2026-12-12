@@ -1,10 +1,10 @@
 /* 按钮按下反馈（#91，方向 D，规格：单词go/设计稿/按钮互动/按钮互动规格-D定稿.md）。
    用法：给元素加 data-press="primary | secondary | icon | row | card"，开关整行用 shared/press.js 的 switchRow()。
    按下时 press.js 给元素加 .is-pressed；只用位移、缩放、颜色三种变化。
-   颜色跟各 App 的变量走：主色 --btn（没有时 --accent），厚度边 --btn-edge，浅色 --accent-soft。App 可以直接改下面三个变量。 */
+   颜色跟各 App 的变量走：主色 --btn（没有时 --accent），厚度边 --btn-edge（没有时用主色加深），浅色 --accent-soft。App 可以直接改下面三个变量。 */
 :root {
   --press-pri: var(--btn, var(--accent, #1E90FF));
-  --press-edge: var(--btn-edge, #0F52BA);
+  --press-edge: var(--btn-edge, color-mix(in srgb, var(--press-pri) 68%, #000));
   --press-chip: var(--accent-soft, #EAF4FF);
 }
 [data-press] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
@@ -42,11 +42,30 @@
 .press-switch[aria-disabled="true"].is-pressed { transform: none; background-color: transparent; }
 .press-switch[aria-disabled="true"].is-pressed .press-sw::after { width: 22px; }
 
+/* 原生勾选框做的开关整行：<label data-press="switch"><span>文字</span><input type="checkbox" role="switch"></label> */
+label[data-press="switch"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 12px; margin-left: -12px; margin-right: -12px;
+  border-radius: 12px; cursor: pointer; user-select: none; -webkit-user-select: none; transition: transform 200ms ease-out, background-color 200ms ease-out; }
+label[data-press="switch"].is-pressed { transform: scale(.98); background-color: var(--press-chip); transition-duration: 80ms; }
+label[data-press="switch"] > input[type="checkbox"] { -webkit-appearance: none; appearance: none; position: relative; flex: none; order: 2; width: 48px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 0;
+  border-radius: 14px; background: var(--line, #D6E7FB); cursor: pointer; transition: background-color 180ms ease-out; }
+label[data-press="switch"] > input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: left 180ms cubic-bezier(.3,.7,.4,1.4), width 180ms cubic-bezier(.3,.7,.4,1.4); }
+label[data-press="switch"] > input[type="checkbox"]:checked { background: var(--press-pri); }
+label[data-press="switch"] > input[type="checkbox"]:checked::after { left: 23px; }
+label[data-press="switch"].is-pressed > input[type="checkbox"]::after { width: 32px; transition-duration: 80ms; }
+label[data-press="switch"].is-pressed > input[type="checkbox"]:checked::after { left: 13px; }
+label[data-press="switch"] > input[type="checkbox"]:focus-visible { outline: 2px solid var(--press-pri); outline-offset: 2px; }
+label[data-press="switch"]:has(> input:disabled) { opacity: .45; cursor: default; }
+label[data-press="switch"]:has(> input:disabled).is-pressed { transform: none; background-color: transparent; }
+
 /* 系统「减少动态效果」：只变颜色，不位移、不缩放、不做过渡 */
 @media (prefers-reduced-motion: reduce) {
-  [data-press], .press-switch, .press-switch .press-sw, .press-switch .press-sw::after { transition: none !important; }
+  [data-press], .press-switch, .press-switch .press-sw, .press-switch .press-sw::after,
+  label[data-press="switch"] > input, label[data-press="switch"] > input::after { transition: none !important; }
   [data-press].is-pressed, .press-switch.is-pressed { transform: none !important; }
   [data-press="primary"].is-pressed { box-shadow: 0 5px 0 var(--press-edge); filter: brightness(.9); }
   .press-switch.is-pressed .press-sw::after { width: 22px; }
   .press-switch.is-pressed[aria-checked="true"] .press-sw::after { left: 23px; }
+  label[data-press="switch"].is-pressed > input::after { width: 22px; }
+  label[data-press="switch"].is-pressed > input:checked::after { left: 23px; }
 }
