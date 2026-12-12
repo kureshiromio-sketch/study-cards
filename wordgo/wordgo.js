@@ -1208,15 +1208,15 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card est-card">${langBtn()}<div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
+    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span><b>${t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">重新测试</a></div>
       ${t.lo != null ? `<div class="muted small">估计区间 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}${t.quality && t.quality !== "ok" ? " · 可信度低" : ""}</div>` : ""}</div>
-    <div class="card">
+    <div class="card book-card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
       <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span></div>
     </div>
-    <div class="card">
+    <div class="card go-card">
       <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b></span></div>
       <div class="stats big-stats round-line"><span>每轮 <b>${c.round}</b></span></div>
       <button id="go-learn" class="big" ${sL || canNew ? "" : "disabled"}>${sL ? `继续学习（剩余 ${sL.q.length}）` : canNew || !st.left ? "开始学习" : "今日新词已达每日上限"}</button>

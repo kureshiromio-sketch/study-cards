@@ -423,3 +423,30 @@ html[data-theme="dark"] .tk.sel { background: #2A5299; }
 .s-txt { padding-left: 34px; text-indent: -30px; }
 .sent-en { padding-left: 34px; text-indent: -34px; }
 .s-txt .tk, .sent-en .tk, .s-txt b, .sent-en b { text-indent: 0; }
+/* ---------- 小狗主页三层（#93）：顶区浅蓝、下沿圆角，右侧小狗；主卡片蓝色实心（待复习、今日新词、开始学习 / 复习）；下层词库信息平铺 ---------- */
+.est-mascot { display: none; }
+html[data-skin="dog"] body[data-page="home"] #view:has(> .est-card) { display: flex; flex-direction: column; }
+html[data-skin="dog"] body[data-page="home"] #view > .est-card { order: 1; }
+html[data-skin="dog"] body[data-page="home"] #view > .go-card { order: 2; }
+html[data-skin="dog"] body[data-page="home"] #view > .book-card { order: 3; }
+html[data-skin="dog"] .est-card { --dog-top: #DCEBFF; position: relative; background: var(--dog-top); box-shadow: none; border: 0; border-radius: 0 0 32px 32px;
+  margin: calc(-14px - env(safe-area-inset-top)) -16px 0; padding: calc(30px + env(safe-area-inset-top)) 24px 64px; }
+html[data-skin="dog"][data-theme="dark"] .est-card { --dog-top: #0B2D6B; }
+html[data-skin="dog"] .est-card .est { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 18px; padding-right: 0; }
+html[data-skin="dog"] .est-card .est span { font-size: 14px; color: var(--muted); }
+html[data-skin="dog"] .est-card .est b { font-size: 60px; line-height: 1.05; color: var(--text); }
+html[data-skin="dog"] .est-card .small-link { font-size: 14px; font-weight: 700; color: var(--accent); margin: 4px 0 6px; }
+html[data-skin="dog"] .est-card .est-mascot { display: block; position: absolute; right: 14px; bottom: 50px; width: 120px; height: 120px; }
+html[data-skin="dog"] .go-card { position: relative; z-index: 1; margin-top: -40px; background: var(--btn); color: #fff; border: 0; border-radius: 22px; box-shadow: 0 8px 20px rgba(0,35,102,.18); padding: 18px 20px 20px; }
+html[data-skin="dog"] .go-card .big-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+html[data-skin="dog"] .go-card .big-stats:not(.round-line) span { display: flex; flex-direction: column; font-size: 14px; color: rgba(255,255,255,.85); }
+html[data-skin="dog"] .go-card .big-stats:not(.round-line) b { color: #fff; font-size: 30px; line-height: 1.2; align-self: flex-start; }
+html[data-skin="dog"] .go-card .big-stats:not(.round-line) span + span b { border-bottom-color: var(--pop); }
+html[data-skin="dog"] .go-card .round-line { color: rgba(255,255,255,.85); font-size: 14px; margin-top: 2px; }
+html[data-skin="dog"] .go-card .round-line b { color: #fff; font-size: 15px; }
+html[data-skin="dog"] .go-card #go-learn, html[data-skin="dog"][data-theme="light"] .go-card #go-learn { background: #fff; color: var(--accent); box-shadow: none; margin-bottom: 0; border: 0; }
+html[data-skin="dog"] .go-card #go-review, html[data-skin="dog"][data-theme="light"] .go-card #go-review { background: #1874E0; color: #fff; border: 0; box-shadow: none; margin-bottom: 0; }
+html[data-skin="dog"] .go-card button.big:disabled { opacity: .55; }
+html[data-skin="dog"] .book-card { background: none; box-shadow: none; border: 0; padding: 18px 4px 4px; }
+html[data-skin="dog"] .go-card #go-learn { color: #0F52BA !important; }
+html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; border-radius: 14px; background: var(--accent-soft); display: inline-flex; align-items: center; justify-content: center; }

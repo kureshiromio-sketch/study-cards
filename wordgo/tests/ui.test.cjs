@@ -1404,6 +1404,19 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T66 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T67 小狗主页三层（#93）：顶区（词汇量、小狗）→ 蓝色主卡片（待复习、今日新词、开始学习 / 复习）→ 词库信息平铺；海鸥主页不变
+  for (const [skin, theme] of [['dog', 'light'], ['dog', 'dark'], ['gull', 'light']]) {
+    const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', skin, theme } });
+    for (const width of [390, 320]) {
+      await p.setViewportSize({ width, height: 844 }); await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(400);
+      const r = await p.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; const m = document.querySelector('.est-mascot'); return { est: y('.est-card'), go: y('.go-card'), book: y('.book-card'), mascot: !!m && getComputedStyle(m).display !== 'none', goBg: getComputedStyle(document.querySelector('.go-card')).backgroundColor, bookBg: getComputedStyle(document.querySelector('.book-card')).backgroundColor, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+      if (skin === 'dog') ok(`T67 小狗 ${theme} ${width} 宽：顶区 → 蓝色主卡片 → 词库信息（平铺），有小狗插画，不出现横向滚动`, r.est < r.go && r.go < r.book && r.mascot && r.goBg === 'rgb(30, 144, 255)' && /rgba\(0, 0, 0, 0\)|transparent/.test(r.bookBg) && r.sw <= r.iw, JSON.stringify(r));
+      else ok(`T67 海鸥 ${width} 宽：主页顺序不变（词库在前，开始学习在后），没有小狗插画`, r.book < r.go && !r.mascot && r.sw <= r.iw, JSON.stringify(r));
+      if (width === 390) await p.screenshot({ path: `/tmp/wordgo-home-${skin}-${theme}.png` });
+    }
+    ok(`T67 ${skin} ${theme} 没有脚本错误`, !p.errors.length, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
