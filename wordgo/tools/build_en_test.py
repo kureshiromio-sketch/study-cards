@@ -112,6 +112,14 @@ def clean(r, depth=0):
             (mid if inner else senses).append(s1)
         senses += mid
         # 「纱线，人名，亚尔」：去掉人名、音译义项；含英文字母的义项（「jockey 职业赛马手」）排到后面
+        # 行内夹着的词性标记（「污染，褪色，vt. 变色」）、义项前面的英文原词（「telecommunication 电信」）、没配对的括号
+        senses = [re.sub(r"^(?:&\s*)?(?:(?:vt|vi|v|n|a|adj|ad|adv|prep|conj|pron|int)\s*\.?\s*)+(?=[\u4e00-\u9fff.])\.?|^-[a-z]+\s+", "", x) if re.match(r"^(&|-[a-z]|(vt|vi|v|n|a|adj|ad|adv|prep|conj|pron|int)\.)", x) else x for x in senses]
+        # 「photon的形容词形式」「says的古体」「——见 in utero」只是指向别的词，不算释义
+        if any(re.search(r"^[A-Za-z-]+\s*的(变形|[形副名动]容?词形式|古体|变体)$|^——见", x) for x in senses): had_infl = True
+        senses = [x for x in senses if not re.search(r"^[A-Za-z-]+\s*的(变形|[形副名动]容?词形式|古体|变体)$|^——见", x)]
+        senses = [re.sub(r"^[A-Za-z][A-Za-z .'-]*\s+(?=[\u4e00-\u9fff])", "", x) for x in senses]
+        senses = [re.sub(r"[（(][^）)]*$", "", re.sub(r"^([^（(]*)[）)]", r"\1", x)).strip() for x in senses]
+        senses = [x for x in senses if re.search(r"[\u4e00-\u9fff]", x)]
         cut = next((i for i, x in enumerate(senses) if re.search(r"人名|地名|姓氏", x)), None)
         if cut is not None: senses = senses[:cut]  # 人名后面跟的是音译（「人名，佩德」）
         senses = [x for x in senses if not re.search(r"[A-Za-z]", x)] + [x for x in senses if re.search(r"[A-Za-z]", x)]
@@ -143,6 +151,8 @@ def entry(w, r, extra=None):
     lines, why = clean(r)
     if why: return None, why
     dp = def_pos(r)
+    # 全大写词条（SDI、FAS）：ECDICT 没写词性或写的 abbr. 就是缩写词；写了普通词性的（CORE、OK）照常
+    if r["word"].isupper() and len(r["word"]) > 1 and lines[0][0] in ("", "abbr"): return None, "abbr"
     lines = [(p or dp or guess_pos(w), ss) for p, ss in lines]
     # ECDICT 标 abbr. 但英文释义是普通词性的（sitcom）按英文释义的词性；仍是 abbr. 的不出题（缩写词）
     if dp and dp != "abbr": lines = [(dp if p == "abbr" else p, ss) for p, ss in lines]
@@ -151,7 +161,9 @@ def entry(w, r, extra=None):
     pos = lines[0][0]
     if pos == "abbr": return None, "abbr"
     mean = "\n".join(f"{p}. " + "，".join(ss) for p, ss in lines)
-    short = f"{pos}. " + "，".join(lines[0][1][:3])
+    # 出题用的义项要短：先取 16 个字以内的，都太长就只取第一个（长的另列清单逐条看）
+    ok = [x for x in lines[0][1] if len(x) <= 16]
+    short = f"{pos}. " + "，".join((ok or lines[0][1][:1])[:3])
     ex = dict(x.split(":", 1) for x in r["exchange"].split("/") if ":" in x)
     forms = " ".join(sorted({f.lower() for k, f in ex.items() if k in "pdi3rts" and re.fullmatch(r"[A-Za-z]+", f) and f.lower() != w}))
     tags = " ".join(t for t in TAGS if t in r["tag"].split())

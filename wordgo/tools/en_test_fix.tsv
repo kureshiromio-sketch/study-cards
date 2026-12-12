@@ -535,3 +535,57 @@ matic	-	frag
 folie	-	frag
 frigidaire	-	name
 revs	n	n. 转速，转数	n. 转速，转数（revolutions 的简称）	ai
+otolaryngologic	adj	adj. 耳鼻喉科的	adj. 耳鼻喉科的	ai
+africanized	adj	adj. 非洲化的	adj. 非洲化的（如非洲化蜜蜂）	ai
+antinomian	adj	adj. 反律法主义的	adj. 反律法主义的，反道德律的\nn. 反律法主义者	ai
+saith	v	v. 说	v. 说（say 的古体第三人称单数）	ai
+cryonic	adj	adj. 人体冷冻的	adj. 人体冷冻的，低温保存的	ai
+photonic	adj	adj. 光子的	adj. 光子的	ai
+edenic	adj	adj. 伊甸园般的	adj. 伊甸园般的，乐园似的	ai
+silvicultural	adj	adj. 造林的	adj. 造林的，林木培育的	ai
+basinal	adj	adj. 盆地的	adj. 盆地的	ai
+colitic	adj	adj. 结肠炎的	adj. 结肠炎的	ai
+hyperinflationary	adj	adj. 恶性通货膨胀的	adj. 恶性通货膨胀的	ai
+metaleptic	adj	adj. 转喻的	adj. 转喻的，换喻的	ai
+polyrhythmic	adj	adj. 复合节奏的	adj. 复合节奏的	ai
+highers	n	n. 高级证书考试	n. 高级证书考试（苏格兰中学）	ai
+kleptocratic	adj	adj. 盗贼统治的	adj. 盗贼统治的，权贵窃国的	ai
+utero	-	frag
+rata	-	frag
+extremis	-	frag
+parentis	-	frag
+fortiori	-	frag
+attainers	-	unclear
+dobies	-	unclear
+yellowfin	n	n. 黄鳍金枪鱼	n. 黄鳍金枪鱼	fix
+bren	n	n. 布伦式轻机枪	n. 布伦式轻机枪	ai
+ick	n	n. 白点病	n. 白点病（鱼病）\nint. 呃（表示厌恶）	fix
+mucoid	adj	adj. 黏液样的	adj. 黏液样的	fix
+sandgrouse	n	n. 沙鸡	n. 沙鸡	fix
+soave	n	n. 苏瓦韦白葡萄酒	n. 苏瓦韦白葡萄酒\nadj. 柔和的，甜蜜的	fix
+ergative	adj	adj. 作格的	adj. 作格的（语法）	fix
+trans	adj	adj. 跨性别的	adj. 跨性别的，反式的（化学）	ai
+dumpty	-	frag
+cheval	-	frag
+crucis	-	frag
+frise	-	frag
+bahian	-	name
+autocad	-	name
+ceefax	-	name
+honan	-	name
+algol	-	name
+equuleus	-	name
+licht	-	foreign
+dna	n	n. 脱氧核糖核酸	n. 脱氧核糖核酸，基因	fix
+rna	n	n. 核糖核酸	n. 核糖核酸	fix
+ms	n	n. 女士	n. 女士（不区分婚否的称呼）	ai
+pa	n	n. 爸爸	n. 爸爸（口语）	ai
+abc	n	n. 字母表，基础知识	n. 字母表，基础知识，入门	ai
+ole	adj	adj. 老的	adj. 老的（old 的口语拼法）	ai
+bi	adj	adj. 双性恋的	adj. 双性恋的	ai
+bod	n	n. 身材，人	n. 身材，人（俚语）	ai
+poo	n	n. 便便	n. 便便（儿语）\nv. 拉便便	ai
+adios	int	int. 再见	int. 再见（西班牙语借词）	ai
+ack	int	int. 呃，啊	int. 呃，啊（表示厌恶或惊慌）	ai
+rad	adj	adj. 极好的，很酷的	adj. 极好的，很酷的（俚语）\nn. 拉德（辐射剂量单位）	ai
+config	n	n. 配置	n. 配置，配置文件	ai
