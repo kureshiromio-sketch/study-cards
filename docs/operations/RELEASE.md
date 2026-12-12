@@ -8,7 +8,7 @@
 |---|---|
 | 托管 | GitHub Pages，发布 `main` 分支的仓库根目录 |
 | 触发 | 任何提交进入 `main` 就自动发布（`pages-build-deployment`），没有人工确认环节 |
-| CI | `integration-tests` 在 PR 上运行，进入 `main` 后再运行一次（只报警，不拦截：Pages 同时发布），也可以手动触发（#36） |
+| CI | `integration-tests` 在 PR 上运行，进入 `main` 后再运行一次（只报警，不拦截：Pages 同时发布），也可以手动触发（#36）。只改 `docs/` 下和根目录的 `.md` 时，只跑文档链接和部署文档版本号核对，约 1 分钟，`postgres` 跳过（跳过的必需检查 GitHub 算作通过） |
 | 分支保护 | `main` 有规则集（#35）：禁止删除和强制推送，必须经 PR 合并，`test`、`postgres` 两项检查通过才能合并。所有线程和创始人共用一个账号，它只挡误操作，不能代替审核和创始人授权 |
 | 环境 | 只有生产。没有测试站点，没有独立的测试用 Supabase 项目 |
 | 数据库迁移 | 手工：创始人在 Supabase 后台的 SQL Editor 里执行 `supabase/migrations/` 的文件 |
