@@ -1471,12 +1471,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私はそう思います。', '明日は雨だと思う。', 'それはいいと思いました。', '母も同じことを思った。', '友達もそう思っています。'].map(t => ({ t, m: '想', p: 'v' })) })) });
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
     await p.goto(BASE + '#/review'); await toQuiz(p);
-    await p.waitForSelector('#qbox .opt', { timeout: 60000 }); await p.waitForTimeout(300);
+    await p.waitForSelector('.sent-card .sent-en .tk', { timeout: 60000 }); await p.waitForSelector('#qbox .opt'); await p.waitForTimeout(300); // 等例句到了再看题（例句生成完会换题面）
     const q = await p.evaluate(() => ({ head: document.querySelector('#qbox .q-head')?.textContent, opts: [...document.querySelectorAll('#qbox .opt span:last-child')].map(x => x.textContent),
       rtHidden: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'hidden'), nRt: document.querySelectorAll('.sent-card .sent-en b rt').length }));
     ok('T79 日语汉字词出「读音选择」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゟー]+$/.test(x)), JSON.stringify(q));
     ok('T79 作答前题目句里目标词的假名注音看不到', q.nRt > 0 && q.rtHidden, JSON.stringify(q));
-    const i = q.opts.indexOf('おもう'); await p.click(`#qbox .opt[data-i="${i}"]`); await p.waitForSelector('#next');
+    await p.click('#qbox .opt:has-text("おもう")'); await p.waitForSelector('#next');
     const after = await p.evaluate(() => ({ res: document.querySelector('.res')?.textContent, rt: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'visible') }));
     const prog = (await idbAll(p)).find(x => x.id === 'wgw_ja_' + W)?.data;
     ok('T79 答对：显示回答正确、注音重新显示、复习间隔照常推进', after.res === '回答正确' && after.rt && prog.iv > 1, JSON.stringify({ after, prog }));
