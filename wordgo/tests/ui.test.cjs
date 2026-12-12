@@ -1571,12 +1571,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'wordgo.js'), 'utf8');
     ok('T48 释义选择题也不再有「选择加粗单词的释义」', !/选择加粗单词的释义|是否认识加粗的单词/.test(src)); }
 
-  // T49 图标换成定稿的蜡笔版（#69）：两个主题的 App 内图标、favicon、manifest 都指向新素材
+  // T49 图标：定稿的蜡笔版无字版（#69，#92 换回无字版）；两个主题的 App 内图标、favicon、manifest 都指向它
   { const fs = require('fs'), path = require('path'), crypto = require('crypto');
     const md5 = f => crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex');
-    const NEW = '/mnt/project-files/单词go/主题图标/';
+    const NEW = '/mnt/project-files/单词go/主题图标/定稿-无文字版/';
     const pairs = [['gull', '海鸥'], ['dog', '小狗']];
-    if (fs.existsSync(NEW)) ok('T49 仓库图标与定稿素材一致（svg、180、192、512）', pairs.every(([a, b]) => ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'].every(f => md5(path.join(__dirname, '..', 'icons', a, f)) === md5(path.join(NEW, b, f)))));
+    if (fs.existsSync(NEW)) ok('T49 仓库图标与定稿无字版素材一致（svg、180、192、512）', pairs.every(([a, b]) => ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'].every(f => md5(path.join(__dirname, '..', 'icons', a, f)) === md5(path.join(NEW, b, f)))));
     const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin: 'dog' } });
     await p.goto(BASE); await p.waitForSelector('.est-card');
     const dog = await p.evaluate(() => ({ fav: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href') }));
