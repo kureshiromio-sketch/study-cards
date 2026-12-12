@@ -168,9 +168,7 @@ body.no-bar #bar { display: none; }
 body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
 #bar { padding-right: 56px; }
 #menu { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 10px; z-index: 6; font-size: 24px; padding: 4px 8px; }
-#menu-pop { position: fixed; inset: 0; z-index: 20; }
-#menu-pop[hidden] { display: none; }
-.menu-card { position: absolute; top: calc(46px + env(safe-area-inset-top)); right: 10px; width: min(300px, calc(100vw - 20px)); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.menu-card { padding: 0; } /* 外框、位置、动效由共用的 .ui-menu 给（shared/ui.css） */
 .menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .menu-row + .menu-row { border-top: 1px solid var(--line); }
 .stepper { display: flex; align-items: center; gap: 8px; }

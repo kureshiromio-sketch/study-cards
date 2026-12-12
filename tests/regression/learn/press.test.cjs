@@ -72,10 +72,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(await type('#fs-up') === 'secondary', '☰ 菜单的字号按钮：次按钮');
   t1 = await tones(); await pg.click('#fs-up'); await sleep(300);
   ok(await tones() - t1 === 1, '字号按钮：一次点击只响一声（App 的点击音不重复）', `${await tones() - t1}`);
-  await pg.click('#menu-pop', { position: { x: 10, y: 700 } }); await sleep(200);
+  await pg.mouse.click(10, 700); await sleep(250); // 点菜单外的遮罩（#43 共用 ☰ 外壳）
   // 项目设置页、弹窗
   const pid = 'lp-demo-boki3';
-  ok(await pg.locator('#menu-pop').isHidden(), '点菜单外关闭菜单');
+  ok(!(await pg.$('#menu-pop')), '点菜单外关闭菜单');
   await nav('#/pm/' + pid);
   un = await untagged(); ok(!un.length, '项目设置页：可点的元素都有类型', un.join(' '));
   ok(await type('a.list-item') === 'row' && await type('#save') === 'secondary' && await type('#del') === 'secondary', '项目设置：入口是列表行，小按钮、删除是次按钮');

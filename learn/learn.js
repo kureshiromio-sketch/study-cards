@@ -19,6 +19,7 @@ import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { scheduleSound } from "./sounds.js";
+import { openMenu as openUIMenu, closeAllLayers } from "../shared/ui.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "1.07a";
@@ -151,7 +152,7 @@ const store = createStore({
   // 换账号、退出、别的标签换了账号：旧账号的练习、考试页面、编辑草稿一律作废，回到首页（R17-01）
   onCancel: () => {
     P = null; guard = null; document.body.classList.remove("busy");
-    closeModals(); clearTimeout(savePos.t); // 旧账号的弹窗、输入框、延迟保存一律作废（R3-01）
+    closeModals(); closeAllLayers(); clearTimeout(savePos.t); // 旧账号的弹窗、输入框、延迟保存一律作废（R3-01）
     if (booted) { const v = document.querySelector("#view"); if (v) v.innerHTML = ""; if (!/^#\/(settings(\/\w+)?)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
   },
   onAccount: () => { sbUser = store.user; if (booted) route(true); },
@@ -524,18 +525,20 @@ function setBar(title, back, more) {
   closeMenu();
 }
 // ---------- 右上角 ☰ 菜单：字号、音效音量 ----------
-function closeMenu() { const m = $("#menu-pop"); m.hidden = true; m.innerHTML = ""; }
+// 外壳用共用的 ☰ 菜单（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩或系统返回收起；里面的选项还是知万物自己的
+let menuL = null;
+function closeMenu() { if (menuL) { const L = menuL; menuL = null; L.close(); } }
 function openMenu() {
-  const m = $("#menu-pop"); if (!m.hidden) return closeMenu();
-  m.hidden = false;
-  m.innerHTML = `<div class="menu-card">
+  if (menuL) return closeMenu();
+  const L = openUIMenu({ anchor: $("#menu"), label: "菜单", onClose: () => { if (menuL === L) menuL = null; }, content: `<div class="menu-card">
     <div class="menu-row"><span>正文字号</span><span class="stepper"><button class="small ghost" id="fs-dn" aria-label="减小">−</button><b id="fs-v">${readSize()}</b><button class="small ghost" id="fs-up" aria-label="增大">＋</button></span></div>
-    <div class="menu-row"><span>音效音量</span><span class="stepper"><input id="snd" type="range" min="0" max="100" value="${soundVolume()}"><b id="sv">${soundVolume()}</b></span></div></div>`;
+    <div class="menu-row"><span>音效音量</span><span class="stepper"><input id="snd" type="range" min="0" max="100" value="${soundVolume()}"><b id="sv">${soundVolume()}</b></span></div></div>` });
+  if (!L) return;
+  menuL = L; L.el.id = "menu-pop"; const m = L.el;
   const setFs = d => { const v = Math.min(24, Math.max(14, readSize() + d)); localStorage.setItem("zw_fs", v); $("#fs-v", m).textContent = v; applySize(); playSound("click"); };
   $("#fs-dn", m).onclick = () => setFs(-1); $("#fs-up", m).onclick = () => setFs(1);
   $("#snd", m).oninput = e => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = +e.target.value; localStorage.setItem("sc_settings", JSON.stringify(o)); $("#sv", m).textContent = e.target.value; };
   $("#snd", m).onchange = () => playSound("correct");
-  m.onclick = e => { if (e.target === m) closeMenu(); };
 }
 $("#menu").onclick = openMenu;
 // ---------- 卡片左右滑：左滑下一张、右滑上一张（和刷题 App 一致）----------

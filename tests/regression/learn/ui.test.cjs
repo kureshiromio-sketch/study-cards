@@ -40,7 +40,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(fs1 === fs0 + 1 && (await pg.evaluate(() => localStorage.getItem('zw_fs'))) === String(fs1), '字号 + 1 并保存', `${fs0}→${fs1}`);
   await pg.locator('#snd').fill('30'); await sleep(100);
   ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('sc_settings') || '{}').soundVolume)) === 30, '音量保存到 sc_settings.soundVolume');
-  await pg.mouse.click(20, 700); await sleep(150);
+  await pg.mouse.click(20, 700); await sleep(250); // 收起动画 160ms（#108）
   ok(!(await vis('.menu-card')), '点菜单外关闭');
   await pg.screenshot({ path: '/tmp/t/ui-1-home.png' });
   // 设置页：只有分类入口，字号和音量不再在设置里
