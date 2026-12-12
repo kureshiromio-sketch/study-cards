@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN" data-theme="light" data-skin="gull"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>按钮按下反馈 演示</title>
+<link rel="stylesheet" href="../../shared/press.css">
+<style>
+  /* 演示用的两套主题颜色（和单词go 一致）；正式接入时用各 App 自己的变量 */
+  html[data-theme="light"] { --bg: #F4F9FF; --card: #FFFFFF; --text: #002366; --muted: #3B5A8C; --line: #D6E7FB; --accent: #0F52BA; --accent-soft: #EAF4FF; --btn: #1E90FF; --btn-edge: #0F52BA; }
+  html[data-skin="dog"][data-theme="light"] { --bg: #EAF4FF; --btn: #3A8DFF; --btn-edge: #1E6FD0; --accent-soft: #E3F0FF; }
+  html[data-theme="dark"] { --bg: #001A4A; --card: #0B2D6B; --text: #EAF4FF; --muted: #A9C4EC; --line: #1B4288; --accent: #6CB6FF; --accent-soft: #143A80; --btn: #1E90FF; --btn-edge: #0A3F95; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "PingFang SC", sans-serif; }
+  h1 { font-size: 20px; margin: 4px 0 12px; } h2 { font-size: 15px; color: var(--muted); margin: 20px 0 8px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .row-wrap { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+  .primary { background: var(--btn); color: #fff; border-radius: 26px; padding: 12px 28px; font-weight: 600; font-size: 17px; }
+  .secondary { background: var(--card); color: var(--accent); border: 2px solid var(--btn); border-radius: 22px; padding: 9px 22px; }
+  .icon { width: 44px; height: 44px; border-radius: 22px; background: var(--card); box-shadow: 0 1px 4px rgba(0,35,102,.18); font-size: 20px; }
+  .list { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--card); }
+  .list > div { padding: 14px; border-top: 1px solid var(--line); cursor: pointer; } .list > div:first-child { border-top: 0; }
+  .pick { display: flex; gap: 8px; } .pick button { padding: 6px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+  #log { font-size: 13px; color: var(--muted); min-height: 3em; white-space: pre-wrap; }
+</style>
+<h1>按钮按下反馈（方向 D）</h1>
+<div class="pick"><button id="t-gull" data-press="secondary">海鸥</button><button id="t-dog" data-press="secondary">小狗</button><button id="t-dark" data-press="secondary">深色</button></div>
+
+<h2>主按钮</h2>
+<div class="card row-wrap"><button id="b-pri" class="primary" data-press="primary">开始学习</button><button id="b-pri-off" class="primary" data-press="primary" disabled>不能点</button></div>
+<h2>次按钮、图标按钮</h2>
+<div class="card row-wrap"><button id="b-sec" class="secondary" data-press="secondary">稍后再说</button><button id="b-icon" class="icon" data-press="icon" aria-label="菜单">☰</button><button class="icon" data-press="icon" aria-label="更多">⋯</button></div>
+<h2>开关（整行可点）</h2>
+<div class="card" id="sw-box"></div>
+<h2>列表行</h2>
+<div class="list"><div id="r-1" data-press="row">显示</div><div data-press="row">声音</div><div data-press="row">账号与同步</div></div>
+<h2>卡片</h2>
+<div id="c-1" class="card" data-press="card">点整张卡片进入</div>
+<h2>记录</h2>
+<div id="log"></div>
+
+<script type="module">
+import { installPress, switchRow } from "../../shared/press.js";
+const $ = s => document.querySelector(s);
+window.__sounds = []; window.__clicks = []; window.__changes = []; window.__vib = [];
+// 演示用的音效：短促的合成音（正式接入时用各 App 现有的互动音和音量设置）
+let ac = null;
+const tone = (f, ms) => { try { ac ||= new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + ms / 1000); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000); } catch {} };
+const FREQ = { click: [660, 60], tap: [880, 40], on: [990, 70], off: [520, 70] };
+const log = m => { const el = $("#log"); el.textContent = (m + "\n" + el.textContent).split("\n").slice(0, 6).join("\n"); };
+installPress({ sound: n => { window.__sounds.push(n); tone(...(FREQ[n] || [600, 50])); } });
+$("#sw-box").innerHTML = switchRow({ id: "s-auto", label: "自动朗读", checked: true }) + switchRow({ id: "s-zh", label: "显示中文释义" }) + switchRow({ id: "s-off", label: "不能改的项", disabled: true });
+document.addEventListener("click", e => { const t = e.target.closest("[data-press], .press-switch"); if (t) { window.__clicks.push(t.id || t.textContent.trim()); log("点击：" + (t.textContent.trim() || t.getAttribute("aria-label"))); } });
+document.addEventListener("change", e => { if (e.target.classList?.contains("press-switch")) { window.__changes.push([e.target.id, e.detail.checked]); log(`开关「${e.target.textContent.trim()}」：${e.detail.checked ? "开" : "关"}`); } });
+$("#t-gull").onclick = () => { document.documentElement.dataset.skin = "gull"; document.documentElement.dataset.theme = "light"; };
+$("#t-dog").onclick = () => { document.documentElement.dataset.skin = "dog"; document.documentElement.dataset.theme = "light"; };
+$("#t-dark").onclick = () => { document.documentElement.dataset.theme = "dark"; };
+window.__ready = true;
+</script>
+</html>

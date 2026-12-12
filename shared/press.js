@@ -1,0 +1,78 @@
+// 按钮按下反馈（#91，方向 D）。样式在 shared/press.css。
+// installPress({ sound }) 调一次即可（事件委托，后来加到页面上的按钮也生效）：
+// - 按下：给 [data-press] 或开关行加 .is-pressed（80ms 内出反馈由 CSS 负责）。
+// - 按住后手指移出元素 12px 以外、或页面开始滚动（pointercancel）：取消，不触发点击、不出声、不震动。
+// - 松开且没取消：照常触发 click；然后按类型出声：primary、secondary 用 "click"，icon 用 "tap"，开关用 "on" / "off"，row、card 不出声。
+//   sound(name) 由 App 传入，用它现有的互动音和音量设置（0 = 静音）。
+// - 震动：只给主按钮和开关，只在支持 navigator.vibrate 的浏览器（安卓）；iPhone 网页不支持，不做替代。
+// - 不能点的（disabled、aria-disabled="true"）：不加 .is-pressed、不出声。
+// 开关整行：switchRow({ id, label, checked }) 返回一行 HTML；点这一行任何位置都切换，切换后在这一行上派发 change 事件（detail.checked）。
+//   键盘：空格、回车切换。读屏软件读作「开关」和开关状态（role="switch"、aria-checked），里面的圆钮只是显示（aria-hidden）。
+export const PRESS_CANCEL_PX = 12;
+const SOUND = { primary: "click", secondary: "click", icon: "tap" };
+const VIBRATE = new Set(["primary", "switch"]);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+export function switchRow({ id = "", label = "", checked = false, disabled = false, cls = "" } = {}) {
+  return `<div class="press-switch${cls ? " " + esc(cls) : ""}" role="switch" tabindex="${disabled ? -1 : 0}" aria-checked="${checked ? "true" : "false"}"${disabled ? ' aria-disabled="true"' : ""}${id ? ` id="${esc(id)}"` : ""}><span class="press-label">${esc(label)}</span><span class="press-sw" aria-hidden="true"></span></div>`;
+}
+export const isOn = el => el?.getAttribute("aria-checked") === "true";
+export function setSwitch(el, on) { if (el) el.setAttribute("aria-checked", on ? "true" : "false"); }
+
+const typeOf = el => (el.classList.contains("press-switch") ? "switch" : el.dataset.press || "");
+const disabledEl = el => el.disabled || el.getAttribute("aria-disabled") === "true" || !!el.closest("fieldset:disabled");
+
+export function installPress({ sound = () => {}, root = document, vibrate = true } = {}) {
+  if (root.__pressInstalled) return root.__pressInstalled;
+  let cur = null; // { el, id, x, y, rect, cancelled }
+  let suppress = null, suppressAt = 0; // 取消后紧跟着（600ms 内）的那次 click 不算
+  const find = t => t?.closest?.(".press-switch, [data-press]") || null;
+  const buzz = type => { if (vibrate && VIBRATE.has(type) && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") { try { navigator.vibrate(10); } catch {} } };
+  const play = name => { if (name) { try { sound(name); } catch (e) { console.error(e); } } };
+  const release = () => { if (cur) { cur.el.classList.remove("is-pressed"); cur = null; } };
+  const cancel = () => { if (!cur) return; cur.cancelled = true; suppress = cur.el; suppressAt = Date.now(); cur.el.classList.remove("is-pressed"); };
+
+  const down = e => {
+    if (e.button > 0) return; // 只认左键和触摸
+    const el = find(e.target); if (!el || disabledEl(el)) return;
+    release(); suppress = null;
+    cur = { el, id: e.pointerId, x: e.clientX, y: e.clientY, rect: el.getBoundingClientRect(), cancelled: false };
+    el.classList.add("is-pressed");
+  };
+  const move = e => {
+    if (!cur || cur.cancelled || e.pointerId !== cur.id) return;
+    const r = cur.rect, px = PRESS_CANCEL_PX;
+    if (e.clientX < r.left - px || e.clientX > r.right + px || e.clientY < r.top - px || e.clientY > r.bottom + px) cancel();
+  };
+  const up = e => { if (!cur || e.pointerId !== cur.id) return; if (!cur.cancelled) cur.el.classList.remove("is-pressed"); cur = null; };
+  const pcancel = e => { if (!cur || e.pointerId !== cur.id) return; cancel(); cur = null; }; // 页面开始滚动等
+  // 取消后浏览器可能仍派发 click（手指回到元素上松开、或滚动距离很短）：吃掉这一次
+  const clickCapture = e => {
+    const el = find(e.target);
+    if (suppress && el === suppress && Date.now() - suppressAt < 600) { suppress = null; e.preventDefault(); e.stopImmediatePropagation(); return; }
+    suppress = null;
+    if (!el) return;
+    if (disabledEl(el)) { if (el.classList.contains("press-switch")) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    const type = typeOf(el);
+    if (type === "switch") {
+      const on = !isOn(el); setSwitch(el, on);
+      play(on ? "on" : "off"); buzz(type);
+      el.dispatchEvent(new CustomEvent("change", { bubbles: true, detail: { checked: on } }));
+      return;
+    }
+    play(SOUND[type]); buzz(type);
+  };
+  const key = e => {
+    const el = e.target?.classList?.contains("press-switch") ? e.target : null; if (!el || disabledEl(el)) return;
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); el.click(); }
+  };
+  root.addEventListener("pointerdown", down, true);
+  root.addEventListener("pointermove", move, true);
+  root.addEventListener("pointerup", up, true);
+  root.addEventListener("pointercancel", pcancel, true);
+  root.addEventListener("click", clickCapture, true);
+  root.addEventListener("keydown", key);
+  const off = () => { for (const [t, f, c] of [["pointerdown", down, true], ["pointermove", move, true], ["pointerup", up, true], ["pointercancel", pcancel, true], ["click", clickCapture, true], ["keydown", key, false]]) root.removeEventListener(t, f, c); root.__pressInstalled = null; };
+  root.__pressInstalled = { off };
+  return root.__pressInstalled;
+}
