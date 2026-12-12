@@ -19,7 +19,7 @@ import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { scheduleSound } from "./sounds.js";
-import { openMenu as openUIMenu, closeAllLayers } from "../shared/ui.js";
+import { openMenu as openUIMenu, closeAllLayers, subTopHTML, settingsHomeHTML, SETTINGS_LABELS, segHTML, bindSeg, sliderHTML, bindSlider, displayHTML, bindDisplay, setBrightness, applyDark, syncNotice } from "../shared/ui.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "1.07a";
@@ -31,7 +31,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const sid = () => uid().replace(/-/g, "").slice(0, 10);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
-function toast(msg, ms = 2400) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms); }
+// onTap：点按提示条时调用（同步失败「点按重试」用），点按后提示条收起
+function toast(msg, ms = 2400, onTap) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show"); t.classList.toggle("tap", !!onTap);
+  t.onclick = onTap ? () => { t.classList.remove("show", "tap"); t.onclick = null; onTap(); } : null;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.classList.remove("show", "tap"); t.onclick = null; }, ms);
+}
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const LETTERS = "ABCDEFGH";
 const fmtTime = secs => { secs = Math.max(0, Math.round(secs)); const m = Math.floor(secs / 60), s = secs % 60; return `${m}:${String(s).padStart(2, "0")}`; };
@@ -144,7 +149,12 @@ const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY
 let sb = null, sbUser = null, booted = false;
 // 不显示同步状态点；同步失败只提示一次，恢复后再失败再提示
 let syncErrShown = false;
-const setDot = s => { if (s === "err") { if (!syncErrShown) { syncErrShown = true; toast("同步失败，稍后会自动重试", 3000); } } else if (s === "ok") syncErrShown = false; };
+// 同步失败：共用的「同步失败，点按重试」提示，同一次失败只提示一次（shared/ui.js syncNotice）
+// 点按重试后重新计：重试又失败时再提示一次，可以再点
+let syncNote = null;
+const newSyncNote = () => { syncNote = syncNotice({ toast, retry: () => { newSyncNote(); syncNow(true).catch(() => {}); } }); };
+newSyncNote();
+const setDot = s => syncNote(s);
 const store = createStore({
   app: "learn", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
   onSyncState: setDot,
@@ -182,6 +192,8 @@ const put = (kind, id, data, delay, ctx) => writeBatch([{ kind, id, data }], [],
 const remove = (ids, ctx) => writeBatch([], ids, undefined, ctx);
 const reloadItems = () => store.reload();
 const syncNow = manual => store.syncNow(manual);
+// 测试用：界面测试里模拟同步失败（同书读的 window.__shudu）
+window.__zw = { setDot, store };
 const scheduleSync = delay => store.schedule(delay);
 
 // ---------- AI 生成（第二期）：资料在 lg_sources，任务在 lg_jobs，云端函数 learn-gen 分步生成，结果经同步回到本机 ----------
@@ -515,15 +527,25 @@ function forgetProjectPos(pid, before = Infinity) {
 // ---------- 页面框架 ----------
 const view = () => $("#view");
 // 每次渲染换一个新的页面容器：旧容器上的监听器随之丢弃
-function render(html) { const pg = document.createElement("div"); pg.className = "page"; pg.innerHTML = html; view().replaceChildren(pg); renderMath(pg); return pg; }
-// 顶层页面（学习、设置）不显示标题栏，内容从顶部开始；二级页面保留小返回图标和标题
+function render(html) {
+  const pg = document.createElement("div"); pg.className = "page"; fill(pg, html); view().replaceChildren(pg);
+  renderMath(pg); return pg;
+}
+// 整页重画（不换容器）时也要带上二级页顶部
+function fill(pg, html) { pg.innerHTML = barTop() + html; const bk = pg.querySelector("#back"); if (bk) bk.onclick = () => { location.hash = bar.back; }; }
+// 顶层页面（学习、设置）不显示页名，内容从顶部开始；二级页面用共用的二级页顶部（shared/ui.js subTopHTML）：
+// 左上角返回图标 + 同一行页名，项目页的 ⋯（项目设置）跟在页名这一行的右边，右上角是 ☰。
+// 返回图标去上一级页面（back），和以前一样；setBar 先记下，下一次 render 时放在页面最上面。
+let bar = { title: "知万物", back: null, more: null };
 function setBar(title, back, more) {
-  $("#title").textContent = title; document.title = back ? `${title} · 知万物` : "知万物";
+  bar = { title, back: back || null, more: more || null };
+  document.title = back ? `${title} · 知万物` : "知万物";
   document.body.classList.toggle("no-bar", !back);
-  const bk = $("#back"); bk.onclick = () => { location.hash = back; };
-  const m = $("#bar-more"); if (more) { m.style.display = ""; m.href = more; } else m.style.display = "none";
   closeMenu();
 }
+const barTop = () => !bar.back ? "" : subTopHTML(bar.title)
+  .replace('class="ui-back"', 'id="back" class="ui-back"')
+  .replace(/<\/div>$/, bar.more ? `<a id="bar-more" class="sub-more" data-press="icon" href="${esc(bar.more)}" aria-label="项目设置">⋯</a></div>` : "</div>");
 // ---------- 右上角 ☰ 菜单：字号、音效音量 ----------
 // 外壳用共用的 ☰ 菜单（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩或系统返回收起；里面的选项还是知万物自己的
 let menuL = null;
@@ -531,13 +553,13 @@ function closeMenu() { if (menuL) { const L = menuL; menuL = null; L.close(); } 
 function openMenu() {
   if (menuL) return closeMenu();
   const L = openUIMenu({ anchor: $("#menu"), label: "菜单", onClose: () => { if (menuL === L) menuL = null; }, content: `<div class="menu-card">
-    <div class="menu-row"><span>正文字号</span><span class="stepper"><button class="small ghost" id="fs-dn" aria-label="减小">−</button><b id="fs-v">${readSize()}</b><button class="small ghost" id="fs-up" aria-label="增大">＋</button></span></div>
-    <div class="menu-row"><span>音效音量</span><span class="stepper"><input id="snd" type="range" min="0" max="100" value="${soundVolume()}"><b id="sv">${soundVolume()}</b></span></div></div>` });
+    <div class="ui-field"><div class="ui-field-label">字号</div>${segHTML("m-size", sizeLevel(), SIZES, "字号")}</div>
+    <div class="ui-field">${sliderHTML({ id: "snd", label: "音量", value: soundVolume() })}</div></div>` });
   if (!L) return;
   menuL = L; L.el.id = "menu-pop"; const m = L.el;
-  const setFs = d => { const v = Math.min(24, Math.max(14, readSize() + d)); localStorage.setItem("zw_fs", v); $("#fs-v", m).textContent = v; applySize(); playSound("click"); };
-  $("#fs-dn", m).onclick = () => setFs(-1); $("#fs-up", m).onclick = () => setFs(1);
-  $("#snd", m).oninput = e => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = +e.target.value; localStorage.setItem("sc_settings", JSON.stringify(o)); $("#sv", m).textContent = e.target.value; };
+  // 和设置里的「显示」「声音」是同一份设置：在菜单里改，正开着的那一页也跟着变
+  bindSeg($("#m-size", m), v => { setSize(+v); playSound("click"); refreshPrefPage(); });
+  bindSlider(m, "snd", v => { setVolume(v); refreshPrefPage(); });
   $("#snd", m).onchange = () => playSound("correct");
 }
 $("#menu").onclick = openMenu;
@@ -549,7 +571,7 @@ const swipeOn = (el, fn) => { el.dataset.swipe = "1"; swipeFns.set(el, fn); };
   document.addEventListener("touchstart", e => {
     // 手指落在题目下方空白处（页面容器以外）时，按整页处理；弹窗、菜单、底部导航不算
     const tg = e.target;
-    el = e.touches.length !== 1 || tg.closest("input,textarea,select,.modal,#menu-pop,#tabs,#bar") ? null
+    el = e.touches.length !== 1 || tg.closest("input,textarea,select,.modal,#menu-pop,#tabs,.ui-subtop,.ui-back,#menu") ? null
       : tg.closest("[data-swipe]") || (tg === document.body || tg === document.documentElement || tg.id === "view" ? $("#view > .page[data-swipe]") : null);
     if (!el) { x0 = null; return; }
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
@@ -1443,12 +1465,35 @@ const TEMPLATE = {
 function settingsView(sub) {
   if (sub === "account") return accountView();
   if (sub === "ai") return aiSettingsView();
+  if (sub === "display") return displayView();
+  if (sub === "sound") return soundView();
   setBar("设置"); setTab("settings");
-  render(`<div class="card">
-      <a class="list-item link" href="#/settings/account"><span class="grow">账号与同步</span><span class="muted">${sbUser ? esc(sbUser.email) : "未登录"} ›</span></a>
-      <a class="list-item link" href="#/settings/ai"><span class="grow">AI 服务</span><span class="muted">›</span></a>
-    </div>`);
+  render(settingsHomeHTML([
+    { href: "#/settings/ai", label: "AI 服务", kind: "app" },
+    { href: "#/settings/display", label: SETTINGS_LABELS.display, kind: "display" },
+    { href: "#/settings/sound", label: SETTINGS_LABELS.sound, kind: "sound" },
+    { href: "#/settings/account", label: SETTINGS_LABELS.account, kind: "account" },
+  ]));
 }
+function displayView() {
+  setBar(SETTINGS_LABELS.display, "#/settings"); setTab("settings");
+  const pg = render(`<div class="card">${displayHTML({ sizes: SIZES, size: sizeLevel(), fonts: FONTS, font: readPref("zw_font", "sans"), dark: readPref("zw_dark", "auto"), brightness: +readPref("zw_bright", 100) })}</div>`);
+  bindDisplay(pg, c => {
+    if ("size" in c) setSize(c.size);
+    if ("font" in c) { localStorage.setItem("zw_font", c.font); applyFont(); }
+    if ("dark" in c) { localStorage.setItem("zw_dark", c.dark); applyDark(c.dark); }
+    if ("brightness" in c) { localStorage.setItem("zw_bright", c.brightness); setBrightness(c.brightness); return; }
+    playSound("click");
+  });
+}
+function soundView() {
+  setBar(SETTINGS_LABELS.sound, "#/settings"); setTab("settings");
+  const pg = render(`<div class="card">${sliderHTML({ id: "snd-p", label: "音量", value: soundVolume() })}</div>`);
+  bindSlider(pg, "snd-p", setVolume);
+  $("#snd-p", pg).onchange = () => playSound("correct");
+}
+// ☰ 菜单里改了字号、音量，正开着「显示」「声音」页时重画这一页
+const refreshPrefPage = () => { if (/^#\/settings\/(display|sound)$/.test(location.hash)) route(true); };
 function accountView() {
   setBar("账号与同步", "#/settings"); setTab("settings");
   const pg = render(`<div class="card" id="acc"></div>`);
@@ -1463,8 +1508,19 @@ function accountView() {
     },
   });
 }
+// ---------- 显示设置：字号（四档，存 zw_fs 的像素值）、字体、深色模式、亮度 ----------
+const SIZES = [[15, "小"], [17, "标准"], [19, "大"], [21, "特大"]];
+const FONTS = [["sans", "黑体"], ["serif", "宋体"]];
+const readPref = (k, d) => localStorage.getItem(k) ?? d;
 const readSize = () => +(localStorage.getItem("zw_fs") || 17);
+// 以前 ☰ 里可以 14～24 逐级调，存的旧值按最接近的一档显示
+const sizeLevel = () => { const v = readSize(); return SIZES.reduce((a, [x]) => (Math.abs(x - v) < Math.abs(a - v) ? x : a), SIZES[0][0]); };
 const applySize = () => document.documentElement.style.setProperty("--read-size", readSize() + "px");
+const setSize = v => { localStorage.setItem("zw_fs", v); applySize(); };
+const applyFont = () => { document.documentElement.dataset.font = readPref("zw_font", "sans") === "serif" ? "serif" : "sans"; };
+const applyDisplay = () => { applySize(); applyFont(); applyDark(readPref("zw_dark", "auto")); setBrightness(+readPref("zw_bright", 100)); };
+// 音量存在共用的 sc_settings.soundVolume（和其他 App 同一份）
+const setVolume = v => { let o = {}; try { o = JSON.parse(localStorage.getItem("sc_settings") || "{}"); } catch {} o.soundVolume = v; localStorage.setItem("sc_settings", JSON.stringify(o)); };
 
 // ---------- AI 生成页 ----------
 async function genView(pid) {
@@ -1476,7 +1532,7 @@ async function genView(pid) {
   const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false, qtOff: new Set() }; // qtOff：用户取消勾选的题型（重绘时保留）
   const seen = jobSig(genJobs.get(pid));
   try { [S.job, S.sources] = await Promise.all([gen.latest(pid), gen.sources(pid)]); S.job = await genAutoResume(S.job); applyReplaced([S.job]); await ai.refresh().catch(() => {}); }
-  catch (e) { if (pg.isConnected) pg.innerHTML = `<div class="card"><div class="muted">${esc(e.message)}</div></div>`; return; }
+  catch (e) { if (pg.isConnected) fill(pg, `<div class="card"><div class="muted">${esc(e.message)}</div></div>`); return; }
   if (!pg.isConnected) return;
   if (S.job) genJobs.set(pid, S.job);
   // 任务和本机上次看到的不同（离开生成页期间云端有进展）：先同步，章节、知识点到本机后再显示（R28-25）
@@ -1512,7 +1568,7 @@ async function genView(pid) {
     // 项目里已有 AI 生成的章节时，一律按「重新生成」处理（否则云端会直接沿用现有章节）
     const hasGen = chaptersOf(pid).some(c => c.data.gen);
     const showGen = !S.job || S.job.status === "cancelled" || S.job.status === "done", redo = showGen && hasGen;
-    pg.innerHTML = `${jobCard()}
+    fill(pg, `${jobCard()}
       <div class="section-title">资料</div>
       <div class="card">
         ${S.sources.map(x => `<div class="list-item"><span class="grow">${esc(x.name)}</span><span class="muted">${fmtChars(x.chars)}</span>${locked ? "" : `<button class="small ghost" data-del="${esc(x.id)}">删除</button>`}</div>`).join("") || `<div class="muted">暂无资料</div>`}
@@ -1526,8 +1582,8 @@ async function genView(pid) {
         <div class="kv" style="margin-top:12px"><span>模型</span><a href="#/settings/ai">${esc(keyWhy ? keyWhy : `${PROVIDERS[ai.provider()]?.name || ai.provider()} · ${ai.model()}`)}</a></div>
         <div class="kv"><span>预计用量</span><b>${est.calls} 次请求 · 约 ${fmtTokens(est.tokens)} tokens</b></div>
         <button id="gstart" style="width:100%;margin-top:12px" ${S.sources.length && !keyWhy ? "" : "disabled"}>${redo ? "重新开始生成" : "开始生成"}</button>
-      </div>` : ""}`;
-    const busy = (on, el) => { S.busy = on; pg.querySelectorAll("button, input").forEach(b => { b.disabled = on; }); if (!on) draw(); };
+      </div>` : ""}`);
+    const busy = (on, el) => { S.busy = on; pg.querySelectorAll("button:not(#back), input").forEach(b => { b.disabled = on; }); if (!on) draw(); };
     $("#gfile", pg)?.addEventListener("change", async e => {
       const files = [...e.target.files]; if (!files.length) return; busy(true);
       let total = S.sources.reduce((n, x) => n + x.chars, 0);
@@ -1681,7 +1737,7 @@ const DEMO = {
 
 // ---------- 启动 ----------
 async function main() {
-  applySize();
+  applyDisplay();
   // 先确认会话和本机数据归属，再读进内存（shared/store.js）
   await store.start();
   sb = store.sb; sbUser = store.user; booted = true;

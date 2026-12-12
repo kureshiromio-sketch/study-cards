@@ -162,12 +162,8 @@ button.list-item, a.list-item { width: 100%; }
 .gen-card .deck-bar { margin: 8px 0 0; }
 .gen-pending { padding: 10px 0; }
 
-/* ---- 1.04a：顶部标题栏只在二级页显示；右上角固定 ☰ 菜单；禁用下拉刷新 ---- */
+/* ---- 1.04a：右上角固定 ☰ 菜单；禁用下拉刷新 ---- */
 html, body { overscroll-behavior-y: none; }
-body.no-bar #bar { display: none; }
-body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
-#bar { padding-right: 56px; }
-#menu { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 10px; z-index: 6; font-size: 24px; padding: 4px 8px; }
 .menu-card { padding: 0; } /* 外框、位置、动效由共用的 .ui-menu 给（shared/ui.css） */
 .menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .menu-row + .menu-row { border-top: 1px solid var(--line); }
@@ -179,6 +175,38 @@ body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
 .mini-nav { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 400; }
 .mini-nav button { min-height: 0; padding: 0 10px; font-size: 18px; line-height: 1.4; }
 /* 顶层页：第一块内容右侧给 ☰ 让位，避免压住卡片 */
-body.no-bar .page > :first-child { margin-right: 44px; }
+body.no-bar .page > :first-child { margin-right: 52px; }
 #new-p, #imp { white-space: nowrap; }
 @media (max-width: 360px) { #new-p, #imp { font-size: 14px; padding-left: 8px; padding-right: 8px; } .quick a { font-size: 12.5px; padding-left: 2px; padding-right: 2px; white-space: nowrap; } }
+
+/* ---- 1.07a：共用界面组件（#43、#44） ---- */
+/* 顶层页内容从安全区下开始；二级页由 .ui-subtop 自己留出顶部 */
+main { padding-top: 0; }
+body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
+.ui-subtop { margin: 0 0 8px; }
+.ui-subtop .ui-subtitle { flex: 1; min-width: 0; }
+.sub-more { flex: none; font-size: 26px; line-height: 1; padding: 0 8px 6px; color: var(--muted); text-decoration: none; }
+/* 吸顶的编辑条、考试状态：贴在返回图标和 ☰ 下面 */
+.edit-banner, .exam-status { top: calc(env(safe-area-inset-top, 0px) + 60px); }
+/* 层级对齐共用变量：底部标签在亮度遮罩之上，提示条在弹出层之上 */
+#tabs { z-index: var(--ui-z-chrome); }
+#tabs a { font-size: 12px; padding: 8px 0; }
+#tabs a svg { display: block; margin: 0 auto 2px; }
+#tabs a span { font-size: 12px; }
+#tabs a.on { font-weight: 700; }
+#toast { z-index: var(--ui-z-toast); }
+#toast.tap { pointer-events: auto; cursor: pointer; }
+.menu-card { display: grid; gap: 12px; padding: 4px 0; }
+/* 字体：宋体 */
+html[data-font="serif"] body { font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "Hiragino Mincho ProN", "Noto Serif JP", serif; }
+/* 深色模式：设置里选了浅色 / 深色时，不跟系统（applyDark 写 html[data-theme]） */
+html[data-theme="light"] {
+  --bg: #f5f5f7; --card: #ffffff; --text: #1c1c1e; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #0f766e; --accent-soft: #ccfbf1; --ok: #16a34a; --ok-soft: #dcfce7;
+  --bad: #dc2626; --bad-soft: #fee2e2; --warn: #d97706; color-scheme: light;
+}
+html[data-theme="dark"] {
+  --bg: #000000; --card: #1c1c1e; --text: #f2f2f7; --muted: #9ca3af; --line: #2c2c2e;
+  --accent: #2dd4bf; --accent-soft: #134e4a; --ok: #4ade80; --ok-soft: #052e16;
+  --bad: #f87171; --bad-soft: #450a0a; --warn: #fbbf24; color-scheme: dark;
+}
