@@ -75,7 +75,7 @@ for E in ents:
     E["w"] = w
     E["allpos"] = [p for s in E["senses"] for p in s["pos"]]
     # 助词、助动词（丈|だけ、等|など）和 否|いや 的汉字写法很少见，标在上面反而误导，不标
-    if E["hz"] and (E["key"] in {"否|いや"} or (E["allpos"] and E["allpos"][0] in {"prt", "aux", "aux-v", "aux-adj", "cop"})): E["hz"] = []
+    if E["hz"] and (E["key"] in {"否|いや"} or (E["allpos"] and E["allpos"][0] in {"prt", "aux", "aux-v", "aux-adj", "cop"})): E["hz"] = ["-"]   # 「-」：只写假名、不注汉字（App 只显示读音）
     E["arch"] = all(s["misc"] & {"arch", "obs", "rare", "obsc"} for s in E["senses"])
 
 # ---------- 词键固定：词键一旦上线就是进度记录的 id，以后重建词库时同一个 JMdict 词条（ent_seq）沿用原来的词键 ----------
