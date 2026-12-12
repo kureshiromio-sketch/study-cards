@@ -71,6 +71,7 @@ export function openLayer({ kind = "sheet", content = "", anchor = null, label =
   };
   mask.addEventListener("click", e => { if (e.target === mask) L.finish("ui", true); });
   if (kind === "sheet" && swipe) dragToClose(L);
+  blockScrollThrough(mask);
   document.body.append(mask);
   stack.push(L);
   if (useHistory) { L.depth = depthNow() + 1; try { history.pushState({ ...(history.state || {}), uiLayer: L.depth }, "", location.href); L.pushed = true; } catch {} }
@@ -83,29 +84,61 @@ export function closeAllLayers() { for (let i = stack.length - 1; i >= 0; i--) s
 export const layerOpen = () => stack.some(l => !l.closing);
 
 // 底部弹层往下拖关闭：只在弹层内容已经滚到顶时接管，横向拖或往上拖不管
+// 手指用 touch 事件：第一次移动就判断是不是往下拖，是的话 preventDefault，浏览器不会把手势当成页面滚动接走
+//   （只靠 pointer 事件时，慢慢下拉会被浏览器当滚动，弹层只收到 pointercancel，拖不动，R114-1）。鼠标、触控笔用 pointer 事件。
 function dragToClose(L) {
   const el = L.el; let st = null;
-  el.addEventListener("pointerdown", e => {
-    if (e.button > 0 || L.closing) return;
-    const sc = e.target.closest?.("[data-scroll], .ui-sheet-body") || el;
-    if (sc.scrollTop > 0 || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
-    st = { y: e.clientY, x: e.clientX, t: Date.now(), dy: 0, on: false, id: e.pointerId };
-  });
-  el.addEventListener("pointermove", e => {
-    if (!st || e.pointerId !== st.id) return;
-    const dy = e.clientY - st.y, dx = e.clientX - st.x;
-    if (!st.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { st = null; return; } if (dy < 8) { if (dy < -8) st = null; return; } st.on = true; el.style.transition = "none"; }
+  const begin = (target, x, y, id) => {
+    if (L.closing) return;
+    const sc = target.closest?.("[data-scroll], .ui-sheet-body") || el;
+    if (sc.scrollTop > 0 || target.closest?.("input, textarea, select, [contenteditable]")) return;
+    st = { y, x, t: Date.now(), dy: 0, on: false, id };
+  };
+  // 返回 true 表示这一下由弹层接管（调用方要 preventDefault）
+  const move = (x, y) => {
+    const dy = y - st.y, dx = x - st.x;
+    if (!st.on) {
+      if (Math.abs(dx) > Math.abs(dy) || dy < 0) { st = null; return false; } // 横向或往上：交给浏览器
+      if (dy === 0) return true;
+      st.on = true; el.style.transition = "none";
+    }
     st.dy = Math.max(0, dy); el.style.transform = `translateY(${st.dy}px)`;
-  });
-  const up = e => {
-    if (!st || e.pointerId !== st.id) return; const s = st; st = null; if (!s.on) return;
+    return true;
+  };
+  const end = () => {
+    const s = st; st = null; if (!s || !s.on) return;
     const v = s.dy / Math.max(1, Date.now() - s.t);
     el.style.transition = "";
     if (s.dy > 80 || v > 0.6) { el.style.transform = `translateY(${s.dy}px)`; requestAnimationFrame(() => { el.style.transform = ""; L.finish("ui", true); }); }
     else el.style.transform = "";
   };
+  el.addEventListener("touchstart", e => { if (e.touches.length === 1) begin(e.target, e.touches[0].clientX, e.touches[0].clientY, "touch"); else st = null; }, { passive: true });
+  el.addEventListener("touchmove", e => {
+    if (!st || st.id !== "touch" || e.touches.length !== 1) return;
+    if (move(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  el.addEventListener("touchend", () => { if (st?.id === "touch") end(); });
+  el.addEventListener("touchcancel", () => { if (st?.id === "touch") end(); });
+  el.addEventListener("pointerdown", e => { if (e.pointerType === "touch" || e.button > 0) return; begin(e.target, e.clientX, e.clientY, e.pointerId); });
+  el.addEventListener("pointermove", e => { if (st && e.pointerId === st.id) move(e.clientX, e.clientY); });
+  const up = e => { if (st && e.pointerId === st.id) end(); };
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-  el.style.touchAction = "pan-y";
+}
+
+// 弹层、菜单开着时，在遮罩或不能滚动的地方滑动不让后面的页面跟着滚（R114-2）
+// 滑块、输入框等控件上的拖动照常交给浏览器（R114-4：滑块要靠 touchmove 拖动）；里面能滚的区域（竖向或横向）照常滚
+function canScrollInside(target, stop) {
+  if (target.closest?.("input, textarea, select, [contenteditable]")) return true;
+  for (let n = target; n && n !== stop; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(cs.overflowY)) return true;
+    if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) return true;
+  }
+  return false;
+}
+function blockScrollThrough(mask) {
+  mask.addEventListener("touchmove", e => { if (e.cancelable && !canScrollInside(e.target, mask)) e.preventDefault(); }, { passive: false });
+  mask.addEventListener("wheel", e => { if (!canScrollInside(e.target, mask)) e.preventDefault(); }, { passive: false });
 }
 
 // ---------- 返回按钮：回到来的地方（T-35）----------

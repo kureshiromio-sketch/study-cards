@@ -32,8 +32,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // - DeepSeek：现在的型号默认开思考，思考也算在输出长度里（官方推理模型文档：max_tokens 含思维链）。旧名 deepseek-chat、deepseek-reasoner
 //   换成 deepseek-flash 并关闭或打开思考（和刷题 App 的写法一致）；开思考时额度放大到 4 倍（至少 4000）。
 // - 通义千问、其他接口：额度不变。
+// - 加倍重试（boost 2）时，关思考的 DeepSeek 和通义千问的额度不超过 OUTPUT_CAP（这两家常见型号的输出上限是 8192，超了服务商会直接拒绝，#103 R88-3）。
 // - 读响应：只取正文（Claude 的 text 块），并统一结束原因：被截断 → "truncated"，被拒绝 → "refusal"。截断时调用方可以把 boost 设为 2 重试一次。
 const CLAUDE_EFFORT_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
+const OUTPUT_CAP = 8192;
 const AI_MESSAGES = { truncated: "AI 输出超出长度上限", refusal: "AI 拒绝处理此请求", empty: "AI 未返回内容" };
 
 function deepSeekModel(model) {
@@ -59,12 +61,15 @@ function aiRequest(p, { model, system, user, messages, maxTokens = 2000, json = 
   if (p === "openai") body.max_completion_tokens = maxTokens * 4 * boost;
   else if (p === "deepseek") {
     const d = deepSeekModel(model); body.model = d.model; if (d.thinking) body.thinking = d.thinking;
-    body.max_tokens = (d.thinking?.type === "disabled" ? maxTokens : Math.max(4000, maxTokens * 4)) * boost;
-  } else body.max_tokens = maxTokens * boost;
+    body.max_tokens = d.thinking?.type === "disabled" ? capped(maxTokens, boost) : Math.max(4000, maxTokens * 4) * boost;
+  } else body.max_tokens = p === "qwen" ? capped(maxTokens, boost) : maxTokens * boost;
   if (json && p !== "custom") body.response_format = { type: "json_object" };
   if (stream) { body.stream = true; if (p !== "custom") body.stream_options = { include_usage: true }; }
   return { path: "/chat/completions", headers: {}, body };
 }
+
+// 加倍后不超过 OUTPUT_CAP；原来的额度已经超过上限时保持原样（那是调用方自己定的，不在这里改小）
+const capped = (mt, boost) => (boost > 1 ? Math.max(mt, Math.min(mt * boost, OUTPUT_CAP)) : mt);
 
 // 结束原因统一成 "truncated" / "refusal" / ""（流式时调用方从事件里读到原始值后也用它换算）
 function stopKind(p, raw) {
@@ -343,11 +348,19 @@ function createHandler(deps) {
     let tokens = 0, parsed = null, calls = 1;
     let r = await ask(); tokens += r.tokens;
     // 撞到长度上限（多半是思考用掉了额度）：额度加倍重试一次
-    if (r.stop === "truncated") { calls++; r = await ask("", 2).catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; }
+    // 加倍后的请求被服务商拒绝（多半是超过了它的输出上限）：报「超出长度上限」，不报服务商的拒绝（#103 R88-3）
+    let boost = 1;
+    if (r.stop === "truncated") { calls++; boost = 2; r = await ask("", 2).catch(async e => { await recordTokens(); if (!e.fatal && /拒绝了请求/.test(e.message)) { const t = aiStopError({ text: "", stop: "truncated" }); t.fatal = true; throw t; } throw e; }); tokens += r.tokens; }
     const stopErr = aiStopError({ text: r.out, stop: r.stop });
     if (stopErr && stopErr.kind !== "empty") { stopErr.fatal = true; await recordTokens(); throw stopErr; } // 加大额度后仍被截断、被拒绝：这一步不再重试
     parsed = parseJSON(r.out);
-    if (parsed == null) { calls++; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。").catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; parsed = parseJSON(r.out); }
+    // JSON 无效时再问一次：沿用上一次的额度（加倍过就仍然加倍），并且照样看是否被截断、被拒绝（#103 R88-4）
+    if (parsed == null) {
+      calls++; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。", boost).catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens;
+      const e2 = aiStopError({ text: r.out, stop: r.stop });
+      if (e2 && e2.kind !== "empty") { e2.fatal = true; await recordTokens(); throw e2; }
+      parsed = parseJSON(r.out);
+    }
     await recordTokens();
     if (parsed == null) throw new Error("AI 返回的内容不是有效的 JSON");
     return parsed;

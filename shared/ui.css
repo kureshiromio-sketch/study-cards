@@ -84,3 +84,5 @@
   .ui-mask.ui-in, .ui-mask.ui-out, .ui-in > .ui-menu, .ui-out > .ui-menu, .ui-in > .ui-sheet, .ui-out > .ui-sheet { animation: none !important; }
   .ui-sheet { transition: none; }
 }
+/* 拖动条和标题区按下就是拖弹层，不让浏览器当成滚动（R114-1） */
+.ui-sheet-bar, .ui-sheet-title { touch-action: none; }
