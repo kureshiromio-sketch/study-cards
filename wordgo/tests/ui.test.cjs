@@ -1645,6 +1645,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const opts = await p.$$eval('#qbox .opt span:last-child', a => a.map(x => x.textContent));
       const good = opts.find(o => verbLines.includes(o.replace(/\s+/g, '')));
       await p.tap(`#qbox .opt:has-text("${good.slice(0, 12)}")`); await p.waitForTimeout(200);
+      // 底色有过渡：机器忙时 200ms 还没走完，等到变成最终的绿再取（最多 400ms，答案页在 650ms 后才出）
+      if (!reduce) await p.waitForFunction(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && getComputedStyle(b).backgroundColor === 'rgb(31, 169, 113)'; }, null, { timeout: 400, polling: 20 }).catch(() => {});
       const fb = await p.evaluate(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && { anim: getComputedStyle(b).animationName, ring: getComputedStyle(b, '::after').animationName, ringShown: getComputedStyle(b, '::after').display !== 'none', bg: getComputedStyle(b).backgroundColor, mk: !!b.querySelector('.mk'), vib: window.__vib }; });
       if (!reduce) ok('T87 选对（选择释义）：绿色填充、勾号、回弹和光圈，安卓轻震两下', fb && fb.anim === 'ok-bump' && fb.ring === 'ok-ring' && fb.bg === 'rgb(31, 169, 113)' && fb.mk && JSON.stringify(fb.vib) === '[[12,40,12]]', JSON.stringify(fb));
       else ok('T87 减少动态效果：选对只变色（没有回弹和光圈）', fb && fb.anim === 'none' && !fb.ringShown && fb.bg === 'rgb(31, 169, 113)', JSON.stringify(fb));
