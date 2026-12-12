@@ -1,0 +1,93 @@
+// 把 vocab-v21-sim.mjs 的结果汇总成报告（教研预注册 #76 issuecomment-7649228935 第 3、4 节 + 创始人 12-12 补充的格式）
+// 用法：node wordgo/tools/vocab-v21-report.mjs 结果目录 > 报告.md   （另写 结果目录/cells.csv：每个格子一行，给教研核对）
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+const dir = process.argv[2];
+const meta = JSON.parse(readFileSync(dir + "/meta.json"));
+const SEC = { self: 4, check: 8 };
+const TIERS = [[0.9, "保守 90%"], [0.75, "均衡 75%"], [0.6, "激进 60%"]];
+const RN = { R1: "诚实", R2: "爱猜", R3: "全猜", R4: "谨慎", R6: "乱点", R7: "干扰项差" };
+const UN = { U1: "平滑下降", U2: "平滑下降+逐词差异", U3: "平台后线性下降", U4: "2001～3000 有缺口", U5: "低频专业词优势", U6: "明显跟考试级别走", U7: "一般地跟考试级别走" };
+const BN = { B1: "词频前5000", B2: "前1.5万随机5000", B3: "四六级5000", B4: "雅思", B5: "四六级2000" };
+// 读块 → 每格的行
+const cells = {};
+for (const f of readdirSync(dir + "/jobs")) { if (!f.includes(`__${meta.seedBase}__`)) continue; const j = JSON.parse(readFileSync(dir + "/jobs/" + f)); (cells[j.key] ||= { ...j.cell, key: j.key, rows: [] }).rows.push(...j.rows); }
+const mean = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
+// 每格每方案的统计
+function stat(c, m) {
+  const xs = c.rows.map(o => ({ o, x: o.m[m] })).filter(z => z.x);
+  if (!xs.length) return null;
+  const ok = mean(xs.map(z => z.x.r[0])), bad = mean(xs.map(z => z.x.r[1]));
+  const cal = xs.filter(z => z.x.r[2] != null && z.x.r[0] + z.x.r[1] > 0).map(z => z.x.r[0] / (z.x.r[0] + z.x.r[1]) - z.x.r[2]);
+  const known = mean(xs.map(z => z.o.known)), n = mean(xs.map(z => z.o.n));
+  return { ok, bad, known, n, kl: known - ok, ul: n - known - bad, left: n - ok - bad, reach: mean(xs.map(z => (z.x.r[0] >= 3500 ? 1 : 0))),
+    cal: cal.length ? mean(cal) : null, calN: cal.length, items: mean(xs.map(z => z.x.items ?? 0)), unsure: mean(xs.map(z => z.x.unsure ?? 0)), sec: mean(xs.map(z => z.x.sec ?? 0)),
+    low: mean(xs.map(z => z.x.low ?? 0)), negBad: xs.reduce((s, z) => s + (z.x.negBad || 0), 0), reps: xs.length };
+}
+const all = Object.values(cells);
+const sel = f => all.filter(f);
+const avgOf = (cs, m) => { const ss = cs.map(c => stat(c, m)).filter(Boolean); if (!ss.length) return null; const o = {}; for (const k of Object.keys(ss[0])) o[k] = k === "cal" ? mean(ss.filter(s => s.cal != null).map(s => s.cal)) : k === "negBad" ? ss.reduce((a, s) => a + s.negBad, 0) : mean(ss.map(s => s[k])); o.cells = ss.length; return o; };
+const R0 = x => Math.round(x), pct = x => (x == null || isNaN(x) ? "—" : Math.round(x * 100) + "%"), pp = x => (x == null || isNaN(x) ? "—" : (x >= 0 ? "+" : "") + (x * 100).toFixed(1));
+const minutes = s => s.sec / 60; // 按模拟的作答时间
+const METHODS = [["V1", "现行旧版（V1）", false], ...[20, 40, 60, 100].map(x => [`进阶${x}`, `基础 + 进阶 ${x} 题（按 BNC/COCA 级别分段）`, true]),
+  ...["100", "200", "300", "产品"].map(x => [`进阶+词库${x}`, `基础 + 进阶 100 + 词库测试 ${x === "产品" ? "按词库 4%" : x + " 题"}`, true]),
+  ...["100", "200", "300", "产品"].map(x => [`进阶+词库教育${x}`, `同上，教育体系分段开（${x === "产品" ? "4%" : x + " 题"}）`, true]), ["理想100", "参照：已知每 100 词真实认识率（没有测量误差）", true]];
+const lab = (m, t) => (m === "V1" ? "V1" : `${m}@${t}`);
+const out = []; const P = s => out.push(s);
+const nReps = mean(all.map(c => c.rows.length));
+P(`# 词汇量测评 V2.1 · M4 筛除实验结果（开发种子 ${meta.seedBase}，计划 ${meta.kind}，${all.length} 个格子，平均每格 ${R0(nReps)} 人）`);
+P(``);
+P(`全部是模拟结果（有限证据）。题型：释义四选一 + 「不认识」「不确定」；按 BNC/COCA 词族计数，测试只考词族代表词；筛除按词库里的每个词统计（派生词在词族认识时有 5% 不认识）。用时按模拟的作答时间（中位 7 秒；全猜 5 秒；乱点 1～2 秒）。`);
+P(``);
+const main = sel(c => ["R1", "R2"].includes(c.rp) && ["B1", "B2", "B3"].includes(c.b) && c.share === 0.8);
+const table = (cs, title) => {
+  P(`### ${title}`); P(``);
+  P(`| 做法 | 档位 | 总题数（其中选「不确定」） | 用时 | 一共筛掉 | 其中认识 | 误筛生词 | 还要学的认识词 | 还要学的生词 | 筛后要学 | 认识词筛掉 ≥3500 | 校准误差 |`);
+  P(`|---|---|---|---|---|---|---|---|---|---|---|---|`);
+  for (const [m, name, tiered] of METHODS) for (const [t, tn] of tiered ? TIERS : [[null, "—"]]) {
+    const s = avgOf(cs, lab(m, t)); if (!s) continue;
+    const it = m === "理想100" ? "—" : `${R0(s.items)}（${R0(s.unsure)}）`, tm = m === "理想100" ? "—" : `${minutes(s).toFixed(0)} 分钟`;
+    P(`| ${name} | ${tn} | ${it} | ${tm} | ${R0(s.ok + s.bad)} | ${R0(s.ok)} | ${R0(s.bad)} | ${R0(s.kl)} | ${R0(s.ul)} | ${R0(s.left)} | ${pct(s.reach)} | ${m === "理想100" ? "—" : pp(s.cal)} |`);
+  }
+  P(``);
+};
+P(`## 1. 主要结果：诚实和爱猜的作答者，5000 词词库（B1～B3），认识其中 80%（约 4000）`); P(``);
+table(main, `7 类用户平均（${main.length} 格）`);
+// 硬条件
+P(`## 2. 必须满足的两条`); P(``);
+P(`校准误差 = 被筛掉的词的实际认识率 − 这些词所在段估计认识率的平均（每人算一次再平均）。条件 1：每档平均 ≥ −3 个百分点。下表「平均」按所有格子（每格同权）平均，「最差格」是最低的一格。`); P(``);
+P(`| 做法 | 档位 | 平均 | 最差格 | 最差格是哪一格 | 低于 −3 的格子数 / 有筛除的格子数 |`); P(`|---|---|---|---|---|---|`);
+for (const [m, name, tiered] of METHODS) { if (m === "理想100" || !tiered) continue; for (const [t, tn] of TIERS) {
+  const ss = all.map(c => [c, stat(c, lab(m, t))]).filter(([, s]) => s && s.cal != null); if (!ss.length) continue;
+  const worst = ss.reduce((a, b) => (b[1].cal < a[1].cal ? b : a));
+  P(`| ${name} | ${tn} | ${pp(mean(ss.map(([, s]) => s.cal)))} | ${pp(worst[1].cal)} | ${worst[0].key} | ${ss.filter(([, s]) => s.cal < -0.03).length} / ${ss.length} |`); } }
+P(``);
+const negTot = all.reduce((a, c) => a + Object.keys(c.rows[0].m).reduce((b, m) => b + (stat(c, m)?.negBad || 0), 0), 0);
+P(`条件 2：答过「不认识」或四选一答错的词被筛掉的次数，全部格子、全部做法合计 **${negTot}**。`); P(``);
+// 一键筛除开放率
+P(`## 3. 一键筛除是否开放（可信度低就不开放）`); P(``);
+// 门槛：只做了进阶测试时更严（证据少），做完词库测试后放宽一点
+const O = meta.opt || {};
+const openAdv = o => !o.lowAdv, openEnd = o => !o.lowEnd;
+P(`判断：基础测试质量为低，或估计的「不认识时去猜」比例 ≥ ${Math.round((O.lowAdv ?? 0) * 100)}%（只做进阶测试）/ ≥ ${Math.round((O.lowEnd ?? 0) * 100)}%（做完词库测试），或 ${O.fastSec} 秒内答完的题占 ${Math.round((O.fastShare ?? 0) * 100)}% 以上，就不开放。`); P(``);
+P(`| 作答者 | 只做进阶测试后开放的比例 | 做完词库测试后开放的比例 |`); P(`|---|---|---|`);
+for (const rp of Object.keys(RN)) { const cs = sel(c => c.rp === rp); if (!cs.length) continue; const rows = cs.flatMap(c => c.rows);
+  P(`| ${RN[rp]}（${rp}） | ${pct(mean(rows.map(o => (openAdv(o) ? 1 : 0))))}（${rows.filter(openAdv).length}/${rows.length} 人） | ${pct(mean(rows.map(o => (openEnd(o) ? 1 : 0))))}（${rows.filter(openEnd).length}/${rows.length} 人） |`); }
+P(``); P(`预注册要求：严重过度自信（R3）和乱点（R6）不开放；开放了就算失败。`); P(``);
+// 分组表：产品做法
+const prodRows = (cs) => {
+  P(`| 档位 | 教育体系分段 | 一共筛掉 | 其中认识 | 误筛生词 | 还要学的认识词 | 认识词筛掉 ≥3500 | 校准误差 |`); P(`|---|---|---|---|---|---|---|---|`);
+  for (const [t, tn] of TIERS) for (const [m, e] of [["进阶+词库产品", "关"], ["进阶+词库教育产品", "开"]]) { const s = avgOf(cs, lab(m, t)); if (!s) continue;
+    P(`| ${tn} | ${e} | ${R0(s.ok + s.bad)} | ${R0(s.ok)} | ${R0(s.bad)} | ${R0(s.kl)} | ${pct(s.reach)} | ${pp(s.cal)} |`); }
+  P(``);
+};
+P(`## 4. 分开看（产品做法：基础 + 进阶 100 + 词库测试按 4%）`); P(``);
+for (const g of Object.keys(UN)) { const cs = sel(c => c.g === g && ["R1", "R2"].includes(c.rp) && ["B1", "B2", "B3"].includes(c.b) && c.share === 0.8); if (!cs.length) continue; P(`### 用户：${UN[g]}（${g}），诚实+爱猜，B1～B3，认识 80%`); P(``); prodRows(cs); }
+for (const rp of Object.keys(RN)) { const cs = sel(c => c.rp === rp && ["B1", "B2", "B3"].includes(c.b) && c.share === 0.8); if (!cs.length) continue; P(`### 作答者：${RN[rp]}（${rp}），7 类用户，B1～B3，认识 80%`); P(``); prodRows(cs); }
+for (const b of Object.keys(BN)) { const cs = sel(c => c.b === b && ["R1", "R2"].includes(c.rp) && c.share === 0.8); if (!cs.length) continue; const n = cs[0].rows[0].n; P(`### 词库：${BN[b]}（${b}，${n} 词），诚实+爱猜，7 类用户，认识 80%`); P(``); prodRows(cs); }
+for (const sh of [0.5, 0.9]) { const cs = sel(c => c.share === sh && ["R1", "R2"].includes(c.rp)); if (!cs.length) continue; P(`### 认识词库的 ${sh * 100}%（B2、B3，诚实+爱猜）`); P(``); prodRows(cs); }
+console.log(out.join("\n"));
+// 每格明细
+const csv = ["格子,人数,做法,档位,一共筛掉,其中认识,误筛生词,还要学的认识词,还要学的生词,筛后要学,达到3500比例,校准误差,题数,其中不确定,用时秒,不开放比例"];
+for (const c of all) for (const [m, , tiered] of METHODS) for (const [t] of tiered ? TIERS : [[null]]) { const s = stat(c, lab(m, t)); if (!s) continue;
+  csv.push([c.key, s.reps, m, t ?? "", R0(s.ok + s.bad), R0(s.ok), R0(s.bad), R0(s.kl), R0(s.ul), R0(s.left), s.reach.toFixed(3), s.cal == null ? "" : s.cal.toFixed(4), R0(s.items), R0(s.unsure), R0(s.sec), s.low.toFixed(3)].join(",")); }
+writeFileSync(dir + "/cells.csv", csv.join("\n"));

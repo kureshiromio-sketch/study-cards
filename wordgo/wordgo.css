@@ -467,3 +467,10 @@ html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; border-
 .sent-card.hide-rt .sent-en b rt { visibility: hidden; }
 .q-prompt { margin: 0 0 10px; color: var(--muted); }
 .q-prompt .q-head { font-size: 22px; color: var(--text); margin-right: 4px; }
+/* V2.1 词汇量测试（#94） */
+.test-sent { font-size: calc(18px * var(--fs, 1)); margin: -14px 0 18px; color: var(--muted, #555); }
+.test-sent b { color: var(--text, inherit); }
+.test-card .ask { margin-bottom: 10px; }
+.test-card .rate2 { margin-top: 12px; }
+.test-desc { margin: 4px 0 14px; }
+.tier-row { align-items: center; gap: 10px; }
