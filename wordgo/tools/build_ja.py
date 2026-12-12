@@ -113,20 +113,33 @@ for i, E in enumerate(ents):
     pairs = [(k[0], k[2]) for k in E["kebs"] if not (k[1] & BAD_K)]
     # 假名写法只在两种情况下算：本来就没有汉字写法的词，或这个假名写法本身标了常用（re_pri）。免得冷僻词（須義）分走常见假名（すぎ）的词频
     if E["uk"] or not pairs: pairs += [(r[0], r[4]) for r in E["rebs"] if not (r[3] & BAD_R) and (not E["vk"] or wpri(r[4]) > 1)]
+    rpri = next((r[4] for r in E["rebs"] if hira(r[0]) == E["read"]), set())
+    old = bool(E["senses"]) and bool(E["senses"][0]["misc"] & {"arch", "obs", "rare", "obsc"})
     for f, pri in pairs:
         w = wpri(pri) * (4 if f == E["surf"] and not E["vk"] else 1)
+        if KANJI.search(f): w *= wpri(rpri)   # 汉字写法按「写法 × 这个读音」的常用度分摊（子：こ ≫ ね）
+        elif E["vk"]: w *= wpri(next((k[2] for k in E["kebs"] if k[0] == E["vk"][0]), set()))   # 平时写假名的词：假名写法再乘汉字写法的常用度（成る ≫ 生る）
+        if old: w /= 20                       # 首义是古语、罕用的词条（子|ね）
         for t in {f} | (stems(f, E["allpos"]) if KANJI.search(f) or wpri(pri) > 1 else set()):
             if t in fd and (len(t) >= 2 or KANJI.search(t) or t == E["surf"]):
-                tok_ents[t][i] = max(tok_ents[t].get(i, 0), w)
+                wt = w / 50 if t != f and not KANJI.search(t) else w   # 假名活用词干（それ ← 逸れる）让位给本身就是这个词形的词（それ）
+                tok_ents[t][i] = max(tok_ents[t].get(i, 0), wt)
 # 假名词形对应多个词条（同音词）时，再按各词条汉字写法在 wordfreq 里的常用度调整：汉字写法很少见的词（生る、鱒）分得少；
 # 没有汉字写法的词（助词、助动词等）按竞争者里最高的算
 GRAM = {"prt", "aux", "aux-v", "aux-adj", "cop", "conj"}
 for t, ws in tok_ents.items():
     if len(ws) < 2 or KANJI.search(t): continue
-    fac = {i: (1e6 * sum(fd.get(k, 0) for k in ents[i]["vk"]) + 1) for i in ws if ents[i]["vk"]}
+    # 假名词形如果有同形的助词、助动词等（ます、たい、かも、な、ね），词频只给它们，不分给同音的汉字词（鱒、鯛、鴨）
+    gram = [i for i in ws if not ents[i]["vk"] and set(ents[i]["allpos"]) & GRAM]
+    if gram:
+        for i in list(ws):
+            if i not in gram: del ws[i]
+        continue
+    fac = {i: (1e6 * sum(fd.get(k, 0) for v in ents[i]["vk"] for k in {v} | stems(v, ents[i]["allpos"])) + 1) ** 2 for i in ws if ents[i]["vk"]}
     top = max(fac.values(), default=1)
     for i in ws:
         ws[i] *= fac.get(i, top)
+        if i in fac and fac[i] * 10 < top: ws[i] *= 0.01   # 汉字写法比竞争者少见一个数量级以上的（生る 对 成る）基本不分
         if not ents[i]["vk"] and set(ents[i]["allpos"]) & GRAM: ws[i] = max(ws[i], 1000 * top)
 for t in os.environ.get("JA_DEBUG", "").split():
     print(t, fd.get(t), [(ents[i]["key"], w, ents[i]["allpos"][:2]) for i, w in tok_ents[t].items()], file=sys.stderr)
@@ -275,6 +288,7 @@ for i in sorted(chosen, key=lambda i: rank.get(i, 10**9)):
         r[3] |= jlpt.get(i, 0); continue
     forms = [x for x in dict.fromkeys(E["vk"] + [hira(r[0]) for r in E["rebs"] if not (r[3] & BAD_R)]) if x != E["surf"]]
     pos = jm_pos(E["allpos"][0]) if E["allpos"] else "other"
+    if src == "extra" or not E["allpos"]: pos = re.match(r"([a-z]+)\.", m).group(1)   # 补写的释义：词性列和释义第一行一致
     seen[E["key"]] = len(rows)
     rows.append([E["key"], E["read"], m, jlpt.get(i, 0), rank.get(i, 100000 + len(rows)), pos, " ".join(forms[:6]), " ".join(E["hz"][:3])])
 # 词键检查（同步游标的要求）：NFC、不含 \\ " 和控制字符、首尾无空格；含 , ( ) 的列出来
