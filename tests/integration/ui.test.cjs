@@ -155,6 +155,13 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); await log();
     await p.evaluate(() => { document.body.style.minHeight = ''; scrollTo(0, 0); });
     ok('U21 遮罩上滑动不滚后面的页面；弹层内容照常滚', y1 === 300 && y2 === 300 && inner > 0, JSON.stringify([y1, inner, y2])); }
+  // U22 菜单和底部弹层里的滑块能用手指横向拖动（R114-4）
+  { const drag = async sel => { const r = await p.locator(sel).boundingBox(); const y = r.y + r.height / 2, x0 = r.x + r.width * 0.3; await T.touch('touchStart', x0, y); for (let i = 1; i <= 20; i++) { await T.touch('touchMove', x0 + i * r.width * 0.025, y); await p.waitForTimeout(10); } await T.touch('touchEnd'); await p.waitForTimeout(100); return p.evaluate(s => +document.querySelector(s).value, sel); };
+    await p.click('#ui-menu-btn'); await p.waitForTimeout(250); const v1 = await drag('#m-vol');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.evaluate(() => { window.U.openSheet({ title: '滑块', content: window.U.sliderHTML({ id: 's-vol', label: '音量', value: 30 }) }); }); await p.waitForTimeout(450); const v2 = await drag('#s-vol');
+    const open2 = await layers(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await log();
+    ok('U22 菜单和底部弹层里的滑块能用手指拖动', v1 >= 70 && v2 >= 70 && open2 === 1, JSON.stringify([v1, v2, open2])); }
   ok('U16 没有脚本错误', !T.errs.length, T.errs.join(' | '));
   await T.c.close();
 
