@@ -761,7 +761,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T26 重新打开后设置保留', kept.th === 'dark' && kept.zh && kept.serif, JSON.stringify(kept));
     await c.close(); }
   // T27 单词卡片：音标、词性与释义、词根与词源、例句，各自可开关；词根与词源由 AI 生成并缓存；没有「记忆方法」
-  { const { c, p, st } = await ctx({ items: base([], 2), settings: { showEty: true } });
+  // 词性在词典释义行里，词典释义默认收在眼睛里（卡片 v3）；这里先把眼睛设为展开（#107 起 hidden 一律不显示）
+  { const { c, p, st } = await ctx({ items: base([], 2), settings: { showEty: true, meanOpen: true } });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 15000 });
     await p.waitForSelector('.study-card .all-sents .s');
     const t = await p.textContent('.study-card');
@@ -985,7 +986,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const gap = [];
     for (const h of ['#/settings', '#/books', '']) {
       await p.goto(BASE + h); await p.waitForTimeout(500);
-      const r = await p.evaluate(() => { const m = document.querySelector('#menu-btn').getBoundingClientRect(); const card = document.querySelector('#view .card'); const k = card.getBoundingClientRect(); return { overlap: m.bottom > k.top && m.left < k.right, est: !!card.querySelector('.est') }; });
+      const r = await p.evaluate(() => { const m = document.querySelector('#menu-btn').getBoundingClientRect(); const card = document.querySelector('#view .card, #view .ui-setlist'); const k = card.getBoundingClientRect(); return { overlap: m.bottom > k.top && m.left < k.right, est: !!card.querySelector('.est') }; });
       if (r.overlap && !r.est) gap.push(h || 'home');
     }
     ok('R25-13 ☰ 不压在设置首页、单词本页的第一张卡片上', gap.length === 0, gap.join(','));
