@@ -1,0 +1,537 @@
+# 英语词汇量测试题源 en-test.json 的逐词修正（build_en_test.py 读）。
+# 格式：词头<TAB>词性<TAB>出题用<TAB>释义<TAB>来源（fix = 抽查后改的 ECDICT 释义，ai = ECDICT 缺释义、AI 补写，须教研逐条审）
+#       词头<TAB>-<TAB>不出题原因（bad 释义不对 / spell 拼写错误或不规范拼写 / frag 外语短语或固定短语的一部分 / foreign 外语词 / name 专名、品牌 / unclear 查不到确切意思）
+marines	n	n. 海军陆战队员	n. 海军陆战队员，海军陆战队	ai
+sawn	adj	adj. 锯开的	adj. 锯开的，锯成的（saw 的过去分词）	ai
+führer	n	n. 元首	n. 元首，独裁者（尤指希特勒）	ai
+bade	v	v. 吩咐	v. 吩咐，命令，祝愿（bid 的过去式）	ai
+hobbit	n	n. 霍比特人	n. 霍比特人（托尔金小说中的矮小种族）	ai
+malform	v	v. 使畸形	v. 使畸形，使变形	ai
+quince	n	n. 榅桲	n. 榅桲（一种果树及其果实）	ai
+taxa	n	n. 分类单元	n. 分类单元，分类群（taxon 的复数）	ai
+cryptosporidia	n	n. 隐孢子虫	n. 隐孢子虫（一种寄生虫）	ai
+shod	adj	adj. 穿着鞋的	adj. 穿着鞋的，钉了蹄铁的（shoe 的过去式和过去分词）	ai
+comorbid	adj	adj. 共病的	adj. 共病的，合并存在的（同时患有两种以上疾病）	ai
+copywrite	v	v. 撰写广告文案	v. 撰写广告文案	ai
+operationalise	v	v. 使可操作化	v. 使可操作化，使能实际测量	ai
+overfed	adj	adj. 喂得过多的	adj. 喂得过多的，吃得过饱的	ai
+personae	n	n. 人物	n. 人物，角色，人格面具（persona 的复数）	ai
+duffle	n	n. 帆布行李袋	n. 帆布行李袋，粗呢	ai
+lacanian	adj	adj. 拉康学派的	adj. 拉康学派的（法国精神分析学家拉康）	ai
+lateralise	v	v. 使偏侧化	v. 使偏侧化，使偏向一侧	ai
+polychlorinate	v	v. 使多氯化	v. 使多氯化	ai
+sociodemography	n	n. 社会人口学	n. 社会人口学	ai
+anthropomorphise	v	v. 把…拟人化	v. 把…拟人化，赋予人性	ai
+biosolid	n	n. 生物污泥	n. 生物污泥（污水处理后的固体）	ai
+halleluia	int	int. 哈利路亚	int. 哈利路亚（赞美上帝）	ai
+satiated	adj	adj. 吃饱的	adj. 吃饱的，充分满足的，腻了的	ai
+arcsecond	n	n. 角秒	n. 角秒，弧秒（角度单位）	ai
+charism	n	n. 神恩	n. 神恩，神授的能力	ai
+circumlocute	v	v. 拐弯抹角地说	v. 拐弯抹角地说，迂回地说	ai
+fayre	n	n. 集市	n. 集市，市集（fair 的仿古拼法）	ai
+grapeseed	n	n. 葡萄籽	n. 葡萄籽	ai
+miscegenate	v	v. 异族通婚	v. 异族通婚，混血	ai
+undergravel	adj	adj. 底砂下的	adj. 底砂下的（鱼缸底部过滤）	ai
+alchemilla	n	n. 羽衣草	n. 羽衣草（一种植物）	ai
+barby	n	n. 烧烤	n. 烧烤，烤肉架（barbecue 的口语）	ai
+glute	n	n. 臀肌	n. 臀肌	ai
+guyline	n	n. 拉索	n. 拉索，帐篷拉绳	ai
+homosocial	adj	adj. 同性社交的	adj. 同性社交的	ai
+mantlepiece	n	n. 壁炉台	n. 壁炉台	ai
+matchplay	n	n. 比洞赛	n. 比洞赛（高尔夫）	ai
+svengali	n	n. 操纵他人的人	n. 操纵他人的人，控制他人的人	ai
+auratic	adj	adj. 具有灵韵的	adj. 具有灵韵的，光晕的	ai
+auroch	n	n. 原牛	n. 原牛（已灭绝的野牛）	ai
+crankbait	n	n. 硬饵	n. 硬饵，摇摆型假饵（钓鱼用）	ai
+deadbolt	n	n. 门闩锁	n. 门闩锁，插销锁	ai
+gardai	n	n. 爱尔兰警察	n. 爱尔兰警察	ai
+inspiral	n	n. 旋近	n. 旋近（两个天体互相绕转并靠近）	ai
+palaeomagnetic	adj	adj. 古地磁的	adj. 古地磁的	ai
+rasta	n	n. 拉斯塔法里教徒	n. 拉斯塔法里教徒	ai
+seraphim	n	n. 六翼天使	n. 六翼天使，炽天使（seraph 的复数）	ai
+wiseguy	n	n. 自作聪明的人	n. 自作聪明的人，黑帮成员	ai
+biobased	adj	adj. 生物基的	adj. 生物基的，以生物为原料的	ai
+byelection	n	n. 补选	n. 补选	ai
+cardy	n	n. 开襟毛衣	n. 开襟毛衣（口语）	ai
+comital	adj	adj. 伯爵的	adj. 伯爵的	ai
+curandero	n	n. 民间医师	n. 民间医师，草药医生（拉丁美洲）	ai
+deadlift	n	n. 硬拉	n. 硬拉（举重动作）	ai
+derridean	adj	adj. 德里达的	adj. 德里达的（法国哲学家德里达）	ai
+diegetic	adj	adj. 剧情内的	adj. 剧情内的，故事世界内的	ai
+exempla	n	n. 范例	n. 范例，劝世故事（exemplum 的复数）	ai
+histiocytes	n	n. 组织细胞	n. 组织细胞	ai
+hottie	n	n. 性感的人	n. 性感的人，辣妹	ai
+intifadah	n	n. 巴勒斯坦人起义	n. 巴勒斯坦人起义	ai
+kickstart	v	v. 启动	v. 启动，推动，激活	ai
+microtitre	adj	adj. 微量滴定的	adj. 微量滴定的	ai
+multigenerational	adj	adj. 多代的	adj. 多代的，几代人的	ai
+neem	n	n. 印度楝树	n. 印度楝树	ai
+paraeducator	n	n. 助理教师	n. 助理教师，助教	ai
+swansong	n	n. 绝唱	n. 绝唱，最后的作品	ai
+tighthead	n	n. 右支柱前锋	n. 右支柱前锋（橄榄球）	ai
+umma	n	n. 伊斯兰社群	n. 伊斯兰社群，穆斯林共同体	ai
+wast	v	v. 是	v. 是（古语，be 的第二人称单数过去式）	ai
+whump	n	n. 砰的一声	n. 砰的一声；砰地撞击	ai
+bejeezus	int	int. 天哪	int. 天哪（加强语气）	ai
+binoc	n	n. 双筒望远镜	n. 双筒望远镜（口语）	ai
+chainmail	n	n. 锁子甲	n. 锁子甲，链甲	ai
+dayglo	adj	adj. 荧光色的	adj. 荧光色的	ai
+dukery	n	n. 公爵领地	n. 公爵领地	ai
+electroconvulsion	n	n. 电休克	n. 电休克	ai
+epigon	n	n. 模仿者	n. 模仿者，追随者，平庸的后继者	ai
+ethnocultural	adj	adj. 民族文化的	adj. 民族文化的	ai
+gramscian	adj	adj. 葛兰西的	adj. 葛兰西的（意大利思想家葛兰西）	ai
+holodeck	n	n. 全息甲板	n. 全息甲板（科幻）	ai
+hunh	int	int. 哼	int. 哼，嗯（表示疑问或不屑）	ai
+knuckleduster	n	n. 指节铜套	n. 指节铜套，铜指虎	ai
+kouroi	n	n. 古希腊青年立像	n. 古希腊青年立像（kouros 的复数）	ai
+lavatera	n	n. 花葵	n. 花葵（一种植物）	ai
+lepidoptery	n	n. 鳞翅目研究	n. 鳞翅目研究，蝴蝶研究	ai
+leva	n	n. 列弗	n. 列弗（保加利亚货币单位 lev 的复数）	ai
+nauplii	n	n. 无节幼体	n. 无节幼体（nauplius 的复数）	ai
+phragmite	n	n. 芦苇	n. 芦苇	ai
+posole	n	n. 玉米肉汤	n. 玉米肉汤（墨西哥菜）	ai
+soba	n	n. 荞麦面	n. 荞麦面	ai
+sunchoke	n	n. 菊芋	n. 菊芋，洋姜	ai
+trew	n	n. 格子呢紧身裤	n. 格子呢紧身裤	ai
+aerodigestive	adj	adj. 呼吸消化道的	adj. 呼吸消化道的	ai
+autoguider	n	n. 自动导星仪	n. 自动导星仪（天文）	ai
+barmitzvah	n	n. 受诫礼	n. 受诫礼（犹太男孩成人礼）	ai
+bethought	v	v. 想起	v. 想起，考虑（bethink 的过去式）	ai
+clave	v	v. 劈开	v. 劈开，裂开（cleave 的过去式）	ai
+comlink	n	n. 通讯器	n. 通讯器（科幻）	ai
+cumbia	n	n. 昆比亚舞曲	n. 昆比亚舞曲（哥伦比亚）	ai
+ecocentred	adj	adj. 生态中心的	adj. 生态中心的	ai
+eddoe	n	n. 芋头	n. 芋头	ai
+gelt	n	n. 钱	n. 钱（俚语）	ai
+geoeconomic	adj	adj. 地缘经济的	adj. 地缘经济的	ai
+gricean	adj	adj. 格赖斯的	adj. 格赖斯的（语用学家格赖斯）	ai
+heterodiegetic	adj	adj. 异故事的	adj. 异故事的（叙述者不在故事中）	ai
+hijinks	n	n. 嬉闹	n. 嬉闹，恶作剧	ai
+jetset	n	n. 富豪阶层	n. 富豪阶层，常坐飞机周游的有钱人	ai
+longjohns	n	n. 长衬裤	n. 长衬裤，秋裤	ai
+madisonian	adj	adj. 麦迪逊的	adj. 麦迪逊的（美国总统麦迪逊）	ai
+meticais	n	n. 梅蒂卡尔	n. 梅蒂卡尔（莫桑比克货币 metical 的复数）	ai
+mikveh	n	n. 浸礼池	n. 浸礼池（犹太教）	ai
+narcotrafficker	n	n. 毒贩	n. 毒贩	ai
+ototopical	adj	adj. 耳部外用的	adj. 耳部外用的	ai
+purty	adj	adj. 漂亮的	adj. 漂亮的（pretty 的方言）	ai
+raku	n	n. 乐烧	n. 乐烧（日本陶器）	ai
+socioemotional	adj	adj. 社会情感的	adj. 社会情感的	ai
+superfood	n	n. 超级食物	n. 超级食物	ai
+superrich	adj	adj. 极富有的	adj. 极富有的	ai
+supermom	n	n. 超级妈妈	n. 超级妈妈	ai
+symphytum	n	n. 聚合草	n. 聚合草（一种药用植物）	ai
+tradewind	n	n. 信风	n. 信风，贸易风	ai
+transgenerational	adj	adj. 跨代的	adj. 跨代的	ai
+translocal	adj	adj. 跨地域的	adj. 跨地域的	ai
+analect	n	n. 语录	n. 语录，选集（常用复数 analects）	ai
+astroimager	n	n. 天文摄影者	n. 天文摄影者	ai
+basileus	n	n. 君主	n. 君主（古希腊对国王的称号）	ai
+blent	v	v. 混合	v. 混合（blend 的过去式和过去分词）	ai
+bowthruster	n	n. 船首侧推器	n. 船首侧推器	ai
+capitula	n	n. 头状花序	n. 头状花序（capitulum 的复数）	ai
+cheatgrass	n	n. 旱雀麦	n. 旱雀麦（一种杂草）	ai
+chromoly	n	n. 铬钼钢	n. 铬钼钢	ai
+derecho	n	n. 直线风暴	n. 直线风暴（大范围强风）	ai
+diegesis	n	n. 叙事	n. 叙事，故事世界	ai
+dogeared	adj	adj. 卷角的	adj. 卷角的（书页），翻旧了的	ai
+downrigger	n	n. 深水拖钓器	n. 深水拖钓器	ai
+entorhinal	adj	adj. 内嗅的	adj. 内嗅的（大脑皮层区域）	ai
+extradiegetic	adj	adj. 故事外的	adj. 故事外的	ai
+haredim	n	n. 极端正统派犹太教徒	n. 极端正统派犹太教徒	ai
+homodiegetic	adj	adj. 同故事的	adj. 同故事的（叙述者是故事中人物）	ai
+hypercompetitive	adj	adj. 极度好胜的	adj. 极度好胜的，竞争极其激烈的	ai
+injera	n	n. 英杰拉	n. 英杰拉（埃塞俄比亚薄饼）	ai
+kalend	n	n. 朔日	n. 朔日（古罗马历每月第一天，常用复数）	ai
+metatextual	adj	adj. 元文本的	adj. 元文本的	ai
+parascend	v	v. 玩拖曳伞	v. 玩拖曳伞	ai
+pareo	n	n. 沙滩围裙	n. 沙滩围裙，围腰布	ai
+portabella	n	n. 褐色大蘑菇	n. 褐色大蘑菇（波多贝罗菇）	ai
+serostatus	n	n. 血清状态	n. 血清状态（是否感染某种病毒）	ai
+shiso	n	n. 紫苏	n. 紫苏	ai
+sliproad	n	n. 匝道	n. 匝道（高速公路出入口）	ai
+supersexy	adj	adj. 极性感的	adj. 极性感的	ai
+superspeedway	n	n. 超级赛车道	n. 超级赛车道	ai
+telecosm	n	n. 电信世界	n. 电信世界	ai
+transtheoretical	adj	adj. 跨理论的	adj. 跨理论的	ai
+transtibial	adj	adj. 经胫骨的	adj. 经胫骨的（截肢）	ai
+turbolift	n	n. 涡轮电梯	n. 涡轮电梯（科幻）	ai
+ultraorthodox	adj	adj. 极端正统的	adj. 极端正统的	ai
+wist	v	v. 知道	v. 知道（古语，wit 的过去式）	ai
+zemstva	n	n. 地方自治会	n. 地方自治会（沙俄，zemstvo 的复数）	ai
+adinkra	n	n. 阿丁克拉符号	n. 阿丁克拉符号（加纳传统图案）	ai
+aubretia	n	n. 南庭荠	n. 南庭荠（一种花）	ai
+aubrieta	n	n. 南庭荠	n. 南庭荠（一种花）	ai
+begorrah	int	int. 天哪	int. 天哪（爱尔兰感叹语）	ai
+bollox	n	n. 胡说	n. 胡说，废话（粗俗）	ai
+cardie	n	n. 开襟毛衣	n. 开襟毛衣（口语）	ai
+chid	v	v. 责备	v. 责备（chide 的过去式和过去分词）	ai
+cladist	n	n. 支序分类学家	n. 支序分类学家	ai
+emerod	n	n. 痔疮	n. 痔疮（古语）	ai
+emplotment	n	n. 情节化	n. 情节化（把事件组织成叙事）	ai
+feodary	n	n. 封臣	n. 封臣，家臣	ai
+floosie	n	n. 轻佻女子	n. 轻佻女子	ai
+frabjous	adj	adj. 极好的	adj. 极好的（卡罗尔造的词）	ai
+haredi	n	n. 极端正统派犹太教徒	n. 极端正统派犹太教徒	ai
+hinky	adj	adj. 可疑的	adj. 可疑的，紧张不安的（美俚）	ai
+lambrusco	n	n. 蓝布鲁斯科葡萄酒	n. 蓝布鲁斯科葡萄酒	ai
+mantric	adj	adj. 咒语的	adj. 咒语的，真言的	ai
+martello	n	n. 圆形石堡	n. 圆形石堡（海防炮台）	ai
+matiness	n	n. 亲热	n. 亲热，友好	ai
+matza	n	n. 无酵饼	n. 无酵饼（犹太逾越节食品）	ai
+mausolea	n	n. 陵墓	n. 陵墓（mausoleum 的复数）	ai
+metrowide	adj	adj. 全市范围的	adj. 全市范围的	ai
+microbot	n	n. 微型机器人	n. 微型机器人	ai
+microrover	n	n. 微型探测车	n. 微型探测车	ai
+minilab	n	n. 小型实验室	n. 小型实验室	ai
+multihospital	adj	adj. 多家医院的	adj. 多家医院的	ai
+munted	adj	adj. 坏掉的	adj. 坏掉的，喝醉的（澳新俚语）	ai
+nuggety	adj	adj. 矮壮的	adj. 矮壮的（澳俚）	ai
+oblasti	n	n. 州	n. 州（俄罗斯等地的行政区，oblast 的复数）	ai
+ocelli	n	n. 单眼	n. 单眼，眼状斑（ocellus 的复数）	ai
+ostiomeatal	adj	adj. 窦口鼻道的	adj. 窦口鼻道的	ai
+pallia	n	n. 大脑皮层	n. 大脑皮层，披肩（pallium 的复数）	ai
+parerga	n	n. 附属作品	n. 附属作品（parergon 的复数）	ai
+polychoric	adj	adj. 多分格相关的	adj. 多分格相关的（统计）	ai
+polycultural	adj	adj. 多元文化的	adj. 多元文化的	ai
+quatorze	n	n. 同点四张	n. 同点四张（皮克牌戏）	ai
+reishi	n	n. 灵芝	n. 灵芝	ai
+sancta	n	n. 圣所	n. 圣所，私室（sanctum 的复数）	ai
+schnozz	n	n. 大鼻子	n. 大鼻子（俚语）	ai
+sedilia	n	n. 祭坛旁座位	n. 祭坛旁的神职人员座位	ai
+tansu	n	n. 日式衣柜	n. 日式衣柜	ai
+tholoi	n	n. 圆顶墓	n. 圆顶墓（tholos 的复数）	ai
+transoral	adj	adj. 经口的	adj. 经口的	ai
+wadge	n	n. 一大块	n. 一大块（英俚）	ai
+anableps	n	n. 四眼鱼	n. 四眼鱼	ai
+callipygean	adj	adj. 臀部美的	adj. 臀部美的	ai
+carolus	n	n. 卡罗勒斯金币	n. 卡罗勒斯金币（英国旧金币）	ai
+cesti	n	n. 古罗马拳击手套	n. 古罗马拳击手套（cestus 的复数）	ai
+detumesce	v	v. 消肿	v. 消肿	ai
+dolors	n	n. 悲痛	n. 悲痛，忧伤（dolor 的复数）	ai
+endotoxaemia	n	n. 内毒素血症	n. 内毒素血症	ai
+fainéant	n	n. 懒汉	n. 懒汉，游手好闲的人	ai
+flinder	n	n. 碎片	n. 碎片（常用复数）	ai
+glossolalic	adj	adj. 说灵语的	adj. 说灵语的（宗教）	ai
+glycaemic	adj	adj. 血糖的	adj. 血糖的	ai
+hypergastrinaemia	n	n. 高胃泌素血症	n. 高胃泌素血症	ai
+jerrybuilt	adj	adj. 偷工减料的	adj. 偷工减料的，草率建造的	ai
+merk	n	n. 默克银币	n. 默克银币（苏格兰旧银币）	ai
+meronym	n	n. 部分词	n. 部分词（表示整体之一部分的词）	ai
+metanoia	n	n. 悔改	n. 悔改，心灵转变	ai
+morae	n	n. 莫拉	n. 莫拉，音拍（mora 的复数）	ai
+pharyngitides	n	n. 咽炎	n. 咽炎（pharyngitis 的复数）	ai
+shrove	v	v. 听取忏悔	v. 听取忏悔并赦罪（shrive 的过去式）	ai
+tragi	n	n. 耳屏	n. 耳屏（tragus 的复数）	ai
+maloti	n	n. 洛蒂	n. 洛蒂（莱索托货币 loti 的复数）	ai
+micra	n	n. 微米	n. 微米（micron 的复数）	ai
+circumcize	-	spell
+sciencefiction	-	spell
+delicatessan	-	spell
+stratoshere	-	spell
+aforesay	-	spell
+eumenical	-	spell
+clich	-	spell
+goddamit	-	spell
+moncultural	-	spell
+dehydrogenased	-	spell
+macadamed	-	spell
+minerology	-	spell
+bitumin	-	spell
+epicopal	-	spell
+microelctronics	-	spell
+provincal	-	spell
+beseige	-	spell
+foresake	-	spell
+jist	-	spell
+scatologicy	-	spell
+exongenous	-	spell
+estoppal	-	spell
+messieur	-	spell
+metamorposis	-	spell
+euophony	-	spell
+friesan	-	spell
+phantasmagora	-	spell
+betime	-	spell
+daguerrotype	-	spell
+gibbete	-	spell
+musak	-	spell
+muthafucka	-	spell
+opthalmic	-	spell
+poplitus	-	spell
+miaoue	-	spell
+pzazz	-	spell
+swail	-	spell
+debute	-	spell
+fillete	-	spell
+haviour	-	spell
+hullaballoo	-	spell
+jehosaphat	-	spell
+vertice	-	spell
+phutz	-	spell
+pamby	-	frag
+raison	-	frag
+falciparum	-	frag
+minimis	-	frag
+parte	-	frag
+habeas	-	frag
+mumbo	-	frag
+objets	-	frag
+rigueur	-	frag
+vivre	-	frag
+biloba	-	frag
+curiae	-	frag
+deum	-	frag
+facie	-	frag
+accompli	-	frag
+ancien	-	frag
+appetit	-	frag
+avium	-	frag
+etre	-	frag
+generis	-	frag
+laissez	-	frag
+pallidus	-	frag
+quoi	-	frag
+decidendi	-	frag
+firma	-	frag
+hissy	-	frag
+litem	-	frag
+lutea	-	frag
+machina	-	frag
+nauseam	-	frag
+novus	-	frag
+objet	-	frag
+rasa	-	frag
+variegata	-	frag
+anomala	-	frag
+entendre	-	frag
+entendres	-	frag
+nilly	-	frag
+nostra	-	frag
+officio	-	frag
+roly	-	frag
+vivendi	-	frag
+ceteris	-	frag
+fuddy	-	frag
+mutandis	-	frag
+mutatis	-	frag
+shantih	-	frag
+trifoliata	-	frag
+wych	-	frag
+cartes	-	frag
+frutti	-	frag
+hurdy	-	frag
+paribus	-	frag
+pocus	-	frag
+tweedledee	-	frag
+wishy	-	frag
+albopictus	-	frag
+austro	-	frag
+chlor	-	frag
+esque	-	frag
+hapax	-	frag
+lollo	-	frag
+oeil	-	frag
+panky	-	frag
+tweedledum	-	frag
+argles	-	frag
+graeco	-	frag
+harum	-	frag
+hypothesi	-	frag
+jiggery	-	frag
+namby	-	frag
+olea	-	frag
+piggledy	-	frag
+pokery	-	frag
+pourri	-	frag
+spatio	-	frag
+turvey	-	frag
+uppance	-	frag
+nacional	-	foreign
+vous	-	foreign
+historia	-	foreign
+nationale	-	foreign
+guerre	-	foreign
+kleine	-	foreign
+morte	-	foreign
+mouvement	-	foreign
+accademia	-	foreign
+lettre	-	foreign
+movimiento	-	foreign
+musique	-	foreign
+nazionale	-	foreign
+trois	-	foreign
+annales	-	foreign
+querida	-	foreign
+soir	-	foreign
+anglais	-	foreign
+chambre	-	foreign
+doon	-	foreign
+fondation	-	foreign
+noire	-	foreign
+populaire	-	foreign
+humana	-	foreign
+instituto	-	foreign
+libertas	-	foreign
+mieux	-	foreign
+principessa	-	foreign
+quatro	-	foreign
+bonheur	-	foreign
+internat	-	foreign
+sainte	-	foreign
+socialiste	-	foreign
+chaque	-	foreign
+concertacion	-	foreign
+grupo	-	foreign
+gruppo	-	foreign
+maravilla	-	foreign
+miri	-	foreign
+redondo	-	foreign
+istituto	-	foreign
+libri	-	foreign
+palazzi	-	foreign
+zeitung	-	foreign
+contador	-	foreign
+logica	-	foreign
+nouvel	-	foreign
+plata	-	foreign
+akademie	-	foreign
+alang	-	foreign
+baith	-	foreign
+brugh	-	foreign
+cauld	-	foreign
+clach	-	foreign
+coloni	-	foreign
+conseil	-	foreign
+dumka	-	foreign
+eaux	-	foreign
+empereur	-	foreign
+frais	-	foreign
+gae	-	foreign
+gelee	-	foreign
+gesta	-	foreign
+giri	-	foreign
+gude	-	foreign
+inbye	-	foreign
+kunst	-	foreign
+langues	-	foreign
+mense	-	foreign
+neveu	-	foreign
+nomina	-	foreign
+pinche	-	foreign
+signori	-	foreign
+airth	-	foreign
+ancillae	-	foreign
+coteaux	-	foreign
+deaves	-	foreign
+ganev	-	foreign
+hirsel	-	foreign
+musée	-	foreign
+repubblica	-	foreign
+syke	-	foreign
+ysgol	-	foreign
+peleponnese	-	name
+krispies	-	name
+renamo	-	name
+maasai	-	name
+cyclad	-	name
+dalradian	-	name
+intergraph	-	name
+orimulsion	-	name
+lewisian	-	name
+tatler	-	name
+hotpoints	-	name
+opren	-	name
+wurlitzer	-	name
+coire	-	name
+nellist	-	name
+numan	-	name
+ratu	-	name
+koss	-	name
+legco	-	name
+pineau	-	name
+bolling	-	name
+cellnet	-	name
+eger	-	name
+nabis	-	name
+nacro	-	name
+siporax	-	name
+chumash	-	name
+gaddis	-	name
+neots	-	name
+ofwat	-	name
+saintes	-	name
+seraphin	-	name
+tadjikistan	-	name
+torfaen	-	name
+tplf	-	name
+rawp	-	unclear
+coff	-	unclear
+thous	-	unclear
+agit	-	unclear
+charlies	-	unclear
+eduldamer	-	unclear
+plews	-	unclear
+rosing	-	unclear
+soth	-	unclear
+whitter	-	unclear
+wintle	-	unclear
+durr	-	unclear
+fetting	-	unclear
+fluval	-	unclear
+herries	-	unclear
+keefs	-	unclear
+killie	-	unclear
+kippen	-	unclear
+muggs	-	unclear
+obloquial	-	unclear
+patin	-	unclear
+paty	-	unclear
+peles	-	unclear
+gar	n	n. 雀鳝	n. 雀鳝（一种长嘴鱼）	ai
+palladian	adj	adj. 帕拉第奥式的	adj. 帕拉第奥式的（建筑风格），智慧的	fix
+crawfish	n	n. 小龙虾	n. 小龙虾\nv. 退缩	fix
+nonentity	n	n. 无足轻重的人，不存在	n. 无足轻重的人，不存在，虚无	fix
+binomial	adj	adj. 二项式的，双名的	adj. 二项式的，双名的\nn. 二项式	fix
+omni	-	unclear
+vis	-	frag
+lingua	-	frag
+bien	-	foreign
+histoire	-	foreign
+tanto	-	frag
+domaine	-	foreign
+levis	-	name
+ortho	-	frag
+miras	-	name
+yar	-	bad
+gid	n	n. 蹒跚病，眩晕	n. 蹒跚病（羊的脑病），眩晕	fix
+vulgate	n	n. 拉丁文《圣经》通行本	n. 拉丁文《圣经》通行本，通俗拉丁语	fix
+chem	n	n. 化学	n. 化学（chemistry 的简称）	ai
+stats	n	n. 统计数据	n. 统计数据，统计学	ai
+empath	n	n. 共情能力强的人	n. 共情能力强的人，能感知他人情绪的人	ai
+qubit	n	n. 量子位	n. 量子位，量子比特	ai
+cockapoo	n	n. 可卡颇犬	n. 可卡颇犬（可卡犬和贵宾犬的混种）	ai
+egads	int	int. 天哪	int. 天哪（表示惊讶，旧式用语）	ai
+emo	n	n. 情绪摇滚	n. 情绪摇滚，情绪硬核\nadj. 情绪化的	ai
+brane	n	n. 膜	n. 膜（弦理论中的多维物体）	ai
+fem	adj	adj. 女性化的	adj. 女性化的\nn. 女同性恋中偏女性的一方	ai
+comms	n	n. 通信	n. 通信，通讯（communications 的简称）	ai
+kente	n	n. 肯特布	n. 肯特布（加纳传统彩色织物）	ai
+umeboshi	n	n. 梅干	n. 梅干（日本腌制梅子）	ai
+moghul	n	n. 莫卧儿人	n. 莫卧儿人，大亨	ai
+salam	n	n. 额手礼	n. 额手礼，问候（伊斯兰地区的问候礼）	ai
+spink	n	n. 苍头燕雀	n. 苍头燕雀（一种鸟）	ai
+faulds	n	n. 腰甲	n. 腰甲（盔甲胸甲下面的部分）	ai
+donzel	n	n. 侍从	n. 侍从，年轻的随从	ai
+hoagie	n	n. 潜艇三明治	n. 潜艇三明治（长面包夹馅）	ai
+souk	n	n. 集市	n. 集市，露天市场（阿拉伯国家）	fix
+totting	v	v. 合计	v. 合计，加起来（tot 的现在分词）	fix
+decentered	adj	adj. 偏心的，去中心化的	adj. 偏心的，去中心化的	fix
+simvastatin	n	n. 辛伐他汀	n. 辛伐他汀（降胆固醇药）	fix
+alcaic	adj	adj. 阿尔凯奥斯诗体的	adj. 阿尔凯奥斯诗体的（古希腊诗律）	fix
+supergroup	n	n. 超级乐队	n. 超级乐队（由知名乐手组成）	fix
+matic	-	frag
+folie	-	frag
+frigidaire	-	name
+revs	n	n. 转速，转数	n. 转速，转数（revolutions 的简称）	ai

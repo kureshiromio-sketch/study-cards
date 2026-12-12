@@ -23,3 +23,10 @@
 
 许可：`ja.json`、`ja-fake.json`、`ja_zh_extra.tsv` 为 CC BY-SA 4.0；`ko.json`、`ko-fake.json` 为 CC BY-SA 2.0 KR（按该许可的「后续版本」条款，也可按 CC BY-SA 4.0 使用）。署名全文见 App 的「数据来源」页。
 - `ja-kanji.json`：由 `../tools/build_ja_kanji.py` 从 KANJIDIC2 生成，卡片「汉字构成」用。`rows` 以汉字为键，值是 `[音读（片假名，顿号分隔）, 训读（平假名，送假名用「.」隔开，前后接辞用「-」，顿号分隔）, 简体字（和原字相同为空）]`。只收 `ja.json` 表记和 hz 里出现的汉字（约 2,700 个）。简体字由 OpenCC 的日本新字体→繁体表再转简体得到。许可 CC BY-SA 4.0。
+
+## 英语词汇量测试题源（V2.1，#94）
+
+- `en-test.json`：由 `../tools/build_en_test.py` 从完整 ECDICT（ecdict.csv，MIT 许可）生成，只给 BNC/COCA 词族表（Nation 2017，25 级 × 1,000 个词族）的词头出释义，只在做词汇量测试时用；学习词库 `en.json` 不动。词性排序用 ECDICT 官方 sqlite 版（ecdict-sqlite-28）的 pos 列。
+  - `cols`：`w` 词头、`lv` 级别（1～25）、`ph` 音标、`mean` 释义（每个词性一行，显示用）、`pos` 主要词性、`short` 出题用的正确项（主要词性那一行的前 3 个义项，前面写词性）、`frq` `bnc` ECDICT 词频排名（0 = 没有）、`tags` 考试标签（zk gk cet4 cet6 ky toefl ielts gre）、`forms` 变形、`of` 非空时表示这一行是两个字母的词头（be do go ox）的代表形式、`src` 释义来源（`ecdict` / `fix` 抽查后改过 / `ai` ECDICT 缺释义、AI 补写）。
+  - `excluded`：`[词头, 级别, 原因代码]`，不出题；代码含义见文件里的 `excl_codes`。
+  - 逐词修正和 AI 补写都在 `../tools/en_test_fix.tsv`，重建时照用。
