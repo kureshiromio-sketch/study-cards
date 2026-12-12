@@ -646,6 +646,22 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T21 下载过一次后离线打开仍能用', !!(await p.$('#go-learn')));
     await c.close(); }
 
+  // T80 词库更新（1.06 换日语词库）：已缓存的旧日语词库文件在新版激活时删掉（下次用到再下载），英语词库缓存保留不重下；只做一次
+  { const { c, p } = await ctx({ items: base([], 1), sw: true });
+    await p.goto(BASE + 'tests/blank.html');
+    await p.evaluate(async () => { const d = await caches.open('wordgo-data-v1'); await d.put('/wordgo/data/ja.json', new Response('{"stale":1}')); await d.put('/wordgo/data/ja-kanji.json', new Response('{"stale":1}')); await d.put('/wordgo/data/ko.json', new Response('{"keep":1}')); await d.put('/wordgo/data/en-test.json', new Response('{"keep":1}')); });
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    const r = await p.evaluate(async () => { const d = await caches.open('wordgo-data-v1'); const ks = (await d.keys()).map(x => new URL(x.url).pathname); const rev = await (await d.match('/wordgo/data/.rev'))?.json(); return { ks, rev }; });
+    ok('T80 新版激活：旧日语词库缓存删掉，韩语、英语词库缓存保留，记下日语词库版本', !r.ks.some(k => /data\/ja(-kanji)?\.json$/.test(k)) && r.ks.some(k => /data\/ko\.json$/.test(k)) && r.ks.some(k => /data\/en-test\.json$/.test(k)) && r.rev?.ja === '2', JSON.stringify(r));
+    // 同一版本再激活（例如重新打开）不会再删：放一份日语词库进去，仍然在
+    await p.evaluate(async () => { const d = await caches.open('wordgo-data-v1'); await d.put('/wordgo/data/ja.json', new Response('{"new":1}')); });
+    await p.reload(); await p.waitForSelector('#go-learn'); await p.waitForTimeout(500);
+    const kept = await p.evaluate(async () => !!(await (await caches.open('wordgo-data-v1')).match('/wordgo/data/ja.json')));
+    ok('T80 版本记过之后不再删日语词库', kept);
+    await c.close(); }
+
   // T24 设置首页只有分类入口；不显示版本号、不放其他 App 的链接
   { const { c, p } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
@@ -824,13 +840,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 }), item('wgs', 'wgs_en_apple', { s: S.map((en, i) => ({ en, m: '苹果' + i, v: 2 })), u: Object.fromEntries(S.map(x => [x, 2])), at: 1 })];
     const { c, p, st } = await ctx({ items, settings: { showZh: true } });
     await p.goto(BASE + '#/review'); await p.waitForSelector('.sent-card .sent-en'); await answer(p, 3);
-    await p.waitForTimeout(2500);
-    const d = (await idbAll(p)).find(x => x.id === 'wgs_en_apple').data;
+    let d; for (let i = 0; i < 40; i++) { await p.waitForTimeout(200); d = (await idbAll(p)).find(x => x.id === 'wgs_en_apple').data; if (i >= 12 && d.hidden?.length) break; } // 至少等 2.5 秒（译文请求），机器忙时最多等 8 秒写入
     const top = await p.textContent('.sent-card .sent-zh').catch(() => '');
     const n = await p.$$eval('#reveal .all-sents .s', a => a.length); const first = await p.$eval('#reveal .all-sents .s .s-txt', e => e.textContent.trim());
     await p.click('#reveal .s-eye'); await p.waitForTimeout(600);
     const z = await p.textContent('#reveal .s-more .s-zh');
-    ok('T51 本题句退役后：卡片第 1 句仍是这一句（共 3 句），顶部和眼睛展开都有译文，译文只请求 1 次', d.hidden.includes(S[0]) && n === 3 && first === S[0] && /^译：/.test(top) && /^译：/.test(z) && st.trCalls === 1, JSON.stringify({ hidden: d.hidden, n, top, z, tr: st.trCalls }));
+    ok('T51 本题句退役后：卡片第 1 句仍是这一句（共 3 句），顶部和眼睛展开都有译文，译文只请求 1 次', (d.hidden || []).includes(S[0]) && n === 3 && first === S[0] && /^译：/.test(top) && /^译：/.test(z) && st.trCalls === 1, JSON.stringify({ hidden: d.hidden, n, top, z, tr: st.trCalls }));
     await c.close(); }
   // T29 例句轮换：先出出现次数最少的句子；出现满 3 次退役，合格句不足时后台补新句，不等待
   const rotItems = (sents, u, extra = {}) => [item('wgt', 'wgt_en', wgt(30000)), item('wgconf', 'wgconf', { book: 'tag:zk', daily: 0, round: 0, qtypes: { choice: false, rate: true }, maxExtra: 0 }),

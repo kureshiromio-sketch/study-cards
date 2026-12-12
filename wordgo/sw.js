@@ -32,7 +32,23 @@ async function adoptVendor(prefix) {
 self.addEventListener("message", e => { if (e.data === "vendor-kuromoji?" && e.ports[0]) e.ports[0].postMessage(VENDOR); });
 // ---- 共用段结束 ----
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(adoptVendor("wordgo-").then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith("wordgo-") && k !== CACHE && k !== DATA).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// 词库文件更新：只换改过的那几个文件，不让所有人重下全部词库。DATA_REV 里写每组文件的当前版本，缓存里记着的版本不同就删掉这组旧文件（下次用到时重新下载）
+// ja：1.05 时日语只对内部测试开放，1.06 正式开放并换了词库（词键、释义都有变化）
+const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ } };
+async function refreshData() {
+  try {
+    const c = await caches.open(DATA); const mark = new URL("data/.rev", self.location).href;
+    const old = await c.match(mark).then(r => (r ? r.json() : {})).catch(() => ({}));
+    let changed = false;
+    for (const [k, { v, re }] of Object.entries(DATA_REV)) {
+      if (old[k] === v) continue;
+      for (const req of await c.keys()) if (re.test(new URL(req.url).pathname)) await c.delete(req);
+      old[k] = v; changed = true;
+    }
+    if (changed) await c.put(mark, new Response(JSON.stringify(old), { headers: { "Content-Type": "application/json" } }));
+  } catch {}
+}
+self.addEventListener("activate", e => { e.waitUntil(adoptVendor("wordgo-").then(refreshData).then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith("wordgo-") && k !== CACHE && k !== DATA).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
