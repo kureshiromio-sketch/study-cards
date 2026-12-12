@@ -471,6 +471,38 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T59 长按「학교에」弹出「학교」的小卡片', !!box && /^학교#/.test(box[2]) && /학교/.test(sh), JSON.stringify({ box, sh }));
     ok('T59 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T44b 流式中途的错误事件、没有结束标记就断开（R55-1）：和断网一样自动再请求一次补缺的，不提示「格式错误」
+  for (const how of ['error', 'cut']) { const { c, p } = await ctx({ items: base([], 1), settings: { showZh: false } });
+    await p.addInitScript(() => {
+      const of = window.fetch; window.__sx = [];
+      window.fetch = (u, o) => {
+        const body = typeof o?.body === 'string' ? o.body : '';
+        if (!/\/functions\/v1\/ai-proxy\/p\//.test(String(u)) || !/"stream":true/.test(body) || !/example sentences/.test(body)) return of(u, o);
+        let ctl; const enc = new TextEncoder();
+        const rs = new ReadableStream({ start(c) { ctl = c; } });
+        const r = { body: JSON.parse(body).messages[1].content, push: t => ctl.enqueue(enc.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: t } }] }) + '\n\n')), raw: t => ctl.enqueue(enc.encode(t)), end: () => { ctl.enqueue(enc.encode('data: [DONE]\n\n')); ctl.close(); }, close: () => ctl.close() };
+        window.__sx.push(r);
+        return Promise.resolve(new Response(rs, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
+      };
+    });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .w');
+    const w = (await p.textContent('.study-card .w')).trim();
+    const re = '^\\d+\\. ' + w + '(?: — | \\(|$)';
+    const reqFor = async () => { await p.waitForFunction(([re]) => window.__sx.some(r => new RegExp(re, 'm').test(r.body) && !r.used), [re], { timeout: 15000 }); return p.evaluate(([re]) => window.__sx.findIndex(r => new RegExp(re, 'm').test(r.body) && !r.used), [re]); };
+    const s1 = `I want to ${w} it now.`, s2 = `We can ${w} this today.`, s3 = `They will ${w} that again.`, s4 = `You should ${w} more often.`;
+    let i = await reqFor();
+    await p.evaluate(([i, t]) => { window.__sx[i].used = true; window.__sx[i].push(t); }, [i, `{"items":[{"word":"${w}","s":[{"en":"${s1}","m":"义1","p":"v"},`]);
+    await p.waitForFunction(() => document.querySelectorAll('.study-card .all-sents .s').length === 1, null, { timeout: 5000 }).catch(() => {});
+    if (how === 'error') await p.evaluate(i => { window.__sx[i].raw('event: error\ndata: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n\n'); window.__sx[i].close(); }, i);
+    else await p.evaluate(i => window.__sx[i].close(), i);
+    const j = await reqFor().catch(() => -1);
+    ok(`T44b（${how === 'error' ? '错误事件' : '没有结束标记就断开'}）：自动再请求一次`, j > i, String(j));
+    if (j > 0) { await p.evaluate(([j, t]) => { window.__sx[j].used = true; window.__sx[j].push(t); window.__sx[j].end(); }, [j, `{"items":[{"word":"${w}","s":[{"en":"${s2}","m":"义2","p":"v"},{"en":"${s3}","m":"义3","p":"v"},{"en":"${s4}","m":"义4","p":"v"}]}]}`]);
+      await p.waitForFunction(() => document.querySelectorAll('.study-card .all-sents .s').length === 3, null, { timeout: 8000 }).catch(() => {}); }
+    const txt = await p.textContent('.study-card .all-sents');
+    ok(`T44b（${how}）：补齐 3 句，第一句不变，没有「格式错误」`, (await p.$$('.study-card .all-sents .s')).length === 3 && txt.includes(s1) && !/格式错误/.test(txt), txt.slice(0, 200));
+    ok(`T44b（${how}）：没有脚本错误`, !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');

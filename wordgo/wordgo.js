@@ -480,7 +480,7 @@ async function callAI(system, user, maxTokens = 2500, onText) {
           body: JSON.stringify({ model: A.model, ...tokenField, ...stream, ...(PROVIDERS[A.p].json ? { response_format: { type: "json_object" } } : {}), messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
       }
       if (res.ok && onText && /event-stream/.test(res.headers.get("content-type") || "")) {
-        const rd = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+        const rd = res.body.getReader(); const dec = new TextDecoder(); let buf = "", ended = false;
         for (;;) {
           const { value, done } = await rd.read();
           if (ep !== epoch) { try { ac.abort(); } catch {} break; }
@@ -488,7 +488,10 @@ async function callAI(system, user, maxTokens = 2500, onText) {
           const r = C.sseText(buf, done ? dec.decode() + "\n" : dec.decode(value, { stream: true })); buf = r.buf;
           if (r.stop) stop = r.stop;
           if (r.text) { text += r.text; onText(text); }
-          if (done) break;
+          if (r.end) ended = true;
+          // 中途的错误事件、没有结束标记就断开：和断网一样处理（已显示的句子保留，自动再请求一次补缺的），不当作格式错误（R55-1）
+          if (r.error) { try { ac.abort(); } catch {} throw Object.assign(new Error("AI 服务出错：" + r.error), { kind: "stream" }); }
+          if (done) { if (!ended && ep === epoch) throw Object.assign(new Error("AI 回答中途断开"), { kind: "stream" }); break; }
         }
         res = { ok: true, streamed: true };
       }
@@ -497,7 +500,7 @@ async function callAI(system, user, maxTokens = 2500, onText) {
     if (ep !== epoch || (err && err.name === "AbortError" && !timedOut)) throw Object.assign(new Error("已取消"), { cancelled: true });
     if (err) {
       // 已经收到一部分（例句已经显示出来）：不整段重来，由调用方只补缺的句子
-      if (attempt >= 1 || text) throw Object.assign(new Error(timedOut ? "请求超时" : "无法连接 AI 服务"), { kind: timedOut ? "timeout" : "network", partial: text });
+      if (attempt >= 1 || text) throw Object.assign(new Error(err.kind === "stream" ? err.message : timedOut ? "请求超时" : "无法连接 AI 服务"), { kind: err.kind === "stream" ? "stream" : timedOut ? "timeout" : "network", partial: text });
       await sleep(2000 * (attempt + 1)); continue;
     }
     if (!res.ok) {
