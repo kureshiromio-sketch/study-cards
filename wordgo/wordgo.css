@@ -329,9 +329,11 @@ html.no-zh .s-more .zh.zh-force { display: block; }
 .nav-row { width: 100%; display: flex; justify-content: space-between; pointer-events: none; }
 .nav-fab { pointer-events: auto; width: 56px; height: 56px; min-height: 56px; padding: 0; border-radius: 28px; display: inline-flex; align-items: center; justify-content: center; background: var(--btn); color: #fff; border: 0; box-shadow: 0 4px 14px rgba(0,35,102,.22); font-size: 16px; font-weight: 700; }
 #st-prev.nav-fab { background: var(--card); color: var(--c-acc); }
-.nav-fab[disabled] { opacity: .35; box-shadow: none; }
+/* 不可点时底色保持不透明（只淡化图标），压在长卡片正文上时字不会透出来（R55-13） */
+.nav-fab[disabled] { opacity: 1; box-shadow: none; }
+.nav-fab[disabled] > * { opacity: .35; }
 .nav-fab.wide { width: auto; padding: 0 22px; }
-.skip-study { min-height: 36px; padding: 0 16px; font-size: 14px; border-radius: 18px; background: var(--bg); }
+button.skip-study { min-height: 36px; padding: 0 16px; font-size: 14px; border-radius: 18px; background: var(--bg); }
 /* 学习中：返回和 ☰ 下面垫一条和页面同色的横条，卡片往上滚时从横条下面过，不和两个图标重叠 */
 body.studying.has-back::before { content: ""; position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: calc(56px + env(safe-area-inset-top)); background: var(--bg); pointer-events: none; }
 body.studying.has-back #view > .meta-row:first-child { position: relative; z-index: 5; }

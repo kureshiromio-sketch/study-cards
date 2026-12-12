@@ -1304,6 +1304,14 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T62 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T63 学习卡片的悬浮按钮：第一张卡上不可点的「上一个」和「跳过学习」底色不透明，压在正文上时字不会透出来（R55-13）
+  { const { c, p } = await ctx({ items: base([], 3), settings: { showZh: false } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s'); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const f = el => { const cs = getComputedStyle(el); return { op: cs.opacity, bg: cs.backgroundColor }; }; return { prev: f(document.querySelector('#st-prev')), dis: document.querySelector('#st-prev').disabled, skip: f(document.querySelector('#st-skip')) }; });
+    const solid = c => !/rgba\(.*,\s*0(\.\d+)?\)$/.test(c.bg) && c.bg !== 'transparent';
+    ok('T63 第一张卡：「上一个」不可点但不透明，「跳过学习」底色不透明', r.dis && r.prev.op === '1' && solid(r.prev) && r.skip.op === '1' && solid(r.skip), JSON.stringify(r));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
