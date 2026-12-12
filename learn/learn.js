@@ -147,8 +147,7 @@ const scoreSound = sc => playSound(sc >= 1 ? "correct" : sc > 0 ? "part" : "wron
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
 let sb = null, sbUser = null, booted = false;
-// 不显示同步状态点；同步失败只提示一次，恢复后再失败再提示
-let syncErrShown = false;
+// 不显示同步状态点
 // 同步失败：共用的「同步失败，点按重试」提示，同一次失败只提示一次（shared/ui.js syncNotice）
 // 点按重试后重新计：重试又失败时再提示一次，可以再点
 let syncNote = null;
