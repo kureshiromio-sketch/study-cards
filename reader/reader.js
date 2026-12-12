@@ -6,7 +6,7 @@
 //   rbx  译文      id rbx_<书>_<目标语言>_<句id>   { t: 译文, h: 原文指纹 }
 //   rbg  查词      id rbg_<书>_<目标语言>_<句id>_<词开始位置>  { w, r, pos, base, def, note, h, ai }
 //   rbp  阅读位置  id rbp_<书>                    { sid, idx, at }
-// 单词本和刷题 App 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"
+// 单词本和刷题 App、单词go 共用：deck "vocabulary-book"，卡片 id "vocab_<词>"；日语书进 vocabulary-book-ja（vocab_ja_<词>），韩语书进 vocabulary-book-ko（vocab_ko_<词>）
 import { createStore } from "../shared/store.js";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { renderAccount } from "../shared/account.js";
@@ -1019,26 +1019,36 @@ function trTap(sid) {
   if (tr.state === "budget") return trControl();
   if (trModeOf(b) === "manual") { tr.manual.add(sid); paintTr(sid); kickTranslate(0); }
 }
-// 加入单词本：和刷题 App 的「单词本」是同一个题库（deck vocabulary-book，卡片 id vocab_<词>）
-const VOCAB_DECK_ID = "vocabulary-book";
-const vocabTerm = (tok, g) => String(g?.base || tok.base || tok.t).normalize("NFC").replace(/\s+/g, " ").trim();
+// 加入单词本：和刷题 App、单词go 的单词本是同一个题库。按书的语言分开（和单词go #65 约定一致）：
+// 日语 → vocabulary-book-ja / vocab_ja_<写法>，韩语 → vocabulary-book-ko / vocab_ko_<写法>，其他语言 → vocabulary-book / vocab_<词>
+const VOCAB_BOOKS = { ja: { deck: "vocabulary-book-ja", pre: "vocab_ja_", name: "日语单词本" }, ko: { deck: "vocabulary-book-ko", pre: "vocab_ko_", name: "韩语单词本" } };
+const VOCAB_DEFAULT = { deck: "vocabulary-book", pre: "vocab_", name: "单词本" };
+const vocabBook = lang => VOCAB_BOOKS[lang] || VOCAB_DEFAULT;
+// 写法：日语用 kuromoji 的原形（不随 AI 回答变化，id 稳定）；韩语用 AI 给的谚文原形（去掉同形号）；其他语言照旧（AI 原形优先）
+function vocabTerm(tok, g, lang = reader.lang) {
+  const clean = v => String(v || "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (lang === "ja") return clean(tok.base || g?.base || tok.t);
+  if (lang === "ko") return clean(String(g?.base || "").replace(/(?:[#＃]\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/, "")) || clean(tok.t);
+  return clean(g?.base || tok.base || tok.t);
+}
+const vocabId = (tok, g, lang = reader.lang) => vocabBook(lang).pre + encodeURIComponent(vocabTerm(tok, g, lang));
 function addVocab(tok, g, sentence, btn) {
-  const term = vocabTerm(tok, g);
+  const term = vocabTerm(tok, g), B = vocabBook(reader.lang);
   if (!term || term.length > 120) { playSound("error"); return toast("无法加入该词"); }
-  const id = "vocab_" + encodeURIComponent(term);
+  const id = B.pre + encodeURIComponent(term);
   if (get(id)) { playSound("error"); toast("已在单词本中"); return; }
   const list = [];
-  if (!get(VOCAB_DECK_ID)) list.push({ kind: "deck", id: VOCAB_DECK_ID, data: { name: "单词本", subject: "词汇", newPerDay: 20, sessionSize: 20 } });
+  if (!get(B.deck)) list.push({ kind: "deck", id: B.deck, data: { name: B.name, subject: "词汇", newPerDay: 20, sessionSize: 20 } });
   const r = g?.r || tok.r || "";
   // 单词本会同步到云端；「只存在这台设备」的书里的原句不放进去（只放词和释义）
   const bk = items.get("rb_" + reader.id); const priv = !!(bk && (bk.local || bk.data?.localOnly));
-  list.push({ kind: "card", id, data: { type: "flash", q: term, a: [r, g?.pos ? `【${g.pos}】` : "", g?.def || ""].filter(Boolean).join(" "), ...(priv ? {} : { note: sentence }), deckId: VOCAB_DECK_ID, order: Date.now(), from: "书读" } });
+  list.push({ kind: "card", id, data: { type: "flash", q: term, a: [r, g?.pos ? `【${g.pos}】` : "", g?.def || ""].filter(Boolean).join(" "), ...(priv ? {} : { note: sentence }), deckId: B.deck, order: Date.now(), from: "书读" } });
   putMany(list);
   if (btn) { btn.textContent = "已加入"; btn.disabled = true; }
   playSound("success"); toast("已加入单词本");
 }
 function glossHTML(tok, g, loading) {
-  const inBook = !!get("vocab_" + encodeURIComponent(vocabTerm(tok, g)));
+  const inBook = !!get(vocabId(tok, g));
   return `<button class="addv small ghost" ${inBook ? "disabled" : ""}>${inBook ? "已加入" : "加入单词本"}</button><span class="w">${esc(g?.base && g.base !== tok.t ? `${tok.t}（${g.base}）` : tok.t)}</span>` +
     (g?.pos ? `<span class="pos">${esc(g.pos)}</span>` : !g && tok.pos ? `<span class="pos">${esc(tok.pos.split(",")[0])}</span>` : "") +
     (loading ? `<span class="muted"> 查询中…</span>` : esc(g?.def || "")) + (g?.note ? `<span class="gnote">${esc(g.note)}</span>` : "");

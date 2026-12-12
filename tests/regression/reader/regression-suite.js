@@ -384,6 +384,30 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     });
     ok('T20 同步失败可点按重试，再次失败仍可点按重试', sync.first.text === '同步失败，点按重试' && sync.first.tap && sync.second.text === '同步失败，点按重试' && sync.second.tap && sync.second.show && sync.calls === 2 && errs.length === 0, JSON.stringify(sync));
     await ctx.close(); }
+  // ---- T22 #66 单词本按书的语言分开（和单词go #65 约定一致；AI 模拟回答的原形固定为「B」） ----
+  { const { ctx, pg, errs } = await fresh({ settings: { trMode: 'none' } }); const res = {};
+    for (const [lang, text, nth] of [['ja', '今日はいい天気ですね。', 3], ['ko', '오늘은 날씨가 좋네요.', 1], ['en', 'The weather is nice today.', 1]]) {
+      await importText(pg, text, { mode: 'none', title: lang }); await pg.waitForSelector('.sent .t');
+      const tk = pg.locator('.sent .t').nth(nth); await tk.click(); await pg.waitForTimeout(600);
+      await pg.click('.addv'); await pg.waitForTimeout(300);
+      await pg.locator('.sent .t').nth(0).click(); await tk.click(); await pg.waitForTimeout(300);
+      res[lang] = { btn: await pg.textContent('.addv'), word: await tk.textContent() };
+    }
+    const all = (await items(pg)).filter(i => !i.deleted);
+    const cards = all.filter(i => i.kind === 'card').map(i => ({ id: i.id, q: i.data.q, deck: i.data.deckId, from: i.data.from }));
+    const decks = Object.fromEntries(all.filter(i => i.kind === 'deck').map(i => [i.id, i.data.name]));
+    const ja = cards.find(c => c.deck === 'vocabulary-book-ja'), ko = cards.find(c => c.deck === 'vocabulary-book-ko'), en = cards.find(c => c.deck === 'vocabulary-book');
+    const info = JSON.stringify({ cards, decks, res });
+    ok('T22 日语书：进「日语单词本」，id vocab_ja_<kuromoji 原形>（不用 AI 给的原形）', ja && ja.q === '天気' && ja.id === 'vocab_ja_' + encodeURIComponent('天気') && decks['vocabulary-book-ja'] === '日语单词本' && /已加入/.test(res.ja.btn), info);
+    ok('T22 韩语书：进「韩语单词本」，id vocab_ko_<AI 原形>', ko && ko.q === 'B' && ko.id === 'vocab_ko_B' && decks['vocabulary-book-ko'] === '韩语单词本' && /已加入/.test(res.ko.btn), info);
+    ok('T22 英语书：仍进原单词本 vocabulary-book / vocab_<词>；每本各一张卡、无报错', en && en.id === 'vocab_B' && decks['vocabulary-book'] === '单词本' && cards.length === 3 && cards.every(c => c.from === '书读') && /已加入/.test(res.en.btn) && errs.length === 0, info);
+    // 单词go 自己加的卡（带词键 k）：书读认作「已加入」，不改动它
+    await pg.evaluate(() => window.__shudu.store.putMany([{ id: 'vocab_ja_' + encodeURIComponent('明日'), kind: 'card', data: { type: 'flash', q: '明日', a: 'あした 明天', deckId: 'vocabulary-book-ja', order: 1, k: '明日|あした' } }]));
+    await importText(pg, '明日は雨です。', { mode: 'none', title: 'ja2' }); await pg.waitForSelector('.sent .t');
+    await pg.locator('.sent .t').nth(0).click(); await pg.waitForTimeout(600);
+    const btn2 = await pg.textContent('.addv'); const wg = (await items(pg)).find(i => i.id === 'vocab_ja_' + encodeURIComponent('明日'));
+    ok('T22 单词go 加的卡（带 k）在书读里显示已加入，字段不被改动', /已加入/.test(btn2) && wg.data.k === '明日|あした' && wg.data.a === 'あした 明天', JSON.stringify({ btn2, wg: wg.data }));
+    await ctx.close(); }
   // ---- T21 Claude：effort low、放宽 max_tokens、stop_reason 处理（只用模拟回答） ----
   for (const [model, mode] of [['claude-haiku-5-5', 'ok'], ['claude-sonnet-5-5', 'thinkfirst'], ['claude-opus-5-5', 'maxtok'], ['claude-haiku-5-5', 'refusal'], ['my-claude-custom', 'ok']]) {
     const { ctx, pg, st, errs } = await fresh({ claude: model }); const bodies = [];
