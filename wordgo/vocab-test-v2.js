@@ -17,7 +17,7 @@ export const BANDS = [[1, 500], [501, 1000], [1001, 2000], [2001, 3000], [3001, 
 
 // 初始实验参数（任务书第 3 节；都待模拟和教研确认）
 export const MODES = {
-  quick: { min: 20, max: 30, fakes: 5, verifyP: 0.25, probe: [0, 3, 6, 9, 12], perBandInit: 0, relTarget: 0.25, absFloor: 150, explore: 0.2 },
+  quick: { min: 20, max: 30, fakes: 5, verifyP: 0.25, probe: [0, 2, 4, 6], perBandInit: 0, relTarget: 0.25, absFloor: 150, explore: 0.2 },
   full: { min: 60, max: 100, fakes: 11, verifyP: 0.5, probe: null, perBandInit: 2, relTarget: 0.15, absFloor: 150, explore: 0.2 },
 };
 // 先验与观测参数：按教研 M1 预注册草案（Issue #76 评论，2026-12-12）离散化。
@@ -216,19 +216,23 @@ function vMoments(post, hyp) {
   }
   const mean = e1 / sw; return { mean, var: Math.max(0, e2 / sw - mean * mean), sw };
 }
-// 一步前瞻：段 b 多一个观测，似然乘上 alpha + beta*p（对 p 线性），用 1～3 阶矩精确更新
-function lookahead(post, pop, b, yes) {
-  const { G, nv } = post, { H, B } = G, P = PRIORS, K = nv * H, N = pop.bands[b].N;
-  const f = new Float64Array(K), dMean = new Float64Array(K), dVar = new Float64Array(K);
+// 一步前瞻：段 b 多一个观测，似然乘上 alpha + beta*p（对 p 线性），用 1～3 阶矩精确更新；
+// lookahead + vMoments 合成一遍、不分配数组（结果逐位相同）：z = P(y|…) ≤ 1，所以 w[k] < 1e-14 的 k 加权后也 < 1e-14，可以直接跳过
+function lookaheadMoments(post, pop, b, yes) {
+  const { G, nv } = post, { H, B } = G, N = pop.bands[b].N, pw = post.w, mK = post.meanK, vK = post.varK;
+  let sw = 0, e1 = 0, e2 = 0;
   for (let vi = 0; vi < nv; vi++) {
     const { u, v } = post.op[vi]; const al = yes ? v : 1 - v, be = yes ? u - v : v - u;
     for (let h = 0; h < H; h++) {
-      const k = vi * H + h, i = k * B + b; const m = post.M[i], m2 = post.M2[i], m3 = post.M3[i];
-      const z = al + be * m; const nm = (al * m + be * m2) / z, nm2 = (al * m2 + be * m3) / z;
-      f[k] = z; dMean[k] = N * (nm - m); dVar[k] = N * N * (Math.max(0, nm2 - nm * nm) - Math.max(0, m2 - m * m));
+      const k = vi * H + h; if (pw[k] < 1e-14) continue;
+      const i = k * B + b; const m = post.M[i], m2 = post.M2[i], m3 = post.M3[i];
+      const z = al + be * m; const w = pw[k] * z; if (w < 1e-14) continue;
+      const nm = (al * m + be * m2) / z, nm2 = (al * m2 + be * m3) / z;
+      const mean = mK[k] + N * (nm - m), vr = vK[k] + N * N * (Math.max(0, nm2 - nm * nm) - Math.max(0, m2 - m * m));
+      sw += w; e1 += w * mean; e2 += w * (vr + mean * mean);
     }
   }
-  return { f, dMean, dVar };
+  const mean = e1 / sw; return { mean, var: Math.max(0, e2 / sw - mean * mean), sw };
 }
 // Score(b) = Var(V|D) - E_y[Var(V|D,y)]，y = 自评认识/不认识（近似：不展开抽查结果）
 function bandScores(T, pop, post, cur) {
@@ -236,7 +240,7 @@ function bandScores(T, pop, post, cur) {
   for (let b = 0; b < post.G.B; b++) {
     if (!eligible(T, pop, b)) { out.push(-Infinity); continue; }
     let ev = 0;
-    for (const yes of [true, false]) { const m = vMoments(post, lookahead(post, pop, b, yes)); ev += m.sw * m.var; } // m.sw = P(y|D)
+    for (const yes of [true, false]) { const m = lookaheadMoments(post, pop, b, yes); ev += m.sw * m.var; } // m.sw = P(y|D)
     out.push(cur.var - ev);
   }
   return out;
