@@ -1510,7 +1510,9 @@ let closeSheet = null;
 function openWordSheet(tk, guard) {
   closeBoxes();
   $$(".tk.sel").forEach(x => x.classList.remove("sel")); tk.classList.add("sel");
-  const raw = tk.dataset.b || tk.textContent.replace(/’/g, "'"); const w = tk.dataset.k || toWord(raw); const known = !!(w && dict.byWord.has(w));
+  const raw = tk.dataset.b || tk.textContent.replace(/’/g, "'"); let w = tk.dataset.k || toWord(raw);
+  if (curLang === "en" && !(w && dict.byWord.has(w))) { const b = C.tokens(raw)[0]?.base; if (b && b !== raw) w = toWord(b) || w; } // 缩写（It's、Don't、won't）查去掉缩写后的词（R55-15）
+  const known = !!(w && dict.byWord.has(w));
   const m = document.createElement("div"); m.className = "wsheet-mask";
   m.innerHTML = `<div class="wsheet" role="dialog" aria-label="${esc(known ? w : raw)}"><div class="wsheet-bar"></div>
     ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">查看完整卡片</a>`

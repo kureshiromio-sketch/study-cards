@@ -1312,6 +1312,22 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T63 第一张卡：「上一个」不可点但不透明，「跳过学习」底色不透明', r.dis && r.prev.op === '1' && solid(r.prev) && r.skip.op === '1' && solid(r.skip), JSON.stringify(r));
     await c.close(); }
 
+  // T64 例句里的缩写长按查词（R55-15）：It's → it，don't → do，won't → will
+  { const S = ["It's an apple on the table.", "I don't want this apple now.", "She won't eat the green apple."];
+    const { c, p } = await ctx({ items: base([item('wgs', 'wgs_en_apple', { s: S.map((en, i) => ({ en, m: '苹果' + i, v: 2 })), at: 1 })], 1), settings: { keyMode: 'off', showZh: false } });
+    await p.goto(BASE + '#/word/apple'); await p.waitForSelector('.study-card .all-sents .s .tk'); await p.waitForTimeout(500);
+    const look = async txt => {
+      const box = await p.evaluate(t => { const x = [...document.querySelectorAll('.study-card .all-sents .tk')].find(e => e.textContent.trim() === t); if (!x) return null; const b = x.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, txt);
+      if (!box) return { miss: txt };
+      await p.mouse.move(box[0], box[1]); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300);
+      const r = await p.evaluate(() => ({ w: document.querySelector('.wsheet .w')?.textContent.trim() || '', none: !!document.querySelector('.wsheet .sheet-none') }));
+      await p.mouse.click(200, 40); await p.waitForTimeout(250); return r;
+    };
+    const r = { its: await look("It's"), dont: await look("don't"), wont: await look("won't") };
+    ok('T64 长按缩写查到去掉缩写后的词（It\'s → it、don\'t → do、won\'t → will），不再显示「词库中没有这个词」', !r.its.none && /^it/i.test(r.its.w) && !r.dont.none && /^do/.test(r.dont.w) && !r.wont.none && /^will/.test(r.wont.w), JSON.stringify(r));
+    ok('T64 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
