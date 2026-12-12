@@ -148,5 +148,15 @@ ok("词性归组：vt. vi. v. 都是动词；a. 是 adj；ad. 是 adv", C.posGro
   ok("#63 checkKo：漏报实词、多报句中没有的词、目标不在原形里 → 不合格", !C.checkKo("저는 매일 학교에 가요.", ["저", "학교", "가다"], "가다#0", look, yes).hit && !C.checkKo("아침에 빵을 먹었어요.", ["아침", "빵", "먹다", "우유"], "먹다#0", look, yes).hit && !C.checkKo("그 책은 다 팔렸어요.", ["그", "책", "다", "팔리다"], "팔다#0", look, yes).hit);
   const r = C.checkKo("버스를 타고 회사에 갑니다.", ["버스", "타다", "회사", "가다"], "가다#0", look, w => w !== "회사#0");
   ok("#63 checkKo：目标位置取词开头的「갑」，不取「타고」里的「고」；没掌握的词记生词", r.hit && JSON.stringify(r.spans) === "[[11,12]]" && JSON.stringify(r.unknown) === '["회사#0"]', JSON.stringify(r)); }
+// #101 日语「选择读音」干扰项：用词里各个汉字的其他读音拼，送假名原样保留
+{ const K = { "生": ["セイ、ショウ", "い.きる、う.まれる、なま", ""], "活": ["カツ", "い.きる", ""], "学": ["ガク", "まな.ぶ", ""], "校": ["コウ、キョウ", "", ""], "済": ["サイ、セイ", "す.む、す.ます", "济"], "載": ["サイ", "の.せる、の.る", "载"] };
+  const ro = k => C.kanjiReadings(K[k]);
+  ok("#101 kanjiReadings：音读转平假名，训读去掉送假名部分", JSON.stringify(ro("生")) === '["せい","しょう","い","う","なま"]', JSON.stringify(ro("生")));
+  ok("#101 jaSplitReading：学校 がっこう 按字对齐（促音化也认）", JSON.stringify(C.jaSplitReading("学校", "がっこう", ro).map(x => x.cur)) === '["がっ","こう"]');
+  ok("#101 jaSplitReading：送假名单独一段", JSON.stringify(C.jaSplitReading("済ませる", "すませる", ro)) === '[{"k":"済","cur":"す","fit":true},{"t":"ませる"}]');
+  const r = C.rng(3), v1 = C.jaReadingVariants("生活", "せいかつ", ro, new Set(), 3, r), v2 = C.jaReadingVariants("済ませる", "すませる", ro, new Set(["さいませる"]), 3, r);
+  ok("#101 jaReadingVariants：生活 拼出 3 个不同的错误读音，都是平假名、没有「ー」", v1.length === 3 && new Set(v1).size === 3 && !v1.includes("せいかつ") && v1.every(x => /^[ぁ-ゖ]+$/.test(x)), JSON.stringify(v1));
+  ok("#101 jaReadingVariants：済ませる 的干扰项都保留送假名「ませる」，不出 bad 里的", v2.length >= 1 && v2.every(x => x.endsWith("ませる") && x !== "さいませる"), JSON.stringify(v2));
+  ok("#101 jaReadingVariants：对不上读音时返回空（交给其他办法）", C.jaReadingVariants("大人", "おとな", k => [], new Set()).length === 0); }
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }

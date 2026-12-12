@@ -1498,7 +1498,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('.sent-card .sent-en .tk', { timeout: 60000 }); await p.waitForSelector('#qbox .opt'); await p.waitForTimeout(300); // 等例句到了再看题（例句生成完会换题面）
     const q = await p.evaluate(() => ({ head: document.querySelector('#qbox .q-head')?.textContent, opts: [...document.querySelectorAll('#qbox .opt span:last-child')].map(x => x.textContent),
       rtHidden: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'hidden'), nRt: document.querySelectorAll('.sent-card .sent-en b rt').length }));
-    ok('T79 日语汉字词出「选择读音」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゟー]+$/.test(x)), JSON.stringify(q));
+    ok('T79 日语汉字词出「选择读音」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゖ]+$/.test(x)) && q.opts.every(x => x.endsWith('う')), JSON.stringify(q)); // 干扰项不带「ー」、保留送假名（#101）
     ok('T79 作答前题目句里目标词的假名注音看不到', q.nRt > 0 && q.rtHidden, JSON.stringify(q));
     await p.click('.sent-card .sent-en'); await p.waitForTimeout(100);
     const said0 = await p.evaluate(() => window.__said.slice());
@@ -2085,6 +2085,30 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.tap('#round-edit'); await p.waitForSelector('.menu .box');
       ok('T85b 减少动态效果：底部弹层直接出现（无动效）', (await p.$eval('.menu .box', e => getComputedStyle(e).animationName)) === 'none');
       ok('T85b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T88 小问题（#101）：「详情」文字垂直居中；清单弹层小横条居中；估计范围一行不贴波浪边；可信度低的完整测试不列分段明细
+    { const low = { ...fullRec, testId: 'low2', quality: 'low', completedAt: Date.now() - 1000 };
+      for (const skin of ['gull', 'dog']) {
+        const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_fulltest1', { ...fullRec, completedAt: Date.now() - 3600000 })], settings: { skin, theme: 'light' }, mobile: 390 });
+        await p.goto(BASE); await p.waitForSelector('.est-card .small'); await p.waitForTimeout(300);
+        const g = await p.evaluate(() => { const h = parseFloat(getComputedStyle(document.body, '::before').height); const sm = document.querySelector('.est-card .small').getBoundingClientRect(); return { h, smB: sm.bottom + scrollY, edge: h * 236 / 300, book: document.querySelector('.book-card').getBoundingClientRect().top + scrollY }; });
+        ok(`T88 ${skin} 浅色：估计范围一行离波浪边至少 8px，当前词库卡片仍压在波浪上（R100-4）`, g.edge - g.smB >= 8 && g.book < g.h, JSON.stringify(g));
+        if (skin === 'gull') {
+          await p.tap('[data-list="total"]'); await p.waitForSelector('.lsheet .wsheet-bar'); await p.waitForTimeout(400);
+          const bar = await p.evaluate(() => { const b = document.querySelector('.lsheet .wsheet-bar').getBoundingClientRect(), s = document.querySelector('.lsheet').getBoundingClientRect(); return { mid: b.left + b.width / 2, smid: s.left + s.width / 2 }; });
+          ok('T88 清单弹层顶部小横条居中（R100-3）', Math.abs(bar.mid - bar.smid) < 2, JSON.stringify(bar));
+          await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow a.btn');
+          const d = await p.$eval('.bookrow a.btn', a => { const r = a.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(a); const t = rg.getBoundingClientRect(); return { b: r.top + r.height / 2, t: t.top + t.height / 2 }; });
+          ok('T88 词库列表「详情」文字垂直居中（R100-2）', Math.abs(d.b - d.t) < 2, JSON.stringify(d));
+        }
+        await c.close();
+      }
+      const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_low2', low)], mobile: 390 });
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      const hasList = !!(await p.$('[data-list="vocab"]'));
+      if (hasList) { await p.tap('[data-list="vocab"]'); await p.waitForSelector('.lsheet'); }
+      const sheet = hasList ? await p.textContent('.lsheet') : '';
+      ok('T88 可信度低：词汇量清单不列分段百分比，只提示重新测试（R100-5）', !hasList || (/可信度低/.test(sheet) && !/\d+%/.test(sheet)), sheet.replace(/\s+/g, ' ').slice(0, 120));
       await c.close(); }
     // T63 按测验结果去除：用户自己勾选或整段去除，可以恢复；去除的词不算已掌握、不进学习
     { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_fulltest1', { ...fullRec, completedAt: Date.now() - 3600000 })] });

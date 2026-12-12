@@ -524,3 +524,8 @@ html[data-theme="dark"] .next-info .res.ok { color: #5EE0A8; }
 .next-info { min-width: 0; }
 #qbox .opt.ok-pick { padding-right: 50px; }
 .all-sents .sent-zh { margin: 2px 0 0 34px; } .all-sents .s.open > .sent-zh { display: none; }
+/* #101 小问题：词库列表「详情」文字垂直居中（R100-2）；清单弹层顶部小横条居中（R100-3）；浅色顶区加高，估计范围一行不贴波浪边（R100-4） */
+#view a.btn { display: inline-flex; align-items: center; justify-content: center; }
+.lsheet .wsheet-bar { align-self: center; flex: 0 0 4px; }
+html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card)::before { height: calc(254px + env(safe-area-inset-top)); }
+html[data-skin][data-theme="light"] .est-card { padding-bottom: 16px; }

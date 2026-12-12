@@ -1088,9 +1088,13 @@ const jaReadingOf = w => { const e = dict.byWord.get(w); const i = String(w).ind
 function jaReadingDistractors(w, right) {
   const head = headOf(w), e = entry(w);
   const bad = new Set([right, ...(dict.byHead.get(head) || []).map(jaReadingOf)]);
-  const pool = shuffle(dict.list.filter(x => x.w !== w && Math.abs(x.rank - Math.min(e.rank, 30000)) < 6000).map(x => jaReadingOf(x.w)).filter(r => r && !bad.has(r) && Math.abs(r.length - right.length) <= 1 && /^[ぁ-ゟー]+$/.test(r)));
+  // 先用词里各个汉字的其他读音拼（送假名原样保留，如 生活 → しょうかつ）；汉字读音表还没下载完或拼不够时，才用其他词的读音补
+  const out = jaKanji ? C.jaReadingVariants(head, right, k => C.kanjiReadings(jaKanji[k]), bad) : (loadJaKanji(), []);
+  if (out.length >= 3) return out;
+  // 补：同样送假名结尾（載る 只配「…る」）、长短相近的其他词的读音；不用外来语和带「ー」的读音
+  const tail = (head.match(/[ぁ-ゖ]+$/u) || [""])[0];
+  const pool = shuffle(dict.list.filter(x => x.w !== w && Math.abs(x.rank - Math.min(e.rank, 30000)) < 6000).map(x => jaReadingOf(x.w)).filter(r => r && !bad.has(r) && !out.includes(r) && r.endsWith(tail) && r.length > tail.length && Math.abs(r.length - right.length) <= 1 && /^[ぁ-ゖ]+$/.test(r)));
   const score = r => (r[0] === right[0] ? 0 : 2) + Math.abs(r.length - right.length);
-  const out = [];
   for (const r of pool.slice(0, 400).sort((a, b) => score(a) - score(b))) { if (!out.includes(r)) out.push(r); if (out.length === 3) break; }
   return out;
 }
@@ -1389,6 +1393,7 @@ const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button cl
 // 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
 function vocabBandsHTML() {
   const K = knownInfo(); const t = K.last || K.t; const pct = p => Math.round((p || 0) * 100);
+  if (t && lowQ(t)) return `<div class="empty muted">测试结果可信度低，请重新测试</div>`; // 可信度低只给范围，不列分段（R100-5）
   const rows = (t?.bands || []).map(x => {
     const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
     return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">未测试</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(n * (p || 0)).toLocaleString()} 个</span>`}</div>`;
@@ -1630,7 +1635,7 @@ const lowQ = t => (t.v === 2 ? t.quality === "low" : !!t.quality && t.quality !=
 function testLabel(r) { return r ? (r.v === 2 ? TEST_MODES[r.mode] : "旧版测试") : ""; }
 function showTestResult(r) {
   const warn = r.quality === "low" ? `<p class="warn">结果可信度低，建议重新测试</p>` : "";
-  const bands = r.mode === "full" ? `<div class="card"><div class="muted">各词频段认识率</div>${r.bands.map(b => `<div class="band"><span>${b.a.toLocaleString()}–${b.b.toLocaleString()}</span><div class="bar"><div style="width:${b.p * 100}%"></div></div><b>${Math.round(b.p * 100)}%</b><i>(${b.yes}/${b.n})</i></div>`).join("")}</div>` : "";
+  const bands = r.mode === "full" && !lowQ(r) ? `<div class="card"><div class="muted">各词频段认识率</div>${r.bands.map(b => `<div class="band"><span>${b.a.toLocaleString()}–${b.b.toLocaleString()}</span><div class="bar"><div style="width:${b.p * 100}%"></div></div><b>${Math.round(b.p * 100)}%</b><i>(${b.yes}/${b.n})</i></div>`).join("")}</div>` : "";
   V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${lowQ(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
       ${lowQ(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}${warn}</div>
     ${bands}
@@ -2159,6 +2164,7 @@ function pickSentence(w) {
 // 刷题段
 function showQuiz() {
   const my = ++cardGen;
+  if (curLang === "ja") loadJaKanji(); // 读音题的干扰项要用汉字读音表（#101）
   const x = sess.q[0];
   if (!x) return finishSession();
   urgentSentences(x.w); topUp(); // 正在看的词单独请求；其余的由缓冲区按批准备
