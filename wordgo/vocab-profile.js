@@ -13,7 +13,7 @@
 //        不存被筛除的词清单：由 (testId 对应的测验, 词库内容, 规则版本) 重算；词库内容或词库总体变了就不再生效（需要重新预览）
 import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=1.05";
 
-export const POLICY = "v2-band-lo95"; // 筛除规则版本：完整测验合格 + 段认识率 5% 分位 ≥ 0.95，只针对没有直接证据的词
+export const POLICY = "v2-band-eu"; // 筛除规则版本：完整测验合格 + 段内随机一个词不认识的后验期望 ≤ 阈值（vocab-test-v2.js SKIP），只针对没有直接证据的词
 export const KEEP_TESTS = 20;          // 每种语言每种模式保留最近几次测验（被筛除决定引用的不删）
 
 // ---------- 测验记录 ----------

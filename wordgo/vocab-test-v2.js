@@ -314,11 +314,11 @@ export function estimateV2(T, pop) {
   const lik = new Float64Array(nv * B * J); for (let vi = 0; vi < nv; vi++) for (let b = 0; b < B; b++) bandLik(G, post.c[b], PRIORS.v[vi], lik.subarray((vi * B + b) * J, (vi * B + b + 1) * J)); const cdf = new Float64Array(w.length); let s = 0; for (let k = 0; k < w.length; k++) cdf[k] = (s += w[k]);
   const r = rng(mix(T.seed, 3, T.ans.length)); const S = PRIORS.samples;
   const Vs = new Float64Array(S), bandS = B ? Array.from({ length: B }, () => new Float64Array(S)) : [];
-  const pc = new Float64Array(J);
+  const pc = new Float64Array(J); let vSum = 0;
   for (let i = 0; i < S; i++) {
     const u = r(); let lo = 0, hi = cdf.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (cdf[mid] < u) lo = mid + 1; else hi = mid; }
     const k = lo, vi = Math.floor(k / H), h = k % H;
-    let V = 0;
+    let V = 0; vSum += PRIORS.v[vi];
     for (let b = 0; b < B; b++) {
       const o = (h * B + b) * J, l = (vi * B + b) * J; let acc = 0;
       for (let j = 0; j < J; j++) pc[j] = (acc += G.pmf[o + j] * lik[l + j]);
@@ -336,7 +336,7 @@ export function estimateV2(T, pop) {
   const { c, fy, fn } = post;
   const bands = pop.bands.map((bd, b) => {
     const x = c[b]; const n = x.no + x.nv + x.ok + x.bad;
-    return { a: bd.a, b: bd.b, N: bd.N, n, yes: x.nv + x.ok + x.bad, ok: x.ok, bad: x.bad, p: +q(bandS[b], 0.5).toFixed(3), lo: +q(bandS[b], 0.05).toFixed(3), hi: +q(bandS[b], 0.95).toFixed(3), tested: n > 0 };
+    return { a: bd.a, b: bd.b, N: bd.N, n, yes: x.nv + x.ok + x.bad, ok: x.ok, bad: x.bad, p: +q(bandS[b], 0.5).toFixed(3), pm: +(bandS[b].reduce((a, x) => a + x, 0) / S).toFixed(4), lo: +q(bandS[b], 0.05).toFixed(3), hi: +q(bandS[b], 0.95).toFixed(3), tested: n > 0 };
   });
   const reasons = [];
   const nf = fy + fn, verified = T.ans.filter(a => a.ver === "correct" || a.ver === "wrong" || a.ver === "uncertain");
@@ -348,21 +348,23 @@ export function estimateV2(T, pop) {
   if (bands.filter(b => b.tested).length < (T.mode === "full" ? B : 3)) reasons.push("low-coverage");
   const quality = reasons.some(x => x === "fakes-accepted" || x === "verify-failed-often") ? "low" : reasons.length ? "fair" : "ok";
   const round = x => Math.round(x / 10) * 10;
-  // 推断筛除资格（段级）：完整测试正常结束、质量不低、14 段都测过，且该段认识率 5% 分位 ≥ skipP。
-  // 段内随机词「实际不认识」的比例 = 1 - p_b，所以下限 ≥ 0.95 对应「整段推断跳过时误筛 ≤ 5%」（模型意义上，待模拟和真人验证）
+  // 推断筛除资格（段级）：完整测试正常结束、质量不低、14 段都测过，且该段随机一个词不认识的后验期望 1 - E[p_b] ≤ SKIP.maxUnknown
+  // （教研 #76 第一次正式评估后的调整：旧规则「5% 分位 ≥ 0.95」双重保守，覆盖率只有 0%～1.4%）。阈值用开发种子按「每格误筛 95% 上限 ≤ 5%」选定
   const gate = T.mode === "full" && T.done && quality !== "low" && !reasons.includes("low-coverage");
-  for (const b of bands) { b.skip = gate && b.N > 0 && b.lo >= SKIP.bandLo; }
+  const vMean = vSum / S; // 虚报率 v 的后验期望（随抽查结果更新）
+  for (const b of bands) { b.skip = skipOk(gate, b, vMean); }
   return {
     mode: T.mode, algorithmVersion: ALGORITHM_VERSION, populationHash: pop.hash, seed: T.seed,
     estRaw: est, loRaw: lo, hiRaw: hi, est: Math.min(total, round(est)), lo: Math.min(round(lo), round(est), total), hi: Math.min(total, Math.max(round(hi), round(est))),
     bands, fake: { y: fy, n: nf }, quality, qualityReasons: reasons,
     answered: T.ans.length, real: T.ans.filter(a => !a.fake).length, verifyClicks: verified.length, stopReason: T.stopReason,
-    coverage: bands.filter(b => b.tested).length, skipGate: gate,
+    coverage: bands.filter(b => b.tested).length, skipGate: gate, vMean: +vMean.toFixed(4),
   };
 }
 
 // ---------- 逐词知识（供 #74 去除推测已掌握、#75 按认识率分档；M1 只给算法，不接界面） ----------
-export const SKIP = { bandLo: 0.95 };
+export const SKIP = { maxUnknown: 0.05, bandLo: null, vMax: null }; // 待开发种子选定：maxUnknown 段内不认识的期望上限；bandLo 附加的 5% 分位条件；vMax 虚报率后验期望上限（null = 不用）
+export function skipOk(gate, b, vMean, S = SKIP) { return !!gate && b.N > 0 && 1 - b.pm <= S.maxUnknown && (S.bandLo == null || b.lo >= S.bandLo) && (S.vMax == null || vMean <= S.vMax); }
 // res = estimateV2 的结果；T = 同一次测验；rank = 该词词频排名（不在测评总体里就传 null）
 // 返回 { state, p, lo, hi, source, skip, reason }。没有证据时 state = "UNCERTAIN"、p = null，不编造概率
 export function wordKnowledge(res, T, w, rank) {
@@ -377,6 +379,6 @@ export function wordKnowledge(res, T, w, rank) {
   const bi = rank == null ? -1 : BANDS.findIndex(([x, y]) => rank >= x && rank <= y);
   if (bi < 0) return { state: "UNCERTAIN", p: null, source: null, skip: false, reason: "outside-population" };
   const b = res.bands[bi];
-  if (b.skip) return { state: "INFERRED_KNOWN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: true, reason: "band-lower-bound" };
+  if (b.skip) return { state: "INFERRED_KNOWN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: true, reason: "band-expected-unknown" };
   return { state: "UNCERTAIN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: false, reason: res.skipGate ? "band-below-threshold" : "no-qualified-full-test" };
 }

@@ -98,6 +98,9 @@ function runV2(user, beh, mode, seed, max) {
     const ver = T.ans.filter(a => a.ver === "correct"), self = T.ans.filter(a => !a.fake && a.yes && !a.ver);
     out.skip = { gate: e.skipGate, cand, miss, truth: user.truth, verN: ver.length, verMiss: ver.filter(a => !user.know.has(a.w)).length, selfN: self.length, selfMiss: self.filter(a => !user.know.has(a.w)).length };
     // 段认识率误差（#75 按认识率分档用）：测过和没测过的段分开
+    // 阈值扫描用（教研 #76 第 2 节）：每段的后验 p、下限，没测过的词数 / 其中实际不认识 / 实际认识；带中考高考标签的同样单列
+    out.bandSk = e.bands.map((b, i) => { let n = 0, miss = 0, kn = 0, tn = 0, tmiss = 0, tkn = 0; for (const w of pop.bands[i].words) { if (tested.has(w)) continue; const k = user.know.has(w), tg = (tagOf.get(w) & 3) !== 0; n++; if (k) kn++; else miss++; if (tg) { tn++; if (k) tkn++; else tmiss++; } } return [b.pm, b.lo, n, miss, kn, tn, tmiss, tkn, b.n, b.yes]; });
+    out.gate = e.skipGate; out.vMean = e.vMean;
     out.bandErr = e.bands.map((b, i) => ({ t: b.tested, err: Math.abs(b.p - pop.bands[i].words.filter(w => user.know.has(w)).length / pop.bands[i].N) }));
   }
   return out;
@@ -129,7 +132,15 @@ function oneRep(sc, i, seedBase, lite, sens) {
 // 先验变体（敏感性分析；名字对应教研草案第 1 节）
 const lnq = (med, sd, zs) => zs.map(z => +(med * Math.exp(sd * z)).toFixed(3));
 const Z5 = [-1.2816, -0.5244, 0, 0.5244, 1.2816], Z3 = [-0.9674, 0, 0.9674];
+// Beta(a,b) 的 n 个等概率分箱中点（分位 (i+0.5)/n），数值积分；只给调参用的先验变体
+function betaBins(a, b, n) { const M = 20000, xs = [], cdf = []; let c = 0; for (let i = 0; i < M; i++) { const x = (i + 0.5) / M; c += x ** (a - 1) * (1 - x) ** (b - 1); xs.push(x); cdf.push(c); }
+  return Array.from({ length: n }, (_, k) => { const q = (k + 0.5) / n * c; return +xs[cdf.findIndex(y => y >= q)].toFixed(4); }); }
 export const PRIOR_VARIANTS = {
+  // v 先验（教研 #76：v 已按联合似然更新，所以只调先验，并只用开发种子决定）
+  v8: { v: betaBins(2, 8, 8), vW: Array(8).fill(1) },
+  v_b1_5_8: { v: betaBins(1.5, 8, 8), vW: Array(8).fill(1) },
+  v_b1_10: { v: betaBins(1, 10, 8), vW: Array(8).fill(1) },
+  v_b2_12: { v: betaBins(2, 12, 8), vW: Array(8).fill(1) },
   main: {},
   m正态: (() => { const n = V2.defaultPriors().theta.n; return { thetaW: Array.from({ length: n }, (_, t) => { const th = Math.log(200) + (Math.log(40000) - Math.log(200)) * t / (n - 1); return Math.exp(-0.5 * ((th - Math.log(3000)) / 1.2) ** 2); }) }; })(),
   s中位1_5: { s: lnq(1.5, 0.5, Z5) }, s中位4: { s: lnq(4, 0.5, Z5) },
@@ -139,6 +150,7 @@ export const PRIOR_VARIANTS = {
   v均值0_1: { v: [0.0347, 0.0714, 0.1106, 0.1735] }, v均值0_3: { v: [0.104, 0.214, 0.332, 0.52] },
   c1_0_8: { c1: 0.8 }, c1_0_97: { c1: 0.97 }, c0_0_25: { c0: 0.25 }, c0_0_45: { c0: 0.45 },
 };
+export const SWEEP_T = [0.01, 0.02, 0.03, 0.05, 0.08, 0.10, 0.15], SWEEP_LO = [0, 0.85, 0.9, 0.93], SWEEP_V = [1, 0.25, 0.2, 0.15, 0.1];
 const METHODS = ["V1", "V1截断", "V2快速", "V2完整", "V2完整·V1题量"];
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN;
 const median = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
@@ -162,6 +174,17 @@ function summarize(reps) {
         repMissUpper95: (() => { const rs = sk.filter(x => x.cand).map(x => x.miss / x.cand); if (!rs.length) return null; const m = mean(rs), sd = Math.sqrt(mean(rs.map(x => (x - m) ** 2))); return +(m + 1.645 * sd / Math.sqrt(rs.length)).toFixed(4); })(),
         repMissMax: sk.filter(x => x.cand).length ? +Math.max(...sk.filter(x => x.cand).map(x => x.miss / x.cand)).toFixed(3) : null,
         verN: sum("verN"), verMissRate: sum("verN") ? +(sum("verMiss") / sum("verN")).toFixed(4) : null, selfN: sum("selfN"), selfMissRate: sum("selfN") ? +(sum("selfMiss") / sum("selfN")).toFixed(4) : null };
+      // 阈值扫描：规则「1 - p_b ≤ t」（gate 同正式规则）在各个 t 下的误筛率、每人误筛率 95% 上限、覆盖率、标签词覆盖率
+      res[m].sweep = {};
+      for (const t of SWEEP_T) for (const loMin of SWEEP_LO) for (const vMax of SWEEP_V) {
+        const rule = { maxUnknown: t, bandLo: loMin || null, vMax: vMax < 1 ? vMax : null };
+        let cand = 0, miss = 0, kn = 0, knAll = 0, tkn = 0, tknAll = 0, elig = 0; const rs = [];
+        for (const x of xs) { if (!x.a.bandSk) continue; let c = 0, mi = 0;
+          x.a.bandSk.forEach(([pm, lo, n, ms, k, tn, tm, tk]) => { knAll += k; tknAll += tk; if (V2.skipOk(x.a.gate, { N: n + 1, pm, lo }, x.a.vMean, rule) && n > 0) { c += n; mi += ms; kn += k; tkn += tk; } });
+          cand += c; miss += mi; if (c) { rs.push(mi / c); elig++; } }
+        const mr = rs.length ? mean(rs) : null, sd = rs.length ? Math.sqrt(mean(rs.map(r => (r - mr) ** 2))) : 0;
+        res[m].sweep[`${t}|${loMin}|${vMax}`] = { cand, missRate: cand ? +(miss / cand).toFixed(4) : null, reps: rs.length, eligRate: +(elig / xs.length).toFixed(3), repMissUpper95: rs.length ? +(mr + 1.645 * sd / Math.sqrt(rs.length)).toFixed(4) : null, wordUpper95: cand ? +(miss / cand + 1.645 * Math.sqrt(miss / cand * (1 - miss / cand) / cand)).toFixed(4) : null, coverage: knAll ? +(kn / knAll).toFixed(4) : 0, tagCoverage: tknAll ? +(tkn / tknAll).toFixed(4) : 0 };
+      }
       const be = xs.flatMap(x => x.a.bandErr);
       res[m].bandP = { testedMAE: +mean(be.filter(x => x.t).map(x => x.err)).toFixed(3), untestedMAE: +mean(be.filter(x => !x.t).map(x => x.err)).toFixed(3) };
     }
@@ -191,6 +214,8 @@ if (isMainThread) {
   console.log("\n场景\t真值\t方法\t偏差\t相对MAE\t重测SD\t90%覆盖\t区间宽\t真词中位\t操作数\t低质量\t筛除候选\t误筛率");
   for (const sc of scs) {
     const R = results[sc[0]] = summarize(by[sc[0]]);
+    // --raw：保存 V2 完整每人每段的筛除原始数据，离线试筛除规则用：[gate, vMean, est, lo, [[pm, lo, 未测词数, 其中不认识, 其中认识, 标签词数, 标签不认识, 标签认识, 段内已测, 段内认识], …]]
+    if (process.argv.includes("--raw")) R.raw = by[sc[0]].map(r => r["V2完整#0"]).filter(a => a && a.bandSk).map(a => [a.gate ? 1 : 0, a.vMean, a.est, a.lo, a.bandSk]);
     for (const m of METHODS) { const x = R[m]; if (!x) continue; console.log([sc[0] + (CORE.has(sc[0]) ? "*" : ""), R.truthMean, m, x.bias, x.relMAE, x.retestSD, x.cover90, x.width, x.realMedian, x.ops, x.lowQuality ?? "", x.skip ? x.skip.cand : "", x.skip ? x.skip.missRate ?? "不适用" : ""].join("\t")); }
   }
   console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);

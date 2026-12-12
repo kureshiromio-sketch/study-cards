@@ -113,7 +113,7 @@ for (const mode of ["quick", "full"]) {
   ok("W04 测评总体外的词：UNCERTAIN、p 为空、不可筛除（不编造概率）", out.state === "UNCERTAIN" && out.p === null && !out.skip);
   const top = pop.bands[0].words.find(w => !T.ans.some(a => a.w === w));
   const kt = K(top); ok("W05 没测过的高频词：按段模型推断，带区间", (kt.state === "INFERRED_KNOWN" || kt.state === "UNCERTAIN") && finite(kt.p) && kt.lo <= kt.p && kt.p <= kt.hi);
-  ok("W06 推断筛除只在完整测试合格且段下限 ≥ " + V2.SKIP.bandLo + " 时开放", res.bands.every(b => !b.skip || (res.skipGate && b.lo >= V2.SKIP.bandLo)));
+  ok("W06 推断筛除只在完整测试合格且段内不认识的期望 ≤ " + V2.SKIP.maxUnknown + " 时开放", res.bands.every(b => !b.skip || (res.skipGate && 1 - b.pm <= V2.SKIP.maxUnknown)));
 }
 
 // ---------- V1 不受影响 ----------
