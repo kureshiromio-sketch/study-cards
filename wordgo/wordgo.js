@@ -210,9 +210,9 @@ installPress({
   map: {
     primary: "button.big:not(#go-review), #st-next, #next, #cb-add, #home",
     secondary: "#go-review, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
-    icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back",
-    row: ".list-item, .bookrow, .vb-row, .sheet-more, .stat-btn, .band-head",
-    card: "button.opt",
+    icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a",
+    row: ".list-item, .bookrow, .vb-row, .sheet-more",
+    card: "button.opt, .stat-btn, .book-name a",
   },
   // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
   quiet: "#st-next, #st-prev, #next, .rate3 button, .qx button",
@@ -1333,17 +1333,14 @@ function homeListWords(kind, bookId) {
   return bookWords(bookId).filter(w => kind === "total" || ok(wordStatus(w, bookId)));
 }
 const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="显示释义" aria-pressed="false">${EYE}</button><b class="vb-w">${vbHead({ w, raw: w })}</b><span class="vb-m"><span>${esc(shortMean(entry(w))) || "（无释义）"}</span></span></div>`;
-// 词汇量：按词频分段，每段显示估计认识率；点开一段列出这一段里估计认识的词
+// 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
 function vocabBandsHTML() {
   const K = knownInfo(); const t = K.last || K.t; const pct = p => Math.round((p || 0) * 100);
-  return (t?.bands || []).map((x, i) => {
+  const rows = (t?.bands || []).map(x => {
     const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
-    return `<div class="band"><div class="band-head" role="button" tabindex="0" data-band="${i}"><span class="grow">第 ${x.a.toLocaleString()}–${x.b.toLocaleString()} 名</span><span class="muted">${x.tested === false ? "未测试" : `估计认识 ${pct(p)}%（约 ${Math.round(n * (p || 0)).toLocaleString()} 个）`}</span></div><div class="band-list" hidden></div></div>`;
+    return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">未测试</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(n * (p || 0)).toLocaleString()} 个</span>`}</div>`;
   }).join("");
-}
-function bandWords(i) {
-  const K = knownInfo(); const t = K.last || K.t; const x = t?.bands?.[i]; if (!x) return [];
-  return dict.list.filter(e => e.rank >= x.a && e.rank <= x.b).sort((a, y) => a.rank - y.rank).map(e => e.w).filter(w => { const l = knownLevel(w); return l === "known" || l === "inferred"; });
+  return rows ? `<div class="band-table"><div class="band-row band-th muted"><span>词频名次</span><span>估计认识</span><span></span></div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller) {
@@ -1371,15 +1368,9 @@ function openListSheet(kind, bookId) {
   m.onclick = e => {
     if (e.target === m) return done();
     if (e.target.closest("#ls-all")) { all = !all; const b = $("#ls-all", m); b.classList.toggle("on", all); b.setAttribute("aria-pressed", all); sh.classList.toggle("all-open", all); $$(".lrow", m).forEach(r => setOpen(r, all)); return; }
-    const bh = e.target.closest(".band-head");
-    if (bh) {
-      const lst = bh.nextElementSibling; lst.hidden = !lst.hidden; bh.classList.toggle("open", !lst.hidden);
-      if (!lst.hidden && !lst.dataset.done) { lst.dataset.done = "1"; const ws = bandWords(+bh.dataset.band); if (ws.length) { lst.classList.add("vb"); fillRows(lst, ws, body); } else lst.innerHTML = `<div class="empty muted">这一段没有估计认识的词</div>`; }
-      return;
-    }
     const row = e.target.closest(".lrow"); if (row) setOpen(row, !row.classList.contains("open"));
   };
-  m.onkeydown = e => { if (e.key === "Escape") done(); else if ((e.key === "Enter" || e.key === " ") && e.target.closest(".band-head")) { e.preventDefault(); e.target.closest(".band-head").click(); } };
+  m.onkeydown = e => { if (e.key === "Escape") done(); };
   // 向下滑关闭：列表已在最顶上（或从顶部把手处拉）时跟手下移，松手超过 80px 关闭，否则弹回
   let sy = null, dy = 0;
   sh.addEventListener("touchstart", e => { sy = body.scrollTop <= 0 || !body.contains(e.target) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });

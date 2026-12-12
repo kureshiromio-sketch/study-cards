@@ -1318,6 +1318,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('#qbox button[data-g]', { timeout: 20000 }); await p.click('#qbox button[data-g="3"]'); await p.waitForSelector('#next');
     const mf = await p.evaluate(() => document.querySelector('#reveal .mean-first')?.textContent || '');
     ok('T72 答题后卡片：释义首行是本句释义（义N），版式和学习段相同', /^义\d$/.test(mf) && !!(await p.$('#reveal .mean-eye')) && !!(await p.$('#reveal .say-w .pdot')), mf);
+    ok('T72 答题后卡片：释义眼睛关着时词典释义看不见（#107）', await p.evaluate(() => { const m = document.querySelector('#reveal .mean-more'); return !!m && getComputedStyle(m).display === 'none'; }));
     ok('T72 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
@@ -1379,10 +1380,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     st.noteRoot = '拟声词'; st.noteEty = '模拟声音';
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s .tk'); await p.waitForTimeout(500);
     const w = (await p.textContent('.study-card .w')).trim();
-    const m0 = await p.evaluate(() => ({ first: document.querySelector('.study-card .mean-first')?.textContent || '', hid: document.querySelector('.study-card .mean-more')?.hidden, eye: !!document.querySelector('.study-card .mean-eye') }));
-    ok('T76 学习段释义栏：首行最常用释义，词典释义默认收起，右侧有眼睛', !!m0.first && !/[a-z]+\./.test(m0.first) && m0.hid === true && m0.eye, JSON.stringify(m0));
+    const m0 = await p.evaluate(() => ({ first: document.querySelector('.study-card .mean-first')?.textContent || '', hid: document.querySelector('.study-card .mean-more')?.hidden && getComputedStyle(document.querySelector('.study-card .mean-more')).display === 'none', eye: !!document.querySelector('.study-card .mean-eye') }));
+    ok('T76 学习段释义栏：首行最常用释义，词典释义默认收起（看不见，#107），右侧有眼睛', !!m0.first && !/[a-z]+\./.test(m0.first) && m0.hid === true && m0.eye, JSON.stringify(m0));
     await p.click('.study-card .mean-eye'); await p.waitForTimeout(200);
-    const open1 = await p.evaluate(() => !document.querySelector('.study-card .mean-more').hidden && JSON.parse(localStorage.getItem('wg_settings') || '{}').meanOpen === true);
+    const open1 = await p.evaluate(() => !document.querySelector('.study-card .mean-more').hidden && getComputedStyle(document.querySelector('.study-card .mean-more')).display !== 'none' && JSON.parse(localStorage.getItem('wg_settings') || '{}').meanOpen === true);
     await p.click('#st-next'); await p.waitForTimeout(700);
     const open2 = await p.evaluate(() => !document.querySelector('.study-card .mean-more')?.hidden);
     ok('T76 点释义眼睛：展开词典释义并记住，翻到下一张仍展开', open1 && open2, JSON.stringify({ open1, open2 }));
@@ -1466,12 +1467,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T78 只下滑一点：弹回，不关闭', !!(await p.$('.lsheet')) && await p.$eval('.lsheet', e => e.style.transform === ''), '');
     await closeMask();
     // 词汇量：分段清单
-    await p.click('[data-list="vocab"]'); await p.waitForSelector('.lsheet .band-head'); await p.waitForTimeout(300);
-    const bands = await p.$$eval('.lsheet .band-head', h => h.map(x => x.textContent));
-    await p.click('.lsheet .band-head'); await p.waitForTimeout(200);
-    const bandRows = await p.$$eval('.lsheet .band-list .lrow', r => r.length);
-    ok('T78 点「词汇量」：按词频分段列出估计认识率，点开一段列出估计认识的词', bands.length > 3 && /第 1–/.test(bands[0]) && /估计认识 \d+%/.test(bands[0]) && bandRows > 0, `${bands.slice(0, 2)} ${bandRows}`);
-    await closeMask();
+    for (const W of [390, 320]) {
+      await p.setViewportSize({ width: W, height: 780 }); await p.waitForTimeout(100);
+      await p.click('[data-list="vocab"]'); await p.waitForSelector('.lsheet .band-row'); await p.waitForTimeout(400);
+      const r = await p.evaluate(() => { const sh = document.querySelector('.ls-body').getBoundingClientRect(); const rows = [...document.querySelectorAll('.lsheet .band-row:not(.band-th)')];
+        return { n: rows.length, txt: rows.slice(0, 2).map(x => x.textContent), maxH: Math.max(...rows.map(x => x.getBoundingClientRect().height)), lineH: Math.max(...rows.flatMap(x => [...x.children].map(c => c.getBoundingClientRect().height))), wRatio: rows[0].getBoundingClientRect().width / sh.width, words: document.querySelectorAll('.lsheet .lrow').length, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+      ok(`T78 ${W} 宽「词汇量」分段清单：每段一行（名次段、认识率、约多少个）、不折行、占满宽度，不展开单词（#107）`, r.n > 3 && /^1–[\d,]+\d+%约 [\d,]+ 个$/.test(r.txt[0]) && r.maxH < 50 && r.lineH < 26 && r.wRatio > 0.95 && r.words === 0 && r.sw <= r.iw, JSON.stringify(r));
+      await closeMask();
+    }
+    await p.setViewportSize({ width: 390, height: 780 });
     // 每轮：直接改，学习计划一致
     await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]');
     await p.click('.menu button[data-i="3"]'); await p.waitForTimeout(300);
@@ -1552,6 +1556,21 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('#next'); const f3 = await tap('#next');
     ok('T81 点「下一题」只响翻页音', f3.length >= 1 && !f3.includes(720), JSON.stringify(f3));
     ok('T81 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+
+  // T83 主页能点的地方都有按下反馈（#112）：数字块、每轮、词汇量、词库名按卡片类（缩到 98% + 变色），底部标签按图标类；按住时有可见变化
+  { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(400);
+    const types = await p.evaluate(() => Object.fromEntries([['due', '[data-list="due"]'], ['fresh', '[data-list="fresh"]'], ['total', '[data-list="total"]'], ['round', '#round-edit'], ['vocab', '[data-list="vocab"]'], ['book', '.book-name a'], ['tab', '#tabs a']].map(([k, s]) => [k, document.querySelector(s)?.dataset.press || null])));
+    ok('T83 主页数字块、每轮、词汇量、词库名是卡片类，底部标签是图标类', ['due', 'fresh', 'total', 'round', 'vocab', 'book'].every(k => types[k] === 'card') && types.tab === 'icon', JSON.stringify(types));
+    const cdp = await c.newCDPSession(p);
+    const held = async sel => { const b = await p.$eval(sel, e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); const before = await p.$eval(sel, e => getComputedStyle(e).transform + '|' + getComputedStyle(e).backgroundColor);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(150);
+      const during = await p.$eval(sel, e => getComputedStyle(e).transform + '|' + getComputedStyle(e).backgroundColor);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await p.waitForTimeout(250); return before !== during; };
+    const changed = {}; for (const [k, s] of [['due', '[data-list="due"]'], ['total', '[data-list="total"]'], ['round', '#round-edit'], ['book', '.book-name a'], ['tab', '#tabs a']]) changed[k] = await held(s);
+    ok('T83 按住时有可见变化（缩放或变色）', Object.values(changed).every(Boolean), JSON.stringify(changed));
+    ok('T83 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
 
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
