@@ -411,7 +411,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私はそう思います。', '明日は雨だと思う。', 'それはいいと思いました。', '母も同じことを思った。', '友達もそう思っています。'].map((t, i) => ({ t, m: '想', p: 'v' })) })) });
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
     await p.goto(BASE + '#/word/' + encodeURIComponent('思う|おもう')); await p.waitForSelector('.study-card .all-sents .s', { timeout: 60000 });
-    const sys = st.bodies[0]?.messages[0].content || '', u = st.bodies[0]?.messages[1].content || '';
+    const b0 = st.bodies.find(b => (b.messages[1]?.content || '').includes('[id: 思う|おもう]')) || st.bodies[0]; // 后台可能先为别的词备例句：取请求这个词的那一次
+    const sys = b0?.messages[0].content || '', u = b0?.messages[1].content || '';
     ok('T58 请求：日语提示，目标写词头和读音、标出词键', /Japanese vocabulary app/.test(sys) && u.includes('思う') && u.includes('[id: 思う|おもう]') && /"t"/.test(u), u.slice(0, 200));
     const v = await p.$$eval('.study-card .all-sents .s .s-txt', a => a.map(x => ({ b: (y => y ? [...y.childNodes].map(function g(n) { return n.nodeName === 'RT' ? '' : n.childNodes.length ? [...n.childNodes].map(g).join('') : n.textContent; }).join('') : '')(x.querySelector('b')), rt: [...x.querySelectorAll('rt')].map(r => r.textContent), tk: x.querySelectorAll('.tk').length, txt: [...x.childNodes].map(function f(n) { return n.nodeName === 'RT' ? '' : n.childNodes.length ? [...n.childNodes].map(f).join('') : n.textContent; }).join('') })));
     ok('T58 显示 3 句；目标词加粗（思います / 思う / 思いました）', v.length === 3 && v.every(x => /^思/.test(x.b)) && v.some(x => x.b === '思います'), JSON.stringify(v));
