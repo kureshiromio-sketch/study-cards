@@ -452,3 +452,14 @@ html[data-skin="dog"] .go-card button.big:disabled { opacity: .55; }
 html[data-skin="dog"] .book-card { background: none; box-shadow: none; border: 0; padding: 18px 4px 4px; }
 html[data-skin="dog"] .go-card #go-learn { color: #0F52BA !important; }
 html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; border-radius: 14px; background: var(--accent-soft); display: inline-flex; align-items: center; justify-content: center; }
+/* 主页清单弹层（#95）：底部拉出，列表在弹层里滚动；可点的数字 */
+.stat-btn { cursor: pointer; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
+.lsheet, .wsheet-out.lsheet { display: flex; flex-direction: column; height: 80vh; overflow: hidden; padding-bottom: 0; transition: transform 200ms ease-out; }
+.ls-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+.lsheet .vb-head { padding-left: 2px; }
+.lsheet .vb { padding: 0; }
+.lsheet .vb-row { border-left: 0; padding-left: 0; }
+.lsheet .empty { padding: 24px 0; text-align: center; }
+.band-head { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 15px; }
+.band-head .muted { font-size: 13px; text-align: right; }
+.band-list { padding-left: 8px; }

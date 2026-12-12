@@ -210,7 +210,7 @@ installPress({
     primary: "button.big:not(#go-review), #st-next, #next, #cb-add, #home",
     secondary: "#go-review, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
     icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back",
-    row: ".list-item, .bookrow, .vb-row, .sheet-more",
+    row: ".list-item, .bookrow, .vb-row, .sheet-more, .stat-btn, .band-head",
     card: "button.opt",
   },
 });
@@ -1264,17 +1264,17 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span><b>${!t ? "未测试" : lowQ(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "测试"}</a></div>
+    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span>${t?.bands?.length ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "未测试" : lowQ(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "测试"}</a></div>
       ${t?.lo != null ? `<div class="muted small">${testLabel(t)}${lowQ(t) ? " · 可信度低" : ` · 估计范围 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}`}</div>` : ""}</div>
     <div class="card book-card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
-      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div>
+      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">总数 <b>${st.total}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="learning">学习中 <b>${st.learning}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">已掌握 <b>${st.mastered}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="left">未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div>
     </div>
     <div class="card go-card">
-      <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b></span></div>
-      <div class="stats big-stats round-line"><span>每轮 <b>${c.round}</b></span></div>
+      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">待复习 <b>${tc.due}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="fresh">今日新词 <b>${tc.fresh}</b></span></div>
+      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">每轮 <b>${c.round}</b></span></div>
       <button id="go-learn" class="big" ${sL || canNew ? "" : "disabled"}>${sL ? `继续学习（剩余 ${sL.q.length}）` : canNew || !st.left ? "开始学习" : "今日新词已达每日上限"}</button>
       <button id="go-review" class="big" ${sR || tc.due ? "" : "disabled"}>${sR ? `继续复习（剩余 ${sR.q.length}）` : "开始复习"}</button>
     </div>`;
@@ -1282,7 +1282,83 @@ async function homeView(g) {
   bindLangBtn();
   $("#go-review").onclick = () => { location.hash = "#/review"; };
   $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; }; // #73：直接打开学习计划页
+  // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
+  const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b.id); };
+  $$(".stat-btn", V()).forEach(el => { el.onclick = () => open(el); el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(el); } }; });
   topUp(); // 空闲时为接下来要学的词备好例句
+}
+
+// ---------- 主页清单弹层（#95）：从底部拉出，向下滑或点遮罩关闭；只看，不改学习状态 ----------
+const LIST_TITLE = { due: "待复习", fresh: "今日新词", total: "总数", learning: "学习中", mastered: "已掌握", left: "未学习", vocab: "词汇量" };
+function homeListWords(kind, bookId) {
+  const K = knownInfo(), now = Date.now(), today = dayKey();
+  if (kind === "due" || kind === "fresh") {
+    const out = [];
+    for (const [w, p] of K.prog) { if (p.want || p.known) continue; if (kind === "due" ? p.due <= now + 3600000 : dayKey(p.first) === today) out.push(w); }
+    return kind === "due" ? out.sort((a, x) => (K.prog.get(a).due || 0) - (K.prog.get(x).due || 0)) : out;
+  }
+  const ok = { learning: s => s === "learning" || s === "due", mastered: s => s === "mastered", left: s => ["new", "new-inferred", "known", "inferred"].includes(s) }[kind];
+  return bookWords(bookId).filter(w => kind === "total" || ok(wordStatus(w, bookId)));
+}
+const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="显示释义" aria-pressed="false">${EYE}</button><b class="vb-w">${vbHead({ w, raw: w })}</b><span class="vb-m"><span>${esc(shortMean(entry(w))) || "（无释义）"}</span></span></div>`;
+// 词汇量：按词频分段，每段显示估计认识率；点开一段列出这一段里估计认识的词
+function vocabBandsHTML() {
+  const K = knownInfo(); const t = K.last || K.t; const pct = p => Math.round((p || 0) * 100);
+  return (t?.bands || []).map((x, i) => {
+    const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
+    return `<div class="band"><div class="band-head" role="button" tabindex="0" data-band="${i}"><span class="grow">第 ${x.a.toLocaleString()}–${x.b.toLocaleString()} 名</span><span class="muted">${x.tested === false ? "未测试" : `估计认识 ${pct(p)}%（约 ${Math.round(n * (p || 0)).toLocaleString()} 个）`}</span></div><div class="band-list" hidden></div></div>`;
+  }).join("");
+}
+function bandWords(i) {
+  const K = knownInfo(); const t = K.last || K.t; const x = t?.bands?.[i]; if (!x) return [];
+  return dict.list.filter(e => e.rank >= x.a && e.rank <= x.b).sort((a, y) => a.rank - y.rank).map(e => e.w).filter(w => { const l = knownLevel(w); return l === "known" || l === "inferred"; });
+}
+// 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
+function fillRows(box, words, scroller) {
+  let i = 0; const more = () => { if (i >= words.length) return; box.insertAdjacentHTML("beforeend", words.slice(i, i + 200).map(listRowHTML).join("")); i += 200; };
+  more(); scroller.addEventListener("scroll", () => { if (scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 600) more(); }, { passive: true });
+}
+function openListSheet(kind, bookId) {
+  closeBoxes(); sfx("click");
+  const isVocab = kind === "vocab";
+  const words = isVocab ? [] : homeListWords(kind, bookId);
+  const m = document.createElement("div"); m.className = "wsheet-mask list-mask";
+  m.innerHTML = `<div class="wsheet lsheet" role="dialog" aria-label="${LIST_TITLE[kind]}"><div class="wsheet-bar"></div>
+    <div class="vb-head">${isVocab ? "" : `<button class="eye" id="ls-all" aria-label="显示全部释义" aria-pressed="false">${EYE}</button>`}<b>${LIST_TITLE[kind]}</b><span class="muted">${isVocab ? "" : `${words.length} 个单词`}</span></div>
+    <div class="ls-body">${isVocab ? vocabBandsHTML() || `<div class="empty muted">暂无测试结果</div>` : words.length ? `<div class="vb ls-list"></div>` : `<div class="empty muted">暂无单词</div>`}</div></div>`;
+  const sh = $(".lsheet", m), body = $(".ls-body", m);
+  const done = () => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
+    m.className = "wsheet-mask-out list-mask"; sh.className = "wsheet-out lsheet"; m.onclick = null;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) m.remove(); else setTimeout(() => m.remove(), 200);
+    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; };
+  openBoxes.add(done); closeSheet = done;
+  document.body.appendChild(m);
+  if (!isVocab && words.length) fillRows($(".ls-list", m), words, body);
+  let all = false;
+  const setOpen = (r, on) => { r.classList.toggle("open", on); const y = $(".eye", r); y.classList.toggle("on", on); y.setAttribute("aria-pressed", on); };
+  m.onclick = e => {
+    if (e.target === m) return done();
+    if (e.target.closest("#ls-all")) { all = !all; const b = $("#ls-all", m); b.classList.toggle("on", all); b.setAttribute("aria-pressed", all); sh.classList.toggle("all-open", all); $$(".lrow", m).forEach(r => setOpen(r, all)); return; }
+    const bh = e.target.closest(".band-head");
+    if (bh) {
+      const lst = bh.nextElementSibling; lst.hidden = !lst.hidden; bh.classList.toggle("open", !lst.hidden);
+      if (!lst.hidden && !lst.dataset.done) { lst.dataset.done = "1"; const ws = bandWords(+bh.dataset.band); if (ws.length) { lst.classList.add("vb"); fillRows(lst, ws, body); } else lst.innerHTML = `<div class="empty muted">这一段没有估计认识的词</div>`; }
+      return;
+    }
+    const row = e.target.closest(".lrow"); if (row) setOpen(row, !row.classList.contains("open"));
+  };
+  m.onkeydown = e => { if (e.key === "Escape") done(); else if ((e.key === "Enter" || e.key === " ") && e.target.closest(".band-head")) { e.preventDefault(); e.target.closest(".band-head").click(); } };
+  // 向下滑关闭：列表已在最顶上（或从顶部把手处拉）时跟手下移，松手超过 80px 关闭，否则弹回
+  let sy = null, dy = 0;
+  sh.addEventListener("touchstart", e => { sy = body.scrollTop <= 0 || !body.contains(e.target) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  sh.addEventListener("touchmove", e => { if (sy == null) return; dy = e.touches[0].clientY - sy; if (dy > 0) { e.preventDefault(); sh.style.transition = "none"; sh.style.transform = `translateY(${dy}px)`; } else if (dy < -8) sy = null; }, { passive: false });
+  sh.addEventListener("touchend", () => { if (sy == null) return; sy = null; sh.style.transition = ""; if (dy > 80) done(); else sh.style.transform = ""; }, { passive: true });
+}
+async function editRound() {
+  const c = conf(); sfx("click");
+  const i = await menuPick("每轮新词数", ROUND_OPTS.map(n => (n === c.round ? `${n}（当前）` : String(n))));
+  if (i < 0) return;
+  setConf({ round: ROUND_OPTS[i] }); if (view.name === "home") homeView(view.gen);
 }
 
 // ---------- 词汇量测试 V2：快速 / 完整（vocab-test-v2.js；进度存在本机，可以中途离开再继续）----------
