@@ -1289,11 +1289,11 @@ function refreshAI() {
     map: {
       primary: 'button:not([class]), button[class=""]',
       secondary: "button.secondary, button.ghost, button.danger, a.btn, label.btn, .addv",
-      icon: ".icon-btn, .more-btn, .say, .smore, #qbtn",
+      icon: ".icon-btn, .more-btn, .say, .smore, #qbtn, #back",
       row: ".set-row",
       card: "a.book",
     },
-    quiet: ".addv", // 加入单词本：App 自己放成功音
+    quiet: ".addv, #rd-save, #back, #close", // 这些按钮 App 自己放成功音或翻页音，按下时不再放点击音（免得响两声，R100-1）
   });
   window.addEventListener("online", () => { if (tr.state === "offline") trResume(); });
   window.addEventListener("pagehide", () => { if (view.name === "read") savePos(); });
