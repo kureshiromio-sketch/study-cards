@@ -7,7 +7,6 @@
 //   wgc     自建单词本      id wgc_<id>          { name, lang, words:[原文], m:{原文: 释义}, at }
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, src, at }（旧记录可能还有 mem，不再显示）
 //   wgv     词汇量测评 V2  id wgv_<语言>_<testId> 一次完成的测验（快速或完整），只写一次；字段见 vocab-profile.js（旧的 wgt 不再写，保留为历史）
-//   wgk     智能筛除熟词    id wgk_<语言>_<词库id> 某个词库的筛除决定 { status, op, testId, pop, bookHash, policy, units:[{ k: 单位, ans:[[词, 1 选对 / 0 没选对]] }], swapped, excl, at }，最后一次操作为准；存确认答题，被筛除的词由规则重算，不存清单
 //   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=旧版的每日新词上限（1.05 起不再使用，保留给旧版本读）；dailyCap=每日新词上限，空 = 不限；旧字段 daily 作为 round 的初始值）
 //                           id wgconf_<语言>     日语、韩语的学习计划 { book, round, mode, dailyCap, maxExtra, skipInferred }；题型 qtypes 各语言共用，只存在 wgconf
 // 语言：英语 en / 日语 ja / 韩语 ko。英语的记录 id 和本机键与 1.05 及以前完全相同
@@ -283,7 +282,7 @@ function loadDict(L = curLang) {
     // 测验抽样的总体：每个词频段里的普通词（和计算词汇量时用的 N_b 是同一批词）
     const pe = C.BANDS.map(([a, b]) => dict.list.filter(e => e.rank >= a && e.rank <= b && e.w.length > 2 && !e.w.includes("-") && !["abbr", "int", "art"].includes(e.pos)));
     dict.pools = pe.map(p => p.map(e => e.w));
-    dict.pop = V2.population(pe.map(p => p.map(e => ({ w: e.w, rank: e.rank, sub: L === "en" && (e.tags & 3) !== 0 })))); // V2 测评总体（N_b、代表排名、指纹）；sub = 中考/高考词（逐段确认时单独成组）
+    dict.pop = V2.population(pe.map(p => p.map(e => ({ w: e.w, rank: e.rank })))); // V2 测评总体（N_b、代表排名、指纹）
     dict.ready = true;
   })().catch(e => { delete dictPromises[L]; throw e; });
 }
@@ -309,15 +308,14 @@ function toWord(raw) {
 // ---------- 已掌握的词 ----------
 // 有合格的 V2 完整测验（个人档案）时按 vocab-profile.js 的证据等级判断；没有时沿用旧版（wgt）的规则：
 //   确认认识（测试里自评认识、复习间隔 ≥7 天、手动标为掌握）> 确认不认识（测试里不认识、复习时忘过）> 推测认识（测试认识率 ≥80% 的词频段、最常用 250 词）> 未知
-// 推测认识用来排序和判断例句难度。跳过推测认识的词：V2 档案下只按词库的「智能筛除」决定（wgk）；旧版仍按设置里的开关
+// 推测认识用来排序和判断例句难度。有 V2 档案时只按直接证据跳词（手动标为掌握、学习记录），不按推测跳过（教研 #76）；旧版仍按设置里的开关
 const ALWAYS_KNOWN = 250;
 const KNOWN_P = 0.8;
 let knownCache = null;
-function dirtyCaches(kind) { if (kind === "wgt" || kind === "wgw" || kind === "wgv" || kind === "wgk") { knownCache = null; skipCache.clear(); } if (kind === "wgc" || kind === "card") { wordsCache.clear(); skipCache.clear(); } }
+function dirtyCaches(kind) { if (kind === "wgt" || kind === "wgw" || kind === "wgv") knownCache = null; if (kind === "wgc" || kind === "card") wordsCache.clear(); }
 const v2Tests = (L = curLang) => { const pre = idOf("wgv", L, ""); return VP.sortTests(all("wgv").filter(it => it.id.startsWith(pre)).map(it => it.data)); };
 function knownInfo() {
   if (knownCache && knownCache.popHash === dict.pop?.hash) return knownCache; // 词库加载完成前后的总体不同：重算
-  skipCache.clear(); // 账号、语言、数据变了（knownCache 被清空）时筛除集合一起重算
   const t = get(idOf("wgt", curLang))?.data;
   const yes = new Set(t?.yes || []), no = new Set(t?.no || []);
   const prog = new Map();
@@ -350,24 +348,13 @@ function knownLevel(w) { // "known" | "no" | "inferred" | "unknown"
   return "unknown";
 }
 const usableInSentence = w => { const l = knownLevel(w); return l === "known" || l === "inferred"; };
-// 词库的智能筛除集合（按词库缓存；wgv/wgk/wgw/词库内容变了就作废）
-const skipCache = new Map();
-const skipRec = (bookId, L = curLang) => get(idOf("wgk", L, bookId))?.data || null;
-function skipSet(bookId) {
-  if (!bookId) return new Set();
-  if (skipCache.has(bookId)) return skipCache.get(bookId);
-  const K = knownInfo();
-  const r = VP.activeSkip(skipRec(bookId), K.tests, bookWords(bookId), { progOf: w => K.prog.get(w), rankOf: w => dict.byWord.get(w)?.rank ?? null, popHash: dict.pop?.hash, pop: dict.pop });
-  skipCache.set(bookId, r.set); return r.set;
-}
-function skipAsKnown(w, bookId = conf().book) {
+function skipAsKnown(w) {
   const p = knownInfo().prog.get(w);
   if (p?.want) return false;
   if (p) return !!p.known;
+  if (knownInfo().idx) return false; // V2：测验里的自评、抽查答对、推测都不作为跳词依据
   const l = knownLevel(w);
-  if (l === "known") return true;
-  if (knownInfo().idx) return l === "inferred" && skipSet(bookById(bookId)?.id).has(w);
-  return l === "inferred" && conf().skipInferred;
+  return l === "known" || (l === "inferred" && conf().skipInferred);
 }
 // 例句难度用的词汇量：合格的完整测验；没有就用旧版结果（快速测验只用于首页显示）
 const estimate = () => { const K = knownInfo(); return K.prof?.est || K.t?.est || 0; };
@@ -807,19 +794,19 @@ function bookEntries(id) {
   wordsCache.set(b.id, out); return out;
 }
 const bookWords = id => bookEntries(id).map(x => x.w);
-function wordStatus(w, bookId) {
+function wordStatus(w) {
   const p = knownInfo().prog.get(w);
   if (p?.known) return "mastered";
   if (p?.want) return "new";
   if (p) return p.iv >= 21 ? "mastered" : (p.due || 0) <= Date.now() + 3600000 ? "due" : "learning";
-  if (skipAsKnown(w, bookId)) return knownLevel(w) === "known" ? "known" : "inferred";
+  if (skipAsKnown(w)) return knownLevel(w) === "known" ? "known" : "inferred";
   return knownLevel(w) === "inferred" ? "new-inferred" : "new";
 }
 function bookStats(id) {
-  const st = { total: 0, learning: 0, mastered: 0, skip: 0, inferred: 0, left: 0 };
+  const st = { total: 0, learning: 0, mastered: 0, skip: 0, left: 0 };
   for (const w of bookWords(id)) {
-    st.total++; const s = wordStatus(w, id);
-    if (s === "mastered") st.mastered++; else if (s === "learning" || s === "due") st.learning++; else if (s === "known" || s === "inferred") { st.skip++; if (s === "inferred") st.inferred++; } else st.left++;
+    st.total++; const s = wordStatus(w);
+    if (s === "mastered") st.mastered++; else if (s === "learning" || s === "due") st.learning++; else if (s === "known" || s === "inferred") st.skip++; else st.left++;
   }
   return st;
 }
@@ -904,7 +891,7 @@ function freshWords(n) {
   for (const [w, p] of K.prog) if (p.want) fresh.push(w);
   for (const w of bookWords(conf().book)) {
     if (fresh.length >= n) break;
-    if (K.prog.has(w) || skipAsKnown(w, conf().book)) continue;
+    if (K.prog.has(w) || skipAsKnown(w)) continue;
     (knownLevel(w) === "inferred" ? later : fresh).push(w);
   }
   return [...fresh, ...later].slice(0, n);
@@ -1090,7 +1077,7 @@ async function homeView(g) {
       <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
-      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip - st.inferred}</b></span>${st.inferred ? `<span>已筛除 <b>${st.inferred}</b></span>` : ""}</div>
+      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span></div>
     </div>
     <div class="card">
       <div class="stats big-stats"><span class="due">待复习 <b>${tc.due}</b></span><span>今日新词 <b>${tc.fresh}</b></span></div>
@@ -1171,11 +1158,10 @@ function showTestItem() {
   };
 }
 // 抽查题：选项由测验种子和题号决定（刷新后选项和顺序都不变）
-function verifyOpts(it) { return meanOpts(it.w, (test.T.seed ^ Math.imul(it.n + 1, 2654435761)) >>> 0); }
-// 四选一释义题：正确释义 + 3 个同词性、词频相近的干扰项；出不了合格的题时返回 null
-function meanOpts(w, seed) {
-  const e = entry(w); const right = shortMean(e); if (!right) return null;
-  const r = C.rng(seed);
+// 抽查题：正确释义 + 3 个同词性、词频相近的干扰项；出不了合格的题时返回 null
+function verifyOpts(it) {
+  const e = entry(it.w); const right = shortMean(e); if (!right) return null;
+  const r = C.rng((test.T.seed ^ Math.imul(it.n + 1, 2654435761)) >>> 0);
   const pool = dict.list.filter(x => x.pos === e.pos && Math.abs(x.rank - e.rank) < 4000 && x.w !== e.w).slice(0, 3000);
   const cands = C.shuffle(pool, r).slice(0, 40).map(shortMean);
   const ds = C.pickDistractors((e.mean || "").split("\n"), cands);
@@ -1202,8 +1188,8 @@ function finishTest() {
   const rec = VP.testRecord(cur.T, res, { testId: cur.testId, startedAt: cur.startedAt, completedAt: Date.now() });
   const L = cur.lang;
   put("wgv", idOf("wgv", L, cur.testId), rec); // 同一份草稿在两个标签页里完成：id 相同，只留一条
-  // 旧测验只留最近若干次（被筛除决定引用的、当前档案保留）
-  const keep = new Set(all("wgk").filter(it => it.id.startsWith(idOf("wgk", L, "")) && it.data?.status === "active").map(it => it.data.testId));
+  // 旧测验只留最近若干次（当前档案保留）
+  const keep = new Set();
   const tests = v2Tests(L); if (!tests.some(r => r.testId === rec.testId)) tests.push(rec);
   const old = VP.prunable(tests, keep, dict.pop.hash).map(id => idOf("wgv", L, id)); if (old.length) remove(old);
   writeLS(testKey(cur.mode, L, cur.owner), null); test = null;
@@ -1457,7 +1443,7 @@ async function lexView(g) {
   const cur = bookById(conf().book)?.id;
   V().innerHTML = `${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
       <div class="grow"><h3>${esc(b.name)} ${b.id === cur ? `<span class="tag">当前</span>` : ""}</h3>
-      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip - st.inferred}</b></span>${st.inferred ? `<span>已筛除 <b>${st.inferred}</b></span>` : ""}</div></div>
+      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span></div></div>
       <a class="ghost small btn" href="#/book/${encodeURIComponent(b.id)}">详情</a></div>`; }).join("")}
     <div class="section-title">新建词库</div>
     <div class="card"><label>名称</label><input id="cb-name">
@@ -1483,108 +1469,28 @@ async function lexView(g) {
 }
 
 // 词库详情：浏览、筛选、撤销「已掌握」、把不会出现的词找回来学
-const STATUS_NAME = { new: "未学习", "new-inferred": "未学习", learning: "学习中", due: "待复习", mastered: "已掌握", known: "未学习", inferred: "已筛除" };
-const GROUPS = { all: "全部", new: "未学习", learning: "学习中", mastered: "已掌握", skipped: "已筛除", outside: "词库外" };
-const inGroup = (k, x) => k === "all" || (k === "new" && (x.st.startsWith("new") || x.st === "known")) || (k === "learning" && (x.st === "learning" || x.st === "due")) || (k === "mastered" && x.st === "mastered") || (k === "skipped" && x.st === "inferred") || (k === "outside" && !x.inDict);
+const STATUS_NAME = { new: "未学习", "new-inferred": "未学习", learning: "学习中", due: "待复习", mastered: "已掌握", known: "未学习", inferred: "未学习" };
+const GROUPS = { all: "全部", new: "未学习", learning: "学习中", mastered: "已掌握", outside: "词库外" };
+const inGroup = (k, x) => k === "all" || (k === "new" && (x.st.startsWith("new") || x.st === "known" || x.st === "inferred")) || (k === "learning" && (x.st === "learning" || x.st === "due")) || (k === "mastered" && x.st === "mastered") || (k === "outside" && !x.inDict);
 // ---------- 智能筛除熟词（按词库；先预览再确认，可逐词取消、可整体恢复）----------
 // 只筛除「推测已掌握」的词（合格完整测验 + 段认识率 5% 分位 ≥0.95，且没有任何直接证据）；不删词条、不改学习记录、不影响其他词库；
 // 学习中、到期复习、主动重学、有负面证据的词不会被筛除。正在进行的一轮不受影响，从下一轮生效。
-function skipBox(b) {
-  const K = knownInfo();
-  if (!K.last) return { html: "" }; // 只做过旧版测试：不提供（旧版设置里的开关照旧）
-  const n = skipSet(b.id).size, on = skipRec(b.id)?.status === "active";
-  return { html: `<div class="card skip-card"><span class="grow">${on ? `已筛除 <b>${n}</b> 个单词` : "智能筛除熟词"}</span>${on ? `<button id="skip-undo" class="ghost small">恢复</button>` : `<button id="skip-go" class="small">预览</button>`}</div>` };
-}
-function skipCtx() { const K = knownInfo(); return { progOf: w => K.prog.get(w), rankOf: w => dict.byWord.get(w)?.rank ?? null, idx: K.idx, popHash: dict.pop?.hash }; }
-async function skipFlow(b, id) {
-  sfx("click");
-  const K = knownInfo(); const L = curLang, owner = ownerKey(); const c0 = store.ctx(); const g = view.gen;
-  if (!K.prof || !K.prof.skipGate) {
-    if (await confirmBox("需要先完成一次完整测试", "完整测试")) location.hash = "#/test/full";
-    return;
-  }
-  const words = bookWords(b.id); const hash = VP.bookHash(words);
-  const token = VP.previewToken(owner, L, b.id, hash, K.prof.testId);
-  const plan = VP.confirmPlan(words, skipCtx(), K.prof, dict.pop);
-  if (!plan.length) { toast("暂无可筛除的单词"); return; }
-  const m = V2.CONFIRM.m, total = plan.reduce((s, u) => s + u.words.length, 0);
-  if (!(await confirmBox(`${b.name}：${plan.length} 组单词待确认（共 ${total} 个），每组 ${m} 题`, `开始（${plan.length * m} 题）`))) return;
-  if (g !== view.gen || ownerKey() !== owner || curLang !== L) return;
-  // 出题：每组抽到的词出不了四选一就换组里的备用词（记下换了几次）
-  const items = []; let swapped = 0; const seed = (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.random() * 2 ** 32) >>> 0;
-  for (const u of plan) {
-    const pool = [...u.sample, ...u.spare]; let n = 0;
-    for (let i = 0; i < pool.length && n < m; i++) { const q = meanOpts(pool[i], (seed ^ Math.imul(items.length + 1, 2654435761)) >>> 0); if (!q) { if (i < u.sample.length) swapped++; continue; } items.push({ u: u.key, w: pool[i], ...q }); n++; }
-  }
-  const ans = await confirmQuiz(items, g);
-  if (!ans) { if (g === view.gen) bookView(view.gen, id); return; } // 中途退出：不筛除、不记录
-  const units = plan.map(u => ({ k: u.key, ans: items.map((it, i) => it.u === u.key ? [it.w, ans[i] ? 1 : 0] : null).filter(Boolean) })).filter(u => u.ans.length);
-  const pass = units.filter(u => VP.unitDecision(K.prof, u.k, u.ans).skip);
-  // 确认后重新核对：账号、语言、词库内容、档案都没变才写入（答题期间别的标签可能改了数据）
-  const K2 = knownInfo();
-  if (ownerKey() !== owner || curLang !== L || !K2.prof || VP.previewToken(ownerKey(), curLang, b.id, VP.bookHash(bookWords(b.id)), K2.prof.testId) !== token) { toast("数据已变化，请重新预览"); bookView(view.gen, id); return; }
-  const rec = { status: "active", op: uid(), testId: K2.prof.testId, pop: dict.pop.hash, bookHash: hash, policy: VP.POLICY, units, swapped, excl: [], at: Date.now() };
-  const n = VP.activeSkip(rec, K2.tests, bookWords(b.id), { ...skipCtx(), pop: dict.pop }).set.size;
-  if (!pass.length || !n) { sfx("wrong"); await confirmBox(`${units.length} 组都没有通过确认，没有筛除单词`, "好"); bookView(view.gen, id); return; }
-  if (!(await confirmBox(`通过 ${pass.length} / ${units.length} 组，可筛除 ${n} 个单词`, `筛除 ${n} 个`))) { bookView(view.gen, id); return; }
-  if (ownerKey() !== owner || curLang !== L) return;
-  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), rec));
-  sfx("done"); toast(`已筛除 ${skipSet(b.id).size} 个单词`); bookView(view.gen, id);
-}
-// 确认答题：只出四选一，带「不认识」。返回每题是否选对；离开页面、换账号返回 null
-function confirmQuiz(items, g) {
-  return new Promise(done => {
-    const ans = []; document.body.classList.add("studying");
-    const end = v => { document.body.classList.remove("studying"); if (g === view.gen) V().innerHTML = ""; done(v); };
-    const show = () => {
-      if (g !== view.gen) return end(null);
-      const i = ans.length; if (i >= items.length) return end(ans);
-      const it = items[i];
-      V().innerHTML = `<div class="progress"><div style="width:${Math.round(i / items.length * 100)}%"></div></div>
-        <div class="card test-card"><div class="test-word">${esc(it.w)}</div><div id="cf-ask"><div class="opts">${it.opts.map((o, j) => `<button class="opt" data-i="${j}">${esc(o)}</button>`).join("")}<button class="opt" data-i="-1">不认识</button></div></div></div>
-        <button id="cf-quit" class="ghost">退出</button>`;
-      $("#cf-ask").onclick = ev => {
-        const b = ev.target.closest(".opt"); if (!b || ans.length !== i || g !== view.gen) return;
-        const j = +b.dataset.i; const ok = j >= 0 && it.opts[j] === it.right;
-        sfx(ok ? "correct" : "wrong"); ans.push(ok); show();
-      };
-      $("#cf-quit").onclick = () => { sfx("click"); end(null); };
-    };
-    show();
-  });
-}
-async function skipUndo(b, id) {
-  sfx("click"); const L = curLang; const c0 = store.ctx();
-  if (!(await confirmBox(`恢复已筛除的 ${skipSet(b.id).size} 个单词？`, "恢复"))) return;
-  const old = skipRec(b.id, L); if (!old || curLang !== L) return;
-  inCtx(c0, () => put("wgk", idOf("wgk", L, b.id), { ...old, status: "undone", op: uid(), at: Date.now() }));
-  if (view.filter === "skipped") view.filter = null;
-  toast("已恢复"); bookView(view.gen, id);
-}
-function skipExclude(b, w) {
-  const old = skipRec(b.id); if (!old || old.status !== "active") return;
-  put("wgk", idOf("wgk", curLang, b.id), { ...old, excl: [...new Set([...(old.excl || []), w])], op: uid(), at: Date.now() });
-}
 async function bookView(g, id) {
   if (!(await needDict(g))) return;
   const b = bookById(id); setTop("#/lex"); setTab("home");
   if (!b) { location.replace("#/lex"); return; }
   const filt = view.filter || "all";
-  const list = bookEntries(b.id).map(x => ({ ...x, st: wordStatus(x.w, b.id) }));
+  const list = bookEntries(b.id).map(x => ({ ...x, st: wordStatus(x.w) }));
   const shown = list.filter(x => inGroup(filt, x));
-  const sk = skipBox(b);
-  V().innerHTML = `${sk.html}<div class="chips">${Object.entries(GROUPS).filter(([k]) => k !== "skipped" || k === filt || list.some(x => x.st === "inferred")).map(([k, v]) => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${v} ${list.filter(x => inGroup(k, x)).length}</button>`).join("")}</div>
+  V().innerHTML = `<div class="chips">${Object.entries(GROUPS).map(([k, v]) => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${v} ${list.filter(x => inGroup(k, x)).length}</button>`).join("")}</div>
     <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || "（无释义）"}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">无</div>`}
     ${shown.length > 300 ? `<p class="muted center">仅显示前 300 条</p>` : ""}</div>
     ${b.custom ? `<button id="del-book" class="ghost small">删除词库</button>` : ""}`;
   V().onclick = async ev => {
-    if (ev.target.closest("#skip-go")) return skipFlow(b, id);
-    if (ev.target.closest("#skip-undo")) return skipUndo(b, id);
     const f = ev.target.closest("[data-f]"); if (f) { view.filter = f.dataset.f; bookView(view.gen, id); return; }
     const row = ev.target.closest("[data-w]"); if (!row) return;
-    const w = row.dataset.w; const st = wordStatus(w, b.id);
+    const w = row.dataset.w; const st = wordStatus(w);
     const acts = [];
-    if (st === "inferred" && skipSet(b.id).has(w)) acts.push(["取消筛除", () => skipExclude(b, w)]);
     if (st === "mastered" && progOf(w)?.known) acts.push(["取消已掌握", () => unmarkKnown(w)]);
     if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学习", () => relearn(w)]);
     if (st !== "mastered") acts.push(["标记为已掌握", () => markKnown(w)]);

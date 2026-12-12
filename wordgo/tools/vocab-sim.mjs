@@ -7,6 +7,7 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { cpus } from "node:os";
 import * as C from "../core.js";
 import * as V2 from "../vocab-test-v2.js";
+import * as SR from "./vocab-skip-rules.mjs";
 
 const root = new URL("../", import.meta.url);
 const d = JSON.parse(readFileSync(new URL("data/en.json", root)));
@@ -105,7 +106,7 @@ function runV2(user, beh, mode, seed, max) {
     out.gate = e.skipGate; out.vMean = e.vMean;
     // 方案 B 原始数据：每个可确认单位抽 15 个没测过的词模拟作答（8、10 档取前几个）。码 = (实际不认识 ? 2 : 0) + (选对 ? 1 : 0)
     const rc = C.rng(seed * 131 + 17);
-    out.units = V2.confirmUnits(e, pop, tested, { ...V2.CONFIRM, m: 15, preT: 0.5, vMax: null, maxUnits: null }).map(u => {
+    out.units = SR.confirmUnits(e, pop, tested, { ...SR.CONFIRM, m: 15, preT: 0.5, vMax: null, maxUnits: null }).map(u => {
       const ws = C.shuffle(u.words.slice(), rc).slice(0, 15);
       let miss = 0, kn = 0, tkn = 0; for (const w of u.words) { if (user.know.has(w)) kn++; else miss++; }
       return [u.band, u.sub ? 1 : 0, u.prior.pm, u.prior.psd, u.words.length, miss, kn, ws.map(w => (user.know.has(w) ? 0 : 2) + (confirmOk(user, beh, w, rc) ? 1 : 0)).join("")];
@@ -191,7 +192,7 @@ function summarize(reps) {
         const rule = { maxUnknown: t, bandLo: loMin || null, vMax: vMax < 1 ? vMax : null };
         let cand = 0, miss = 0, kn = 0, knAll = 0, tkn = 0, tknAll = 0, elig = 0; const rs = [];
         for (const x of xs) { if (!x.a.bandSk) continue; let c = 0, mi = 0;
-          x.a.bandSk.forEach(([pm, lo, n, ms, k, tn, tm, tk]) => { knAll += k; tknAll += tk; if (V2.skipOk(x.a.gate, { N: n + 1, pm, lo }, x.a.vMean, rule) && n > 0) { c += n; mi += ms; kn += k; tkn += tk; } });
+          x.a.bandSk.forEach(([pm, lo, n, ms, k, tn, tm, tk]) => { knAll += k; tknAll += tk; if (SR.skipOk(x.a.gate, { N: n + 1, pm, lo }, x.a.vMean, rule) && n > 0) { c += n; mi += ms; kn += k; tkn += tk; } });
           cand += c; miss += mi; if (c) { rs.push(mi / c); elig++; } }
         const mr = rs.length ? mean(rs) : null, sd = rs.length ? Math.sqrt(mean(rs.map(r => (r - mr) ** 2))) : 0;
         res[m].sweep[`${t}|${loMin}|${vMax}`] = { cand, missRate: cand ? +(miss / cand).toFixed(4) : null, reps: rs.length, eligRate: +(elig / xs.length).toFixed(3), repMissUpper95: rs.length ? +(mr + 1.645 * sd / Math.sqrt(rs.length)).toFixed(4) : null, wordUpper95: cand ? +(miss / cand + 1.645 * Math.sqrt(miss / cand * (1 - miss / cand) / cand)).toFixed(4) : null, coverage: knAll ? +(kn / knAll).toFixed(4) : 0, tagCoverage: tknAll ? +(tkn / tknAll).toFixed(4) : 0 };
@@ -232,7 +233,7 @@ if (isMainThread) {
     for (const m of METHODS) { const x = R[m]; if (!x) continue; console.log([sc[0] + (CORE.has(sc[0]) ? "*" : ""), R.truthMean, m, x.bias, x.relMAE, x.retestSD, x.cover90, x.width, x.realMedian, x.ops, x.lowQuality ?? "", x.skip ? x.skip.cand : "", x.skip ? x.skip.missRate ?? "不适用" : ""].join("\t")); }
   }
   console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
-  const out = arg("out"); if (out) writeFileSync(out, JSON.stringify({ algorithm: V2.ALGORITHM_VERSION, commit: process.env.COMMIT || null, priorVariant: pv, sens, priors: V2.PRIORS, modes: V2.MODES, skip: V2.SKIP, population: { N: pop.total, hash: pop.hash, bands: pop.bands.map(b => ({ a: b.a, b: b.b, N: b.N, rankMid: b.rankMid })) }, coreReps, stressReps, seedBase, results }, null, 1));
+  const out = arg("out"); if (out) writeFileSync(out, JSON.stringify({ algorithm: V2.ALGORITHM_VERSION, commit: process.env.COMMIT || null, priorVariant: pv, sens, priors: V2.PRIORS, modes: V2.MODES, skip: SR.SKIP, confirm: SR.CONFIRM, population: { N: pop.total, hash: pop.hash, bands: pop.bands.map(b => ({ a: b.a, b: b.b, N: b.N, rankMid: b.rankMid })) }, coreReps, stressReps, seedBase, results }, null, 1));
 } else {
   const { jobs, seedBase, pv, sens, modes } = workerData; V2.setPriors(PRIOR_VARIANTS[pv]); if (modes) patchModes(modes);
   parentPort.postMessage(jobs.map(([sc, i]) => ({ sc: sc[0], r: oneRep(sc, i, seedBase, !CORE.has(sc[0]), sens) })));

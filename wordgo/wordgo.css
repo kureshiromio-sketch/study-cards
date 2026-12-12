@@ -271,9 +271,6 @@ body.vb-editing { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !impo
 .lang-btn { display: inline-flex; align-items: center; gap: 4px; width: auto; min-height: 0; margin: 0 0 6px; padding: 4px 12px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font-size: 14px; font-weight: 600; box-shadow: none; }
 .hero .lang-btn { color: var(--muted, #5b6b80); }
 .est-card .lang-btn { position: relative; z-index: 1; }
-/* 词库页：智能筛除熟词 */
-.skip-card { display: flex; align-items: center; gap: 10px; }
-.skip-card button { flex: none; }
 /* ---------- #70 学习卡片：方案四（相连细框）。规格见设计规格 70-学习卡片版式规格.md ---------- */
 :root, html[data-theme="light"] { --c-card: #FFFFFF; --c-line: #DCEBFF; --c-grp: #CFE0F5; --c-chip: #EAF4FF; --c-ink: #002366; --c-sub: #3B5A8C; --c-acc: #0F52BA; --c-pri: #1E90FF; }
 html[data-theme="dark"] { --c-card: #0B2D6B; --c-line: #143A80; --c-grp: #2A5299; --c-chip: #143A80; --c-ink: #F2F8FF; --c-sub: #A9C4EC; --c-acc: #6CB6FF; --c-pri: #3AA0FF; }

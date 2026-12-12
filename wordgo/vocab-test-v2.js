@@ -85,7 +85,7 @@ export function population(pools) {
     }
     const rs = ok.map(e => e.rank).sort((x, y) => x - y);
     const mid = rs.length ? rs[rs.length >> 1] : Math.round((a + b) / 2);
-    return { a, b, N: ok.length, rankMid: mid, words: ok.map(e => e.w), sub: ok.filter(e => e.sub).map(e => e.w) }; // sub：带中考/高考标签的词（逐段确认时单独成一个单位）
+    return { a, b, N: ok.length, rankMid: mid, words: ok.map(e => e.w), sub: ok.filter(e => e.sub).map(e => e.w) }; // sub：带中考/高考标签的词（只有模拟工具传入，用来单独统计）
   });
   let h = 2166136261; for (const b of bands) for (const w of b.words) for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w.charCodeAt(i), 16777619) >>> 0;
   return { bands, total: bands.reduce((s, b) => s + b.N, 0), hash: h.toString(16), issues };
@@ -349,11 +349,10 @@ export function estimateV2(T, pop) {
   if (bands.filter(b => b.tested).length < (T.mode === "full" ? B : 3)) reasons.push("low-coverage");
   const quality = reasons.some(x => x === "fakes-accepted" || x === "verify-failed-often") ? "low" : reasons.length ? "fair" : "ok";
   const round = x => Math.round(x / 10) * 10;
-  // 推断筛除资格（段级）：完整测试正常结束、质量不低、14 段都测过，且该段随机一个词不认识的后验期望 1 - E[p_b] ≤ SKIP.maxUnknown
-  // （教研 #76 第一次正式评估后的调整：旧规则「5% 分位 ≥ 0.95」双重保守，覆盖率只有 0%～1.4%）。阈值用开发种子按「每格误筛 95% 上限 ≤ 5%」选定
+  // skipGate = 合格的完整测验（正常结束、质量不低、14 段都测过）。
+  // 推断筛除本版不开放（教研 #76：纯推断和逐段确认在模拟里都达不到误筛门槛，见 tools/vocab-skip-analysis.mjs），这个标记只供模拟对比
   const gate = T.mode === "full" && T.done && quality !== "low" && !reasons.includes("low-coverage");
   const vMean = vSum / S; // 虚报率 v 的后验期望（随抽查结果更新）
-  for (const b of bands) b.skip = false; // 只靠模型推断不筛除（教研 #76 方案 B：必须逐段确认，见 confirmUnits / confirmDecision）；skipOk 只留给模拟对比
   return {
     mode: T.mode, algorithmVersion: ALGORITHM_VERSION, populationHash: pop.hash, seed: T.seed,
     estRaw: est, loRaw: lo, hiRaw: hi, est: Math.min(total, round(est)), lo: Math.min(round(lo), round(est), total), hi: Math.min(total, Math.max(round(hi), round(est))),
@@ -363,9 +362,7 @@ export function estimateV2(T, pop) {
   };
 }
 
-// ---------- 逐词知识（供 #74 去除推测已掌握、#75 按认识率分档；M1 只给算法，不接界面） ----------
-export const SKIP = { maxUnknown: 0.05, bandLo: null, vMax: null }; // 待开发种子选定：maxUnknown 段内不认识的期望上限；bandLo 附加的 5% 分位条件；vMax 虚报率后验期望上限（null = 不用）
-export function skipOk(gate, b, vMean, S = SKIP) { return !!gate && b.N > 0 && 1 - b.pm <= S.maxUnknown && (S.bandLo == null || b.lo >= S.bandLo) && (S.vMax == null || vMean <= S.vMax); }
+// ---------- 逐词知识（#75 按认识率分档可用段认识率 p；#74 结论：不按推断去词） ----------
 // res = estimateV2 的结果；T = 同一次测验；rank = 该词词频排名（不在测评总体里就传 null）
 // 返回 { state, p, lo, hi, source, skip, reason }。没有证据时 state = "UNCERTAIN"、p = null，不编造概率
 export function wordKnowledge(res, T, w, rank) {
@@ -380,42 +377,6 @@ export function wordKnowledge(res, T, w, rank) {
   const bi = rank == null ? -1 : BANDS.findIndex(([x, y]) => rank >= x && rank <= y);
   if (bi < 0) return { state: "UNCERTAIN", p: null, source: null, skip: false, reason: "outside-population" };
   const b = res.bands[bi];
-  if (b.skip) return { state: "INFERRED_KNOWN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: true, reason: "band-expected-unknown" };
-  return { state: "UNCERTAIN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: false, reason: res.skipGate ? "band-below-threshold" : "no-qualified-full-test" };
+  return { state: "UNCERTAIN", p: b.p, lo: b.lo, hi: b.hi, source: "band-model", skip: false, reason: "inferred-only" }; // 只有推断，不作为跳词依据
 }
 
-// ---------- 逐段确认（教研 #76 方案 B） ----------
-// 确认单位：一个词频段里没测过的词；英语里带中考/高考标签的词单独成一个单位（sub）。
-// 每个单位随机抽 CONFIRM.m 个没测过的词，只出四选一（带「不认识」），不先问认不认识。
-// 判定：单位认识率的先验 = 该段测验后验（均值、标准差配成 Beta，集中度不超过 kMax，让确认数据说了算），
-//   每题「通过」的概率 = p·c1 + (1 − p)·gq（gq = 不认识却选对的概率，在 gqBins 上边际化，均值约 0.15），
-//   筛除条件：完整测验合格（gate）、虚报率后验均值 ≤ vMax、错题（含选「不认识」）< maxErr、且 1 − E[p | 确认] ≤ t。
-export const CONFIRM = { m: 10, t: 0.05, maxErr: 2, kMax: 10, vMax: 0.15, preT: 0.25, maxUnits: 6, gqBins: [0.08, 0.12, 0.17, 0.28] };
-export function confirmUnits(res, pop, tested = new Set(), C = CONFIRM) {
-  // 值得确认的单位：段内没测过的词至少 m 个，且测验后不认识的期望 ≤ preT（明显不熟的段不浪费题）
-  const out = [];
-  if (!res || !res.skipGate || (C.vMax != null && res.vMean > C.vMax)) return out;
-  res.bands.forEach((b, i) => {
-    if (1 - b.pm > C.preT) return;
-    const sub = new Set(pop.bands[i].sub || []);
-    for (const isSub of [false, true]) {
-      const words = pop.bands[i].words.filter(w => sub.has(w) === isSub && !tested.has(w));
-      if (words.length >= C.m) out.push({ band: i, sub: isSub, words, prior: { pm: b.pm, psd: b.psd } });
-    }
-  });
-  // 题量上限：最多确认 maxUnits 个单位，先确认词多的（同样题量筛掉的词最多）
-  return out.sort((x, y) => y.words.length - x.words.length || x.band - y.band).slice(0, C.maxUnits ?? Infinity);
-}
-// answers：每题 true = 选对，false = 选错或「不认识」。返回 { mean, err, skip }
-export function confirmDecision(prior, answers, C = CONFIRM, P = PRIORS) {
-  const n = answers.length, k = answers.filter(Boolean).length, err = n - k;
-  const mu = Math.min(0.999, Math.max(0.001, prior.pm)), v = Math.max(prior.psd ** 2, 1e-6);
-  let kk = mu * (1 - mu) / v - 1; kk = Math.max(2, Math.min(C.kMax, kk));
-  const a = mu * kk, b = (1 - mu) * kk, G = 400; let Z = 0, M = 0;
-  for (let i = 0; i < G; i++) {
-    const p = (i + 0.5) / G, lp = (a - 1) * Math.log(p) + (b - 1) * Math.log(1 - p);
-    for (const gq of C.gqBins) { const q = p * P.c1 + (1 - p) * gq; const w = Math.exp(lp + k * Math.log(q) + err * Math.log(1 - q)); Z += w; M += w * p; }
-  }
-  const mean = Z > 0 ? M / Z : 0;
-  return { mean, err, skip: n >= C.m && err < C.maxErr && 1 - mean <= C.t };
-}
