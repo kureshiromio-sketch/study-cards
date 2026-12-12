@@ -20,7 +20,7 @@ import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.06a";
+const VERSION = "1.06";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------

@@ -14,7 +14,7 @@ import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError } from "../shared/ai-call.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "1.04";
+const VERSION = "1.06";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
