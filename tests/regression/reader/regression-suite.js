@@ -408,6 +408,21 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const btn2 = await pg.textContent('.addv'); const wg = (await items(pg)).find(i => i.id === 'vocab_ja_' + encodeURIComponent('明日'));
     ok('T22 单词go 加的卡（带 k）在书读里显示已加入，字段不被改动', /已加入/.test(btn2) && wg.data.k === '明日|あした' && wg.data.a === 'あした 明天', JSON.stringify({ btn2, wg: wg.data }));
     await ctx.close(); }
+  // ---- T24 #91 按钮按下反馈：类型标注、开关整行可点、按下变化 ----
+  { const { ctx, pg, errs } = await fresh();
+    await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300);
+    const row = pg.locator('label[data-press="switch"]:has(#follow)'); const before = await pg.isChecked('#follow');
+    const box = await row.boundingBox(); await pg.locator('label[data-press="switch"]:has(#follow) span').click(); await pg.waitForTimeout(200);
+    const after = await pg.isChecked('#follow'); const saved = await pg.evaluate(() => JSON.parse(localStorage.sd_settings).follow);
+    ok('T24 开关整行：点文字也能切换并保存，整行高度 ≥ 48px', before !== after && saved === after && box.height >= 48, JSON.stringify({ before, after, saved, h: box.height }));
+    await pg.goto(BASE + '#/import'); await pg.waitForTimeout(300);
+    const types = await pg.evaluate(() => ({ go: document.querySelector('#go')?.dataset.press, q: document.querySelector('#qbtn')?.dataset.press, file: document.querySelector('.filepick .btn')?.dataset.press }));
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300);
+    types.row = await pg.evaluate(() => document.querySelector('.set-row')?.dataset.press);
+    const el = await pg.locator('#qbtn').boundingBox(); await pg.mouse.move(el.x + el.width / 2, el.y + el.height / 2); await pg.mouse.down(); await pg.waitForTimeout(120);
+    const pressed = await pg.evaluate(() => document.querySelector('#qbtn').classList.contains('is-pressed')); await pg.mouse.up();
+    ok('T24 按钮类型：导入=主按钮、☰=图标、选择文件=次按钮、设置行=列表行；按住时有按下状态', types.go === 'primary' && types.q === 'icon' && types.file === 'secondary' && types.row === 'row' && pressed && errs.length === 0, JSON.stringify({ types, pressed, errs }));
+    await ctx.close(); }
   // ---- T23 #84：Claude 截断重试、重试失败的用量；日语词典失败后重试；英语书不等日语词典 ----
   for (const mode of ['trunc', 'fail2']) {
     const { ctx, pg, st } = await fresh({ claude: 'claude-haiku-5-5' }); const bodies = [];

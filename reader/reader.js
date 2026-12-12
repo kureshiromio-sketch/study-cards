@@ -1288,7 +1288,7 @@ function refreshAI() {
     sound: k => playSound(k, true),
     map: {
       primary: 'button:not([class]), button[class=""]',
-      secondary: "button.secondary, button.ghost, button.danger, a.btn, .addv",
+      secondary: "button.secondary, button.ghost, button.danger, a.btn, label.btn, .addv",
       icon: ".icon-btn, .more-btn, .say, .smore, #qbtn",
       row: ".set-row",
       card: "a.book",
