@@ -63,7 +63,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (await dis.count()) {
     const rb = await dis.boundingBox(); await pg.mouse.move(rb.x + 10, rb.y + 10); await pg.mouse.down();
     const pr = await dis.evaluate(el => el.classList.contains('is-pressed')); await pg.mouse.up();
-    ok(!pr && await dis.evaluate(el => getComputedStyle(el).opacity) === '0.45', '不能点的选项：按下没有反馈，透明度 45%', await dis.evaluate(el => getComputedStyle(el).opacity));
+    ok(!pr && await dis.evaluate(el => getComputedStyle(el).opacity) === '1', '判分后的选项：按下没有反馈；仍按 App 原样完整显示对错（不变淡）', await dis.evaluate(el => getComputedStyle(el).opacity));
   } else ok(false, '判分后选项应为不能点');
   // ☰ 菜单：字号按钮一次只响一声
   await pg.click('#menu'); await sleep(200);
@@ -76,6 +76,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await nav('#/pm/' + pid);
   un = await untagged(); ok(!un.length, '项目设置页：可点的元素都有类型', un.join(' '));
   ok(await type('a.list-item') === 'row' && await type('#save') === 'secondary' && await type('#del') === 'secondary', '项目设置：入口是列表行，小按钮、删除是次按钮');
+  const up0 = pg.locator('button[data-mv="0"][data-d="-1"]');
+  { const rb = await up0.boundingBox(); await pg.mouse.move(rb.x + 5, rb.y + 5); await pg.mouse.down(); const pr = await up0.evaluate(el => el.classList.contains('is-pressed')); await pg.mouse.up();
+    ok(await up0.isDisabled() && !pr && await up0.evaluate(el => getComputedStyle(el).opacity) === '0.45', '不能点的按钮（第一章「上移」）：按下没有反馈，透明度 45%'); }
   await pg.click('#add-c'); await sleep(300);
   ok(await type('.modal-card .o') === 'primary' && await type('.modal-card .c') === 'secondary', '弹窗：确定是主按钮，取消是次按钮');
   un = await untagged(); ok(!un.length, '弹窗：按钮都有类型', un.join(' '));
