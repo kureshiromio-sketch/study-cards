@@ -7,6 +7,7 @@ python3 -m http.server 8765 >/dev/null 2>&1 & SRV=$!; trap 'kill $SRV' EXIT; sle
 rc=0; run() { local name=$1; shift; echo "== $name"; "$@" > "$OUT/$name.log" 2>&1 || { rc=1; grep -E "^(FAIL|not ok|✗)" "$OUT/$name.log" | head -20 | cut -c1-600; }; tail -2 "$OUT/$name.log"; }
 run 0-imports node tests/integration/check-imports.mjs
 run 1-guard env OUT="$OUT/guard.json" node tests/integration/guard.test.cjs
+run 1b-sync-ids env OUT="$OUT/sync-ids.json" node tests/integration/sync-ids.test.cjs
 run 2-apps env OUT="$OUT/apps.json" node tests/integration/apps.test.cjs
 run 3-wordgo-core node wordgo/tests/core.test.mjs
 run 4-wordgo-guard node wordgo/tests/guard.run.cjs

@@ -333,6 +333,23 @@ const sameVersion = (l, r, hasRev) => l && Number(l.updated_at) === Number(r.upd
 const remoteWins = (l, r, hasRev) => { const ru = Number(r.updated_at), lu = Number(l.updated_at);
   if (ru !== lu) return ru > lu; if (!hasRev) return false;
   const lr = l.rev || "", rr = r.rev || ""; if (lr !== rr) return revWins(rr, lr); return !sameContent(l, r); };
+// PostgREST 过滤条件里的值：一律加双引号，里面的反斜杠和双引号前面加反斜杠（PostgREST 引号内按「\ 后面的字符照原样」解析）。
+// 这样 id 里有 , ( ) . : | # \ " 空格、日文韩文都按原样比较（#81）。supabase-js 的 .in() 不转义 \ 和 "，所以 id 列表也自己拼。
+export const pgQuote = v => '"' + String(v).replace(/[\\"]/g, "\\$&") + '"';
+// 「取回云端权威版本」按 id 列表查：按网址长度分批。日语、韩语的 id 编码后很长（日语 200 个约 16 KB），
+// supabase-js 在网址超过 8000 字符时就提示可能超出服务器限制；这里每批 id 部分编码后不超过 ID_URL_BUDGET 字符，也不超过 maxIds 个。
+export const ID_URL_BUDGET = 4000;
+export function idBatches(ids, budget = ID_URL_BUDGET, maxIds = 200) {
+  const out = []; let cur = [], len = 2;
+  for (const id of ids) {
+    const n = encodeURIComponent(pgQuote(id)).length + 3; // 加上分隔的逗号（%2C）
+    if (cur.length && (len + n > budget || cur.length >= maxIds)) { out.push(cur); cur = []; len = 2; }
+    cur.push(id); len += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+const inList = ids => "(" + ids.map(pgQuote).join(",") + ")";
 const noRevCol = e => e && (e.code === "PGRST204" || e.code === "42703") && /\brev\b/.test(e.message || "");
 // ctx = { owner, epoch }：开始同步时的归属；isCurrent() 为 false（换账号、页面代次变了）就停；held() 为 false（丢锁）就停止上传。
 // onSaved(list)：本地数据库已提交的记录（拉到的、被确认的、取回的权威版本），调用方自己核对代次后再放进内存。
@@ -370,7 +387,7 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
   const pulled = [];
   for (;;) {
     const page = () => { let q = sb.from("items").select(cols()).eq("user_id", userId);
-      q = cur.id != null ? q.or(`server_ts.gt."${cur.ts}",and(server_ts.eq."${cur.ts}",id.gt."${cur.id.replace(/"/g, '\\"')}")`) : q.gte("server_ts", cur.ts);
+      q = cur.id != null ? q.or(`server_ts.gt.${pgQuote(cur.ts)},and(server_ts.eq.${pgQuote(cur.ts)},id.gt.${pgQuote(cur.id)})`) : q.gte("server_ts", cur.ts);
       return q.order("server_ts").order("id").limit(pageSize); };
     const { data, error } = await retryNoRev(page);
     if (error) throw error;
@@ -430,13 +447,18 @@ export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, 
     // 没被接受的：取回云端权威版本（本机在此期间又改过的保持待上传，下次再比）
     if (lost.length) {
       rejected += lost.length;
-      const { data: auth, error: e2 } = await retryNoRev(() => sb.from("items").select(cols()).eq("user_id", userId).in("id", lost.map(it => it.id)));
-      if (e2) throw e2;
+      const auth = [];
+      for (const ids of idBatches(lost.map(it => it.id))) {
+        if (stale()) return { stale: true, pulled, pushed };
+        const { data: part, error: e2 } = await retryNoRev(() => sb.from("items").select(cols()).eq("user_id", userId).filter("id", "in", inList(ids)));
+        if (e2) throw e2;
+        auth.push(...(part || []));
+      }
       const fresh = await txRun(idb, ["items", "meta"], "readwrite", ({ items, meta }, setOut) => {
         const out = []; setOut(out);
         req(meta.get("owner"), o => req(meta.get("epoch"), ep => {
           if (o !== userId || (ep || 0) !== ctx.epoch) return;
-          const byId = new Map((auth || []).map(r => [r.id, r]));
+          const byId = new Map(auth.map(r => [r.id, r]));
           for (const it of lost) req(items.get(it.id), c => {
             const r = byId.get(it.id); if (!r || !c || c.local) return;
             if (c.rev !== it.rev) return; // 上传后本机又改了：保留，下次再比
