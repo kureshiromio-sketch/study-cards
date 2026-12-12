@@ -10,6 +10,7 @@
 import { createStore } from "../shared/store.js";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
+import { openMenu as openUIMenu, closeAllLayers } from "../shared/ui.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError } from "../shared/ai-call.js";
@@ -121,7 +122,7 @@ const store = createStore({
   // 换账号、退出、别的标签换了账号：停止朗读和翻译，作废进行中的导入，离开阅读/导入页（R17-01、R17-03）
   onCancel: () => {
     importGen++;
-    try { closeMenus(); } catch {}
+    try { closeMenus(); closeAllLayers(); } catch {}
     try { stopSpeech(); trCancel("idle"); } catch {}
     if (booted) {
       clearTimeout(reader.posTimer);
@@ -646,14 +647,17 @@ function setBar(title, back) {
   const b = $("#back"); b.onclick = sub ? () => { location.hash = back; } : null;
 }
 // 右上角 ☰：阅读与朗读的常用选项，改动立即生效
-function closeQuick() { const q = $("#qmenu"); if (!q.hidden) { q.hidden = true; q.innerHTML = ""; } }
+// ☰ 菜单用共用外壳（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩或系统返回收起；里面的选项还是书读自己的
+let quick = null;
+function closeQuick() { if (quick) { const q = quick; quick = null; q.close(); } }
 function openQuick() {
-  const q = $("#qmenu");
-  if (!q.hidden) return closeQuick();
+  if (quick) return closeQuick();
   const range = (id, label, min, max, step, val) => `<div class="kv"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><b id="${id}-v">${val}</b></div>`;
-  q.innerHTML = range("q-size", "字号", 14, 30, 1, settings.size) + range("q-rate", "朗读语速", 0.5, 1.5, 0.1, settings.rate) +
+  const html = range("q-size", "字号", 14, 30, 1, settings.size) + range("q-rate", "朗读语速", 0.5, 1.5, 0.1, settings.rate) +
     chk("q-tr", settings.showTr, "显示译文") + chk("q-follow", settings.follow, "朗读时自动滚动") + range("q-snd", "音效音量", 0, 100, 1, settings.soundVolume ?? 30);
-  q.hidden = false; playSound("click");
+  const L = openUIMenu({ anchor: $("#qbtn"), content: html, label: "菜单", onClose: () => { if (quick === L) quick = null; } });
+  if (!L) return;
+  quick = L; L.el.id = "qmenu"; L.el.classList.add("qmenu-body");
   // 设置页上同一项同时显示时一起更新（R27-15）
   const mirror = (id, v, label = v) => { const el = $("#" + id); if (!el) return; if (el.type === "checkbox") el.checked = v; else el.value = v; const t = $("#" + id + "-v"); if (t) t.textContent = label; };
   $("#q-size").oninput = e => { settings.size = +e.target.value; $("#q-size-v").textContent = settings.size; applySize(); saveSettings(); mirror("size", settings.size); };
@@ -1294,7 +1298,6 @@ function refreshAI() {
   refreshAI();
   window.addEventListener("hashchange", route);
   $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
-  document.addEventListener("click", e => { if (!e.target.closest("#qmenu, #qbtn")) closeQuick(); });
   document.addEventListener("click", e => { if (e.target.closest("[data-tab], .set-row, #back, a.book, #close")) playSound("navigate"); }, true);
   // 按钮按下反馈（#91，规格 D）：按选择器给现有按钮加类型，不改各处模板；开关整行在 chk() 里
   installPress({
