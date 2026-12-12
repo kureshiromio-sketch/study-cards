@@ -21,7 +21,7 @@ export const MODES = {
   full: { min: 60, max: 100, fakes: 11, verifyP: 0.5, probe: null, perBandInit: 2, relTarget: 0.15, absFloor: 150, explore: 0.2 },
 };
 // 先验与观测参数：按教研 M1 预注册草案（Issue #76 评论，2026-12-12）离散化。
-//   theta = m = ln(V50)：[ln 200, ln 40000] 上均匀，30 个格点
+//   theta = m = ln(V50)：[ln 200, ln 40000] 上均匀，20 个格点
 //   s：对数正态（中位 2.5，σ 0.5）的 5 个等概率分箱中点；kappa：对数正态（中位 15，σ 0.7）的 3 个等概率分箱中点
 //   v：Beta(2,8) 的 4 个等概率分箱中点（边际化）；u：Beta(12,1.5) 的 4 个等概率分箱中点（边际化）；c1、c0 固定在先验均值
 //   假词：和 v 独立，只做质量指标（fakePower = 0，不进似然）
