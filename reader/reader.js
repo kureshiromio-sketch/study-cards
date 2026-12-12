@@ -421,12 +421,14 @@ async function callAI(system, user, { maxTokens = 1500, signal, timeout = 60000 
   const listed = CLAUDE_LISTED.has(model);
   const first = Math.max(4000, maxTokens * 4);
   let r = await callOnce(p, model, system, user, first, signal, timeout, listed);
-  if (!r.text && r.stop === "max_tokens") {
-    const r2 = await callOnce(p, model, system, user, Math.max(8000, first * 2), signal, timeout, listed);
-    r2.usage = { in: r.usage.in + r2.usage.in, out: r.usage.out + r2.usage.out };
-    r = r2;
+  // 撞到长度上限（没有正文，或正文被截断）：加大上限重试一次；两次的用量都要记，第二次失败也一样
+  if (r.stop === "max_tokens") {
+    const add = u => ({ in: r.usage.in + (u?.in || 0), out: r.usage.out + (u?.out || 0) });
+    let r2; try { r2 = await callOnce(p, model, system, user, Math.max(8000, first * 2), signal, timeout, listed); }
+    catch (e) { e.usage = add(e.usage); throw e; }
+    r2.usage = add(r2.usage); r = r2;
   }
-  if (!r.text) {
+  if (!r.text || r.stop === "max_tokens") {
     const msg = r.stop === "max_tokens" ? "AI 输出超出长度上限，未返回结果" : r.stop === "refusal" ? "AI 拒绝处理此请求" : "AI 未返回内容";
     const e = new Error(msg); e.retry = !r.stop || r.stop === "end_turn"; e.usage = r.usage; throw e; // 已加大上限重试过、或被拒绝：不再重试
   }
@@ -476,7 +478,7 @@ async function aiGloss(lang, sentence, tok, tgt, signal) {
   const user = `语言：${LANGS[lang] || lang}\n句子：${sentence}\n要查的词：「${tok.t}」${tok.base && tok.base !== tok.t ? `（词典形：${tok.base}）` : ""}\n\n` +
     `输出 JSON：{"reading":"这个词在这句里的读音，用${READING_HINT[lang] || "该语言通用的注音"}","pos":"词性（用${TARGETS[tgt]}）","base":"词典形/原形","def":"这个词在这句话里的${TARGETS[tgt]}意思，简洁","note":"如果是活用形、助词、语法或固定搭配，用一句${TARGETS[tgt]}说明；否则空字符串"}`;
   const r = await callAI(SYS, user, { maxTokens: 600, signal });
-  return { g: extractJSON(r.text), usage: r.usage };
+  try { return { g: extractJSON(r.text), usage: r.usage }; } catch (e) { e.usage = r.usage; throw e; }
 }
 async function aiTranslate(lang, list, tgt, signal) {
   const user = `把下面的${LANGS[lang] || "外语"}句子逐句翻译成${TARGETS[tgt]}，要自然通顺，按前后文理解。输入是 JSON 数组 [[编号, 原文], …]。\n` +
@@ -969,14 +971,26 @@ function trControl() {
   btns.push({ label: `翻译模式：${TR_MODES[trModeOf(b)]}`, fn: () => pickTrMode(reader.id) });
   menu((tr.err ? tr.err + " · " : "") + `AI 用量 ${fmtN(usedTokens(b))} / ${fmtN(budgetOf(b))} tokens`, btns);
 }
-let tokQueue = Promise.resolve();
+// 每种语言各排一队：日语词典还在下载时，打开英语书不用等它
+const tokQueues = {};
+// 分词失败（如日语词典下载失败）后：屏幕上还没分词的句子重新排队。失败后 3 秒自动重试一次，之后点提示或恢复联网时再试
+let tokRetry = { id: "", n: 0, t: 0 };
+function retryVisibleToks() { clearTimeout(tokRetry.t); for (const sid of reader.visible) tokenizeRow(sid); }
+function onTokFail(id, e) {
+  if (reader.id !== id || view.name !== "read") return;
+  if (tokRetry.id !== id) tokRetry = { id, n: 0, t: 0 };
+  clearTimeout(tokRetry.t);
+  if (tokRetry.n++ < 1) { tokRetry.t = setTimeout(() => { if (reader.id === id && view.name === "read") retryVisibleToks(); }, 3000); return; }
+  toast("分词失败：" + (e.message || e) + "，点按重试", 8000, retryVisibleToks);
+}
+addEventListener("online", () => { if (view.name === "read" && reader.visible?.size) retryVisibleToks(); });
 function tokenizeRow(sid) {
   if (reader.toks.has(sid)) return;
   const s = reader.sent.get(sid); if (!s) return;
   reader.toks.set(sid, null);
   const id = reader.id, lang = reader.lang;
   // 一句一句排队分词，不同时开很多个
-  tokQueue = tokQueue.then(async () => {
+  tokQueues[lang] = (tokQueues[lang] || Promise.resolve()).then(async () => {
     if (reader.id !== id || reader.sent.get(sid) !== s || !rowEl(sid)) { if (reader.toks.get(sid) === null) reader.toks.delete(sid); return; }
     try {
       const toks = await tokenize(s[1], lang);
@@ -985,7 +999,8 @@ function tokenizeRow(sid) {
       reader.toks.set(sid, toks);
       $(".src", el).innerHTML = toks.map((t, i) => t.w ? `<span class="t" data-i="${i}">${esc(t.t)}</span>` : esc(t.t)).join("");
       if (reader.sel?.sid === sid) markSel();
-    } catch (e) { console.error(e); reader.toks.delete(sid); toast("分词失败：" + (e.message || e), 3000); }
+      if (tokRetry.id === id) tokRetry.n = 0;
+    } catch (e) { console.error(e); reader.toks.delete(sid); onTokFail(id, e); }
   });
 }
 function markSel() {
@@ -1069,7 +1084,9 @@ async function showGloss(sid, tok) {
     let p = glossInflight.get(key);
     if (!p) {
       p = (async () => {
-        const { g, usage } = await aiGloss(lang, s[1], tok, tgt);
+        let g, usage;
+        try { ({ g, usage } = await aiGloss(lang, s[1], tok, tgt)); }
+        catch (e) { if (e.usage) addUsage(id, e.usage, ctx); throw e; } // 失败的请求也花了用量，照样记
         addUsage(id, usage, ctx);
         // 书还在、这句原文没变、账号没换，才保存
         if (!get("rb_" + id) || textOf(id).s.find(x => x[0] === sid)?.[1] !== s[1]) return null;

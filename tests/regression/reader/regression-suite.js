@@ -10,7 +10,7 @@ const results = [];
 const ok = (id, pass, detail) => { results.push({ id, pass, detail }); console.log((pass ? 'PASS ' : 'FAIL ') + id + ' ' + (detail || '')); };
 let browser;
 async function fresh(opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, ...(opts.noSW ? { serviceWorkers: 'block' } : {}) });
   const ai = { calls: [], mode: 'ok', delay: 0, gate: null };
   // AI 必须登录、经云端代理（shared/ai.js）：装上假 Supabase（含真实的 ai-proxy handler），预先登录 a@test 并在服务器上放好密钥；
   // 下面的「服务商」回答逻辑不变，只是由代理调用（st.aiRoute），不再拦截浏览器直连 api.openai.com
@@ -407,6 +407,47 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.locator('.sent .t').nth(0).click(); await pg.waitForTimeout(600);
     const btn2 = await pg.textContent('.addv'); const wg = (await items(pg)).find(i => i.id === 'vocab_ja_' + encodeURIComponent('明日'));
     ok('T22 单词go 加的卡（带 k）在书读里显示已加入，字段不被改动', /已加入/.test(btn2) && wg.data.k === '明日|あした' && wg.data.a === 'あした 明天', JSON.stringify({ btn2, wg: wg.data }));
+    await ctx.close(); }
+  // ---- T23 #84：Claude 截断重试、重试失败的用量；日语词典失败后重试；英语书不等日语词典 ----
+  for (const mode of ['trunc', 'fail2']) {
+    const { ctx, pg, st } = await fresh({ claude: 'claude-haiku-5-5' }); const bodies = [];
+    st.aiRoute = async r => {
+      const body = JSON.parse(r.request().postData()); bodies.push(body); const u = body.messages[0].content;
+      const first = bodies.length % 2 === 1;
+      if (first) return r.fulfill({ json: { content: [{ type: 'thinking', thinking: '' }, ...(mode === 'trunc' ? [{ type: 'text', text: '{"0": "[译]今日' }] : [])], stop_reason: 'max_tokens', usage: { input_tokens: 100, output_tokens: 16000 } } });
+      if (mode === 'fail2') return r.fulfill({ status: 500, json: { error: { message: 'mock error' } } });
+      const arr = JSON.parse(u.slice(u.lastIndexOf('\n') + 1));
+      await r.fulfill({ json: { content: [{ type: 'text', text: JSON.stringify(Object.fromEntries(arr.map(([id, t]) => [id, '[译]' + t.slice(0, 6)]))) }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } } });
+    };
+    const id = await importText(pg, '今日はいい天気ですね。明日も晴れるでしょう。', { mode: 'ondemand' }); await pg.waitForTimeout(mode === 'trunc' ? 1500 : 12000);
+    const tr = await pg.textContent('.sent[data-sid="0"] .tr'); const bk = (await items(pg)).find(i => i.id === 'rb_' + id);
+    const info = JSON.stringify({ n: bodies.length, max: bodies.map(b => b.max_tokens), tr, usage: bk?.data.usage });
+    if (mode === 'trunc') ok('T23 R27-19 正文被截断（max_tokens）：加大上限重试一次并成功', bodies.length === 2 && bodies[1].max_tokens > bodies[0].max_tokens && /\[译\]/.test(tr), info);
+    else ok('T23 R27-20 加大上限的重试失败：第一次用掉的 tokens 也计入本书用量', bodies.length >= 2 && (bk?.data.usage?.out || 0) >= 16000 * Math.ceil(bodies.length / 2), info);
+    await ctx.close();
+  }
+  { const { ctx, pg, errs } = await fresh({ noSW: true, settings: { trMode: 'none' } }); let block = true, dictReq = 0;
+    await ctx.route(/\/vendor\/kuromoji\/dict\//, r => { dictReq++; return block ? r.fulfill({ status: 503, body: 'x' }) : r.fallback(); });
+    await importText(pg, '今日はいい天気ですね。', { mode: 'none' }); await pg.waitForTimeout(1200);
+    const before = await pg.locator('.sent .t').count(); block = false;
+    await pg.waitForTimeout(6000);
+    const after = await pg.locator('.sent .t').count();
+    ok('T23 日语词典下载失败后，屏幕上的句子自动重试一次并分好词（不用滑走或刷新）', dictReq > 0 && before === 0 && after > 0, JSON.stringify({ dictReq, before, after }));
+    await ctx.close(); }
+  { const { ctx, pg } = await fresh({ noSW: true, settings: { trMode: 'none' } }); let block = true;
+    await ctx.route(/\/vendor\/kuromoji\/dict\//, r => block ? r.fulfill({ status: 503, body: 'x' }) : r.fallback());
+    await importText(pg, '今日はいい天気ですね。', { mode: 'none' }); await pg.waitForTimeout(5500);
+    const t = await pg.evaluate(() => { const e = document.querySelector('#toast'); return { text: e.textContent, tap: e.classList.contains('tap'), show: e.classList.contains('show') }; });
+    block = false; await pg.click('#toast'); await pg.waitForTimeout(4000);
+    const after = await pg.locator('.sent .t').count();
+    ok('T23 自动重试仍失败：提示可点按重试，点按后分好词', t.tap && t.show && /日语词典加载失败，点按重试/.test(t.text) && after > 0, JSON.stringify({ t, after }));
+    await ctx.close(); }
+  { const { ctx, pg } = await fresh({ noSW: true, settings: { trMode: 'none' } }); let release; const gate = new Promise(r => { release = r; });
+    await ctx.route(/\/vendor\/kuromoji\/dict\//, async r => { await gate; return r.fallback(); });
+    await importText(pg, '今日はいい天気ですね。', { mode: 'none', title: 'ja' }); await pg.waitForTimeout(500);
+    await importText(pg, 'The weather is nice today.', { mode: 'none', title: 'en' }); await pg.waitForTimeout(1500);
+    const en = await pg.locator('.sent .t').count(); release();
+    ok('T23 日语词典下载期间打开英语书：英语照常分词，不等词典', en > 0, 'en tokens=' + en);
     await ctx.close(); }
   // ---- T21 Claude：effort low、放宽 max_tokens、stop_reason 处理（只用模拟回答） ----
   for (const [model, mode] of [['claude-haiku-5-5', 'ok'], ['claude-sonnet-5-5', 'thinkfirst'], ['claude-opus-5-5', 'maxtok'], ['claude-haiku-5-5', 'refusal'], ['my-claude-custom', 'ok']]) {
