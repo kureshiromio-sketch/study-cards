@@ -126,20 +126,19 @@ function dragToClose(L) {
 }
 
 // 弹层、菜单开着时，在遮罩或不能滚动的地方滑动不让后面的页面跟着滚（R114-2）
+// 滑块、输入框等控件上的拖动照常交给浏览器（R114-4：滑块要靠 touchmove 拖动）；里面能滚的区域（竖向或横向）照常滚
+function canScrollInside(target, stop) {
+  if (target.closest?.("input, textarea, select, [contenteditable]")) return true;
+  for (let n = target; n && n !== stop; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(cs.overflowY)) return true;
+    if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) return true;
+  }
+  return false;
+}
 function blockScrollThrough(mask) {
-  mask.addEventListener("touchmove", e => {
-    if (!e.cancelable) return;
-    for (let n = e.target; n && n !== mask; n = n.parentElement) {
-      if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return; // 里面能滚的区域照常滚
-    }
-    e.preventDefault();
-  }, { passive: false });
-  mask.addEventListener("wheel", e => {
-    for (let n = e.target; n && n !== mask; n = n.parentElement) {
-      if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return;
-    }
-    e.preventDefault();
-  }, { passive: false });
+  mask.addEventListener("touchmove", e => { if (e.cancelable && !canScrollInside(e.target, mask)) e.preventDefault(); }, { passive: false });
+  mask.addEventListener("wheel", e => { if (!canScrollInside(e.target, mask)) e.preventDefault(); }, { passive: false });
 }
 
 // ---------- 返回按钮：回到来的地方（T-35）----------
