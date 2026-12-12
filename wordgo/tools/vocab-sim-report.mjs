@@ -55,9 +55,21 @@ if (core.length) {
 P(`## 3. 区间覆盖（V2 完整，标称 90%）`);
 P(``);
 const covCoreBad = core.filter(k => R[k]["V2完整"].cover90 < 0.85 || R[k]["V2完整"].cover90 > 0.95);
-const covStressBad = stress.filter(k => R[k]["V2完整"].cover90 < 0.75);
+// 教研 #76 修订（看过种子 20261212 结果后改，自 20261213 起生效）：压力格只统计没标「结果可能不准」的；R6 标记率 ≥95%、R3 ≥50%、核心格误标率 ≤5%；未标记不足 30 人记「样本不足」
+const rev = meta.seedBase !== 20261212;
+const okN = k => R[k]["V2完整"].nOk, okCov = k => R[k]["V2完整"].cover90Ok;
+const thin = rev ? stress.filter(k => okN(k) != null && okN(k) < 30) : [];
+const covStressBad = rev ? stress.filter(k => !thin.includes(k) && (okCov(k) ?? R[k]["V2完整"].cover90) < 0.75) : stress.filter(k => R[k]["V2完整"].cover90 < 0.75);
 P(`- 核心格要求 85%～95%：${covCoreBad.length ? "未通过 " + covCoreBad.length + " 格：" + covCoreBad.map(k => `${k} ${pct(R[k]["V2完整"].cover90)}`).join("、") : "全部通过"}`);
-P(`- 压力测试格要求 ≥75%：${covStressBad.length ? "未通过 " + covStressBad.length + " 格：" + covStressBad.map(k => `${k} ${pct(R[k]["V2完整"].cover90)}`).join("、") : "全部通过"}`);
+P(`- 压力测试格要求 ≥75%${rev ? "（只算没标「结果可能不准」的人；这条是看过第一次结果后修订的，教研 #76）" : ""}：${covStressBad.length ? "未通过 " + covStressBad.length + " 格：" + covStressBad.map(k => `${k} ${pct(rev ? okCov(k) : R[k]["V2完整"].cover90)}`).join("、") : "全部通过"}`);
+if (rev) {
+  P(`- 样本不足（未标记 <30 人，不判）：${thin.length ? thin.length + " 格：" + thin.map(k => `${k}（${okN(k)} 人）`).join("、") : "无"}`);
+  const lowOf = r => keys.filter(k => parse(k).r === r).map(k => R[k]["V2完整"].lowQuality);
+  const r6 = lowOf("R6"), r3 = lowOf("R3"), coreLow = core.map(k => R[k]["V2完整"].lowQuality);
+  const r6m = r6.length ? mean(r6) : null, r3m = r3.length ? mean(r3) : null, cm = coreLow.length ? mean(coreLow) : null;
+  P(`- 标记率：R6 ${pct(r6m)}（要求 ≥95%）；R3 ${pct(r3m)}（要求 ≥50%）；核心格误标 ${pct(cm)}（要求 ≤5%）`);
+  if (r6m != null && r6m < 0.95) failures.push("R6 标记率 <95%"); if (r3m != null && r3m < 0.5) failures.push("R3 标记率 <50%"); if (cm != null && cm > 0.05) failures.push("核心格误标率 >5%");
+}
 if (covCoreBad.length) failures.push(`核心格覆盖率不在 85%～95%：${covCoreBad.length} 格`); if (covStressBad.length) failures.push(`压力测试格覆盖率 <75%：${covStressBad.length} 格`);
 P(``);
 // 4. 快速模式

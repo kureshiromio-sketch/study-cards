@@ -178,7 +178,7 @@ function summarize(reps) {
       cover90: +mean(xs.map(x => x.a.lo <= x.t && x.t <= x.a.hi ? 1 : 0)).toFixed(3),
       width: Math.round(mean(xs.map(x => x.a.hi - x.a.lo))), items: +mean(xs.map(x => x.a.items)).toFixed(1), realMedian: median(xs.map(x => x.a.real)), ops: +mean(xs.map(x => x.a.ops)).toFixed(1),
     };
-    if (m.startsWith("V2")) Object.assign(res[m], { lowQuality: +mean(xs.map(x => x.a.quality === "low" ? 1 : 0)).toFixed(3), msPerStep: +mean(xs.map(x => x.a.msPerStep)).toFixed(2), worstMs: Math.round(Math.max(...xs.map(x => x.a.worstMs))) });
+    if (m.startsWith("V2")) Object.assign(res[m], { lowQuality: +mean(xs.map(x => x.a.quality === "low" ? 1 : 0)).toFixed(3), ...(() => { const ok = xs.filter(x => x.a.quality !== "low"); return { nOk: ok.length, cover90Ok: ok.length ? +mean(ok.map(x => x.a.lo <= x.t && x.t <= x.a.hi ? 1 : 0)).toFixed(3) : null }; })(), msPerStep: +mean(xs.map(x => x.a.msPerStep)).toFixed(2), worstMs: Math.round(Math.max(...xs.map(x => x.a.worstMs))) });
     if (m === "V2完整" || m === "V2完整·V1题量") {
       const sk = xs.map(x => x.a.skip); const sum = k => sk.reduce((s, x) => s + x[k], 0);
       res[m].skip = { gateRate: +mean(sk.map(x => x.gate ? 1 : 0)).toFixed(3), repsWithCand: sk.filter(x => x.cand > 0).length, cand: sum("cand"), miss: sum("miss"), missRate: sum("cand") ? +(sum("miss") / sum("cand")).toFixed(4) : null,
