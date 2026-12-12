@@ -104,7 +104,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500);
     const before = st.bodies.length;
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#go-learn'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500); // 选完回到来的页面（#105：从主页进来就回主页）
+    await p.waitForFunction(() => !/lex/.test(location.hash)); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500); // 选完回到来的页面（#105），不再固定回学习计划页
     const words = st.bodies.slice(before).flatMap(b => [...b.messages[1].content.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1]));
     const gre = await p.evaluate(async ws => { const d = await (await fetch('data/en.json')).json(); const m = new Map(d.rows.map(x => [x[0], x[3]])); return ws.filter(w => (m.get(w) & (1 << 7)) > 0).length; }, words);
     ok('T36 换词库后立即为新词库的词请求例句（和旧词库重合、已备好的不重复请求）', words.length >= 5 && gre === words.length, `${gre}/${words.length}`);
@@ -147,12 +147,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next');
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#go-learn'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w'); // 选完回到来的页面（#105：从主页进来就回主页）
+    await p.waitForFunction(() => !/lex/.test(location.hash)); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w'); // 选完回到来的页面（#105），不再固定回学习计划页
     const word = (await p.textContent('.study-card .w')).toLowerCase();
     const isGre = await p.evaluate(async w => { const d = await (await fetch('data/en.json')).json(); const r = d.rows.find(x => x[0] === w); return !!r && (r[3] & (1 << 7)) > 0; }, word);
     ok('T08 换到 GRE 后，新一轮的词来自 GRE（不混入四级的旧一轮）', isGre, word);
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:cet4"]');
-    await p.waitForSelector('#go-learn'); await p.goto(BASE); await p.waitForSelector('#go-learn'); // 选完回到来的页面（#105：从主页进来就回主页）
+    await p.waitForFunction(() => !/lex/.test(location.hash)); await p.goto(BASE); await p.waitForSelector('#go-learn'); // 选完回到来的页面（#105），不再固定回学习计划页
     ok('T08 换回四级：显示「继续学习」，接着上次那一轮', (await p.textContent('#go-learn')).includes('继续学习'));
     await c.close(); }
 
