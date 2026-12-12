@@ -1727,13 +1727,12 @@ function showQuiz() {
   V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew ? "" : "okt"}">${x.isNew ? "新词" : "复习"}${sess.tries[x.w] ? " · 重复" : ""}</span><span class="muted">${done} / ${total}</span></div>
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
-      ${s ? `<div class="sent-en">${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
-          : `<div class="sent-en"><b>${headHTML(x.w)}</b></div><p class="muted">${pending ? (jaTokWait ? genWaitText() : "例句生成中…") : esc(whyNoSent(x.w))}</p>${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
-      <button class="icon-btn say-btn" id="say-s" aria-label="朗读">🔊</button>
+      ${s ? `<div class="sent-en" role="button">${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
+          : `<div class="sent-en" role="button"><b>${headHTML(x.w)}</b></div><p class="muted">${pending ? (jaTokWait ? genWaitText() : "例句生成中…") : esc(whyNoSent(x.w))}</p>${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
     </div>
     <div class="card" id="qbox"></div>
     <div id="reveal"></div>`;
-  $("#say-s").onclick = () => say(s ? s.en : x.w);
+  { const se = $(".sent-card .sent-en"); se.onclick = () => say(s ? s.en : x.w, false, se); } // 点题目句子朗读（不放喇叭，与学习卡片一致；R55-12）
   $("#retry-gen")?.addEventListener("click", () => { retryGen(x.w); showCard(); });
   if (settings.autoSay) say(s ? s.en : x.w, true);
   const ctx = { w: x.w, s, el: $("#qbox"), done: (gr, objective, pick) => answered(x, gr, objective, s, my, pick), skip: () => skipWord(x, my) };

@@ -1292,6 +1292,18 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T61 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T62 练习题题目句：不放喇叭，点句子朗读整句（R55-12，设计师定）
+  { const { c, p } = await ctx({ items: base([], 3), settings: { showZh: false } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s'); await p.waitForTimeout(300);
+    await p.click('#st-skip'); await p.click('.menu button:has-text("跳过"), .confirm button:has-text("跳过"), button:text-is("跳过")'); await p.waitForSelector('.sent-card .sent-en', { timeout: 15000 }); await p.waitForTimeout(400);
+    await p.evaluate(() => { window.__said = []; speechSynthesis.speak = u => window.__said.push(u.text); });
+    const en = (await p.textContent('.sent-card .sent-en')).trim();
+    await p.click('.sent-card .sent-en'); await p.waitForTimeout(200);
+    const r = await p.evaluate(() => ({ said: window.__said, btn: !!document.querySelector('.sent-card #say-s, .sent-card .say-btn'), spk: /🔊/.test(document.querySelector('.sent-card').textContent) }));
+    ok('T62 题目句没有喇叭；点句子朗读整句', !r.btn && !r.spk && r.said.length === 1 && r.said[0] === en, JSON.stringify({ r, en }));
+    ok('T62 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
