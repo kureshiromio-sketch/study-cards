@@ -366,3 +366,5 @@ html[data-theme="dark"] { --c-sel: #2A5299; }
 /* R55-6：学习卡片滑入、跟手滑动时向旁边移出的部分裁掉，不撑宽页面（手机上页面变宽会让悬浮按钮跑到屏幕外） */
 body.studying #view { overflow-x: clip; }
 @supports not (overflow: clip) { body.studying #view { overflow-x: hidden; } }
+/* #62/#63 日韩词头：读音或汉字用小字注在上方 */
+.word-card .w ruby rt, .list-item ruby rt, .sent-en ruby rt { font-size: .42em; font-weight: 400; color: var(--muted, #6b7a90); letter-spacing: 0; }

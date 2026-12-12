@@ -220,7 +220,7 @@ const scheduleSync = delay => store.schedule(delay);
 
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
-const DEF_BOOK = { en: "tag:cet4", ja: "", ko: "" };
+const DEF_BOOK = { en: "tag:cet4", ja: "tag:n5", ko: "tag:beg" };
 const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
@@ -272,8 +272,8 @@ function loadDict(L = curLang) {
     const get404 = r => { if (r.status === 404) return null; if (!r.ok) throw new Error("词库下载失败（" + r.status + "）"); return r.json(); };
     const [d, f] = await Promise.all([fetch(`data/${L}.json`).then(get404), fetch(`data/${L}-fake.json`).then(get404)]);
     if (!d) { Object.assign(dict, { missing: true, ready: true, pools: C.BANDS.map(() => []) }); return; }
-    for (const [w, ph, mean, tags, rank, pos, forms] of d.rows) {
-      const e = { w, ph, mean: C.normPos(mean).replace(/\.{3,}/g, "…"), tags, rank, pos, forms: forms ? forms.split(" ") : [] };
+    for (const [w, ph, mean, tags, rank, pos, forms, hz] of d.rows) {
+      const e = { w, ph, mean: C.normPos(mean).replace(/\.{3,}/g, "…"), tags, rank, pos, forms: forms ? forms.split(" ") : [], hz: hz || "" };
       dict.byWord.set(w, e); dict.list.push(e);
       for (const fm of e.forms) { if (!dict.forms.has(fm)) dict.forms.set(fm, []); dict.forms.get(fm).push(w); }
     }
@@ -294,6 +294,28 @@ function entry(w) { return dict.byWord.get(w) || { w, ph: "", mean: customMeanin
 const rankOf = w => dict.byWord.get(w)?.rank ?? 1e6;
 const shortMean = e => (e?.mean || "").split("\n")[0];
 const normWord = raw => String(raw ?? "").normalize("NFC").trim().toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ");
+// 词键 → 显示用的词头：日语「表记|读音」取表记，韩语「词#同形号」取词
+const headOf = w => { const t = String(w ?? ""); const i = curLang === "ja" ? t.indexOf("|") : curLang === "ko" ? t.indexOf("#") : -1; return i > 0 ? t.slice(0, i) : t; };
+// 小字注在词上方（ruby）：去掉两边相同的部分只注中间（食べる / たべる → 食[た]べる；존경하다 / 尊敬하다 → 존경[尊敬]하다）
+function rubyHTML(base, top) {
+  if (!top || top === base) return esc(base);
+  let a = 0; while (a < base.length && a < top.length && base[a] === top[a]) a++;
+  let z = 0; while (z < base.length - a && z < top.length - a && base[base.length - 1 - z] === top[top.length - 1 - z]) z++;
+  const mid = base.slice(a, base.length - z), rt = top.slice(a, top.length - z);
+  if (!mid || !rt) return esc(base);
+  return `${esc(base.slice(0, a))}<ruby>${esc(mid)}<rt>${esc(rt)}</rt></ruby>${esc(base.slice(base.length - z))}`;
+}
+const HAN = /\p{Script=Han}/u;
+// 词头的显示：英语原样；日语有汉字时注假名读音，习惯写假名的词（hz）把汉字注在假名上；韩语把原语汉字注在谚文上（创始人定）
+function headHTML(w) {
+  if (curLang === "en") return esc(w);
+  const e = dict.byWord.get(w), h = headOf(w);
+  if (!e) return esc(h);
+  if (e.hz && curLang === "ja") return rubyHTML(e.ph || h, e.hz.split(" ")[0].trim()); // 习惯写假名的词：正文写假名，汉字小字注在上面（ある 上注 有る）
+  if (e.hz) return rubyHTML(h, e.hz.split("/")[0].trim());
+  if (curLang === "ja" && e.ph && HAN.test(h)) return rubyHTML(h, e.ph);
+  return esc(h);
+}
 // 单词本里的一条 → 学习用的词：能还原成词库里的原形就用原形，否则原样保留（词库外的词、短语）
 function toWord(raw) {
   const t = normWord(raw);
@@ -750,9 +772,15 @@ const vbOn = () => curLang === "en";
 // 自建词库按语言筛选（没写语言的旧记录算英语）
 const wgcList = () => all("wgc").filter(c => (c.data.lang || "en") === curLang);
 // 考试标签词库只有英语有（ECDICT 的考试标签）；日语、韩语的词库以后加在这里
-const tagsOf = L => (L === "en" ? TAGS : []);
+// 各语言的分级词库：英语按考试，日语按 JLPT（tanos 词表），韩语按韩国语基础词典的初中高级；日韩另有按词频分的「常用 N 词」（创始人定：两种分级方式都给，用户自选）
+const TAGS_JA = [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"]];
+const TAGS_KO = [["beg", "初级"], ["mid", "中级"], ["adv", "高级"]];
+const tagsOf = L => (L === "en" ? TAGS : L === "ja" ? TAGS_JA : L === "ko" ? TAGS_KO : []);
+const FREQ_BOOKS = [1000, 3000, 5000, 10000];
+const NO_RANK = 100000; // 日韩词库里 rank ≥ 100000 = 没有词频数据
 function books() {
-  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: name + "词汇", bit: 1 << i }));
+  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i }));
+  if (curLang !== "en") for (const n of FREQ_BOOKS) out.push({ id: "freq:" + n, name: `常用 ${n.toLocaleString()} 词`, top: n });
   if (vbOn() && all("card").some(c => c.data.deckId === VOCAB_DECK_ID)) out.unshift({ id: "my", name: "我的单词本" });
   for (const c of wgcList().sort((a, b) => (b.data.at || 0) - (a.data.at || 0))) out.push({ id: c.id, name: c.data.name, custom: true });
   return out;
@@ -767,6 +795,7 @@ function bookEntries(id) {
   if (wordsCache.has(b.id)) return wordsCache.get(b.id);
   let out;
   if (b.bit) out = dict.list.filter(e => e.tags & b.bit).map(e => ({ w: e.w, raw: e.w, inDict: true }));
+  else if (b.top) out = dict.list.filter(e => e.rank <= b.top && e.rank < NO_RANK).sort((x, y) => x.rank - y.rank).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else {
     const raw = b.id === "my" ? all("card").filter(c => c.data.deckId === VOCAB_DECK_ID).map(c => String(c.data.q || "")) : get(b.id)?.data.words || [];
     const seen = new Set(); out = [];
@@ -940,13 +969,18 @@ function qtypeOrder() {
 // ---------- 朗读 ----------
 let curU = null;
 // el：正在读的单词或句子，朗读期间加 speaking（底色变浅），读完恢复
+const SPEECH_LANG = { en: "en-US", ja: "ja-JP", ko: "ko-KR" };
 function say(text, auto, el) {
   $$(".speaking").forEach(x => x.classList.remove("speaking"));
   if (!("speechSynthesis" in window)) return auto ? undefined : toast("此浏览器不支持语音朗读");
   try { speechSynthesis.cancel(); } catch {}
-  const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = settings.rate || 0.9;
-  const vs = speechSynthesis.getVoices(); const v = vs.find(v => v.lang === "en-US" && v.localService) || vs.find(v => v.lang?.startsWith("en"));
+  // 日韩：词库里的词读词头（日语有读音时读假名，避免读错音），句子原样读
+  if (curLang !== "en" && dict.byWord.has(text)) text = (curLang === "ja" && entry(text).ph) || headOf(text);
+  const lang = SPEECH_LANG[curLang] || "en-US", pre = lang.slice(0, 2);
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = settings.rate || 0.9;
+  const vs = speechSynthesis.getVoices(); const v = vs.find(v => v.lang?.replace("_", "-") === lang && v.localService) || vs.find(v => v.lang?.startsWith(pre));
   if (v) u.voice = v;
+  else if (vs.length && pre !== "en") { if (!auto) toast(`此设备没有${LANGS[curLang]}语音`); return; } // 设备装有语音但没有这种语言的：不朗读（语音列表还没载入时照常交给系统）
   const off = () => { if (el) el.classList.remove("speaking"); };
   if (el) el.classList.add("speaking");
   u.onend = off;
@@ -1247,9 +1281,11 @@ const meanHTML = (mean, right) => (mean || "（无释义）").split("\n").map(l 
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(w)}</i> ${esc(m)}</span>`).join("")}</div>` : "";
 // 单词卡片：单词行（点单词朗读，右上角书签 = 加入 / 移出单词本）→「标记为已掌握」→ 分栏组（本句 / 释义 / 词根词源 / 例句，不显示栏名，栏与栏紧贴，一条分隔线）
 // o.cur：本句释义（答题后）；o.right：四选一正确项；o.noEx：不显示例句栏
+// 读音行：英语音标 /…/；日语读音已注在词上方，不另写；韩语写标准发音（和拼写不同时才有）[…]
+const phHTML = e => !e.ph || curLang === "ja" ? "" : curLang === "ko" ? `<span class="ph ws-ph">[${esc(e.ph)}]</span>` : `<span class="ph ws-ph">/${esc(e.ph)}/</span>`;
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
-  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${esc(w)}</b>${e.ph ? `<span class="ph ws-ph">/${esc(e.ph)}/</span>` : ""}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>
+  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>
     ${acts ? `<div class="word-acts">${acts}</div>` : ""}
     <div class="wgrp">
       ${o.cur ? `<div class="wsec ws-cur"><span class="wbody">${esc(o.cur)}</span></div>` : ""}
@@ -1431,7 +1467,7 @@ async function bookView(g, id) {
   const list = bookEntries(b.id).map(x => ({ ...x, st: wordStatus(x.w) }));
   const shown = list.filter(x => inGroup(filt, x));
   V().innerHTML = `<div class="chips">${Object.entries(GROUPS).map(([k, v]) => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${v} ${list.filter(x => inGroup(k, x)).length}</button>`).join("")}</div>
-    <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || "（无释义）"}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">无</div>`}
+    <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${x.inDict ? headHTML(x.w) : esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || "（无释义）"}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">无</div>`}
     ${shown.length > 300 ? `<p class="muted center">仅显示前 300 条</p>` : ""}</div>
     ${b.custom ? `<button id="del-book" class="ghost small">删除词库</button>` : ""}`;
   V().onclick = async ev => {
@@ -1564,7 +1600,7 @@ function showQuiz() {
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en">${boldTarget(s.en, x.w)}</div>${glossHTML(s)}`
-          : `<div class="sent-en"><b>${esc(x.w)}</b></div><p class="muted">${pending ? "例句生成中…" : esc(whyNoSent(x.w))}</p>${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
+          : `<div class="sent-en"><b>${headHTML(x.w)}</b></div><p class="muted">${pending ? "例句生成中…" : esc(whyNoSent(x.w))}</p>${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
       <button class="icon-btn say-btn" id="say-s" aria-label="朗读">🔊</button>
     </div>
     <div class="card" id="qbox"></div>

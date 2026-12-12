@@ -383,6 +383,27 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T55 日韩入口关闭：本机 wg_lang=ja 也按英语打开（显示英语词汇量）', /词汇量/.test(await p.textContent('.est-card')) && !fetched.length, fetched.join(' '));
     ok('T55 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T57 日语、韩语的词头显示（#62/#63）：日语汉字词注假名读音、习惯写假名的词正文写假名并把汉字注在上面；韩语原语汉字注在谚文上、标准发音写在 [] 里；分级词库和常用词库
+  { const { c, p } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgt', 'wgt_ko', wgt(3000))], 1) });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    const card = async key => { await p.goto(BASE + '#/word/' + encodeURIComponent(key)); await p.waitForSelector('.study-card .w'); return p.$eval('.study-card .wline', el => ({ w: el.querySelector('.w').innerHTML, base: [...el.querySelector('.w').childNodes].map(n => n.nodeName === 'RUBY' ? n.firstChild.textContent : n.textContent).join(''), rt: [...el.querySelectorAll('.w rt')].map(r => r.textContent).join(','), ph: el.querySelector('.ws-ph')?.textContent || '' })); };
+    const a = await card('思う|おもう');
+    ok('T57 日语汉字词：显示「思う」，「思」上方注「おも」，不另写读音行', a.base === '思う' && a.rt === 'おも' && !a.ph, JSON.stringify(a));
+    const b = await card('出来る|できる');
+    ok('T57 日语习惯写假名的词：正文写「できる」，上方注汉字「出来」', b.base === 'できる' && b.rt === '出来', JSON.stringify(b));
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('#view .card');
+    const names = await p.textContent('#view');
+    ok('T57 日语词库：JLPT N5～N1 和常用 1,000～10,000 词', ['JLPT N5', 'JLPT N1', '常用 1,000 词', '常用 10,000 词'].every(k => names.includes(k)), names.slice(0, 300));
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ko'));
+    const k = await card('학교#0');
+    ok('T57 韩语：显示「학교」，上方注原语汉字「學校」，标准发音写 [학꾜]', k.base === '학교' && k.rt === '學校' && k.ph === '[학꾜]', JSON.stringify(k));
+    const k2 = await card('존경하다#0');
+    ok('T57 韩语汉字词加하다：只在「존경」上注「尊敬」', k2.base === '존경하다' && k2.rt === '尊敬', JSON.stringify(k2));
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('#view .card');
+    const kn = await p.textContent('#view');
+    ok('T57 韩语词库：初级、中级、高级词汇和常用词', ['初级词汇', '中级词汇', '高级词汇', '常用 5,000 词'].every(x => kn.includes(x)), kn.slice(0, 300));
+    ok('T57 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test'); await p.waitForSelector('#test-ask button');
