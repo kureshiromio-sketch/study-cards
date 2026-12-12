@@ -21,6 +21,75 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //   confirm {jobId}                                            用户确认章节 / 知识点，进入下一阶段
 //   cancel  {jobId}
 //   regen   {projectId, pointId | chapterId}                   重新生成一个知识点 / 一章的课后练习
+// 请求组装和响应读取和书读、单词go 共用（#54）；构建 index.ts 时由 tools/build-learn-gen.mjs 原样内联
+// ---- 以下一节由构建脚本从 shared/ai-call.js 原样复制 ----
+// AI 请求的组装和响应读取（#54）。书读、单词go 在浏览器里用，知万物的云端函数 learn-gen 由构建脚本原样复制一份。
+// 只放纯函数：不读设置、不发请求、不碰页面。超时、重试、取消、流式显示由调用方自己做。
+// 规则：
+// - Claude：下拉里的三个型号默认会先思考，思考的 token 也算在 max_tokens 里。额度放大到 4 倍（至少 4000），并把思考深度设为 low；
+//   自定义型号可能是不支持 effort 的旧型号，只放大额度。不发 thinking disabled（Sonnet 5.5、Opus 5.5 会报错）。
+// - OpenAI：推理型号的思考也占 max_completion_tokens，放大到 4 倍。
+// - DeepSeek：现在的型号默认开思考，思考也算在输出长度里（官方推理模型文档：max_tokens 含思维链）。旧名 deepseek-chat、deepseek-reasoner
+//   换成 deepseek-flash 并关闭或打开思考（和刷题 App 的写法一致）；开思考时额度放大到 4 倍（至少 4000）。
+// - 通义千问、其他接口：额度不变。
+// - 读响应：只取正文（Claude 的 text 块），并统一结束原因：被截断 → "truncated"，被拒绝 → "refusal"。截断时调用方可以把 boost 设为 2 重试一次。
+const CLAUDE_EFFORT_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
+const AI_MESSAGES = { truncated: "AI 输出超出长度上限", refusal: "AI 拒绝处理此请求", empty: "AI 未返回内容" };
+
+function deepSeekModel(model) {
+  switch (model) {
+    case "deepseek-chat": return { model: "deepseek-flash", thinking: { type: "disabled" } };
+    case "deepseek-reasoner": return { model: "deepseek-flash", thinking: { type: "enabled" } };
+    case "deepseek-v4-flash": case "deepseek-v4-flash-vision-exp": return { model: "deepseek-flash" };
+    default: return { model };
+  }
+}
+
+// p：服务商（claude / openai / deepseek / qwen / custom）。返回 { path, headers, body }：path 接在服务商地址后面，headers 是额外的请求头（不含登录）。
+// json：要求只返回 JSON 对象（OpenAI 兼容接口的 response_format，自定义接口不发）；stream：流式返回；boost：额度倍数（截断后重试用 2）
+function aiRequest(p, { model, system, user, messages, maxTokens = 2000, json = false, stream = false, boost = 1 } = {}) {
+  const msgs = messages || [{ role: "user", content: user }];
+  if (p === "claude") {
+    const body = { model, max_tokens: Math.max(4000, maxTokens * 4) * boost, system, messages: msgs };
+    if (CLAUDE_EFFORT_MODELS.includes(model)) body.output_config = { effort: "low" };
+    if (stream) body.stream = true;
+    return { path: "/v1/messages", headers: { "anthropic-version": "2023-06-01" }, body };
+  }
+  const body = { model, messages: [{ role: "system", content: system }, ...msgs] };
+  if (p === "openai") body.max_completion_tokens = maxTokens * 4 * boost;
+  else if (p === "deepseek") {
+    const d = deepSeekModel(model); body.model = d.model; if (d.thinking) body.thinking = d.thinking;
+    body.max_tokens = (d.thinking?.type === "disabled" ? maxTokens : Math.max(4000, maxTokens * 4)) * boost;
+  } else body.max_tokens = maxTokens * boost;
+  if (json && p !== "custom") body.response_format = { type: "json_object" };
+  if (stream) { body.stream = true; if (p !== "custom") body.stream_options = { include_usage: true }; }
+  return { path: "/chat/completions", headers: {}, body };
+}
+
+// 结束原因统一成 "truncated" / "refusal" / ""（流式时调用方从事件里读到原始值后也用它换算）
+function stopKind(p, raw) {
+  const s = String(raw || "");
+  if (s === "max_tokens" || s === "length" || s === "model_context_window_exceeded") return "truncated";
+  if (s === "refusal" || s === "content_filter") return "refusal";
+  return "";
+}
+
+// 非流式响应 → { text, stop, usage: { in, out } }
+function aiResult(p, j) {
+  j = j || {};
+  const u = j.usage || {};
+  const usage = { in: u.input_tokens ?? u.prompt_tokens ?? 0, out: u.output_tokens ?? u.completion_tokens ?? 0 };
+  if (p === "claude") return { text: (j.content || []).filter(b => b?.type === "text").map(b => b.text).join(""), stop: stopKind(p, j.stop_reason), usage };
+  const c = j.choices?.[0] || {};
+  return { text: typeof c.message?.content === "string" ? c.message.content : "", stop: stopKind(p, c.finish_reason), usage };
+}
+
+// 统一的错误：kind = truncated / refusal / empty。有正文且没被截断、没被拒绝时返回 null
+function aiStopError(r) {
+  const kind = r.stop === "refusal" ? "refusal" : r.stop === "truncated" ? "truncated" : !r.text ? "empty" : "";
+  return kind ? Object.assign(new Error(AI_MESSAGES[kind]), { kind }) : null;
+}
+// ---- 复制结束 ----
 const PROVIDER_BASE = {
   openai: "https://api.openai.com/v1",
   deepseek: "https://api.deepseek.com/v1",
@@ -233,7 +302,7 @@ function createHandler(deps) {
     if (!key) { const e = new Error("未设置 API 密钥"); e.fatal = true; throw e; }
     const base = (provider === "custom" ? row.base || "" : PROVIDER_BASE[provider] || "").replace(/\/+$/, "");
     if (provider !== "claude" && !/^https:\/\//.test(base)) { const e = new Error("未设置接口地址"); e.fatal = true; throw e; }
-    const ask = async (extra) => {
+    const ask = async (extra, boost = 1) => {
       // 自定义接口地址：每次发请求前（含 JSON 无效后的重试）都做网络安全检查（地址格式、DNS 解析后的每个 IP 都须为公网），不沿用上一次的结果；
       // 检查代码和 ai-proxy 同一份（deps.checkBase）。没有接入检查时一律拒绝，不放行。检查和下面的 deps.fetch 之间没有其他等待。
       if (provider === "custom") {
@@ -243,13 +312,11 @@ function createHandler(deps) {
       const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), AI_TIMEOUT);
       let url, headers = { "content-type": "application/json" }, body;
       const user = prompt.user + (extra ? "\n\n" + extra : "");
-      if (provider === "claude") { url = ANTHROPIC; headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01"; body = { model, max_tokens: prompt.max || 4000, system: prompt.system, messages: [{ role: "user", content: user }] }; }
-      else {
-        url = base + "/chat/completions"; headers.authorization = "Bearer " + key;
-        body = { model, messages: [{ role: "system", content: prompt.system }, { role: "user", content: user }] };
-        if (provider === "openai") body.max_completion_tokens = prompt.max || 4000; else body.max_tokens = prompt.max || 4000;
-        if (provider !== "custom") body.response_format = { type: "json_object" };
-      }
+      // 思考型号放大额度、Claude 下拉型号设 effort low、DeepSeek 旧名换算（shared/ai-call.js）；JSON 输出：自定义接口不发 response_format
+      const q = aiRequest(provider, { model, system: prompt.system, user, maxTokens: prompt.max || 4000, json: true, boost });
+      if (provider === "claude") { url = ANTHROPIC; headers["x-api-key"] = key; }
+      else { url = base + q.path; headers.authorization = "Bearer " + key; }
+      Object.assign(headers, q.headers); body = q.body;
       let res;
       // 不跟随跳转：自定义接口地址跳到别处（如内网）时直接拒绝
       try { res = await deps.fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ac.signal, redirect: "manual" }); }
@@ -266,14 +333,22 @@ function createHandler(deps) {
       let j; try { j = JSON.parse(text); } catch { throw new Error("AI 服务返回了无法解析的内容"); }
       const usage = j.usage || {};
       const tokens = Number.isFinite(usage.total_tokens) ? usage.total_tokens : (usage.prompt_tokens || usage.input_tokens || 0) + (usage.completion_tokens || usage.output_tokens || 0);
-      const out = provider === "claude" ? (j.content || []).filter(c => c.type === "text").map(c => c.text).join("") : j.choices?.[0]?.message?.content ?? "";
-      return { out, tokens };
+      const r = aiResult(provider, j);
+      return { out: r.text, stop: r.stop, tokens };
     };
+    let recorded = false;
+    const recordTokens = async () => { if (recorded) return; recorded = true;
+      if (tokens > 0) await rpc("ai_usage_add_tokens", { p_user: job.user_id, p_tokens: tokens }).catch(e => log("token record failed", e.message));
+      await rpc("lg_job_update", { p_job: job.id, p_patch: { addRequests: calls, addTokens: tokens }, p_release: false }).catch(() => {}); };
     let tokens = 0, parsed = null, calls = 1;
-    let r = await ask(); tokens += r.tokens; parsed = parseJSON(r.out);
-    if (parsed == null) { calls = 2; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。"); tokens += r.tokens; parsed = parseJSON(r.out); }
-    if (tokens > 0) await rpc("ai_usage_add_tokens", { p_user: job.user_id, p_tokens: tokens }).catch(e => log("token record failed", e.message));
-    await rpc("lg_job_update", { p_job: job.id, p_patch: { addRequests: calls, addTokens: tokens }, p_release: false }).catch(() => {});
+    let r = await ask(); tokens += r.tokens;
+    // 撞到长度上限（多半是思考用掉了额度）：额度加倍重试一次
+    if (r.stop === "truncated") { calls++; r = await ask("", 2).catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; }
+    const stopErr = aiStopError({ text: r.out, stop: r.stop });
+    if (stopErr && stopErr.kind !== "empty") { stopErr.fatal = true; await recordTokens(); throw stopErr; } // 加大额度后仍被截断、被拒绝：这一步不再重试
+    parsed = parseJSON(r.out);
+    if (parsed == null) { calls++; r = await ask("上一次的输出不是有效的 JSON。请只输出一个 JSON 对象，不要用 Markdown 代码块。").catch(async e => { await recordTokens(); throw e; }); tokens += r.tokens; parsed = parseJSON(r.out); }
+    await recordTokens();
     if (parsed == null) throw new Error("AI 返回的内容不是有效的 JSON");
     return parsed;
   }
@@ -529,6 +604,12 @@ function checkBaseUrl(base) {
   if (!h.includes(".") || /^[0-9.]+$/.test(h) || h.startsWith("[") || h.includes(":") || BAD_HOST.test(h)) return "接口地址须为公网域名";
   return "";
 }
+// 解析域名的全部地址：A 和 AAAA 同时查。某一种「没有记录」(isNotFound) 算空；查询出错（超时、服务器故障等）向上抛，调用方按解析失败拒绝（#53）
+async function resolveAll(host, resolveDns, isNotFound) {
+  const one = t => Promise.resolve().then(() => resolveDns(host, t)).catch(e => { if (isNotFound(e)) return []; throw e; });
+  const [a, b] = await Promise.all([one("A"), one("AAAA")]);
+  return [...a, ...b];
+}
 function v4(ip) { const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip); return m ? m.slice(1).map(Number) : null; }
 function isPublicIp(ip) {
   ip = String(ip || "").toLowerCase();
@@ -570,7 +651,7 @@ const handle = createHandler({
   rpc: (fn, args) => admin.rpc(fn, args),
   fetch: (u, o) => fetch(u, o),
   internalKey: secretKey,
-  checkBase: makeCheckBase({ checkBaseUrl, isPublicIp, resolve: async host => { const out = []; for (const t of ["A", "AAAA"]) { try { out.push(...(await Deno.resolveDns(host, t))); } catch {} } return out; } }),
+  checkBase: makeCheckBase({ checkBaseUrl, isPublicIp, resolve: host => resolveAll(host, (h, t) => Deno.resolveDns(h, t), e => e instanceof Deno.errors.NotFound) }),
   selfUrl: supabaseUrl + "/functions/v1/learn-gen",
   allowedOrigins: (Deno.env.get("ALLOWED_ORIGINS") || "https://kureshiromio-sketch.github.io").split(",").map(s => s.trim()),
   log: (...a) => console.error("[learn-gen]", ...a),
