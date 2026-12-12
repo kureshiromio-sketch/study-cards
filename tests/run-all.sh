@@ -34,12 +34,14 @@ run 9d-manifest node tests/integration/manifest.test.cjs
 run 9d-sw-shell node tests/integration/sw-shell.test.mjs
 # 日语分词库在共用位置 vendor/kuromoji/（#61）：自带服务器（8767 端口），含已安装用户升级、回滚；基线提交取不到时记 NOT RUN 并算失败
 run 9d-vendor node tests/integration/vendor.test.cjs
+run 9d-press node tests/integration/press.test.cjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
 # AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
 run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs
 run 9i-stall node tests/integration/stall.test.cjs
 run 9f-ai-proxy node tests/ai/proxy.test.mjs
 run 9f-ai-client node tests/ai/client.test.mjs
+run 9f-ai-call node tests/ai/ai-call.test.mjs
 run 9g-ai-proxy-build node tools/build-ai-proxy.mjs --check
 run 9h-ai-deno bash tests/ai/deno-run.sh
 # 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
