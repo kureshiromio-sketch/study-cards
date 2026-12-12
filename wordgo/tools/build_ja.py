@@ -108,34 +108,60 @@ def wpri(pri):
     return w
 # 一个词形（token）对应多个词条时，按「这个写法」本身的常用度标记（ke_pri / re_pri）分摊词频
 tok_ents = collections.defaultdict(dict)
+via_stem = collections.defaultdict(set)
+dilute = collections.defaultdict(set)
 for i, E in enumerate(ents):
     if E["arch"]: continue
     pairs = [(k[0], k[2]) for k in E["kebs"] if not (k[1] & BAD_K)]
     # 假名写法只在两种情况下算：本来就没有汉字写法的词，或这个假名写法本身标了常用（re_pri）。免得冷僻词（須義）分走常见假名（すぎ）的词频
     if E["uk"] or not pairs: pairs += [(r[0], r[4]) for r in E["rebs"] if not (r[3] & BAD_R) and (not E["vk"] or wpri(r[4]) > 1)]
+    else: pairs += [(r[0], r[4], 0.05) for r in E["rebs"] if not (r[3] & BAD_R) and wpri(r[4]) > 1]   # 平时写汉字的常用词，假名写法只用来稀释同音的假名词（とっ 不全给 摂る），本身不计这部分词频
     rpri = next((r[4] for r in E["rebs"] if hira(r[0]) == E["read"]), set())
-    old = bool(E["senses"]) and bool(E["senses"][0]["misc"] & {"arch", "obs", "rare", "obsc"})
-    for f, pri in pairs:
-        w = wpri(pri) * (4 if f == E["surf"] and not E["vk"] else 1)
+    old = bool(E["senses"]) and sum(bool(x["misc"] & {"arch", "obs", "rare", "obsc"}) for x in E["senses"]) * 2 >= len(E["senses"])
+    for f, pri, *sc in pairs:
+        w = wpri(pri) * (4 if f == E["surf"] and not E["vk"] else 1) * (sc[0] if sc else 1)
         if KANJI.search(f): w *= wpri(rpri)   # 汉字写法按「写法 × 这个读音」的常用度分摊（子：こ ≫ ね）
         elif E["vk"]: w *= wpri(next((k[2] for k in E["kebs"] if k[0] == E["vk"][0]), set()))   # 平时写假名的词：假名写法再乘汉字写法的常用度（成る ≫ 生る）
-        if old: w /= 20                       # 首义是古语、罕用的词条（子|ね）
+        if old: w /= 500                      # 首义是古语、罕用的词条（子|ね）
         for t in {f} | (stems(f, E["allpos"]) if KANJI.search(f) or wpri(pri) > 1 else set()):
             if t in fd and (len(t) >= 2 or KANJI.search(t) or t == E["surf"]):
                 wt = w / 50 if t != f and not KANJI.search(t) else w   # 假名活用词干（それ ← 逸れる）让位给本身就是这个词形的词（それ）
                 tok_ents[t][i] = max(tok_ents[t].get(i, 0), wt)
+                if t != f: via_stem[t].add(i)
+                if sc and not KANJI.search(t): dilute[t].add(i)
 # 假名词形对应多个词条（同音词）时，再按各词条汉字写法在 wordfreq 里的常用度调整：汉字写法很少见的词（生る、鱒）分得少；
 # 没有汉字写法的词（助词、助动词等）按竞争者里最高的算
 GRAM = {"prt", "aux", "aux-v", "aux-adj", "cop", "conj"}
+# 每个词条从汉字写法（含活用词干）分到的词频：吐く 这个写法主要是 はく，つく 只分到一点
+kfreq = collections.Counter()
 for t, ws in tok_ents.items():
-    if len(ws) < 2 or KANJI.search(t): continue
+    if KANJI.search(t):
+        tw = sum(ws.values())
+        for i, w in ws.items(): kfreq[i] += fd[t] * w / tw
+for t, ws in tok_ents.items():
+    if len(ws) < 2: continue
+    if KANJI.search(t):
+        # 单个汉字既是常用动词的词干又是名词（出←出る、寝←寝る）：词频主要归动词
+        if via_stem[t] and any(ents[via]["w"] >= 20 for via in via_stem[t]):
+            for i in ws:
+                if i not in via_stem[t] and len(ents[i]["surf"]) == 1: ws[i] *= 0.1
+        # 一个汉字有几个读音：没有任何常用标记的读音（子|ね、菜|な）少分
+        if any(ents[i]["w"] >= 20 for i in ws):
+            for i in ws:
+                if ents[i]["w"] < 5: ws[i] *= 0.1
+        continue
     # 假名词形如果有同形的助词、助动词等（ます、たい、かも、な、ね），词频只给它们，不分给同音的汉字词（鱒、鯛、鴨）
     gram = [i for i in ws if not ents[i]["vk"] and set(ents[i]["allpos"]) & GRAM]
     if gram:
         for i in list(ws):
             if i not in gram: del ws[i]
         continue
-    fac = {i: (1e6 * sum(fd.get(k, 0) for v in ents[i]["vk"] for k in {v} | stems(v, ents[i]["allpos"])) + 1) ** 2 for i in ws if ents[i]["vk"]}
+    # 稀释用的（平时写汉字的词的假名写法）：本身就是这个假名的词（その、ここ、うん）在场时不参与；只按常用标记算，不乘汉字词频
+    if any(not ents[i]["vk"] and ents[i]["surf"] == t for i in ws):
+        for i in list(ws):
+            if i in dilute[t]: del ws[i]
+    if len(ws) < 2: continue
+    fac = {i: (1e6 * kfreq[i] + 1) ** 2 for i in ws if ents[i]["vk"] and i not in dilute[t]}
     top = max(fac.values(), default=1)
     for i in ws:
         ws[i] *= fac.get(i, top)
@@ -146,7 +172,8 @@ for t in os.environ.get("JA_DEBUG", "").split():
 score = collections.Counter()
 for t, ws in tok_ents.items():
     tw = sum(ws.values())
-    for i, w in ws.items(): score[i] += fd[t] * w / tw
+    for i, w in ws.items():
+        if i not in dilute[t]: score[i] += fd[t] * w / tw
 
 for k in os.environ.get("JA_DEBUGK", "").split():
     for i, E in enumerate(ents):
@@ -170,7 +197,9 @@ for b, lv in enumerate(["n5", "n4", "n3", "n2", "n1"]):
             if ex.endswith(suf) and len(ex) > 2 and not by_k.get(ex) and not by_r.get(hira(ex)) and (by_k.get(ex[:-1]) or by_r.get(hira(ex[:-1]))): ex, rd = ex[:-1], rd[:-1]
         cand = [i for i in by_k.get(ex, []) if rd in {hira(r[0]) for r in ents[i]["rebs"]}] or by_r.get(hira(ex), []) or by_k.get(ex, [])
         if not cand: jl_miss.append((lv, ex, rd)); continue
-        i = max(cand, key=lambda i: (score[i], ents[i]["w"]))
+        # 表达式只有假名时（たて），不选这个读音只是次要读音的汉字词条（館|たち 的たて）
+        pri = (lambda i: not (ents[i]["vk"] and not ents[i]["uk"] and hira(ents[i]["rebs"][0][0]) != rd)) if not KANJI.search(ex) else (lambda i: True)
+        i = max(cand, key=lambda i: (pri(i), score[i], ents[i]["w"]))
         jlpt[i] |= 1 << b
 print("JLPT matched", len(jlpt), "missed", len(jl_miss), file=sys.stderr)
 if MISSING: open(MISSING + ".jlpt", "w", encoding="utf-8").write("\n".join("\t".join(x) for x in jl_miss))
@@ -265,7 +294,13 @@ def mean_of(E):
                 lines.setdefault(p, [])
                 for g in r["gl"]:
                     if g not in lines[p] and len(lines[p]) < 4: lines[p].append(g)
-            return "\n".join(f"{p}. " + "；".join(gs) for p, gs in lines.items() if gs), "nichu"
+            wiki = "\n".join(f"{p}. " + "；".join(gs) for p, gs in lines.items() if gs)
+            # 创始人 2026-12-12 定（折中）：维基释义只有一个词性时改用 zh-ja-dict（有的话）；多词性的保留维基，前 2000 由补写表校对
+            if "\n" not in wiki:
+                for nm2 in names:
+                    if nm2 in zhja and zhja[nm2] and (KANJI.search(nm2) or not E["vk"] or (E["uk"] and hira(nm2) == E["read"])):
+                        return f"{wiki.split('.')[0]}. " + "，".join(zhja[nm2][:4]), "zhja"
+            return wiki, "nichu"
     for nm in names:
         if nm in zhja and zhja[nm] and (KANJI.search(nm) or not E["vk"] or (E["uk"] and hira(nm) == E["read"])): return f"{jp}. " + "，".join(zhja[nm][:4]), "zhja"
     return "", None
