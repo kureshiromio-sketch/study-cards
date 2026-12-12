@@ -23,7 +23,7 @@ export const MODES = {
 // 先验与观测参数：按教研 M1 预注册草案（Issue #76 评论，2026-12-12）离散化。
 //   theta = m = ln(V50)：[ln 200, ln 40000] 上均匀，30 个格点
 //   s：对数正态（中位 2.5，σ 0.5）的 5 个等概率分箱中点；kappa：对数正态（中位 15，σ 0.7）的 3 个等概率分箱中点
-//   v：Beta(2,8) 的 4 个等概率分箱中点（边际化）；u、c1、c0 固定在先验均值（草案允许，敏感性见模拟）
+//   v：Beta(2,8) 的 4 个等概率分箱中点（边际化）；u：Beta(12,1.5) 的 4 个等概率分箱中点（边际化）；c1、c0 固定在先验均值
 //   假词：和 v 独立，只做质量指标（fakePower = 0，不进似然）
 export let PRIORS = defaultPriors();
 export function defaultPriors() {
@@ -34,12 +34,21 @@ export function defaultPriors() {
     v: [0.0693, 0.1427, 0.2211, 0.3469], vW: [1, 1, 1, 1],
     lambda: [0, 0.5, 1], lambdaW: [1, 1, 1], // 趋势形状（M1 增加，待教研确认）：0 = 任务书原式，1 = 随排名线性
     eps: 0.02, // 局部偏离分量（M1 增加，待教研确认）
-    u: 0.9, c1: 0.9, c0: 0.3, fakePower: 0,
+    u: [0.791, 0.8807, 0.9309, 0.9721], uW: [1, 1, 1, 1], // u：Beta(12,1.5) 的 4 个等概率分箱中点（教研 #76 第一次正式评估后的模型修正：u 也随作答更新）
+    c1: 0.9, c0: 0.3, fakePower: 0,
     pGrid: 28, pMin: 0.001, samples: 3000,
   };
 }
 // 只给模拟器做敏感性分析用：换先验（界面不调用）
 export function setPriors(patch) { PRIORS = { ...defaultPriors(), ...patch }; }
+// 观测参数组合 (u, v)：u、v 各自的离散先验做笛卡尔积（u 可以是一个数 = 固定）；按 PRIORS 对象缓存
+const opCache = new WeakMap();
+function obsParams(P = PRIORS) {
+  let o = opCache.get(P); if (o) return o;
+  const us = Array.isArray(P.u) ? P.u : [P.u], uw = P.uW || us.map(() => 1), vw = P.vW || P.v.map(() => 1);
+  o = []; us.forEach((u, i) => P.v.forEach((v, j) => o.push({ u, v, lw: Math.log(uw[i]) + Math.log(vw[j]) })));
+  opCache.set(P, o); return o;
+}
 
 // ---------- 工具 ----------
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
@@ -135,8 +144,8 @@ function counts(T) {
   }
   return { c, fy, fn };
 }
-function bandLogLik(x, v, G, out) {
-  const { u, c1, c0 } = PRIORS;
+function bandLogLik(x, { u, v }, G, out) {
+  const { c1, c0 } = PRIORS;
   for (let j = 0; j < G.J; j++) {
     const p = G.p[j];
     out[j] = x.no * Math.log(p * (1 - u) + (1 - p) * (1 - v)) + x.nv * Math.log(p * u + (1 - p) * v)
@@ -157,7 +166,7 @@ function bandLik(G, x, v, out) {
 function computeBand(post, b) {
   const { G, nv } = post, { H, B, J } = G, P = PRIORS, lik = new Float64Array(J);
   for (let vi = 0; vi < nv; vi++) {
-    const mx = bandLik(G, post.c[b], P.v[vi], lik);
+    const mx = bandLik(G, post.c[b], post.op[vi], lik);
     for (let h = 0; h < H; h++) {
       const o = (h * B + b) * J; let z = 0, m = 0, m2 = 0, m3 = 0;
       for (let j = 0; j < J; j++) { const w = G.pmf[o + j] * lik[j], p = G.p[j]; z += w; m += w * p; m2 += w * p * p; m3 += w * p * p * p; }
@@ -167,17 +176,17 @@ function computeBand(post, b) {
   }
 }
 function posterior(T, pop) {
-  const G = grid(pop), P = PRIORS, { H, B } = G, nv = P.v.length;
+  const G = grid(pop), P = PRIORS, { H, B } = G, op = obsParams(P), nv = op.length;
   const cnt = counts(T);
   let post = postCache.get(T);
   const n = T.ans.length;
-  if (post && post.G === G && post.n === n) return post;
-  if (post && post.G === G && post.n === n - 1 && !P.fakePower) {
+  if (post && post.G === G && post.op === op && post.n === n) return post;
+  if (post && post.G === G && post.op === op && post.n === n - 1 && !P.fakePower) {
     const last = T.ans[n - 1]; post.n = n; post.c = cnt.c; post.fy = cnt.fy; post.fn = cnt.fn;
     if (!last.fake) { computeBand(post, last.band); finishPost(post, pop); }
     return post;
   }
-  post = { G, nv, n, c: cnt.c, fy: cnt.fy, fn: cnt.fn, logZ: new Float64Array(nv * H * B), M: new Float64Array(nv * H * B), M2: new Float64Array(nv * H * B), M3: new Float64Array(nv * H * B) };
+  post = { G, op, nv, n, c: cnt.c, fy: cnt.fy, fn: cnt.fn, logZ: new Float64Array(nv * H * B), M: new Float64Array(nv * H * B), M2: new Float64Array(nv * H * B), M3: new Float64Array(nv * H * B) };
   for (let b = 0; b < B; b++) computeBand(post, b);
   finishPost(post, pop); postCache.set(T, post);
   return post;
@@ -187,9 +196,9 @@ function finishPost(post, pop) {
   const { G, nv } = post, { H, B } = G, P = PRIORS, K = nv * H;
   post.logw = new Float64Array(K); post.meanK = new Float64Array(K); post.varK = new Float64Array(K);
   for (let vi = 0; vi < nv; vi++) {
-    const v = P.v[vi], fakeLL = P.fakePower ? P.fakePower * (post.fy * Math.log(v) + post.fn * Math.log(1 - v)) : 0;
+    const v = post.op[vi].v, fakeLL = P.fakePower ? P.fakePower * (post.fy * Math.log(v) + post.fn * Math.log(1 - v)) : 0;
     for (let h = 0; h < H; h++) {
-      const k = vi * H + h; let lw = Math.log(P.vW[vi]) + fakeLL + G.hyp[h].lw, mean = 0, vr = 0;
+      const k = vi * H + h; let lw = post.op[vi].lw + fakeLL + G.hyp[h].lw, mean = 0, vr = 0;
       for (let b = 0; b < B; b++) { const i = k * B + b, N = pop.bands[b].N, m = post.M[i]; lw += post.logZ[i]; mean += N * m; vr += N * N * Math.max(0, post.M2[i] - m * m); }
       post.logw[k] = lw; post.meanK[k] = mean; post.varK[k] = vr;
     }
@@ -212,7 +221,7 @@ function lookahead(post, pop, b, yes) {
   const { G, nv } = post, { H, B } = G, P = PRIORS, K = nv * H, N = pop.bands[b].N;
   const f = new Float64Array(K), dMean = new Float64Array(K), dVar = new Float64Array(K);
   for (let vi = 0; vi < nv; vi++) {
-    const v = P.v[vi]; const al = yes ? v : 1 - v, be = yes ? P.u - v : v - P.u;
+    const { u, v } = post.op[vi]; const al = yes ? v : 1 - v, be = yes ? u - v : v - u;
     for (let h = 0; h < H; h++) {
       const k = vi * H + h, i = k * B + b; const m = post.M[i], m2 = post.M2[i], m3 = post.M3[i];
       const z = al + be * m; const nm = (al * m + be * m2) / z, nm2 = (al * m2 + be * m3) / z;
@@ -312,14 +321,14 @@ const sdOf = a => { let m = 0; for (const x of a) m += x; m /= a.length || 1; le
 export function estimateV2(T, pop) {
   const post = posterior(T, pop); const { G, nv } = post, { H, B, J } = G;
   const w = post.w;
-  const lik = new Float64Array(nv * B * J); for (let vi = 0; vi < nv; vi++) for (let b = 0; b < B; b++) bandLik(G, post.c[b], PRIORS.v[vi], lik.subarray((vi * B + b) * J, (vi * B + b + 1) * J)); const cdf = new Float64Array(w.length); let s = 0; for (let k = 0; k < w.length; k++) cdf[k] = (s += w[k]);
+  const lik = new Float64Array(nv * B * J); for (let vi = 0; vi < nv; vi++) for (let b = 0; b < B; b++) bandLik(G, post.c[b], post.op[vi], lik.subarray((vi * B + b) * J, (vi * B + b + 1) * J)); const cdf = new Float64Array(w.length); let s = 0; for (let k = 0; k < w.length; k++) cdf[k] = (s += w[k]);
   const r = rng(mix(T.seed, 3, T.ans.length)); const S = PRIORS.samples;
   const Vs = new Float64Array(S), bandS = B ? Array.from({ length: B }, () => new Float64Array(S)) : [];
-  const pc = new Float64Array(J); let vSum = 0;
+  const pc = new Float64Array(J); let vSum = 0, uSum = 0;
   for (let i = 0; i < S; i++) {
     const u = r(); let lo = 0, hi = cdf.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (cdf[mid] < u) lo = mid + 1; else hi = mid; }
     const k = lo, vi = Math.floor(k / H), h = k % H;
-    let V = 0; vSum += PRIORS.v[vi];
+    let V = 0; vSum += post.op[vi].v; uSum += post.op[vi].u;
     for (let b = 0; b < B; b++) {
       const o = (h * B + b) * J, l = (vi * B + b) * J; let acc = 0;
       for (let j = 0; j < J; j++) pc[j] = (acc += G.pmf[o + j] * lik[l + j]);
@@ -358,7 +367,7 @@ export function estimateV2(T, pop) {
     estRaw: est, loRaw: lo, hiRaw: hi, est: Math.min(total, round(est)), lo: Math.min(round(lo), round(est), total), hi: Math.min(total, Math.max(round(hi), round(est))),
     bands, fake: { y: fy, n: nf }, quality, qualityReasons: reasons,
     answered: T.ans.length, real: T.ans.filter(a => !a.fake).length, verifyClicks: verified.length, stopReason: T.stopReason,
-    coverage: bands.filter(b => b.tested).length, skipGate: gate, vMean: +vMean.toFixed(4),
+    coverage: bands.filter(b => b.tested).length, skipGate: gate, vMean: +vMean.toFixed(4), uMean: +(uSum / S).toFixed(4),
   };
 }
 
