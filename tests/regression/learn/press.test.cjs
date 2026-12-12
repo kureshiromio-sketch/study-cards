@@ -70,15 +70,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(await type('#fs-up') === 'secondary', '☰ 菜单的字号按钮：次按钮');
   t1 = await tones(); await pg.click('#fs-up'); await sleep(300);
   ok(await tones() - t1 === 1, '字号按钮：一次点击只响一声（App 的点击音不重复）', `${await tones() - t1}`);
-  await pg.mouse.click(5, 790); await sleep(200);
+  await pg.click('#menu-pop', { position: { x: 10, y: 700 } }); await sleep(200);
   // 项目设置页、弹窗
-  const pid = await pg.evaluate(() => location.hash.split('/')[2]);
+  const pid = 'lp-demo-boki3';
+  ok(await pg.locator('#menu-pop').isHidden(), '点菜单外关闭菜单');
   await nav('#/pm/' + pid);
   un = await untagged(); ok(!un.length, '项目设置页：可点的元素都有类型', un.join(' '));
   ok(await type('a.list-item') === 'row' && await type('#save') === 'secondary' && await type('#del') === 'secondary', '项目设置：入口是列表行，小按钮、删除是次按钮');
   const up0 = pg.locator('button[data-mv="0"][data-d="-1"]');
-  { const rb = await up0.boundingBox(); await pg.mouse.move(rb.x + 5, rb.y + 5); await pg.mouse.down(); const pr = await up0.evaluate(el => el.classList.contains('is-pressed')); await pg.mouse.up();
+  { await up0.scrollIntoViewIfNeeded(); await pg.evaluate(() => window.scrollBy(0, 200)); const rb = await up0.boundingBox(); await pg.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2); await pg.mouse.down(); const pr = await up0.evaluate(el => el.classList.contains('is-pressed')); await pg.mouse.up();
     ok(await up0.isDisabled() && !pr && await up0.evaluate(el => getComputedStyle(el).opacity) === '0.45', '不能点的按钮（第一章「上移」）：按下没有反馈，透明度 45%'); }
+  ok(await pg.evaluate(() => location.hash) === '#/pm/' + pid, '按不能点的按钮后仍在项目设置页');
   await pg.click('#add-c'); await sleep(300);
   ok(await type('.modal-card .o') === 'primary' && await type('.modal-card .c') === 'secondary', '弹窗：确定是主按钮，取消是次按钮');
   un = await untagged(); ok(!un.length, '弹窗：按钮都有类型', un.join(' '));
