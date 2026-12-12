@@ -117,7 +117,7 @@ const SOUNDS = {
 // fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
 function playSound(kind, fromPress = false) {
   try {
-    if (!fromPress && kind === "click" && pressedRecently()) return;
+    if (!fromPress && (kind === "click" || kind === "navigate") && pressedRecently()) return; // 上一题 / 下一题按钮的翻页音也算同一次点击
     const vol = soundVolume(); if (!vol) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     audioCtx ||= new AC();

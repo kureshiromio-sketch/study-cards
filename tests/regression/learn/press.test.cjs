@@ -91,6 +91,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   un = await untagged(); ok(!un.length, '模拟考：可点的元素都有类型', un.join(' '));
   for (let i = 0; i < 15 && !(await pg.locator('.opt').count()); i++) { await pg.click('#next'); await sleep(400); }
   ok(await type('.opt') === 'secondary' && await type('#next') === 'primary', '模拟考：选项是次按钮，下一题是主按钮');
+  t1 = await tones(); await pg.click('#next'); await sleep(400);
+  ok(await tones() - t1 === 1, '模拟考「下一题」：一次点击只响一声（翻页音不叠加）', `${await tones() - t1}`);
+  await pg.click('#prev'); await sleep(400);
   t1 = await tones(); await pg.locator('.opt').first().click(); await sleep(300);
   ok(await tones() - t1 === 1, '模拟考选项：响一声点击音', `${await tones() - t1}`);
   await nav('#/exam/' + pid + '/sheet');
