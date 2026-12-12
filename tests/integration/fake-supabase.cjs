@@ -110,7 +110,10 @@ async function learnGen(st) {
     const r = await ai.handle(u, init);
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } });
   };
-  handle = hm.createHandler({ getUser: async tok => { const c = decode(tok); return c?.sub ? { id: c.sub } : null; }, rpc: db.rpc, fetch: fetchImpl, internalKey: 'service-test', selfUrl: SELF, allowedOrigins: [], log: () => {} });
+  // 自定义接口地址检查：和线上一样用 ai-proxy 的 checkBaseUrl / isPublicIp；域名解析用 st.dns（默认解析成一个公网地址）
+  const px = await import(require('path').join(__dirname, '../../supabase/functions/ai-proxy/handler.js'));
+  const checkBase = hm.makeCheckBase({ checkBaseUrl: px.checkBaseUrl, isPublicIp: px.isPublicIp, resolve: async h => (st.dns && h in st.dns ? st.dns[h] : ['93.184.216.34']) });
+  handle = hm.createHandler({ getUser: async tok => { const c = decode(tok); return c?.sub ? { id: c.sub } : null; }, rpc: db.rpc, fetch: fetchImpl, internalKey: 'service-test', selfUrl: SELF, allowedOrigins: [], log: () => {}, checkBase });
   st.lg = { db, ai, handle, track, kicks: 0, settle: async () => { for (let i = 0; i < 200 && pending.size; i++) await Promise.allSettled([...pending]); } };
   return st.lg;
 }

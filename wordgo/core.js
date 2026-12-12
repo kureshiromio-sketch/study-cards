@@ -243,3 +243,51 @@ export function pickDistractors(rightMeanings, candidates, n = 3) {
   }
   return out;
 }
+
+// ---------- 流式返回（#42）：例句一句一句显示 ----------
+// AI 还没写完的 JSON 里，取出已经写完整的例句对象 {"en":…,"m":…,"p":…}（按出现顺序）。
+// 只认 "s"（或 "sentences"）数组里的对象；没写完的最后一个对象不算
+export function partialSentences(text) {
+  text = String(text || "");
+  const out = [];
+  const start = text.search(/"(?:s|sentences)"\s*:\s*\[/);
+  if (start < 0) return out;
+  let i = text.indexOf("[", start) + 1;
+  while (i < text.length) {
+    while (i < text.length && /[\s,]/.test(text[i])) i++;
+    if (text[i] !== "{") break; // 数组结束（]）或者还没写到
+    let depth = 0, inStr = false, esc = false, j = i;
+    for (; j < text.length; j++) {
+      const ch = text[j];
+      if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true; else if (ch === "{") depth++; else if (ch === "}") { depth--; if (!depth) break; }
+    }
+    if (j >= text.length) break; // 这个对象还没写完
+    try { const o = JSON.parse(text.slice(i, j + 1)); if (o && typeof o.en === "string" && o.en.trim()) out.push(o); } catch {}
+    i = j + 1;
+  }
+  return out;
+}
+// 一次请求几个词时：按 "word" 分段，各段取出写完整的例句 → [{ word, s: [...] }]（"word" 要写在 "s" 前面，提示词里的格式就是这样）
+export function partialItems(text) {
+  text = String(text || "");
+  const re = /"word"\s*:\s*"((?:[^"\\]|\\.)*)"/g; const marks = [];
+  for (let m; (m = re.exec(text));) { try { marks.push({ word: JSON.parse(`"${m[1]}"`), at: m.index }); } catch {} }
+  return marks.map((m, i) => ({ word: m.word, s: partialSentences(text.slice(m.at, i + 1 < marks.length ? marks[i + 1].at : text.length)) }));
+}
+// 服务器推送事件（text/event-stream）的一段文字 → 新增的正文。OpenAI 兼容接口：choices[0].delta.content；Claude：content_block_delta 的 delta.text
+// （思考块的 thinking_delta 不算正文）；Claude 的结束原因在 message_delta 的 delta.stop_reason。
+// buf 是上次没处理完的半行；返回 { text, buf, stop }
+export function sseText(buf, chunk) {
+  const lines = (buf + chunk).split(/\r?\n/); const rest = lines.pop();
+  let text = "", stop = "";
+  for (const l of lines) {
+    const m = l.match(/^data:\s?(.*)$/); if (!m || m[1] === "[DONE]") continue;
+    try {
+      const j = JSON.parse(m[1]);
+      text += j.choices?.[0]?.delta?.content || (j.type === "content_block_delta" && j.delta?.type !== "thinking_delta" ? j.delta?.text || "" : "");
+      if (j.type === "message_delta" && j.delta?.stop_reason) stop = j.delta.stop_reason;
+    } catch {}
+  }
+  return { text, buf: rest, stop };
+}

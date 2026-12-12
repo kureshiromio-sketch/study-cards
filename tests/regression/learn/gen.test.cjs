@@ -257,10 +257,19 @@ function makePdf(text) {
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已完成/, 15000), '停止后重新开始 → 完成');
-  // R28-23：服务商为「其他（OpenAI 兼容接口）」时不能开始，并说明原因
-  st.aiKey('a@test', 'custom', 'sk-custom-1234', 'https://llm.example.com/v1'); st.ai.prefs[UA].provider = 'custom'; st.ai.prefs[UA].models.custom = 'm1';
+  // Issue #47：服务商为「其他（OpenAI 兼容接口）」时可以生成；云端检查接口地址，解析到内网时出错并说明原因，不发请求
+  st.dns = { 'intra.example.com': ['10.0.0.5'] };
+  st.aiKey('a@test', 'custom', 'sk-custom-1234', 'https://intra.example.com/v1'); st.ai.prefs[UA].provider = 'custom'; st.ai.prefs[UA].models.custom = 'm1';
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
-  ok(await pg.locator('#gstart').isDisabled() && /AI 生成暂不支持自定义接口，请选择其他服务商/.test(await body()), '自定义接口：开始按钮禁用，并提示改用其他服务商');
+  ok(!(await pg.locator('#gstart').isDisabled()) && !/暂不支持自定义接口/.test(await body()) && /m1/.test(await text('.kv a')), '自定义接口：可以开始，显示所选模型', await text('.kv a'));
+  const up0 = st.ai.upstream.length;
+  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
+  await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
+  ok(/接口地址须为公网地址/.test(await body()) && st.ai.upstream.length === up0, '自定义接口解析到内网：任务出错并提示「接口地址须为公网地址」，不发请求', (await body()).slice(0, 60).replace(/\n/g, ' '));
+  await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
+  st.aiKey('a@test', 'custom', 'sk-custom-1234', 'https://llm.example.com/v1');
+  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
+  ok(await waitText(/章节待确认/, 15000) && st.ai.upstream.length > up0 && st.ai.upstream.slice(up0).every(u => u.url.startsWith('https://llm.example.com/v1/')), '自定义接口公网地址：正常生成到「章节待确认」，请求发到该接口');
   st.ai.prefs[UA].provider = 'openai';
   // R28-25：开始生成后离开生成页（页面内跳转，不重新加载），云端写好章节后再回来：首页、章节、确认后的状态都要是新的
   { const hnav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(1000); };
