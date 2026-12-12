@@ -502,3 +502,13 @@ body[data-page="hello"] #tabs, body[data-page="hello"] #menu-btn, body[data-page
 .onb #onb-next { margin-top: 8px; }
 .rec-tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--pop-soft); color: var(--pop-text); margin-left: 4px; vertical-align: 1px; }
 @media (prefers-reduced-motion: reduce) { .hello, .hello-txt .h-l, .onb-bar div { transition: none; } }
+/* 底部弹层统一动效（#105，T-37）：每轮新词数、确认框等 .menu 也和查词卡、清单一样滑入滑出 */
+.menu:not(.opts-sheet) { animation: ws-fade 200ms ease-out; }
+.menu:not(.opts-sheet) > .box { animation: ws-in 320ms cubic-bezier(.2,.9,.3,1.12); }
+.menu.menu-out { animation: ws-fade 200ms ease-in reverse forwards; pointer-events: none; }
+.menu.menu-out > .box { animation: ws-out 200ms ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { .menu:not(.opts-sheet), .menu:not(.opts-sheet) > .box, .menu.menu-out, .menu.menu-out > .box { animation: none; } }
+/* 词库清单（T-34）：筛选和去除入口在标题下面，不随列表滚动 */
+.ls-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ls-tools .chips { margin: 0; flex: 1; }
+.ls-remove { margin-left: auto; }

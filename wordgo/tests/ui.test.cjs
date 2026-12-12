@@ -1968,6 +1968,74 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE); await p.waitForSelector('.est-card'); const t = (await p.textContent('.est-card')).replace(/\s+/g, ' ');
       ok('T62 可信度低：首页不显示单一数字，只显示估计范围并标「可信度低」', t.includes(`${low.lo.toLocaleString('en-US')}–${low.hi.toLocaleString('en-US')}`) && /可信度低/.test(t) && !t.includes(` ${low.est.toLocaleString('en-US')} `), t);
       await c.close(); }
+    // T85 返回和浏览记录（#105）：点词库名拉出清单（筛选、去除入口）；返回 = 回到来的地方，一次就回；弹层开着时系统返回只关弹层；App 返回和系统返回交替不打转；底部弹层有滑入动效
+    { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_fulltest1', { ...fullRec, completedAt: Date.now() - 3600000 })] });
+      const hs = () => p.evaluate(() => ({ hash: location.hash || '#/', sheet: history.state?.sheet || 0, i: history.state?.i }));
+      await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      await p.click('.book-name a'); await p.waitForSelector('.lsheet .ls-chips'); await p.waitForTimeout(400);
+      const s1 = await p.evaluate(() => ({ title: document.querySelector('.lsheet .vb-head b').textContent, chips: [...document.querySelectorAll('.ls-chips .chip')].map(x => x.textContent.replace(/\s*\d+$/, '')), rm: !!document.querySelector('#ls-remove'), rows: document.querySelectorAll('.lsheet .lrow').length, n: document.querySelector('#ls-n').textContent, hash: location.hash, anim: getComputedStyle(document.querySelector('.lsheet')).animationName }));
+      ok('T85 主页点词库名：不跳页，从底部拉出该词库清单（全部/未学习/学习中/已掌握、按测验结果去除）', /^(#\/)?$/.test(s1.hash) && /四级/.test(s1.title) && s1.chips.join() === '全部,未学习,学习中,已掌握' && s1.rm && s1.rows > 0 && /\d+ 个单词/.test(s1.n) && s1.anim === 'ws-in', JSON.stringify(s1));
+      await p.click('.ls-chips .chip[data-f="mastered"]'); await p.waitForTimeout(150);
+      const s2 = await p.evaluate(() => ({ rows: document.querySelectorAll('.lsheet .lrow').length, empty: !!document.querySelector('.lsheet .ls-list .empty'), n: document.querySelector('#ls-n').textContent, on: document.querySelector('.ls-chips .chip.on')?.dataset.f }));
+      await p.click('.ls-chips .chip[data-f="all"]'); await p.waitForTimeout(150);
+      const rowsAll = await p.$$eval('.lsheet .lrow', a => a.length);
+      ok('T85 筛选「已掌握」（没有）→ 暂无单词、0 个；切回「全部」列表回来', s2.rows === 0 && s2.empty && s2.n === '0 个单词' && s2.on === 'mastered' && rowsAll === s1.rows, JSON.stringify({ s2, rowsAll }));
+      await p.goBack(); await p.waitForTimeout(500);
+      const s3 = { ...(await hs()), sheet: !!(await p.$('.lsheet')), home: !!(await p.$('.est-card')) };
+      ok('T85 清单开着按系统返回：只关清单，留在主页', !s3.sheet && s3.home && s3.hash === '#/', JSON.stringify(s3));
+      await p.click('.book-name a'); await p.waitForSelector('.lsheet'); await p.waitForTimeout(400);
+      await p.mouse.click(200, 30); await p.waitForTimeout(600);
+      const s4 = await hs();
+      ok('T85 点遮罩关闭清单后，弹层那条记录也退掉（再按返回不会白按一次）', !(await p.$('.lsheet')) && s4.sheet === 0 && s4.hash === '#/', JSON.stringify(s4));
+      // 去除：清单 → 按测验结果去除 → 返回一次回主页；去除完成也回主页
+      await p.click('.book-name a'); await p.waitForSelector('#ls-remove'); await p.waitForTimeout(400);
+      await p.click('#ls-remove'); await p.waitForSelector('#rm-go');
+      const s5 = await hs();
+      await p.click('#back'); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      const s6 = await hs();
+      ok('T85 从清单进「按测验结果去除」，左上返回一次就回主页', /\/remove$/.test(s5.hash) && s6.hash === '#/' && s6.sheet === 0 && !(await p.$('.lsheet')), JSON.stringify({ s5, s6 }));
+      await p.click('.book-name a'); await p.waitForSelector('#ls-remove'); await p.waitForTimeout(400); await p.click('#ls-remove'); await p.waitForSelector('#rm-go');
+      await p.click('#rm-go'); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      ok('T85 去除完成回到来的页面（主页）', (await hs()).hash === '#/');
+      // 学习计划 → 词库列表 → 返回 → 返回：每次一步；App 返回后再用系统返回，不会跳回刚离开的页面
+      await p.click('#book-more'); await p.waitForSelector('#pl-book'); await p.click('#pl-book'); await p.waitForSelector('.bookrow');
+      await p.click('#back'); await p.waitForSelector('#pl-book'); const a1 = (await hs()).hash;
+      await p.goBack(); await p.waitForSelector('.est-card'); await p.waitForTimeout(200); const a2 = (await hs()).hash;
+      ok('T85 主页 → 学习计划 → 词库列表：App 返回回学习计划，接着系统返回回主页（不打转）', a1 === '#/plan' && a2 === '#/', JSON.stringify({ a1, a2 }));
+      // 词库列表选完：回到来的页面
+      await p.click('#book-more'); await p.waitForSelector('#pl-book'); await p.click('#pl-book'); await p.waitForSelector('.bookrow');
+      await p.click('.bookrow:has-text("六级词汇")'); await p.waitForSelector('#pl-book'); await p.waitForTimeout(200);
+      await p.click('#back'); await p.waitForSelector('.est-card'); await p.waitForTimeout(200);
+      ok('T85 学习计划「更换」选完词库回学习计划，再返回一次回主页', (await hs()).hash === '#/' && /六级/.test(await p.textContent('.book-name')));
+      // 每轮新词数：底部弹层滑入；系统返回只关弹层
+      await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]'); await p.waitForTimeout(100);
+      const an = await p.$eval('.menu .box', e => getComputedStyle(e).animationName);
+      await p.goBack(); await p.waitForTimeout(500);
+      ok('T85 每轮新词数弹层从底部滑入；系统返回只关弹层、留在主页', an === 'ws-in' && !(await p.$('.menu')) && (await hs()).hash === '#/' && !!(await p.$('.est-card')), an);
+      await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]'); await p.click('.menu button[data-i="2"]'); await p.waitForTimeout(500);
+      ok('T85 选了每轮数量：弹层滑出关闭，记录退掉，数字更新', !(await p.$('.menu')) && (await hs()).sheet === 0 && (await p.textContent('#round-edit b')) === '20');
+      // ☰ 菜单：系统返回只关菜单
+      await p.click('#menu-btn'); await p.waitForSelector('.opts-sheet'); await p.goBack(); await p.waitForTimeout(400);
+      ok('T85 ☰ 菜单开着按系统返回：只关菜单，留在原页面', !(await p.$('.opts-sheet')) && (await hs()).hash === '#/' && !!(await p.$('.est-card')));
+      // 直接打开的页面（没有来源）：返回去上级页面
+      await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('#back'); await p.waitForSelector('#pl-book');
+      ok('T85 直接打开词库列表：返回去学习计划（没有来源时去上级）', (await hs()).hash === '#/plan');
+      ok('T85 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T85b 手机：清单下滑关闭；减少动态效果时弹层直接出现
+    { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_fulltest1', fullRec)], mobile: 390 });
+      await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      await p.tap('.book-name a'); await p.waitForSelector('.lsheet'); await p.waitForTimeout(450);
+      const cdp = await c.newCDPSession(p); const bar = await p.$eval('.lsheet .wsheet-bar', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 4]; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bar[0], y: bar[1], id: 1 }] });
+      for (let k = 1; k <= 6; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: bar[0], y: bar[1] + k * 30, id: 1 }] }); await p.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(700);
+      ok('T85b 手机：词库清单下滑关闭，记录退掉，留在主页', !(await p.$('.lsheet')) && (await p.evaluate(() => (history.state?.sheet || 0) === 0 && /^(#\/)?$/.test(location.hash))));
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.tap('#round-edit'); await p.waitForSelector('.menu .box');
+      ok('T85b 减少动态效果：底部弹层直接出现（无动效）', (await p.$eval('.menu .box', e => getComputedStyle(e).animationName)) === 'none');
+      ok('T85b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
     // T63 按测验结果去除：用户自己勾选或整段去除，可以恢复；去除的词不算已掌握、不进学习
     { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_fulltest1', { ...fullRec, completedAt: Date.now() - 3600000 })] });
       const BK = '#/book/' + encodeURIComponent('tag:cet4');

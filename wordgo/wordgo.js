@@ -91,10 +91,13 @@ function confirmBox(text, ok = "确定", cancel = "取消") {
   return new Promise(res => {
     const m = document.createElement("div"); m.className = "menu";
     m.innerHTML = `<div class="box"><div class="confirm-text">${esc(text).replace(/\n/g, "<br>")}</div><button data-v="1">${esc(ok)}</button><button class="ghost" data-v="0">${esc(cancel)}</button></div>`;
-    const done = v => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); res(v === null || !sameCtx(c0, ctxNow()) ? null : v); };
+    let rel = null;
+    const done = (v, popped) => { if (!m.isConnected || m.classList.contains("menu-out")) return; fadeOutMenu(m); openBoxes.delete(done);
+      const r = v === null || !sameCtx(c0, ctxNow()) ? null : v; (popped || !rel ? Promise.resolve() : rel()).then(() => res(r)); };
     openBoxes.add(done);
     m.onclick = e => { const v = e.target.closest("button")?.dataset.v; if (v != null) done(v === "1"); };
     document.body.appendChild(m);
+    rel = trackSheet(() => done(false, true)); swipeClose($(".box", m), null, () => done(false));
   });
 }
 function menuPick(title, labels) {
@@ -102,10 +105,13 @@ function menuPick(title, labels) {
   return new Promise(res => {
     const m = document.createElement("div"); m.className = "menu";
     m.innerHTML = `<div class="box"><div class="muted">${esc(title)}</div>${labels.map((l, i) => `<button class="secondary" data-i="${i}">${esc(l)}</button>`).join("")}<button class="ghost" data-i="-1">取消</button></div>`;
-    const done = v => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); res(v === null || !sameCtx(c0, ctxNow()) ? -1 : v); };
+    let rel = null;
+    const done = (v, popped) => { if (!m.isConnected || m.classList.contains("menu-out")) return; fadeOutMenu(m); openBoxes.delete(done);
+      const r = v === null || !sameCtx(c0, ctxNow()) ? -1 : v; (popped || !rel ? Promise.resolve() : rel()).then(() => res(r)); };
     openBoxes.add(done);
     m.onclick = e => { const i = e.target.closest("button")?.dataset.i; if (e.target === m || i != null) done(i == null ? -1 : +i); };
     document.body.appendChild(m);
+    rel = trackSheet(() => done(-1, true)); swipeClose($(".box", m), null, () => done(-1));
   });
 }
 
@@ -194,7 +200,7 @@ const store = createStore({
   // 换账号、退出、别的标签换了账号：作废所有后台任务和背词/测试会话，离开背词页（R17-01）
   onCancel: () => {
     bumpEpoch(); closeBoxes();
-    if (booted) { try { V().innerHTML = ""; } catch {} if (!/^#\/(settings)?$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/"); }
+    if (booted) { try { V().innerHTML = ""; } catch {} if (!/^#\/(settings)?$/.test(location.hash)) { history.replaceState({ i: 0 }, "", location.pathname + "#/"); navIdx = 0; } }
   },
   onAccount: () => { sbUser = store.user; curOwner = store.owner; locked = store.locked; knownCache = null; wordsCache.clear(); if (booted) { route(); refreshAI(); } },
   onData: info => {
@@ -1201,12 +1207,13 @@ function say(text, auto, el) {
 // 没有标题栏：右上角固定「☰」菜单；二级页面左上角有小返回图标（系统返回手势同样有效）
 const view = { name: "", gen: 0, filter: null, vb: { all: false, open: new Set() }, vbEdit: null };
 function setTop(back) {
-  const b = $("#back"); b.hidden = !back; b.onclick = back ? () => { location.hash = back; } : null;
+  const b = $("#back"); b.hidden = !back; b.onclick = back ? () => goBack(back) : null;
   document.body.classList.toggle("has-back", !!back);
 }
 // 「☰」菜单：音效音量、字号、朗读、显示、单词卡片各部分；改动立即生效
+let closeOpts = null;
 function openMenu() {
-  const cur = $(".opts-sheet"); if (cur) return cur.remove();
+  if (closeOpts) return closeOpts();
   sfx("click");
   const sw = (attr, label, on) => `<label class="chk" data-press="switch"><span class="grow">${label}</span><input type="checkbox" role="switch" ${attr} ${on ? "checked" : ""}></label>`;
   const m = document.createElement("div"); m.className = "menu opts-sheet";
@@ -1223,8 +1230,11 @@ function openMenu() {
     ${CARD_PARTS.map(([k, t]) => sw(`data-show="${k}"`, t, settings["show" + k] !== false)).join("")}
   </div>`;
   document.body.appendChild(m);
+  let rel = null;
+  const done = popped => { if (!m.isConnected) return; m.remove(); if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); };
+  closeOpts = done; rel = trackSheet(() => done(true));
   const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
-  m.onclick = e => { if (e.target === m) m.remove(); };
+  m.onclick = e => { if (e.target === m) done(); };
   $("#o-vol", m).oninput = e => { set({ soundVolume: +e.target.value }); $("#o-vol-v", m).textContent = settings.soundVolume; };
   $("#o-vol", m).onchange = () => sfx("correct");
   $("#o-fs", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ fontScale: +b.dataset.v }); };
@@ -1268,7 +1278,7 @@ function switchLang(L) {
   curLang = L; dict = dicts[L] ||= newDict();
   try { localStorage.setItem(LANG_KEY, L); } catch {}
   knownCache = null; wordsCache.clear();
-  if (location.hash === "#/" || location.hash === "") route(); else location.hash = "#/";
+  if (location.hash === "#/" || location.hash === "") route(); else replaceHash("#/");
 }
 async function homeView(g) {
   setTop(null); setTab("home");
@@ -1277,7 +1287,7 @@ async function homeView(g) {
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>暂无词库</h2></div>`;
     bindLangBtn(); return;
   }
-  if (needOnboard()) { location.replace("#/hello"); return; } // 第一次进入这门语言：先欢迎和几个问题（#104）
+  if (needOnboard()) { replaceHash("#/hello"); return; } // 第一次进入这门语言：先欢迎和几个问题（#104）
   if (!testReady()) {
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>词汇量测试</h2>
       <button id="go-test" class="big">开始测试</button><button id="no-test" class="ghost">跳过</button></div>`;
@@ -1317,8 +1327,50 @@ async function homeView(g) {
   $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; }; // #73：直接打开学习计划页
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
   const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b.id); };
+  $(".book-name a", V()).onclick = e => { e.preventDefault(); openListSheet("book", b.id); };
   $$(".stat-btn", V()).forEach(el => { el.onclick = () => open(el); el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(el); } }; });
   topUp(); // 空闲时为接下来要学的词备好例句
+}
+
+// ---------- 浏览记录（#105）：返回 = 回到来的地方；弹层开着时侧滑返回只关弹层 ----------
+// 每条 App 内的记录在 history.state 里记一个序号 i（第一页 0，往后每进一页 +1）；弹层打开时在同一网址再记一条 sheet 记录。
+// 返回按钮：序号 > 0 就后退一步（和系统侧滑同一套记录，不会来回打转）；没有来源（直接打开的页面）才去写死的上级页面。
+// 改浏览记录的操作排成一队（histQ），免得「关弹层的后退」和紧接着的跳转、开下一个弹层互相吃掉
+let navIdx = 0, pendingIdx = null, histQ = Promise.resolve();
+const hq = f => (histQ = histQ.then(f, f));
+function stampNav() {
+  const st = history.state || {};
+  if (st.i == null) { const i = pendingIdx ?? (view.at != null ? navIdx + 1 : 0); history.replaceState({ ...st, i }, "", location.href); navIdx = i; }
+  else navIdx = st.i;
+  pendingIdx = null;
+}
+// 换掉当前这一页（不新增记录）：跳转、纠正网址用
+function replaceHash(h) { return hq(() => { pendingIdx = navIdx; location.replace(h); }); }
+function goBack(fallback) { return hq(() => { if (navIdx > 0 && (history.state?.i ?? 0) > 0) history.back(); else { pendingIdx = navIdx; location.replace(fallback); } }); }
+// 从弹层里跳到别的页面：用新页面换掉弹层那条记录，返回时直接回到打开弹层的页面
+function sheetNav(h) { return hq(() => { pendingIdx = navIdx + 1; location.replace(h); }); }
+// 弹层的浏览记录：打开时记一条；侧滑返回（回到更早的记录）就调用 close()；用界面关掉时调用返回的 release()，把这条记录退掉
+function trackSheet(close) {
+  let lvl = 0, live = true;
+  const onPop = () => { if (live && lvl && (history.state?.sheet || 0) < lvl) { live = false; removeEventListener("popstate", onPop); close(); } };
+  hq(() => { if (!live) return; const st = history.state || {}; lvl = (st.sheet || 0) + 1; history.pushState({ ...st, sheet: lvl }, "", location.href); addEventListener("popstate", onPop); });
+  return () => {
+    if (!live) return histQ; live = false; removeEventListener("popstate", onPop);
+    return hq(() => {
+      if (!lvl || (history.state?.sheet || 0) !== lvl) return;
+      return new Promise(res => { const t = setTimeout(res, 400); addEventListener("popstate", () => { clearTimeout(t); res(); }, { once: true }); history.back(); });
+    });
+  };
+}
+// 底部弹层统一动效：遮罩 200ms 淡入、弹层 320ms 滑入（轻微回弹，CSS）；关闭 200ms 滑出；减少动态效果时直接显示、直接去掉
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function fadeOutMenu(m) { m.classList.add("menu-out"); m.onclick = null; if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 200); }
+// 下滑关闭：内容已在最顶上（或从把手处拉）时跟手下移，松手超过 80px 关闭，否则弹回
+function swipeClose(sh, scroller, done) {
+  let sy = null, dy = 0;
+  sh.addEventListener("touchstart", e => { sy = !scroller || scroller.scrollTop <= 0 || !scroller.contains(e.target) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  sh.addEventListener("touchmove", e => { if (sy == null) return; dy = e.touches[0].clientY - sy; if (dy > 0) { e.preventDefault(); sh.style.transition = "none"; sh.style.transform = `translateY(${dy}px)`; } else if (dy < -8) sy = null; }, { passive: false });
+  sh.addEventListener("touchend", () => { if (sy == null) return; sy = null; sh.style.transition = "transform 200ms ease-out"; if (dy > 80) done(); else sh.style.transform = ""; }, { passive: true });
 }
 
 // ---------- 主页清单弹层（#95）：从底部拉出，向下滑或点遮罩关闭；只看，不改学习状态 ----------
@@ -1345,38 +1397,52 @@ function vocabBandsHTML() {
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller) {
+  box.innerHTML = ""; if (scroller._more) scroller.removeEventListener("scroll", scroller._more);
   let i = 0; const more = () => { if (i >= words.length) return; box.insertAdjacentHTML("beforeend", words.slice(i, i + 200).map(listRowHTML).join("")); i += 200; };
-  more(); scroller.addEventListener("scroll", () => { if (scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 600) more(); }, { passive: true });
+  scroller._more = () => { if (scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 600) more(); };
+  more(); scroller.addEventListener("scroll", scroller._more, { passive: true });
+}
+// 词库清单（主页点词库名，T-34）：全部 / 未学习 / 学习中 / 已掌握，和「按测验结果去除」入口
+const BOOK_GROUPS = ["all", "new", "learning", "mastered"];
+function bookListData(bookId) {
+  const list = bookEntries(bookId).map(x => ({ ...x, st: wordStatus(x.w, bookId) })).filter(x => x.st !== "removed");
+  return { list, cnt: k => list.filter(x => inGroup(k, x)).length, words: k => list.filter(x => inGroup(k, x)).map(x => x.w) };
 }
 function openListSheet(kind, bookId) {
   closeBoxes(); // 列表行类控件按规格不出声（#91）
-  const isVocab = kind === "vocab";
-  const words = isVocab ? [] : homeListWords(kind, bookId);
+  const isVocab = kind === "vocab", isBook = kind === "book";
+  const bd = isBook ? bookListData(bookId) : null; let filt = "all";
+  const words = isVocab ? [] : isBook ? bd.words(filt) : homeListWords(kind, bookId);
+  const title = isBook ? bookById(bookId)?.name || "" : LIST_TITLE[kind];
+  const chipsHTML = () => `<div class="chips ls-chips">${BOOK_GROUPS.map(k => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${GROUPS[k]} ${bd.cnt(k)}</button>`).join("")}</div>${knownInfo().last ? `<button id="ls-remove" class="ghost small ls-remove">按测验结果去除</button>` : ""}`;
   const m = document.createElement("div"); m.className = "wsheet-mask list-mask";
-  m.innerHTML = `<div class="wsheet lsheet" role="dialog" aria-label="${LIST_TITLE[kind]}"><div class="wsheet-bar"></div>
-    <div class="vb-head">${isVocab ? "" : `<button class="eye" id="ls-all" aria-label="显示全部释义" aria-pressed="false">${EYE}</button>`}<b>${LIST_TITLE[kind]}</b><span class="muted">${isVocab ? "" : `${words.length} 个单词`}</span></div>
-    <div class="ls-body">${isVocab ? vocabBandsHTML() || `<div class="empty muted">暂无测试结果</div>` : words.length ? `<div class="vb ls-list"></div>` : `<div class="empty muted">暂无单词</div>`}</div></div>`;
+  m.innerHTML = `<div class="wsheet lsheet" role="dialog" aria-label="${esc(title)}"><div class="wsheet-bar"></div>
+    <div class="vb-head">${isVocab ? "" : `<button class="eye" id="ls-all" aria-label="显示全部释义" aria-pressed="false">${EYE}</button>`}<b>${esc(title)}</b><span class="muted" id="ls-n">${isVocab ? "" : `${words.length} 个单词`}</span></div>
+    ${isBook ? `<div class="ls-tools">${chipsHTML()}</div>` : ""}
+    <div class="ls-body">${isVocab ? vocabBandsHTML() || `<div class="empty muted">暂无测试结果</div>` : words.length || isBook ? `<div class="vb ls-list"></div>` : `<div class="empty muted">暂无单词</div>`}</div></div>`;
   const sh = $(".lsheet", m), body = $(".ls-body", m);
-  const done = () => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
+  let rel = null;
+  const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
     m.className = "wsheet-mask-out list-mask"; sh.className = "wsheet-out lsheet"; m.onclick = null;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) m.remove(); else setTimeout(() => m.remove(), 200);
-    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; };
+    if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 200);
+    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; if (popped !== true) rel?.(); };
   openBoxes.add(done); closeSheet = done;
   document.body.appendChild(m);
-  if (!isVocab && words.length) fillRows($(".ls-list", m), words, body);
+  rel = trackSheet(() => done(true));
+  const fill = ws => { const box = $(".ls-list", m); fillRows(box, ws, body); if (!ws.length) box.innerHTML = `<div class="empty muted">暂无单词</div>`; $("#ls-n", m).textContent = `${ws.length} 个单词`; };
+  if (!isVocab && (words.length || isBook)) fill(words);
   let all = false;
   const setOpen = (r, on) => { r.classList.toggle("open", on); const y = $(".eye", r); y.classList.toggle("on", on); y.setAttribute("aria-pressed", on); };
   m.onclick = e => {
     if (e.target === m) return done();
+    const f = e.target.closest("[data-f]");
+    if (f) { filt = f.dataset.f; $(".ls-tools", m).innerHTML = chipsHTML(); fill(bd.words(filt)); body.scrollTop = 0; if (all) requestAnimationFrame(() => $$(".lrow", m).forEach(r => setOpen(r, true))); return; }
+    if (e.target.closest("#ls-remove")) return sheetNav(`#/book/${encodeURIComponent(bookId)}/remove`);
     if (e.target.closest("#ls-all")) { all = !all; const b = $("#ls-all", m); b.classList.toggle("on", all); b.setAttribute("aria-pressed", all); sh.classList.toggle("all-open", all); $$(".lrow", m).forEach(r => setOpen(r, all)); return; }
     const row = e.target.closest(".lrow"); if (row) setOpen(row, !row.classList.contains("open"));
   };
   m.onkeydown = e => { if (e.key === "Escape") done(); };
-  // 向下滑关闭：列表已在最顶上（或从顶部把手处拉）时跟手下移，松手超过 80px 关闭，否则弹回
-  let sy = null, dy = 0;
-  sh.addEventListener("touchstart", e => { sy = body.scrollTop <= 0 || !body.contains(e.target) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
-  sh.addEventListener("touchmove", e => { if (sy == null) return; dy = e.touches[0].clientY - sy; if (dy > 0) { e.preventDefault(); sh.style.transition = "none"; sh.style.transform = `translateY(${dy}px)`; } else if (dy < -8) sy = null; }, { passive: false });
-  sh.addEventListener("touchend", () => { if (sy == null) return; sy = null; sh.style.transition = ""; if (dy > 80) done(); else sh.style.transform = ""; }, { passive: true });
+  swipeClose(sh, body, done); // 向下滑关闭
 }
 async function editRound() {
   const c = conf();
@@ -1453,7 +1519,7 @@ function onbFinish(g) {
   const book = bookById("tag:" + (tag || ONB_DEFAULT_BOOK[L])) ? "tag:" + (tag || ONB_DEFAULT_BOOK[L]) : DEF_BOOK[L];
   setConf({ book, round: A.time || 10, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, rec, at: Date.now() } });
   onb.a = null; onb.step = 0;
-  if (g === view.gen) location.replace("#/");
+  if (g === view.gen) replaceHash("#/");
 }
 
 // ---------- 词汇量测试 V2：快速 / 完整（vocab-test-v2.js；进度存在本机，可以中途离开再继续）----------
@@ -1477,8 +1543,8 @@ async function testView(g, mode) {
     V().innerHTML = `<div class="card hero center">${mascot()}<h2>词汇量测试</h2>
       <button id="t-quick" class="big">${has("quick") ? "继续快速测试" : "快速测试"}</button>
       <button id="t-full" class="big">${has("full") ? "继续完整测试" : "完整测试"}</button></div>`;
-    $("#t-quick").onclick = () => { sfx("click"); location.hash = "#/test/quick"; };
-    $("#t-full").onclick = () => { sfx("click"); location.hash = "#/test/full"; };
+    $("#t-quick").onclick = () => { sfx("click"); replaceHash("#/test/quick"); };
+    $("#t-full").onclick = () => { sfx("click"); replaceHash("#/test/full"); };
     return;
   }
   document.body.classList.add("studying");
@@ -1585,14 +1651,14 @@ function vbEnterEdit(w) {
   // 手指在哪里松开都算（松开的位置可能已不在列表上）
   const up = () => { view.vbHeld = false; view.vbUpAt = Date.now(); removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); };
   addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
-  history.pushState({ vbEdit: 1 }, "", location.href);
+  history.pushState({ ...history.state, vbEdit: 1 }, "", location.href);
   sfx("click"); booksView(view.gen);
 }
 function vbExitEdit() { // 取消、移出完成：退回进入编辑模式前的那条历史记录（popstate 里清掉编辑状态）
   if (!view.vbEdit) return;
   if (history.state?.vbEdit) history.back(); else { view.vbEdit = null; booksView(view.gen); }
 }
-window.addEventListener("popstate", () => { if (view.vbEdit) { view.vbEdit = null; if (view.name === "books") booksView(view.gen); } });
+window.addEventListener("popstate", () => { if (view.vbEdit && !history.state?.vbEdit) { view.vbEdit = null; if (view.name === "books") booksView(view.gen); } });
 async function booksView(g) {
   setTop(null); setTab("books");
   if (!(await needDict(g))) return;
@@ -1829,18 +1895,18 @@ function openWordSheet(tk, guard) {
     ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">查看完整卡片</a>`
       : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">词库中没有这个词</p>`}</div>`;
   // 关闭：弹层 200ms 滑出（滑出期间换成 -out 类名，不再算打开的弹层）；减少动态效果时直接去掉
-  const done = () => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
+  let rel = null;
+  const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
     const sh = $(".wsheet", m); m.className = "wsheet-mask-out"; if (sh) sh.className = "wsheet-out"; m.onclick = null;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) m.remove(); else setTimeout(() => m.remove(), 200);
-    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); };
+    if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 200);
+    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); if (popped !== true) rel?.(); };
   openBoxes.add(done); closeSheet = done;
   m.onclick = e => { if (e.target === m && !guard?.blocks(e)) done(); }; // 松手带出的点击落在遮罩上，不算点遮罩关闭
-  $(".sheet-more", m)?.addEventListener("click", done);
-  // 下拉关闭
-  const sh = $(".wsheet", m); let sy = null;
-  sh.addEventListener("touchstart", e => { sy = sh.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-  sh.addEventListener("touchend", e => { if (sy != null && e.changedTouches[0].clientY - sy > 60) done(); sy = null; }, { passive: true });
+  // 查看完整卡片：用卡片页换掉弹层那条记录，卡片页返回直接回到原页面
+  $(".sheet-more", m)?.addEventListener("click", e => { e.preventDefault(); sheetNav(e.currentTarget.getAttribute("href")); });
+  swipeClose($(".wsheet", m), $(".wsheet", m), done);
   document.body.appendChild(m);
+  rel = trackSheet(() => done(true));
   if (known) {
     const sw = $(".say-w", m); sw.onclick = () => say(w, false, sw);
     bindVbBtn(w, "sh-vb");
@@ -1850,12 +1916,10 @@ function openWordSheet(tk, guard) {
 // 单词本里点开一个词
 async function wordView(g, raw) {
   // 从学习、词库列表等处打开完整卡片：返回回到原来的页面（R55-11）；从单词本或直接打开：回单词本
-  const from = view.from || "", inApp = /^#\/(learn|review|book|lex)(\/|$)/.test(from);
-  setTop(inApp ? from : "#/books"); setTab("books");
-  if (inApp) $("#back").onclick = () => history.back();
+  setTop("#/books"); setTab("books"); // 返回回到来的页面（学习、词库、单词本），直接打开时回单词本
   if (!(await needDict(g))) return;
   const w = toWord(raw);
-  if (!w) { location.hash = "#/books"; return; }
+  if (!w) { replaceHash("#/books"); return; }
   const my = ++cardGen; const alive = () => my === cardGen && g === view.gen;
   if (validSentences(w).length < 3) urgentSentences(w);
   const p = progOf(w);
@@ -1885,7 +1949,7 @@ async function lexView(g) {
     if (ev.target.closest("a")) return;
     const row = ev.target.closest(".bookrow"); if (!row) return;
     if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换"); topUp(); } // 换词库：立即为新词库接下来的词准备例句
-    location.hash = "#/plan"; // 从学习计划页的「更换」进来，选完回去
+    goBack("#/plan"); // 选完回到来的页面（学习计划页的「更换」或主页的「跳过」）
   };
   $("#cb-add").onclick = () => {
     const name = $("#cb-name").value.trim() || "自定义词库";
@@ -1908,7 +1972,7 @@ const inGroup = (k, x) => k === "all" || (k === "new" && (x.st.startsWith("new")
 async function bookView(g, id) {
   if (!(await needDict(g))) return;
   const b = bookById(id); setTop("#/lex"); setTab("home");
-  if (!b) { location.replace("#/lex"); return; }
+  if (!b) { replaceHash("#/lex"); return; }
   const filt = view.filter || "all";
   const list = bookEntries(b.id).map(x => ({ ...x, st: wordStatus(x.w, b.id) }));
   const shown = list.filter(x => inGroup(filt, x));
@@ -1942,7 +2006,7 @@ async function bookView(g, id) {
   $("#del-book")?.addEventListener("click", async () => {
     const c0 = store.ctx();
     if (!(await confirmBox("确定删除此词库？", "删除"))) return;
-    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: DEF_BOOK[curLang] }); }); location.hash = "#/lex";
+    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: DEF_BOOK[curLang] }); }); goBack("#/lex");
   });
 }
 
@@ -1956,7 +2020,7 @@ const REMOVE_BLOCK = { none: "请先完成词汇量测试", low: "测试结果�
 async function removeView(g, id) {
   if (!(await needDict(g))) return;
   const b = bookById(id); setTop("#/book/" + encodeURIComponent(id)); setTab("home");
-  if (!b) { location.replace("#/lex"); return; }
+  if (!b) { replaceHash("#/lex"); return; }
   const rec = knownInfo().last, why = VP.removeBlock(rec, dict.pop?.hash);
   if (why) {
     V().innerHTML = `<div class="card center"><p>${REMOVE_BLOCK[why]}</p><a class="btn" href="#/test" style="display:block;text-align:center">${why === "none" ? "开始测试" : "重新测试"}</a></div>`;
@@ -1985,7 +2049,7 @@ async function removeView(g, id) {
       if (!sel.size) return;
       const c0 = store.ctx(), n = sel.size;
       inCtx(c0, () => saveRemoved(b.id, [...removedFor(b.id), ...sel]));
-      sfx("done"); toast(`已去除 ${n} 个`); location.hash = "#/book/" + encodeURIComponent(b.id); return;
+      sfx("done"); toast(`已去除 ${n} 个`); goBack("#/book/" + encodeURIComponent(b.id)); return;
     }
   };
   V().onchange = ev => {
@@ -2019,7 +2083,7 @@ let sess = null, cardGen = 0;
 async function learnView(g, review) {
   setTop("#/"); setTab("home");
   if (!(await needDict(g))) return;
-  if (!testReady()) { location.hash = "#/"; return; }
+  if (!testReady()) { replaceHash("#/"); return; }
   document.body.classList.add("studying");
   const id = review ? REVIEW : bookById(conf().book)?.id || "";
   if (!sess || sess.book !== id || sess.owner !== ownerKey()) sess = loadSess(id) || newSess(id);
@@ -2206,7 +2270,7 @@ function finishSession() {
       <div class="kv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
     <div class="row">${more ? `<button id="more" class="secondary">${review ? "继续复习" : "继续学习"}</button>` : ""}<button id="home">返回首页</button></div>`;
   $("#more")?.addEventListener("click", () => { const ns = newSess(s.book); if (!ns.q.length) return toast(review ? "暂无待复习的单词" : "此词库已无新词"); sess = ns; saveSess(ns.book, ns); route(); });
-  $("#home").onclick = () => { location.hash = "#/"; };
+  $("#home").onclick = () => goBack("#/");
 }
 
 // ---------- 学习计划（首页当前词库的「⋯」）：每轮新词数、学习强度、每日新词上限 ----------
@@ -2359,6 +2423,7 @@ async function route() {
   const cut = h.indexOf("/");
   const name = cut < 0 ? h : h.slice(0, cut), arg = cut < 0 ? "" : h.slice(cut + 1);
   const study = name === "learn" || name === "review";
+  stampNav();
   if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
   if (!study && name !== "test") document.body.classList.remove("studying");
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
@@ -2369,7 +2434,7 @@ async function route() {
   view.name = study ? "learn" : name || "home";
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
   applyChrome();
-  $(".opts-sheet")?.remove(); closeSheet?.(); // 查词弹层开着时按返回或跳转：一起关掉
+  closeOpts?.(); closeSheet?.(); // 查词弹层开着时按返回或跳转：一起关掉
   V().onclick = V().onchange = null;
   window.scrollTo(0, 0);
   const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };
@@ -2384,7 +2449,7 @@ async function route() {
       case "plan": await planView(g); break;
       case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
       case "learn": await learnView(g, name === "review"); break;
-      case "hello": if (await needDict(g)) { if (needOnboard()) onbView(g); else location.replace("#/"); } break;
+      case "hello": if (await needDict(g)) { if (needOnboard()) onbView(g); else replaceHash("#/"); } break;
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);
     }
