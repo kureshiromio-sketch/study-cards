@@ -301,7 +301,7 @@ function loadDict(L = curLang) {
 // 词库外的词、短语：用单词本里写的释义 / 刷题 App 单词本里的释义 / 例句里 AI 给的意思
 function customMeaning(w) {
   for (const c of wgcList()) { const m = c.data.m || {}; for (const k in m) if (normWord(k) === w && m[k]) return m[k]; }
-  if (vbOn()) for (const c of all("card")) if (c.data.deckId === VOCAB_DECK_ID && normWord(c.data.q) === w && c.data.a) return String(c.data.a);
+  if (vbOn()) for (const c of all("card")) if (c.data.deckId === vbOf().deck && c.data.a && (curLang === "en" ? normWord(c.data.q) === w : cardWord(c) === w)) return String(c.data.a);
   const s = sentencesOf(w).find(s => s.m); return s ? s.m : "";
 }
 function entry(w) { return dict.byWord.get(w) || { w, ph: "", mean: customMeaning(w), tags: 0, rank: 1e6, pos: "other", forms: [], virtual: true }; }
@@ -872,9 +872,14 @@ function topUp() {
 }
 
 // ---------- 词库（学习用的词表）和单词本（用户自己的生词，和刷题 App 共用 deck vocabulary-book）----------
-const VOCAB_DECK_ID = "vocabulary-book";
-// 单词本还没有按语言分开（#65）：日语、韩语模式下单词本一律不读不写
-const vbOn = () => curLang === "en";
+// 单词本按语言分开（#65，与书读 #66 同一套）：英语仍是原来的 vocabulary-book（卡片 vocab_<词>，不改名、不迁移）；
+// 日语 vocabulary-book-ja（vocab_ja_<词>）、韩语 vocabulary-book-ko（vocab_ko_<词>）。<词> = 看到的写法（日语：有汉字写汉字，
+// 通常只写假名的词写假名；韩语：谚文，不带同形号），NFC。单词go 加的卡另存词键 k，查回同形词里的那一个
+const VB = { en: { deck: "vocabulary-book", pre: "vocab_", name: "单词本" }, ja: { deck: "vocabulary-book-ja", pre: "vocab_ja_", name: "日语单词本" }, ko: { deck: "vocabulary-book-ko", pre: "vocab_ko_", name: "韩语单词本" } };
+const vbOf = (L = curLang) => VB[L] || VB.en;
+const vbOn = () => !!VB[curLang];
+const vbTerm = w => curLang === "en" ? w : String(curLang === "ja" && entry(w).hz && entry(w).ph ? entry(w).ph : headOf(w)).normalize("NFC");
+const cardWord = c => (c.data.k && dict.byWord.has(c.data.k) ? c.data.k : toWord(c.data.q));
 // 自建词库按语言筛选（没写语言的旧记录算英语）
 const wgcList = () => all("wgc").filter(c => (c.data.lang || "en") === curLang);
 // 考试标签词库只有英语有（ECDICT 的考试标签）；日语、韩语的词库以后加在这里
@@ -887,7 +892,7 @@ const NO_RANK = 100000; // 日韩词库里 rank ≥ 100000 = 没有词频数据
 function books() {
   const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i }));
   if (curLang !== "en") for (const n of FREQ_BOOKS) out.push({ id: "freq:" + n, name: `常用 ${n.toLocaleString()} 词`, top: n });
-  if (vbOn() && all("card").some(c => c.data.deckId === VOCAB_DECK_ID)) out.unshift({ id: "my", name: "我的单词本" });
+  if (vbOn() && vocabCards().length) out.unshift({ id: "my", name: "我的单词本" });
   for (const c of wgcList().sort((a, b) => (b.data.at || 0) - (a.data.at || 0))) out.push({ id: c.id, name: c.data.name, custom: true });
   return out;
 }
@@ -903,9 +908,9 @@ function bookEntries(id) {
   if (b.bit) out = dict.list.filter(e => e.tags & b.bit).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else if (b.top) out = dict.list.filter(e => e.rank <= b.top && e.rank < NO_RANK).sort((x, y) => x.rank - y.rank).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else {
-    const raw = b.id === "my" ? all("card").filter(c => c.data.deckId === VOCAB_DECK_ID).map(c => String(c.data.q || "")) : get(b.id)?.data.words || [];
+    const raw = b.id === "my" ? vocabCards().map(c => [String(c.data.q || ""), cardWord(c)]) : (get(b.id)?.data.words || []).map(r => [r, toWord(r)]);
     const seen = new Set(); out = [];
-    for (const r of raw) { const w = toWord(r); if (w && !seen.has(w)) { seen.add(w); out.push({ w, raw: r, inDict: dict.byWord.has(w) }); } }
+    for (const [r, w] of raw) { if (w && !seen.has(w)) { seen.add(w); out.push({ w, raw: r, inDict: dict.byWord.has(w) }); } }
     out.sort((x, y) => rankOf(x.w) - rankOf(y.w));
   }
   wordsCache.set(b.id, out); return out;
@@ -927,16 +932,19 @@ function bookStats(id) {
   }
   return st;
 }
-const vocabId = w => "vocab_" + encodeURIComponent(w);
-const vocabCards = () => (vbOn() ? all("card").filter(c => c.data.deckId === VOCAB_DECK_ID) : []);
-const vocabCardOf = w => get(vocabId(w)) || vocabCards().find(c => toWord(c.data.q) === w);
+const vocabId = w => vbOf().pre + encodeURIComponent(vbTerm(w));
+const vocabCards = () => (vbOn() ? all("card").filter(c => c.data.deckId === vbOf().deck) : []);
+// 本语言单词本里这个词的卡（id 按写法：日韩同形词共用一张）
+const ownCard = w => { const c = get(vocabId(w)); return c && c.data.deckId === vbOf().deck ? c : null; };
+const vocabCardOf = w => ownCard(w) || vocabCards().find(c => cardWord(c) === w);
 // 同一个词可能有几张卡（刷题 App 用不同写法加过）：移出时都移出，否则词还留在单词本里（R55-D2，与单词本多选移出一致）
-const vocabCardsOf = w => { const own = get(vocabId(w)); return [...new Set([...(own && !own.deleted ? [own] : []), ...vocabCards().filter(c => toWord(c.data.q) === w)])]; };
+const vocabCardsOf = w => { const own = ownCard(w); return [...new Set([...(own ? [own] : []), ...vocabCards().filter(c => cardWord(c) === w)])]; };
 function addToVocabBook(w, auto) {
   if (!vbOn()) return;
   if (vocabCardOf(w)) return auto ? undefined : toast("已在单词本");
-  if (!get(VOCAB_DECK_ID)) put("deck", VOCAB_DECK_ID, { name: "单词本", subject: "词汇", newPerDay: 20, sessionSize: 20 });
-  put("card", vocabId(w), { type: "flash", q: w, a: shortMean(entry(w)), deckId: VOCAB_DECK_ID, order: Date.now() });
+  const B = vbOf();
+  if (!get(B.deck)) put("deck", B.deck, { name: B.name, subject: "词汇", newPerDay: 20, sessionSize: 20 });
+  put("card", vocabId(w), { type: "flash", q: curLang === "en" ? w : vbTerm(w), a: shortMean(entry(w)), deckId: B.deck, order: Date.now(), ...(curLang === "en" ? {} : { k: w }) });
   toast(auto ? "已自动加入单词本" : "已加入单词本");
 }
 // 「加入单词本 / 移出单词本」书签按钮（单词行右上角）：按当前状态显示，点了就切换
@@ -952,10 +960,12 @@ function bindVbBtn(w, id = "to-vb") {
 }
 // 单词本列表：红 = 连续答错 ≥3，绿 = 连续答对 ≥3，黄 = 其他；顺序 红 → 黄 → 绿，组内按累计答错次数从多到少
 const VB_AUTO = 3;
+// 单词本里显示的写法：日韩词库里的词按词头显示（带读音小字），其他照写入时的原样
+const vbHead = x => (curLang !== "en" && dict.byWord.has(x.w) ? headHTML(x.w) : esc(x.raw));
 function vocabList() {
   const seen = new Set(), out = [];
   for (const c of vocabCards().sort((a, b) => (a.data.order || 0) - (b.data.order || 0))) {
-    const w = toWord(c.data.q); if (!w || seen.has(w)) continue; seen.add(w);
+    const w = cardWord(c); if (!w || seen.has(w)) continue; seen.add(w);
     const p = progOf(w) || {};
     out.push({ w, raw: String(c.data.q), id: c.id, mean: shortMean(entry(w)) || String(c.data.a || ""), color: (p.cw || 0) >= VB_AUTO ? "red" : (p.cr || 0) >= 3 ? "green" : "yellow", wr: p.wr || 0 });
   }
@@ -1319,10 +1329,10 @@ async function booksView(g) {
   const allOn = edit && edit.size === list.length;
   V().innerHTML = !list.length ? `<div class="card empty top-gap">暂无单词</div>`
     : edit ? `<div class="vb-head vb-edit-head"><button class="ghost small" id="vb-cancel">取消</button><span class="muted grow center">已选择 ${edit.size} 个</span><button class="ghost small" id="vb-pick-all">${allOn ? "取消全选" : "全选"}</button></div>
-    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${esc(x.raw)}</b><span class="vb-m"></span></div>`).join("")}</div>
+    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${vbHead(x)}</b><span class="vb-m"></span></div>`).join("")}</div>
     <div class="vb-bar"><button id="vb-remove" class="danger" ${edit.size ? "" : "disabled"}>移出单词本（${edit.size}）</button></div>`
     : `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="显示全部释义" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${list.length} 个单词</span></div>
-    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="显示释义" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${esc(x.raw)}</b><span class="vb-m"><span>${esc(x.mean) || "（无释义）"}</span></span></div>`).join("")}</div>`;
+    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="显示释义" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${vbHead(x)}</b><span class="vb-m"><span>${esc(x.mean) || "（无释义）"}</span></span></div>`).join("")}</div>`;
   if (edit) {
     $("#vb-cancel").onclick = () => { sfx("click"); vbExitEdit(); };
     $("#vb-pick-all").onclick = () => { sfx("click"); if (allOn) edit.clear(); else list.forEach(x => edit.add(x.w)); booksView(view.gen); };
@@ -1331,7 +1341,7 @@ async function booksView(g) {
       const c0 = store.ctx();
       if (!(await confirmBox(`确定将选中的 ${words.size} 个单词移出单词本？`, "移出"))) return;
       // 同一个词可能有几张卡（刷题 App 加的写法不同）：都移出，否则这个词还会留在单词本里。只改单词本，不动学习进度和例句
-      const ids = vocabCards().filter(c => words.has(toWord(c.data.q))).map(c => c.id);
+      const ids = vocabCards().filter(c => words.has(cardWord(c))).map(c => c.id);
       inCtx(c0, () => remove(ids));
       sfx("correct"); toast(`已移出 ${words.size} 个单词`);
       vbExitEdit();

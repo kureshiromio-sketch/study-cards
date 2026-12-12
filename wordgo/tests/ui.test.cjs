@@ -1328,6 +1328,35 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T64 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T65 单词本按语言分开（#65）：日语模式加的词进「日语单词本」（vocab_ja_<写法>，存词键 k）；书读那样只写写法的卡也认得；英语单词本不受影响
+  { const items = base([item('wgt', 'wgt_ja', wgt(3000)), item('deck', 'vocabulary-book', { name: '单词本' }), item('card', 'vocab_apple', { type: 'flash', q: 'apple', a: 'x', deckId: 'vocabulary-book', order: 1 }),
+      item('deck', 'vocabulary-book-ja', { name: '日语单词本' }), item('card', 'vocab_ja_' + encodeURIComponent('図書館'), { type: 'flash', q: '図書館', a: 'としょかん 图书馆', deckId: 'vocabulary-book-ja', order: 2, from: '书读' })], 1);
+    const { c, p } = await ctx({ items, settings: { keyMode: 'off' } });
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE + '#/word/' + encodeURIComponent('思う|おもう')); await p.waitForSelector('#w-vb', { timeout: 15000 });
+    await p.click('#w-vb'); await p.waitForTimeout(400);
+    await p.goto(BASE + '#/word/' + encodeURIComponent('出来る|できる')); await p.waitForSelector('#w-vb'); await p.click('#w-vb'); await p.waitForTimeout(400);
+    const all = await idbAll(p);
+    const omou = all.find(x => x.id === 'vocab_ja_' + encodeURIComponent('思う')), dekiru = all.find(x => x.id === 'vocab_ja_' + encodeURIComponent('できる'));
+    ok('T65 日语模式加入单词本：卡片 vocab_ja_<写法>（习惯写假名的词用假名），在 vocabulary-book-ja 里，存词键；原单词本没多出卡', !!omou && omou.data.deckId === 'vocabulary-book-ja' && omou.data.q === '思う' && omou.data.k === '思う|おもう' && !!dekiru && dekiru.data.q === 'できる' && all.filter(x => x.kind === 'card' && x.data.deckId === 'vocabulary-book' && !x.deleted).length === 1, JSON.stringify({ omou: omou?.data, dekiru: dekiru?.data }));
+    await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-row', { timeout: 8000 }).catch(() => {});
+    const ja = await p.$$eval('.vb-row .vb-w', a => a.map(x => [...x.childNodes].map(n => n.nodeName === 'RUBY' ? [...n.childNodes].filter(k => k.nodeName !== 'RT').map(k => k.textContent).join('') : n.nodeName === 'RT' ? '' : n.textContent).join('')));
+    ok('T65 日语单词本：显示日语单词本里的 3 个词（含书读加的「図書館」），不显示英语的 apple', ja.length === 3 && ja.includes('図書館') && ja.includes('思う') && ja.includes('できる') && !ja.some(x => /apple/.test(x)), JSON.stringify(ja));
+    await p.goto(BASE + '#/word/' + encodeURIComponent('図書館|としょかん')); await p.waitForSelector('#w-vb');
+    ok('T65 书读加的卡（只有写法）：词卡上书签显示已加入', await p.$eval('#w-vb', b => b.classList.contains('on')));
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'en'));
+    await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-row', { timeout: 8000 }).catch(() => {});
+    const en = await p.$$eval('.vb-row .vb-w', a => a.map(x => x.textContent));
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ko'));
+    await p.goto(BASE + '#/word/' + encodeURIComponent('학교#0')); await p.waitForSelector('#w-vb', { timeout: 15000 }); await p.click('#w-vb'); await p.waitForTimeout(400);
+    const all2 = await idbAll(p); const hk = all2.find(x => x.id === 'vocab_ko_' + encodeURIComponent('학교')), dk = all2.find(x => x.id === 'vocabulary-book-ko');
+    ok('T65 韩语模式：新建「韩语单词本」（vocabulary-book-ko），卡片 vocab_ko_<谚文>（不带同形号）', !!hk && hk.data.deckId === 'vocabulary-book-ko' && hk.data.q === '학교' && hk.data.k === '학교#0' && dk?.data.name === '韩语单词本', JSON.stringify({ hk: hk?.data, dk: dk?.data }));
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'en'));
+    await p.goto(BASE + '#/books'); await p.waitForSelector('.vb-row', { timeout: 8000 }).catch(() => {});
+    ok('T65 英语单词本内容和以前一样（只有 apple）', JSON.stringify(en) === '["apple"]', JSON.stringify(en));
+    ok('T65 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
