@@ -930,6 +930,8 @@ function bookStats(id) {
 const vocabId = w => "vocab_" + encodeURIComponent(w);
 const vocabCards = () => (vbOn() ? all("card").filter(c => c.data.deckId === VOCAB_DECK_ID) : []);
 const vocabCardOf = w => get(vocabId(w)) || vocabCards().find(c => toWord(c.data.q) === w);
+// 同一个词可能有几张卡（刷题 App 用不同写法加过）：移出时都移出，否则词还留在单词本里（R55-D2，与单词本多选移出一致）
+const vocabCardsOf = w => { const own = get(vocabId(w)); return [...new Set([...(own && !own.deleted ? [own] : []), ...vocabCards().filter(c => toWord(c.data.q) === w)])]; };
 function addToVocabBook(w, auto) {
   if (!vbOn()) return;
   if (vocabCardOf(w)) return auto ? undefined : toast("已在单词本");
@@ -943,8 +945,7 @@ function bindVbBtn(w, id = "to-vb") {
   const b = document.getElementById(id); if (!b) return;
   b.onclick = () => {
     sfx("click");
-    const c = vocabCardOf(w);
-    if (c) { remove([c.id]); toast("已移出单词本"); } else addToVocabBook(w);
+    if (vocabCardOf(w)) { remove(vocabCardsOf(w).map(c => c.id)); toast("已移出单词本"); } else addToVocabBook(w);
     const on = !!vocabCardOf(w);
     b.classList.toggle("on", on); b.innerHTML = on ? ICON.bmOn : ICON.bmAdd; b.setAttribute("aria-label", on ? "移出单词本" : "加入单词本");
   };

@@ -378,3 +378,5 @@ body.studying #view { overflow-x: clip; }
 .ws-kanji .kj-r { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .ws-kanji .kj-on { letter-spacing: .02em; }
 .ws-kanji .okuri { color: var(--muted, #6b7a90); }
+/* 提示条在长按查词弹层（z-index 30）之上：弹层里加入、移出单词本时看得到提示（R55-10） */
+#toast { z-index: 40; }

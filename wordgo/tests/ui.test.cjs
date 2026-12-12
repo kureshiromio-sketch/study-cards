@@ -1261,6 +1261,20 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T44d 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T60 单词本书签（R55-D2）：同一个词有两张卡时，点一次两张都移出、按钮变回「加入」；提示条在查词弹层之上（R55-10）
+  { const { c, p, st } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), item('card', 'vocab_apple', { type: 'flash', q: 'apple', a: 'x', deckId: 'vocabulary-book', order: 1 }), item('card', 'c_apple2', { type: 'flash', q: 'Apple', a: 'y', deckId: 'vocabulary-book', order: 2 })], 1), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/word/apple'); await p.waitForSelector('#w-vb.on', { timeout: 15000 });
+    await p.click('#w-vb'); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => ({ on: document.querySelector('#w-vb').classList.contains('on'), label: document.querySelector('#w-vb').getAttribute('aria-label'), toast: document.querySelector('#toast').textContent }));
+    await p.waitForTimeout(800);
+    await p.goto(BASE + '#/books'); await p.waitForTimeout(800);
+    const vbText = await p.textContent('#view');
+    ok('T60 同一个词有两张卡：点一次书签都移出，按钮变回「加入单词本」，单词本里没有这个词了', !r.on && r.label === '加入单词本' && r.toast === '已移出单词本' && !/apple/i.test(vbText.replace(/单词本/g, '')), JSON.stringify({ r, vbText: vbText.slice(0, 120) }));
+    const z = await p.evaluate(() => { const m = document.createElement('div'); m.className = 'wsheet-mask'; document.body.appendChild(m); const a = +getComputedStyle(document.querySelector('#toast')).zIndex, b = +getComputedStyle(m).zIndex; m.remove(); return { a, b }; });
+    ok('T60 提示条叠在查词弹层上面（R55-10）', z.a > z.b, JSON.stringify(z));
+    ok('T60 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
