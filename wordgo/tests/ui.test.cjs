@@ -586,7 +586,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p, st } = await ctx({ items: base([], 1) });
     let release; st.hold = new Promise(r => release = r);
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.gen-wait');
-    await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-on'); release(); await p.waitForTimeout(1500);
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#ai-on'); release(); await p.waitForTimeout(1500);
     ok('T18 离开学习页：进行中的生成不取消，结果保存', (await idbAll(p)).filter(x => x.kind === 'wgs').length > 0);
     await c.close(); }
 
@@ -611,7 +611,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForFunction(() => /上限/.test(document.querySelector('.all-sents')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
     await p.waitForTimeout(1500);
     ok('T12 云端每日上限 2 次：到上限后不再请求、不重试，并显示云端的提示', st.calls === 2 && /已达到每日请求上限（2 次）/.test(await p.textContent('.all-sents')), `calls=${st.calls} ${await p.textContent('.all-sents')}`);
-    await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save');
+    await p.goto(BASE + '#/settings/account'); await p.waitForSelector('#ai-save');
     const t = await p.textContent('#view');
     ok('T12 AI 服务页不再有本机的例句请求上限、预加载数、今日例句请求', !/例句每日请求上限|例句预加载数|今日例句请求/.test(t) && !(await p.$('#cap')) && !(await p.$('#prefetch')));
     await p.screenshot({ path: '/tmp/wordgo-u-settings.png', fullPage: true });
@@ -667,7 +667,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
     const entries = await p.$$eval('.setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
-    ok('T24 设置首页只有 5 个分类入口（#67 加「关于」）', JSON.stringify(entries) === JSON.stringify(['学习', '显示', 'AI 服务', '账号与同步', '关于']), JSON.stringify(entries));
+    ok('T24 设置首页只有 4 个分类入口（#67 加「关于」；#30 AI 服务并入账号与同步）', JSON.stringify(entries) === JSON.stringify(['学习', '显示', '账号与同步', '关于']), JSON.stringify(entries));
     ok('T24 设置首页没有输入控件', (await p.$$('#view input, #view select')).length === 0);
     let bad = [];
     for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/ai', '#/settings/account', '#/settings/about', '', '#/books', '#/lex', '#/plan']) {
@@ -681,6 +681,16 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T24 「学习」设置页不再放学习计划', !/学习计划|每轮|每日新词上限/.test(await p.textContent('#view')));
     await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist'); await p.screenshot({ path: '/tmp/wordgo-u-settings.png' });
     await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save'); await p.screenshot({ path: '/tmp/wordgo-u-settings-ai.png', fullPage: true });
+    // T90 AI 服务并入「账号与同步」（#30）：账号页有共用的「AI 服务」一节；旧网址跳到账号页；「启用 AI 例句」在学习设置里
+    { const acc = await p.evaluate(() => ({ hash: location.hash, title: [...document.querySelectorAll('.acc-ai .acc-title')].map(x => x.textContent), email: /a@test/.test(document.querySelector('#view').textContent) }));
+      ok('T90 旧网址 #/settings/ai 跳到「账号与同步」，账号页下面有「AI 服务」一节', acc.hash === '#/settings/account' && acc.title.join() === 'AI 服务' && acc.email, JSON.stringify(acc)); }
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#ai-on');
+    const on0 = await p.isChecked('#ai-on'); await p.click('label:has(#ai-on)'); await p.waitForTimeout(200);
+    const k1 = await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).keyMode);
+    await p.click('label:has(#ai-on)'); await p.waitForTimeout(200);
+    const k2 = await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).keyMode);
+    ok('T90 学习设置里「启用 AI 例句」开关：关掉存 off，再打开恢复', on0 && k1 === 'off' && k2 !== 'off', JSON.stringify({ on0, k1, k2 }));
+    ok('T90 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T25 音效：答对、答错、下一题、本轮完成；音量 0 时不发声
   { const { c, p } = await ctx({ items: base([], 2) });

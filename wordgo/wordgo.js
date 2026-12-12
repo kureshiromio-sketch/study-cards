@@ -15,7 +15,7 @@
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
-import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
+import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError, stopKind } from "../shared/ai-call.js";
 import * as C from "./core.js?v=1.06";
 import * as V2 from "./vocab-test-v2.js?v=1.06";
@@ -239,7 +239,7 @@ installPress({
 });
 const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, "上传", "以后再说") });
 function refreshAI() {
-  ai.refresh().then(() => { gen.err = ""; gen.noKey = false; gen.failed.clear(); topUp(); retryShown(); if (view.name === "settings" && location.hash === "#/settings/ai") settingsView(view.gen, "ai"); return ai.offerLegacy(); })
+  ai.refresh().then(() => { gen.err = ""; gen.noKey = false; gen.failed.clear(); topUp(); retryShown(); if (view.name === "settings" && location.hash === "#/settings/account") settingsView(view.gen, "account"); return ai.offerLegacy(); })
     .catch(e => console.warn("AI 设置读取失败", e?.message || e));
 }
 // 设置读到之前先发的请求可能失败（新设备上还不知道服务商，按默认服务商请求 → 「未设置 API 密钥」）：读到后正在显示的失败卡片自动重试一次（R55-4）
@@ -2347,7 +2347,8 @@ async function planView(g) {
 }
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
-const SETTING_PAGES = { study: "学习", display: "显示", ai: "AI 服务", account: "账号与同步", about: "关于" };
+// AI 服务（服务商、密钥、模型、上限）在「账号与同步」里，三个 App 共用（#30）；单词go 自己的「启用 AI 例句」在「学习」里
+const SETTING_PAGES = { study: "学习", display: "显示", account: "账号与同步", about: "关于" };
 // 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名（文字按词库线程整理的署名文字）
 const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://creativecommons.org/licenses/by-sa/2.0/kr/";
 const DATA_SOURCES = [
@@ -2382,6 +2383,7 @@ async function settingsView(g, sub) {
       <p class="src-by">${esc(d.by)}</p>${d.lic ? `<div class="src-lic">${d.licUrl ? a(d.licUrl, d.lic) : esc(d.lic)}</div>` : ""}${d.urls.map(u => a(u)).join("")}</div>`).join("")}`).join("");
     return;
   }
+  if (sub === "ai") { replaceHash("#/settings/account"); return; } // 旧网址
   if (!SETTING_PAGES[sub]) {
     setTop(null);
     V().innerHTML = `<div class="card setlist top-gap">${Object.entries(SETTING_PAGES).map(([k, v]) => `<a class="list-item" href="#/settings/${k}"><span class="grow">${v}</span><span class="chev">›</span></a>`).join("")}</div>`;
@@ -2390,8 +2392,10 @@ async function settingsView(g, sub) {
   setTop("#/settings");
   const on = (sel, ev, fn) => { const el = $(sel); if (el) el[ev] = fn; };
   const c = conf();
+  const aiReset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
   if (sub === "study") {
     V().innerHTML = `<div class="card">
+      <label class="chk" data-press="switch"><span>启用 AI 例句</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>
       <label>题型</label>
       ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}
       <label>例句生词上限</label>
@@ -2404,6 +2408,7 @@ async function settingsView(g, sub) {
       if (!qtypeKeys().some(k => q[k] !== false)) { toast("请至少选择一种题型"); i.checked = true; return; }
       setConf({ qtypes: q });
     });
+    on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); aiReset(); if (e.target.checked) topUp(); });
     on("#maxextra", "onchange", e => setConf({ maxExtra: +e.target.value }));
     on("#skipinf", "onchange", e => setConf({ skipInferred: e.target.checked }));
     on("#retest", "onclick", () => { location.hash = "#/test"; });
@@ -2421,21 +2426,13 @@ async function settingsView(g, sub) {
         $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ [key]: b.dataset.v }); };
     }
     on("#d-br", "oninput", e => { set({ brightness: +e.target.value }); $("#d-br-v").textContent = settings.brightness + "%"; });
-  } else if (sub === "ai") {
-    const enabled = settings.keyMode !== "off";
-    V().innerHTML = `<div class="card">
-      <label class="chk" data-press="switch"><span>启用 AI 例句</span><input type="checkbox" role="switch" id="ai-on" ${enabled ? "checked" : ""}></label>
-      ${enabled ? `<div id="ai-box" style="margin-top:8px"></div>` : ""}
-    </div>`;
-    const reset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
-    if (enabled) renderAIBox($("#ai-box"), ai, { toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), onSaved: reset });
-    on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); reset(); settingsView(view.gen, "ai"); });
   } else if (sub === "about") {
     V().innerHTML = `<div class="card setlist"><a class="list-item" href="#/settings/sources"><span class="grow">数据来源</span><span class="chev">›</span></a></div>`;
   } else if (sub === "account") {
     V().innerHTML = `<div class="card" id="acc"></div>`;
     renderAccount($("#acc"), store, {
       toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
+      ai, onAISaved: aiReset, // 共用「AI 服务」一节（#30）
       onChange: () => { sbUser = store.user; if (view.name === "settings") settingsView(view.gen, "account"); },
       onSync: () => syncNow(true),
       onLogout: async () => {
