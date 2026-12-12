@@ -14,6 +14,7 @@
 //   （页面后来加的元素也会加上；已经写了 data-press 的不覆盖）。
 // App 自己的点击音：press.js 出声后 150ms 内 App 再发「click」会重复，App 的音效函数里先问 pressedRecently()，是 true 就不发。
 //   列表行、卡片按规格不出声，所以按过它们之后 App 的「click」也会被跳过。
+// quiet：选择器；匹配的按钮照常有按下反馈，但 press.js 不出点击音（点了之后 App 自己会放结果音的按钮，如「加入单词本」）。
 export const PRESS_CANCEL_PX = 12;
 const SOUND = { primary: "click", secondary: "click", icon: "tap" };
 const VIBRATE = new Set(["primary", "switch"]);
@@ -32,16 +33,17 @@ export const pressedRecently = (ms = 150) => Date.now() - lastPressAt < ms;
 const disabledEl = el => el.disabled || el.getAttribute("aria-disabled") === "true" || !!el.closest("fieldset:disabled") || !!nativeBox(el)?.disabled;
 
 const TYPES = ["primary", "secondary", "icon", "row", "card", "switch"];
-export function installPress({ sound = () => {}, root = document, vibrate = true, map = null } = {}) {
+export function installPress({ sound = () => {}, root = document, vibrate = true, map = null, quiet = "" } = {}) {
   if (root.__pressInstalled) return root.__pressInstalled;
   let mo = null;
   if (map) {
     const entries = TYPES.filter(t => map[t]).map(t => [t, map[t]]);
-    const tag = () => { for (const [t, sel] of entries) for (const el of root.querySelectorAll(sel)) if (!el.dataset.press && !el.classList.contains("press-switch")) el.dataset.press = t; };
-    let queued = false;
-    tag();
+    const tagOne = el => { if (el.dataset && !el.dataset.press && !el.classList.contains("press-switch")) for (const [t, sel] of entries) if (el.matches(sel)) { el.dataset.press = t; break; } };
+    const tagIn = node => { if (node.nodeType !== 1) return; tagOne(node); for (const [, sel] of entries) for (const el of node.querySelectorAll(sel)) tagOne(el); };
+    tagIn(root.documentElement || root.body || root);
     if (typeof MutationObserver === "function") {
-      mo = new MutationObserver(() => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; tag(); }); } });
+      // 只看新加进来的节点（书读一本书可能上万句，不能每次全页重扫）
+      mo = new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) tagIn(n); });
       mo.observe(root.documentElement || root, { childList: true, subtree: true });
     }
   }
@@ -88,7 +90,7 @@ export function installPress({ sound = () => {}, root = document, vibrate = true
       el.dispatchEvent(new CustomEvent("change", { bubbles: true, detail: { checked: on } }));
       return;
     }
-    mark(); play(SOUND[type]); buzz(type);
+    mark(); if (!(quiet && el.matches(quiet))) play(SOUND[type]); buzz(type);
   };
   const key = e => {
     const el = e.target?.classList?.contains("press-switch") ? e.target : null; if (!el || disabledEl(el)) return;

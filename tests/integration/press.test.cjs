@@ -143,6 +143,10 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     ok('P15 按选择器自动加：已有的和后来加的都加上，没匹配的不加', attrs.join() === 'primary,secondary,', attrs.join());
     ok('P15 自动加的主按钮有下沉反馈；App 点击音只在没有 press 出声的按钮上响', /matrix\(1, 0, 0, 1, 0, 5\)/.test(sh) && s.sounds.join() === 'click' && app.join() === 'click', `${sh} ${JSON.stringify(s)} ${JSON.stringify(app)}`); }
 
+  // P17 quiet：有按下反馈，但不出点击音
+  { await reset(); const q = await center('#q-btn'); await touch('touchStart', q.x, q.y); await p.waitForTimeout(150); const tf = await css('#q-btn', 'transform'); await touch('touchEnd'); await p.waitForTimeout(250);
+    const s = await state(); ok('P17 quiet 选择器：照常缩小，不出点击音', /matrix\(0\.97/.test(tf) && !s.sounds.length && s.clicks.includes('q-btn'), `${tf} ${JSON.stringify(s)}`); }
+
   // P16 主题没有 --btn-edge（书读、知万物）：厚度边用主色加深，不用海鸥的蓝色
   { const edge = await p.evaluate(() => new Promise(res => { const r = document.documentElement; r.style.cssText = '--btn:initial;--btn-edge:initial;--accent:#c2410c'; setTimeout(() => { const v = getComputedStyle(document.querySelector('#b-pri')).boxShadow; r.style.cssText = ''; res(v); }, 300); }));
     ok('P16 没有 --btn-edge 时厚度边用主色加深', !/rgb\(15, 82, 186\)/.test(edge) && /rgb\(13[0-9], 4[0-9], [0-9]\)|color\(srgb 0\.5[0-9]* 0\.1[0-9]* 0\.0[0-9]*\)/.test(edge), edge); }
