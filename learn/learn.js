@@ -17,6 +17,7 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
+import { installPress, pressedRecently } from "../shared/press.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "1.05";
@@ -111,9 +112,12 @@ const SOUNDS = {
   click: [[720, 0, 0.04, 0.08]], navigate: [[440, 0, 0.045, 0.045]],
   correct: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]], part: [[660, 0.05, 0.11, 0.1], [740, 0.18, 0.13, 0.1]],
   wrong: [[220, 0.05, 0.13, 0.11], [165, 0.2, 0.17, 0.11]], done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
+  tap: [[880, 0, 0.03, 0.06]], // 图标按钮轻点（#91）
 };
-function playSound(kind) {
+// fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
+function playSound(kind, fromPress = false) {
   try {
+    if (!fromPress && kind === "click" && pressedRecently()) return;
     const vol = soundVolume(); if (!vol) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     audioCtx ||= new AC();
@@ -129,6 +133,17 @@ function playSound(kind) {
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}
 }
+// 按钮按下反馈（#91，规格 D）：按选择器给现有按钮加类型，不改各处模板
+installPress({
+  sound: k => playSound(k, true),
+  map: {
+    primary: 'button:not([class]), button[class=""], a.btn:not(.secondary):not(.ghost)',
+    secondary: "button.secondary, button.ghost, button.danger, button.small, a.secondary, a.ghost, .chip",
+    icon: ".icon-btn",
+    row: ".list-item, a.proj-main, a.chap, .qt-row",
+    card: ".opt",
+  },
+});
 const scoreSound = sc => playSound(sc >= 1 ? "correct" : sc > 0 ? "part" : "wrong");
 const sbUrl = () => settings.supabaseUrl || window.APP_CONFIG?.SUPABASE_URL || "";
 const sbKey = () => settings.supabaseKey || window.APP_CONFIG?.SUPABASE_ANON_KEY || "";
