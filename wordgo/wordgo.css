@@ -203,13 +203,12 @@ html[data-theme="dark"] #go-review { background: transparent; color: #CFE3FB; bo
 .big-stats { align-items: baseline; gap: 22px; }
 .big-stats b { font-size: 26px; font-weight: 800; }
 .big-stats .due b { color: var(--accent); }
-.big-stats:not(.round-line) span + span b { border-bottom: 4px solid var(--pop); }
 .round-line b { font-size: inherit; font-weight: 700; }
-html[data-skin="gull"] .big-stats:not(.round-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 13px; }
-html[data-skin="gull"] .big-stats:not(.round-line) span { background: var(--accent-soft); border-radius: 14px; padding: 10px 14px; }
-html[data-skin="gull"] .big-stats:not(.round-line) span + span { background: var(--pop-soft); color: var(--pop-text); }
-html[data-skin="gull"] .big-stats:not(.round-line) b { display: block; font-size: 28px; line-height: 1.1; border-bottom: 0; }
-html[data-skin="gull"] .big-stats:not(.round-line) span + span b { color: var(--text); }
+.big-stats:not(.round-line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 13px; }
+.big-stats:not(.round-line) span { background: var(--accent-soft); border-radius: 14px; padding: 10px 14px; }
+.big-stats:not(.round-line) span + span { background: var(--pop-soft); color: var(--pop-text); }
+.big-stats:not(.round-line) b { display: block; font-size: 28px; line-height: 1.1; border-bottom: 0; }
+.big-stats:not(.round-line) span + span b { color: var(--text); border-bottom: 0; }
 .round-line { margin-top: 10px; }
 #book-more { width: 44px; height: 44px; padding: 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 20px; font-weight: 800; }
 /* 右上角菜单、左上角返回 */
@@ -425,33 +424,23 @@ html[data-theme="dark"] .tk.sel { background: #2A5299; }
 .s-txt { padding-left: 34px; text-indent: -30px; }
 .sent-en { padding-left: 34px; text-indent: -34px; }
 .s-txt .tk, .sent-en .tk, .s-txt b, .sent-en b { text-indent: 0; }
-/* ---------- 小狗主页三层（#93）：顶区浅蓝、下沿圆角，右侧小狗；主卡片蓝色实心（待复习、今日新词、开始学习 / 复习）；下层词库信息平铺 ---------- */
+/* ---------- 小狗主页（#106）：结构和海鸥一样（顶区词汇量 → 当前词库白卡片 → 待复习 / 今日新词色块 + 开始学习 / 复习），只换配色和插画 ---------- */
 .est-mascot { display: none; }
-html[data-skin="dog"] body[data-page="home"] #view:has(> .est-card) { display: flex; flex-direction: column; }
-html[data-skin="dog"] body[data-page="home"] #view > .est-card { order: 1; }
-html[data-skin="dog"] body[data-page="home"] #view > .go-card { order: 2; }
-html[data-skin="dog"] body[data-page="home"] #view > .book-card { order: 3; }
-html[data-skin="dog"] .est-card { --dog-top: #DCEBFF; position: relative; background: var(--dog-top); box-shadow: none; border: 0; border-radius: 0 0 32px 32px;
-  margin: calc(-14px - env(safe-area-inset-top)) -16px 0; padding: calc(30px + env(safe-area-inset-top)) 24px 64px; }
-html[data-skin="dog"][data-theme="dark"] .est-card { --dog-top: #0B2D6B; }
-html[data-skin="dog"] .est-card .est { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 18px; padding-right: 0; }
-html[data-skin="dog"] .est-card .est span { font-size: 14px; color: var(--muted); }
-html[data-skin="dog"] .est-card .est b { font-size: 60px; line-height: 1.05; color: var(--text); }
-html[data-skin="dog"] .est-card .small-link { font-size: 14px; font-weight: 700; color: var(--accent); margin: 4px 0 6px; }
-html[data-skin="dog"] .est-card .est-mascot { display: block; position: absolute; right: 14px; bottom: 50px; width: 120px; height: 120px; }
-html[data-skin="dog"] .go-card { position: relative; z-index: 1; margin-top: -40px; background: var(--btn); color: #fff; border: 0; border-radius: 22px; box-shadow: 0 8px 20px rgba(0,35,102,.18); padding: 18px 20px 20px; }
-html[data-skin="dog"] .go-card .big-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-html[data-skin="dog"] .go-card .big-stats:not(.round-line) span { display: flex; flex-direction: column; font-size: 14px; color: rgba(255,255,255,.85); }
-html[data-skin="dog"] .go-card .big-stats:not(.round-line) b { color: #fff; font-size: 30px; line-height: 1.2; align-self: flex-start; }
-html[data-skin="dog"] .go-card .big-stats:not(.round-line) span + span b { border-bottom-color: var(--pop); }
-html[data-skin="dog"] .go-card .round-line { color: rgba(255,255,255,.85); font-size: 14px; margin-top: 2px; }
-html[data-skin="dog"] .go-card .round-line b { color: #fff; font-size: 15px; }
-html[data-skin="dog"] .go-card #go-learn, html[data-skin="dog"][data-theme="light"] .go-card #go-learn { background: #fff; color: var(--accent); box-shadow: none; margin-bottom: 0; border: 0; }
-html[data-skin="dog"] .go-card #go-review, html[data-skin="dog"][data-theme="light"] .go-card #go-review { background: #1874E0; color: #fff; border: 0; box-shadow: none; margin-bottom: 0; }
-html[data-skin="dog"] .go-card button.big:disabled { opacity: .55; }
-html[data-skin="dog"] .book-card { background: none; box-shadow: none; border: 0; padding: 18px 4px 4px; }
-html[data-skin="dog"] .go-card #go-learn { color: #0F52BA !important; }
-html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; border-radius: 14px; background: var(--accent-soft); display: inline-flex; align-items: center; justify-content: center; }
+html[data-skin="dog"][data-theme="light"] body[data-page="home"]:has(.est-card)::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: calc(238px + env(safe-area-inset-top)); z-index: 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 300' preserveAspectRatio='none'%3E%3Cpath d='M0 0H390V262C330 240 250 246 195 282C140 246 60 240 0 262Z' fill='%23EAF4FF'/%3E%3Cpath d='M0 0H390V250C330 228 250 234 195 268C140 234 60 228 0 250Z' fill='%23A9D0FF'/%3E%3Cpath d='M0 0H390V236C330 214 250 220 195 252C140 220 60 214 0 236Z' fill='%23CFE4FF'/%3E%3C/svg%3E") center top / 100% 100% no-repeat; }
+html[data-skin="dog"][data-theme="light"] body[data-page="home"] main { position: relative; z-index: 1; }
+html[data-skin="dog"][data-theme="light"] body[data-page="home"] .card { box-shadow: 0 2px 10px rgba(0,35,102,.08); }
+html[data-skin="dog"][data-theme="light"] .est-card { background: none; box-shadow: none !important; color: var(--text); padding: 34px 6px 0; min-height: 168px; margin-bottom: 0; }
+html[data-skin="dog"][data-theme="light"] .est-card .est { flex-wrap: wrap; align-items: flex-end; gap: 0 12px; }
+html[data-skin="dog"][data-theme="light"] .est-card .est span { flex: 0 0 100%; font-size: 14px; color: var(--muted); }
+html[data-skin="dog"][data-theme="light"] .est-card .est b { font-size: 56px; line-height: 1.05; color: #002366; }
+html[data-skin="dog"][data-theme="light"] .est-card .small-link { font-size: 14px; margin: 0 0 10px auto; }
+html[data-skin="dog"] .est-card { position: relative; }
+/* 小狗插画：浅色在右上角菜单按钮左边；深色在顶部卡片右上、菜单按钮左边 */
+html[data-skin="dog"] .est-card .est-mascot { display: block; position: absolute; pointer-events: none; }
+html[data-skin="dog"][data-theme="light"] .est-card .est-mascot { right: 60px; top: -14px; width: 68px; height: 68px; }
+html[data-skin="dog"][data-theme="dark"] .est-card .est-mascot { right: 62px; top: 2px; width: 56px; height: 56px; }
+html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; }
 /* 主页清单弹层（#95）：底部拉出，列表在弹层里滚动；可点的数字 */
 .stat-btn { cursor: pointer; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
 .lsheet, .wsheet-out.lsheet { display: flex; flex-direction: column; height: 80vh; overflow: hidden; padding-bottom: 0; transition: transform 200ms ease-out; }

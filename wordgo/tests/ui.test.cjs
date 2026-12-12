@@ -104,7 +104,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500);
     const before = st.bodies.length;
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500); // 选完回到学习计划页（#73）
+    await p.waitForSelector('#go-learn'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500); // 选完回到来的页面（#105：从主页进来就回主页）
     const words = st.bodies.slice(before).flatMap(b => [...b.messages[1].content.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1]));
     const gre = await p.evaluate(async ws => { const d = await (await fetch('data/en.json')).json(); const m = new Map(d.rows.map(x => [x[0], x[3]])); return ws.filter(w => (m.get(w) & (1 << 7)) > 0).length; }, words);
     ok('T36 换词库后立即为新词库的词请求例句（和旧词库重合、已备好的不重复请求）', words.length >= 5 && gre === words.length, `${gre}/${words.length}`);
@@ -147,12 +147,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next');
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w'); // 选完回到学习计划页（#73）
+    await p.waitForSelector('#go-learn'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w'); // 选完回到来的页面（#105：从主页进来就回主页）
     const word = (await p.textContent('.study-card .w')).toLowerCase();
     const isGre = await p.evaluate(async w => { const d = await (await fetch('data/en.json')).json(); const r = d.rows.find(x => x[0] === w); return !!r && (r[3] & (1 << 7)) > 0; }, word);
     ok('T08 换到 GRE 后，新一轮的词来自 GRE（不混入四级的旧一轮）', isGre, word);
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:cet4"]');
-    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); // 选完回到学习计划页（#73）
+    await p.waitForSelector('#go-learn'); await p.goto(BASE); await p.waitForSelector('#go-learn'); // 选完回到来的页面（#105：从主页进来就回主页）
     ok('T08 换回四级：显示「继续学习」，接着上次那一轮', (await p.textContent('#go-learn')).includes('继续学习'));
     await c.close(); }
 
@@ -1421,14 +1421,17 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T76 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
-  // T77 小狗主页三层（#93）：顶区（词汇量、小狗）→ 蓝色主卡片（待复习、今日新词、开始学习 / 复习）→ 词库信息平铺；海鸥主页不变
-  for (const [skin, theme] of [['dog', 'light'], ['dog', 'dark'], ['gull', 'light']]) {
+  // T77 小狗主页（#106）：结构和海鸥一样（顶区词汇量 → 当前词库白卡片 → 待复习 / 今日新词 + 开始学习 / 复习），只换配色和插画；小狗在菜单按钮左边
+  for (const [skin, theme] of [['dog', 'light'], ['dog', 'dark'], ['gull', 'light'], ['gull', 'dark']]) {
     const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', skin, theme } });
     for (const width of [390, 320]) {
       await p.setViewportSize({ width, height: 844 }); await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(400);
-      const r = await p.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; const m = document.querySelector('.est-mascot'); return { est: y('.est-card'), go: y('.go-card'), book: y('.book-card'), mascot: !!m && getComputedStyle(m).display !== 'none', goBg: getComputedStyle(document.querySelector('.go-card')).backgroundColor, bookBg: getComputedStyle(document.querySelector('.book-card')).backgroundColor, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
-      if (skin === 'dog') ok(`T77 小狗 ${theme} ${width} 宽：顶区 → 蓝色主卡片 → 词库信息（平铺），有小狗插画，不出现横向滚动`, r.est < r.go && r.go < r.book && r.mascot && r.goBg === 'rgb(30, 144, 255)' && /rgba\(0, 0, 0, 0\)|transparent/.test(r.bookBg) && r.sw <= r.iw, JSON.stringify(r));
-      else ok(`T77 海鸥 ${width} 宽：主页顺序不变（词库在前，开始学习在后），没有小狗插画`, r.book < r.go && !r.mascot && r.sw <= r.iw, JSON.stringify(r));
+      const r = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); const y = s => R(s).top; const m = document.querySelector('.est-mascot'); const on = !!m && getComputedStyle(m).display !== 'none'; const mr = on ? m.getBoundingClientRect() : null, b = R('#menu-btn');
+        return { est: y('.est-card'), go: y('.go-card'), book: y('.book-card'), mascot: on, left: on ? mr.right <= b.left + 2 && mr.bottom > b.top && mr.top < b.bottom : null, goBg: getComputedStyle(document.querySelector('.go-card')).backgroundColor, bookBg: getComputedStyle(document.querySelector('.book-card')).backgroundColor, tiles: [...document.querySelectorAll('.big-stats:not(.round-line) span')].map(s => getComputedStyle(s).backgroundColor), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+      const card = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(11, 45, 107)';
+      const same = r.est < r.book && r.book < r.go && r.goBg === card && r.bookBg === card && r.tiles.length === 2 && r.tiles[0] !== r.tiles[1] && r.sw <= r.iw;
+      if (skin === 'dog') ok(`T77 小狗 ${theme} ${width} 宽：顶区 → 当前词库白卡片 → 待复习 / 今日新词色块和按钮（同海鸥）；小狗在菜单按钮左边；不出现横向滚动`, same && r.mascot && r.left, JSON.stringify(r));
+      else ok(`T77 海鸥 ${theme} ${width} 宽：主页结构不变，没有小狗插画`, same && !r.mascot, JSON.stringify(r));
       if (width === 390) await p.screenshot({ path: `/tmp/wordgo-home-${skin}-${theme}.png` });
     }
     ok(`T77 ${skin} ${theme} 没有脚本错误`, !p.errors.length, p.errors.join(';'));
