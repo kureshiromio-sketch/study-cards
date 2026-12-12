@@ -1347,7 +1347,7 @@ function fillRows(box, words, scroller) {
   more(); scroller.addEventListener("scroll", () => { if (scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 600) more(); }, { passive: true });
 }
 function openListSheet(kind, bookId) {
-  closeBoxes(); sfx("click");
+  closeBoxes(); // 列表行类控件按规格不出声（#91）
   const isVocab = kind === "vocab";
   const words = isVocab ? [] : homeListWords(kind, bookId);
   const m = document.createElement("div"); m.className = "wsheet-mask list-mask";
@@ -1383,7 +1383,7 @@ function openListSheet(kind, bookId) {
   sh.addEventListener("touchend", () => { if (sy == null) return; sy = null; sh.style.transition = ""; if (dy > 80) done(); else sh.style.transform = ""; }, { passive: true });
 }
 async function editRound() {
-  const c = conf(); sfx("click");
+  const c = conf();
   const i = await menuPick("每轮新词数", ROUND_OPTS.map(n => (n === c.round ? `${n}（当前）` : String(n))));
   if (i < 0) return;
   setConf({ round: ROUND_OPTS[i] }); if (view.name === "home") homeView(view.gen);
