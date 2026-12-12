@@ -42,15 +42,19 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms); }
 // 音效（与刷题 App 相同的合成音；音量 settings.soundVolume，0 为关闭）
 let audioCtx = null;
+// 每个音：[波形, 开始秒, 起频, 终频, 时长秒, 峰值音量, 做法]；峰值音量是音量设置为默认 30 时的值，再乘设置比例，0 = 静音
+// 做法 b（按钮互动，#109，同按钮互动试玩页）：一开始就是峰值，频率在时长内指数滑到终频，音量指数降到 0.001（时长 + 0.04 秒），时长 + 0.05 秒停
+// 做法 a（答对音，同答对反馈试玩页）：8ms 升到峰值，频率在时长的 80% 处滑到终频，时长处降到 0.001，时长 + 0.02 秒停
+// 没写做法的是原来的提示音（答错、翻页、完成不变）：10ms 升到峰值，时长处降到 0.0001，时长 + 0.01 秒停
 const SFX = {
-  click: [[720, 0, 0.04, 0.08]],
-  correct: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
-  wrong: [[220, 0.05, 0.13, 0.11], [165, 0.2, 0.17, 0.11]],
-  navigate: [[440, 0, 0.045, 0.045]],
-  done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
-  tap: [[880, 0, 0.03, 0.06]],                                // 图标按钮轻点（#91）
-  on: [[740, 0, 0.04, 0.07], [990, 0.05, 0.05, 0.07]],         // 开关打开
-  off: [[740, 0, 0.04, 0.07], [520, 0.05, 0.05, 0.07]],        // 开关关闭
+  click: [["triangle", 0, 880, 520, 0.05, 0.22, "b"]],                    // 主按钮、次按钮
+  tap: [["sine", 0, 1200, 1000, 0.035, 0.12, "b"]],                       // 图标按钮、长按查词弹出
+  on: [["sine", 0, 660, 990, 0.09, 0.16, "b"]],                           // 开关打开
+  off: [["sine", 0, 880, 560, 0.09, 0.14, "b"]],                          // 开关关闭
+  correct: [["triangle", 0, 784, 784, 0.09, 0.2, "a"], ["triangle", 0.08, 988, 988, 0.09, 0.2, "a"], ["triangle", 0.16, 1175, 1175, 0.09, 0.2, "a"], ["triangle", 0.24, 1568, 1568, 0.32, 0.22, "a"]], // 候选 A 欢快三连跳
+  wrong: [["sine", 0.05, 220, 220, 0.13, 0.11], ["sine", 0.2, 165, 165, 0.17, 0.11]],
+  navigate: [["sine", 0, 440, 440, 0.045, 0.045]],
+  done: [["sine", 0, 660, 660, 0.1, 0.08], ["sine", 0.12, 880, 880, 0.16, 0.08], ["sine", 0.32, 1040, 1040, 0.22, 0.08]],
 };
 // fromPress：按下反馈（shared/press.js）自己出的声；App 里其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
 function sfx(kind, fromPress = false) {
@@ -61,16 +65,26 @@ function sfx(kind, fromPress = false) {
     if (!vol || !AC || !SFX[kind]) return;
     audioCtx ||= new AC();
     const run = () => {
-      const now = audioCtx.currentTime;
-      for (const [f, d, dur, v] of SFX[kind]) {
-        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = "sine"; o.frequency.setValueAtTime(f, now + d);
-        g.gain.setValueAtTime(0.0001, now + d);
-        g.gain.exponentialRampToValueAtTime(v * vol, now + d + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + d + dur);
-        o.connect(g); g.connect(audioCtx.destination); o.start(now + d); o.stop(now + d + dur + 0.01);
+      const now = audioCtx.currentTime + 0.01;
+      for (const [w, d, f1, f2, dur, v, mode] of SFX[kind]) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = now + d, peak = v * vol;
+        o.type = w; o.frequency.setValueAtTime(f1, t);
+        if (mode === "b") {
+          if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+          g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.04);
+          o.start(t); o.stop(t + dur + 0.05);
+        } else if (mode === "a") {
+          if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.start(t); o.stop(t + dur + 0.02);
+        } else {
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.start(t); o.stop(t + dur + 0.01);
+        }
+        o.connect(g); g.connect(audioCtx.destination);
       }
       window.__sfx = (window.__sfx || []).concat(kind); // 测试用记录
+      window.__sfxLog = (window.__sfxLog || []).concat([{ kind, vol, tones: SFX[kind] }]);
     };
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}

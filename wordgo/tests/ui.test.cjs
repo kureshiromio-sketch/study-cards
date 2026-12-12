@@ -1550,7 +1550,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T79 纯假名词（いる）不出「选择读音」', !(await p.$('#qbox .q-head')) && !!(await p.$('#qbox button[data-g]')), '');
     await c.close(); }
 
-  // T81 一次操作只响一声（R100-1）：手机触摸点学习段「下一个」、刷题段「认识」「下一题」，按下反馈不再加点击音（720Hz），只有 App 自己的翻页音或结果音
+  // T81 一次操作只响一声（R100-1）：手机触摸点学习段「下一个」、刷题段「认识」「下一题」，按下反馈不再加点击音（#109 起是 880Hz 起的三角波），只有 App 自己的翻页音或结果音
   { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', soundVolume: 30 }, mobile: 390 });
     await p.addInitScript(() => { window.__f = []; const O = (window.AudioContext || window.webkitAudioContext).prototype; const co = O.createOscillator; O.createOscillator = function () { const o = co.call(this); const sv = o.frequency.setValueAtTime.bind(o.frequency); o.frequency.setValueAtTime = (f, t) => { window.__f.push(f); return sv(f, t); }; return o; }; });
     const cdp = await c.newCDPSession(p);
@@ -1558,13 +1558,13 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400); return p.evaluate(() => window.__f.slice()); };
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#st-next');
     const f1 = await tap('#st-next');
-    ok('T81 点「下一个」只响翻页音', f1.length >= 1 && !f1.includes(720), JSON.stringify(f1));
+    ok('T81 点「下一个」只响翻页音', f1.length >= 1 && !f1.includes(880), JSON.stringify(f1));
     while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(30); }
     await p.waitForSelector('#qbox button[data-g="3"]');
     const f2 = await tap('#qbox button[data-g="3"]');
-    ok('T81 点「认识」只响答对音', f2.length >= 1 && !f2.includes(720), JSON.stringify(f2));
+    ok('T81 点「认识」只响答对音', f2.length >= 1 && !f2.includes(880), JSON.stringify(f2));
     await p.waitForSelector('#next'); const f3 = await tap('#next');
-    ok('T81 点「下一题」只响翻页音', f3.length >= 1 && !f3.includes(720), JSON.stringify(f3));
+    ok('T81 点「下一题」只响翻页音', f3.length >= 1 && !f3.includes(880), JSON.stringify(f3));
     ok('T81 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
 
@@ -1660,6 +1660,35 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T87 选错没有脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
   }
+  // T89 按钮互动音和答对音（#109）：click / tap / on / off 和试玩页参数一致（波形、起止频率、时长、峰值），答对音换成「欢快三连跳」；音量按设置比例；答错、翻页音不变
+  { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', soundVolume: 60 }, mobile: 390 });
+    await p.addInitScript(() => { window.__osc = []; const O = (window.AudioContext || window.webkitAudioContext).prototype; const co = O.createOscillator, cg = O.createGain;
+      O.createOscillator = function () { const o = co.call(this); const rec = { f: [], r: [] }; window.__osc.push(rec); const sv = o.frequency.setValueAtTime.bind(o.frequency), er = o.frequency.exponentialRampToValueAtTime.bind(o.frequency);
+        o.frequency.setValueAtTime = (f, t) => { rec.f.push(f); return sv(f, t); }; o.frequency.exponentialRampToValueAtTime = (f, t) => { rec.r.push(f); return er(f, t); };
+        const ty = Object.getOwnPropertyDescriptor(OscillatorNode.prototype, 'type'); Object.defineProperty(o, 'type', { set(v) { rec.type = v; ty.set.call(o, v); }, get() { return ty.get.call(o); } }); return o; };
+      O.createGain = function () { const g = cg.call(this); const sv = g.gain.setValueAtTime.bind(g.gain), er = g.gain.exponentialRampToValueAtTime.bind(g.gain); const rec = { s: [], r: [] }; (window.__gain ||= []).push(rec);
+        g.gain.setValueAtTime = (v, t) => { rec.s.push(+v.toFixed(4)); return sv(v, t); }; g.gain.exponentialRampToValueAtTime = (v, t) => { rec.r.push(+v.toFixed(4)); return er(v, t); }; return g; }; });
+    const cdp = await c.newCDPSession(p);
+    const hit = async sel => { const b = await p.$eval(sel, e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await p.evaluate(() => { window.__sfxLog = []; window.__osc = []; window.__gain = []; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400);
+      return p.evaluate(() => ({ log: window.__sfxLog.map(x => x.kind), osc: window.__osc, gain: window.__gain })); };
+    await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(300);
+    const tapS = await hit('#menu-btn'); await p.waitForSelector('.opts-sheet');
+    ok('T89 图标按钮（☰）：tap = 正弦 1200→1000Hz，峰值 0.12 × 音量比例 2', tapS.log.includes('tap') && tapS.osc.some(o => o.type === 'sine' && o.f[0] === 1200 && o.r[0] === 1000) && tapS.gain.some(g => g.s[0] === 0.24 && g.r[0] === 0.001), JSON.stringify(tapS));
+    const st0 = await p.isChecked('#o-say'); const sw1 = await hit('label:has(#o-say)'); const sw2 = await hit('label:has(#o-say)');
+    const onS = st0 ? sw2 : sw1, offS = st0 ? sw1 : sw2;
+    ok('T89 开关：打开 on = 正弦 660→990Hz 峰值 0.16；关闭 off = 正弦 880→560Hz 峰值 0.14（× 2）', onS.osc.some(o => o.type === 'sine' && o.f[0] === 660 && o.r[0] === 990) && onS.gain.some(g => g.s[0] === 0.32) && offS.osc.some(o => o.type === 'sine' && o.f[0] === 880 && o.r[0] === 560) && offS.gain.some(g => g.s[0] === 0.28), JSON.stringify({ onS, offS }));
+    await p.mouse.click(20, 600); await p.waitForTimeout(300);
+    const clk = await hit('#go-learn'); await p.waitForSelector('#st-next');
+    ok('T89 主按钮：click = 三角波 880→520Hz，峰值 0.22 × 2', clk.osc.some(o => o.type === 'triangle' && o.f[0] === 880 && o.r[0] === 520) && clk.gain.some(g => g.s[0] === 0.44 && g.r[0] === 0.001), JSON.stringify(clk));
+    while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(30); }
+    await p.waitForSelector('#qbox button[data-g="3"]');
+    const ok3 = await hit('#qbox button[data-g="3"]');
+    ok('T89 答对音：三角波 784 / 988 / 1175 / 1568Hz 往上跳（欢快三连跳），峰值 0.2、0.2、0.2、0.22 × 2', JSON.stringify(ok3.osc.filter(o => o.type === 'triangle').map(o => o.f[0])) === '[784,988,1175,1568]' && JSON.stringify(ok3.gain.map(g => g.r[0])) === '[0.4,0.4,0.4,0.44]', JSON.stringify(ok3));
+    await p.waitForSelector('#next'); const nav = await hit('#next');
+    ok('T89 翻页音不变（正弦 440Hz）', nav.log.join() === 'navigate' && nav.osc.length === 1 && nav.osc[0].type === 'sine' && nav.osc[0].f[0] === 440, JSON.stringify(nav));
+    ok('T89 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
