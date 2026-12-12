@@ -1097,7 +1097,7 @@ function jaReadingDistractors(w, right) {
 // render(ctx) 返回 false 表示这个词出不了这种题（比如找不到可靠的干扰项），会换别的题型
 const QTYPES = {
   choice: {
-    name: "释义选择",
+    name: "选择释义",
     render(ctx) {
       const e = entry(ctx.w);
       // 四个选项都取词典释义的一行（同一来源、同一格式、都带词性）；正确项要和例句里的词性、意思一致，对不上就不出这种题
@@ -1128,7 +1128,7 @@ const QTYPES = {
   },
   // 日语「选读音」（#96）：看写法（汉字）选读音；只给写法含汉字、且写法和读音不同的词；作答前题目里不显示这个词的假名注音
   reading: {
-    name: "读音选择",
+    name: "选择读音",
     langs: ["ja"],
     render(ctx) {
       if (curLang !== "ja") return false;
@@ -1155,7 +1155,7 @@ const QTYPES = {
     },
   },
   rate: {
-    name: "自我评估",
+    name: "判断是否认识",
     render(ctx) {
       ctx.el.innerHTML = `<div class="rate3"><button data-g="3" class="ok">认识</button><button data-g="2" class="secondary">模糊</button><button data-g="1" class="danger">不认识</button></div>
         <div class="row qx"><button class="ghost small" data-x="skip">跳过</button></div>`;

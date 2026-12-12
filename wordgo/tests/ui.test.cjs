@@ -925,7 +925,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       item('wgw', 'wgw_en_pile', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 }), item('wgs', 'wgs_en_pile', { s: [{ en: 'I want to pile it now.', m: '义1', v: 2 }], at: 1 })];
     const { c, p } = await ctx({ items, settings: { keyMode: 'off' } });
     await p.goto(BASE + '#/review'); await p.waitForSelector('#qbox button');
-    ok('R25-1 旧例句没有词性信息、意思又对不上：不出四选一，改为自我评估', !(await p.$('#qbox .opt')) && !!(await p.$('#qbox button[data-g]')));
+    ok('R25-1 旧例句没有词性信息、意思又对不上：不出四选一，改为判断是否认识', !(await p.$('#qbox .opt')) && !!(await p.$('#qbox button[data-g]')));
     await c.close(); }
   // R25-3 启动超时提示：中性文案，没有解释性小字
   { const { c, p } = await ctx({ items: base([], 1) });
@@ -1488,7 +1488,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T78 没有脚本错误', !p.errors.length, p.errors.join(';'));
     await c.close(); }
 
-  // T79 日语「读音选择」题型（#96）：看写法选读音；作答前题目句里目标词不显示假名；四个读音各不相同、只有一个正确；纯假名词不出；英语设置里没有这个题型
+  // T79 日语「选择读音」题型（#96）：看写法选读音；作答前题目句里目标词不显示假名；四个读音各不相同、只有一个正确；纯假名词不出；英语设置里没有这个题型
   { const W = '思う|おもう';
     const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: false, reading: true } } } : x), settings: { autoSay: true } });
     await p.addInitScript(() => { window.__said = []; speechSynthesis.speak = u => window.__said.push(u.text); });
@@ -1498,7 +1498,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('.sent-card .sent-en .tk', { timeout: 60000 }); await p.waitForSelector('#qbox .opt'); await p.waitForTimeout(300); // 等例句到了再看题（例句生成完会换题面）
     const q = await p.evaluate(() => ({ head: document.querySelector('#qbox .q-head')?.textContent, opts: [...document.querySelectorAll('#qbox .opt span:last-child')].map(x => x.textContent),
       rtHidden: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'hidden'), nRt: document.querySelectorAll('.sent-card .sent-en b rt').length }));
-    ok('T79 日语汉字词出「读音选择」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゟー]+$/.test(x)), JSON.stringify(q));
+    ok('T79 日语汉字词出「选择读音」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゟー]+$/.test(x)), JSON.stringify(q));
     ok('T79 作答前题目句里目标词的假名注音看不到', q.nRt > 0 && q.rtHidden, JSON.stringify(q));
     await p.click('.sent-card .sent-en'); await p.waitForTimeout(100);
     const said0 = await p.evaluate(() => window.__said.slice());
@@ -1512,13 +1512,16 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     // 纯假名词、写法和读音相同的词不出这种题
     await p.goto(BASE + '#/settings/study'); await p.waitForSelector('input[data-q]');
     const jaQ = await p.$$eval('input[data-q]', a => a.map(x => x.dataset.q));
+    const jaN = await p.$$eval('label:has(input[data-q]) span', a => a.map(x => x.textContent));
     await p.evaluate(() => localStorage.setItem('wg_lang', 'en')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/settings/study'); await p.waitForSelector('input[data-q]');
     const enQ = await p.$$eval('input[data-q]', a => a.map(x => x.dataset.q));
-    ok('T79 日语题型设置里有「读音选择」，英语没有', jaQ.includes('reading') && !enQ.includes('reading') && enQ.includes('choice'), JSON.stringify({ jaQ, enQ }));
-    // 英语设置里改题型不会把日语的「读音选择」开关冲掉
+    { const names = { ja: jaN, en: await p.$$eval('label:has(input[data-q]) span', a => a.map(x => x.textContent)) };
+      ok('T86 题型名改成一看就懂的说法（#110）：选择释义、选择读音（日语）、判断是否认识；下面没有说明小字', names.ja.join() === '选择释义,选择读音,判断是否认识' && names.en.join() === '选择释义,判断是否认识' && !(await p.$('label:has(input[data-q]) .muted')), JSON.stringify(names)); }
+    ok('T79 日语题型设置里有「选择读音」，英语没有', jaQ.includes('reading') && !enQ.includes('reading') && enQ.includes('choice'), JSON.stringify({ jaQ, enQ }));
+    // 英语设置里改题型不会把日语的「选择读音」开关冲掉
     await p.click('label:has(input[data-q="choice"])'); await p.waitForTimeout(200);
     const qt = (await idbAll(p)).find(x => x.id === 'wgconf')?.data.qtypes;
-    ok('T79 英语改题型后日语的「读音选择」设置保留', qt.reading === true && qt.choice === true, JSON.stringify(qt));
+    ok('T79 英语改题型后日语的「选择读音」设置保留', qt.reading === true && qt.choice === true, JSON.stringify(qt));
     ok('T79 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T79c 只写假名的词（词库 hz="-"，如 丈|だけ）：词头只显示假名、不注汉字、不显示汉字构成、不出读音题
@@ -1534,13 +1537,13 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T79c 不出读音题', !(await p.$('#qbox .q-head')), '');
     ok('T79c 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
-  // T79b 纯假名词不出「读音选择」，换成其他题型
+  // T79b 纯假名词不出「选择读音」，换成其他题型
   { const W = 'いる|いる';
     const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: true, reading: true } } } : x) });
     st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私は家にいる。', '猫がいる。', '母は部屋にいました。', '友達もいた。'].map(t => ({ t, m: '在', p: 'v' })) })) });
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
     await p.goto(BASE + '#/review'); await toQuiz(p); await p.waitForSelector('#qbox button', { timeout: 60000 });
-    ok('T79 纯假名词（いる）不出「读音选择」', !(await p.$('#qbox .q-head')) && !!(await p.$('#qbox button[data-g]')), '');
+    ok('T79 纯假名词（いる）不出「选择读音」', !(await p.$('#qbox .q-head')) && !!(await p.$('#qbox button[data-g]')), '');
     await c.close(); }
 
   // T81 一次操作只响一声（R100-1）：手机触摸点学习段「下一个」、刷题段「认识」「下一题」，按下反馈不再加点击音（720Hz），只有 App 自己的翻页音或结果音
@@ -1778,7 +1781,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.screenshot({ path: '/tmp/wordgo-u-rate.png' });
     await c.close(); }
   { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'wordgo.js'), 'utf8');
-    ok('T48 释义选择题也不再有「选择加粗单词的释义」', !/选择加粗单词的释义|是否认识加粗的单词/.test(src)); }
+    ok('T48 选择释义题也不再有「选择加粗单词的释义」', !/选择加粗单词的释义|是否认识加粗的单词/.test(src)); }
 
   // T49 图标：定稿的蜡笔版无字版（#69，#92 换回无字版）；两个主题的 App 内图标、favicon、manifest 都指向它
   { const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -1841,7 +1844,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE); await pickLang(p, '英语'); await p.waitForSelector('.est-card');
       ok('T50 切回英语：英语的词库和每轮词数照旧', /四级词汇/.test(await p.textContent('.book-name')) && /每轮\s*3/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
-      ok('T50 英语：例句生词上限仍是 0，题型和日语共用（释义选择已关）', (await p.$eval('#maxextra', s => s.value)) === '0' && !(await p.isChecked('input[data-q="choice"]')));
+      ok('T50 英语：例句生词上限仍是 0，题型和日语共用（选择释义已关）', (await p.$eval('#maxextra', s => s.value)) === '0' && !(await p.isChecked('input[data-q="choice"]')));
       await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
       const enBooks = await p.$$eval('.bookrow h3', h => h.map(x => x.textContent.trim()).join('|'));
       ok('T50 英语词库列表：有英语自建和没写语言的旧自建，没有日语自建', /英语自建/.test(enBooks) && /旧自建/.test(enBooks) && !/日语自建/.test(enBooks), enBooks);
