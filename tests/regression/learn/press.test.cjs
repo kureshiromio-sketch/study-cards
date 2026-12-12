@@ -24,7 +24,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 换页；考试没交卷时离开会弹确认框，点「离开」
   const nav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(500); if (await pg.locator('.modal-card .o').count() && !h.includes('/exam/')) { await pg.click('.modal-card .o'); await sleep(500); } };
   // 当前页面上可点但没标类型的元素（底部标签栏不在规格里）
-  const untagged = () => pg.evaluate(() => [...document.querySelectorAll('#view button, #view a[href], #view .opt, #view label.chk, #view label.btn, #view summary, #bar button, #bar a, #menu, #tabs a, .modal-card button')]
+  const untagged = () => pg.evaluate(() => [...document.querySelectorAll('#view button, #view a[href], #view .opt, #view label.chk, #view label.btn, #view summary, #view .ui-subtop button, #view .ui-subtop a, .ui-menu button, #menu, #tabs a, .modal-card button')]
     .filter(el => (el.offsetParent !== null || el.closest('#tabs')) && !el.dataset.press).map(el => el.tagName + (el.id ? '#' + el.id : '') + '.' + el.className + '「' + el.textContent.trim().slice(0, 8) + '」'));
 
   await pg.goto(B + '#/'); await sleep(800);
@@ -69,8 +69,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   } else ok(false, '判分后选项应为不能点');
   // ☰ 菜单：字号按钮一次只响一声
   await pg.click('#menu'); await sleep(200);
-  ok(await type('#fs-up') === 'secondary', '☰ 菜单的字号按钮：次按钮');
-  t1 = await tones(); await pg.click('#fs-up'); await sleep(300);
+  ok(await type('#m-size button[data-v="19"]') === 'secondary', '☰ 菜单的字号按钮：次按钮');
+  t1 = await tones(); await pg.click('#m-size button[data-v="19"]'); await sleep(300);
   ok(await tones() - t1 === 1, '字号按钮：一次点击只响一声（App 的点击音不重复）', `${await tones() - t1}`);
   await pg.mouse.click(10, 700); await sleep(250); // 点菜单外的遮罩（#43 共用 ☰ 外壳）
   // 项目设置页、弹窗
@@ -102,7 +102,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   un = await untagged(); ok(!un.length && await type('.sheet a') === 'secondary', '答题卡：题号格是次按钮，可点的元素都有类型', un.join(' '));
   await nav('#/exam/' + pid);
   // 其他页面：可点的元素都有类型
-  for (const h of ['#/settings', '#/settings/account', '#/settings/ai', '#/import', `#/import/${pid}`, `#/wrong/${pid}`, `#/gen/${pid}`, `#/p/${pid}`]) {
+  for (const h of ['#/settings', '#/settings/display', '#/settings/sound', '#/settings/account', '#/settings/ai', '#/import', `#/import/${pid}`, `#/wrong/${pid}`, `#/gen/${pid}`, `#/p/${pid}`]) {
     await nav(h); await sleep(300);
     ok(await pg.evaluate(() => location.hash) === h, `${h}：已打开`);
     un = await untagged(); ok(!un.length, `${h}：可点的元素都有类型`, un.join(' '));

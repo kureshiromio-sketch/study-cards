@@ -532,20 +532,20 @@ function render(html) {
   renderMath(pg); return pg;
 }
 // 整页重画（不换容器）时也要带上二级页顶部
-function fill(pg, html) { pg.innerHTML = barTop() + html; const bk = pg.querySelector("#back"); if (bk) bk.onclick = () => { location.hash = bar.back; }; }
+function fill(pg, html) { pg.innerHTML = barTop() + html; const bk = pg.querySelector("#back"); if (bk) bk.onclick = () => { location.hash = pageBar.back; }; }
 // 顶层页面（学习、设置）不显示页名，内容从顶部开始；二级页面用共用的二级页顶部（shared/ui.js subTopHTML）：
 // 左上角返回图标 + 同一行页名，项目页的 ⋯（项目设置）跟在页名这一行的右边，右上角是 ☰。
 // 返回图标去上一级页面（back），和以前一样；setBar 先记下，下一次 render 时放在页面最上面。
-let bar = { title: "知万物", back: null, more: null };
+let pageBar = { title: "知万物", back: null, more: null };
 function setBar(title, back, more) {
-  bar = { title, back: back || null, more: more || null };
+  pageBar = { title, back: back || null, more: more || null };
   document.title = back ? `${title} · 知万物` : "知万物";
   document.body.classList.toggle("no-bar", !back);
   closeMenu();
 }
-const barTop = () => !bar.back ? "" : subTopHTML(bar.title)
+const barTop = () => !pageBar.back ? "" : subTopHTML(pageBar.title)
   .replace('class="ui-back"', 'id="back" class="ui-back"')
-  .replace(/<\/div>$/, bar.more ? `<a id="bar-more" class="sub-more" data-press="icon" href="${esc(bar.more)}" aria-label="项目设置">⋯</a></div>` : "</div>");
+  .replace(/<\/div>$/, pageBar.more ? `<a id="bar-more" class="sub-more" data-press="icon" href="${esc(pageBar.more)}" aria-label="项目设置">⋯</a></div>` : "</div>");
 // ---------- 右上角 ☰ 菜单：字号、音效音量 ----------
 // 外壳用共用的 ☰ 菜单（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩或系统返回收起；里面的选项还是知万物自己的
 let menuL = null;
