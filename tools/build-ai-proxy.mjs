@@ -6,7 +6,8 @@ import { createHash } from "node:crypto";
 const dir = new URL("../supabase/functions/ai-proxy/", import.meta.url);
 const src = readFileSync(new URL("handler.js", dir), "utf8");
 const handler = src.replace(/^export /gm, "");
-const build = createHash("sha256").update(src).digest("hex").slice(0, 12); // /health 返回它，用来核对线上部署的是哪个版本
+// /health 返回它，用来核对线上部署的是哪个版本。handler.js 和本脚本（生成的外壳、注入的依赖）任何一处变了，版本号都会变
+const build = createHash("sha256").update(src).update(readFileSync(new URL(import.meta.url))).digest("hex").slice(0, 12);
 const out = `// 由 tools/build-ai-proxy.mjs 从 handler.js 生成，不要直接改这个文件。
 // Supabase Edge Function「ai-proxy」：AI 请求代发（密钥只在服务器端读取）。
 // 需要的环境变量：SUPABASE_URL、SUPABASE_SECRET_KEYS 或 SUPABASE_SERVICE_ROLE_KEY（Supabase 自动提供）；ALLOWED_ORIGINS（可选，逗号分隔，默认 App 网址）；
@@ -23,7 +24,7 @@ const handle = createHandler({
   getUser: async token => { const { data, error } = await admin.auth.getUser(token); return error ? null : data.user; },
   rpc: (fn, args) => admin.rpc(fn, args),
   fetch: (u, o) => fetch(u, o),
-  resolve: async host => { const out = []; for (const t of ["A", "AAAA"]) { try { out.push(...(await Deno.resolveDns(host, t))); } catch {} } return out; },
+  resolve: host => resolveAll(host, (h, t) => Deno.resolveDns(h, t), e => e instanceof Deno.errors.NotFound),
   translateKey: Deno.env.get("GOOGLE_TRANSLATE_KEY") || "",
   build: "${build}",
   allowedOrigins: (Deno.env.get("ALLOWED_ORIGINS") || "https://kureshiromio-sketch.github.io").split(",").map(s => s.trim()),
@@ -44,7 +45,9 @@ if (process.argv.includes("--check")) {
   let cur = ""; try { cur = readFileSync(target, "utf8"); } catch {}
   if (cur !== out) { console.error("index.ts 和 handler.js 不一致：请运行 node tools/build-ai-proxy.mjs"); process.exit(1); }
   // 部署步骤文档里写的版本号（用户拿它和 /health 的返回对照）必须是当前版本
-  let doc = ""; try { doc = readFileSync(new URL("../docs/AI代理-加固部署步骤.md", import.meta.url), "utf8"); } catch {}
-  if (!doc.includes(`"build":"${build}"`)) { console.error(`docs/AI代理-加固部署步骤.md 里的版本号不是当前的 ${build}：请更新文档第 4 步`); process.exit(1); }
+  // 最近一次部署用的文档：docs/云端函数-域名解析加固-部署步骤.md（#53）；更早的部署文档固定在各自的提交，版本号不再更新
+  const DOC = "云端函数-域名解析加固-部署步骤.md";
+  let doc = ""; try { doc = readFileSync(new URL("../docs/" + DOC, import.meta.url), "utf8"); } catch {}
+  if (!doc.includes(`"build":"${build}"`)) { console.error(`docs/${DOC} 里的版本号不是当前的 ${build}：请更新文档里的检查一步`); process.exit(1); }
   console.log("index.ts 与 handler.js 一致；部署文档里的版本号一致（" + build + "）");
 } else { writeFileSync(target, out); console.log("已生成", target.pathname); }
