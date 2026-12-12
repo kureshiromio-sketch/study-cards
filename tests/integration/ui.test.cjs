@@ -130,6 +130,31 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     await p.reload(); await p.waitForFunction(() => window.__ready); await p.waitForTimeout(400);
     const st = await p.evaluate(() => JSON.stringify(history.state));
     ok('U19 弹层开着时刷新：自动退回，不留空记录', !/uiLayer/.test(st), st); }
+  // U20 手指慢慢下拉（每步 3px，审核 R114-1）：弹层跟着走，过 80px 松手关闭；只拉 45px 弹回；内容滚下去后下拉是滚内容，不拖弹层
+  { const sh = 'window.__s = window.U.openSheet({ title: "测试", content: "<p>一</p><p>二</p><p>三</p>" })';
+    const slow = async (x, y, n) => { await T.touch('touchStart', x, y); for (let i = 1; i <= n; i++) { await T.touch('touchMove', x, y + i * 3); await p.waitForTimeout(12); } const tf = await p.evaluate(() => getComputedStyle(document.querySelector('.ui-sheet')).transform); await T.touch('touchEnd'); await p.waitForTimeout(500); return tf; };
+    await p.evaluate(sh); await p.waitForTimeout(450); let sb = await p.locator('.ui-sheet').boundingBox();
+    const tf1 = await slow(195, sb.y + 12, 15); const keep = await layers();
+    const tf2 = await slow(195, sb.y + 40, 50); const gone = await layers();
+    await p.evaluate(() => { window.__s = window.U.openSheet({ title: '长', content: Array.from({ length: 60 }, (_, i) => `<p>第 ${i} 行</p>`).join('') }); }); await p.waitForTimeout(450);
+    await p.evaluate(() => { document.querySelector('.ui-sheet-body').scrollTop = 200; });
+    const bb = await p.locator('.ui-sheet-body').boundingBox(); await slow(195, bb.y + 60, 30);
+    const r3 = await p.evaluate(() => [document.querySelectorAll('.ui-mask').length, document.querySelector('.ui-sheet-body').scrollTop]);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); await log();
+    ok('U20 手指慢慢下拉：45px 弹回、150px 关闭；内容滚下去时下拉滚内容', keep === 1 && /, 4[0-9]\)$/.test(tf1) && /, 150\)$/.test(tf2) && gone === 0 && r3[0] === 1 && r3[1] < 200, JSON.stringify([tf1, keep, tf2, gone, r3])); }
+
+  // U21 弹层、菜单开着时在遮罩上滑，后面的页面不滚（R114-2）；弹层里能滚的内容照常滚
+  { await p.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 300); }); await p.waitForTimeout(100);
+    const swipe = async (x, y, d) => { await T.touch('touchStart', x, y); for (let i = 1; i <= 10; i++) { await T.touch('touchMove', x, y - i * d); await p.waitForTimeout(10); } await T.touch('touchEnd'); await p.waitForTimeout(300); };
+    await p.evaluate(() => { window.U.openSheet({ title: '长', content: Array.from({ length: 60 }, (_, i) => `<p>第 ${i} 行</p>`).join('') }); }); await p.waitForTimeout(450);
+    await swipe(195, 120, 20); const y1 = await p.evaluate(() => scrollY);
+    const bb = await p.locator('.ui-sheet-body').boundingBox(); await swipe(195, bb.y + bb.height - 40, 20);
+    const inner = await p.evaluate(() => document.querySelector('.ui-sheet-body').scrollTop);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.click('#ui-menu-btn'); await p.waitForTimeout(250); await swipe(60, 600, 20); const y2 = await p.evaluate(() => scrollY);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); await log();
+    await p.evaluate(() => { document.body.style.minHeight = ''; scrollTo(0, 0); });
+    ok('U21 遮罩上滑动不滚后面的页面；弹层内容照常滚', y1 === 300 && y2 === 300 && inner > 0, JSON.stringify([y1, inner, y2])); }
   ok('U16 没有脚本错误', !T.errs.length, T.errs.join(' | '));
   await T.c.close();
 
