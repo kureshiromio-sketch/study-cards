@@ -15,7 +15,6 @@ async function ctx(opts = {}) {
   const c = await browser.newContext({ viewport: opts.mobile ? { width: opts.mobile, height: 780 } : { width: 400, height: 860 }, ...(opts.mobile ? { isMobile: true, hasTouch: true } : {}), serviceWorkers: opts.sw ? 'allow' : 'block' }); // mobile：手机模式 + 真实触摸（R55-6、R55-7 只在这种模式下出现）
   const st = { calls: 0, noteCalls: 0, trCalls: 0, mode: opts.mode || 'normal', bodies: [], hold: null };
   const sb = fake.createState(); await fake.install(c, sb);
-  if (!opts.langClosed) await c.addInitScript(() => { try { localStorage.setItem('wg_lang_open', '1'); } catch {} }); // 日韩入口：测试默认打开，langClosed 时按正式上线的样子（关闭）
   if (!opts.noKey) sb.aiKey('a@test', 'openai', 'sk-test-server-key');
   st.sb = sb;
   // 机器翻译（云端代理 /translate）：st.trMode = 'ok' | '404' | '503' | 'limit'；不设时交给假服务器（没有翻译密钥 → 不可用）
@@ -375,13 +374,11 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const nfc = await p.evaluate(() => { const d = '가'; return d.normalize('NFC') === '가'; });
     ok('T54 环境支持 NFC（idOf 用 normalize("NFC")）', nfc && /normalize\("NFC"\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../wordgo.js'), 'utf8')));
     await c.close(); }
-  // T55 日语、韩语上线前：首页没有语言切换，本机留着 wg_lang=ja 也按英语打开，不下载日韩词库
-  { const { c, p } = await ctx({ items: base([], 1), langClosed: true });
-    const fetched = []; p.on('request', r => { if (/\/data\/(ja|ko)/.test(r.url())) fetched.push(r.url()); });
-    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+  // T55 日语、韩语正式开放：不用本机开关，首页就有语言切换（去掉 1.05 的 wg_lang_open 开关）
+  { const { c, p } = await ctx({ items: base([], 1) });
     await p.goto(BASE + '#/'); await p.waitForSelector('.est-card');
-    ok('T55 日韩入口关闭：首页没有语言按钮', !(await p.$('#lang-btn')));
-    ok('T55 日韩入口关闭：本机 wg_lang=ja 也按英语打开（显示英语词汇量）', /词汇量/.test(await p.textContent('.est-card')) && !fetched.length, fetched.join(' '));
+    const open = await p.evaluate(() => localStorage.getItem('wg_lang_open'));
+    ok('T55 没有本机开关也显示语言按钮', open === null && !!(await p.$('#lang-btn')), JSON.stringify({ open }));
     ok('T55 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T57 日语、韩语的词头显示（#62/#63）：日语汉字词注假名读音、习惯写假名的词正文写假名并把汉字注在上面；韩语原语汉字注在谚文上、标准发音写在 [] 里；分级词库和常用词库

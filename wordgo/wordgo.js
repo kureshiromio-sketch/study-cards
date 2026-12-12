@@ -21,9 +21,7 @@ const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
 const LANGS = { en: "英语", ja: "日语", ko: "韩语" };
 const LANG_KEY = "wg_lang";
-// 日语、韩语正式上线前不显示切换入口，只用英语（本机键 wg_lang_open=1 时打开，供测试和内部试用）
-const LANG_OPEN = (() => { try { return localStorage.getItem("wg_lang_open") === "1"; } catch { return false; } })();
-let curLang = (() => { if (!LANG_OPEN) return "en"; try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
+let curLang = (() => { try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
 // 按语言的记录 id（wgt_en、wgw_en_<词>…）；后台请求在开始时定下语言 L，之后读写都用 L，切换语言后晚到的结果不会写进另一种语言
 // 词键拼进 id 前统一成 NFC（韩文组合型 / 分解型、日文浊音两种写法算同一个词，和词库生成时一致）
 const idOf = (kind, L, w) => (w == null ? `${kind}_${L}` : `${kind}_${L}_${String(w).normalize("NFC")}`);
@@ -1159,7 +1157,7 @@ function lockedView() {
 
 // 首页
 // 首页最上方的当前语言：点击弹出列表切换
-const langBtn = () => !LANG_OPEN ? "" : `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
+const langBtn = () => `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
 function bindLangBtn() {
   const el = $("#lang-btn"); if (!el) return;
   el.onclick = async () => {
@@ -1171,7 +1169,7 @@ function bindLangBtn() {
 }
 // 切换语言：先作废这一语言所有的后台请求和会话（bumpEpoch），再同步地换语言（中间不能有 await，否则晚到的结果可能在代次已变、语言未变的空档里通过检查），最后载入新语言的词库
 function switchLang(L) {
-  if (!LANG_OPEN || !Object.hasOwn(LANGS, L) || L === curLang) return;
+  if (!Object.hasOwn(LANGS, L) || L === curLang) return;
   bumpEpoch(); closeBoxes();
   curLang = L; dict = dicts[L] ||= newDict();
   try { localStorage.setItem(LANG_KEY, L); } catch {}
