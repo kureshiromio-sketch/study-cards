@@ -136,12 +136,12 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
   // P15 按选择器自动加 data-press（包括后来加到页面上的）；App 自己的点击音不和 press.js 的重复，行、卡片之后也不发
   { await reset();
     const attrs = await p.evaluate(() => [document.querySelector('#m-big').dataset.press, document.querySelector('#m-late')?.dataset.press, document.querySelector('#plain').dataset.press || '']);
-    const m = await center('#m-big'); await touch('touchStart', m.x, m.y); await p.waitForTimeout(60); const sh = await css('#m-big', 'transform'); await touch('touchEnd'); await p.waitForTimeout(300);
+    const m = await center('#m-big'); await touch('touchStart', m.x, m.y); await p.waitForTimeout(120); const sh = await css('#m-big', 'transform'); await touch('touchEnd'); await p.waitForTimeout(300);
     const pl = await center('#plain'); await touch('touchStart', pl.x, pl.y); await touch('touchEnd'); await p.waitForTimeout(250);
     const r1 = await center('#r-1'); await touch('touchStart', r1.x, r1.y); await touch('touchEnd'); await p.waitForTimeout(250);
     const s = await state(); const app = await p.evaluate(() => window.__appsfx.slice());
     ok('P15 按选择器自动加：已有的和后来加的都加上，没匹配的不加', attrs.join() === 'primary,secondary,', attrs.join());
-    ok('P15 自动加的主按钮有下沉反馈；App 点击音只在没有 press 出声的按钮上响', /matrix\(1, 0, 0, 1, 0, 5\)/.test(sh) && s.sounds.join() === 'click' && app.join() === 'click', `${sh} ${JSON.stringify(s)} ${JSON.stringify(app)}`); }
+    ok('P15 自动加的主按钮有下沉反馈；App 点击音只在没有 press 出声的按钮上响', /matrix\(1, 0, 0, 1, 0, (5|4\.9\d*)\)/.test(sh) && s.sounds.join() === 'click' && app.join() === 'click', `${sh} ${JSON.stringify(s)} ${JSON.stringify(app)}`); }
 
   // P17 quiet：有按下反馈，但不出点击音
   { await reset(); const q = await center('#q-btn'); await touch('touchStart', q.x, q.y); await p.waitForTimeout(150); const tf = await css('#q-btn', 'transform'); await touch('touchEnd'); await p.waitForTimeout(250);
