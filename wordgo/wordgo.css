@@ -140,7 +140,9 @@ body.has-back #view > .meta-row:first-child { margin: -40px 44px 10px 34px; min-
 .opts-sheet label.chk { margin: 0; min-height: 34px; }
 .opts-sheet label.chk .grow { flex: 1; }
 .opts-sheet label.chk[data-press="switch"] { margin: 0 -12px; min-height: 48px; } /* 开关整行（#91）：点击区域不小于 48px，整行按下反馈和其他行对齐 */
-.opts-sheet .box { max-height: min(58vh, calc(100vh - 60px - env(safe-area-inset-top))); } /* 开关行变高后菜单仍不超过屏幕 60%，多出的部分在菜单里滚动 */
+.opts-sheet .box { max-height: min(58vh, calc(100vh - 60px - env(safe-area-inset-top))); }
+.ui-menu.opts-box { padding: 0; width: auto; max-height: none; overflow: visible; background: transparent; box-shadow: none; } /* 共用 ☰ 外壳（#43）：外框、滚动仍用下面这层 .box */
+.ui-menu.opts-box > .box { margin: 0; background: var(--card); display: grid; } /* 开关行变高后菜单仍不超过屏幕 60%，多出的部分在菜单里滚动 */
 html.no-ph .ws-ph, html.no-mean .ws-mean, html.no-ety .ws-ety, html.no-ex .ws-ex { display: none; }
 .zh-wait { color: var(--muted); font-size: 12px; }
 .zh-fail { cursor: pointer; text-decoration: underline dotted; }

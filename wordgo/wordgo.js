@@ -22,6 +22,7 @@ import * as V2 from "./vocab-test-v2.js?v=1.06";
 import * as VP from "./vocab-profile.js?v=1.06";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
+import { openMenu as openUIMenu, closeAllLayers } from "../shared/ui.js";
 const VERSION = "1.06";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
@@ -213,7 +214,7 @@ const store = createStore({
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
   // 换账号、退出、别的标签换了账号：作废所有后台任务和背词/测试会话，离开背词页（R17-01）
   onCancel: () => {
-    bumpEpoch(); closeBoxes();
+    bumpEpoch(); closeBoxes(); closeAllLayers();
     if (booted) { try { V().innerHTML = ""; } catch {} if (!/^#\/(settings)?$/.test(location.hash)) { history.replaceState({ i: 0 }, "", location.pathname + "#/"); navIdx = 0; } }
   },
   onAccount: () => { sbUser = store.user; curOwner = store.owner; locked = store.locked; knownCache = null; wordsCache.clear(); if (booted) { route(); refreshAI(); } },
@@ -1229,13 +1230,13 @@ function setTop(back) {
   document.body.classList.toggle("has-back", !!back);
 }
 // 「☰」菜单：音效音量、字号、朗读、显示、单词卡片各部分；改动立即生效
+// 外壳用共用的 ☰ 菜单（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩收起；里面的选项还是单词go 自己的。
+// 浏览记录仍由单词go 自己的弹层层级管（trackSheet），共用菜单不进浏览记录（history: false），侧滑返回先关菜单
 let closeOpts = null;
 function openMenu() {
   if (closeOpts) return closeOpts();
-  sfx("click");
   const sw = (attr, label, on) => `<label class="chk" data-press="switch"><span class="grow">${label}</span><input type="checkbox" role="switch" ${attr} ${on ? "checked" : ""}></label>`;
-  const m = document.createElement("div"); m.className = "menu opts-sheet";
-  m.innerHTML = `<div class="box">
+  const html = `<div class="box">
     <div class="kv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}</b></div>
     <div class="kv"><span>字号</span><div class="seg" id="o-fs">${[[0.85, "小"], [1, "标准"], [1.2, "大"], [1.4, "特大"]].map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
     <div class="grp">朗读</div>
@@ -1247,12 +1248,13 @@ function openMenu() {
     <div class="grp">单词卡片</div>
     ${CARD_PARTS.map(([k, t]) => sw(`data-show="${k}"`, t, settings["show" + k] !== false)).join("")}
   </div>`;
-  document.body.appendChild(m);
-  let rel = null;
-  const done = popped => { if (!m.isConnected) return; m.remove(); if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); };
-  closeOpts = done; rel = trackSheet(() => done(true));
+  let rel = null, popped = false;
+  const L = openUIMenu({ anchor: $("#menu-btn"), content: html, label: "菜单", history: false, onClose: () => { if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); } });
+  if (!L) return;
+  const done = () => { L.close(); };
+  closeOpts = done; rel = trackSheet(() => { popped = true; L.close(); });
+  L.mask.classList.add("opts-sheet"); L.el.classList.add("opts-box"); const m = L.el;
   const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
-  m.onclick = e => { if (e.target === m) done(); };
   $("#o-vol", m).oninput = e => { set({ soundVolume: +e.target.value }); $("#o-vol-v", m).textContent = settings.soundVolume; };
   $("#o-vol", m).onchange = () => sfx("correct");
   $("#o-fs", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ fontScale: +b.dataset.v }); };

@@ -743,7 +743,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click('#o-fs button[data-v="1.4"]');
     const fs1 = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#reveal .s-txt')).fontSize));
     ok('T26 字号「特大」生效', fs1 > fs0 * 1.3, `${fs0}→${fs1}`);
-    await p.mouse.click(20, 500); await p.waitForTimeout(100);
+    await p.mouse.click(20, 500); await p.waitForTimeout(250); // 收起动画 160ms（#108）
     ok('T26 点菜单以外的地方关闭菜单', !(await p.$('.opts-sheet')));
     await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th');
     await p.click('#d-th button[data-v="dark"]');
@@ -2104,7 +2104,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]'); await p.click('.menu button[data-i="2"]'); await p.waitForTimeout(500);
       ok('T85 选了每轮数量：弹层滑出关闭，记录退掉，数字更新', !(await p.$('.menu')) && (await hs()).sheet === 0 && (await p.textContent('#round-edit b')) === '20');
       // ☰ 菜单：系统返回只关菜单
-      await p.click('#menu-btn'); await p.waitForSelector('.opts-sheet'); await p.goBack(); await p.waitForTimeout(400);
+      await p.click('#menu-btn'); await p.waitForSelector('.opts-sheet'); const shell = await p.evaluate(() => ({ box: !!document.querySelector('.ui-menu.opts-box > .box'), exp: document.querySelector('#menu-btn').getAttribute('aria-expanded') })); await p.goBack(); await p.waitForTimeout(400);
+      ok('T85 ☰ 菜单用共用外壳（#43、#108）', shell.box && shell.exp === 'true', JSON.stringify(shell));
       ok('T85 ☰ 菜单开着按系统返回：只关菜单，留在原页面', !(await p.$('.opts-sheet')) && (await hs()).hash === '#/' && !!(await p.$('.est-card')));
       // 直接打开的页面（没有来源）：返回去上级页面
       await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('#back'); await p.waitForSelector('#pl-book');
