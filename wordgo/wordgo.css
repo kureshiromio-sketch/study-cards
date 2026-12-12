@@ -474,3 +474,31 @@ html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; border-
 .q-prompt .q-head { font-size: 22px; color: var(--text); margin-right: 4px; }
 /* 带 hidden 的元素一律不显示（#107：.wgrp .wsec > .wbody 的 display:block 曾盖掉 hidden，释义眼睛关不掉） */
 #view [hidden], .wsheet [hidden], .menu [hidden] { display: none !important; }
+/* 新语言引导（#104）：欢迎页全屏蓝底，两句轮流淡入淡出；问题一屏一题 */
+body[data-page="hello"] #tabs, body[data-page="hello"] #menu-btn, body[data-page="hello"] #back, body[data-page="onb"] #tabs, body[data-page="onb"] #menu-btn { display: none !important; }
+.hello { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; align-items: center; background: radial-gradient(circle at 50% 40%, #1E6FD8 0%, #1152BE 45%, #0A3A8C 100%); color: #fff; transition: opacity 320ms ease; }
+.hello.out { opacity: 0; }
+.hello-txt { position: relative; grid-row: 1; align-self: end; width: 100%; height: 3.2em; font-size: clamp(30px, 9vw, 44px); font-weight: 700; text-align: center; letter-spacing: -.01em; }
+.hello-txt .h-l { position: absolute; left: 0; right: 0; opacity: 0; transform: translateY(6px); transition: opacity 900ms ease, transform 900ms ease; }
+.hello-txt .h-l.on { opacity: 1; transform: none; }
+.hello-txt .h-l.still { position: static; display: block; font-size: .7em; }
+.hello-btn { grid-row: 2; margin-top: 48px; min-width: 160px; min-height: 56px; border-radius: 28px; background: #fff; color: #0F52BA; font-size: 20px; font-weight: 800; border: 0; box-shadow: 0 5px 0 rgba(0,0,0,.18); }
+.hello-dots { grid-row: 3; align-self: end; margin-bottom: calc(28px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+.hello-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.45); }
+.onb { padding: 8px 2px 24px; display: grid; gap: 10px; }
+.onb h2 { margin: 14px 0 4px; font-size: 22px; }
+.onb-top { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 10px; }
+.onb-bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.onb-bar div { height: 100%; background: var(--btn); border-radius: 3px; transition: width 240ms ease; }
+.onb-opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; min-height: 60px; padding: 10px 14px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); color: var(--text); }
+.onb-opt.on { border-color: var(--btn); background: var(--accent-soft); }
+.onb-opt b { display: block; font-size: 16px; }
+.onb-opt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.onb-k { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+.onb-opt.on .onb-k { background: var(--btn); color: #fff; }
+.onb-exams { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px 4px; }
+.onb-exams .chip { border-radius: 18px; padding: 6px 12px; min-height: 36px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font-size: 14px; }
+.onb-exams .chip.on { border-color: var(--btn); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.onb #onb-next { margin-top: 8px; }
+.rec-tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--pop-soft); color: var(--pop-text); margin-left: 4px; vertical-align: 1px; }
+@media (prefers-reduced-motion: reduce) { .hello, .hello-txt .h-l, .onb-bar div { transition: none; } }

@@ -1573,6 +1573,43 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T83 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
 
+  // T84 新语言首次进入（#104）：欢迎页（两句轮流）→ 4 个问题 → 主页「还未测试」，按回答设词库和每轮；全部跳过用默认；只出现一次；老用户不出
+  { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    const h0 = await p.evaluate(() => ({ hash: location.hash, lines: [...document.querySelectorAll('.h-l')].map(x => x.textContent), on: document.querySelector('.h-l.on')?.textContent, tabs: getComputedStyle(document.querySelector('#tabs')).display }));
+    await p.screenshot({ path: '/tmp/wordgo-hello-en.png' });
+    await p.waitForTimeout(2800); const on2 = await p.$eval('.h-l.on', e => e.textContent);
+    ok('T84 英语第一次进入：欢迎页「Hello, English」/「你好，英语」轮流出现，不显示底栏', h0.hash === '#/hello' && h0.lines.join('|') === 'Hello, English|你好，英语' && h0.on === 'Hello, English' && on2 === '你好，英语' && h0.tabs === 'none', JSON.stringify({ h0, on2 }));
+    await p.click('#hello-start'); await p.waitForSelector('.onb h2');
+    ok('T84 问题一：基础，5 个选项', /英语基础/.test(await p.textContent('.onb h2')) && (await p.$$('.onb-opt')).length === 5);
+    await p.click('.onb-opt[data-i="3"]'); await p.waitForSelector('.onb h2:has-text("为了")');
+    await p.click('.onb-opt[data-i="0"]'); await p.waitForSelector('.onb-exams .chip');
+    const exams = await p.$$eval('.onb-exams .chip', a => a.map(x => x.textContent));
+    await p.click('.onb-exams .chip:has-text("六级")'); await p.click('.onb-opt[data-i="3"]');
+    await p.screenshot({ path: '/tmp/wordgo-onb-q2.png' });
+    ok('T84 问题二：多选，选「考试」后展开具体考试', exams.join() === '中考,高考,四级,六级,考研,雅思,托福' && (await p.$$('.onb-opt.on')).length === 2, exams.join());
+    await p.click('#onb-next'); await p.waitForSelector('.onb h2:has-text("时间")');
+    await p.click('.onb-opt[data-i="2"]'); await p.waitForSelector('.onb h2:has-text("学习阶段")');
+    await p.click('.onb-skip'); await p.waitForSelector('.est-card', { timeout: 20000 });
+    const home = await p.evaluate(() => ({ est: document.querySelector('.est-card').textContent.replace(/\s+/g, ' '), book: document.querySelector('.book-name').textContent, rec: !!document.querySelector('.rec-tag'), round: document.querySelector('#round-edit b')?.textContent, hash: location.hash, test: !!document.querySelector('.test-word, #test-ask') }));
+    const cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T84 答完进主页：词汇量「还未测试」、不自动测试；选了六级 → 六级词库，20 分钟 → 每轮 20，标「按你的回答推荐」', /还未测试/.test(home.est) && /开始测试/.test(home.est) && /六级/.test(home.book) && home.rec && home.round === '20' && !home.test && cf.book === 'tag:cet6' && cf.round === 20 && cf.onb?.level === 3 && cf.onb.stage === null, JSON.stringify({ home, cf }));
+    await p.reload(); await p.waitForSelector('.est-card'); ok('T84 第二次打开不再出引导', !(await p.$('.hello')) && (await p.evaluate(() => location.hash)) !== '#/hello');
+    // 日语第一次：全部跳过 → 默认 N5、每轮 10，不标推荐；英语设置不变
+    await p.evaluate(() => localStorage.setItem('wg_lang', 'ja')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    const ja = await p.$$eval('.h-l', a => a.map(x => x.textContent));
+    await p.click('#hello-start'); for (let i = 0; i < 4; i++) { await p.waitForSelector('.onb-skip'); await p.click('.onb-skip'); await p.waitForTimeout(80); }
+    await p.waitForSelector('.est-card', { timeout: 20000 });
+    const all = await idbAll(p); const cj = all.find(x => x.id === 'wgconf_ja')?.data, ce = all.find(x => x.id === 'wgconf')?.data;
+    ok('T84 日语：欢迎页「こんにちは、日本語」/「你好，日语」；全部跳过 → N5、每轮 10、不标推荐；英语设置不受影响', ja.join('|') === 'こんにちは、日本語|你好，日语' && cj?.book === 'tag:n5' && cj.round === 10 && cj.onb && !cj.onb.rec && !(await p.$('.rec-tag')) && ce.book === 'tag:cet6', JSON.stringify({ ja, cj, ce: ce?.book }));
+    ok('T84 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T84b 减少动态效果：欢迎页两句直接显示，不轮换
+  { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
+    await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    ok('T84 减少动态效果：两句都直接显示', (await p.$$('.h-l.on.still')).length === 2);
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥

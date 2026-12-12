@@ -208,11 +208,11 @@ const store = createStore({
 installPress({
   sound: k => sfx(k, true),
   map: {
-    primary: "button.big:not(#go-review), #st-next, #next, #cb-add, #home",
+    primary: "button.big:not(#go-review), #st-next, #next, #cb-add, #home, #hello-start",
     secondary: "#go-review, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
     icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a",
     row: ".list-item, .bookrow, .vb-row, .sheet-more",
-    card: "button.opt, .stat-btn, .book-name a",
+    card: "button.opt, .stat-btn, .book-name a, .onb-opt",
   },
   // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
   quiet: "#st-next, #st-prev, #next, .rate3 button, .qx button",
@@ -250,7 +250,7 @@ const scheduleSync = delay => store.schedule(delay);
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
 const DEF_BOOK = { en: "tag:cet4", ja: "tag:n5", ko: "tag:beg" };
-const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred"];
+const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
   const shared = get("wgconf")?.data || {};
@@ -1277,6 +1277,7 @@ async function homeView(g) {
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>暂无词库</h2></div>`;
     bindLangBtn(); return;
   }
+  if (needOnboard()) { location.replace("#/hello"); return; } // 第一次进入这门语言：先欢迎和几个问题（#104）
   if (!testReady()) {
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>词汇量测试</h2>
       <button id="go-test" class="big">开始测试</button><button id="no-test" class="ghost">跳过</button></div>`;
@@ -1296,10 +1297,10 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span>${t?.bands?.length ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "未测试" : lowQ(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "测试"}</a></div>
+    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span>${t?.bands?.length ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "还未测试" : lowQ(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "开始测试 ›"}</a></div>
       ${t?.lo != null ? `<div class="muted small">${testLabel(t)}${lowQ(t) ? " · 可信度低" : ` · 估计范围 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}`}</div>` : ""}</div>
     <div class="card book-card">
-      <div class="book-head"><div class="grow"><div class="muted">当前词库</div>
+      <div class="book-head"><div class="grow"><div class="muted">当前词库${c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">按你的回答推荐</span>` : ""}</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
       <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">总数 <b>${st.total}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="learning">学习中 <b>${st.learning}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">已掌握 <b>${st.mastered}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="left">未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div>
@@ -1384,6 +1385,77 @@ async function editRound() {
   setConf({ round: ROUND_OPTS[i] }); if (view.name === "home") homeView(view.gen);
 }
 
+// ---------- 新语言首次进入（#104）：欢迎页 → 4 个问题 → 主页（不直接测试）----------
+// 每种语言只出现一次；答案存在这门语言的学习设置里（wgconf / wgconf_<语言> 的 onb），按语言分开、跟账号同步
+const HELLO = { en: ["Hello, English", "你好，英语"], ja: ["こんにちは、日本語", "你好，日语"], ko: ["안녕, 한국어", "你好，韩语"] };
+const LANG_ZH = { en: "英语", ja: "日语", ko: "韩语" };
+const ONB_LEVELS = [["完全零基础", "从来没学过"], ["入门", { en: "认识字母，会一些常用词", ja: "认识假名，会一些常用词", ko: "认识韩文字母（한글）和一些常用词" }], ["初级", "能看懂简单的句子"], ["中级", "能读一般的文章"], ["高级", "接近母语，想再扩充词汇"]];
+const ONB_LEVEL_BOOK = { en: ["zk", "zk", "gk", "cet4", "cet6"], ja: ["n5", "n5", "n4", "n3", "n2"], ko: ["beg", "beg", "beg", "mid", "adv"] };
+const ONB_EXAMS = { en: [["zk", "中考"], ["gk", "高考"], ["cet4", "四级"], ["cet6", "六级"], ["ky", "考研"], ["ielts", "雅思"], ["toefl", "托福"]],
+  ja: [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"], ["n3", "J.TEST", "jtest"], ["n3", "高考日语", "gkja"]],
+  ko: [["beg", "TOPIK I（1–2 级）"], ["mid", "TOPIK II（3–4 级）"], ["adv", "TOPIK II（5–6 级）"]] };
+const ONB_GOALS = [["exam", "考试"], ["travel", "旅行"], ["work", "工作"], ["fun", "兴趣", "影视、音乐、游戏、阅读"], ["abroad", "留学或移居"], ["other", "其他"]];
+const ONB_TIME = [[5, "5 分钟", "每轮 5 个词"], [10, "10 分钟", "每轮 10 个词"], [20, "20 分钟", "每轮 20 个词"], [30, "30 分钟以上", "每轮 30 个词"]];
+const ONB_STAGE = ["初中及以下", "高中", "大学在读", "已工作", "其他"];
+const ONB_DEFAULT_BOOK = { en: "zk", ja: "n5", ko: "beg" };
+// 已经在用这门语言的老用户（测过、选过跳过、学过词、改过学习设置）不出引导
+function needOnboard(L = curLang) {
+  if (conf(L).onb) return false;
+  if (hasTest() || readLS(noTestKey()).at) return false;
+  const pre = idOf("wgw", L, ""); if (all("wgw").some(it => it.id.startsWith(pre))) return false;
+  if (get(L === "en" ? "wgconf" : confId(L))?.data?.book) return false;
+  return true;
+}
+const onb = { step: 0, a: null, timer: null };
+function onbExamId(k) { const ex = ONB_EXAMS[curLang].find(x => (x[2] || x[0] + x[1]) === k); return ex ? ex[0] : null; }
+function onbView(g) {
+  setTop(null); setTab("home"); clearInterval(onb.timer);
+  if (!onb.a || onb.a.lang !== curLang) { onb.a = { lang: curLang, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 0; }
+  const A = onb.a, L = curLang, Lz = LANG_ZH[L];
+  document.body.dataset.page = onb.step === 0 ? "hello" : "onb";
+  if (onb.step === 0) {
+    const [l1, l2] = HELLO[L] || HELLO.en;
+    V().innerHTML = `<div class="hello"><div class="hello-txt"><span class="h-l on">${esc(l1)}</span><span class="h-l">${esc(l2)}</span></div><button id="hello-start" class="hello-btn">Start</button><div class="hello-dots"><i></i><i></i><i></i></div></div>`;
+    let i = 0; const ls = $$(".h-l");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) onb.timer = setInterval(() => { if (!ls[0].isConnected) return clearInterval(onb.timer); ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); }, 2600);
+    else ls.forEach(x => x.classList.add("on", "still"));
+    $("#hello-start").onclick = () => { clearInterval(onb.timer); const h = $(".hello"); h.classList.add("out"); setTimeout(() => { if (g !== view.gen) return; onb.step = 1; onbView(g); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320); };
+    return;
+  }
+  const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEF"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+  const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="上一题">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">跳过</button></div>`;
+  let body = "";
+  if (onb.step === 1) body = `<h2>你现在的${Lz}基础是？</h2>${ONB_LEVELS.map(([t, s], i) => opt(i, t, typeof s === "string" ? s : s[L], A.level === i)).join("")}`;
+  else if (onb.step === 2) body = `<h2>学${Lz}主要是为了？</h2><p class="muted small">可以多选</p>${ONB_GOALS.map(([k, t, s], i) => opt(i, t, s, A.goals.includes(k)) + (k === "exam" && A.goals.includes("exam") ? `<div class="onb-exams">${ONB_EXAMS[L].map(x => { const id = x[2] || x[0] + x[1]; return `<button class="chip${A.exams.includes(id) ? " on" : ""}" data-ex="${esc(id)}">${esc(x[1])}</button>`; }).join("")}</div>` : "")).join("")}<button id="onb-next" class="big">下一步</button>`;
+  else if (onb.step === 3) body = `<h2>每天想花多少时间？</h2>${ONB_TIME.map(([n, t, s], i) => opt(i, t, s, A.time === n)).join("")}`;
+  else body = `<h2>你目前的学习阶段是？</h2>${ONB_STAGE.map((t, i) => opt(i, t, "", A.stage === i)).join("")}`;
+  V().innerHTML = `<div class="onb">${head}${body}</div>`;
+  const next = () => { if (onb.step >= 4) return onbFinish(g); onb.step++; onbView(g); };
+  $(".onb-skip").onclick = () => { if (onb.step === 1) A.level = null; if (onb.step === 2) { A.goals = []; A.exams = []; } if (onb.step === 3) A.time = null; if (onb.step === 4) A.stage = null; next(); };
+  $(".onb-back")?.addEventListener("click", () => { onb.step--; onbView(g); });
+  V().onclick = e => {
+    const ex = e.target.closest("[data-ex]"); if (ex) { const k = ex.dataset.ex; A.exams = A.exams.includes(k) ? A.exams.filter(x => x !== k) : [...A.exams, k]; ex.classList.toggle("on"); return; }
+    const b = e.target.closest(".onb-opt"); if (!b) return; const i = +b.dataset.i;
+    if (onb.step === 1) { A.level = i; setTimeout(next, 120); }
+    else if (onb.step === 2) { const k = ONB_GOALS[i][0]; A.goals = A.goals.includes(k) ? A.goals.filter(x => x !== k) : [...A.goals, k]; if (k === "exam" && !A.goals.includes("exam")) A.exams = []; onbView(g); }
+    else if (onb.step === 3) { A.time = ONB_TIME[i][0]; setTimeout(next, 120); }
+    else { A.stage = i; setTimeout(next, 120); }
+    b.classList.add("on");
+  };
+  $("#onb-next")?.addEventListener("click", next);
+}
+// 答案 → 默认设置：选了考试按（第一个选的）考试推荐词库，没选按基础；每轮按每天时间；全部跳过用默认（英语中考、每轮 10），不标「按你的回答推荐」
+function onbFinish(g) {
+  const A = onb.a, L = curLang;
+  const exam = A.goals.includes("exam") ? A.exams.map(onbExamId).find(Boolean) : null;
+  const tag = exam || (A.level != null ? ONB_LEVEL_BOOK[L][A.level] : null);
+  const rec = !!tag || A.time != null;
+  const book = bookById("tag:" + (tag || ONB_DEFAULT_BOOK[L])) ? "tag:" + (tag || ONB_DEFAULT_BOOK[L]) : DEF_BOOK[L];
+  setConf({ book, round: A.time || 10, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, rec, at: Date.now() } });
+  onb.a = null; onb.step = 0;
+  if (g === view.gen) location.replace("#/");
+}
+
 // ---------- 词汇量测试 V2：快速 / 完整（vocab-test-v2.js；进度存在本机，可以中途离开再继续）----------
 // 草稿按 语言 + 账号 + 模式 分开；草稿里是纯数据的测验状态（随机种子、待答的题、抽查决定都在里面），刷新不换题、不重复计分
 // 完成时一次写入一条 wgv 记录（只写一次）；中断不产生正式结果；快速测试不改变档案、筛除和例句难度
@@ -1391,7 +1463,7 @@ const TEST_MODES = { quick: "快速测试", full: "完整测试" };
 const testKey = (mode, L = curLang, owner = ownerKey()) => lsKey("wg_test2", L, `${owner}_${mode}`);
 const oldTestKey = () => lsKey("wg_test", curLang, ownerKey()); // 旧版未完成的测试（算法不同，不能续做）
 const noTestKey = () => lsKey("wg_notest", curLang, ownerKey()); // 选了「跳过」：不测直接学习
-const testReady = () => hasTest() || !!readLS(noTestKey()).at;
+const testReady = () => hasTest() || !!readLS(noTestKey()).at || !!conf().onb; // 走过新语言引导（#104）：不要求先测试
 let test = null;
 const draftOk = (d, mode) => d && d.v === 2 && d.mode === mode && d.T && d.T.v === 2 && d.T.algorithmVersion === V2.ALGORITHM_VERSION && d.T.populationHash === dict.pop?.hash && typeof d.testId === "string";
 function saveTest() { if (test && test.owner === ownerKey() && test.lang === curLang) writeLS(testKey(test.mode, test.lang, test.owner), { v: 2, mode: test.mode, testId: test.testId, startedAt: test.startedAt, T: test.T, stage: test.stage }); }
@@ -2312,6 +2384,7 @@ async function route() {
       case "plan": await planView(g); break;
       case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
       case "learn": await learnView(g, name === "review"); break;
+      case "hello": if (await needDict(g)) { if (needOnboard()) onbView(g); else location.replace("#/"); } break;
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);
     }
