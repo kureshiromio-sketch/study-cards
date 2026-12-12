@@ -317,6 +317,14 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const tap = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
     await pg.click('.addv'); await pg.waitForTimeout(200);
     const add = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
+    const readUrl = pg.url(); await pg.click('#close'); await pg.waitForTimeout(300);
+    const close = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
+    await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300); await pg.evaluate(() => window.__snd.length = 0);
+    const backType = await pg.evaluate(() => document.querySelector('#back').dataset.press);
+    await pg.click('#back'); await pg.waitForTimeout(300);
+    const back = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
+    ok('T18 收起、返回只响一声翻页音（不再加点击音）；返回按钮是图标按钮', close.join() === '440' && back.join() === '440' && backType === 'icon', JSON.stringify({ close, back, backType }));
+    await pg.goto(readUrl); await pg.waitForSelector('.sent .t');
     await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.soundVolume = 0; localStorage.sd_settings = JSON.stringify(s); });
     await pg.reload(); await pg.waitForSelector('.sent .t'); await pg.evaluate(() => window.__snd.length = 0);
     await pg.locator('.sent .t').nth(2).click(); await pg.waitForTimeout(200);
