@@ -1,6 +1,8 @@
 name: integration-tests
 on:
   pull_request:
+  push:
+    branches: [main] # 合并进 main 后再跑一次，发现两个 PR 合在一起才出现的问题（#36）。Pages 同时发布，这一项只报警、不拦截
   workflow_dispatch:
 # 所有 run 步骤用 bash -eo pipefail：管道左侧失败（例如 测试 | tee 日志）也会让这一步失败（R3-04）
 defaults:
