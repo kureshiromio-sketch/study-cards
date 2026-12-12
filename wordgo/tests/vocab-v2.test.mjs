@@ -2,7 +2,7 @@
 // 对应任务书 11.3 的算法部分：A01 题量、A02 确定性续做、A03 边界、A04 低频优势、A05 模式隔离、逐词知识
 import { readFileSync } from "node:fs";
 import * as C from "../core.js";
-import * as V2 from "../vocab-test-v2.js?v=1.05";
+import * as V2 from "../vocab-test-v2.js?v=1.06";
 
 let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " + name); } else { fail++; console.log("FAIL " + name + (info ? " — " + info : "")); } };

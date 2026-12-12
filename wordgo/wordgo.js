@@ -15,10 +15,10 @@
 import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings as renderAIBox, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
-import * as C from "./core.js?v=1.05";
-import * as V2 from "./vocab-test-v2.js?v=1.05";
-import * as VP from "./vocab-profile.js?v=1.05";
-const VERSION = "1.05";
+import * as C from "./core.js?v=1.06";
+import * as V2 from "./vocab-test-v2.js?v=1.06";
+import * as VP from "./vocab-profile.js?v=1.06";
+const VERSION = "1.06";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
 const LANGS = { en: "英语", ja: "日语", ko: "韩语" };

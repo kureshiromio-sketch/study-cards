@@ -7,7 +7,7 @@
 //          bands:[{a,b,N,n,yes,p,pm,psd,lo,hi}], skipGate, vMean, obs:"词\t码\n…" }
 //        obs 码：0 自评不认识 / 1 认识（未抽查）/ 2 抽查答对 / 3 抽查答错或不确定 / 4 抽查出不了题 / 5 假词说不认识 / 6 假词说认识
 //   本版不开放按词库的智能筛除（教研 #76 退回方案 A）：跳词只依据手动标记和学习记录，不写 wgk。
-import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=1.05";
+import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=1.06";
 
 export const KEEP_TESTS = 20; // 每种语言每种模式保留最近几次测验（当前档案不删）
 

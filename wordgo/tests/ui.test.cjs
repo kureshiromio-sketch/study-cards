@@ -1366,7 +1366,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
 
   // T60 词汇量测评 V2（#76）：快速 / 完整测验、首页标签、跳过测试；本版不开放智能筛除
   {
-    const C = await import('../core.js'); const V2 = await import('../vocab-test-v2.js?v=1.05'); const VP = await import('../vocab-profile.js?v=1.05');
+    const C = await import('../core.js'); const V2 = await import('../vocab-test-v2.js?v=1.06'); const VP = await import('../vocab-profile.js?v=1.06');
     const fs = require('fs'); const d = JSON.parse(fs.readFileSync(__dirname + '/../data/en.json')); const fk = JSON.parse(fs.readFileSync(__dirname + '/../data/en-fake.json'));
     const pools = C.BANDS.map(([a, b]) => d.rows.filter(r => r[4] >= a && r[4] <= b && r[0].length > 2 && !r[0].includes('-') && !['abbr', 'int', 'art'].includes(r[5])).map(r => ({ w: r[0], rank: r[4] })));
     const pop = V2.population(pools); const rk = new Map(pools.flat().map(e => [e.w, e.rank]));

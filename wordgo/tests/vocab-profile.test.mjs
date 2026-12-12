@@ -2,8 +2,8 @@
 // 对应任务书 11.3：A05 模式隔离、A06 证据等级、A07 不按推断筛除、A13 版本兼容（纯逻辑部分）；A08～A11 随智能筛除一起停用（教研 #76）
 import { readFileSync } from "node:fs";
 import * as C from "../core.js";
-import * as V2 from "../vocab-test-v2.js?v=1.05";
-import * as VP from "../vocab-profile.js?v=1.05";
+import * as V2 from "../vocab-test-v2.js?v=1.06";
+import * as VP from "../vocab-profile.js?v=1.06";
 
 let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " + name); } else { fail++; console.log("FAIL " + name + (info ? " — " + info : "")); } };
