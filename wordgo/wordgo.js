@@ -329,6 +329,7 @@ function toWord(raw) {
   const t = normWord(raw);
   if (!t || !/\p{L}/u.test(t) || t.length > 60) return null;
   if (dict.byWord.has(t)) return t;
+  if (curLang !== "en") { const c = dict.byHead.get(t); if (c?.length) return c[0]; } // 日韩：写词头（日语也可以写假名读音）就找回词键，同形词取最常用的
   if (/^[a-z]+$/.test(t)) { const c = C.lemmaCandidates(t, lex); if (c.length) return c[0]; }
   return t;
 }
