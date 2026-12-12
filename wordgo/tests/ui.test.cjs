@@ -1275,6 +1275,23 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T60 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
+  // T61 学习中长按查词 →「查看完整卡片」→ 左上角返回：回到学习中的同一张卡（R55-11）；从单词本打开的照旧回单词本
+  { const { c, p } = await ctx({ items: base([], 3), settings: { showZh: false } });
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s'); await p.waitForTimeout(300);
+    await p.click('#st-next'); await p.waitForTimeout(600); await p.waitForSelector('.study-card .all-sents .s .tk');
+    const w0 = (await p.textContent('.study-card .w')).trim(), m0 = await p.textContent('.meta-row');
+    const bb = await p.evaluate(w => { const t = [...document.querySelectorAll('.study-card .all-sents .s:nth-child(1) .tk')].find(x => x.textContent.trim().toLowerCase() === w.toLowerCase()); const r = t.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }, w0);
+    await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up();
+    await p.waitForSelector('.wsheet .sheet-more', { timeout: 3000 }); await p.waitForTimeout(200);
+    await p.click('.wsheet .sheet-more'); await p.waitForSelector('#w-vb', { timeout: 8000 }); await p.waitForTimeout(300);
+    await p.click('#back'); await p.waitForSelector('.study-card .w', { timeout: 8000 }); await p.waitForTimeout(400);
+    const r = { hash: await p.evaluate(() => location.hash), w: (await p.textContent('.study-card .w')).trim(), m: await p.textContent('.meta-row') };
+    ok('T61 学习中查看完整卡片后按左上角返回：回到学习，还是刚才那张卡', /^#\/learn/.test(r.hash) && r.w === w0 && r.m === m0, JSON.stringify({ r, w0, m0 }));
+    await p.goto(BASE + '#/books'); await p.waitForTimeout(500); await p.goto(BASE + '#/word/apple'); await p.waitForSelector('#w-vb'); await p.click('#back'); await p.waitForTimeout(500);
+    ok('T61 从单词本或直接打开的完整卡片：返回到单词本', (await p.evaluate(() => location.hash)) === '#/books');
+    ok('T61 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
+    await c.close(); }
+
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥

@@ -1532,7 +1532,10 @@ function openWordSheet(tk, guard) {
 }
 // 单词本里点开一个词
 async function wordView(g, raw) {
-  setTop("#/books"); setTab("books");
+  // 从学习、词库列表等处打开完整卡片：返回回到原来的页面（R55-11）；从单词本或直接打开：回单词本
+  const from = view.from || "", inApp = /^#\/(learn|review|book|lex)(\/|$)/.test(from);
+  setTop(inApp ? from : "#/books"); setTab("books");
+  if (inApp) $("#back").onclick = () => history.back();
   if (!(await needDict(g))) return;
   const w = toWord(raw);
   if (!w) { location.hash = "#/books"; return; }
@@ -1979,6 +1982,7 @@ async function route() {
   const cut = h.indexOf("/");
   const name = cut < 0 ? h : h.slice(0, cut), arg = cut < 0 ? "" : h.slice(cut + 1);
   const study = name === "learn" || name === "review";
+  if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
   if (!study && name !== "test") document.body.classList.remove("studying");
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
   if (view.name === "test" && name !== "test") test = null;
