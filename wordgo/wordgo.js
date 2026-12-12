@@ -1297,7 +1297,7 @@ function renderSentList(w, cur, alive, study) {
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
-    txt.onclick = () => { if (txt.dataset.lp) { delete txt.dataset.lp; return; } say(s.en, false, txt); }; // 点句子读整句（长按查词后的那次点击不读）
+    txt.onclick = e => { if (txt._lp?.blocks(e)) return; say(s.en, false, txt); }; // 点句子读整句（长按查词松手的那次点击不读；之后再点照常读）
     bindLongPress(txt);
     const eye = $(".s-eye", el), more = $(".s-more", el);
     const setOpen = on => {
@@ -1324,19 +1324,29 @@ function wrapTokens(root) {
   }
 }
 // 长按（≥450ms，手指不移动）例句里的某个词：选中它，从底部弹出这个词的小卡片；长按不朗读
+// 长按松手时带出的那次点击不算（触摸时这次点击会落在刚弹出的遮罩上）：手指还按着时的点击、和抬起后紧接着的那一次点击都挡住，之后的点击照常。在窗口上监听，手指在哪里抬起都算
+function releaseGuard() {
+  const g = { held: true, ev: null, blocks: e => g.held || (!!e && e === g.ev) };
+  const eat = e => { g.ev = e; off(); };
+  const off = () => removeEventListener("click", eat, true);
+  const up = () => { g.held = false; removeEventListener("pointerup", up, true); removeEventListener("pointercancel", up, true); addEventListener("click", eat, true); setTimeout(off, 600); };
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  return g;
+}
 function bindLongPress(txt) {
   let timer = 0, x0 = 0, y0 = 0;
   const stop = () => { clearTimeout(timer); timer = 0; };
   txt.addEventListener("pointerdown", e => {
     const tk = e.target.closest(".tk"); if (!tk) return;
     x0 = e.clientX; y0 = e.clientY; stop();
-    timer = setTimeout(() => { timer = 0; txt.dataset.lp = "1"; openWordSheet(tk); }, 450);
+    timer = setTimeout(() => { timer = 0; const g = releaseGuard(); txt._lp = g; openWordSheet(tk, g); }, 450);
   });
   txt.addEventListener("pointermove", e => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
   for (const ev of ["pointerup", "pointercancel", "pointerleave"]) txt.addEventListener(ev, stop);
   txt.addEventListener("contextmenu", e => e.preventDefault());
 }
-function openWordSheet(tk) {
+let closeSheet = null;
+function openWordSheet(tk, guard) {
   closeBoxes();
   $$(".tk.sel").forEach(x => x.classList.remove("sel")); tk.classList.add("sel");
   const raw = tk.textContent.replace(/’/g, "'"); const w = toWord(raw); const known = !!(w && dict.byWord.has(w));
@@ -1344,9 +1354,9 @@ function openWordSheet(tk) {
   m.innerHTML = `<div class="wsheet" role="dialog" aria-label="${esc(known ? w : raw)}"><div class="wsheet-bar"></div>
     ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">查看完整卡片</a>`
       : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">词库中没有这个词</p>`}</div>`;
-  const done = () => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); tk.classList.remove("sel"); };
-  openBoxes.add(done);
-  m.onclick = e => { if (e.target === m) done(); };
+  const done = () => { if (!m.isConnected) return; m.remove(); openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); };
+  openBoxes.add(done); closeSheet = done;
+  m.onclick = e => { if (e.target === m && !guard?.blocks(e)) done(); }; // 松手带出的点击落在遮罩上，不算点遮罩关闭
   $(".sheet-more", m)?.addEventListener("click", done);
   // 下拉关闭
   const sh = $(".wsheet", m); let sy = null;
@@ -1817,7 +1827,7 @@ async function route() {
   view.name = study ? "learn" : name || "home";
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
   applyChrome();
-  $(".opts-sheet")?.remove();
+  $(".opts-sheet")?.remove(); closeSheet?.(); // 查词弹层开着时按返回或跳转：一起关掉
   V().onclick = null;
   window.scrollTo(0, 0);
   const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };
