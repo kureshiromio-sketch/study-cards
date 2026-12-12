@@ -392,6 +392,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T57 日语汉字词：显示「思う」，「思」上方注「おも」，不另写读音行', a.base === '思う' && a.rt === 'おも' && !a.ph, JSON.stringify(a));
     const b = await card('出来る|できる');
     ok('T57 日语习惯写假名的词：正文写「できる」，上方注汉字「出来」', b.base === 'できる' && b.rt === '出来', JSON.stringify(b));
+    await card('図書館|としょかん'); await p.waitForSelector('.ws-kanji .kj', { timeout: 5000 }).catch(() => {});
+    const kj = await p.$$eval('.ws-kanji .kj', a => a.map(x => ({ c: x.querySelector('.kj-c').textContent, zh: x.querySelector('.kj-zh')?.textContent || '', on: x.querySelector('.kj-on')?.textContent || '' })));
+    ok('T57 日语卡片的汉字构成：図・書・館 各一行，図 的简体「图」、音读', kj.map(x => x.c).join('') === '図書館' && kj[0].zh === '图' && /ト/.test(kj[0].on) && kj[1].zh === '书', JSON.stringify(kj));
+    await p.screenshot({ path: '/tmp/wordgo-ja-kanji.png' });
     await p.goto(BASE + '#/lex'); await p.waitForSelector('#view .card');
     const names = await p.textContent('#view');
     ok('T57 日语词库：JLPT N5～N1 和常用 1,000～10,000 词', ['JLPT N5', 'JLPT N1', '常用 1,000 词', '常用 10,000 词'].every(k => names.includes(k)), names.slice(0, 300));
@@ -423,6 +427,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     if (box) { await p.mouse.move(box[0], box[1]); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300); }
     const sh = await p.evaluate(() => ({ w: document.querySelector('.wsheet .w')?.textContent || '', none: !!document.querySelector('.wsheet .sheet-none') }));
     ok('T58 长按「私」弹出「私」的小卡片', !!box && /私/.test(sh.w) && !sh.none && /^私\|/.test(box[2]), JSON.stringify({ box, sh }));
+    // 回答成英语句子（或夹很多英文）的不算合格
+    st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['I want to 書く it now.', 'We can 書く this today.', 'They will 書く that again.', 'She did not 書く it.'].map(t => ({ t, m: '写', p: 'v' })) })) });
+    await p.goto(BASE + '#/word/' + encodeURIComponent('書く|かく')); await p.waitForSelector('.study-card'); await p.waitForTimeout(2500);
+    ok('T58 英语句子不算合格日语例句', !(await p.$('.study-card .all-sents .s')) && !((await idbAll(p)).find(x => x.id === 'wgs_ja_書く|かく')?.data.s || []).length);
     ok('T58 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T15 测试做到一半刷新、背单词做到一半刷新：都能接着做

@@ -382,7 +382,7 @@ function jaLookup(base, t) {
 const koStem = w => { const h = headOf(w); return /[다]$/.test(h) && h.length > 1 ? h.slice(0, -1) : h; };
 const NO_CHECK = { hit: false, spans: [], unknown: [], names: [], extra: 0 };
 function checkS(s, w) {
-  if (curLang === "ja") return s.k ? C.checkJa(s.k, w, jaLookup, usableInSentence, entry(w).forms) : NO_CHECK;
+  if (curLang === "ja") return s.k && (s.en.match(/[A-Za-zＡ-Ｚａ-ｚ]/g) || []).length <= 3 ? C.checkJa(s.k, w, jaLookup, usableInSentence, entry(w).forms) : NO_CHECK; // 拉丁字母超过 3 个（英语句子、夹英文）不算合格日语句子
   if (curLang === "ko") { const i = s.en.indexOf(koStem(w)); return i < 0 ? NO_CHECK : { ...NO_CHECK, hit: true, spans: [[i, i + koStem(w).length]] }; }
   return C.checkSentence(s.en, w, lex, usableInSentence);
 }
@@ -1354,6 +1354,21 @@ const meanHTML = (mean, right) => (mean || "（无释义）").split("\n").map(l 
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(headOf(w))}</i> ${esc(m)}</span>`).join("")}</div>` : "";
 // 单词卡片：单词行（点单词朗读，右上角书签 = 加入 / 移出单词本）→「标记为已掌握」→ 分栏组（本句 / 释义 / 词根词源 / 例句，不显示栏名，栏与栏紧贴，一条分隔线）
 // o.cur：本句释义（答题后）；o.right：四选一正确项；o.noEx：不显示例句栏
+// 日语卡片的汉字构成（#62）：词里（习惯写假名的词取注在上面的汉字）每个汉字一行：字、简体字、音读、训读。数据 data/ja-kanji.json（KANJIDIC2），第一次用到时下载
+let jaKanji = null, jaKanjiP = null;
+function loadJaKanji() { return (jaKanjiP ||= fetch("data/ja-kanji.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { jaKanji = j.rows || {}; refreshKanji(); }).catch(() => { jaKanjiP = null; })); }
+const refreshKanji = () => $$(".ws-kanji[data-w]").forEach(el => { el.outerHTML = kanjiHTML(el.dataset.w); });
+const kunHTML = r => esc(r.replace(/-/g, "")).replace(/([^、.]+)\.([^、]+)/g, "$1<span class=\"okuri\">$2</span>");
+function kanjiHTML(w) {
+  if (curLang !== "ja") return "";
+  const e = dict.byWord.get(w); const src = headOf(w) + (e?.hz ? e.hz.split(" ")[0] : "");
+  const ks = [...new Set([...src].filter(ch => HAN.test(ch)))];
+  if (!ks.length) return "";
+  if (!jaKanji) { loadJaKanji(); return `<div class="wsec ws-kanji" data-w="${esc(w)}"></div>`; }
+  const rows = ks.map(k => { const r = jaKanji[k]; if (!r) return ""; const [on, kun, zh] = r;
+    return `<div class="kj"><b class="kj-c">${esc(k)}</b>${zh ? `<span class="kj-zh">${esc(zh)}</span>` : ""}<span class="kj-r">${on ? `<span class="kj-on">${esc(on)}</span>` : ""}${kun ? `<span class="kj-kun">${kunHTML(kun)}</span>` : ""}</span></div>`; }).join("");
+  return rows ? `<div class="wsec ws-kanji">${rows}</div>` : "";
+}
 // 读音行：英语音标 /…/；日语读音已注在词上方，不另写；韩语写标准发音（和拼写不同时才有）[…]
 const phHTML = e => !e.ph || curLang === "ja" ? "" : curLang === "ko" ? `<span class="ph ws-ph">[${esc(e.ph)}]</span>` : `<span class="ph ws-ph">/${esc(e.ph)}/</span>`;
 function wordCardHTML(w, acts = "", o = {}) {
@@ -1363,6 +1378,7 @@ function wordCardHTML(w, acts = "", o = {}) {
     <div class="wgrp">
       ${o.cur ? `<div class="wsec ws-cur"><span class="wbody">${esc(o.cur)}</span></div>` : ""}
       <div class="wsec ws-mean"><div class="wbody mean">${meanHTML(e.mean, o.right)}</div></div>
+      ${kanjiHTML(w)}
       <div class="wnotes" data-w="${esc(w)}"></div>
       ${o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`}
     </div>`;

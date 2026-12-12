@@ -370,3 +370,11 @@ body.studying #view { overflow-x: clip; }
 .word-card .w ruby rt, .list-item ruby rt, .sent-en ruby rt { font-size: .42em; font-weight: 400; color: var(--muted, #6b7a90); letter-spacing: 0; }
 .s-txt ruby rt { font-size: .55em; color: var(--muted, #6b7a90); }
 .s-txt:has(ruby) { line-height: 2; }
+/* #62 日语卡片：汉字构成 */
+.ws-kanji:empty { display: none; }
+.ws-kanji .kj { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; font-size: 14px; }
+.ws-kanji .kj-c { font-size: 20px; min-width: 1.2em; }
+.ws-kanji .kj-zh { color: var(--muted, #6b7a90); }
+.ws-kanji .kj-r { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.ws-kanji .kj-on { letter-spacing: .02em; }
+.ws-kanji .okuri { color: var(--muted, #6b7a90); }
