@@ -65,7 +65,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(JSON.stringify(labels) === JSON.stringify(['字号', '字体', '深色模式', '亮度']) && await vis('#back'), '显示页：字号、字体、深色模式、亮度，有返回图标', JSON.stringify(labels));
   ok((await pg.locator('#ui-d-size button.on').textContent()) === '大', '显示页的字号和 ☰ 里选的一致');
   await pg.click('#menu'); await sleep(250); await pg.click('#m-size button[data-v="15"]'); await sleep(150);
-  ok((await pg.locator('#ui-d-size button.on').textContent()) === '小', '在 ☰ 里改字号，显示页跟着变');
+  ok((await pg.locator('#ui-d-size button.on').textContent()) === '小' && await vis('#menu-pop'), '在 ☰ 里改字号，显示页跟着变，菜单保持打开（R115-1）');
   await pg.mouse.click(20, 700); await sleep(250);
   await pg.click('#ui-d-size button[data-v="17"]'); await sleep(100);
   await pg.click('#ui-d-dark button[data-v="dark"]'); await sleep(100);
@@ -84,6 +84,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.locator('#snd-p').fill('45'); await sleep(100);
   await pg.click('#menu'); await sleep(250);
   ok((await pg.locator('#snd-v').textContent()) === '45%', '在声音页改音量，☰ 里跟着变');
+  await pg.locator('#snd').fill('55'); await sleep(150);
+  ok(await vis('#menu-pop') && (await pg.locator('#snd-p-v').textContent()) === '55%' && (await pg.locator('#snd-p').inputValue()) === '55', '在 ☰ 里拖音量：菜单保持打开，声音页跟着变（R115-1）');
   await pg.mouse.click(20, 700); await sleep(250);
   // 示例项目 → 章节页（二级页）：小返回图标 + 标题 + ⋯
   await pg.goto(B + '#/'); await sleep(300); await pg.click('#demo'); await sleep(600);

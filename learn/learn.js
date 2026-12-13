@@ -1491,8 +1491,12 @@ function soundView() {
   bindSlider(pg, "snd-p", setVolume);
   $("#snd-p", pg).onchange = () => playSound("correct");
 }
-// ☰ 菜单里改了字号、音量，正开着「显示」「声音」页时重画这一页
-const refreshPrefPage = () => { if (/^#\/settings\/(display|sound)$/.test(location.hash)) route(true); };
+// ☰ 菜单里改了字号、音量，正开着「显示」「声音」页时只更新这一页上的控件（不重画页面，重画会把菜单关掉，R115-1）
+const refreshPrefPage = () => {
+  const lv = String(sizeLevel());
+  for (const b of document.querySelectorAll("#view #ui-d-size button[data-v]")) { const on = b.dataset.v === lv; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
+  const r = $("#view #snd-p"); if (r) { r.value = soundVolume(); const v = $("#view #snd-p-v"); if (v) v.textContent = r.value + "%"; }
+};
 function accountView() {
   setBar("账号与同步", "#/settings"); setTab("settings");
   const pg = render(`<div class="card" id="acc"></div>`);
