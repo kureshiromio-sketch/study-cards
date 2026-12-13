@@ -1570,7 +1570,7 @@ function showTestItem() {
 function finishTest() {
   const cur = test; if (!cur || cur.owner !== ownerKey() || cur.lang !== curLang) return;
   document.body.classList.remove("studying");
-  const st = V21.status(cur.T);
+  const st = V21.status(cur.T) ?? (V21.isLow(cur.T) || !V21.ownItems(cur.T) ? "retry" : "ok"); // 题出完了还没到题数（小词库）：按可信度定
   if (st !== "ok") { // 到上限仍可信度低（或没有题可出）：不出结果，请用户重测
     test = null; sfx("wrong");
     V().innerHTML = `<div class="card hero center">${mascot()}<h2>测试结果不够可靠</h2><p class="warn">拿不准的词请选「不认识」或「不确定」</p>

@@ -17,7 +17,8 @@ function stat(c, m) {
   const xs = c.rows.map(o => ({ o, x: o.m[m] })).filter(z => z.x);
   if (!xs.length) return null;
   const ok = mean(xs.map(z => z.x.r[0])), bad = mean(xs.map(z => z.x.r[1]));
-  const cal = xs.filter(z => z.x.r[2] != null && z.x.r[0] + z.x.r[1] > 0).map(z => z.x.r[0] / (z.x.r[0] + z.x.r[1]) - z.x.r[2]);
+  // 校准误差只算会开放去除的人（可信度低的人不提供去除）
+  const cal = xs.filter(z => !z.x.low && z.x.r[2] != null && z.x.r[0] + z.x.r[1] > 0).map(z => z.x.r[0] / (z.x.r[0] + z.x.r[1]) - z.x.r[2]);
   const known = mean(xs.map(z => z.o.known)), n = mean(xs.map(z => z.o.n));
   return { ok, bad, known, n, kl: known - ok, ul: n - known - bad, left: n - ok - bad, reach: mean(xs.map(z => (z.x.r[0] >= 3500 ? 1 : 0))),
     cal: cal.length ? mean(cal) : null, calN: cal.length, items: mean(xs.map(z => z.x.items ?? 0)), unsure: mean(xs.map(z => z.x.unsure ?? 0)), sec: mean(xs.map(z => z.x.sec ?? 0)),
@@ -54,7 +55,7 @@ P(`## 1. 主要结果：诚实和爱猜的作答者，5000 词词库（B1～B3�
 table(main, `7 类用户平均（${main.length} 格）`);
 // 硬条件
 P(`## 2. 必须满足的两条`); P(``);
-P(`校准误差 = 被筛掉的词的实际认识率 − 这些词所在段估计认识率的平均（每人算一次再平均）。条件 1：每档平均 ≥ −3 个百分点。下表「平均」按所有格子（每格同权）平均，「最差格」是最低的一格。`); P(``);
+P(`校准误差 = 被筛掉的词的实际认识率 − 这些词的估计认识率的平均（每人算一次再平均；只算可信度正常、会开放去除的人）。条件 1：每档平均 ≥ −3 个百分点。下表「平均」按所有格子（每格同权）平均，「最差格」是最低的一格。`); P(``);
 P(`| 做法 | 档位 | 平均 | 最差格 | 最差格是哪一格 | 低于 −3 的格子数 / 有筛除的格子数 |`); P(`|---|---|---|---|---|---|`);
 for (const [m, name, tiered] of METHODS) { if (m === "理想100" || !tiered) continue; for (const [t, tn] of TIERS) {
   const ss = all.map(c => [c, stat(c, lab(m, t))]).filter(([, s]) => s && s.cal != null); if (!ss.length) continue;
