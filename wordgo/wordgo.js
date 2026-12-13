@@ -1107,7 +1107,7 @@ function jaReadingDistractors(w, right) {
   const head = headOf(w), e = entry(w);
   const bad = new Set([right, ...(dict.byHead.get(head) || []).map(jaReadingOf)]);
   // 先用词里各个汉字的其他读音拼（送假名原样保留，如 生活 → しょうかつ）；汉字读音表还没下载完或拼不够时，才用其他词的读音补
-  const out = jaKanji ? C.jaReadingVariants(head, right, k => C.kanjiReadings(jaKanji[k]), bad) : (loadJaKanji(), []);
+  const out = jaKanji ? C.jaReadingVariants(head, right, k => C.kanjiReadings(jaKanji[k]), bad, 3, Math.random, k => C.kanjiStems(jaKanji[k])) : (loadJaKanji(), []);
   if (out.length >= 3) return out;
   // 补：同样送假名结尾（載る 只配「…る」）、长短相近的其他词的读音；不用外来语和带「ー」的读音
   const tail = (head.match(/[ぁ-ゖ]+$/u) || [""])[0];
@@ -1485,7 +1485,7 @@ async function editRound() {
 const HELLO = { en: ["Hello, English", "你好，英语"], ja: ["こんにちは、日本語", "你好，日语"], ko: ["안녕, 한국어", "你好，韩语"] };
 const LANG_ZH = { en: "英语", ja: "日语", ko: "韩语" };
 const ONB_LEVELS = [["完全零基础", "从来没学过"], ["入门", { en: "认识字母，会一些常用词", ja: "认识假名，会一些常用词", ko: "认识韩文字母（한글）和一些常用词" }], ["初级", "能看懂简单的句子"], ["中级", "能读一般的文章"], ["高级", "接近母语，想再扩充词汇"]];
-const ONB_LEVEL_BOOK = { en: ["zk", "zk", "gk", "cet4", "cet6"], ja: ["n5", "n5", "n4", "n3", "n2"], ko: ["beg", "beg", "beg", "mid", "adv"] };
+const ONB_LEVEL_BOOK = { en: ["zk", "zk", "gk", "cet4", "cet6"], ja: ["n5", "n5", "n4", "n2", "n1"], ko: ["beg", "beg", "beg", "mid", "adv"] };
 const ONB_EXAMS = { en: [["zk", "中考"], ["gk", "高考"], ["cet4", "四级"], ["cet6", "六级"], ["ky", "考研"], ["ielts", "雅思"], ["toefl", "托福"]],
   ja: [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"], ["n3", "J.TEST", "jtest"], ["n3", "高考日语", "gkja"]],
   ko: [["beg", "TOPIK I（1–2 级）"], ["mid", "TOPIK II（3–4 级）"], ["adv", "TOPIK II（5–6 级）"]] };

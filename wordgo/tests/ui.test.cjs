@@ -1625,6 +1625,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T84 日语：欢迎页「こんにちは、日本語」/「你好，日语」；全部跳过 → N5、每轮 10、不标推荐；英语设置不受影响', ja.join('|') === 'こんにちは、日本語|你好，日语' && cj?.book === 'tag:n5' && cj.round === 10 && cj.onb && !cj.onb.rec && !(await p.$('.rec-tag')) && ce.book === 'tag:cet6', JSON.stringify({ ja, cj, ce: ce?.book }));
     ok('T84 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T84c 日语基础「中级」推荐 N2、「高级」推荐 N1（教研抽查 1.07）
+  for (const [i, tag] of [[3, 'tag:n2'], [4, 'tag:n1']]) { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
+    await p.evaluate(() => localStorage.setItem('wg_lang', 'ja')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    await p.click('#hello-start'); await p.waitForSelector('.onb-opt'); await p.click(`.onb-opt[data-i="${i}"]`); await p.waitForSelector('.onb h2:has-text("为了")');
+    for (let k = 0; k < 3; k++) { await p.waitForSelector('.onb-skip'); await p.waitForTimeout(80); await p.click('.onb-skip'); }
+    await p.waitForSelector('.est-card', { timeout: 20000 });
+    const cj = (await idbAll(p)).find(x => x.id === 'wgconf_ja')?.data;
+    ok(`T84c 日语基础选「${i === 3 ? '中级' : '高级'}」→ 推荐 ${tag.slice(4).toUpperCase()}`, cj?.book === tag, JSON.stringify(cj?.book));
+    await c.close(); }
   // T84b 减少动态效果：欢迎页两句直接显示，不轮换
   { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });

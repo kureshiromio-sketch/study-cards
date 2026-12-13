@@ -394,6 +394,12 @@ export function kanjiReadings(row) {
   const on = String(row[0] || "").split("、").map(kata2hira), kun = String(row[1] || "").split("、").map(x => x.replace(/-/g, "").split(".")[0]);
   return [...new Set([...on, ...kun].filter(x => x && /^[ぁ-ゖ]+$/.test(x)))];
 }
+// 汉字后面紧跟送假名时能用的读音：音读 + 带「.」的训读词干（なや.む → なや）。不带「.」的整词训读（なやみ、わび）后面再接送假名会重复（なやみむ）
+export function kanjiStems(row) {
+  if (!row) return [];
+  const on = String(row[0] || "").split("、").map(kata2hira), kun = String(row[1] || "").split("、").filter(x => x.includes(".")).map(x => x.replace(/-/g, "").split(".")[0]);
+  return [...new Set([...on, ...kun].filter(x => x && /^[ぁ-ゖ]+$/.test(x)))];
+}
 const DAKU = { か: "が", き: "ぎ", く: "ぐ", け: "げ", こ: "ご", さ: "ざ", し: "じ", す: "ず", せ: "ぜ", そ: "ぞ", た: "だ", ち: "ぢ", つ: "づ", て: "で", と: "ど", は: "ば", ひ: "び", ふ: "ぶ", へ: "べ", ほ: "ぼ" };
 // 这一段读音是不是这个字的某个读音（允许连浊、促音化：学校 がっこう 的「がっ」）
 const readingFits = (seg, rs) => rs.some(r => seg === r || (DAKU[r[0]] && seg === DAKU[r[0]] + r.slice(1)) || (/[つくちき]$/.test(r) && seg === r.slice(0, -1) + "っ"));
@@ -418,7 +424,10 @@ export function jaSplitReading(head, right, readingsOf) {
   return out;
 }
 // 换掉对得上的字的读音，拼出几个像样的错误读音（不等于正确读音和 bad 里的任何一个）
-export function jaReadingVariants(head, right, readingsOf, bad = new Set(), n = 3, rand = Math.random) {
+// 只有一个汉字的词（空く、良い、皆）不拼：同一个字的另一个训读常常也是这个写法的正确读音（空く あく、良い いい），交给其他词的读音
+// stemsOf(字)：汉字后面紧跟送假名时只用这些读音（音读和带「.」的训读词干），不传就用 readingsOf
+export function jaReadingVariants(head, right, readingsOf, bad = new Set(), n = 3, rand = Math.random, stemsOf = null) {
+  if ([...head].filter(ch => /\p{Script=Han}|々/u.test(ch)).length < 2) return [];
   const segs = jaSplitReading(head, right, readingsOf); if (!segs) return [];
   const slots = segs.map((s, i) => s.k && s.fit ? i : -1).filter(i => i >= 0);
   if (!slots.length) return [];
@@ -427,7 +436,8 @@ export function jaReadingVariants(head, right, readingsOf, bad = new Set(), n = 
     const pick = segs.map((s, i) => {
       if (s.t != null) return s.t;
       if (!slots.includes(i) || rand() < 0.35) return s.cur;
-      const alts = readingsOf(s.k).filter(r => r !== s.cur); return alts.length ? alts[Math.floor(rand() * alts.length)] : s.cur;
+      const okuri = stemsOf && segs[i + 1]?.t != null; // 后面紧跟送假名
+      const alts = (okuri ? stemsOf(s.k) : readingsOf(s.k)).filter(r => r !== s.cur); return alts.length ? alts[Math.floor(rand() * alts.length)] : s.cur;
     }).join("");
     if (pick !== right && !bad.has(pick) && /^[ぁ-ゖ]+$/.test(pick)) out.add(pick);
   }

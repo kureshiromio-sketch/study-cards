@@ -156,7 +156,31 @@ ok("词性归组：vt. vi. v. 都是动词；a. 是 adj；ad. 是 adv", C.posGro
   ok("#101 jaSplitReading：送假名单独一段", JSON.stringify(C.jaSplitReading("済ませる", "すませる", ro)) === '[{"k":"済","cur":"す","fit":true},{"t":"ませる"}]');
   const r = C.rng(3), v1 = C.jaReadingVariants("生活", "せいかつ", ro, new Set(), 3, r), v2 = C.jaReadingVariants("済ませる", "すませる", ro, new Set(["さいませる"]), 3, r);
   ok("#101 jaReadingVariants：生活 拼出 3 个不同的错误读音，都是平假名、没有「ー」", v1.length === 3 && new Set(v1).size === 3 && !v1.includes("せいかつ") && v1.every(x => /^[ぁ-ゖ]+$/.test(x)), JSON.stringify(v1));
-  ok("#101 jaReadingVariants：済ませる 的干扰项都保留送假名「ませる」，不出 bad 里的", v2.length >= 1 && v2.every(x => x.endsWith("ませる") && x !== "さいませる"), JSON.stringify(v2));
+  ok("#101 jaReadingVariants：只有一个汉字的词（済ませる）不拼，交给其他词的读音（教研抽查①：空く あく、良い いい 这类本身也是正确读音）", v2.length === 0, JSON.stringify(v2));
+  const v3 = C.jaReadingVariants("学生", "がくせい", ro, new Set(), 3, C.rng(5));
+  ok("#101 jaReadingVariants：两个汉字的词照常拼", v3.length >= 1 && !v3.includes("がくせい"), JSON.stringify(v3));
   ok("#101 jaReadingVariants：对不上读音时返回空（交给其他办法）", C.jaReadingVariants("大人", "おとな", k => [], new Set()).length === 0); }
+// #101 教研抽查（1.07）：用真实词库和 KANJIDIC2 全量生成一遍——单字词不出干扰项；汉字后面紧跟送假名时只用音读和带「.」的训读词干，不再出「なやみむ」「おいきにはいり」这类送假名重复
+{ const fs = await import("node:fs"); const dir = new URL("../data/", import.meta.url);
+  const KJ = JSON.parse(fs.readFileSync(new URL("ja-kanji.json", dir))).rows, JA = JSON.parse(fs.readFileSync(new URL("ja.json", dir))).rows;
+  const ro = k => C.kanjiReadings(KJ[k]), st = k => C.kanjiStems(KJ[k]);
+  ok("#101 kanjiStems：悩 只给音读和带「.」的词干（なや），不给整词训读", JSON.stringify(st("悩")) === JSON.stringify(C.kanjiStems(["ノウ", "なや.む、なや.ます、なや.ましい、なやみ", ""])) && !st("悩").includes("なやみ"), JSON.stringify(st("悩")));
+  const han = /\p{Script=Han}|々/u; let single = 0, dup = 0, words = 0, made = 0; const dupEx = [], singleEx = [];
+  for (const row of JA) { if (row[4] > 8000) continue; const [head] = String(row[0]).split("|"); const right = row[1]; if (!han.test(head) || !/^[ぁ-ゖ]+$/.test(right)) continue;
+    words++; const v = C.jaReadingVariants(head, right, ro, new Set(), 3, C.rng(words), st); if (v.length) made++;
+    const nk = [...head].filter(ch => han.test(ch)).length;
+    if (nk < 2 && v.length) { single++; if (singleEx.length < 3) singleEx.push(head + ":" + v.join("/")); }
+    // 送假名重复：按规则能拼出的全部读音（汉字紧跟送假名的位置只许原读音或 stems）里必须有这个干扰项
+    const segs = C.jaSplitReading(head, right, ro); if (!segs || !v.length) continue;
+    let all = [""]; for (let i = 0; i < segs.length && all.length < 20000; i++) { const q = segs[i];
+      const opts = q.t != null ? [q.t] : [...new Set([q.cur, ...(segs[i + 1]?.t != null ? st(q.k) : ro(q.k))])]; all = all.flatMap(x => opts.map(o => x + o)); }
+    const can = new Set(all);
+    for (const x of v) if (all.length < 20000 && !can.has(x)) { dup++; if (dupEx.length < 3) dupEx.push(head + "→" + x); } }
+  ok("#101 全量（词频 8000 内带汉字的词）：单字词不出干扰项", single === 0, `words=${words} made=${made} single=${single} ${singleEx.join(" ")}`);
+  ok("#101 全量：汉字紧跟送假名时不用整词训读（没有 なやみむ 这类重复）", dup === 0, `dup=${dup} ${dupEx.join(" ")}`);
+  const ok2 = C.jaReadingVariants("お気に入り", "おきにいり", ro, new Set(), 3, C.rng(7), st);
+  ok("#101 お気に入り：干扰项里没有「おいきに…」", ok2.every(x => !x.startsWith("おいきに")), JSON.stringify(ok2));
+  ok("#101 空く、良い、皆、悩む：单字词返回空", ["空く|すく", "良い|よい", "皆|みな", "悩む|なやむ"].every(t => { const [h, r] = t.split("|"); return C.jaReadingVariants(h, r, ro, new Set(), 3, C.rng(1), st).length === 0; }));
+}
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) { console.log("失败：\n" + fails.join("\n")); process.exitCode = 1; }
