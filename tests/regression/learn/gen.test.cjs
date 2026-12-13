@@ -266,6 +266,7 @@ function makePdf(text) {
   await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
   ok(/接口地址须为公网地址/.test(await body()) && st.ai.upstream.length === up0, '自定义接口解析到内网：任务出错并提示「接口地址须为公网地址」，不发请求', (await body()).slice(0, 60).replace(/\n/g, ' '));
+  ok(await pg.locator('#gai').getAttribute('href') === '#/settings/ai' && await pg.locator('#gretry').count() === 1, '任务出错时：有去「AI 服务」的入口（R52-1），仍可继续');
   await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
   st.aiKey('a@test', 'custom', 'sk-custom-1234', 'https://llm.example.com/v1');
   await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
