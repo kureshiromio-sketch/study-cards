@@ -62,7 +62,15 @@ for (const [m, name, tiered] of METHODS) { if (m === "理想100" || !tiered) con
   const worst = ss.reduce((a, b) => (b[1].cal < a[1].cal ? b : a));
   P(`| ${name} | ${tn} | ${pp(mean(ss.map(([, s]) => s.cal)))} | ${pp(worst[1].cal)} | ${worst[0].key} | ${ss.filter(([, s]) => s.cal < -0.03).length} / ${ss.length} |`); } }
 P(``);
-const negTot = all.reduce((a, c) => a + Object.keys(c.rows[0].m).reduce((b, m) => b + (stat(c, m)?.negBad || 0), 0), 0);
+const UNIT = { U1: "词汇量随词频平滑下降的", U2: "平滑下降但逐词差异大的", U3: "高频词全会、之后线性下降的", U4: "2001～3000 段有缺口的", U5: "低频专业词偏多的", U6: "明显按考试级别学的", U7: "一般地按考试级别学的" };
+for (const m of ["进阶产品", "进阶+词库产品"]) {
+  const name = METHODS.find(x => x[0] === m)[1];
+  const ws = []; for (const c of all) { let w = null; for (const [t, tn] of TIERS) { const s = stat(c, lab(m, t)); if (s && s.cal != null && (!w || s.cal < w[2])) w = [c, tn, s.cal, s.calN]; } if (w) ws.push(w); }
+  ws.sort((a, b) => a[2] - b[2]); if (!ws.length) continue;
+  P(`偏差最大的 5 格（${name}；每格取最差的一档；「人数」= 这一格里会开放去除、算进校准的人数）：`); P(``); P(`| 格子 | 档位 | 校准误差 | 人数 | 哪类用户 |`); P(`|---|---|---|---|---|`);
+  for (const [c, tn, cal, n] of ws.slice(0, 5)) P(`| ${c.key} | ${tn} | ${pp(cal)} | ${n} / ${c.rows.length} | ${UNIT[c.g] ?? c.g}${RN[c.rp] ?? c.rp}作答者，${BN[c.b] ?? c.b}，认识 ${c.share * 100}%：被筛掉的词实际认识率比估计低 ${(-cal * 100).toFixed(1)} 个百分点 |`);
+  P(``); }
+const negTot =all.reduce((a, c) => a + Object.keys(c.rows[0].m).reduce((b, m) => b + (stat(c, m)?.negBad || 0), 0), 0);
 P(`条件 2：答过「不认识」或四选一答错的词被筛掉的次数，全部格子、全部做法合计 **${negTot}**。`); P(``);
 // 一键筛除开放率
 P(`## 3. 一键筛除是否开放（可信度低就不开放）`); P(``);
