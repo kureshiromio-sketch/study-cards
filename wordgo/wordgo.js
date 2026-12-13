@@ -1106,6 +1106,9 @@ const jaReadingOf = w => { const e = dict.byWord.get(w); const i = String(w).ind
 function jaReadingDistractors(w, right) {
   const head = headOf(w), e = entry(w);
   const bad = new Set([right, ...(dict.byHead.get(head) || []).map(jaReadingOf)]);
+  // 只有一个汉字的词（空く すく）：这个字的每个读音套进写法都可能是正确读音（あく），别的词的读音里出现了也不用
+  const ks = [...head].filter(ch => /\p{Script=Han}|々/u.test(ch));
+  if (ks.length === 1 && jaKanji) for (const r of [...C.kanjiReadings(jaKanji[ks[0]]), ...C.kanjiStems(jaKanji[ks[0]])]) bad.add(C.kata2hira(head.replace(ks[0], r)));
   // 先用词里各个汉字的其他读音拼（送假名原样保留，如 生活 → しょうかつ）；汉字读音表还没下载完或拼不够时，才用其他词的读音补
   const out = jaKanji ? C.jaReadingVariants(head, right, k => C.kanjiReadings(jaKanji[k]), bad, 3, Math.random, k => C.kanjiStems(jaKanji[k])) : (loadJaKanji(), []);
   if (out.length >= 3) return out;
