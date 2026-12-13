@@ -20,7 +20,8 @@ const readMask = (p, sel = '#ai-key') => p.evaluate(({ sel, full }) => {
   const n = m[1].length, fits = width(i.placeholder) <= room + 0.5, most = n === full || (n < full && width('•'.repeat(n + 2) + m[2]) > room);
   return fits && most && n >= 4 ? 'MASK:' + m[2] : `${i.placeholder}（${n} 个圆点，文字 ${Math.round(width(i.placeholder))}px / 可用 ${Math.round(room)}px）`;
 }, { sel, full: KEY.length - 4 });
-const AI_APPS = { root: '#/settings', reader: '#/settings/ai', wordgo: '#/settings/ai' };
+// 书读 1.07 起 AI 服务在「账号与同步」页里（#30），「测试连接」在「翻译」页
+const AI_APPS = { root: '#/settings', reader: '#/settings/account', wordgo: '#/settings/ai' };
 const NB = 'bbbbbbbbbbbb';
 const book = () => [
   it('rb_' + NB, 'rb', { title: '普通书', lang: 'ja', n: 1, localOnly: false, usage: {}, trMode: 'ondemand' }),
@@ -41,7 +42,7 @@ const browserAI = st => st.log.filter(x => /^AI /.test(x.path)); // 浏览器直
 // AI01 未登录：三个 App 都不能用 AI，设置页提示登录；不发任何 AI 请求
 T('AI01', '未登录：AI 设置页提示登录，没有密钥输入框，不发 AI 请求', async b => {
   const { ctx, st } = await newCtx(b); const out = {};
-  for (const [app, h] of Object.entries(AI_APPS)) { const p = await open(ctx, app, h); await sleep(800); out[app] = { login: /请先登录/.test(await p.innerText('body')), keyInput: !!(await p.$('#ai-key')) }; await p.close(); }
+  for (const [app, h] of Object.entries(AI_APPS)) { const p = await open(ctx, app, h); await sleep(800); out[app] = { login: /请先登录/.test(await p.innerText('body')) || !!(await p.$('#acc #em')), keyInput: !!(await p.$('#ai-key')) }; await p.close(); }
   await ctx.close();
   const ok = Object.values(out).every(x => x.login && !x.keyInput) && !browserAI(st).length && !st.ai.proxyCalls;
   return { ok, info: out };
@@ -51,7 +52,7 @@ T('AI01', '未登录：AI 设置页提示登录，没有密钥输入框，不发
 T('AI02', '书读填写密钥：只显示末四位，本机任何地方都没有明文', async b => {
   const { ctx, st } = await newCtx(b);
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
-  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000);
+  await p.goto(L.BASE + 'reader/#/settings/account'); await sleep(1000);
   await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
   const ph = await readMask(p); const val = await p.inputValue('#ai-key');
   await p.reload(); await sleep(1500);
@@ -67,7 +68,7 @@ T('AI02', '书读填写密钥：只显示末四位，本机任何地方都没有
 T('AI03', '一处填写，三个 App 和另一台设备登录后都显示已设置', async b => {
   const { ctx, st } = await newCtx(b);
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
-  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000); await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
+  await p.goto(L.BASE + 'reader/#/settings/account'); await sleep(1000); await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
   const out = {};
   for (const app of ['root', 'wordgo']) { const q = await open(ctx, app, AI_APPS[app]); await sleep(1500); out[app] = await readMask(q).catch(() => null); await q.close(); }
   // 另一台设备：新的浏览器上下文、同一个假服务器状态
@@ -85,7 +86,7 @@ T('AI04', '书读查词经代理：浏览器请求不含密钥，服务商收到
   st.aiRoute = openaiReply({ reading: 'てんき', pos: '名词', base: '天気', def: '[中文]天气', note: '' });
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
   const sent = []; p.on('request', r => sent.push(r.url() + ' ' + JSON.stringify(r.headers()) + ' ' + (r.postData() || '')));
-  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000); await p.click('#ai-test'); await sleep(2500);
+  await p.goto(L.BASE + 'reader/#/settings/translate'); await sleep(1000); await p.click('#ai-test'); await sleep(2500);
   const toast = await p.innerText('#toast').catch(() => '');
   await ctx.close();
   const up = st.ai.upstream[0];
@@ -126,7 +127,7 @@ T('AI06', '旧版明文密钥：暂不上传 → 不上传、本机保留；设�
   await login(p, A.email, A.pw, 'reader'); await sleep(1500);
   const before = Object.keys(st.ai.keys[AID] || {}).length;
   const kept = (await p.evaluate(() => localStorage.getItem('sd_settings'))).includes('SECRET');
-  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1200);
+  await p.goto(L.BASE + 'reader/#/settings/account'); await sleep(1200);
   const btn = !!(await p.$('#ai-up'));
   if (btn) { await p.click('#ai-up'); await sleep(1500); }
   const after = st.ai.keys[AID]?.openai?.key;
@@ -159,8 +160,9 @@ T('AI08', '每日请求上限：第 2 次被拒绝，提示上限', async b => {
   const { ctx, st } = await newCtx(b);
   st.aiKey(A.email, 'openai', KEY); st.aiRoute = openaiReply({ reading: 'x', pos: 'n', base: 'x', def: 'd', note: '' });
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
-  await p.goto(L.BASE + 'reader/#/settings/ai'); await sleep(1000);
+  await p.goto(L.BASE + 'reader/#/settings/account'); await sleep(1000);
   await p.fill('#ai-lim', '1'); await p.click('#ai-box #ai-save'); await sleep(1000);
+  await p.goto(L.BASE + 'reader/#/settings/translate'); await sleep(800);
   await p.click('#ai-test'); await sleep(1500); const t1 = await p.innerText('#toast').catch(() => '');
   await p.click('#ai-test'); await sleep(1500); const t2 = await p.innerText('#toast').catch(() => '');
   await ctx.close();
@@ -260,7 +262,7 @@ T('AI13', 'R26-2 密钥 58 个字符：390 和 320 宽下掩码都放得下，�
   await p.goto(L.BASE + '#/settings'); await p.waitForSelector('#acc #ai-key');
   await p.fill('#acc #ai-key', LONGKEY); await p.click('#acc #ai-save'); await sleep(1200);
   for (const w of [390, 320]) { await p.setViewportSize({ width: w, height: 800 }); await p.reload(); await p.waitForSelector('#acc #ai-key'); await sleep(900); out['root' + w] = await maskFit(p); }
-  const r = await open(ctx, 'reader', '#/settings/ai'); await r.setViewportSize({ width: 320, height: 800 }); await r.reload(); await r.waitForSelector('#ai-key'); await sleep(900); out.reader320 = await maskFit(r);
+  const r = await open(ctx, 'reader', '#/settings/account'); await r.setViewportSize({ width: 320, height: 800 }); await r.reload(); await r.waitForSelector('#ai-key'); await sleep(900); out.reader320 = await maskFit(r);
   await ctx.close();
   const ok = st.ai.keys[AID]?.openai?.key === LONGKEY && Object.values(out).every(x => x.ph.endsWith('7788') && x.dots >= 4 && x.dots <= 54 && x.text <= x.room);
   return { ok, info: Object.fromEntries(Object.entries(out).map(([k, x]) => [k, `${x.dots} 个圆点，文字 ${x.text}px / 可用 ${x.room}px`])) };
@@ -293,7 +295,7 @@ T('AI14', 'R26-3、#68 三栏上限在 320/360/375/390 宽：名称是新名称�
   });
   const WANT = { 320: ['stack'], 360: ['row', 'stack'], 375: ['row'], 390: ['row'] };
   let first = true;
-  for (const [app, h, sel] of [['root', '#/settings', '#acc #ai-lim'], ['reader', '#/settings/ai', '#ai-lim'], ['wordgo', '#/settings/ai', '#ai-lim'], ['learn', '#/settings/ai', '#ai-lim']]) {
+  for (const [app, h, sel] of [['root', '#/settings', '#acc #ai-lim'], ['reader', '#/settings/account', '#acc #ai-lim'], ['wordgo', '#/settings/ai', '#ai-lim'], ['learn', '#/settings/ai', '#ai-lim']]) {
     const p = await open(ctx, app); if (first) { await login(p, A.email, A.pw, app); first = false; } // 同一浏览器里登录一次，四个 App 共用
     for (const w of Object.keys(WANT).map(Number)) {
       await p.setViewportSize({ width: w, height: 800 }); await p.goto(L.BASE + L.APPS[app] + h); await p.reload(); await p.waitForSelector(sel); await sleep(900);
@@ -332,13 +334,15 @@ T('AI15', 'R26-4 先填密钥再切换服务商：已填内容保留；R26-5 tok
   return { ok, info: { kept, prov, rangeMsg: /每日 token 数上限须在 0–100000000 之间/.test(msg), savedAs: Object.keys(st.ai.keys[AID] || {}) } };
 });
 
-T('AI16', 'R26-7 书读 AI 服务页点「测试连接」后，用量一行不刷新页面就更新', async b => {
+T('AI16', 'R26-7 书读在「翻译」页点「测试连接」后回到账号页，用量一行不刷新页面就更新', async b => {
   const { ctx } = await newCtx(b);
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
-  await p.goto(L.BASE + 'reader/#/settings/ai'); await p.waitForSelector('#ai-key');
+  await p.goto(L.BASE + 'reader/#/settings/account'); await p.waitForSelector('#ai-key');
   await p.fill('#ai-key', KEY); await p.click('#ai-box #ai-save'); await sleep(1200);
   const before = await p.innerText('#ai-used');
+  await p.evaluate(() => { location.hash = '#/settings/translate'; }); await p.waitForSelector('#ai-test');
   await p.click('#ai-test'); await sleep(4500);
+  await p.evaluate(() => { location.hash = '#/settings/account'; }); await p.waitForSelector('#ai-used'); await sleep(1500);
   const after = await p.innerText('#ai-used');
   await ctx.close();
   return { ok: /今日 0 次/.test(before) && /本小时 1 次 · 今日 1 次/.test(after), info: { before, after } };
