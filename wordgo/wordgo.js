@@ -1368,8 +1368,8 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "还未测试" : lowQ(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "开始测试 ›"}</a></div>
-      ${t?.lo != null ? `<div class="muted small">${testLabel(t)}${lowQ(t) ? " · 可信度低" : ` · 估计范围 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}`}</div>` : ""}</div>
+    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "还未测试" : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "开始测试 ›"}</a></div>
+      ${t?.lo != null ? `<div class="muted small">${testLabel(t)}${lowQ(t) ? " · 可信度低" : rangeOnly(t) ? "" : ` · 估计范围 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}`}</div>` : ""}</div>
     <div class="card book-card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库${c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">按你的回答推荐</span>` : ""}</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
@@ -1452,7 +1452,7 @@ const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button cl
 function vocabBandsHTML() {
   const K = knownInfo(); const t = K.last || K.t; const pct = p => Math.round((p || 0) * 100);
   if (t && lowQ(t)) return `<div class="empty muted">测试结果可信度低，请重新测试</div>`; // 可信度低只给范围，不列分段（R100-5）
-  const rows = t?.v === 3 ? t.segs.map(([N, p], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? `第 ${i + 1} 级` : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(N * (p || 0)).toLocaleString()} 个</span></div>` : "").join("") : (t?.bands || []).map(x => {
+  const rows = t?.v === 3 ? t.segs.map(([N, p, , F], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? `第 ${i + 1} 级` : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round((F ?? N) * (p || 0)).toLocaleString()} 个</span></div>` : "").join("") : (t?.bands || []).map(x => {
     const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
     return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">未测试</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(n * (p || 0)).toLocaleString()} 个</span>`}</div>`;
   }).join("");
@@ -1648,7 +1648,7 @@ function basisFor(bookId) {
 function testRec(cur, res) {
   return { v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
     startedAt: cur.startedAt, completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total,
-    segs: res.segs.map(s => [s.N, s.p, s.sd]), units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
+    segs: res.segs.map(s => [s.N, s.p, s.sd, s.F]), units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
     guess: res.guess, fast: res.fastShare, n: res.n, used: res.used, unsure: res.unsure, sec: res.sec,
     obs: cur.T.log.map(([w, o, t]) => String(w).replace(/[\t\n]/g, " ") + "\t" + o + "\t" + t).join("\n") };
 }
@@ -1745,11 +1745,13 @@ function finishTest() {
   showTestResult(rec);
 }
 const lowQ = t => (t.v === 3 ? false : t.v === 2 ? t.quality === "low" : !!t.quality && t.quality !== "ok"); // 旧版：可信度低只显示范围
+// 只显示范围、不显示单个数字：可信度低的旧版记录；V2.1 基础测试（题少，教研 2026-12-16）
+const rangeOnly = t => !!t && (lowQ(t) || (t.v === 3 && t.kind === "basic"));
 function testLabel(r) { return r ? (r.v === 3 ? TEST_KINDS[r.kind] : r.v === 2 ? "旧版测试" : "旧版测试") : ""; }
 function showTestResult(r) {
   const b = bookById(conf().book);
-  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${r.est.toLocaleString()}</div>
-      <div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div></div>
+  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${rangeOnly(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
+      ${rangeOnly(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}</div>
     ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">按测验结果去除</button>` : ""}
     <button id="to-books" class="${r.kind !== "basic" && b && curLang !== "ja" ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
     ${r.kind === "basic" ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}`;

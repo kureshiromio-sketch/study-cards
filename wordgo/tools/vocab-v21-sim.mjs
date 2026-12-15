@@ -101,7 +101,7 @@ export const OPT = {
   advCap: +(process.env.V21_ADV_CAP ?? 150), sentSec: +(process.env.V21_SENT_SEC ?? 1.5), // T-31：可信度低时进阶测试一直加题，到这个题数还不行就提示重测
   selN: [50, 200],
 };
-const EOPT = { k0: OPT.k0, mcap: OPT.mcap, lowGuess: OPT.lowAdv, fastSec: OPT.fastSec, fastShare: OPT.fastShare, pickAll: +(process.env.V21_PICK_ALL ?? 0.06), wrongMin: +(process.env.V21_WRONG_MIN ?? 0.12), wrongMax: +(process.env.V21_WRONG_MAX ?? 0.28) };
+const EOPT = { ...E.OPT, k0: OPT.k0, mcap: OPT.mcap, lowGuess: OPT.lowAdv, fastSec: OPT.fastSec, fastShare: OPT.fastShare, pickAll: +(process.env.V21_PICK_ALL ?? E.OPT.pickAll), wrongMin: +(process.env.V21_WRONG_MIN ?? E.OPT.wrongMin), wrongMax: +(process.env.V21_WRONG_MAX ?? E.OPT.wrongMax), basicShrink: +(process.env.V21_BASIC_SHRINK ?? E.OPT.basicShrink) };
 
 function makeUser(gen, V50, s, seed) {
   const ur = C.rng(Math.imul(seed, 2654435761) >>> 0 || 7);
@@ -160,7 +160,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   };
   // --- 基础测试（单独做，不接后面的测试）---
   const Tb = E.newTest(BANK, "basic", { seed, opt: EOPT }); const sb = run(Tb); const rb = E.result(BANK, Tb);
-  out.basic = { est: rb.est, lo: rb.lo, hi: rb.hi, ext: rb.ext, items: Tb.used, sec: Math.round(Tb.sec), status: sb };
+  out.basic = { est: rb.est, lo: rb.lo, hi: rb.hi, a: rb.a, ext: rb.ext, items: Tb.used, sec: Math.round(Tb.sec), status: sb };
   out.ph = { 1: { items: Tb.used, sec: Tb.sec, unsure: Tb.unsure } };
   // --- 旧版 V1 + 旧规则（参照；自评「认识」= 会选选项；假词按「不认识的词去猜」）---
   { const r1 = C.rng(seed * 37 + 11); const T1 = C.newTest(v1pools, fakesAll, seed); let it1, n = 0, items = 0, sec = 0;
@@ -176,7 +176,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   const sa = run(Ta, T => { if (ADV_LEVELS.includes(T.used)) snapshot("进阶" + T.used, T); });
   for (const x of ADV_LEVELS) if (!out.m[`进阶${x}@0.6`]) snapshot("进阶" + x, Ta);
   out.advItems = Ta.used; out.advStatus = sa; out.pickAdv = +(Ta.nopick / Ta.n).toFixed(3); out.wrongAdv = +(Ta.wrong / Ta.n).toFixed(3); out.lowAdv = sa === "ok" ? 0 : 1; out.gAdv = +E.guessRate(Ta).toFixed(3); out.fastAdv = +(Ta.fast / Ta.n).toFixed(3);
-  const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est; out.adv = { est: ra.est, lo: ra.lo, hi: ra.hi, ext: ra.ext };
+  const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est; out.adv = { est: ra.est, lo: ra.lo, hi: ra.hi, a: ra.a, ext: ra.ext };
   out.ph[2] = { items: Ta.used, sec: Ta.sec, unsure: Ta.unsure };
   // --- 词库测试（接在进阶测试后面；两种分段）---
   const prod = prodBudget(E.bookCover(book, itemOf)); const snaps = [...new Set([...BOOK_LEVELS, prod])].sort((a, b) => a - b);

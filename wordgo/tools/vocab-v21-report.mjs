@@ -95,12 +95,12 @@ for (const rp of Object.keys(RN)) { const cs = sel(c => c.rp === rp && ["B1", "B
 for (const b of Object.keys(BN)) { const cs = sel(c => c.b === b && ["R1", "R2"].includes(c.rp) && c.share === 0.8); if (!cs.length) continue; const n = cs[0].rows[0].n; P(`### 词库：${BN[b]}（${b}，${n} 词），诚实+爱猜，7 类用户，认识 80%`); P(``); prodRows(cs); }
 for (const sh of [0.5, 0.9]) { const cs = sel(c => c.share === sh && ["R1", "R2"].includes(c.rp)); if (!cs.length) continue; P(`### 认识词库的 ${sh * 100}%（B2、B3，诚实+爱猜）`); P(``); prodRows(cs); }
 // 5. 词汇量估计（基础、进阶）
-P(`## 5. 词汇量估计的准确度（真值 = 模拟用户认识的可测词族数，上限 ${meta.fam ?? "—"}）`); P(``);
+P(`## 5. 词汇量估计的准确度（产品口径：进阶、词库测试按级外推，基础测试按级外推 × ${meta.opt?.basicShrink ?? "—"}；真值 = 模拟用户认识的全部可测词族，共 ${meta.famAll ?? meta.fam ?? "—"} 个，含题库范围外的）`); P(``);
 P(`| 作答者 | 测试 | 相对误差中位数 | 误差绝对值 ≤10% 的比例 | 真值落在估计范围内的比例 | 平均题数 | 平均用时 |`); P(`|---|---|---|---|---|---|---|`);
 const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : NaN; };
 for (const rp of Object.keys(RN)) { const rows = sel(c => c.rp === rp).flatMap(c => c.rows); if (!rows.length || rows[0].trueFam == null) continue;
-  for (const [k, name, ph] of [["basic", "基础", 1], ["adv", "进阶", 2]]) { const xs = rows.filter(o => o[k]); const e = xs.map(o => o[k].est / o.trueFam - 1);
-    P(`| ${RN[rp]}（${rp}） | ${name} | ${pp(med(e))} | ${pct(mean(e.map(x => (Math.abs(x) <= 0.1 ? 1 : 0))))} | ${pct(mean(xs.map(o => (o.trueFam >= o[k].lo && o.trueFam <= o[k].hi ? 1 : 0))))} | ${R0(mean(xs.map(o => o.ph[ph].items)))} | ${(mean(xs.map(o => o.ph[ph].sec)) / 60).toFixed(1)} 分钟 |`); } }
+  for (const [k, name, ph] of [["basic", "基础", 1], ["adv", "进阶", 2]]) { const xs = rows.filter(o => o[k]); const tv = o => o.trueAll ?? o.trueFam; const e = xs.map(o => o[k].est / tv(o) - 1);
+    P(`| ${RN[rp]}（${rp}） | ${name} | ${pp(med(e))} | ${pct(mean(e.map(x => (Math.abs(x) <= 0.1 ? 1 : 0))))} | ${pct(mean(xs.map(o => (tv(o) >= o[k].lo && tv(o) <= o[k].hi ? 1 : 0))))} | ${R0(mean(xs.map(o => o.ph[ph].items)))} | ${(mean(xs.map(o => o.ph[ph].sec)) / 60).toFixed(1)} 分钟 |`); } }
 P(``);
 // 5b. 两种估计口径（教研 2026-12-16）：A = 只算题库范围内的词族；B = 每级认识率 × 这一级可测词族总数（按级外推）。真值都用全部可测词族（含范围外）
 if (all.some(c => c.rows.some(o => o.trueAll != null && o.adv?.ext))) {
@@ -108,14 +108,15 @@ if (all.some(c => c.rows.some(o => o.trueAll != null && o.adv?.ext))) {
   P(`A = 只算题库范围内的词族（上限 = 范围内词族数）；B = 每级估计认识率 × 这一级可测词族总数。偏差 = 估计 ÷ 真值 − 1。「平均」按格子同权；「核心格最高」只看核心格（U1/U2/U6 × R1/R2 × B2/B3、认识 80%）。可信度低、不出结果的人不算。`); P(``);
   P(`| 测试 | 口径 | 平均偏差 | 中位偏差 | 最低格 | 最高格 | 核心格最高 | 真值落在估计范围内 |`); P(`|---|---|---|---|---|---|---|---|`);
   const isCore = c => ["U1", "U2", "U6"].includes(c.g) && ["R1", "R2"].includes(c.rp) && ["B2", "B3"].includes(c.b) && c.share === 0.8;
-  for (const [k, name] of [["basic", "基础"], ["adv", "进阶"]]) for (const [q, qn] of [["A", "A 范围内"], ["B", "B 按级外推"]]) {
-    const pick = o => (q === "A" ? o[k] : o[k].ext);
+  for (const [k, name] of [["basic", "基础"], ["adv", "进阶"]]) for (const [q, qn] of [["A", "A 范围内"], ["B", "B 按级外推"], ["P", "产品口径"]]) {
+    const pick = o => (q === "A" ? o[k].a ?? o[k] : q === "B" ? o[k].ext : o[k]);
     const okRow = o => o[k] && o[k].ext && o.trueAll > 0 && !(k === "basic" ? o[k].status === "retry" : o.lowAdv);
-    const per = all.map(c => { const xs = c.rows.filter(okRow); return { c, xs, b: xs.length ? mean(xs.map(o => pick(o).est / o.trueAll - 1)) : null }; }).filter(x => x.b != null);
+    for (const [grp, rps] of [["全部作答者", null], ["R1/R2/R4/R7", ["R1", "R2", "R4", "R7"]]]) {
+    const per = all.filter(c => !rps || rps.includes(c.rp)).map(c => { const xs = c.rows.filter(okRow); return { c, xs, b: xs.length ? mean(xs.map(o => pick(o).est / o.trueAll - 1)) : null }; }).filter(x => x.b != null);
     if (!per.length) continue;
     const lo = per.reduce((a, b) => (b.b < a.b ? b : a)), hi = per.reduce((a, b) => (b.b > a.b ? b : a)); const core = per.filter(x => isCore(x.c)); const chi = core.length ? core.reduce((a, b) => (b.b > a.b ? b : a)) : null;
     const rows = per.flatMap(x => x.xs);
-    P(`| ${name} | ${qn} | ${pp(mean(per.map(x => x.b)))} | ${pp(med(rows.map(o => pick(o).est / o.trueAll - 1)))} | ${pp(lo.b)}（${lo.c.key}） | ${pp(hi.b)}（${hi.c.key}） | ${chi ? pp(chi.b) + "（" + chi.c.key + "）" : "—"} | ${pct(mean(rows.map(o => (o.trueAll >= pick(o).lo && o.trueAll <= pick(o).hi ? 1 : 0))))} |`); }
+    P(`| ${name} | ${qn}（${grp}） | ${pp(mean(per.map(x => x.b)))} | ${pp(med(rows.map(o => pick(o).est / o.trueAll - 1)))} | ${pp(lo.b)}（${lo.c.key}） | ${pp(hi.b)}（${hi.c.key}） | ${chi ? pp(chi.b) + "（" + chi.c.key + "）" : "—"} | ${pct(mean(rows.map(o => (o.trueAll >= pick(o).lo && o.trueAll <= pick(o).hi ? 1 : 0))))} |`); } }
   P(``);
   // 按级看：B 的偏差来自哪几级（真值按级没存，这里看各作答者的平均）
 }

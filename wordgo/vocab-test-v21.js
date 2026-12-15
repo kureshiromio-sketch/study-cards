@@ -4,7 +4,7 @@
 // 题库 bank：按词频排好的可测项 [{ w, r, pos, sense, sent, frame, read }]
 //   英语：一项 = 一个 BNC/COCA 词族的词头（wordgo/data/en-families.json），r = 词族排名（(级别−1)×1000 + 级内位置），所以一段 = 一级
 //   日语、韩语：一项 = 测评总体里的一个词，r = 在总体里的位置
-// 一段 = SEG 个排名（1,000）。词汇量 = 各段「可测项数 × 段认识率」之和（英语 = 认识的词族数，不含不能出题的词族）。
+// 一段 = SEG 个排名（1,000）。词汇量 = 各段「这一级可测词族总数（含题库范围外）× 段认识率」之和（按级外推，见 result）。
 //
 // 观测：0 答对 / 1 答错 / 2 没选（「不确定」或「不认识」；「不确定」另记，按不认识算）
 // 模型：每段认识率 p 用网格后验；认识 / 不认识时三种观测的概率 th.a / th.b 每人用 EM 估（弱先验）；
@@ -23,7 +23,7 @@ export const KINDS = {
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
 // 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
 export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
-export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.06, wrongMin: 0.12, wrongMax: 0.28 };
+export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basicShrink: 0.91, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
@@ -172,15 +172,17 @@ export function answer(bank, T, item, o, sec) {
 // ---------- 结果 ----------
 export function result(bank, T) {
   refit(bank, T);
-  const segs = T.segs.map((u, i) => { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); const s = bank.segs[i]; return { a: s.a, b: s.b, N: u.ws.length, n: u.cnt.reduce((x, y) => x + y, 0), p: +m.mean.toFixed(4), sd: +Math.sqrt(m.var).toFixed(4) }; });
+  const segs = T.segs.map((u, i) => { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); const s = bank.segs[i]; return { a: s.a, b: s.b, N: u.ws.length, F: s.full ?? u.ws.length, n: u.cnt.reduce((x, y) => x + y, 0), p: +m.mean.toFixed(4), sd: +Math.sqrt(m.var).toFixed(4) }; });
   // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
-  let est = 0, v = 0, ex = 0, vx = 0; segs.forEach((s, i) => { est += s.N * s.p; v += s.N * s.sd; const F = bank.segs[i].full ?? s.N; ex += F * s.p; vx += F * s.sd; });
-  const z = 1.645 * v;
-  const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(est), lo: Math.max(0, Math.round(est - z)), hi: Math.min(bank.total, Math.round(est + z)), total: bank.total,
+  let est = 0, v = 0, ex = 0, vx = 0; segs.forEach(s => { est += s.N * s.p; v += s.N * s.sd; ex += s.F * s.p; vx += s.F * s.sd; });
+  // 两种口径（教研 2026-12-16，开发种子定）：A = 只算题库范围内的词族；B = 每级估计认识率 × 这一级可测词族总数（含范围外，按级外推）。
+  // 给用户看的 est/lo/hi：进阶、词库测试用 B；基础测试用 B × basicShrink（题少，外推偏高，开发种子拟合的全局收缩；界面只给范围）。没有每级总数（日语韩语）时 A = B
+  const A = { est: Math.round(est), lo: Math.max(0, Math.round(est - 1.645 * v)), hi: Math.min(bank.total, Math.round(est + 1.645 * v)), total: bank.total };
+  const B = { est: Math.round(ex), lo: Math.max(0, Math.round(ex - 1.645 * vx)), hi: Math.min(bank.totalFull ?? bank.total, Math.round(ex + 1.645 * vx)), total: bank.totalFull ?? bank.total };
+  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1;
+  const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(ex * k), lo: Math.max(0, Math.round((ex - 1.645 * vx) * k)), hi: Math.min(B.total, Math.round((ex + 1.645 * vx) * k)), total: B.total, a: A, ext: B,
     segs, th: { a: T.th.a.map(x => +x.toFixed(4)), b: T.th.b.map(x => +x.toFixed(4)) }, cv: T.cv.map(x => +x.toFixed(4)), guess: +guessRate(T).toFixed(3), fastShare: +(T.fast / Math.max(1, T.n)).toFixed(3),
     low: isLow(T), n: T.n, used: T.used, unsure: T.unsure, sec: Math.round(T.sec) };
-  // 按级外推（教研 2026-12-16）：每级估计认识率 × 这一级可测词族总数（含题库范围外）。用哪个给用户看待开发种子定
-  if (bank.totalFull && bank.totalFull !== bank.total) out.ext = { est: Math.round(ex), lo: Math.max(0, Math.round(ex - 1.645 * vx)), hi: Math.min(bank.totalFull, Math.round(ex + 1.645 * vx)), total: bank.totalFull };
   if (T.units) { // 每个单位：p 和它包含的题库项（scorer 按项查单位；按词频分的单位也记最后一项的排名）
     out.units = T.units.map(u => ({ last: u.last, N: u.wt, p: +moments(postW(u.m0, u.cnt, T.th, T.opt)).mean.toFixed(4) }));
     out.unitOfItem = {}; T.units.forEach((u, i) => { for (const w of u.ws) out.unitOfItem[w] = i; });
