@@ -1,0 +1,11 @@
+# demo 分支有新提交时触发 pages 工作流（pages 在 main 的上下文里组装并发布整个网站，见 pages.yml）。
+# 这里只做一件事：让 workflow_run 有东西可以接。Demo 更新不跑完整测试（日常 Demo 更新只要求开发者基础自测）。
+name: demo-push
+on:
+  push:
+    branches: [demo]
+jobs:
+  notify:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "demo 分支更新：${{ github.sha }}"
