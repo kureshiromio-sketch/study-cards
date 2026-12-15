@@ -1497,8 +1497,14 @@ const refreshPrefPage = () => {
   for (const b of document.querySelectorAll("#view #ui-d-size button[data-v]")) { const on = b.dataset.v === lv; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
   const r = $("#view #snd-p"); if (r) { r.value = soundVolume(); const v = $("#view #snd-p-v"); if (v) v.textContent = r.value + "%"; }
 };
+// 没登录时显示不了的地方：写明是什么（「未登录，无法××」），整行可点，打开账号页；从账号页返回、或登录成功后回到原来的页面（#122）
+const LOGIN_FROM = "zw_login_from";
+const loginRow = what => `<a class="list-item link login-need" href="#/settings/account"><span class="grow">未登录，无法${esc(what)}</span><span class="muted">›</span></a>`;
+document.addEventListener("click", e => { if (e.target.closest?.("a.login-need")) sessionStorage.setItem(LOGIN_FROM, location.hash || "#/"); }, true);
 function accountView() {
-  setBar("账号与同步", "#/settings"); setTab("settings");
+  const from = sessionStorage.getItem(LOGIN_FROM);
+  if (from && store.user && !store.locked) { location.hash = from; return; } // 登录成功（含 Google 登录跳回）后回到原来的页面
+  setBar("账号与同步", from || "#/settings"); setTab("settings");
   const pg = render(`<div class="card" id="acc"></div>`);
   renderAccount($("#acc", pg), store, {
     toast, sound: k => playSound(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
@@ -1530,7 +1536,7 @@ async function genView(pid) {
   const p = get(pid); if (!p) return homeView();
   setBar("AI 生成", `#/pm/${pid}`); setTab("home");
   const why = gen.ready();
-  if (why) { render(`<div class="card"><div class="muted">${esc(why)}</div>${why === "请先登录" ? `<a class="btn secondary" style="margin-top:10px" href="#/settings/account">登录</a>` : ""}</div>`); return; }
+  if (why) { render(`<div class="card">${why === "请先登录" ? loginRow("生成学习项目") : `<div class="muted">${esc(why)}</div>`}</div>`); return; }
   const pg = render(`<div class="card"><div class="muted">正在读取…</div></div>`);
   const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false, qtOff: new Set() }; // qtOff：用户取消勾选的题型（重绘时保留）
   const seen = jobSig(genJobs.get(pid));
@@ -1676,6 +1682,7 @@ function route(fromSync) {
   curHash = location.hash;
   const h = location.hash.replace(/^#\/?/, "").split("/");
   if (!fromSync) guard = null;
+  if (!(h[0] === "settings" && h[1] === "account")) sessionStorage.removeItem(LOGIN_FROM);
   if (!["exam", "prac", "k", "ce"].includes(h[0])) document.body.classList.remove("busy");
   if (h[0] !== "c") readObs?.disconnect();
   if (h[0] !== "gen" && !(keep0 && genTimer)) stopGenPoll();
