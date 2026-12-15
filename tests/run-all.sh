@@ -38,6 +38,8 @@ run 9d-sw-shell node tests/integration/sw-shell.test.mjs
 run 9d-vendor node tests/integration/vendor.test.cjs
 run 9d-press node tests/integration/press.test.cjs
 run 9d-ui node tests/integration/ui.test.cjs
+# Demo 版和正式版隔离（tools/demo/）：自带服务器（8771 端口），含版本号规则、同时安装、本地数据隔离、Demo 更新不覆盖正式版
+run 9d-demo node tests/integration/demo.test.cjs
 run 9d-auth env OUT="$OUT/auth.json" node tests/integration/auth.test.cjs
 # AI 密钥只写不读 + 云端代发（shared/ai.js、supabase/functions/ai-proxy、迁移 002）
 run 9e-ai env OUT="$OUT/ai.json" node tests/integration/ai.test.cjs

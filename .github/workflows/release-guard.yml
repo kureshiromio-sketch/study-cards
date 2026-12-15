@@ -1,0 +1,15 @@
+# 防止把 demo 分支整个合进 main（未定型的功能会被一起发布）。大版本更新要从 main 开发布分支，只合入创始人确认的功能。
+name: release-guard
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 不允许 demo 分支直接合进 main
+        if: github.head_ref == 'demo'
+        run: |
+          echo "::error::demo 分支不能直接合进 main。从 main 开发布分支，只合入创始人确认上线的功能。"
+          exit 1
+      - run: echo "来源分支 ${{ github.head_ref }}，可以合进 main"

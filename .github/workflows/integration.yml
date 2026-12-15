@@ -17,6 +17,9 @@ jobs:
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - uses: denoland/setup-deno@v2   # 用真实 Deno 运行 Edge Function ai-proxy（tests/ai/deno-run.sh）
         with: { deno-version: v2.x }
+      - uses: actions/setup-python@v5   # Demo 版图标加角标（tools/demo/badge.py）要 Pillow
+        with: { python-version: '3.12' }
+      - run: pip install --quiet pillow
       - run: bash tests/run-all.sh logs
       - if: always()
         uses: actions/upload-artifact@v4
