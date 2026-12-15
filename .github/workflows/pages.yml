@@ -1,0 +1,55 @@
+# 发布网站：正式版（main 分支，原样）+ Demo 版（demo 分支，放在 /demo/ 下）。
+# 生效前提：仓库 Settings → Pages → Build and deployment → Source 选「GitHub Actions」（创始人在网页上点一次）。
+# 没切换之前，main 仍由 GitHub 自带的「从分支发布」上线，这个工作流的 deploy 会失败，不影响线上。
+# 触发：main 有新提交（= 正式发布）；demo 分支有新提交（经 demo-push 工作流转过来，在 main 的上下文里运行，
+# 所以 github-pages 环境只允许 main 部署的默认规则不用改）；也可以手动运行。
+# 两边每次都一起重新组装：正式版永远取 main 最新提交，Demo 版取 demo 最新提交。Demo 那一步失败时只发布正式版。
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [demo-push]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: 正式版（main 原样复制）
+        run: node main/tools/demo/build-site.mjs --main main --out _site
+      - name: 取 demo 分支（完整历史，用来算 Demo 版本号）
+        id: demo
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with: { ref: demo, path: demo, fetch-depth: 0 }
+      - name: Demo 版
+        if: steps.demo.outcome == 'success'
+        continue-on-error: true
+        run: |
+          pip install --quiet pillow
+          node main/tools/demo/build-site.mjs --main main --demo demo --out-demo _demo
+          mv _demo _site/demo
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
