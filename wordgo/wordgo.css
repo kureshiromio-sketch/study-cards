@@ -658,3 +658,5 @@ html[data-skin="dog"] .vti-char { background-image: url(icons/dog/mascot.svg); a
 /* 测试选择页：照介绍最后一页的卡片（创始人 2026-12-16） */
 .vti-sc.vt-sel { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .vt-sel .vti-char { animation: none; transform: scaleX(-1); } html[data-skin="dog"] .vt-sel .vti-char { transform: none; } }
+/* Demo 版「从头开始」行（#123）：按钮做成和其他设置行一样 */
+button.ui-setrow { width: 100%; margin: 0; background: none; border: 0; border-top: 1px solid var(--ui-line, var(--line)); border-radius: 0; box-shadow: none; text-align: left; font: inherit; font-size: 16px; font-weight: 400; color: var(--text); }
