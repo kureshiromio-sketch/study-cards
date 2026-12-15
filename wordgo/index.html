@@ -14,11 +14,13 @@
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="wordgo.css?v=0.00">
 <link rel="stylesheet" href="../shared/press.css">
+<link rel="stylesheet" href="../shared/ui.css">
 <script>try{var s=JSON.parse(localStorage.getItem("wg_settings")||"{}"),e=document.documentElement;e.dataset.theme=s.theme==="dark"||(s.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";e.dataset.skin=s.skin==="dog"?"dog":"gull"}catch(x){}</script>
 <script src="../config.js"></script>
 </head>
 <body>
 <button id="back" class="icon-btn" aria-label="返回" hidden>‹</button>
+<h1 id="page-title" hidden></h1>
 <button id="menu-btn" class="icon-btn" aria-label="菜单"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 <main id="view"></main>
 <nav id="tabs">

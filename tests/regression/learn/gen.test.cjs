@@ -52,10 +52,21 @@ function makePdf(text) {
   await pg.click('#new-p'); await sleep(200); await pg.fill('.modal-card input', '临时'); await pg.click('.modal-card .o'); await sleep(500);
   const tmp = (await pg.evaluate(() => location.hash)).replace('#/pm/', '');
   await pg.click('a[href="#/gen/' + tmp + '"]'); await sleep(500);
-  ok(/请先登录/.test(await body()) && await pg.locator('a[href="#/settings/account"]').count() === 1, '没登录：提示登录');
+  ok((await text('a.login-need')).includes('未登录，无法生成学习项目') && !/请先登录/.test(await body()) && (await pg.evaluate(() => document.querySelector('a.login-need').dataset.press)) === 'row', '没登录：写明「未登录，无法生成学习项目」，整行可点（#122）');
+  await pg.click('a.login-need'); await sleep(500);
+  ok((await pg.evaluate(() => location.hash)) === '#/settings/account', '点这一行 → 账号页');
+  await pg.click('#back'); await sleep(500);
+  ok((await pg.evaluate(() => location.hash)) === '#/gen/' + tmp, '账号页返回 → 回到原来的 AI 生成页');
+  await pg.click('#back'); await sleep(400);
+  await pg.goto(B + '#/settings/account'); await sleep(400); await pg.click('#back'); await sleep(400);
+  ok((await pg.evaluate(() => location.hash)) === '#/settings', '从设置进账号页，返回还是回设置');
 
   // 登录后新建项目
-  await L.login(pg, 'a@test', 'pw-aaaa', 'learn'); await sleep(1500);
+  // 从「未登录，无法生成学习项目」去登录，登录成功后回到原来的 AI 生成页（#122）
+  await pg.goto(B + '#/gen/' + tmp); await sleep(500); await pg.click('a.login-need'); await sleep(500);
+  await pg.fill('#em', 'a@test'); await pg.fill('#pw', 'pw-aaaa'); await pg.click('#login');
+  await pg.waitForFunction(h => location.hash === h, '#/gen/' + tmp, { timeout: 15000 }).catch(() => {}); await sleep(1500);
+  ok((await pg.evaluate(() => location.hash)) === '#/gen/' + tmp && !(await pg.locator('a.login-need').count()), '登录成功后回到原来的 AI 生成页', await pg.evaluate(() => location.hash));
   await pg.goto(B + '#/'); await sleep(800);
   await pg.click('#new-p'); await sleep(200); await pg.fill('.modal-card input', '税理士 簿記論'); await pg.click('.modal-card .o'); await sleep(800);
   const pid = (await pg.evaluate(() => location.hash)).replace('#/pm/', '');
@@ -266,6 +277,7 @@ function makePdf(text) {
   await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
   ok(/接口地址须为公网地址/.test(await body()) && st.ai.upstream.length === up0, '自定义接口解析到内网：任务出错并提示「接口地址须为公网地址」，不发请求', (await body()).slice(0, 60).replace(/\n/g, ' '));
+  ok(await pg.locator('#gai').getAttribute('href') === '#/settings/ai' && await pg.locator('#gretry').count() === 1, '任务出错时：有去「AI 服务」的入口（R52-1），仍可继续');
   await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
   st.aiKey('a@test', 'custom', 'sk-custom-1234', 'https://llm.example.com/v1');
   await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();

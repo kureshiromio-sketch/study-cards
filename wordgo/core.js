@@ -386,3 +386,60 @@ export function checkKo(text, lemmas, target, lookup, known) {
   const best = tg[1].slice().sort((x, y) => score(x) - score(y) || x[0] - y[0])[0];
   return { hit: true, spans: [best], unknown, names: [], extra: unknown.length };
 }
+
+// ---------- 日语「选择读音」的干扰项（#101，教研建议）：用词里各个汉字的其他读音拼，送假名原样保留；不用外来语和带「ー」的读音 ----------
+// row：ja-kanji.json 的一行 [音读, 训读, 简体]。训读去掉送假名部分（「.」后面）和接头接尾标记「-」
+export function kanjiReadings(row) {
+  if (!row) return [];
+  const on = String(row[0] || "").split("、").map(kata2hira), kun = String(row[1] || "").split("、").map(x => x.replace(/-/g, "").split(".")[0]);
+  return [...new Set([...on, ...kun].filter(x => x && /^[ぁ-ゖ]+$/.test(x)))];
+}
+// 汉字后面紧跟送假名时能用的读音：音读 + 带「.」的训读词干（なや.む → なや）。不带「.」的整词训读（なやみ、わび）后面再接送假名会重复（なやみむ）
+export function kanjiStems(row) {
+  if (!row) return [];
+  const on = String(row[0] || "").split("、").map(kata2hira), kun = String(row[1] || "").split("、").filter(x => x.includes(".")).map(x => x.replace(/-/g, "").split(".")[0]);
+  return [...new Set([...on, ...kun].filter(x => x && /^[ぁ-ゖ]+$/.test(x)))];
+}
+const DAKU = { か: "が", き: "ぎ", く: "ぐ", け: "げ", こ: "ご", さ: "ざ", し: "じ", す: "ず", せ: "ぜ", そ: "ぞ", た: "だ", ち: "ぢ", つ: "づ", て: "で", と: "ど", は: "ば", ひ: "び", ふ: "ぶ", へ: "べ", ほ: "ぼ" };
+// 这一段读音是不是这个字的某个读音（允许连浊、促音化：学校 がっこう 的「がっ」）
+const readingFits = (seg, rs) => rs.some(r => seg === r || (DAKU[r[0]] && seg === DAKU[r[0]] + r.slice(1)) || (/[つくちき]$/.test(r) && seg === r.slice(0, -1) + "っ"));
+// 把写法和读音对齐：连续的汉字一段（逐字切分，尽量让每个字的读音对得上），假名原样对上假名。对不上返回 null
+export function jaSplitReading(head, right, readingsOf) {
+  const parts = []; for (const ch of head) { const k = /\p{Script=Han}|々/u.test(ch); const last = parts[parts.length - 1]; if (last && last.k === k) last.s += ch; else parts.push({ k, s: ch }); }
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = right.match(new RegExp("^" + parts.map(p => p.k ? "(.+?)" : esc(kata2hira(p.s))).join("") + "$"));
+  if (!m) return null;
+  const out = []; let gi = 0;
+  for (const p of parts) {
+    if (!p.k) { out.push({ t: kata2hira(p.s) }); continue; }
+    const R = m[++gi], ks = [...p.s], n = ks.length;
+    // 逐字切分：每个字至少一个假名，取对得上的字最多的切法
+    let best = null;
+    const go = (i, j, acc, sc) => { if (i === n) { if (j === R.length && (!best || sc > best.sc)) best = { acc, sc }; return; }
+      for (let e = j + 1; e <= R.length - (n - i - 1); e++) { const seg = R.slice(j, e); go(i + 1, e, [...acc, { k: ks[i], cur: seg }], sc + (readingFits(seg, readingsOf(ks[i])) ? 1 : 0)); } };
+    go(0, 0, [], 0);
+    if (!best) return null;
+    out.push(...best.acc.map(x => ({ ...x, fit: readingFits(x.cur, readingsOf(x.k)) })));
+  }
+  return out;
+}
+// 换掉对得上的字的读音，拼出几个像样的错误读音（不等于正确读音和 bad 里的任何一个）
+// 只有一个汉字的词（空く、良い、皆）不拼：同一个字的另一个训读常常也是这个写法的正确读音（空く あく、良い いい），交给其他词的读音
+// stemsOf(字)：汉字后面紧跟送假名时只用这些读音（音读和带「.」的训读词干），不传就用 readingsOf
+export function jaReadingVariants(head, right, readingsOf, bad = new Set(), n = 3, rand = Math.random, stemsOf = null) {
+  if ([...head].filter(ch => /\p{Script=Han}|々/u.test(ch)).length < 2) return [];
+  const segs = jaSplitReading(head, right, readingsOf); if (!segs) return [];
+  const slots = segs.map((s, i) => s.k && s.fit ? i : -1).filter(i => i >= 0);
+  if (!slots.length) return [];
+  const out = new Set();
+  for (let t = 0; t < 300 && out.size < n * 4; t++) {
+    const pick = segs.map((s, i) => {
+      if (s.t != null) return s.t;
+      if (!slots.includes(i) || rand() < 0.35) return s.cur;
+      const okuri = stemsOf && segs[i + 1]?.t != null; // 后面紧跟送假名
+      const alts = (okuri ? stemsOf(s.k) : readingsOf(s.k)).filter(r => r !== s.cur); return alts.length ? alts[Math.floor(rand() * alts.length)] : s.cur;
+    }).join("");
+    if (pick !== right && !bad.has(pick) && /^[ぁ-ゖ]+$/.test(pick)) out.add(pick);
+  }
+  return shuffle([...out], rand).slice(0, n);
+}
