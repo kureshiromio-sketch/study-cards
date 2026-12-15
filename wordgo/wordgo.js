@@ -1699,7 +1699,7 @@ const VT_PAGES = [
   { t: "测试类型", ill: `<div class="vti-ill"><div class="ty"><div class="r"><span>基础</span><i data-w="22%"></i><em>约 30 题</em></div><div class="r"><span>进阶</span><i data-w="58%"></i><em>约 100 题</em></div><div class="r"><span>词库</span><i data-w="40%" class="dash"></i><em>按所选词库</em></div></div></div>`,
     b: `<div class="types"><div><b>基础测试</b><span>约 30 题，快速估算大致词汇量</span></div><div><b>进阶测试</b><span>约 100 题，结果更准确</span></div><div><b>词库测试</b><span>针对所选词库，用于筛除熟词</span></div></div>` },
   { t: "开始测试", ill: `<div class="vti-ill ill6">${vtChar()}</div>`,
-    b: `<div class="vti-pick"><b>基础测试</b><p>${VT_DESC.quick}</p><button class="big" data-m="quick">开始基础测试</button></div><div class="vti-pick"><b>进阶测试</b><p>${VT_DESC.full}</p><button class="ghost big2" data-m="full">开始进阶测试</button></div>` },
+    b: `<div class="vti-pick"><b>基础测试</b><p>${VT_DESC.quick}</p><button class="big" data-m="quick">开始基础测试</button></div><div class="vti-pick"><b>进阶测试</b><p>${VT_DESC.full}</p><button class="big" data-m="full">开始进阶测试</button></div>` },
 ];
 // 翻页音：先用 A「纸页轻刷」（带通噪声 0.14s，2400→900 Hz，Q 1.2，峰值 0.09，安卓震动 6ms），跟音效音量
 function pageSnd() {
