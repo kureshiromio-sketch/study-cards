@@ -19,9 +19,9 @@ const { chromium } = require('playwright');
         const c = e.closest('#rstat')?.getBoundingClientRect(); const R = c ? { left: Math.max(r.left, c.left), right: Math.min(r.right, c.right), top: r.top, bottom: r.bottom } : r; // #rstat 溢出部分被裁掉，按可见区域算
         if (R.right > q.left && R.left < q.right && R.bottom > q.top && R.top < q.bottom) hit.push((e.id || e.className || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 10));
       }
-      const cards = [...document.querySelectorAll('#view > .card')].map(c => Math.round(c.getBoundingClientRect().width));
+      const cards = [...document.querySelectorAll('#view > .card, #view > .ui-setlist')].map(c => Math.round(c.getBoundingClientRect().width));
       const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
-      return { hit, widths: [...new Set(cards)], onTop: top && top.id === 'qbtn' };
+      return { hit, widths: [...new Set(cards)], onTop: !!top?.closest('#qbtn') };
     });
     res[w] = {};
     res[w].emptyShelf = await check();
@@ -37,9 +37,9 @@ const { chromium } = require('playwright');
     if (new Set(sh).size !== 1) res[w].shelf.align = 'book rows differ ' + sh.join(' ');
     if (w === 320) await pg.screenshot({ path: (process.env.SHOTS || '/tmp/') + 'q-home-320.png' });
     await pg.goto(B + '#/settings'); await pg.waitForTimeout(300); res[w].hub = await check();
-    const ch = await pg.evaluate(() => [...document.querySelectorAll('#view > .set-row .chev')].map(c => Math.round(c.getBoundingClientRect().left)));
+    const ch = await pg.evaluate(() => [...document.querySelectorAll('#view .ui-setrow .ui-chev')].map(c => Math.round(c.getBoundingClientRect().left)));
     if (new Set(ch).size !== 1) res[w].hub.align = 'chevrons differ ' + ch.join(' ');
-    for (const s of ['ai', 'display', 'sound', 'account']) { await pg.goto(B + '#/settings/' + s); await pg.waitForTimeout(300); res[w][s] = await check(); }
+    for (const s of ['translate', 'display', 'sound', 'account']) { await pg.goto(B + '#/settings/' + s); await pg.waitForTimeout(300); res[w][s] = await check(); }
     if (w === 360) { await pg.goto(B + '#/settings/display'); await pg.waitForTimeout(300); await pg.screenshot({ path: (process.env.SHOTS || '/tmp/') + 'q-display-360.png' }); }
     res[w].errs = errs;
     await ctx.close();
