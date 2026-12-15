@@ -10,6 +10,7 @@ const TMP = fs.mkdtempSync('/tmp/demo-test-');
 const SITE = path.join(TMP, 'www'), WEB = path.join(SITE, 'study-cards'), SRC = path.join(TMP, 'src');
 const PORT = 8771, BASE = `http://localhost:${PORT}/study-cards/`;
 const APPS = [['wordgo', 'wordgo'], ['learn', 'zhiwanwu'], ['reader', 'shudu']];
+const REL = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).release; // 正式版现在的版本号（正式版缓存名用它，不写死）
 let fail = 0; const log = (ok, msg) => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); };
 const sh = (cwd, cmd, ...args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const build = (...args) => sh(ROOT, 'node', 'tools/demo/build-site.mjs', '--main', ROOT, ...args);
@@ -98,7 +99,7 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
   // localStorage
   log(await D.evaluate(() => localStorage.getItem('probe') === null && localStorage.probe === undefined && !('probe' in localStorage)), 'Demo 版读不到正式版的 localStorage');
   const dk = (await D.evaluate(() => Object.keys(localStorage))).sort();
-  const raw = (await P.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('demo:')).map(k => k.slice(5)))).sort();
+  const raw = (await P.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('demo:') && k !== 'demo:__build').map(k => k.slice(5)))).sort();
   log(JSON.stringify(dk) === JSON.stringify(raw) && !dk.includes('probe'), `Demo 版列出的只有它自己写的键（${dk.join(',') || '空'}）`);
   log(await D.evaluate(() => JSON.parse(localStorage.getItem('wg_settings') || '{}').probe === undefined), 'Demo 版的单词go 设置不是正式版的那份');
   await D.evaluate(() => { localStorage.setItem('probe', 'demo'); localStorage.other = 'x'; localStorage.removeItem('wg_settings'); localStorage.clear(); localStorage.setItem('probe', 'demo2'); });
@@ -142,6 +143,41 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
   await P.waitForTimeout(500); k3 = await P.evaluate(() => caches.keys());
   log(k3.includes('wordgo-0.00-test') && k3.includes('demo-wordgo-0.00b') && k3.includes('demo-wordgo-data-v1') === k2.includes('demo-wordgo-data-v1'), '正式版升级清理旧缓存时，Demo 版的缓存不受影响');
   log(await P.evaluate(() => localStorage.getItem('probe') === 'prod'), '全部操作之后，正式版的数据还在');
+
+
+  // ---------- 5. 从头开始（模拟刚安装，#123）----------
+  const rawDemo = () => P.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('demo:')).sort());
+  const prodSW = async () => (await P.evaluate(() => navigator.serviceWorker.getRegistrations().then(a => a.map(r => r.scope)))).filter(s => !s.includes('/demo/')).sort();
+  const sw0 = await prodSW();
+  { const m = await P.evaluate(() => localStorage.getItem('demo:__build')), bd = await D.evaluate(() => window.__DEMO_ENV__.build);
+    log(m === bd && /^[0-9a-f]{12}$/.test(bd), `第一次打开 Demo（刚安装）：只记下构建号，不重新载入（${m} / ${bd}）`); }
+  await D.evaluate(() => { localStorage.setItem('probe', 'before-reset'); localStorage.setItem('sb-x-auth-token', '{"fake":1}'); });
+  await D.evaluate(() => new Promise(res => { const r = indexedDB.open('reset-probe', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => { r.result.close(); res(); }; }));
+  await D.evaluate(() => caches.open('demo-probe-cache').then(c => c.put('/x', new Response('1'))));
+  await P.evaluate(() => caches.open('probe-prod-cache').then(c => c.put('/x', new Response('1'))));
+  // 等页面重新载入完（section 4 已经换了构建，重新载入时还会再自动从头开始一次）
+  const settle = async pg => { for (let i = 0; i < 40; i++) { const ok = await pg.evaluate(() => document.readyState === 'complete' && !!window.__DEMO_ENV__ && localStorage.getItem('__build') === window.__DEMO_ENV__.build && !/正在从头开始/.test(document.body?.textContent || '')).catch(() => false); if (ok) return true; await pg.waitForTimeout(250); } return false; };
+  await Promise.all([D.waitForEvent('load'), D.evaluate(() => { window.__DEMO_ENV__.reset(); })]); await settle(D);
+  const afterKeys = await rawDemo(), names2 = await P.evaluate(() => indexedDB.databases().then(a => a.map(d => d.name)));
+  const ck = await P.evaluate(() => caches.keys());
+  log(!afterKeys.includes('demo:probe') && !afterKeys.includes('demo:sb-x-auth-token'), `手动从头开始：Demo 的本地数据和登录凭证清掉（剩下 ${afterKeys.join(',')}）`);
+  log(!names2.includes('demo-reset-probe') && names2.includes('study-cards'), `手动从头开始：Demo 的数据库删掉，正式版的还在（${names2.join(', ')}）`);
+  log(!ck.includes('demo-probe-cache') && ck.includes('probe-prod-cache') && ck.includes(`zhiwanwu-${REL}`), `手动从头开始：Demo 的缓存删掉，正式版的缓存不动（${ck.join(', ')}）`);
+  log(JSON.stringify(await prodSW()) === JSON.stringify(sw0), '手动从头开始：正式版的 service worker 一个不少');
+  log(await P.evaluate(() => localStorage.getItem('probe') === 'prod' && JSON.parse(localStorage.getItem('wg_settings')).probe === 1), '手动从头开始：正式版的 localStorage 不受影响');
+  log(await P.evaluate(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').get('probe-prod'); q.onsuccess = () => { r.result.close(); res(q.result?.kind === 'probe'); }; }; })), '手动从头开始：正式版数据库里的记录还在');
+  log(!(await D.evaluate(() => location.hash)) && !errs['demo-wordgo'].filter(e => !/demo-reset/.test(e)).length, '手动从头开始后回到 App 首页，没有脚本错误');
+  { const L2 = await ctx.newPage(); await L2.goto(BASE + 'demo/'); log(await L2.evaluate(() => !!document.querySelector('#reset') && /从头开始/.test(document.querySelector('#reset').textContent) && !!window.__DEMO_ENV__?.reset), 'Demo 总入口有「从头开始（模拟刚安装）」'); await L2.close(); }
+  // 新的 Demo 版：第一次打开时自动从头开始
+  await D.evaluate(() => localStorage.setItem('probe', 'before-update'));
+  const b0 = await D.evaluate(() => window.__DEMO_ENV__.build);
+  commit('wordgo/wordgo.css', '\n/* t3 */\n', 'demo 更新 3：单词go'); buildDemo();
+  let b1 = b0;
+  for (let i = 0; i < 6 && b1 === b0; i++) { await D.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r?.update())).catch(() => {}); await D.waitForTimeout(500); await D.goto(BASE + 'demo/wordgo/').catch(() => {}); await D.waitForLoadState('load'); await D.waitForTimeout(800); b1 = await D.evaluate(() => window.__DEMO_ENV__?.build).catch(() => b0); }
+  log(b1 !== b0 && await P.evaluate(() => localStorage.getItem('demo:probe')) === null && await P.evaluate(() => localStorage.getItem('demo:__build')) === b1, `Demo 更新后第一次打开：自动从头开始（构建号 ${b0} → ${b1}）`);
+  log(await P.evaluate(() => localStorage.getItem('probe') === 'prod'), '自动从头开始：正式版的数据还在');
+  await D.goto(BASE + 'demo/wordgo/'); await D.waitForLoadState('load'); await D.evaluate(() => localStorage.setItem('probe', 'keep')); await D.reload(); await D.waitForTimeout(500);
+  log(await P.evaluate(() => localStorage.getItem('demo:probe')) === 'keep', '同一个 Demo 版再打开不会再清');
 
   await b.close(); srv.kill(); fs.rmSync(TMP, { recursive: true, force: true });
   console.log(`SUMMARY {"FAIL":${fail}}`); process.exit(fail ? 1 : 0);

@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script src="demo-env.js" data-build="{{BUILD}}"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Demo 版</title>
 <meta name="robots" content="noindex">
@@ -13,6 +14,7 @@ li { display: flex; justify-content: space-between; align-items: center; backgro
 a { color: #0f52ba; text-decoration: none; font-weight: 600; }
 span { color: #86868b; font-size: 14px; }
 p { color: #86868b; font-size: 14px; }
+button { font: inherit; color: #c0392b; background: #fff; border: 0; border-radius: 12px; padding: 14px 16px; width: 100%; text-align: left; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -20,6 +22,10 @@ p { color: #86868b; font-size: 14px; }
 <ul>
 {{LIST}}
 </ul>
+<button id="reset" type="button">从头开始（模拟刚安装）</button>
 <p>正式版 {{RELEASE}}</p>
+<script>
+document.getElementById("reset").onclick = () => { if (confirm("清空三个 Demo App 在这台设备上的数据并退出登录？正式版不受影响。")) window.__DEMO_ENV__.reset(); };
+</script>
 </body>
 </html>

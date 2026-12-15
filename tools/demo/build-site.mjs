@@ -71,6 +71,7 @@ export function buildDemo(mainDir, demoDir, outDemo) {
   if (prodUrl === undefined || demoUrl === undefined) die("读不到 config.js 或 config.demo.js 里的 SUPABASE_URL");
   if (prodUrl && demoUrl && new URL(demoUrl).host === new URL(prodUrl).host) die("Demo 版不能使用正式版的 Supabase 项目");
   const { release, versions } = demoVersions(demoDir);
+  const build = git(demoDir, "rev-parse", "--short=12", "HEAD"); // 构建号：每次 Demo 更新都不同，Demo 页面据此自动从头开始（#123）
 
   rmSync(outDemo, { recursive: true, force: true }); mkdirSync(outDemo, { recursive: true });
   for (const f of COMMON) if (existsSync(join(demoDir, f))) cpSync(join(demoDir, f), join(outDemo, f), { recursive: true });
@@ -82,7 +83,7 @@ export function buildDemo(mainDir, demoDir, outDemo) {
     cpSync(src, dst, { recursive: true, filter: p => !SKIP_IN_DEMO.has(relative(src, p).split(/[\\/]/)[0]) });
     // index.html
     const ip = join(dst, "index.html"); let h = read(ip);
-    h = sub(h, /<meta charset="utf-8">/i, '<meta charset="utf-8">\n<script src="../demo-env.js"></script>', 1, `${app.dir}/index.html 插入 demo-env.js`);
+    h = sub(h, /<meta charset="utf-8">/i, `<meta charset="utf-8">\n<script src="../demo-env.js" data-build="${build}"></script>`, 1, `${app.dir}/index.html 插入 demo-env.js`);
     h = sub(h, /<title>([^<]*)<\/title>/, "<title>$1 Demo</title>", 1, `${app.dir}/index.html 标题`);
     h = sub(h, /(name="apple-mobile-web-app-title" content=")([^"]*)"/, '$1$2 Demo"', 1, `${app.dir}/index.html 主屏幕名称`);
     h = sub(h, /\?v=[0-9.]+[a-z]*"/g, `?v=${v}"`, "+", `${app.dir}/index.html 版本参数`);
@@ -110,7 +111,7 @@ export function buildDemo(mainDir, demoDir, outDemo) {
   if (icons.length) execFileSync(process.env.PYTHON || "python3", [join(mainDir, "tools/demo/badge.py"), ...icons], { stdio: "inherit" });
   const landing = read(join(mainDir, "tools/demo/landing.html"))
     .replace("{{LIST}}", APPS.map(a => `<li><a href="${a.dir}/">${a.name} Demo</a><span>${versions[a.dir]}</span></li>`).join("\n"))
-    .replace("{{RELEASE}}", release);
+    .replace("{{RELEASE}}", release).replace("{{BUILD}}", build);
   writeFileSync(join(outDemo, "index.html"), landing);
   writeFileSync(join(outDemo, "versions.json"), JSON.stringify({ release, ...versions, commit: git(demoDir, "rev-parse", "HEAD") }, null, 2) + "\n");
   return versions;
