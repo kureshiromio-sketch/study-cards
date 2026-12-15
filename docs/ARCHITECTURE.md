@@ -26,7 +26,9 @@
 | `tests/` | 联合测试、回归测试、数据库测试 | 架构统合（各 App 的回归用例由各线程补） |
 | `tools/` | 生成和检查脚本 | 对应模块的负责人 |
 | `logs/` | 数据库测试留下的证据日志 | 架构统合 |
-| `.github/workflows/` | CI | 架构统合（发布运维启动后移交） |
+| `.github/workflows/` | CI、网站发布（正式版和 Demo 版） | 架构统合 |
+| `tools/demo/` | Demo 版的组装和本地数据隔离 | 架构统合 |
+| `version.json` | 正式版本号 | 架构统合 |
 | `docs/` | 知识库 | 见 [README.md](README.md) |
 | `privacy.html` | 隐私政策页 | 架构统合 |
 
@@ -88,11 +90,25 @@
 
 | 环境 | 实际情况 |
 |---|---|
-| 生产 | GitHub Pages（`main` 分支）加一个 Supabase 项目 |
-| 测试、预发布 | 没有。没有独立的测试用 Supabase 项目，也没有预览站点 |
+| 正式版 | GitHub Pages `/study-cards/`（`main` 分支）加生产 Supabase 项目 |
+| Demo 版 | GitHub Pages `/study-cards/demo/`（`demo` 分支，自动部署）加测试用 Supabase 项目（创始人新建前为空，Demo 只能离线用） |
 | 自动化测试 | 模拟环境：假 Supabase、AI 请求全部拦截；云端函数用 Node 和 Deno 运行真实的处理代码，上游服务是模拟的；数据库测试用 PostgreSQL 16 加最小兼容层和不加密的 Vault 模拟，不是真实 Supabase |
 
 生产库的迁移状态（据项目记录，未独立核实）：002 已于 2026-12-11 由创始人执行，云端函数 `ai-proxy` 已部署；001 尚未执行。004 和加固后的 `ai-proxy` 随 PR #26 上线，实际执行情况以 [../CHANGELOG.md](../CHANGELOG.md) 为准。
+
+## 正式版和 Demo 版
+
+两者在同一个网址源（`kureshiromio-sketch.github.io`），浏览器的本地存储默认共用，所以只靠不同分支不能隔离。隔离做在 Demo 版的构建里（`tools/demo/build-site.mjs`），正式版的代码不动：
+
+| 共用的东西 | Demo 版怎么分开 |
+|---|---|
+| 安装（PWA） | manifest id `/study-cards/demo/<App>/`、名称加「 Demo」、图标带 DEMO 标记 |
+| Service Worker | 作用域 `/study-cards/demo/<App>/`；缓存名全部加 `demo-` 前缀，双方的旧缓存清理互不影响 |
+| localStorage、sessionStorage | `tools/demo/demo-env.js` 在页面最先运行，把键放进 `demo:` 前缀下，Demo 看不到也改不到正式版的键 |
+| IndexedDB、BroadcastChannel、Web Locks | 同上，名字加 `demo-` 前缀（`study-cards` → `demo-study-cards`） |
+| Supabase | `config.js` 换成 `tools/demo/config.demo.js`（测试项目），构建时拒绝正式版的项目 |
+
+隔离装不上时 Demo 页面停止运行，不会退回去用正式版的数据。验证见 `tests/integration/demo.test.cjs`。
 
 ## 已知的硬约束
 
