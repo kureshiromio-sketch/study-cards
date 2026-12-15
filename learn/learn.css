@@ -179,7 +179,7 @@ body.no-bar .page > :first-child { margin-right: 52px; }
 #new-p, #imp { white-space: nowrap; }
 @media (max-width: 360px) { #new-p, #imp { font-size: 14px; padding-left: 8px; padding-right: 8px; } .quick a { font-size: 12.5px; padding-left: 2px; padding-right: 2px; white-space: nowrap; } }
 
-/* ---- 1.07a：共用界面组件（#43、#44） ---- */
+/* ---- 1.07 清单：共用界面组件（#43、#44） ---- */
 /* 顶层页内容从安全区下开始；二级页由 .ui-subtop 自己留出顶部 */
 main { padding-top: 0; }
 body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
