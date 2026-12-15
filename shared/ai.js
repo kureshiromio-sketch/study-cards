@@ -275,11 +275,12 @@ const LIMS_TIGHT = ".ai-lims label{font-size:12px!important;letter-spacing:-.2px
 const LIMS_CSS = `.ai-lims{container-type:inline-size}@container (min-width:${LIMS_ROW}px){${LIMS_TIGHT}}@supports not (container-type:inline-size){${LIMS_TIGHT}}`;
 // 设置里的「AI 服务」一节（服务商、接口地址、API 密钥、模型、上限、用量）。放在账号页里（shared/account.js），三个 App 共用。
 // opts: { toast, sound(kind), onSaved, defaultModel(p) }
+export const NOT_SIGNED_IN = "未登录，无法设置 AI 服务";
 export function renderAISettings(el, ai, opts = {}) {
   const snd = k => { try { opts.sound?.(k); } catch {} };
   const fail = e => { snd("error"); opts.toast?.(typeof e === "string" ? e : "保存失败：" + (e?.message || e), 4000); };
-  const why = ai.ready();
-  if (why === "请先登录" || why === "云同步未配置" || why === "AI 服务暂不可用") { el.innerHTML = `<div class="muted">${why}</div>`; return; }
+  const why = ai.ready(); // 「请先登录」是内部的原因代号，界面上写明是什么（#122）
+  if (why === "请先登录" || why === "云同步未配置" || why === "AI 服务暂不可用") { el.innerHTML = `<div class="muted">${why === "请先登录" ? NOT_SIGNED_IN : why}</div>`; return; }
   const p = ai.provider(), P = PROVIDERS[p], info = ai.keyInfo(p), lim = ai.limits();
   const legacy = ai.legacyCount();
   const stored = ai.storedModel(p), dflt = ai.model(p, opts.defaultModel?.(p));

@@ -239,7 +239,7 @@ installPress({
     card: "button.opt, .stat-btn, .book-name a, .onb-opt",
   },
   // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
-  quiet: "#st-next, #st-prev, #next, .rate3 button, .qx button",
+  quiet: "#st-next, #st-prev, #next, .rate3 button, .qx button, #vi-prev, #vi-next", // 测试介绍的上一页、下一页只出翻页音（#120）
 });
 const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, "上传", "以后再说") });
 function refreshAI() {
@@ -799,7 +799,9 @@ function fillZh() {
     if (el.closest("[hidden]")) continue; // 例句栏收起时不请求，点眼睛展开后才请求
     const force = el.classList.contains("zh-force");
     if (zh.failed.has(en)) { el.textContent = force ? "翻译失败，点击重试" : "翻译失败：" + zh.failed.get(en); if (force) el.title = zh.failed.get(en); el.classList.add("zh-fail"); el.onclick = () => { zh.failed.clear(); $$(".zh-fail").forEach(x => { x.onclick = null; x.classList.remove("zh-fail"); }); fillZh(); }; continue; }
-    if ((settings.showZh === false && !force) || aiConf().off || aiConf().why) continue;
+    if (settings.showZh === false && !force) continue;
+    if (needLogin()) { if (!el.querySelector(".login-row")) el.innerHTML = loginRow("例句翻译"); continue; }
+    if (aiConf().off || aiConf().why) continue;
     el.textContent = force ? "翻译中…" : "正在翻译…"; wantZh(w, en);
   }
 }
@@ -849,6 +851,7 @@ function notesHTML(w) {
     return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root">${esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? "隐藏词源" : "显示词源"}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
   }
   if (!notesWanted()) return "";
+  if (needLogin()) return `<div class="wsec ws-ety ws-notes"><div class="wbody">${loginRow("词根与词源")}</div></div>`;
   const msg = aiConf().off || aiConf().why ? "" : notes.busy.has(w) ? "正在生成…" : notes.failed.has(w) ? "生成失败：" + notes.failed.get(w) : "";
   return msg ? `<div class="wsec ws-ety ws-notes"><div class="wbody muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small notes-retry">重试</button>` : ""}</div></div>` : "";
 }
@@ -1259,13 +1262,15 @@ function openMenu() {
     <div class="grp">单词卡片</div>
     ${CARD_PARTS.map(([k, t]) => sw(`data-show="${k}"`, t, settings["show" + k] !== false)).join("")}
   </div>`;
-  let rel = null, popped = false;
-  const L = openUIMenu({ anchor: $("#menu-btn"), content: html, label: "菜单", history: false, onClose: () => { if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); } });
+  let rel = null, popped = false, changed = false; const h0 = location.hash;
+  // 设置页开着时在 ☰ 里改了设置：关菜单后按新值重画这一页（R116-1），不然页面上的旧值再被碰一下会盖掉刚改的
+  const refresh = () => { const sub = (h0.match(/^#\/settings\/(study|display|sound)$/) || [])[1]; if (changed && sub && location.hash === h0 && view.name === "settings") settingsView(view.gen, sub); };
+  const L = openUIMenu({ anchor: $("#menu-btn"), content: html, label: "菜单", history: false, onClose: () => { if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); setTimeout(refresh, 0); } });
   if (!L) return;
   const done = () => { L.close(); };
   closeOpts = done; rel = trackSheet(() => { popped = true; L.close(); });
   L.mask.classList.add("opts-sheet"); L.el.classList.add("opts-box"); const m = L.el;
-  const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
+  const set = patch => { changed = true; Object.assign(settings, patch); saveSettings(); applyDisplay(); };
   $("#o-vol", m).oninput = e => { set({ soundVolume: +e.target.value }); $("#o-vol-v", m).textContent = settings.soundVolume + "%"; };
   $("#o-vol", m).onchange = () => sfx("correct");
   $("#o-fs", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ fontScale: +b.dataset.v }); };
@@ -1319,6 +1324,7 @@ async function homeView(g) {
     bindLangBtn(); return;
   }
   if (needOnboard()) { replaceHash("#/hello"); return; } // 第一次进入这门语言：先欢迎和几个问题（#104）
+  if (onb.a) { onb.a = null; onb.step = 0; } // 欢迎页选了已经设置过的语言：直接到它的主页
   if (!testReady()) {
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>词汇量测试</h2>
       <button id="go-test" class="big">开始测试</button><button id="no-test" class="ghost">跳过</button></div>`;
@@ -1504,36 +1510,153 @@ function needOnboard(L = curLang) {
   if (get(L === "en" ? "wgconf" : confId(L))?.data?.book) return false;
   return true;
 }
-const onb = { step: 0, a: null, timer: null };
+const onb = { step: 0, a: null, stop: null };
 function onbExamId(k) { const ex = ONB_EXAMS[curLang].find(x => (x[2] || x[0] + x[1]) === k); return ex ? ex[0] : null; }
+// 欢迎页三页（#121，设计规格 新语言欢迎页）：英语 / 日语 / 韩语左右滑，停在哪页点 Start 就学哪种语言；打开时停在当前语言页
+const HELLO_PG = [
+  { k: "en", name: "ENGLISH", glyph: "Aa", font: 'Georgia,"Times New Roman",serif', pat: "lines", gp: "right:-8%;bottom:14%;font-size:300px" },
+  { k: "ja", name: "日本語", glyph: "あ", font: '"Noto Sans JP","Hiragino Sans",sans-serif', pat: "waves", gp: "left:-10%;top:10%;font-size:340px" },
+  { k: "ko", name: "한국어", glyph: "한", font: '"Noto Sans KR","Apple SD Gothic Neo",sans-serif', pat: "grid", gp: "right:-6%;top:8%;font-size:320px" }];
+// [背景渐变上, 下, 文字, 大字色, Start 字色]
+const HELLO_PAL = {
+  gull: { light: { en: ["#1E90FF", "#0F52BA", "#fff", "rgba(255,255,255,.14)", "#0F52BA"], ja: ["#0B2A6B", "#04143A", "#fff", "rgba(255,197,49,.16)", "#0B2A6B"], ko: ["#12A3B8", "#0A6E8F", "#fff", "rgba(255,255,255,.16)", "#0A6E8F"] },
+    dark: { en: ["#0F3F8F", "#001A4A", "#EAF4FF", "rgba(108,182,255,.14)", "#0F3F8F"], ja: ["#06173F", "#000A24", "#EAF4FF", "rgba(255,197,49,.12)", "#06173F"], ko: ["#0B5D70", "#032B3D", "#EAF4FF", "rgba(120,230,240,.12)", "#0B5D70"] } },
+  dog: { light: { en: ["#DCEBFF", "#BFDDFF", "#002366", "rgba(15,82,186,.10)", "#0F52BA"], ja: ["#FFF3D6", "#FFE2A8", "#4A3300", "rgba(166,106,0,.12)", "#8A5A00"], ko: ["#DDF5EA", "#BDEBD6", "#0B4A36", "rgba(11,122,83,.12)", "#0B7A53"] },
+    dark: { en: ["#0B2D6B", "#001A4A", "#EAF4FF", "rgba(108,182,255,.12)", "#0B2D6B"], ja: ["#3A2A08", "#1E1504", "#FFE9B8", "rgba(255,197,49,.12)", "#3A2A08"], ko: ["#0D3D33", "#04201B", "#D6F5E8", "rgba(94,224,168,.12)", "#0D3D33"] } } };
+const HELLO_PAT = {
+  lines: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><line x1="0" y1="0" x2="0" y2="28" stroke="currentColor" stroke-width="2"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
+  waves: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 24a24 24 0 0 1 48 0M8 24a16 16 0 0 1 32 0M16 24a8 8 0 0 1 16 0M-24 12a24 24 0 0 1 48 0M24 12a24 24 0 0 1 48 0" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
+  grid: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="36" height="36" patternUnits="userSpaceOnUse"><rect x="6" y="6" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="18" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>` };
+// 翻页音「呼——咚」+ 18ms 震动（只在翻页成功时）
+function helloThud() {
+  try {
+    window.__sfx = (window.__sfx || []).concat("hello-page");
+    if (navigator.vibrate) try { navigator.vibrate(18); } catch {}
+    const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
+    if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => {
+      const a = audioCtx, t = a.currentTime + 0.005, len = Math.ceil(a.sampleRate * 0.32);
+      const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const n = a.createBufferSource(); n.buffer = buf; const f = a.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.8;
+      f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.32);
+      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      n.connect(f); f.connect(g); g.connect(a.destination); n.start(t); n.stop(t + 0.34);
+      const o = a.createOscillator(), og = a.createGain(); o.type = "sine";
+      o.frequency.setValueAtTime(140, t + 0.22); o.frequency.exponentialRampToValueAtTime(70, t + 0.42);
+      og.gain.setValueAtTime(0.0001, t + 0.22); og.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.235); og.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o.connect(og); og.connect(a.destination); o.start(t + 0.22); o.stop(t + 0.47);
+    };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
+function helloView(g) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const keys = HELLO_PG.map(x => x.k); let idx = Math.max(0, keys.indexOf(curLang)), cur = idx, anim = 0, ht = [];
+  const pal = () => HELLO_PAL[skin()][isDark() ? "dark" : "light"];
+  V().innerHTML = `<div class="hello"><div class="hl-vp">${HELLO_PG.map((l, i) => `<section class="hl-pg" data-l="${l.k}"><div class="hl-bg"></div><div class="hl-pat">${HELLO_PAT[l.pat]("hlp" + i)}</div><div class="hl-glyph" style="font-family:${esc(l.font)};${l.gp}" aria-hidden="true">${l.glyph}</div><div class="hello-txt"></div><div class="hl-name" lang="${l.k}">${esc(l.name)}</div></section>`).join("")}</div>
+    <button id="hello-start" class="hello-btn">Start</button><div class="hello-dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="hl-hint">左右滑动选择语言</div></div>`;
+  const root = $(".hello"), vp = $(".hl-vp"), pgs = $$(".hl-pg"), dots = $$(".hello-dots i"), sb = $("#hello-start");
+  const W = () => vp.clientWidth || innerWidth;
+  const paint = () => {
+    const P = pal();
+    pgs.forEach((p, i) => { const c = P[keys[i]]; p.querySelector(".hl-bg").style.background = `linear-gradient(165deg,${c[0]},${c[1]})`; p.style.color = c[2]; p.querySelector(".hl-glyph").style.color = c[3]; });
+    sb.style.color = P[keys[idx]][4];
+    root.classList.toggle("lightpg", skin() === "dog" && !isDark());
+  };
+  const layout = pos => {
+    const w = W();
+    pgs.forEach((p, i) => {
+      const d = i - pos; let tx = 0, sc = 1, br = 1, z;
+      if (reduce) { p.style.transform = "none"; p.style.filter = "none"; p.style.zIndex = i === idx ? 20 : 10; p.style.visibility = i === idx ? "visible" : "hidden"; return; }
+      if (d >= 0) { tx = Math.min(d, 1) * w; z = 20 + i; } else { sc = 1 - Math.min(-d, 1) * 0.1; br = 1 - Math.min(-d, 1) * 0.45; tx = Math.max(d, -1) * w * 0.25; z = 10 + i; }
+      p.style.transform = `translateX(${tx}px) scale(${sc})`; p.style.filter = br < 1 ? `brightness(${br})` : "none"; p.style.zIndex = z;
+      p.style.visibility = Math.abs(d) > 1.01 ? "hidden" : "visible";
+      p.querySelector(".hl-glyph").style.transform = `translateX(${d * w * 0.35}px)`; p.querySelector(".hl-pat").style.transform = `translateX(${d * w * 0.12}px)`;
+      p.querySelector(".hello-txt").style.opacity = 1 - Math.min(Math.abs(d) * 1.6, 1);
+    });
+    dots.forEach((x, i) => x.classList.toggle("on", i === Math.round(Math.max(0, Math.min(2, pos)))));
+  };
+  // 欢迎词：该语言 ↔ 中文 每 2.6 秒轮换，只播当前页
+  const startHello = () => {
+    ht.forEach(clearTimeout); ht = []; pgs.forEach(p => { p.querySelector(".hello-txt").innerHTML = ""; });
+    const [l1, l2] = HELLO[keys[idx]], box = pgs[idx].querySelector(".hello-txt");
+    box.innerHTML = `<span class="h-l on" lang="${keys[idx]}">${esc(l1)}</span><span class="h-l" lang="zh">${esc(l2)}</span>`;
+    const ls = box.querySelectorAll(".h-l");
+    if (reduce) { ls.forEach(x => x.classList.add("on", "still")); return; }
+    let i = 0; const stp = () => { if (!root.isConnected) return; ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); ht.push(setTimeout(stp, 2600)); };
+    ht.push(setTimeout(stp, 2600));
+  };
+  onb.stop = () => { ht.forEach(clearTimeout); cancelAnimationFrame(anim); };
+  const settle = () => { if (reduce) return; const p = pgs[idx]; p.animate?.([{ transform: p.style.transform + " scale(1.015)" }, { transform: p.style.transform }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1.4)" }); };
+  const goTo = (i, dur = 620) => {
+    i = Math.max(0, Math.min(2, i)); cancelAnimationFrame(anim);
+    if (i !== idx) { idx = i; helloThud(); startHello(); paint(); }
+    if (reduce) { // 减少动态：只做 200ms 交叉淡入
+      cur = i; const p = pgs[i]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
+    }
+    const from = cur, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 4);
+    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); settle(); } };
+    anim = requestAnimationFrame(step);
+  };
+  // 跟手：方向锁 8px；首页左拉、末页右拉阻尼 1/3；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
+  let sx = null, sy = 0, lock = null, st = 0, base = 0, pid = null;
+  vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); base = cur; cancelAnimationFrame(anim); try { vp.setPointerCapture(pid); } catch {} });
+  vp.addEventListener("pointermove", e => {
+    if (sx == null || e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
+    if (lock == null && (Math.abs(x) > 8 || Math.abs(y) > 8)) lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
+    if (lock !== "x" || reduce) return;
+    let p = base - x / W(); if (p < 0) p /= 3; if (p > 2) p = 2 + (p - 2) / 3; cur = p; layout(cur);
+  });
+  const end = e => {
+    if (sx == null || e.pointerId !== pid) return; pid = null;
+    const x = e.clientX - sx, dt = Math.max(1, performance.now() - st); sx = null;
+    if (lock !== "x") { if (!reduce && cur !== idx) goTo(idx, 300); return; }
+    const v = Math.abs(x) / dt, w = W(); let to = idx;
+    if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = idx + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = idx - 1;
+    to = Math.max(0, Math.min(2, to));
+    goTo(to, to === idx ? 300 : Math.max(380, 620 * (1 - Math.abs(cur - to) / 2)));
+  };
+  vp.addEventListener("pointerup", end); vp.addEventListener("pointercancel", end);
+  sb.onclick = () => {
+    onb.stop(); const L = keys[idx];
+    const go = () => {
+      if (g !== view.gen) return;
+      if (L === curLang) { onb.step = 1; onbView(g); return; }
+      // 别的语言：先换语言；还没设置过 → 直接进它的问题，已设置过 → 它的主页
+      onb.a = { lang: L, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 1;
+      switchLang(L);
+    };
+    root.classList.add("out"); setTimeout(go, reduce ? 0 : 320);
+  };
+  paint(); layout(cur); startHello();
+}
 function onbView(g) {
-  setTop(null); setTab("home"); clearInterval(onb.timer);
+  setTop(null); setTab("home"); onb.stop?.();
   if (!onb.a || onb.a.lang !== curLang) { onb.a = { lang: curLang, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 0; }
   const A = onb.a, L = curLang, Lz = LANG_ZH[L];
   document.body.dataset.page = onb.step === 0 ? "hello" : "onb";
-  if (onb.step === 0) {
-    const [l1, l2] = HELLO[L] || HELLO.en;
-    V().innerHTML = `<div class="hello"><div class="hello-txt"><span class="h-l on">${esc(l1)}</span><span class="h-l">${esc(l2)}</span></div><button id="hello-start" class="hello-btn">Start</button><div class="hello-dots"><i></i><i></i><i></i></div></div>`;
-    let i = 0; const ls = $$(".h-l");
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) onb.timer = setInterval(() => { if (!ls[0].isConnected) return clearInterval(onb.timer); ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); }, 2600);
-    else ls.forEach(x => x.classList.add("on", "still"));
-    $("#hello-start").onclick = () => { clearInterval(onb.timer); const h = $(".hello"); h.classList.add("out"); setTimeout(() => { if (g !== view.gen) return; onb.step = 1; onbView(g); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320); };
-    return;
-  }
-  const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEF"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+  if (onb.step === 0) { helloView(g); return; }
+  const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEFG"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
   const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="上一题">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">跳过</button></div>`;
   let body = "";
   if (onb.step === 1) body = `<h2>你现在的${Lz}基础是？</h2>${ONB_LEVELS.map(([t, s], i) => opt(i, t, typeof s === "string" ? s : s[L], A.level === i)).join("")}`;
   else if (onb.step === 2) body = `<h2>学${Lz}主要是为了？</h2><p class="muted small">可以多选</p>${ONB_GOALS.map(([k, t, s], i) => opt(i, t, s, A.goals.includes(k)) + (k === "exam" && A.goals.includes("exam") ? `<div class="onb-exams">${ONB_EXAMS[L].map(x => { const id = x[2] || x[0] + x[1]; return `<button class="chip${A.exams.includes(id) ? " on" : ""}" data-ex="${esc(id)}">${esc(x[1])}</button>`; }).join("")}</div>` : "")).join("")}<button id="onb-next" class="big">下一步</button>`;
   else if (onb.step === 3) body = `<h2>每天想花多少时间？</h2>${ONB_TIME.map(([n, t, s], i) => opt(i, t, s, A.time === n)).join("")}`;
   else body = `<h2>你目前的学习阶段是？</h2>${ONB_STAGE.map((t, i) => opt(i, t, "", A.stage === i)).join("")}`;
+  // 每题最后一项「以后再说」：不回答这一题，直接到下一题（#121）
+  const later = opt(onb.step === 1 ? ONB_LEVELS.length : onb.step === 2 ? ONB_GOALS.length : onb.step === 3 ? ONB_TIME.length : ONB_STAGE.length, "以后再说", "", false, "data-later").replace('class="onb-opt', 'class="onb-opt onb-later');
+  if (onb.step === 2) body = body.replace('<button id="onb-next"', later + '<button id="onb-next"'); else body += later;
   V().innerHTML = `<div class="onb">${head}${body}</div>`;
   const next = () => { if (onb.step >= 4) return onbFinish(g); onb.step++; onbView(g); };
-  $(".onb-skip").onclick = () => { if (onb.step === 1) A.level = null; if (onb.step === 2) { A.goals = []; A.exams = []; } if (onb.step === 3) A.time = null; if (onb.step === 4) A.stage = null; next(); };
+  const clear = () => { if (onb.step === 1) A.level = null; if (onb.step === 2) { A.goals = []; A.exams = []; } if (onb.step === 3) A.time = null; if (onb.step === 4) A.stage = null; };
+  // 右上「跳过」：跳过全部问题，直接进主页（已答的照用，没答的按默认）
+  $(".onb-skip").onclick = () => onbFinish(g);
   $(".onb-back")?.addEventListener("click", () => { onb.step--; onbView(g); });
   V().onclick = e => {
     const ex = e.target.closest("[data-ex]"); if (ex) { const k = ex.dataset.ex; A.exams = A.exams.includes(k) ? A.exams.filter(x => x !== k) : [...A.exams, k]; ex.classList.toggle("on"); return; }
     const b = e.target.closest(".onb-opt"); if (!b) return; const i = +b.dataset.i;
+    if (b.hasAttribute("data-later")) { clear(); b.classList.add("on"); setTimeout(next, 120); return; }
     if (onb.step === 1) { A.level = i; setTimeout(next, 120); }
     else if (onb.step === 2) { const k = ONB_GOALS[i][0]; A.goals = A.goals.includes(k) ? A.goals.filter(x => x !== k) : [...A.goals, k]; if (k === "exam" && !A.goals.includes("exam")) A.exams = []; onbView(g); }
     else if (onb.step === 3) { A.time = ONB_TIME[i][0]; setTimeout(next, 120); }
@@ -1556,8 +1679,113 @@ function onbFinish(g) {
 
 // ---------- 词汇量测试 V2：快速 / 完整（vocab-test-v2.js；进度存在本机，可以中途离开再继续）----------
 // 草稿按 语言 + 账号 + 模式 分开；草稿里是纯数据的测验状态（随机种子、待答的题、抽查决定都在里面），刷新不换题、不重复计分
-// 完成时一次写入一条 wgv 记录（只写一次）；中断不产生正式结果；快速测试不改变档案、筛除和例句难度
-const TEST_MODES = { quick: "快速测试", full: "完整测试" };
+// 完成时一次写入一条 wgv 记录（只写一次）；中断不产生正式结果；基础测试（quick）不改变档案、筛除和例句难度
+// ---------- 词汇量测试介绍（#120，先只英语）：第一次点「词汇量测试」直接打开 6 页介绍；右上「跳过」；最后一页直接选基础测试或进阶测试 ----------
+// 照设计师试玩页（设计规格/词汇量测试介绍/）。看过介绍记在本机 wg_vt_intro（按语言）。卡片不设成滚动容器（会吃掉横滑），只有最后一页放不下时可以上下滚
+const VT_INTRO_KEY = "wg_vt_intro";
+const vtIntroOn = () => curLang === "en";
+const vtIntroSeen = () => !!readLS(VT_INTRO_KEY)[curLang];
+const VT_DESC = { quick: "题目较少，快速估算大致词汇量", full: "约 100 题，结果更准确" };
+const vtChar = (style = "") => `<div class="vti-char"${style ? ` style="${style}"` : ""}></div>`;
+const VT_PAGES = [
+  { t: "测试方法", ill: `<div class="vti-ill"><div class="q1"><div class="w">reject</div><div class="s">She <b>rejected</b> the offer.</div><div class="os"><div class="o">接受</div><div class="o" data-ok>拒绝</div><div class="o">推迟</div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定</span></div></div><div class="finger"></div></div>`,
+    b: `<p>本测试参照国际通用的词汇量测试 VST（Vocabulary Size Test）设计。</p><p>每题给出一个单词和一句短句，请选出该词在句中的意思。</p>`, s: "Nation &amp; Beglar, 2007" },
+  { t: "按词族计数", ill: `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">= 1 个词族</span></div></div>`,
+    b: `<p>词汇量以词族为单位统计：认识 <b>reject</b>，即计入 rejected、rejection 等同族词。</p><p>词族与词频分级采用 BNC/COCA 词族表，共 25 级，每级 1,000 个词族。</p>`, s: "Nation, 2017" },
+  { t: "自适应出题", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>你的词汇边界</b></div><svg><polyline points=""/></svg></div></div>`,
+    b: `<p>题目根据作答情况自动调整难度，集中在你的词汇边界附近。</p><p>系统对四选一的猜测进行修正，猜对不会提高结果。</p>` },
+  { t: "如实作答", ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">没有把握……</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">接受</div><div class="o">拒绝</div><div class="o">推迟<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
+    b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>作答过快或错误过多时，将无法给出结果。</p>` },
+  { t: "测试类型", ill: `<div class="vti-ill"><div class="ty"><div class="r"><span>基础</span><i data-w="22%"></i><em>约 30 题</em></div><div class="r"><span>进阶</span><i data-w="58%"></i><em>约 100 题</em></div><div class="r"><span>词库</span><i data-w="40%" class="dash"></i><em>按所选词库</em></div></div></div>`,
+    b: `<div class="types"><div><b>基础测试</b><span>约 30 题，快速估算大致词汇量</span></div><div><b>进阶测试</b><span>约 100 题，结果更准确</span></div><div><b>词库测试</b><span>针对所选词库，用于筛除熟词</span></div></div>` },
+  { t: "开始测试", ill: `<div class="vti-ill ill6">${vtChar()}</div>`,
+    b: `<div class="vti-pick"><b>基础测试</b><p>${VT_DESC.quick}</p><button class="big" data-m="quick">开始基础测试</button></div><div class="vti-pick"><b>进阶测试</b><p>${VT_DESC.full}</p><button class="ghost big2" data-m="full">开始进阶测试</button></div>` },
+];
+// 翻页音：先用 A「纸页轻刷」（带通噪声 0.14s，2400→900 Hz，Q 1.2，峰值 0.09，安卓震动 6ms），跟音效音量
+function pageSnd() {
+  try {
+    const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
+    window.__sfx = (window.__sfx || []).concat("page");
+    if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
+    if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => {
+      const a = audioCtx, t = a.currentTime + 0.005, dur = 0.14, len = Math.ceil(a.sampleRate * dur);
+      const n = a.createBufferSource(), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      n.buffer = buf; const f = a.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(900, t + dur);
+      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09 * vol, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      n.connect(f); f.connect(g); g.connect(a.destination); n.start(t); n.stop(t + dur + 0.02);
+    };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
+let closeVtIntro = null;
+function openVtIntro() {
+  if (closeVtIntro) return;
+  writeLS(VT_INTRO_KEY, { ...readLS(VT_INTRO_KEY), [curLang]: 1 });
+  const rm = reduceMotion(), N = VT_PAGES.length;
+  const el = document.createElement("div"); el.id = "vt-intro"; el.className = "vti" + (rm ? " still" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "测试介绍");
+  el.innerHTML = `<div class="vti-head"><b>测试介绍</b><button class="vti-skip" id="vi-skip">跳过</button></div>
+    <div class="vti-vp" id="vi-vp"><div class="vti-track" id="vi-track">${VT_PAGES.map(p => `<div class="vti-slide"><div class="vti-sc">${p.ill}<h2>${p.t}</h2>${p.b}${p.s ? `<div class="src">参考：${p.s}</div>` : ""}</div></div>`).join("")}</div></div>
+    <div class="vti-foot"><div class="vti-dots">${VT_PAGES.map(() => "<i></i>").join("")}</div><div class="vti-nav"><button class="ghost" id="vi-prev">上一页</button><button class="big" id="vi-next">下一页</button></div></div>`;
+  document.body.append(el); document.body.classList.add("vti-open");
+  const vp = $("#vi-vp", el), track = $("#vi-track", el);
+  let idx = 0, AT = [];
+  const T = (f, ms) => AT.push(setTimeout(f, rm ? 0 : ms));
+  const loop = (f, ms) => { if (!rm) T(f, ms); };
+  const anims = [
+    s => { const f = $(".finger", s), ok = $("[data-ok]", s); ok.classList.remove("ok"); f.style.transition = "none"; f.style.left = "70%"; f.style.top = "120%";
+      if (rm) { ok.classList.add("ok"); return; }
+      T(() => { f.style.transition = ""; f.style.left = "76%"; f.style.top = "40%"; }, 500); T(() => f.classList.add("tap"), 1300); T(() => { f.classList.remove("tap"); ok.classList.add("ok"); }, 1450); T(() => { f.style.top = "120%"; }, 2300); loop(() => anims[0](s), 4200); },
+    s => { T(() => s.classList.add("go"), 250); if (!rm) { T(() => s.classList.remove("go"), 4200); loop(() => anims[1](s), 4800); } },
+    s => { const ad = $(".ad", s); $$(".pt", ad).forEach(p => p.remove()); const band = $(".band", ad), pl = $("polyline", ad); band.style.opacity = 0; pl.setAttribute("points", "");
+      const seq = [[0.88, 1], [0.72, 1], [0.55, 1], [0.38, 0], [0.47, 1], [0.42, 0], [0.48, 1], [0.45, 0]], W = ad.clientWidth, H = ad.clientHeight, pts = [];
+      seq.forEach(([y, ok], k) => T(() => { const x = (k + 0.5) / seq.length * W, yy = y * H; const p = document.createElement("span"); p.className = "pt " + (ok ? "y" : "n") + (rm ? " on" : ""); p.textContent = ok ? "✓" : "✗"; p.style.left = x + "px"; p.style.top = yy + "px"; ad.append(p); if (!rm) requestAnimationFrame(() => p.classList.add("on")); pts.push(x + "," + yy); pl.setAttribute("points", pts.join(" ")); }, 300 + k * 420));
+      T(() => { band.style.opacity = 1; }, 300 + seq.length * 420); loop(() => anims[2](s), 300 + seq.length * 420 + 2600); },
+    s => { const th = $(".think", s), dots = $$(".td i", s), x = $(".x path", s), c = $(".c path", s);
+      [x, c].forEach(p => { p.style.transition = "none"; p.style.strokeDashoffset = 260; }); th.style.opacity = 0; th.style.transform = "scale(.6)"; dots.forEach(d => { d.style.opacity = 0; });
+      dots.forEach((d, k) => T(() => { d.style.opacity = 1; }, 400 + k * 220)); T(() => { th.style.opacity = 1; th.style.transform = "none"; }, 1100);
+      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; }, 2000); T(() => { c.style.strokeDashoffset = 0; }, 2800); loop(() => anims[3](s), 6000); },
+    s => { const bars = $$(".ty i", s); bars.forEach(b => { b.style.width = 0; }); $$(".ty .r", s).forEach((r, k) => { r.style.transitionDelay = (rm ? 0 : k * 0.15) + "s"; }); T(() => s.classList.add("go"), 150);
+      T(() => bars.forEach(b => { b.style.width = b.dataset.w; }), 500); if (!rm) { T(() => { s.classList.remove("go"); bars.forEach(b => { b.style.width = 0; }); }, 4600); loop(() => anims[4](s), 5200); } },
+  ];
+  const go = (i, anim = true) => {
+    idx = Math.max(0, Math.min(N - 1, i)); const W = vp.clientWidth;
+    track.style.transition = anim && !rm ? "transform .38s cubic-bezier(.2,.9,.3,1.05)" : "none"; track.style.transform = `translateX(${-idx * W}px)`;
+    $$(".vti-slide", el).forEach((s, j) => s.classList.toggle("cur", j === idx)); $$(".vti-dots i", el).forEach((d, j) => d.classList.toggle("on", j === idx));
+    $("#vi-prev", el).disabled = idx === 0; $("#vi-next", el).style.visibility = idx === N - 1 ? "hidden" : "visible";
+    AT.forEach(clearTimeout); AT = []; const sl = $$(".vti-slide", el); sl.forEach(x => x.classList.remove("go")); anims[idx]?.(sl[idx]);
+  };
+  const turn = i => { if (i < 0 || i >= N || i === idx) return go(idx); go(i); pageSnd(); };
+  let rel = null, closed = false;
+  const close = (fromBack = false) => {
+    if (closed) return; closed = true; AT.forEach(clearTimeout); closeVtIntro = null; removeEventListener("resize", onResize);
+    document.body.classList.remove("vti-open"); if (!fromBack) rel?.();
+    if (rm) el.remove(); else { el.classList.add("out"); setTimeout(() => el.remove(), 380); }
+  };
+  closeVtIntro = close;
+  rel = trackSheet(() => close(true)); // 系统返回只关介绍，留在测试选择页
+  const onResize = () => go(idx, false); addEventListener("resize", onResize);
+  $("#vi-skip", el).onclick = () => close();
+  $("#vi-prev", el).onclick = () => turn(idx - 1);
+  $("#vi-next", el).onclick = () => turn(idx + 1);
+  el.addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (!b) return; const m = b.dataset.m; close(); replaceHash("#/test/" + m); });
+  // 跟手滑动：横向超过 18% 宽度翻页，否则弹回；首末页拖动阻尼 1/3
+  let sx = null, sy = 0, dx = 0, lock = null, W = 0;
+  vp.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; dx = 0; lock = null; W = vp.clientWidth; });
+  vp.addEventListener("pointermove", e => {
+    if (sx == null) return; const x = e.clientX - sx, y = e.clientY - sy;
+    if (lock == null && (Math.abs(x) > 8 || Math.abs(y) > 8)) lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
+    if (lock !== "x") return; dx = x; if ((idx === 0 && dx > 0) || (idx === N - 1 && dx < 0)) dx /= 3;
+    track.style.transition = "none"; track.style.transform = `translateX(${-idx * W + dx}px)`;
+  });
+  const end = () => { if (sx == null) return; sx = null; if (lock !== "x") return; if (dx < -W * 0.18) turn(idx + 1); else if (dx > W * 0.18) turn(idx - 1); else go(idx); };
+  vp.addEventListener("pointerup", end); vp.addEventListener("pointercancel", end);
+  requestAnimationFrame(() => { el.classList.add("on"); go(0, false); });
+}
+const TEST_MODES = { quick: "基础测试", full: "进阶测试" }; // 名字跟测试介绍一致（#120）
 const testKey = (mode, L = curLang, owner = ownerKey()) => lsKey("wg_test2", L, `${owner}_${mode}`);
 const oldTestKey = () => lsKey("wg_test", curLang, ownerKey()); // 旧版未完成的测试（算法不同，不能续做）
 const noTestKey = () => lsKey("wg_notest", curLang, ownerKey()); // 选了「跳过」：不测直接学习
@@ -1572,11 +1800,15 @@ async function testView(g, mode) {
   if (!TEST_MODES[mode]) {
     document.body.classList.remove("studying");
     const has = m => draftOk(readLS(testKey(m)), m);
-    V().innerHTML = `<div class="card hero center">${mascot()}<h2>词汇量测试</h2>
-      <button id="t-quick" class="big">${has("quick") ? "继续快速测试" : "快速测试"}</button>
-      <button id="t-full" class="big">${has("full") ? "继续完整测试" : "完整测试"}</button></div>`;
+    // 测试选择页（#120）：基础测试、进阶测试各一张卡；英语底部「查看测试介绍」，第一次进来直接打开介绍
+    setTop("#/", "词汇量测试");
+    V().innerHTML = `<div class="card vt-pick"><h3>基础测试</h3><p class="muted">${VT_DESC.quick}</p><button id="t-quick" class="big">${has("quick") ? "继续基础测试" : "开始基础测试"}</button></div>
+      <div class="card vt-pick"><h3>进阶测试</h3><p class="muted">${VT_DESC.full}</p><button id="t-full" class="ghost big2">${has("full") ? "继续进阶测试" : "开始进阶测试"}</button></div>
+      ${vtIntroOn() ? `<button id="vt-reintro" class="link-btn">查看测试介绍</button>` : ""}`;
     $("#t-quick").onclick = () => { sfx("click"); replaceHash("#/test/quick"); };
     $("#t-full").onclick = () => { sfx("click"); replaceHash("#/test/full"); };
+    const ri = $("#vt-reintro"); if (ri) ri.onclick = () => openVtIntro();
+    if (vtIntroOn() && !vtIntroSeen()) openVtIntro();
     return;
   }
   document.body.classList.add("studying");
@@ -1667,7 +1899,7 @@ function showTestResult(r) {
       ${lowQ(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}${warn}</div>
     ${bands}
     <button id="to-books" class="big">选择词库</button>
-    ${r.mode === "quick" ? `<button id="to-full" class="ghost" style="width:100%;margin-top:10px">完整测试</button>` : ""}`;
+    ${r.mode === "quick" ? `<button id="to-full" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}`;
   $("#to-books").onclick = () => { location.hash = "#/lex"; };
   $("#to-full")?.addEventListener("click", () => { location.hash = "#/test/full"; });
 }
@@ -1826,6 +2058,11 @@ function studySents(w) {
   if (d.s && (now.length !== st.length || now.some(en => !st.includes(en)))) putWgs(curLang, w, { ...d, st: now }, 8000);
   return out;
 }
+// 未登录（AI 要登录才能用）：写明显示不了的是什么，整行可点，去账号页登录；返回回到原来的页面（#122）
+const needLogin = () => { const A = aiConf(); return !A.off && A.why === "请先登录"; };
+const loginRow = what => `<a class="login-row" href="#/settings/account" data-press="row">未登录，无法显示${what}<span aria-hidden="true">›</span></a>`;
+document.addEventListener("click", e => { const a = e.target.closest?.(".login-row"); if (!a) return; e.preventDefault(); e.stopPropagation(); location.hash = "#/settings/account"; }, true);
+const whyNoSentHTML = (w, cls = "") => needLogin() ? loginRow("例句") : `<p class="muted ${cls}">${esc(whyNoSent(w))}</p>`;
 // 没有例句时的原因
 // 日语第一次生成例句前要下载分词词典（约 18MB），这期间提示下载；失败时显示原因和「重试」（走例句生成失败的流程）
 const genWaitText = () => (jaTokWait ? "正在下载日语词典（约 18 MB，只下载一次）…" : "生成中…");
@@ -1855,7 +2092,7 @@ function renderSentList(w, cur, alive, study) {
       <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="显示释义和译文" aria-expanded="false">${ICON.eyeOff}</button></div>
       ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}
       <div class="s-more" hidden>${s.m ? `<div class="s-m">本句：${esc(s.m)}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>
-      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `<p class="muted gen-why">${esc(whyNoSent(w))}</p>${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
+      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
@@ -2203,7 +2440,7 @@ function showQuiz() {
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en" role="button">${ICON.pdot}${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
-          : `<div class="sent-en" role="button">${ICON.pdot}<b>${headHTML(x.w)}</b></div><p class="muted">${pending ? (jaTokWait ? genWaitText() : "例句生成中…") : esc(whyNoSent(x.w))}</p>${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
+          : `<div class="sent-en" role="button">${ICON.pdot}<b>${headHTML(x.w)}</b></div>${pending ? `<p class="muted">${jaTokWait ? genWaitText() : "例句生成中…"}</p>` : whyNoSentHTML(x.w)}${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
     </div>
     <div class="card" id="qbox"></div>
     <div id="reveal"></div>`;
@@ -2505,7 +2742,7 @@ async function route() {
   view.name = study ? "learn" : name || "home";
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
   applyChrome();
-  closeOpts?.(); closeSheet?.(); // 查词弹层开着时按返回或跳转：一起关掉
+  closeOpts?.(); closeSheet?.(); closeVtIntro?.(); // 查词弹层、测试介绍开着时按返回或跳转：一起关掉
   V().onclick = V().onchange = null;
   window.scrollTo(0, 0);
   const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };

@@ -42,7 +42,7 @@ const browserAI = st => st.log.filter(x => /^AI /.test(x.path)); // 浏览器直
 // AI01 未登录：三个 App 都不能用 AI，设置页提示登录；不发任何 AI 请求
 T('AI01', '未登录：AI 设置页提示登录，没有密钥输入框，不发 AI 请求', async b => {
   const { ctx, st } = await newCtx(b); const out = {};
-  for (const [app, h] of Object.entries(AI_APPS)) { const p = await open(ctx, app, h); await sleep(800); out[app] = { login: /请先登录/.test(await p.innerText('body')) || !!(await p.$('#acc #em')), keyInput: !!(await p.$('#ai-key')) }; await p.close(); }
+  for (const [app, h] of Object.entries(AI_APPS)) { const p = await open(ctx, app, h); await sleep(800); out[app] = { login: /未登录，无法设置 AI 服务/.test(await p.innerText('body')) || !!(await p.$('#acc #em')), keyInput: !!(await p.$('#ai-key')) }; await p.close(); }
   await ctx.close();
   const ok = Object.values(out).every(x => x.login && !x.keyInput) && !browserAI(st).length && !st.ai.proxyCalls;
   return { ok, info: out };
@@ -147,7 +147,7 @@ T('AI07', '退出登录后 AI 不可用、缓存清除；账号 B 看不到 A �
   await p.evaluate(() => window.__stores.wordgo.logout()); await sleep(1500);
   const cache = await p.evaluate(() => localStorage.getItem('ai_cache'));
   await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1000);
-  const outText = /请先登录/.test(await p.innerText('body'));
+  const outText = (/请先登录/.test(await p.innerText('body')) || !!(await p.$('#acc #em'))) && !(await p.$('#ai-key')); // 单词go 的 AI 服务在账号页里（#30），未登录只显示登录方式
   await login(p, B.email, B.pw, 'wordgo'); await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500);
   const bPh = await readMask(p).catch(() => null);
   await ctx.close();
