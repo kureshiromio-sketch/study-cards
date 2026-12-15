@@ -93,7 +93,8 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
     log(icons.every(([x, y]) => !fs.readFileSync(x).equals(fs.readFileSync(y))), `${dir}：Demo 图标和正式版不同（带 DEMO 标记）`);
     log(!errs['demo-' + dir].length, `${dir}：Demo 版启动没有脚本错误${errs['demo-' + dir].length ? '：' + errs['demo-' + dir][0] : ''}`);
   }
-  log(await D.evaluate(() => window.APP_CONFIG.SUPABASE_URL === '') && await P.evaluate(() => /supabase\.co/.test(window.APP_CONFIG.SUPABASE_URL)), 'Demo 版的云端配置不是正式版的项目（没建测试项目时为空）');
+  { const du = await D.evaluate(() => window.APP_CONFIG.SUPABASE_URL), pu = await P.evaluate(() => window.APP_CONFIG.SUPABASE_URL);
+    log(/supabase\.co/.test(pu) && du !== pu && !du.includes(new URL(pu).hostname), `Demo 版的云端配置不是正式版的项目（${du || '空'}）`); }
   // localStorage
   log(await D.evaluate(() => localStorage.getItem('probe') === null && localStorage.probe === undefined && !('probe' in localStorage)), 'Demo 版读不到正式版的 localStorage');
   const dk = (await D.evaluate(() => Object.keys(localStorage))).sort();

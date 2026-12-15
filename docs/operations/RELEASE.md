@@ -25,6 +25,7 @@
   - 本地数据：Demo 页面里的 localStorage、sessionStorage 键加 `demo:` 前缀，IndexedDB、BroadcastChannel、Web Locks 的名字加 `demo-` 前缀。装不上时 Demo 停止运行，不会退回去用正式版的数据。
   - 云端：`config.js` 换成 `tools/demo/config.demo.js`；构建时检查它不是正式版的项目，是就报错不发布。
 - 测试用 Supabase 项目由创始人新建（技术步骤在项目共享文件夹 `架构统一/37-38-测试项目与恢复演练/`）：执行 `supabase-setup.sql` 和 `supabase/migrations/` 里的迁移、按需部署云端函数，在 Authentication 里把 `https://kureshiromio-sketch.github.io/study-cards/demo/**` 加进 Redirect URLs，然后把项目网址和 publishable key 交给架构统合写进 `config.demo.js`（这两个值是公开的）。
+- 现状（2026-12-16）：测试项目 study-cards-demo 已建好并写进 `config.demo.js`，执行过 `supabase-setup.sql` 和迁移 002～004；云端函数和 Google 登录还没配置，所以 Demo 版能用邮箱账号登录和同步，用不了云端 AI 服务和 Google 登录。
 - Demo 构建失败时，那一次只发布正式版（Demo 版是缺的），看 Actions 里 `pages` 工作流的日志。
 
 ## 版本号（2026-12-16 起）
