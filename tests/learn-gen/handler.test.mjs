@@ -248,6 +248,15 @@ const itemsOf = (db, kind) => db.itemsOf(U).filter(r => r.kind === kind && !r.de
     ok(j.status === "error" && j.error === "AI 拒绝处理此请求" && h.ai.log.length === 1, "#54 被拒绝：提示「AI 拒绝处理此请求」，不重试", `${j.status} ${j.error} calls=${h.ai.log.length}`); }
   { const { h, j } = await run("claude", "claude-opus-5-5", () => ({ status: 200, body: { content: [{ type: "text", text: "{\"top" }], stop_reason: "max_tokens", usage: { input_tokens: 10, output_tokens: 9 } } }));
     ok(j.status === "error" && j.error === "AI 输出超出长度上限" && h.ai.log.length === 2, "#54 加大额度后仍被截断：提示「AI 输出超出长度上限」，这一步不再重试", `${j.status} ${j.error} calls=${h.ai.log.length}`); }
+  { let n = 0; const { h, j } = await run("qwen", "qwen-plus", (kind, u, body) => (kind === "outline" ? (++n === 1 ? { status: 200, body: { choices: [{ message: { content: "{\"to" }, finish_reason: "length" }], usage: { prompt_tokens: 10, completion_tokens: 9 } } } : { status: 400, body: { error: { message: "Range of max_tokens should be [1, 8192]" } } }) : null));
+    const outl = h.ai.log.filter(x => x.kind === "outline");
+    ok(j.status === "error" && j.error === "AI 输出超出长度上限" && outl.length === 2 && outl[1].body.max_tokens <= 8192, "#103 R88-3 加倍重试被服务商拒绝：仍报「AI 输出超出长度上限」；通义千问加倍后不超过 8192", `${j.status} ${j.error} ${JSON.stringify(outl.map(x => x.body.max_tokens))}`); }
+  { let n = 0; const { h, j } = await run("claude", "claude-haiku-5-5", (kind, u, body) => { if (kind !== "outline") return null; n++;
+      if (n === 1) return { status: 200, body: { content: [{ type: "thinking", thinking: "…" }], stop_reason: "max_tokens", usage: { input_tokens: 10, output_tokens: 4000 } } };
+      if (n === 2) return { status: 200, body: { content: [{ type: "text", text: "不是 JSON" }], stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 } } };
+      return { status: 200, body: { content: [{ type: "text", text: "{\"to" }], stop_reason: "max_tokens", usage: { input_tokens: 10, output_tokens: 9 } } }; });
+    const outl = h.ai.log.filter(x => x.kind === "outline");
+    ok(j.status === "error" && j.error === "AI 输出超出长度上限" && outl.length === 3 && outl[2].body.max_tokens === outl[1].body.max_tokens, "#103 R88-4 JSON 无效后的第三次请求沿用加倍的额度，被截断时报「AI 输出超出长度上限」", `${j.status} ${j.error} ${JSON.stringify(outl.map(x => x.body.max_tokens))}`); }
   { const { h } = await run("deepseek", "deepseek-chat");
     const b = h.ai.log[0].body;
     ok(b.model === "deepseek-flash" && b.thinking?.type === "disabled" && b.response_format?.type === "json_object", "#54 DeepSeek 旧名 deepseek-chat：换成 deepseek-flash 并关闭思考", JSON.stringify({ m: b.model, t: b.thinking, max: b.max_tokens })); }

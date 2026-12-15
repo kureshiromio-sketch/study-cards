@@ -26,5 +26,7 @@ ok("C07 结束原因换算", stopKind("claude", "max_tokens") === "truncated" &&
 ok("C11 被拒绝：「AI 拒绝处理此请求」；没正文：「AI 未返回内容」；正常：null", aiStopError({ text: "", stop: "refusal" }).message === "AI 拒绝处理此请求" && aiStopError({ text: "", stop: "" }).message === "AI 未返回内容" && aiStopError({ text: "x", stop: "" }) === null);
 ok("C12 响应缺字段不报错", aiResult("claude", null).text === "" && aiResult("openai", {}).text === "" && aiResult("openai", { choices: [{ message: { content: null } }] }).text === "");
 ok("C13 deepSeekModel 和刷题 App 的写法一致", J(deepSeekModel("deepseek-v4-flash")) === J({ model: "deepseek-flash" }) && J(deepSeekModel("deepseek-flash")) === J({ model: "deepseek-flash" }));
+{ const q1 = aiRequest("qwen", { model: "qwen-plus", maxTokens: 6000, boost: 2 }), q2 = aiRequest("deepseek", { model: "deepseek-chat", maxTokens: 6000, boost: 2 }), q3 = aiRequest("deepseek", { model: "deepseek-reasoner", maxTokens: 6000, boost: 2 }), q4 = aiRequest("qwen", { model: "qwen-plus", maxTokens: 3000, boost: 2 }), q5 = aiRequest("qwen", { model: "qwen-max", maxTokens: 10000, boost: 2 });
+  ok("C14 加倍重试：通义千问、关思考的 DeepSeek 不超过 8192；开思考的 DeepSeek 照常加倍；原额度已超上限时不改小", q1.body.max_tokens === 8192 && q2.body.max_tokens === 8192 && q3.body.max_tokens === 48000 && q4.body.max_tokens === 6000 && q5.body.max_tokens === 10000, J([q1.body.max_tokens, q2.body.max_tokens, q3.body.max_tokens, q4.body.max_tokens, q5.body.max_tokens])); }
 console.log(`SUMMARY {"PASS":${pass},"FAIL":${fail}}`);
 process.exit(fail ? 1 : 0);
