@@ -77,6 +77,8 @@ const hasSlope = g => g === "U1" || g === "U2";
 // t = 作答时间对数正态的中位数（秒）；R6 每题 1～2 秒均匀
 // 猜对率（教研 2026-12-13）：按遮词猜题实测，同句式干扰项下两组都答对 10.8% → 单次约 √0.108 ≈ 0.33；R7（干扰项差）0.5
 const GC = +(process.env.V21_GC ?? 0.33);
+// 易猜题（leak = 1）不认识时猜对的概率（教研 2026-12-16：按单次遮词结果 0.65；敏感性 0.5 / 0.8）。模型里用 OPT.leakGuess（固定 0.65）
+const GCL = +(process.env.V21_GCL ?? 0.65);
 export const RESP = {
   R1: { kp: 0.95, kc: 0.95, ku: 0.04, ug: 0.10, uu: 0.30, gc: GC, t: 7, name: "诚实" },
   R2: { kp: 0.97, kc: 0.95, ku: 0.02, ug: 0.40, uu: 0.20, gc: GC, t: 7, name: "爱猜" },
@@ -110,11 +112,12 @@ function makeUser(gen, V50, s, seed) {
   return { know, oosKnown, knowsWord: w => know.has(repOf(w)) && !missDer.has(w) };
 }
 // 作答：返回 { o: 0 答对 / 1 答错 / 2 不确定 / 3 不认识, t: 秒 }
-function respond(user, beh, rp, r) {
-  if (beh.random) return { o: r() < GC ? 0 : 1, t: 1 + r() };
+function respond(user, beh, rp, r, leak = 0) {
+  if (beh.random) return { o: r() < GC ? 0 : 1, t: 1 + r() }; // 乱点不看选项，易猜题也一样
   const t = (beh.t + SENT_SEC) * Math.exp(TSIG * nrm(r)); const x = r();
   if (user.know.has(rp)) return { o: x < beh.kp ? (r() < beh.kc ? 0 : 1) : x < beh.kp + beh.ku ? 2 : 3, t };
-  return { o: x < beh.ug ? (r() < beh.gc ? 0 : 1) : x < beh.ug + beh.uu ? 2 : 3, t };
+  const gc = leak ? Math.max(beh.gc, GCL) : beh.gc;
+  return { o: x < beh.ug ? (r() < gc ? 0 : 1) : x < beh.ug + beh.uu ? 2 : 3, t };
 }
 function calibrate(gen, book, target, s) {
   let lo = Math.log(100), hi = Math.log(300000);
@@ -124,7 +127,7 @@ function calibrate(gen, book, target, s) {
 }
 
 // ---------- 测评（App 用的同一个模块 wordgo/vocab-test-v21.js）----------
-const BANK = E.makeBank(FAM.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8] })), FAM.levelN);
+const BANK = E.makeBank(FAM.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10]] : null, leak: f[11] ? 1 : 0 })), FAM.levelN);
 const itemOf = w => { const rp = repOf(w); return rp ? BANK.by.get(rp) || null : null; };
 const eduGroup = w => famEdu.get(repOf(w)) ?? LEVELS_EDU.length;
 
@@ -134,7 +137,8 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   const r = C.rng(seed * 31 + 5);
   const out = { known, n: book.length, trueFam: user.know.size, trueAll: user.know.size + user.oosKnown, m: {}, sel: {} };
   const tally = (rm, estOf) => { let ok = 0, bad = 0, es = 0; for (const w of rm) { if (user.knowsWord(w)) ok++; else bad++; if (estOf) es += estOf(w); } return [ok, bad, estOf && rm.size ? +(es / rm.size).toFixed(4) : null]; };
-  const run = (T, onStep) => { let it; while ((it = E.next(BANK, T))) { const a = respond(user, beh, it.w, r); E.answer(BANK, T, it, a.o, a.t); onStep?.(T); } return E.status(T); };
+  // 和 App 一样：每题随机用 d1 或 d2 一组干扰项，两组都不合格的跳过
+  const run = (T, onStep) => { let it; while ((it = E.next(BANK, T))) { if (!E.options(BANK, it, r)) { E.skip(T, it); continue; } const a = respond(user, beh, it.w, r, it.leak); E.answer(BANK, T, it, a.o, a.t); onStep?.(T); } return E.status(T); };
   const recOf = T => ({ ...E.result(BANK, T), log: T.log });
   const snapshot = (label, T) => {
     const rec = recOf(T); const S = E.scorer(rec, itemOf);
@@ -209,7 +213,7 @@ if (isCli) {
   const v50f = dir + "/v50.json"; const V50s = existsSync(v50f) ? JSON.parse(readFileSync(v50f)) : {};
   for (const c of cells) for (const s of hasSlope(c.g) ? SLOPES : [2.5]) { const k = `${c.g}·${c.b}·${c.share}·${s}`; if (V50s[k] == null) V50s[k] = calibrate(c.g, BOOKS[c.b], c.share, s); }
   writeFileSync(v50f, JSON.stringify(V50s));
-  writeFileSync(dir + "/meta.json", JSON.stringify({ seedBase, kind, opt: OPT, fam: FAM.fam.length, books: Object.fromEntries(Object.entries(BOOKS).map(([k, v]) => [k, v.length])), cells: cells.map(c => ({ key: c.key, reps: c.reps, core: c.core })) }));
+  writeFileSync(dir + "/meta.json", JSON.stringify({ seedBase, kind, opt: OPT, gc: GC, gcl: GCL, leakGuess: E.OPT.leakGuess, leak: FAM.fam.filter(f => f[11]).length, famAll: FAM.levelN?.reduce((a, b) => a + b, 0), fam: FAM.fam.length, books: Object.fromEntries(Object.entries(BOOKS).map(([k, v]) => [k, v.length])), cells: cells.map(c => ({ key: c.key, reps: c.reps, core: c.core })) }));
   const done = new Set(readdirSync(dir + "/jobs"));
   const jobs = [];
   for (const c of cells) for (let i = 0; i < c.reps; i += chunk) { const f = `${c.key}__${seedBase}__${i}.json`; if (done.has(f)) continue; jobs.push({ f, c, from: i, to: Math.min(c.reps, i + chunk) }); }

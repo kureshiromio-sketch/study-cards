@@ -23,13 +23,18 @@ export const KINDS = {
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
 // 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
 export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
-export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.06, wrongMin: 0.12, wrongMax: 0.28 };
+export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.06, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
 
-const NC = 3;
+// 类别：0 答对 / 1 答错 / 2 没选；易猜题（leak = 1：只看四个选项不看单词也常能选对，教研 2026-12-16）记成 3/4/5，
+// 不认识时选对的概率另用 opt.leakGuess（不参与 EM），答对也不单独算「确认认识」
+const NC = 6;
 export const cat = o => (o >= 2 ? 2 : o);
+export const catOf = (item, o) => cat(o) + (item?.leak ? 3 : 0);
+// th 的后三个（易猜题）：认识时同普通题；不认识时「选了」的比例同普通题，选了之后选对的概率 = leakGuess
+const ext = (a, b, g) => { const pick = b[0] + b[1]; return { a: [a[0], a[1], a[2], a[0], a[1], a[2]], b: [b[0], b[1], b[2], pick * g, pick * (1 - g), b[2]] }; };
 const GRID = Array.from({ length: 101 }, (_, i) => Math.min(0.999, Math.max(0.001, i / 100)));
 const LG = GRID.map(Math.log), LG1 = GRID.map(p => Math.log(1 - p));
 const PK = [8.5, 0.5, 1], PU = [0.4, 1.1, 8.5]; // 认识 / 不认识时 [答对, 答错, 没选] 的弱先验（各 10 个伪计数）
@@ -59,16 +64,16 @@ function postW(m0, cnt, th, opt = OPT) {
   for (let i = 0; i < lw.length; i++) lw[i] /= t; return lw;
 }
 function moments(w) { let m = 0; for (let i = 0; i < w.length; i++) m += w[i] * GRID[i]; let v = 0; for (let i = 0; i < w.length; i++) v += w[i] * (GRID[i] - m) ** 2; return { mean: m, var: v }; }
-const th0 = () => ({ a: PK.map(x => x / 10), b: PU.map(x => x / 10) });
+const th0 = (opt = OPT) => ext(PK.map(x => x / 10), PU.map(x => x / 10), opt.leakGuess ?? OPT.leakGuess);
 function emTheta(units, opt) {
-  let th = th0();
+  let th = th0(opt);
   for (let it = 0; it < 4; it++) {
     const K = [...PK], U = [...PU];
     for (const u of units) { if (!u.cnt.some(Boolean)) continue; const w = postW(u.m0, u.cnt, th, opt);
-      for (let k = 0; k < NC; k++) { if (!u.cnt[k]) continue; let rk = 0; for (let i = 0; i < w.length; i++) { const p = GRID[i], x = p * th.a[k]; rk += w[i] * x / (x + (1 - p) * th.b[k]); }
+      for (let k = 0; k < 3; k++) { if (!u.cnt[k]) continue; let rk = 0; for (let i = 0; i < w.length; i++) { const p = GRID[i], x = p * th.a[k]; rk += w[i] * x / (x + (1 - p) * th.b[k]); }
         K[k] += u.cnt[k] * rk; U[k] += u.cnt[k] * (1 - rk); } }
     const sk = K[0] + K[1] + K[2], su = U[0] + U[1] + U[2];
-    th = { a: K.map(x => x / sk), b: U.map(x => x / su) };
+    th = ext(K.map(x => x / sk), U.map(x => x / su), opt.leakGuess ?? OPT.leakGuess);
   }
   return th;
 }
@@ -99,13 +104,14 @@ export function bookUnits(book, itemOf, groupOf = null) { const m = new Map(); b
 // book：opts.book = 词库里的词（按顺序）→ 题库项的映射 opts.itemOf(词)；opts.prev = 进阶测试的 T（沿用作答）
 // groupOf(词) → 组号（「按教育体系分段」开：先按考试级别分组再按词频，组内每 100 词一个单位）
 export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null } = {}) {
-  const T = { kind, seed: seed >>> 0, opt, ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0, th: th0(), cv: null, since: 0, r: rng(seed >>> 0 || 1), used: 0 };
-  T.segs = bank.segs.map(s => ({ ws: s.ws, wt: s.ws.length, m0: 0.5, cnt: new Array(NC).fill(0) }));
+  const T = { kind, seed: seed >>> 0, opt, ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0, th: th0(opt), cv: null, since: 0, r: rng(seed >>> 0 || 1), used: 0, skip: new Set() };
+  // pool = 可以出的题：基础、进阶测试不出易猜题（教研 2026-12-16，每级范围内非易猜项 ≥ 149）；ws / wt 仍是整段（估计按整段算）
+  T.segs = bank.segs.map(s => ({ ws: s.ws, wt: s.ws.length, pool: kind === "book" ? [] : s.ws.filter(w => !bank.by.get(w).leak), m0: 0.5, cnt: new Array(NC).fill(0) }));
   if (prev) { for (const [w, c] of prev.ans) T.ans.set(w, c); T.log = prev.log.slice(); T.n = prev.n; T.unsure = prev.unsure; T.fast = prev.fast; T.sec = prev.sec; T.wrong = prev.wrong; T.nopick = prev.nopick; }
   for (const [w, c] of T.ans) T.segs[segOf(bank.by.get(w).r)].cnt[c]++;
   if (kind === "book") {
     // 单位 = 词库里按词频排好的每 100 个词；可测的是这些词的不同题库项（一项只归第一个出现它的单位）
-    T.units = bookChunks(book, itemOf, groupOf).map(({ bws, ws }) => ({ ws, wt: bws.length, m0: 0.5, cnt: new Array(NC).fill(0), last: itemOf(bws.at(-1)).r }));
+    T.units = bookChunks(book, itemOf, groupOf).map(({ bws, ws }) => ({ ws, pool: ws, wt: bws.length, m0: 0.5, cnt: new Array(NC).fill(0), last: itemOf(bws.at(-1)).r }));
     T.grouped = !!groupOf;
     for (const u of T.units) { u.sc = new Map(); u.sw = new Map(); for (const w of u.ws) { const sI = segOf(bank.by.get(w).r); u.sw.set(sI, (u.sw.get(sI) || 0) + 1 / u.ws.length); if (!u.sc.has(sI)) u.sc.set(sI, new Array(NC).fill(0)); const c = T.ans.get(w); if (c != null) { u.cnt[c]++; u.sc.get(sI)[c]++; } } }
     T.budget = bookBudget(bookCover(book, itemOf)); T.firstPass = 0;
@@ -141,19 +147,21 @@ export function next(bank, T) {
   if (status(T)) return null;
   const U = units(T);
   if (T.kind === "book" && T.firstPass < U.length) { // 词库测试第一轮：每个单位先出 2 题
-    while (T.firstPass < U.length) { const u = U[T.firstPass]; const left = u.ws.filter(w => !T.ans.has(w)); const done = u.ws.length - left.length;
+    while (T.firstPass < U.length) { const u = U[T.firstPass]; const left = u.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)); const done = u.pool.filter(w => T.ans.has(w)).length;
       if (done >= 2 || !left.length || (u.fp || 0) >= 2) { T.firstPass++; continue; } u.fp = (u.fp || 0) + 1; return bank.by.get(left[Math.floor(T.r() * left.length)]); }
   }
   let best = -1, bs = -1;
-  for (let i = 0; i < U.length; i++) { const u = U[i]; if (!u.ws.some(w => !T.ans.has(w))) continue; const sc = u.wt * moments(postW(u.m0, u.cnt, T.th, T.opt)).var; if (sc > bs) { bs = sc; best = i; } }
+  for (let i = 0; i < U.length; i++) { const u = U[i]; if (!u.pool.some(w => !T.ans.has(w) && !T.skip.has(w))) continue; const sc = u.wt * moments(postW(u.m0, u.cnt, T.th, T.opt)).var; if (sc > bs) { bs = sc; best = i; } }
   if (best < 0) return null;
-  const left = U[best].ws.filter(w => !T.ans.has(w));
+  const left = U[best].pool.filter(w => !T.ans.has(w) && !T.skip.has(w));
   return bank.by.get(left[Math.floor(T.r() * left.length)]);
 }
+// 出不了合格选项的项：跳过（不计分，这次测验里不再抽到；不改变段的大小）
+export function skip(T, item) { T.skip.add(item.w); }
 // 作答：o = 0 答对 / 1 答错 / 2 不确定 / 3 不认识；sec = 作答秒数
 export function answer(bank, T, item, o, sec) {
   if (T.ans.has(item.w)) return false;
-  const c = cat(o); T.ans.set(item.w, c); T.log.push([item.w, o, Math.round(sec * 10) / 10]);
+  const c = catOf(item, o); T.ans.set(item.w, c); T.log.push([item.w, o, Math.round(sec * 10) / 10]);
   T.n++; T.used++; T.sec += sec; if (o === 2) T.unsure++; if (o === 1) T.wrong++; if (o >= 2) T.nopick++; if (sec < T.opt.fastSec) T.fast++;
   const sI = segOf(item.r); T.segs[sI].cnt[c]++;
   if (T.units) { for (const u of T.units) if (u.sc.has(sI) && u.ws.includes(item.w)) { u.cnt[c]++; u.sc.get(sI)[c]++; break; } }
@@ -186,7 +194,7 @@ export function result(bank, T) {
 // rec = result(...) 再加 log（[[项, 结果, 秒]]）；itemOf(词) → 题库项（{w, r}）或 null
 // 返回 { neg:Set(答错/不确定/不认识的项), unitP(词) → 单位估计认识率（筛除用）, wordP(词) → 这个词的 p（#75 选词用，按曲线在单位内微调）}
 export function scorer(rec, itemOf) {
-  const neg = new Set(), pos = new Set(); for (const [w, o] of rec.log || []) (o === 0 ? pos : neg).add(w);
+  const neg = new Set(), pos = new Set(); for (const [w, o] of rec.log || []) { if (o !== 0) neg.add(w); else if (!itemOf(w)?.leak) pos.add(w); } // 易猜题答对不算「确认认识」
   // 词库测试的记录：项在哪个单位就用哪个单位；词库测试没考到的项（不在词库里）退回按段。进阶/基础：按段
   const unitOf = it => { if (rec.units && rec.unitOfItem && it.w in rec.unitOfItem) { const i = rec.unitOfItem[it.w]; return { p: rec.units[i].p, i, kind: "u" }; }
     const s = rec.segs[segOf(it.r)]; return s && s.N ? { p: s.p, i: segOf(it.r), kind: "s" } : null; };
@@ -221,11 +229,18 @@ export function learnOrder(rec, words, itemOf, tier = "适中") {
 }
 
 // ---------- 出题：四个选项（正确项 + 3 个干扰项）----------
+// 英语：用题库的固定干扰项（item.d）；日语、韩语没有固定干扰项，按下面的规则现抽
 // 干扰项（教研 2026-12-13）：同一句式（frame）、同词性、上下 3 级（段）以内的其他项的 sense；不够 6 个候选放宽到 5 级；再凑不齐用同词性、上下 5 级的
 // 都要和正确项、彼此之间不重叠（core.overlaps：义项有包含关系算重叠），和正确项完全相同的不要
 // field = "sense"（意思题）或 "read"（日语读音题）。返回 { opts:[4 个], right } 或 null（凑不齐）
 export function options(bank, item, r, field = "sense") {
   const right = item[field]; if (!right) return null;
+  // 题库给了固定的两组干扰项（d1/d2，教研复核过）：每次随机用一组，这组不合格（不满 3 个、重复、和正确项相同或重叠）用另一组，两组都不行这题跳过
+  if (field === "sense" && item.d) {
+    const gs = r() < 0.5 ? [item.d[0], item.d[1]] : [item.d[1], item.d[0]];
+    for (const g of gs) { if (!Array.isArray(g) || g.length !== 3 || new Set(g).size !== 3 || g.some(x => !x || x === right || overlaps(right, x))) continue; return { opts: shuffle([right, ...g], r), right, group: g === item.d[0] ? 1 : 2 }; }
+    return null;
+  }
   const s0 = segOf(item.r); const ds = [];
   const ok = x => x.w !== item.w && x[field] && x[field] !== right && (field === "read" || x.pos === item.pos)
     && !(field === "sense" ? overlaps(right, x[field]) : false) && !ds.some(d => d === x[field] || (field === "sense" && overlaps(d, x[field])));

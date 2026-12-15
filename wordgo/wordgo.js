@@ -1605,7 +1605,7 @@ function loadBank(L = curLang) {
     if (L === "en") {
       const r = await fetch("data/en-families.json"); if (!r.ok) throw new Error("题库下载失败（" + r.status + "）");
       const F = await r.json(); rep = F.rep || {}; levelN = F.levelN || null;
-      items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8] }));
+      items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10]] : null, leak: f[11] ? 1 : 0 }));
     } else {
       const ws = dict.pools.flat().map(w => dict.byWord.get(w)).filter(Boolean).sort((a, b) => a.rank - b.rank);
       items = ws.map((e, i) => { const h = String(e.w).split(L === "ja" ? "|" : "#")[0];
@@ -1653,9 +1653,9 @@ function testRec(cur, res) {
     obs: cur.T.log.map(([w, o, t]) => String(w).replace(/[\t\n]/g, " ") + "\t" + o + "\t" + t).join("\n") };
 }
 // 词库测试接着进阶测试：把进阶测试的作答还原成测验状态
-function prevFrom(rec) {
+function prevFrom(rec, bank) {
   const P = { ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0 };
-  for (const [w, o, t] of rec.log) { if (P.ans.has(w)) continue; P.ans.set(w, V21.cat(o)); P.log.push([w, o, t]); P.n++; P.sec += t; if (o === 2) P.unsure++; if (o === 1) P.wrong++; if (o >= 2) P.nopick++; if (t < V21.OPT.fastSec) P.fast++; }
+  for (const [w, o, t] of rec.log) { if (P.ans.has(w)) continue; P.ans.set(w, V21.catOf(bank.by.get(w), o)); P.log.push([w, o, t]); P.n++; P.sec += t; if (o === 2) P.unsure++; if (o === 1) P.wrong++; if (o >= 2) P.nopick++; if (t < V21.OPT.fastSec) P.fast++; }
   return P;
 }
 async function testView(g, arg) {
@@ -1682,7 +1682,7 @@ async function testView(g, arg) {
       if (!b || !full) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`; return; }
       if (!V21.bookCover(bookWords(bid), bank.itemOf)) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>这个词库的词不在词汇量测试的题库范围内</p></div>`; return; }
       base.grouped = !!conf().eduSeg;
-      base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full), groupOf: base.grouped ? eduGroup : null });
+      base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full, bank), groupOf: base.grouped ? eduGroup : null });
     } else base.T = V21.newTest(bank, kind, { seed });
     test = base;
   }
@@ -1705,7 +1705,7 @@ function showTestItem() {
     const o = V21.options(bank, it, cur.r, field);
     if (o) { q = { ...o, field }; break; }
     // 没有可用选项：从候选里去掉，下次不再抽到
-    for (const u of cur.T.units || cur.T.segs) { const i = u.ws.indexOf(it.w); if (i >= 0) { u.ws = u.ws.filter(x => x !== it.w); break; } }
+    V21.skip(cur.T, it);
   }
   cur.pend = it; cur.pq = q;
   const min = cur.kind === "book" ? cur.T.budget : V21.KINDS[cur.kind].min;

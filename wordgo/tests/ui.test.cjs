@@ -2046,9 +2046,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   {
     const fs = require('fs'); const E = await import('../vocab-test-v21.js?v=1.06'); const C = await import('../core.js?v=1.06');
     const F = JSON.parse(fs.readFileSync(__dirname + '/../data/en-families.json'));
-    const items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8] }));
+    const items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10]] : null, leak: f[11] ? 1 : 0 }));
     const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
-    const bank = E.makeBank(items); const bankHash = fnv(items.map(x => x.w + ':' + x.r).join('|'));
+    const bank = E.makeBank(items, F.levelN); const bankHash = fnv(items.map(x => x.w + ':' + x.r).join('|'));
     const itemOf = w => bank.by.get(F.rep[w] || w) || null;
     // 合成的进阶测试记录：前 6000 个词族都认识（答对），其余不认识（选「不认识」）；另把 4 个四级词的词族记成答错
     const T = E.newTest(bank, 'adv', { seed: 77 }); let it;
