@@ -147,7 +147,7 @@ T('AI07', '退出登录后 AI 不可用、缓存清除；账号 B 看不到 A �
   await p.evaluate(() => window.__stores.wordgo.logout()); await sleep(1500);
   const cache = await p.evaluate(() => localStorage.getItem('ai_cache'));
   await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1000);
-  const outText = /请先登录/.test(await p.innerText('body'));
+  const outText = (/请先登录/.test(await p.innerText('body')) || !!(await p.$('#acc #em'))) && !(await p.$('#ai-key')); // 单词go 的 AI 服务在账号页里（#30），未登录只显示登录方式
   await login(p, B.email, B.pw, 'wordgo'); await p.goto(L.BASE + 'wordgo/#/settings/ai'); await sleep(1500);
   const bPh = await readMask(p).catch(() => null);
   await ctx.close();
