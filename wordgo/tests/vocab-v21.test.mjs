@@ -1,7 +1,7 @@
 // 词汇量测评 V2.1（#94）单元测试：node wordgo/tests/vocab-v21.test.mjs
 import { readFileSync } from "node:fs";
 import * as C from "../core.js";
-import * as E from "../vocab-test-v21.js?v=1.06";
+import * as E from "../vocab-test-v21.js?v=0.00";
 
 let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " + name); } else { fail++; console.log("FAIL " + name + (info ? " — " + info : "")); } };

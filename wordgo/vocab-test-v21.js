@@ -11,7 +11,7 @@
 //   段的先验均值来自按作答拟合的 logistic 曲线（ln 排名），强度 K0；分配题目按「段大小 × 后验方差」贪心
 // 可信度（T-31）：估计的「不认识时去猜」比例 ≥ LOW_GUESS，或 FAST_SEC 秒内作答的题 ≥ FAST_SHARE，算可信度低：不出结果，继续加题，
 //   到题数上限仍低就要求重测
-import { rng, shuffle, overlaps, terms } from "./core.js?v=1.06";
+import { rng, shuffle, overlaps, terms } from "./core.js?v=0.00";
 
 export const ALGORITHM = "v2.1";
 export const SEG = 1000;
