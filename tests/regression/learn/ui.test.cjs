@@ -166,6 +166,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(await pg.evaluate(() => { const b = document.querySelector('#new-p'); const one = document.createElement('button'); one.className = b.className; one.id = 'tmp-one'; one.textContent = '一'; b.parentNode.append(one); const h1 = one.getBoundingClientRect().height; one.remove(); return Math.abs(b.getBoundingClientRect().height - h1) < 1 && b.scrollWidth <= b.clientWidth + 1; }), '320 宽：「＋ 新建学习项目」一行显示');
   await pg.screenshot({ path: '/tmp/t/ui-4-320.png' });
   await pg.setViewportSize({ width: 390, height: 820 });
+  // #123：「从头开始（模拟刚安装）」只在 Demo 版（有 window.__DEMO_ENV__）出现，确认后调用 reset
+  await pg.goto(B + '#/settings'); await sleep(400);
+  ok(!(await pg.locator('#demo-reset').count()), '正式版设置页没有「从头开始」');
+  { const c2 = await b.newContext({ viewport: { width: 390, height: 820 } }); await c2.addInitScript(() => { window.__DEMO_ENV__ = { reset: () => { window.__resetCalls = (window.__resetCalls || 0) + 1; } }; });
+    const p2 = await c2.newPage(); await p2.goto(B + '#/settings'); await sleep(800);
+    ok((await p2.locator('#demo-reset').textContent()).includes('从头开始（模拟刚安装）'), 'Demo 版设置页有「从头开始（模拟刚安装）」');
+    await p2.click('#demo-reset'); await sleep(300); await p2.click('.modal-card .c'); await sleep(300);
+    const n0 = await p2.evaluate(() => window.__resetCalls || 0);
+    await p2.click('#demo-reset'); await sleep(300); await p2.click('.modal-card .o'); await sleep(300);
+    ok(n0 === 0 && (await p2.evaluate(() => window.__resetCalls || 0)) === 1, '点按先确认：取消不重置，确认后调用 reset');
+    await c2.close(); }
   ok(errs.length === 0, '没有页面错误', errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);

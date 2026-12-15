@@ -1472,7 +1472,13 @@ function settingsView(sub) {
     { href: "#/settings/display", label: SETTINGS_LABELS.display, kind: "display" },
     { href: "#/settings/sound", label: SETTINGS_LABELS.sound, kind: "sound" },
     { href: "#/settings/account", label: SETTINGS_LABELS.account, kind: "account" },
-  ]));
+  ]) + (window.__DEMO_ENV__?.reset ? `<div class="card" style="margin-top:12px"><a class="list-item link" href="#" id="demo-reset"><span class="grow">从头开始（模拟刚安装）</span><span class="muted">›</span></a></div>` : ""));
+  // 只在 Demo 版有（#123）：清掉 Demo 的本地数据、缓存，退出登录，回到刚安装的样子（共用的 window.__DEMO_ENV__.reset）
+  $("#demo-reset")?.addEventListener("click", async e => {
+    e.preventDefault();
+    if (!await confirmBox("从头开始", "将清除本设备上 Demo 版的全部数据并退出登录，回到刚安装的状态。云端记录保留，登录后会同步回来。", "从头开始", "取消", true)) return;
+    window.__DEMO_ENV__.reset();
+  });
 }
 function displayView() {
   setBar(SETTINGS_LABELS.display, "#/settings"); setTab("settings");
