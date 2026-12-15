@@ -42,7 +42,7 @@ const browserAI = st => st.log.filter(x => /^AI /.test(x.path)); // 浏览器直
 // AI01 未登录：三个 App 都不能用 AI，设置页提示登录；不发任何 AI 请求
 T('AI01', '未登录：AI 设置页提示登录，没有密钥输入框，不发 AI 请求', async b => {
   const { ctx, st } = await newCtx(b); const out = {};
-  for (const [app, h] of Object.entries(AI_APPS)) { const p = await open(ctx, app, h); await sleep(800); out[app] = { login: /请先登录/.test(await p.innerText('body')) || !!(await p.$('#acc #em')), keyInput: !!(await p.$('#ai-key')) }; await p.close(); }
+  for (const [app, h] of Object.entries(AI_APPS)) { const p = await open(ctx, app, h); await sleep(800); out[app] = { login: /未登录，无法设置 AI 服务/.test(await p.innerText('body')) || !!(await p.$('#acc #em')), keyInput: !!(await p.$('#ai-key')) }; await p.close(); }
   await ctx.close();
   const ok = Object.values(out).every(x => x.login && !x.keyInput) && !browserAI(st).length && !st.ai.proxyCalls;
   return { ok, info: out };
