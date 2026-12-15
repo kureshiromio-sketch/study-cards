@@ -2642,7 +2642,13 @@ async function settingsView(g, sub) {
     setTop(null);
     const home = settingsHomeHTML(Object.keys(SETTING_KIND).map(k => ({ href: "#/settings/" + k, label: SETTING_PAGES[k], kind: SETTING_KIND[k] })));
     const about = `<a class="ui-setrow" data-press="row" href="#/settings/about"><span class="ui-grow">${SETTING_PAGES.about}</span><span class="ui-chev" aria-hidden="true">›</span></a>`;
-    V().innerHTML = `<div class="top-gap">${home.replace(/<\/div>$/, about + "</div>")}</div>`;
+    // Demo 版专用（#123）：从头开始，模拟刚安装；正式版没有 window.__DEMO_ENV__，不显示
+    const demo = window.__DEMO_ENV__?.reset ? `<button type="button" class="ui-setrow" id="demo-reset" data-press="row"><span class="ui-grow">从头开始（模拟刚安装）</span><span class="ui-chev" aria-hidden="true">›</span></button>` : "";
+    V().innerHTML = `<div class="top-gap">${home.replace(/<\/div>$/, about + demo + "</div>")}</div>`;
+    { const el = $("#demo-reset"); if (el) el.onclick = async () => {
+      const ok = await confirmBox("要从头开始吗？这台设备上 Demo 的本地数据会全部清空并退出登录，回到刚安装的样子。", "从头开始", "取消");
+      if (ok && window.__DEMO_ENV__?.reset) window.__DEMO_ENV__.reset();
+    }; }
     return;
   }
   setTop("#/settings", SETTING_PAGES[sub]);

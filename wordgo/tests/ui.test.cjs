@@ -1707,6 +1707,19 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T95 学习卡片没有例句时写「未登录，无法显示例句」', w.t.includes('未登录，无法显示例句') || w.t.includes('未登录，无法显示例句翻译'), JSON.stringify(w));
     ok('T95 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T96 Demo 版「从头开始（模拟刚安装）」（#123）：只有 window.__DEMO_ENV__ 时在设置首页显示；先确认再调用 reset()
+  for (const demo of [true, false]) { const { c, p } = await ctx({ items: base(), mobile: 390 });
+    if (demo) await p.addInitScript(() => { window.__resets = 0; window.__DEMO_ENV__ = { reset: () => { window.__resets++; } }; });
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist', { timeout: 20000 });
+    const row = await p.$('#demo-reset');
+    if (!demo) { ok('T96 正式版（没有 __DEMO_ENV__）不显示「从头开始」', !row); await c.close(); continue; }
+    ok('T96 Demo 版设置首页最后一行「从头开始（模拟刚安装）」', /从头开始（模拟刚安装）/.test(await row.textContent()));
+    await row.click(); await p.waitForSelector('.menu .confirm-text', { timeout: 5000 });
+    const before = await p.evaluate(() => window.__resets);
+    await p.click('.menu button[data-v="1"]'); await p.waitForTimeout(600);
+    ok('T96 点按先确认，确认后调用 reset()', before === 0 && await p.evaluate(() => window.__resets) === 1);
+    ok('T96 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T84b 减少动态效果：欢迎页两句直接显示，不轮换
   { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
