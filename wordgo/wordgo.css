@@ -542,3 +542,8 @@ body.has-title::before { content: ""; position: fixed; z-index: 5; top: 0; left:
 #toast.tap { pointer-events: auto; cursor: pointer; }
 .card .ui-display .ui-field + .ui-field { margin-top: 12px; }
 .card.plan .ui-slider + .chk, .card.plan .chk + .ui-slider { margin-top: 10px; }
+/* R116-2：深色主页顶部和浅色一样，「词汇量」单独一行、数字和「重新测试」在下一行；窄屏（320）不再把标签挤成竖排 */
+html[data-theme="dark"] .est-card .est { flex-wrap: wrap; align-items: flex-end; gap: 0 12px; }
+html[data-theme="dark"] .est-card .est span { flex: 0 0 100%; font-size: 14px; color: var(--muted); }
+html[data-theme="dark"] .est-card .small-link { font-size: 14px; margin: 0 0 6px auto; white-space: nowrap; }
+.est-card .small-link { white-space: nowrap; }

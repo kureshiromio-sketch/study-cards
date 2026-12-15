@@ -1515,6 +1515,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const said0 = await p.evaluate(() => window.__said.slice());
     ok('T79 开了自动朗读：读音题作答前不朗读，点题目句子也不读（读出来就是答案）', said0.length === 0, JSON.stringify(said0));
     await p.click('#qbox .opt:has-text("おもう")'); await p.waitForTimeout(200);
+    await p.waitForFunction(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && getComputedStyle(b).backgroundColor === 'rgb(31, 169, 113)'; }, null, { timeout: 400, polling: 20 }).catch(() => {}); // 底色过渡走完再取
     const fb = await p.evaluate(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && { txt: b.textContent, anim: getComputedStyle(b).animationName, mk: !!b.querySelector('.mk'), bg: getComputedStyle(b).backgroundColor, sent: !!document.querySelector('.sent-card') }; });
     ok('T87 选对（读音题）：选项变绿、勾号弹出、回弹动效；先放完反馈再换页（#111）', fb && /おもう/.test(fb.txt) && fb.anim === 'ok-bump' && fb.mk && fb.bg === 'rgb(31, 169, 113)' && fb.sent, JSON.stringify(fb));
     await p.waitForSelector('#next');
@@ -1761,6 +1762,28 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T91 同步失败提示「同步失败，点按重试」，可以点按', t0.text === '同步失败，点按重试' && t0.tap && t0.pe === 'auto', JSON.stringify(t0));
     ok('T91 点按提示：提示收起并立即重试（这次成功，不再提示）', !t1.show && !t1.tap && posts() > up0, JSON.stringify({ t1, up0, up1: posts() }));
     ok('T91 同步失败点按重试：没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T92 审核 R116-1：设置页开着时在 ☰ 里改设置，关菜单后页面跟着变；R116-2：320 宽深色主页「词汇量」不竖排
+  { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', soundVolume: 30, autoSay: false } });
+    const closeMenu = async () => { await p.mouse.click(20, 500); await p.waitForTimeout(300); };
+    await p.goto(BASE + '#/settings/sound'); await p.waitForSelector('#s-vol');
+    await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-vol');
+    await p.fill('#o-vol', '85'); await p.dispatchEvent('#o-vol', 'input'); await p.click('label:has(#o-say)'); await closeMenu();
+    const snd = await p.evaluate(() => ({ v: document.querySelector('#s-vol').value, t: document.querySelector('#s-vol-v').textContent, say: document.querySelector('#s-say').checked }));
+    ok('T92 声音页开着时 ☰ 改音量、自动朗读：关菜单后页面显示 85%、自动朗读开', snd.v === '85' && snd.t === '85%' && snd.say, JSON.stringify(snd));
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-size');
+    await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-fs'); await p.click('#o-fs button[data-v="1.4"]'); await closeMenu();
+    ok('T92 显示页开着时 ☰ 选「特大」：页面字号也选中「特大」', (await p.$eval('#ui-d-size button.on', b => b.textContent)) === '特大');
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-zh');
+    await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-zh'); await p.click('label:has(#o-zh)'); await closeMenu();
+    ok('T92 学习设置开着时 ☰ 关「例句翻译」：页面开关也关了', !(await p.isChecked('#st-zh')));
+    ok('T92 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T92b 320 宽主页顶部（R116-2）
+  for (const [skin, theme] of [['dog', 'dark'], ['gull', 'dark'], ['dog', 'light'], ['gull', 'light']]) { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin, theme }, mobile: 320 });
+    await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => { const s = document.querySelector('.est-card .est span'), a = document.querySelector('.est-card .small-link'); const lh = x => parseFloat(getComputedStyle(x).fontSize) * 1.8; return { span: s.getBoundingClientRect().height < lh(s), link: a.getBoundingClientRect().height < lh(a) }; });
+    ok(`T92 320 宽 ${skin} ${theme} 主页：「词汇量」「重新测试」都在一行内`, r.span && r.link, JSON.stringify(r));
     await c.close(); }
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {

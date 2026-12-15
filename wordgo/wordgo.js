@@ -1259,13 +1259,15 @@ function openMenu() {
     <div class="grp">单词卡片</div>
     ${CARD_PARTS.map(([k, t]) => sw(`data-show="${k}"`, t, settings["show" + k] !== false)).join("")}
   </div>`;
-  let rel = null, popped = false;
-  const L = openUIMenu({ anchor: $("#menu-btn"), content: html, label: "菜单", history: false, onClose: () => { if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); } });
+  let rel = null, popped = false, changed = false; const h0 = location.hash;
+  // 设置页开着时在 ☰ 里改了设置：关菜单后按新值重画这一页（R116-1），不然页面上的旧值再被碰一下会盖掉刚改的
+  const refresh = () => { const sub = (h0.match(/^#\/settings\/(study|display|sound)$/) || [])[1]; if (changed && sub && location.hash === h0 && view.name === "settings") settingsView(view.gen, sub); };
+  const L = openUIMenu({ anchor: $("#menu-btn"), content: html, label: "菜单", history: false, onClose: () => { if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); setTimeout(refresh, 0); } });
   if (!L) return;
   const done = () => { L.close(); };
   closeOpts = done; rel = trackSheet(() => { popped = true; L.close(); });
   L.mask.classList.add("opts-sheet"); L.el.classList.add("opts-box"); const m = L.el;
-  const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
+  const set = patch => { changed = true; Object.assign(settings, patch); saveSettings(); applyDisplay(); };
   $("#o-vol", m).oninput = e => { set({ soundVolume: +e.target.value }); $("#o-vol-v", m).textContent = settings.soundVolume + "%"; };
   $("#o-vol", m).onchange = () => sfx("correct");
   $("#o-fs", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; $$("button", b.parentElement).forEach(x => x.classList.toggle("on", x === b)); set({ fontScale: +b.dataset.v }); };
