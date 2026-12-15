@@ -15,7 +15,7 @@
 | 模板 | 写在哪里 | 谁写 |
 |---|---|---|
 | 任务书 | Issue 正文，用 `.github/ISSUE_TEMPLATE/` | 立案 |
-| Demo 更新 | 合并说明（`merges` 接口的 commit_message）＋线程里一句话 | 开发者 |
+| Demo 更新 | 合并说明（合进 demo 的合并提交说明）＋线程里一句话 | 开发者 |
 | 正式发布 PR | PR 描述，用 `.github/PULL_REQUEST_TEMPLATE.md` | 架构统合 |
 | 交接摘要 | Issue 或 PR 评论，同时发给接收方 | 发送方 |
 | 测试问题 | 对应任务的 Issue 评论，或直接发给对应开发者 | 测试员 |
