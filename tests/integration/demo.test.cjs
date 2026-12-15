@@ -21,6 +21,9 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
   // ---------- 1. 版本号规则（git 历史上算，不用浏览器）----------
   sh(TMP, 'git', 'clone', '-q', ROOT, SRC);
   git('checkout', '-q', '-b', 'demo', sh(ROOT, 'git', 'rev-parse', 'HEAD'));
+  // 起点：最近一次改 version.json 的提交（相当于刚发布完正式版），和仓库当前历史无关
+  fs.writeFileSync(path.join(SRC, 'version.json'), '{ "release": "0.00" }\n'); git('add', '-A'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', '起点');
+  const base = git('rev-parse', 'HEAD');
   const vers = () => { const o = JSON.parse(sh(ROOT, 'node', '-e', `import("${ROOT}/tools/demo/build-site.mjs").then(m => console.log(JSON.stringify(m.demoVersions(${JSON.stringify(SRC)}).versions)))`)); return o; };
   const v0 = vers(); log(v0.wordgo === '0.00' && v0.learn === '0.00' && v0.reader === '0.00', `没有 Demo 更新时与正式版同号：${JSON.stringify(v0)}`);
   commit('wordgo/wordgo.css', '\n/* t1 */\n', 'demo 更新 1：单词go');
@@ -28,7 +31,6 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
   commit('shared/press.css', '\n/* t2 */\n', 'demo 更新 2：共用');
   const v2 = vers(); log(v2.wordgo === '0.00b' && v2.learn === '0.00a' && v2.reader === '0.00a', `改共用文件：三个 App 各加一（${JSON.stringify(v2)}）`);
   // 大版本更新：main 上 0.01（从当时的 main 开一条线），demo 合入新的 main
-  const base = sh(ROOT, 'git', 'rev-parse', 'HEAD');
   git('checkout', '-q', '-b', 'rel', base); fs.writeFileSync(path.join(SRC, 'version.json'), '{ "release": "0.01" }\n'); fs.appendFileSync(path.join(SRC, 'learn/learn.css'), '\n/* released */\n');
   git('add', '-A'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', '0.01');
   git('checkout', '-q', 'demo'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'rel');
