@@ -172,7 +172,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est; out.adv = { est: ra.est, lo: ra.lo, hi: ra.hi };
   out.ph[2] = { items: Ta.used, sec: Ta.sec, unsure: Ta.unsure };
   // --- 词库测试（接在进阶测试后面；两种分段）---
-  const prod = prodBudget(book.length); const snaps = [...new Set([...BOOK_LEVELS, prod])].sort((a, b) => a - b);
+  const prod = prodBudget(E.bookCover(book, itemOf)); const snaps = [...new Set([...BOOK_LEVELS, prod])].sort((a, b) => a - b);
   for (const [name, groupOf] of [["词库", null], ["词库教育", eduGroup]]) {
     const Tk = E.newTest(BANK, "book", { seed: seed + (name === "词库" ? 2 : 3), book, itemOf, prev: Ta, opt: EOPT, groupOf });
     Tk.budget = snaps.at(-1); // 模拟里多跑到 300 题，产品题量那一刻另记

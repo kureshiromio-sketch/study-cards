@@ -1927,8 +1927,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
         const i = x && x.r <= 6000 ? opts.indexOf(x.sense) : -1;
         await p.click(i >= 0 ? `.test-card .opt[data-i="${i}"]` : '.test-card button[data-o="3"]'); n++; }
       const v = (await idbAll(p)).filter(x => x.kind === 'wgv' && x.data.kind === 'book');
-      const budget = E.bookBudget(cet4.length);
-      ok('T63 词库测试题数 = 词库 4%（100～300），完成写一条 kind=book 的记录（带词库 id）', n === budget && v.length === 1 && v[0].data.book === 'tag:cet4', `题数=${n} 应为 ${budget}`);
+      const budget = E.bookBudget(E.bookCover(cet4, itemOf));
+      ok('T63 词库测试题数 = 题库范围内词数的 4%（100～300），完成写一条 kind=book 的记录（带词库 id）', n === budget && v.length === 1 && v[0].data.book === 'tag:cet4', `题数=${n} 应为 ${budget}`);
       await p.click('#to-remove'); await p.waitForSelector('.tier-row');
       ok('T63 去除页依据改为「词库测试」', /依据：词库测试/.test(await p.textContent('#view')));
       await p.click('[data-tier="保守"]'); await p.waitForTimeout(400);

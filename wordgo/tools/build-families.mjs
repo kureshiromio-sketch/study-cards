@@ -32,7 +32,11 @@ const POS = { n: "n", v: "v", a: "adj" };
 // 题源：wordgo/data/en-test.json（「导入完整 ECDICT」线程做的，每个 BNC/COCA 词头一行）。考词头本身；of 非空的行（being 等）只在词头没有行时才用
 const T = JSON.parse(readFileSync(new URL("data/en-test.json", root)));
 const ci = n => T.cols.indexOf(n);
-const [cW, cLv, cPos, cShort, cFrq, cBnc, cForms, cOf, cSrc, cSent, cSense, cFrame] = ["w", "lv", "pos", "short", "frq", "bnc", "forms", "of", "src", "sent", "sense", "frame"].map(ci);
+const [cW, cLv, cPos, cShort, cFrq, cBnc, cForms, cOf, cSrc, cSent, cSense, cFrame, cScope] = ["w", "lv", "pos", "short", "frq", "bnc", "forms", "of", "src", "sent", "sense", "frame", "scope"].map(ci);
+// 题库范围（创始人 2026-12-16 定：内置词库用到的词族 + 15～25 级每级补到 200 族）。题源有 scope 列就用它；否则可用 --scope 词头列表文件（每行「词头<Tab>级别」）；都没有时不限
+const si = process.argv.indexOf("--scope");
+const scopeSet = cScope < 0 && si > 0 ? new Set(readFileSync(process.argv[si + 1], "utf8").split("\n").map(l => l.split("\t")[0].trim().toLowerCase()).filter(Boolean)) : null;
+const inScope = (head, t) => (cScope >= 0 ? !!t[cScope] : scopeSet ? scopeSet.has(head) : true);
 const allowAI = process.argv.includes("--allow-ai"); // src=ai 的补写释义要教研审过才出题，默认不用
 const needSent = cSent >= 0; // 有短句列以后，没写短句的词不出题
 const trow = new Map(); for (const r of T.rows) if (!r[cOf]) trow.set(r[cW], r); for (const r of T.rows) if (r[cOf] && !trow.has(r[cOf])) trow.set(r[cOf], r);
@@ -51,7 +55,7 @@ function frameOf(sent, w, forms) {
   const toks = sent.toLowerCase().replace(/[.?!]+$/, "").split(/\s+/).map(t => { const m = t.match(/^([^a-z']*)([a-z'-]+)([^a-z']*)$/); if (!m) return t; if (!hit && fs.has(m[2])) { hit = true; return m[1] + "_" + m[3]; } return m[1] + (m[2] === "an" ? "a" : m[2]) + m[3]; });
   return hit ? toks.join(" ") : "";
 }
-const fams = []; const rep = {}; const der = []; let untestable = 0, noHead = 0, noAI = 0, noSent = 0;
+const fams = []; const rep = {}; const der = []; let untestable = 0, noHead = 0, noAI = 0, noSent = 0, noScope = 0;
 for (let lv = 1; lv <= 25; lv++) {
   const lvl = [];
   for (const [h0, mem] of Object.entries(B.bands[String(lv)])) {
@@ -59,6 +63,7 @@ for (let lv = 1; lv <= 25; lv++) {
     // 教研 2026-12-13：只考词头本身（词头两个字母以下时用题源给的屈折形，be → being），不拿别的成员顶替；题源里没有这一行的词族不出题
     const t = trow.get(head);
     if (!t || names.has(head)) { untestable++; noHead++; continue; }
+    if (!inScope(head, t)) { untestable++; noScope++; continue; }
     if (t[cSrc] === "ai" && !allowAI) { untestable++; noAI++; continue; }
     if (needSent && !t[cSent]) { untestable++; noSent++; continue; }
     const inEn = [head, ...mem.map(lc)].filter((w, i, a) => a.indexOf(w) === i && row.has(w) && !names.has(w) && where.get(w)?.head === head);
@@ -74,10 +79,10 @@ for (let lv = 1; lv <= 25; lv++) {
   });
 }
 const excluded = [...row.keys()].filter(w => names.has(w) && !where.has(w));
-const out = { v: 1, src: "Nation (2017) BNC/COCA Level 6 word family lists 1.0.0，按 wordgo/tools/build-families.mjs 对照题源 en-test.json（ECDICT，MIT）和 en.json 改出", license: "CC-BY-SA-4.0", rep, der, excluded, dup: [...dup.entries()], fam: fams, untestable };
+const out = { v: 1, src: "Nation (2017) BNC/COCA Level 6 word family lists 1.0.0，按 wordgo/tools/build-families.mjs 对照题源 en-test.json（ECDICT，MIT）和 en.json 改出", license: "CC-BY-SA-4.0", rep, der, excluded, dup: [...dup.entries()], fam: fams, untestable, scope: cScope >= 0 ? "scope 列" : scopeSet ? "范围文件" : "不限" };
 writeFileSync(new URL("data/en-families.json", root), JSON.stringify(out));
 const matched = new Set([...fams.map(f => f[0]), ...Object.keys(rep)].filter(w => row.has(w)));
-console.log(`en.json ${row.size} 词，对上词族的 ${matched.size} 词；可测词族 ${fams.length}（不可测 ${untestable}）；重复出现的词 ${dup.size}；派生成员 ${der.length}`);
+console.log(`en.json ${row.size} 词，对上词族的 ${matched.size} 词；可测词族 ${fams.length}（不可测 ${untestable}，其中范围外 ${noScope}）；重复出现的词 ${dup.size}；派生成员 ${der.length}`);
 const ri = process.argv.indexOf("--report");
 if (ri > 0) {
   const per = Array.from({ length: 25 }, (_, i) => fams.filter(f => f[2] === i + 1).length);

@@ -21,6 +21,8 @@ export const KINDS = {
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
+// 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
+export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
 export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.06, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
@@ -104,7 +106,7 @@ export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev
     T.units = bookChunks(book, itemOf, groupOf).map(({ bws, ws }) => ({ ws, wt: bws.length, m0: 0.5, cnt: new Array(NC).fill(0), last: itemOf(bws.at(-1)).r }));
     T.grouped = !!groupOf;
     for (const u of T.units) { u.sc = new Map(); u.sw = new Map(); for (const w of u.ws) { const sI = segOf(bank.by.get(w).r); u.sw.set(sI, (u.sw.get(sI) || 0) + 1 / u.ws.length); if (!u.sc.has(sI)) u.sc.set(sI, new Array(NC).fill(0)); const c = T.ans.get(w); if (c != null) { u.cnt[c]++; u.sc.get(sI)[c]++; } } }
-    T.budget = bookBudget(book.length); T.firstPass = 0;
+    T.budget = bookBudget(bookCover(book, itemOf)); T.firstPass = 0;
   }
   refit(bank, T);
   return T;

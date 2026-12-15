@@ -1523,6 +1523,7 @@ async function testView(g, arg) {
       const b = bookById(bid); const adv = v3Tests().find(r => r.kind === "adv" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT);
       const full = adv && recFull(adv);
       if (!b || !full) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`; return; }
+      if (!V21.bookCover(bookWords(bid), bank.itemOf)) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>这个词库的词不在词汇量测试的题库范围内</p></div>`; return; }
       base.grouped = !!conf().eduSeg;
       base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full), groupOf: base.grouped ? eduGroup : null });
     } else base.T = V21.newTest(bank, kind, { seed });
@@ -1985,9 +1986,9 @@ async function removeView(g, id) {
   if (curLang === "ja") { V().innerHTML = `<div class="card center"><p>日语词库暂不提供按测验结果去除</p></div>`; return; }
   if (!bankNow()) { loading("正在下载题库…"); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; } if (g !== view.gen) return; }
   const bank = bankNow(); const rec = basisFor(b.id);
-  const bookN = bookWords(b.id).length; const nBook = V21.bookBudget(bookN);
+  const bookN = bookWords(b.id).length; const cover = V21.bookCover(bookWords(b.id), bank.itemOf); const nBook = Math.min(cover, V21.bookBudget(cover));
   const eduRow = `<label class="row-switch"><span class="grow">按教育体系分段</span><input type="checkbox" id="rm-edu" ${conf().eduSeg ? "checked" : ""}></label>`;
-  const bookBtn = `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">词库测试</button><p class="muted small test-desc">约 ${nBook} 题，结果更准确</p>`;
+  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">词库测试</button><p class="muted small test-desc">约 ${nBook} 题，结果更准确</p>`;
   if (!rec) {
     V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`;
     return;
@@ -2002,11 +2003,11 @@ async function removeView(g, id) {
         <button class="ghost small" data-tier="${x.k}" ${x.n ? "" : "disabled"}>去除</button></div>`).join("")}</div>
     <div class="card">${eduRow}${bookBtn}</div>`;
   $("#rm-edu").onchange = e => setConf({ eduSeg: e.target.checked });
-  $("#rm-book").onclick = () => { sfx("click"); location.hash = `#/test/book/${encodeURIComponent(b.id)}`; };
+  $("#rm-book") && ($("#rm-book").onclick = () => { sfx("click"); location.hash = `#/test/book/${encodeURIComponent(b.id)}`; });
   V().onclick = async ev => {
     const t = ev.target.closest("[data-tier]"); if (!t || t.disabled) return;
     const c0 = store.ctx(); const k = t.dataset.tier;
-    if (rec.kind !== "book") {
+    if (rec.kind !== "book" && cover) {
       const go = await confirmBox("只做了进阶测试。先做词库测试，去除得更准确", "去做词库测试", "直接去除");
       if (go === null || g !== view.gen) return;
       if (go) { location.hash = `#/test/book/${encodeURIComponent(b.id)}`; return; }

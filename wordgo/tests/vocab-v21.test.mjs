@@ -47,6 +47,15 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   ok("V10 词库测试题数 = 词库 4%（5000 词 → 200 题）", T.used === E.bookBudget(5000) && E.bookBudget(5000) === 200 && E.bookBudget(1000) === 100 && E.bookBudget(20000) === 300, `${T.used}`);
   const res = E.result(bank, T); const um = E.bookUnits(book, itemOf);
   ok("V11 单位归属按词库重算，和测验里一致", res.units.length === T.units.length && [...um.values()].every(i => i < res.units.length)); }
+// 题库范围外的词（创始人 2026-12-16：题库只含内置词库词族 + 高级别补充）：词库测试只测范围内的部分，题数按范围内词数算，范围外的词不去除
+{ const A = run("adv", 7, 6000); const inB = bank.list.filter(x => x.r <= 8000).map(x => x.w).slice(0, 2600); const out = Array.from({ length: 2400 }, (_, i) => "zzout" + i);
+  const book = []; for (let i = 0; i < 2600; i++) { book.push(inB[i]); if (i < 2400) book.push(out[i]); }
+  const T = E.newTest(bank, "book", { seed: 8, book, itemOf, prev: A }); let it, n = 0; while ((it = E.next(bank, T)) && n++ < 500) E.answer(bank, T, it, it.r <= 6000 ? 0 : 3, 6);
+  ok("V13 部分覆盖：题数按范围内词数（2600 → 104），能正常结束", E.bookCover(book, itemOf) === 2600 && T.used === E.bookBudget(2600) && E.status(T) === "ok", `${T.used} ${E.status(T)}`);
+  const rec = E.result(bank, T); const rm = E.removable(rec, book, itemOf, "激进");
+  ok("V14 部分覆盖：范围外的词不去除，范围内的照常去除", rm.length > 0 && rm.every(w => itemOf(w)), `${rm.length}`);
+  const small = inB.slice(0, 40).concat(out.slice(0, 500)); const T2 = E.newTest(bank, "book", { seed: 9, book: small, itemOf, prev: A }); n = 0; while ((it = E.next(bank, T2)) && n++ < 500) E.answer(bank, T2, it, 0, 6);
+  ok("V15 范围内只有 40 词：题目用完就停，不卡住", T2.used <= 40 && n <= 40 && !E.next(bank, T2), `${T2.used}`); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;
