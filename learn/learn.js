@@ -22,7 +22,7 @@ import { scheduleSound } from "./sounds.js";
 import { openMenu as openUIMenu, closeAllLayers, subTopHTML, settingsHomeHTML, SETTINGS_LABELS, segHTML, bindSeg, sliderHTML, bindSlider, displayHTML, bindDisplay, setBrightness, applyDark, syncNotice } from "../shared/ui.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
-const VERSION = "1.07a";
+const VERSION = "0.00";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
