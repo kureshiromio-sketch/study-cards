@@ -45,6 +45,11 @@ jobs:
         uses: denoland/setup-deno@v2   # 用真实 Deno 运行 Edge Function ai-proxy（tests/ai/deno-run.sh）
         with: { deno-version: v2.x }
       - if: needs.changes.outputs.code == 'true'
+        uses: actions/setup-python@v5   # Demo 版图标加角标（tools/demo/badge.py）要 Pillow
+        with: { python-version: '3.12' }
+      - if: needs.changes.outputs.code == 'true'
+        run: pip install --quiet pillow
+      - if: needs.changes.outputs.code == 'true'
         run: bash tests/run-all.sh logs
       - if: always() && needs.changes.outputs.code == 'true'
         uses: actions/upload-artifact@v4

@@ -35,6 +35,9 @@ jobs:
         continue-on-error: true
         uses: actions/checkout@v4
         with: { ref: demo, path: demo, fetch-depth: 0 }
+      - uses: actions/setup-python@v5   # tools/demo/badge.py 要 Pillow
+        if: steps.demo.outcome == 'success'
+        with: { python-version: '3.12' }
       - name: Demo 版
         if: steps.demo.outcome == 'success'
         continue-on-error: true
