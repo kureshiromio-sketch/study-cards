@@ -26,6 +26,8 @@ import * as E from "../vocab-test-v21.js";
 const root = new URL("../", import.meta.url);
 const d = JSON.parse(readFileSync(new URL("data/en.json", root)));
 const FAM = JSON.parse(readFileSync(new URL("data/en-families.json", root)));
+// 题库范围外（出不了题）的可测词族：只用来算按级外推的真值（教研 2026-12-16）
+const OOS = (() => { try { return JSON.parse(readFileSync(new URL("data/en-families-oos.json", root))).oos; } catch { return []; } })();
 const fakesAll = JSON.parse(readFileSync(new URL("data/en-fake.json", root)));
 const tagOf = new Map(d.rows.map(r => [r[0], r[3]])); const wordRank = new Map(d.rows.map(r => [r[0], r[4]]));
 const TAG = t => 1 << d.tags.indexOf(t);
@@ -104,7 +106,8 @@ function makeUser(gen, V50, s, seed) {
   const f = GENS[gen](V50, ur, s); const know = new Set();
   for (const rp of reps) if (ur() < f(rp, famRank.get(rp))) know.add(rp);
   const missDer = new Set(); for (const w of DER) if (know.has(repOf(w)) && ur() < OPT.derMiss) missDer.add(w);
-  return { know, knowsWord: w => know.has(repOf(w)) && !missDer.has(w) };
+  let oosKnown = 0; for (const [w, r] of OOS) if (ur() < f(w, r)) oosKnown++; // 用同一个随机流，放在最后，不改变题库词的认识情况
+  return { know, oosKnown, knowsWord: w => know.has(repOf(w)) && !missDer.has(w) };
 }
 // 作答：返回 { o: 0 答对 / 1 答错 / 2 不确定 / 3 不认识, t: 秒 }
 function respond(user, beh, rp, r) {
@@ -121,7 +124,7 @@ function calibrate(gen, book, target, s) {
 }
 
 // ---------- 测评（App 用的同一个模块 wordgo/vocab-test-v21.js）----------
-const BANK = E.makeBank(FAM.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8] })));
+const BANK = E.makeBank(FAM.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8] })), FAM.levelN);
 const itemOf = w => { const rp = repOf(w); return rp ? BANK.by.get(rp) || null : null; };
 const eduGroup = w => famEdu.get(repOf(w)) ?? LEVELS_EDU.length;
 
@@ -129,7 +132,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   const book = BOOKS[bookName], beh = RESP[resp];
   const user = makeUser(gen, V50, s, seed); const known = book.filter(user.knowsWord).length;
   const r = C.rng(seed * 31 + 5);
-  const out = { known, n: book.length, trueFam: user.know.size, m: {}, sel: {} };
+  const out = { known, n: book.length, trueFam: user.know.size, trueAll: user.know.size + user.oosKnown, m: {}, sel: {} };
   const tally = (rm, estOf) => { let ok = 0, bad = 0, es = 0; for (const w of rm) { if (user.knowsWord(w)) ok++; else bad++; if (estOf) es += estOf(w); } return [ok, bad, estOf && rm.size ? +(es / rm.size).toFixed(4) : null]; };
   const run = (T, onStep) => { let it; while ((it = E.next(BANK, T))) { const a = respond(user, beh, it.w, r); E.answer(BANK, T, it, a.o, a.t); onStep?.(T); } return E.status(T); };
   const recOf = T => ({ ...E.result(BANK, T), log: T.log });
@@ -153,7 +156,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   };
   // --- 基础测试（单独做，不接后面的测试）---
   const Tb = E.newTest(BANK, "basic", { seed, opt: EOPT }); const sb = run(Tb); const rb = E.result(BANK, Tb);
-  out.basic = { est: rb.est, lo: rb.lo, hi: rb.hi, items: Tb.used, sec: Math.round(Tb.sec), status: sb };
+  out.basic = { est: rb.est, lo: rb.lo, hi: rb.hi, ext: rb.ext, items: Tb.used, sec: Math.round(Tb.sec), status: sb };
   out.ph = { 1: { items: Tb.used, sec: Tb.sec, unsure: Tb.unsure } };
   // --- 旧版 V1 + 旧规则（参照；自评「认识」= 会选选项；假词按「不认识的词去猜」）---
   { const r1 = C.rng(seed * 37 + 11); const T1 = C.newTest(v1pools, fakesAll, seed); let it1, n = 0, items = 0, sec = 0;
@@ -169,7 +172,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   const sa = run(Ta, T => { if (ADV_LEVELS.includes(T.used)) snapshot("进阶" + T.used, T); });
   for (const x of ADV_LEVELS) if (!out.m[`进阶${x}@0.6`]) snapshot("进阶" + x, Ta);
   out.advItems = Ta.used; out.advStatus = sa; out.pickAdv = +(Ta.nopick / Ta.n).toFixed(3); out.wrongAdv = +(Ta.wrong / Ta.n).toFixed(3); out.lowAdv = sa === "ok" ? 0 : 1; out.gAdv = +E.guessRate(Ta).toFixed(3); out.fastAdv = +(Ta.fast / Ta.n).toFixed(3);
-  const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est; out.adv = { est: ra.est, lo: ra.lo, hi: ra.hi };
+  const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est; out.adv = { est: ra.est, lo: ra.lo, hi: ra.hi, ext: ra.ext };
   out.ph[2] = { items: Ta.used, sec: Ta.sec, unsure: Ta.unsure };
   // --- 词库测试（接在进阶测试后面；两种分段）---
   const prod = prodBudget(E.bookCover(book, itemOf)); const snaps = [...new Set([...BOOK_LEVELS, prod])].sort((a, b) => a - b);

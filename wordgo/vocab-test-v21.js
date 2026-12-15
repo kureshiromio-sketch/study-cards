@@ -37,14 +37,16 @@ const sig = x => 1 / (1 + Math.exp(-x));
 const lgt = x => { x = Math.min(0.999, Math.max(0.001, x)); return Math.log(x / (1 - x)); };
 const segOf = r => Math.floor((r - 1) / SEG);
 
-export function makeBank(items) {
+// levelN（可选）：每段（每级）的可测词族总数，含题库范围外的。有它时 result 另给按级外推的估计 ext
+export function makeBank(items, levelN = null) {
   const list = items.slice().sort((a, b) => a.r - b.r);
   const by = new Map(list.map(x => [x.w, x]));
-  const nSeg = segOf(list.at(-1).r) + 1;
+  const nSeg = Math.max(segOf(list.at(-1).r) + 1, levelN?.length || 0);
   const segs = Array.from({ length: nSeg }, (_, i) => ({ i, a: i * SEG + 1, b: (i + 1) * SEG, ws: [] }));
   for (const x of list) segs[segOf(x.r)].ws.push(x.w);
+  for (const s of segs) s.full = Math.max(s.ws.length, levelN?.[s.i] ?? s.ws.length);
   const mid = segs.map(s => s.ws.length ? Math.exp(s.ws.reduce((t, w) => t + Math.log(by.get(w).r), 0) / s.ws.length) : (s.a + s.b) / 2);
-  return { list, by, segs, mid, total: list.length };
+  return { list, by, segs, mid, total: list.length, totalFull: segs.reduce((t, s) => t + s.full, 0) };
 }
 
 function postW(m0, cnt, th, opt = OPT) {
@@ -164,11 +166,13 @@ export function result(bank, T) {
   refit(bank, T);
   const segs = T.segs.map((u, i) => { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); const s = bank.segs[i]; return { a: s.a, b: s.b, N: u.ws.length, n: u.cnt.reduce((x, y) => x + y, 0), p: +m.mean.toFixed(4), sd: +Math.sqrt(m.var).toFixed(4) }; });
   // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
-  let est = 0, v = 0; for (const s of segs) { est += s.N * s.p; v += s.N * s.sd; }
+  let est = 0, v = 0, ex = 0, vx = 0; segs.forEach((s, i) => { est += s.N * s.p; v += s.N * s.sd; const F = bank.segs[i].full ?? s.N; ex += F * s.p; vx += F * s.sd; });
   const z = 1.645 * v;
   const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(est), lo: Math.max(0, Math.round(est - z)), hi: Math.min(bank.total, Math.round(est + z)), total: bank.total,
     segs, th: { a: T.th.a.map(x => +x.toFixed(4)), b: T.th.b.map(x => +x.toFixed(4)) }, cv: T.cv.map(x => +x.toFixed(4)), guess: +guessRate(T).toFixed(3), fastShare: +(T.fast / Math.max(1, T.n)).toFixed(3),
     low: isLow(T), n: T.n, used: T.used, unsure: T.unsure, sec: Math.round(T.sec) };
+  // 按级外推（教研 2026-12-16）：每级估计认识率 × 这一级可测词族总数（含题库范围外）。用哪个给用户看待开发种子定
+  if (bank.totalFull && bank.totalFull !== bank.total) out.ext = { est: Math.round(ex), lo: Math.max(0, Math.round(ex - 1.645 * vx)), hi: Math.min(bank.totalFull, Math.round(ex + 1.645 * vx)), total: bank.totalFull };
   if (T.units) { // 每个单位：p 和它包含的题库项（scorer 按项查单位；按词频分的单位也记最后一项的排名）
     out.units = T.units.map(u => ({ last: u.last, N: u.wt, p: +moments(postW(u.m0, u.cnt, T.th, T.opt)).mean.toFixed(4) }));
     out.unitOfItem = {}; T.units.forEach((u, i) => { for (const w of u.ws) out.unitOfItem[w] = i; });

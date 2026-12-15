@@ -55,7 +55,7 @@ function frameOf(sent, w, forms) {
   const toks = sent.toLowerCase().replace(/[.?!]+$/, "").split(/\s+/).map(t => { const m = t.match(/^([^a-z']*)([a-z'-]+)([^a-z']*)$/); if (!m) return t; if (!hit && fs.has(m[2])) { hit = true; return m[1] + "_" + m[3]; } return m[1] + (m[2] === "an" ? "a" : m[2]) + m[3]; });
   return hit ? toks.join(" ") : "";
 }
-const fams = []; const rep = {}; const der = []; let untestable = 0, noHead = 0, noAI = 0, noSent = 0, noScope = 0;
+const fams = []; const rep = {}; const der = []; let untestable = 0, noHead = 0, noAI = 0, noSent = 0, noScope = 0; const levelN = [], oos = [];
 for (let lv = 1; lv <= 25; lv++) {
   const lvl = [];
   for (const [h0, mem] of Object.entries(B.bands[String(lv)])) {
@@ -63,15 +63,18 @@ for (let lv = 1; lv <= 25; lv++) {
     // 教研 2026-12-13：只考词头本身（词头两个字母以下时用题源给的屈折形，be → being），不拿别的成员顶替；题源里没有这一行的词族不出题
     const t = trow.get(head);
     if (!t || names.has(head)) { untestable++; noHead++; continue; }
-    if (!inScope(head, t)) { untestable++; noScope++; continue; }
-    if (t[cSrc] === "ai" && !allowAI) { untestable++; noAI++; continue; }
-    if (needSent && !t[cSent]) { untestable++; noSent++; continue; }
+    // 题源里有这一行的词族都算「可测词族」（进每级的总数 levelN、按级外推用）；出不了题的（范围外、补写释义未审、没有短句）进 oos，只在模拟里算真值
+    const fq0 = t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7;
+    let why = !inScope(head, t) ? "scope" : t[cSrc] === "ai" && !allowAI ? "ai" : needSent && !t[cSent] ? "sent" : "";
+    if (why) { untestable++; if (why === "scope") noScope++; else if (why === "ai") noAI++; else noSent++; lvl.push({ rep: t[cW], head, fq: fq0, oos: true }); continue; }
     const inEn = [head, ...mem.map(lc)].filter((w, i, a) => a.indexOf(w) === i && row.has(w) && !names.has(w) && where.get(w)?.head === head);
     const fq = t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7;
     lvl.push({ rep: t[cW], head, inEn, fq, t });
   }
   lvl.sort((a, b) => a.fq - b.fq || (a.rep < b.rep ? -1 : 1));
+  levelN.push(lvl.length);
   lvl.forEach((f, i) => {
+    if (f.oos) { oos.push([f.rep, (lv - 1) * 1000 + i + 1, lv]); return; }
     const sense = cSense >= 0 && f.t[cSense] ? f.t[cSense] : f.t[cShort];
     const sent = cSent >= 0 ? f.t[cSent] || "" : "";
     fams.push([f.rep, (lv - 1) * 1000 + i + 1, lv, f.head, f.inEn.length, f.t[cPos], sense, sent, cFrame >= 0 ? f.t[cFrame] || "" : frameOf(sent, f.rep, f.t[cForms])]); // 题源有 frame 列就用题源的
@@ -79,8 +82,10 @@ for (let lv = 1; lv <= 25; lv++) {
   });
 }
 const excluded = [...row.keys()].filter(w => names.has(w) && !where.has(w));
-const out = { v: 1, src: "Nation (2017) BNC/COCA Level 6 word family lists 1.0.0，按 wordgo/tools/build-families.mjs 对照题源 en-test.json（ECDICT，MIT）和 en.json 改出", license: "CC-BY-SA-4.0", rep, der, excluded, dup: [...dup.entries()], fam: fams, untestable, scope: cScope >= 0 ? "scope 列" : scopeSet ? "范围文件" : "不限" };
+const out = { v: 1, src: "Nation (2017) BNC/COCA Level 6 word family lists 1.0.0，按 wordgo/tools/build-families.mjs 对照题源 en-test.json（ECDICT，MIT）和 en.json 改出", license: "CC-BY-SA-4.0", rep, der, excluded, dup: [...dup.entries()], fam: fams, levelN, untestable, scope: cScope >= 0 ? "scope 列" : scopeSet ? "范围文件" : "不限" };
 writeFileSync(new URL("data/en-families.json", root), JSON.stringify(out));
+// 出不了题的可测词族（词头、排名、级别）：App 不用，只给模拟器算按级外推的真值
+writeFileSync(new URL("data/en-families-oos.json", root), JSON.stringify({ v: 1, src: out.src, license: out.license, oos }));
 const matched = new Set([...fams.map(f => f[0]), ...Object.keys(rep)].filter(w => row.has(w)));
 console.log(`en.json ${row.size} 词，对上词族的 ${matched.size} 词；可测词族 ${fams.length}（不可测 ${untestable}，其中范围外 ${noScope}）；重复出现的词 ${dup.size}；派生成员 ${der.length}`);
 const ri = process.argv.indexOf("--report");

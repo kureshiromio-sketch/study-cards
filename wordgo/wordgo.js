@@ -1444,10 +1444,10 @@ function loadBank(L = curLang) {
   if (banks[L]) return Promise.resolve(banks[L]);
   return bankPromises[L] ||= (async () => {
     const dict = await loadDict(L).then(() => dicts[L]);
-    let items, rep = null;
+    let items, rep = null, levelN = null;
     if (L === "en") {
       const r = await fetch("data/en-families.json"); if (!r.ok) throw new Error("题库下载失败（" + r.status + "）");
-      const F = await r.json(); rep = F.rep || {};
+      const F = await r.json(); rep = F.rep || {}; levelN = F.levelN || null;
       items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8] }));
     } else {
       const ws = dict.pools.flat().map(w => dict.byWord.get(w)).filter(Boolean).sort((a, b) => a.rank - b.rank);
@@ -1455,7 +1455,7 @@ function loadBank(L = curLang) {
         return { w: e.w, r: i + 1, pos: e.pos, sense: (e.mean || "").split("\n")[0], read: L === "ja" && !e.hz && e.ph && HAN.test(h) ? e.ph : "" }; }).filter(x => x.sense);
     }
     if (!items.length) throw new Error("暂无题库");
-    const bank = V21.makeBank(items); bank.hash = fnv(items.map(x => x.w + ":" + x.r).join("|"));
+    const bank = V21.makeBank(items, levelN); bank.hash = fnv(items.map(x => x.w + ":" + x.r).join("|"));
     bank.itemOf = L === "en" ? (w => bank.by.get(rep[w] || w) || null) : (w => bank.by.get(w) || null);
     return (banks[L] = bank);
   })().catch(e => { delete bankPromises[L]; throw e; });
