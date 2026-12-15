@@ -547,3 +547,97 @@ html[data-theme="dark"] .est-card .est { flex-wrap: wrap; align-items: flex-end;
 html[data-theme="dark"] .est-card .est span { flex: 0 0 100%; font-size: 14px; color: var(--muted); }
 html[data-theme="dark"] .est-card .small-link { font-size: 14px; margin: 0 0 6px auto; white-space: nowrap; }
 .est-card .small-link { white-space: nowrap; }
+
+/* ---------- 词汇量测试选择页和测试介绍（#120，照设计师试玩页） ---------- */
+.vt-pick h3 { margin: 0 0 4px; font-size: 18px; }
+.vt-pick p { margin: 0 0 2px; font-size: 14px; }
+button.big2 { width: 100%; min-height: 52px; font-size: 18px; margin-top: 12px; font-weight: 700; }
+.link-btn { display: block; margin: 6px auto 0; border: 0; background: none; color: var(--accent); font-size: 14px; padding: 10px 6px; min-height: 0; box-shadow: none; }
+body.vti-open { overflow: hidden; }
+.vti { position: fixed; inset: 0; z-index: 60; max-width: 680px; margin: 0 auto; background: var(--bg); color: var(--text); display: flex; flex-direction: column;
+  transform: translateY(100%); transition: transform .38s cubic-bezier(.2,.9,.3,1.05); padding-top: env(safe-area-inset-top); }
+.vti.on { transform: none; }
+.vti.out { transform: translateY(100%); }
+.vti.still, .vti.still * { transition: none !important; animation: none !important; }
+.vti-head { display: flex; align-items: center; padding: 14px 8px 0 18px; min-height: 52px; }
+.vti-head b { font-size: 16px; }
+.vti-skip { margin-left: auto; border: 0; background: none; color: var(--accent); font-size: 15px; padding: 10px 12px; min-height: 0; box-shadow: none; }
+.vti-vp { flex: 1; min-height: 0; overflow: hidden; position: relative; touch-action: pan-y; }
+.vti-track { display: flex; height: 100%; will-change: transform; }
+.vti-slide { flex: 0 0 100%; padding: 14px 18px; display: flex; min-width: 0; }
+.vti-sc { flex: 1; min-height: 0; overflow: hidden; background: var(--card); border-radius: 24px; padding: 26px 22px; display: flex; flex-direction: column; transition: transform .35s, opacity .35s; }
+html[data-theme="light"] .vti-sc { box-shadow: 0 4px 16px rgba(0,35,102,.08); }
+.vti-slide:not(.cur) .vti-sc { transform: scale(.94); opacity: .6; }
+.vti-slide:last-child .vti-sc { overflow-y: auto; touch-action: pan-y; }
+.vti-sc h2 { margin: 0 0 10px; font-size: 24px; }
+.vti-sc p { margin: 0 0 12px; font-size: 16px; line-height: 1.75; }
+.vti-sc .src { margin-top: auto; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 10px; }
+.vti .types { display: grid; gap: 10px; margin: 4px 0 14px; }
+.vti .types div { background: var(--accent-soft); border-radius: 14px; padding: 10px 14px; }
+.vti .types b { display: block; font-size: 16px; } .vti .types span { font-size: 14px; color: var(--muted); }
+.vti-pick { background: var(--accent-soft); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+.vti-pick p { margin: 2px 0 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.vti-pick button { margin-top: 10px; min-height: 46px; font-size: 16px; }
+.vti-foot { padding: 6px 18px calc(18px + env(safe-area-inset-bottom)); }
+.vti-dots { display: flex; justify-content: center; gap: 7px; margin: 4px 0 12px; }
+.vti-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--line); transition: width .3s, background .3s; }
+.vti-dots i.on { width: 22px; background: var(--btn); }
+.vti-nav { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+.vti-nav button { min-height: 52px; margin: 0; width: 100%; }
+.vti-nav button:disabled { opacity: .45; }
+.vti-ill { height: 178px; margin: -4px 0 16px; border-radius: 18px; background: var(--accent-soft); position: relative; overflow: hidden; flex: 0 0 auto; }
+.vti-ill.ill6 { height: 104px; display: flex; justify-content: center; align-items: center; }
+.vti-ill.ill6 .vti-char { position: relative; width: 96px; height: 96px; left: auto; bottom: auto; }
+@media (max-height: 700px) { .vti-ill { height: 150px; } .vti-ill.ill6 { height: 76px; } .vti-ill.ill6 .vti-char { width: 70px; height: 70px; } .vti-sc { padding: 18px; } .vti-sc p { line-height: 1.6; } }
+/* 1 模拟答题 */
+.vti .q1 { position: absolute; inset: 12px 14px; }
+.vti .q1 .w { font-weight: 800; font-size: 17px; color: var(--accent); } .vti .q1 .s { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.vti .q1 .os, .vti .hon .os { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vti .q1 .o { background: var(--card); border-radius: 10px; font-size: 13px; padding: 6px 10px; border: 1.5px solid var(--line); transition: background .25s, color .25s, border-color .25s, transform .3s cubic-bezier(.2,.9,.3,1.5); }
+.vti .q1 .o.ok { background: #1FA971; border-color: #1FA971; color: #fff; transform: scale(1.04); }
+.vti .q1 .ex { display: flex; gap: 6px; margin-top: 6px; } .vti .q1 .ex span { flex: 1; text-align: center; font-size: 12px; border-radius: 10px; padding: 4px 0; color: var(--muted); border: 1.5px dashed var(--line); }
+.vti .finger { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: rgba(30,144,255,.35); border: 2px solid #1E90FF; left: 70%; top: 120%; transition: left .7s cubic-bezier(.4,0,.2,1), top .7s cubic-bezier(.4,0,.2,1), transform .15s; pointer-events: none; }
+.vti .finger.tap { transform: scale(.75); }
+/* 2 词族 */
+.vti .fam { position: absolute; inset: 0; } .vti .fam svg { position: absolute; inset: 0; }
+.vti .fam line { stroke: var(--btn); stroke-width: 2; stroke-dasharray: 120; stroke-dashoffset: 120; transition: stroke-dashoffset .5s ease-out; }
+.vti .fam .n { position: absolute; transform: translate(-50%,-50%) scale(0); background: var(--card); border-radius: 14px; padding: 3px 10px; font-size: 13px; font-weight: 600; border: 1.5px solid var(--line); transition: transform .4s cubic-bezier(.2,.9,.3,1.45); white-space: nowrap; }
+.vti .fam .n.c { background: var(--btn); color: #fff; border-color: var(--btn); font-size: 15px; padding: 5px 14px; }
+.vti .fam .cap { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; font-size: 12px; color: var(--accent); font-weight: 700; opacity: 0; transition: opacity .4s; }
+.vti .go .fam line { stroke-dashoffset: 0; } .vti .go .fam .n { transform: translate(-50%,-50%) scale(1); } .vti .go .fam .cap { opacity: 1; }
+/* 3 自适应 */
+.vti .ad { position: absolute; inset: 14px 16px 12px 34px; }
+.vti .ad .ax { position: absolute; left: -22px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: var(--muted); }
+.vti .ad .band { position: absolute; left: 0; right: 0; top: 38%; height: 22%; background: rgba(255,197,49,.28); border-radius: 8px; opacity: 0; transition: opacity .5s; }
+.vti .ad .band b { position: absolute; right: 6px; top: calc(100% + 4px); font-size: 11px; color: var(--pop-text); }
+.vti .ad .pt { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: #fff; transform: scale(0); transition: transform .3s cubic-bezier(.2,.9,.3,1.5); }
+.vti .ad .pt.y { background: #1FA971; } .vti .ad .pt.n { background: #E0573C; } .vti .ad .pt.on { transform: scale(1); }
+.vti .ad svg { position: absolute; inset: 0; overflow: visible; width: 100%; height: 100%; } .vti .ad polyline { fill: none; stroke: var(--line); stroke-width: 2; }
+/* 4 如实作答 */
+.vti .hon { position: absolute; inset: 14px 16px; display: flex; gap: 8px; align-items: stretch; }
+.vti .hon .who { flex: 0 0 92px; position: relative; }
+.vti .hon .qa { flex: 1; min-width: 0; }
+.vti .hon .os { opacity: .55; }
+.vti .hon .o { background: var(--card); border-radius: 10px; font-size: 12px; padding: 6px 8px; border: 1.5px solid var(--line); position: relative; }
+.vti .hon .ex { display: flex; gap: 8px; margin-top: 10px; }
+.vti .hon .ex span { flex: 1; position: relative; text-align: center; font-size: 13px; font-weight: 700; border-radius: 10px; padding: 6px 0; background: var(--card); border: 1.5px solid var(--line); }
+.vti .hon svg.mk { position: absolute; inset: -6px -8px; width: calc(100% + 16px); height: calc(100% + 12px); overflow: visible; pointer-events: none; }
+.vti .hon svg.mk path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; transition: stroke-dashoffset .6s ease-out; }
+.vti .hon .x path { stroke: #E0573C; } .vti .hon .c path { stroke: #1FA971; }
+.vti .hon .td { position: absolute; left: 52px; top: 40px; width: 30px; height: 20px; }
+.vti .hon .td i { position: absolute; border-radius: 50%; background: var(--card); border: 1.5px solid var(--line); opacity: 0; transition: opacity .25s; }
+.vti .hon .td i:nth-child(1) { width: 6px; height: 6px; left: 0; bottom: 0; } .vti .hon .td i:nth-child(2) { width: 9px; height: 9px; left: 8px; bottom: 6px; } .vti .hon .td i:nth-child(3) { width: 12px; height: 12px; left: 18px; bottom: 14px; }
+.vti .hon .think { position: absolute; left: 4px; top: -2px; white-space: nowrap; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 3px 10px; font-size: 12px; color: var(--text); opacity: 0; transform: scale(.6); transform-origin: 70% 100%; transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.3,1.4); z-index: 2; }
+.vti-char { position: absolute; left: -6px; bottom: -14px; width: 100px; height: 100px; background: url(icons/gull/mascot.svg) center/contain no-repeat; transform-origin: 50% 90%; animation: vti-ponderG 2.4s ease-in-out infinite; }
+html[data-skin="dog"] .vti-char { background-image: url(icons/dog/mascot.svg); animation-name: vti-ponder; }
+@keyframes vti-ponderG { 0%, 100% { transform: scaleX(-1) rotate(4deg); } 50% { transform: scaleX(-1) rotate(-4deg) translateY(-2px); } }
+@keyframes vti-ponder { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-2px); } }
+.vti.still .vti-char { transform: scaleX(-1); } html[data-skin="dog"] .vti.still .vti-char { transform: none; }
+/* 5 测试类型 */
+.vti .ty { position: absolute; inset: 16px; }
+.vti .ty .r { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; opacity: 0; transform: translateX(-14px); transition: opacity .4s, transform .45s cubic-bezier(.2,.9,.3,1.2); }
+.vti .ty .r span { width: 56px; font-size: 13px; font-weight: 700; }
+.vti .ty .r i { height: 16px; border-radius: 8px; background: var(--btn); width: 0; transition: width .8s cubic-bezier(.2,.8,.3,1); }
+.vti .ty .r i.dash { background: repeating-linear-gradient(90deg, var(--btn) 0 10px, #7CBCFF 10px 14px); }
+.vti .ty .r em { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.vti .go .ty .r { opacity: 1; transform: none; }
