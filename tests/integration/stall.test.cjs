@@ -4,7 +4,8 @@ const { chromium } = require('playwright');
 const fake = require('./fake-supabase.cjs');
 const UID = '11111111-1111-4111-8111-111111111111';
 const ROOT = 'http://localhost:8765/';
-const APPS = [['wordgo/', '词汇量测试'], ['learn/', '暂无学习项目'], ['reader/', '书架为空'], ['', '还没有项目']];
+// 单词go 新用户第一次打开是新语言引导的欢迎页（#104）
+const APPS = [['wordgo/', 'Hello, English'], ['learn/', '暂无学习项目'], ['reader/', '书架为空'], ['', '还没有项目']];
 const ONLY = process.env.ONLY || ''; // ONLY=S4 只跑第 3 组
 const results = []; const ok = (n, c, i = '') => { results.push({ n, c }); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}  ${i}`); };
 async function setup(b) {
