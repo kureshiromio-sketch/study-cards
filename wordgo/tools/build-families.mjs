@@ -10,7 +10,7 @@
 //   5. 一个词出现在两个以上词族里：记进 dup，归到先出现（级别最低）的词族。
 //   6. 成员分「屈折」和「派生」：词头的屈折变化（en.json 的 forms 列，或规则 -s/-es/-ies/-ed/-d/-ied/-ing/-er/-est）算屈折，其余算派生（模拟里派生词有 5% 不认识用）。
 // 输出：{ v, src, license, rep: {en.json 的词: 代表词}（只列和代表不同的）, der: [派生成员], excluded: [人名], dup: [[词, [词头…]]],
-//         fam: [[代表词, 词族排名, 级别, 词头, 族里在 en.json 的词数, 词性, 正确项, 短句, 句式]], untestable: 不可测词族数 }
+//         fam: [[代表词, 词族排名, 级别, 词头, 族里在 en.json 的词数, 词性, 正确项, 短句, 句式, 干扰项1, 干扰项2, 易猜]], levelN: 每级可测词族数（含范围外）, untestable: 不可测词族数 }
 import { readFileSync, writeFileSync } from "node:fs";
 const root = new URL("../", import.meta.url);
 const src = process.argv[2]; if (!src || src.startsWith("--")) { console.error("用法：node build-families.mjs 原表.json [--report 报告.md]"); process.exit(1); }
@@ -32,7 +32,7 @@ const POS = { n: "n", v: "v", a: "adj" };
 // 题源：wordgo/data/en-test.json（「导入完整 ECDICT」线程做的，每个 BNC/COCA 词头一行）。考词头本身；of 非空的行（being 等）只在词头没有行时才用
 const T = JSON.parse(readFileSync(new URL("data/en-test.json", root)));
 const ci = n => T.cols.indexOf(n);
-const [cW, cLv, cPos, cShort, cFrq, cBnc, cForms, cOf, cSrc, cSent, cSense, cFrame, cScope] = ["w", "lv", "pos", "short", "frq", "bnc", "forms", "of", "src", "sent", "sense", "frame", "scope"].map(ci);
+const [cW, cLv, cPos, cShort, cFrq, cBnc, cForms, cOf, cSrc, cSent, cSense, cFrame, cScope, cD1, cD2, cLeak] = ["w", "lv", "pos", "short", "frq", "bnc", "forms", "of", "src", "sent", "sense", "frame", "scope", "d1", "d2", "leak"].map(ci);
 // 题库范围（创始人 2026-12-16 定：内置词库用到的词族 + 15～25 级每级补到 200 族）。题源有 scope 列就用它；否则可用 --scope 词头列表文件（每行「词头<Tab>级别」）；都没有时不限
 const si = process.argv.indexOf("--scope");
 const scopeSet = cScope < 0 && si > 0 ? new Set(readFileSync(process.argv[si + 1], "utf8").split("\n").map(l => l.split("\t")[0].trim().toLowerCase()).filter(Boolean)) : null;
@@ -65,7 +65,8 @@ for (let lv = 1; lv <= 25; lv++) {
     if (!t || names.has(head)) { untestable++; noHead++; continue; }
     // 题源里有这一行的词族都算「可测词族」（进每级的总数 levelN、按级外推用）；出不了题的（范围外、补写释义未审、没有短句）进 oos，只在模拟里算真值
     const fq0 = t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7;
-    let why = !inScope(head, t) ? "scope" : t[cSrc] === "ai" && !allowAI ? "ai" : needSent && !t[cSent] ? "sent" : "";
+    // 有 scope 列时 scope = 1 就是教研复核过、要出题的（含补写释义的行）；没有时 src=ai 的行要 --allow-ai 才出题
+    let why = !inScope(head, t) ? "scope" : cScope < 0 && t[cSrc] === "ai" && !allowAI ? "ai" : needSent && !t[cSent] ? "sent" : "";
     if (why) { untestable++; if (why === "scope") noScope++; else if (why === "ai") noAI++; else noSent++; lvl.push({ rep: t[cW], head, fq: fq0, oos: true }); continue; }
     const inEn = [head, ...mem.map(lc)].filter((w, i, a) => a.indexOf(w) === i && row.has(w) && !names.has(w) && where.get(w)?.head === head);
     const fq = t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7;
@@ -77,7 +78,8 @@ for (let lv = 1; lv <= 25; lv++) {
     if (f.oos) { oos.push([f.rep, (lv - 1) * 1000 + i + 1, lv]); return; }
     const sense = cSense >= 0 && f.t[cSense] ? f.t[cSense] : f.t[cShort];
     const sent = cSent >= 0 ? f.t[cSent] || "" : "";
-    fams.push([f.rep, (lv - 1) * 1000 + i + 1, lv, f.head, f.inEn.length, f.t[cPos], sense, sent, cFrame >= 0 ? f.t[cFrame] || "" : frameOf(sent, f.rep, f.t[cForms])]); // 题源有 frame 列就用题源的
+    fams.push([f.rep, (lv - 1) * 1000 + i + 1, lv, f.head, f.inEn.length, f.t[cPos], sense, sent, cFrame >= 0 ? f.t[cFrame] || "" : frameOf(sent, f.rep, f.t[cForms]),
+      cD1 >= 0 ? f.t[cD1] || null : null, cD2 >= 0 ? f.t[cD2] || null : null, cLeak >= 0 && f.t[cLeak] ? 1 : 0]); // 题源有 frame 列就用题源的；d1/d2 = 固定的两组干扰项，leak = 易猜题
     for (const w of f.inEn) { if (w !== f.rep) rep[w] = f.rep; if (w !== f.head && w !== f.rep && !isInfl(w, f.head)) der.push(w); }
   });
 }
