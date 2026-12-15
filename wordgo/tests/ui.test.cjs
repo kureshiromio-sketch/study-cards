@@ -104,7 +104,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500);
     const before = st.bodies.length;
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500); // 选完回到学习计划页（#73）
+    await p.waitForFunction(() => !/lex/.test(location.hash)); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(2500); // 选完回到来的页面（#105），不再固定回学习计划页
     const words = st.bodies.slice(before).flatMap(b => [...b.messages[1].content.matchAll(/^\d+\. (.+?)(?: — | \(|$)/gm)].map(m => m[1]));
     const gre = await p.evaluate(async ws => { const d = await (await fetch('data/en.json')).json(); const m = new Map(d.rows.map(x => [x[0], x[3]])); return ws.filter(w => (m.get(w) & (1 << 7)) > 0).length; }, words);
     ok('T36 换词库后立即为新词库的词请求例句（和旧词库重合、已备好的不重复请求）', words.length >= 5 && gre === words.length, `${gre}/${words.length}`);
@@ -147,12 +147,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next');
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:gre"]');
-    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w'); // 选完回到学习计划页（#73）
+    await p.waitForFunction(() => !/lex/.test(location.hash)); await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .w'); // 选完回到来的页面（#105），不再固定回学习计划页
     const word = (await p.textContent('.study-card .w')).toLowerCase();
     const isGre = await p.evaluate(async w => { const d = await (await fetch('data/en.json')).json(); const r = d.rows.find(x => x[0] === w); return !!r && (r[3] & (1 << 7)) > 0; }, word);
     ok('T08 换到 GRE 后，新一轮的词来自 GRE（不混入四级的旧一轮）', isGre, word);
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('.bookrow[data-id="tag:cet4"]');
-    await p.waitForSelector('#pl-round'); await p.goto(BASE); await p.waitForSelector('#go-learn'); // 选完回到学习计划页（#73）
+    await p.waitForFunction(() => !/lex/.test(location.hash)); await p.goto(BASE); await p.waitForSelector('#go-learn'); // 选完回到来的页面（#105），不再固定回学习计划页
     ok('T08 换回四级：显示「继续学习」，接着上次那一轮', (await p.textContent('#go-learn')).includes('继续学习'));
     await c.close(); }
 
@@ -197,11 +197,11 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const gaps = secs.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - secs[i].getBoundingClientRect().bottom));
       const ss = [...document.querySelectorAll('#reveal .all-sents .s')];
       return { grpBorder: cs(g).borderTopWidth, radius: cs(g).borderTopLeftRadius, bgs: [...new Set(secs.map(e => cs(e).backgroundColor))].length, gaps, order: secs.map(e => [...e.classList].find(k => /^ws-/.test(k))),
-        chips: document.querySelectorAll('#reveal .chip-h').length, sents: ss.length, firstCur: ss[0]?.classList.contains('cur'), curEn: document.querySelector('.sent-card .sent-en').textContent.trim(), firstEn: ss[0]?.querySelector('.s-txt').textContent.trim(),
+        chips: document.querySelectorAll('#reveal .chip-h').length, sents: ss.length, firstCur: ss[0]?.classList.contains('cur'), curEn: document.querySelector('#reveal .all-sents .s.cur .s-txt')?.textContent.trim(), noSent: !document.querySelector('.sent-card'), firstEn: ss[0]?.querySelector('.s-txt').textContent.trim(),
         speakers: document.querySelectorAll('#reveal .say1, #reveal button.say-w').length, swap: !!document.querySelector('.swap'), tag: !!document.querySelector('#reveal .all-sents .tag'),
         vb: !!document.querySelector('#reveal .wline #to-vb'), actsVb: !!document.querySelector('#reveal .word-acts #to-vb, #reveal .word-acts .act-vb'), acts: document.querySelectorAll('#reveal .word-acts button').length }; });
     ok('T51 分栏组：1px 外框、圆角 14、栏紧贴（无空隙）、只用一种底色；顺序 释义（首行本句）→ 词根词源 → 例句（卡片 v3）', lay.grpBorder === '1px' && lay.radius === '14px' && lay.bgs === 1 && lay.gaps.every(g => g <= 0) && JSON.stringify(lay.order) === JSON.stringify(['ws-mean', 'ws-ety', 'ws-ex']), JSON.stringify(lay));
-    ok('T51 不显示任何栏名标签；答题后也是 3 个例句，第 1 句是本题句子', lay.chips === 0 && lay.sents === 3 && lay.firstCur && lay.firstEn === lay.curEn, JSON.stringify(lay));
+    ok('T51 不显示任何栏名标签；答题后也是 3 个例句，第 1 句是本题句子', lay.chips === 0 && lay.sents === 3 && lay.firstCur && lay.firstEn === lay.curEn && lay.noSent, JSON.stringify(lay));
     ok('T51 没有喇叭图标、「更换」按钮和词义小标签', lay.speakers === 0 && !lay.swap && !lay.tag, JSON.stringify(lay));
     ok('T51 单词行右上角是书签按钮；卡片下方只有「标记为已掌握」', lay.vb && !lay.actsVb && lay.acts === 1, JSON.stringify(lay));
     const eye0 = await p.$eval('#reveal .s-eye', e => ({ exp: e.getAttribute('aria-expanded'), label: e.getAttribute('aria-label'), hidden: e.closest('.s').querySelector('.s-more').hidden }));
@@ -353,7 +353,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close(); }
   // T53 数据来源页（#67）：设置 › 关于 › 数据来源，列出各来源、用途、许可和署名文字
   { const { c, p } = await ctx({ items: base([], 1) });
-    await p.goto(BASE + '#/settings'); await p.click('.setlist a[href="#/settings/about"]');
+    await p.goto(BASE + '#/settings'); await p.click('.ui-setlist a[href="#/settings/about"]');
     await p.waitForSelector('a[href="#/settings/sources"]'); await p.click('a[href="#/settings/sources"]'); await p.waitForSelector('.src-card');
     const cards = await p.$$eval('.src-card', a => a.map(x => ({ h: x.querySelector('h3').textContent, t: x.innerText, links: [...x.querySelectorAll('a')].map(l => l.href) })));
     const groups = await p.$$eval('#view .section-title', a => a.map(x => x.textContent));
@@ -583,7 +583,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p, st } = await ctx({ items: base([], 1) });
     let release; st.hold = new Promise(r => release = r);
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.gen-wait');
-    await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-on'); release(); await p.waitForTimeout(1500);
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#ai-on'); release(); await p.waitForTimeout(1500);
     ok('T18 离开学习页：进行中的生成不取消，结果保存', (await idbAll(p)).filter(x => x.kind === 'wgs').length > 0);
     await c.close(); }
 
@@ -608,7 +608,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForFunction(() => /上限/.test(document.querySelector('.all-sents')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
     await p.waitForTimeout(1500);
     ok('T12 云端每日上限 2 次：到上限后不再请求、不重试，并显示云端的提示', st.calls === 2 && /已达到每日请求上限（2 次）/.test(await p.textContent('.all-sents')), `calls=${st.calls} ${await p.textContent('.all-sents')}`);
-    await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save');
+    await p.goto(BASE + '#/settings/account'); await p.waitForSelector('#ai-save');
     const t = await p.textContent('#view');
     ok('T12 AI 服务页不再有本机的例句请求上限、预加载数、今日例句请求', !/例句每日请求上限|例句预加载数|今日例句请求/.test(t) && !(await p.$('#cap')) && !(await p.$('#prefetch')));
     await p.screenshot({ path: '/tmp/wordgo-u-settings.png', fullPage: true });
@@ -662,12 +662,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
 
   // T24 设置首页只有分类入口；不显示版本号、不放其他 App 的链接
   { const { c, p } = await ctx({ items: base([], 1) });
-    await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist');
-    const entries = await p.$$eval('.setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
-    ok('T24 设置首页只有 5 个分类入口（#67 加「关于」）', JSON.stringify(entries) === JSON.stringify(['学习', '显示', 'AI 服务', '账号与同步', '关于']), JSON.stringify(entries));
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist');
+    const entries = await p.$$eval('.ui-setlist a', a => a.map(x => x.textContent.replace('›', '').trim()));
+    ok('T24 设置首页分类入口：学习 → 显示 → 声音 → 账号与同步 → 关于（#46 共用顺序；#67 加「关于」；#30 AI 服务并入账号与同步）', JSON.stringify(entries) === JSON.stringify(['学习', '显示', '声音', '账号与同步', '关于']), JSON.stringify(entries));
     ok('T24 设置首页没有输入控件', (await p.$$('#view input, #view select')).length === 0);
     let bad = [];
-    for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/ai', '#/settings/account', '#/settings/about', '', '#/books', '#/lex', '#/plan']) {
+    for (const h of ['#/settings', '#/settings/study', '#/settings/display', '#/settings/sound', '#/settings/ai', '#/settings/account', '#/settings/about', '', '#/books', '#/lex', '#/plan']) {
       await p.goto(BASE + h); await p.waitForTimeout(600);
       const t = await p.evaluate(() => document.body.innerText);
       if (/1\.0\d[a-z]?|版本|刷题|书读|当前生效|测试一下/.test(t)) bad.push(h);
@@ -676,8 +676,18 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T24 各页面不显示版本号、其他 App 名称或跳转链接', bad.length === 0, bad.join(','));
     await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
     ok('T24 「学习」设置页不再放学习计划', !/学习计划|每轮|每日新词上限/.test(await p.textContent('#view')));
-    await p.goto(BASE + '#/settings'); await p.waitForSelector('.setlist'); await p.screenshot({ path: '/tmp/wordgo-u-settings.png' });
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist'); await p.screenshot({ path: '/tmp/wordgo-u-settings.png' });
     await p.goto(BASE + '#/settings/ai'); await p.waitForSelector('#ai-save'); await p.screenshot({ path: '/tmp/wordgo-u-settings-ai.png', fullPage: true });
+    // T90 AI 服务并入「账号与同步」（#30）：账号页有共用的「AI 服务」一节；旧网址跳到账号页；「启用 AI 例句」在学习设置里
+    { const acc = await p.evaluate(() => ({ hash: location.hash, title: [...document.querySelectorAll('.acc-ai .acc-title')].map(x => x.textContent), email: /a@test/.test(document.querySelector('#view').textContent) }));
+      ok('T90 旧网址 #/settings/ai 跳到「账号与同步」，账号页下面有「AI 服务」一节', acc.hash === '#/settings/account' && acc.title.join() === 'AI 服务' && acc.email, JSON.stringify(acc)); }
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#ai-on');
+    const on0 = await p.isChecked('#ai-on'); await p.click('label:has(#ai-on)'); await p.waitForTimeout(200);
+    const k1 = await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).keyMode);
+    await p.click('label:has(#ai-on)'); await p.waitForTimeout(200);
+    const k2 = await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).keyMode);
+    ok('T90 学习设置里「启用 AI 例句」开关：关掉存 off，再打开恢复', on0 && k1 === 'off' && k2 !== 'off', JSON.stringify({ on0, k1, k2 }));
+    ok('T90 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T25 音效：答对、答错、下一题、本轮完成；音量 0 时不发声
   { const { c, p } = await ctx({ items: base([], 2) });
@@ -712,10 +722,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T26 旧设置里关着的自动朗读：升级后默认开启', ls.autoSay === true && ls.autoSayV === 1, JSON.stringify({ a: ls.autoSay, v: ls.autoSayV }));
     ok('T26 二级页面左上角有返回图标，右上角仍是「☰」', await p.isVisible('#back') && await p.isVisible('#menu-btn'));
     await answer(p, 3);
-    const fit = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { sent: r('.sent-card').top >= 0, next: r('#next').bottom <= innerHeight, word: r('.word-card').top < innerHeight, qbox: document.querySelector('#qbox').hidden }; });
-    ok('T26 答题后不用滚动：例句、单词卡、「下一个」都在一屏内，题目收起', fit.sent && fit.next && fit.word && fit.qbox, JSON.stringify(fit));
-    await p.waitForSelector('.sent-card .sent-zh:not(.zh-wait)', { timeout: 10000 }).catch(() => {});
-    ok('T26 例句译文显示在例句下方', await p.isVisible('.sent-card .sent-zh') && /译：/.test(await p.textContent('.sent-card .sent-zh')), await p.textContent('.sent-card .sent-zh').catch(() => ''));
+    const fit = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { sent: !document.querySelector('.sent-card'), next: r('#next').bottom <= innerHeight, word: r('.word-card').top < innerHeight, qbox: document.querySelector('#qbox').hidden }; });
+    ok('T26 答题后不用滚动：只留单词卡片（题目句卡片去掉，#111），「下一个」在一屏内，题目收起', fit.sent && fit.next && fit.word && fit.qbox, JSON.stringify(fit));
+    await p.waitForSelector('#reveal .s.cur .sent-zh:not(.zh-wait)', { timeout: 10000 }).catch(() => {});
+    ok('T26 题目句译文显示在单词卡片第 1 句下方', await p.isVisible('#reveal .s.cur .sent-zh') && /译：/.test(await p.textContent('#reveal .s.cur .sent-zh')), await p.textContent('#reveal .s.cur .sent-zh').catch(() => ''));
     const acts = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { inWord: !!document.querySelector('#reveal .word-card #too-easy') && !!document.querySelector('#reveal .word-card #to-vb'), underWord: r('#too-easy').top >= r('#reveal .wline').bottom - 1 && r('#too-easy').bottom <= r('#reveal .wgrp').top + 1, gap: r('#next').top - r('#to-vb').bottom, diff: getComputedStyle(document.querySelector('#too-easy')).color !== getComputedStyle(document.querySelector('#to-vb')).color }; });
     ok('T26 「标记为已掌握」在大单词正下方（#71），书签按钮在单词行（#70 v2），都远离「下一个」', acts.inWord && acts.underWord && acts.gap > 60, JSON.stringify(acts));
     await p.screenshot({ path: '/tmp/wordgo-u-learn-reveal.png' });
@@ -725,30 +735,31 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T26 菜单内容：音效音量、字号、自动朗读、语速、例句翻译、生词释义、四个卡片显示项（每项一行开关）', ['音效音量', '字号', '语速'].every(k => menu.text.includes(k)) && JSON.stringify(menu.rows) === JSON.stringify(['自动朗读', '例句翻译', '生词释义', '音标', '词性与释义', '词根与词源', '例句']) && !/记忆方法|字体|主题|亮度/.test(menu.text), JSON.stringify(menu));
     ok('T26 菜单不超过屏幕高度的 60%', menu.h < 860 * 0.6, `h=${menu.h}`);
     await p.uncheck('#o-zh');
-    ok('T26 关闭例句翻译后译文隐藏', !(await p.isVisible('.sent-card .sent-zh')));
-    const fs0 = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sent-en')).fontSize));
+    ok('T26 关闭例句翻译后译文隐藏', !(await p.isVisible('#reveal .s.cur .sent-zh')));
+    const fs0 = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#reveal .s-txt')).fontSize));
     await p.click('#o-fs button[data-v="1.4"]');
-    const fs1 = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.sent-en')).fontSize));
+    const fs1 = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#reveal .s-txt')).fontSize));
     ok('T26 字号「特大」生效', fs1 > fs0 * 1.3, `${fs0}→${fs1}`);
-    await p.mouse.click(20, 500); await p.waitForTimeout(100);
+    await p.mouse.click(20, 500); await p.waitForTimeout(250); // 收起动画 160ms（#108）
     ok('T26 点菜单以外的地方关闭菜单', !(await p.$('.opts-sheet')));
-    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th');
-    await p.click('#d-th button[data-v="dark"]');
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-dark');
+    await p.click('#ui-d-dark button[data-v="dark"]');
     const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
     ok('T26 设置「显示」页：深色模式以皇家蓝为底', bg === 'rgb(0, 26, 74)', bg);
-    await p.fill('#d-br', '60'); await p.dispatchEvent('#d-br', 'input');
-    const dim = await p.evaluate(() => ({ o: +getComputedStyle(document.getElementById('dim')).opacity, min: document.querySelector('#d-br').min, z: +getComputedStyle(document.getElementById('dim')).zIndex, tabs: +getComputedStyle(document.getElementById('tabs')).zIndex }));
+    await p.fill('#ui-d-br', '60'); await p.dispatchEvent('#ui-d-br', 'input');
+    const dim = await p.evaluate(() => ({ o: +getComputedStyle(document.getElementById('dim')).opacity, min: document.querySelector('#ui-d-br').min, z: +getComputedStyle(document.getElementById('dim')).zIndex, tabs: +getComputedStyle(document.getElementById('tabs')).zIndex }));
     ok('T26 设置「显示」页：亮度 60% 时页面变暗；下限 60%，遮罩不盖底栏（R25-12）', Math.abs(dim.o - 0.4) < 0.01 && dim.min === '60' && dim.z < dim.tabs, JSON.stringify(dim));
     const nb = await p.evaluate(() => { const d = document.createElement('div'); d.className = 'next-bar'; document.getElementById('view').appendChild(d); const z = +getComputedStyle(d).zIndex; d.remove(); return { bar: z, dim: +getComputedStyle(document.getElementById('dim')).zIndex, o: +getComputedStyle(document.getElementById('dim')).opacity }; });
     ok('R25-16 亮度 60% 时学习页底部按钮栏也被压暗', nb.bar < nb.dim && nb.o > 0.3, JSON.stringify(nb));
-    await p.click('#d-ff button[data-v="serif"]');
+    await p.click('#ui-d-font button[data-v="serif"]');
     await p.screenshot({ path: '/tmp/wordgo-u-display.png' });
-    await p.reload(); await p.waitForSelector('#d-th');
+    await p.reload(); await p.waitForSelector('#ui-d-dark');
     const kept = await p.evaluate(() => ({ th: document.documentElement.dataset.theme, zh: document.documentElement.classList.contains('no-zh'), serif: document.documentElement.classList.contains('serif') }));
     ok('T26 重新打开后设置保留', kept.th === 'dark' && kept.zh && kept.serif, JSON.stringify(kept));
     await c.close(); }
   // T27 单词卡片：音标、词性与释义、词根与词源、例句，各自可开关；词根与词源由 AI 生成并缓存；没有「记忆方法」
-  { const { c, p, st } = await ctx({ items: base([], 2), settings: { showEty: true } });
+  // 词性在词典释义行里，词典释义默认收在眼睛里（卡片 v3）；这里先把眼睛设为展开（#107 起 hidden 一律不显示）
+  { const { c, p, st } = await ctx({ items: base([], 2), settings: { showEty: true, meanOpen: true } });
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 15000 });
     await p.waitForSelector('.study-card .all-sents .s');
     const t = await p.textContent('.study-card');
@@ -839,7 +850,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const { c, p, st } = await ctx({ items, settings: { showZh: true } });
     await p.goto(BASE + '#/review'); await p.waitForSelector('.sent-card .sent-en'); await answer(p, 3);
     let d; for (let i = 0; i < 40; i++) { await p.waitForTimeout(200); d = (await idbAll(p)).find(x => x.id === 'wgs_en_apple').data; if (i >= 12 && d.hidden?.length) break; } // 至少等 2.5 秒（译文请求），机器忙时最多等 8 秒写入
-    const top = await p.textContent('.sent-card .sent-zh').catch(() => '');
+    const top = await p.textContent('#reveal .s.cur .sent-zh').catch(() => '');
     const n = await p.$$eval('#reveal .all-sents .s', a => a.length); const first = await p.$eval('#reveal .all-sents .s .s-txt', e => e.textContent.trim());
     await p.click('#reveal .s-eye'); await p.waitForTimeout(600);
     const z = await p.textContent('#reveal .s-more .s-zh');
@@ -912,9 +923,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click(`#qbox .opt:has-text("${wrong.slice(0, 12)}")`); await p.waitForSelector('#next');
     const right = await p.textContent('.mean-right').catch(() => '');
     ok('R25-1 正确项是词典里的动词行（不再退回第一行的名词）', verbLines.some(l => l.replace(/\s+/g, '') === right.replace(/\s+/g, '')), `${right} | ${mean.replace(/\n/g, ' / ')}`);
-    const pk = await p.textContent('.my-pick').catch(() => '');
-    ok('R25-2 答错后：显示自己选的那一项，并在释义里标出正确项', pk.includes(wrong) && /所选/.test(pk) && await p.isVisible('.mean-right'), pk);
-    const fit = await p.evaluate(() => document.querySelector('#next').getBoundingClientRect().bottom <= innerHeight && document.querySelector('.sent-card').getBoundingClientRect().top >= 0);
+    const pk = (await p.textContent('.next-info').catch(() => '')).replace(/\s+/g, '');
+    ok('R25-2 答错后：底部红色「回答错误」写出正确答案（#111），词典释义里标出正确项', /回答错误/.test(pk) && verbLines.some(l => l.replace(/\s+/g, '').includes(pk.split('正确答案：')[1] || '-')) && !!(await p.$('.mean-right')) && !(await p.$('.my-pick')), pk); // 词典释义默认收起（眼睛），正确项在展开后标出
+    const fit = await p.evaluate(() => document.querySelector('#next').getBoundingClientRect().bottom <= innerHeight && !document.querySelector('.sent-card'));
     ok('R25-2 仍然一屏显示，不用滚动', fit);
     await p.screenshot({ path: '/tmp/wordgo-u-picked.png' });
     await c.close(); }
@@ -922,7 +933,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       item('wgw', 'wgw_en_pile', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 }), item('wgs', 'wgs_en_pile', { s: [{ en: 'I want to pile it now.', m: '义1', v: 2 }], at: 1 })];
     const { c, p } = await ctx({ items, settings: { keyMode: 'off' } });
     await p.goto(BASE + '#/review'); await p.waitForSelector('#qbox button');
-    ok('R25-1 旧例句没有词性信息、意思又对不上：不出四选一，改为自我评估', !(await p.$('#qbox .opt')) && !!(await p.$('#qbox button[data-g]')));
+    ok('R25-1 旧例句没有词性信息、意思又对不上：不出四选一，改为判断是否认识', !(await p.$('#qbox .opt')) && !!(await p.$('#qbox button[data-g]')));
     await c.close(); }
   // R25-3 启动超时提示：中性文案，没有解释性小字
   { const { c, p } = await ctx({ items: base([], 1) });
@@ -972,7 +983,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const gap = [];
     for (const h of ['#/settings', '#/books', '']) {
       await p.goto(BASE + h); await p.waitForTimeout(500);
-      const r = await p.evaluate(() => { const m = document.querySelector('#menu-btn').getBoundingClientRect(); const card = document.querySelector('#view .card'); const k = card.getBoundingClientRect(); return { overlap: m.bottom > k.top && m.left < k.right, est: !!card.querySelector('.est') }; });
+      const r = await p.evaluate(() => { const m = document.querySelector('#menu-btn').getBoundingClientRect(); const card = document.querySelector('#view .card, #view .ui-setlist'); const k = card.getBoundingClientRect(); return { overlap: m.bottom > k.top && m.left < k.right, est: !!card.querySelector('.est') }; });
       if (r.overlap && !r.est) gap.push(h || 'home');
     }
     ok('R25-13 ☰ 不压在设置首页、单词本页的第一张卡片上', gap.length === 0, gap.join(','));
@@ -1107,10 +1118,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close(); }
   { const { c, p, st } = await ctx({ items: base([], 1), settings: { showZh: false } });
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(800);
-    ok('T35 「例句翻译」关闭：答题后顶部题目句不显示译文、不请求', st.trCalls === 0 && !(await p.isVisible('.sent-card .sent-zh')), `trCalls=${st.trCalls}`);
+    ok('T35 「例句翻译」关闭：答题后顶部题目句不显示译文、不请求', st.trCalls === 0 && !(await p.isVisible('#reveal .s.cur .sent-zh')), `trCalls=${st.trCalls}`);
     await p.click('#menu-btn'); await p.check('#o-zh'); await p.mouse.click(20, 500);
-    await p.waitForFunction(() => /^译：/.test(document.querySelector('.sent-card .sent-zh')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
-    ok('T35 打开「例句翻译」：顶部题目句显示译文；卡片例句仍收起', /^译：/.test(await p.textContent('.sent-card .sent-zh')) && (await p.$$eval('#reveal .s-more', a => a.every(x => x.hidden))), `trCalls=${st.trCalls}`);
+    await p.waitForFunction(() => /^译：/.test(document.querySelector('#reveal .s.cur .sent-zh')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    ok('T35 打开「例句翻译」：顶部题目句显示译文；卡片例句仍收起', /^译：/.test(await p.textContent('#reveal .s.cur .sent-zh')) && (await p.$$eval('#reveal .s-more', a => a.every(x => x.hidden))), `trCalls=${st.trCalls}`);
     await c.close(); }
 
   // T37 不显示同步状态；同步失败时提示一次
@@ -1120,8 +1131,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('#go-learn');
     await p.waitForFunction(() => (window.__toasts || []).some(t => /同步失败/.test(t)), null, { timeout: 20000 }).catch(() => {});
     await p.waitForTimeout(6000);
-    const ts = (await p.evaluate(() => window.__toasts)).filter(t => /^同步失败$/.test(t));
-    ok('T37 同步连续失败：只提示一次「同步失败」', ts.length === 1, JSON.stringify(await p.evaluate(() => window.__toasts)));
+    const ts = (await p.evaluate(() => window.__toasts)).filter(t => /^同步失败，点按重试$/.test(t));
+    ok('T37 同步连续失败：只提示一次「同步失败，点按重试」（#46 共用文字）', ts.length === 1, JSON.stringify(await p.evaluate(() => window.__toasts)));
     await c.close(); }
   // T39 译文请求失败：显示原因，点一下重试
   { const { c, p, st } = await ctx({ items: base([], 1) });
@@ -1315,6 +1326,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('#qbox button[data-g]', { timeout: 20000 }); await p.click('#qbox button[data-g="3"]'); await p.waitForSelector('#next');
     const mf = await p.evaluate(() => document.querySelector('#reveal .mean-first')?.textContent || '');
     ok('T72 答题后卡片：释义首行是本句释义（义N），版式和学习段相同', /^义\d$/.test(mf) && !!(await p.$('#reveal .mean-eye')) && !!(await p.$('#reveal .say-w .pdot')), mf);
+    ok('T72 答题后卡片：释义眼睛关着时词典释义看不见（#107）', await p.evaluate(() => { const m = document.querySelector('#reveal .mean-more'); return !!m && getComputedStyle(m).display === 'none'; }));
     ok('T72 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
@@ -1376,10 +1388,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     st.noteRoot = '拟声词'; st.noteEty = '模拟声音';
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s .tk'); await p.waitForTimeout(500);
     const w = (await p.textContent('.study-card .w')).trim();
-    const m0 = await p.evaluate(() => ({ first: document.querySelector('.study-card .mean-first')?.textContent || '', hid: document.querySelector('.study-card .mean-more')?.hidden, eye: !!document.querySelector('.study-card .mean-eye') }));
-    ok('T76 学习段释义栏：首行最常用释义，词典释义默认收起，右侧有眼睛', !!m0.first && !/[a-z]+\./.test(m0.first) && m0.hid === true && m0.eye, JSON.stringify(m0));
+    const m0 = await p.evaluate(() => ({ first: document.querySelector('.study-card .mean-first')?.textContent || '', hid: document.querySelector('.study-card .mean-more')?.hidden && getComputedStyle(document.querySelector('.study-card .mean-more')).display === 'none', eye: !!document.querySelector('.study-card .mean-eye') }));
+    ok('T76 学习段释义栏：首行最常用释义，词典释义默认收起（看不见，#107），右侧有眼睛', !!m0.first && !/[a-z]+\./.test(m0.first) && m0.hid === true && m0.eye, JSON.stringify(m0));
     await p.click('.study-card .mean-eye'); await p.waitForTimeout(200);
-    const open1 = await p.evaluate(() => !document.querySelector('.study-card .mean-more').hidden && JSON.parse(localStorage.getItem('wg_settings') || '{}').meanOpen === true);
+    const open1 = await p.evaluate(() => !document.querySelector('.study-card .mean-more').hidden && getComputedStyle(document.querySelector('.study-card .mean-more')).display !== 'none' && JSON.parse(localStorage.getItem('wg_settings') || '{}').meanOpen === true);
     await p.click('#st-next'); await p.waitForTimeout(700);
     const open2 = await p.evaluate(() => !document.querySelector('.study-card .mean-more')?.hidden);
     ok('T76 点释义眼睛：展开词典释义并记住，翻到下一张仍展开', open1 && open2, JSON.stringify({ open1, open2 }));
@@ -1417,14 +1429,17 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T76 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
-  // T77 小狗主页三层（#93）：顶区（词汇量、小狗）→ 蓝色主卡片（待复习、今日新词、开始学习 / 复习）→ 词库信息平铺；海鸥主页不变
-  for (const [skin, theme] of [['dog', 'light'], ['dog', 'dark'], ['gull', 'light']]) {
+  // T77 小狗主页（#106）：结构和海鸥一样（顶区词汇量 → 当前词库白卡片 → 待复习 / 今日新词 + 开始学习 / 复习），只换配色和插画；小狗在菜单按钮左边
+  for (const [skin, theme] of [['dog', 'light'], ['dog', 'dark'], ['gull', 'light'], ['gull', 'dark']]) {
     const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', skin, theme } });
     for (const width of [390, 320]) {
       await p.setViewportSize({ width, height: 844 }); await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(400);
-      const r = await p.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect().top; const m = document.querySelector('.est-mascot'); return { est: y('.est-card'), go: y('.go-card'), book: y('.book-card'), mascot: !!m && getComputedStyle(m).display !== 'none', goBg: getComputedStyle(document.querySelector('.go-card')).backgroundColor, bookBg: getComputedStyle(document.querySelector('.book-card')).backgroundColor, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
-      if (skin === 'dog') ok(`T77 小狗 ${theme} ${width} 宽：顶区 → 蓝色主卡片 → 词库信息（平铺），有小狗插画，不出现横向滚动`, r.est < r.go && r.go < r.book && r.mascot && r.goBg === 'rgb(30, 144, 255)' && /rgba\(0, 0, 0, 0\)|transparent/.test(r.bookBg) && r.sw <= r.iw, JSON.stringify(r));
-      else ok(`T77 海鸥 ${width} 宽：主页顺序不变（词库在前，开始学习在后），没有小狗插画`, r.book < r.go && !r.mascot && r.sw <= r.iw, JSON.stringify(r));
+      const r = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); const y = s => R(s).top; const m = document.querySelector('.est-mascot'); const on = !!m && getComputedStyle(m).display !== 'none'; const mr = on ? m.getBoundingClientRect() : null, b = R('#menu-btn');
+        return { est: y('.est-card'), go: y('.go-card'), book: y('.book-card'), mascot: on, left: on ? mr.right <= b.left + 2 && mr.bottom > b.top && mr.top < b.bottom : null, goBg: getComputedStyle(document.querySelector('.go-card')).backgroundColor, bookBg: getComputedStyle(document.querySelector('.book-card')).backgroundColor, tiles: [...document.querySelectorAll('.big-stats:not(.round-line) span')].map(s => getComputedStyle(s).backgroundColor), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+      const card = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(11, 45, 107)';
+      const same = r.est < r.book && r.book < r.go && r.goBg === card && r.bookBg === card && r.tiles.length === 2 && r.tiles[0] !== r.tiles[1] && r.sw <= r.iw;
+      if (skin === 'dog') ok(`T77 小狗 ${theme} ${width} 宽：顶区 → 当前词库白卡片 → 待复习 / 今日新词色块和按钮（同海鸥）；小狗在菜单按钮左边；不出现横向滚动`, same && r.mascot && r.left, JSON.stringify(r));
+      else ok(`T77 海鸥 ${theme} ${width} 宽：主页结构不变，没有小狗插画`, same && !r.mascot, JSON.stringify(r));
       if (width === 390) await p.screenshot({ path: `/tmp/wordgo-home-${skin}-${theme}.png` });
     }
     ok(`T77 ${skin} ${theme} 没有脚本错误`, !p.errors.length, p.errors.join(';'));
@@ -1463,12 +1478,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T78 只下滑一点：弹回，不关闭', !!(await p.$('.lsheet')) && await p.$eval('.lsheet', e => e.style.transform === ''), '');
     await closeMask();
     // 词汇量：分段清单
-    await p.click('[data-list="vocab"]'); await p.waitForSelector('.lsheet .band-head'); await p.waitForTimeout(300);
-    const bands = await p.$$eval('.lsheet .band-head', h => h.map(x => x.textContent));
-    await p.click('.lsheet .band-head'); await p.waitForTimeout(200);
-    const bandRows = await p.$$eval('.lsheet .band-list .lrow', r => r.length);
-    ok('T78 点「词汇量」：按词频分段列出估计认识率，点开一段列出估计认识的词', bands.length > 3 && /第 1–/.test(bands[0]) && /估计认识 \d+%/.test(bands[0]) && bandRows > 0, `${bands.slice(0, 2)} ${bandRows}`);
-    await closeMask();
+    for (const W of [390, 320]) {
+      await p.setViewportSize({ width: W, height: 780 }); await p.waitForTimeout(100);
+      await p.click('[data-list="vocab"]'); await p.waitForSelector('.lsheet .band-row'); await p.waitForTimeout(400);
+      const r = await p.evaluate(() => { const sh = document.querySelector('.ls-body').getBoundingClientRect(); const rows = [...document.querySelectorAll('.lsheet .band-row:not(.band-th)')];
+        return { n: rows.length, txt: rows.slice(0, 2).map(x => x.textContent), maxH: Math.max(...rows.map(x => x.getBoundingClientRect().height)), lineH: Math.max(...rows.flatMap(x => [...x.children].map(c => c.getBoundingClientRect().height))), wRatio: rows[0].getBoundingClientRect().width / sh.width, words: document.querySelectorAll('.lsheet .lrow').length, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+      ok(`T78 ${W} 宽「词汇量」分段清单：每段一行（名次段、认识率、约多少个）、不折行、占满宽度，不展开单词（#107）`, r.n > 3 && /^1–[\d,]+\d+%约 [\d,]+ 个$/.test(r.txt[0]) && r.maxH < 50 && r.lineH < 26 && r.wRatio > 0.95 && r.words === 0 && r.sw <= r.iw, JSON.stringify(r));
+      await closeMask();
+    }
+    await p.setViewportSize({ width: 390, height: 780 });
     // 每轮：直接改，学习计划一致
     await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]');
     await p.click('.menu button[data-i="3"]'); await p.waitForTimeout(300);
@@ -1478,7 +1496,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T78 没有脚本错误', !p.errors.length, p.errors.join(';'));
     await c.close(); }
 
-  // T79 日语「读音选择」题型（#96）：看写法选读音；作答前题目句里目标词不显示假名；四个读音各不相同、只有一个正确；纯假名词不出；英语设置里没有这个题型
+  // T79 日语「选择读音」题型（#96）：看写法选读音；作答前题目句里目标词不显示假名；四个读音各不相同、只有一个正确；纯假名词不出；英语设置里没有这个题型
   { const W = '思う|おもう';
     const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: false, reading: true } } } : x), settings: { autoSay: true } });
     await p.addInitScript(() => { window.__said = []; speechSynthesis.speak = u => window.__said.push(u.text); });
@@ -1488,13 +1506,17 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForSelector('.sent-card .sent-en .tk', { timeout: 60000 }); await p.waitForSelector('#qbox .opt'); await p.waitForTimeout(300); // 等例句到了再看题（例句生成完会换题面）
     const q = await p.evaluate(() => ({ head: document.querySelector('#qbox .q-head')?.textContent, opts: [...document.querySelectorAll('#qbox .opt span:last-child')].map(x => x.textContent),
       rtHidden: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'hidden'), nRt: document.querySelectorAll('.sent-card .sent-en b rt').length }));
-    ok('T79 日语汉字词出「读音选择」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゟー]+$/.test(x)), JSON.stringify(q));
+    ok('T79 日语汉字词出「选择读音」：题目写「思う」，四个读音各不相同、只有一个是おもう，都是平假名', q.head === '思う' && q.opts.length === 4 && new Set(q.opts).size === 4 && q.opts.filter(x => x === 'おもう').length === 1 && q.opts.every(x => /^[ぁ-ゖ]+$/.test(x)) && q.opts.every(x => x.endsWith('う')), JSON.stringify(q)); // 干扰项不带「ー」、保留送假名（#101）
     ok('T79 作答前题目句里目标词的假名注音看不到', q.nRt > 0 && q.rtHidden, JSON.stringify(q));
     await p.click('.sent-card .sent-en'); await p.waitForTimeout(100);
     const said0 = await p.evaluate(() => window.__said.slice());
     ok('T79 开了自动朗读：读音题作答前不朗读，点题目句子也不读（读出来就是答案）', said0.length === 0, JSON.stringify(said0));
-    await p.click('#qbox .opt:has-text("おもう")'); await p.waitForSelector('#next');
-    const after = await p.evaluate(() => ({ res: document.querySelector('.res')?.textContent, rt: [...document.querySelectorAll('.sent-card .sent-en b rt')].every(r => getComputedStyle(r).visibility === 'visible') }));
+    await p.click('#qbox .opt:has-text("おもう")'); await p.waitForTimeout(200);
+    const fb = await p.evaluate(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && { txt: b.textContent, anim: getComputedStyle(b).animationName, mk: !!b.querySelector('.mk'), bg: getComputedStyle(b).backgroundColor, sent: !!document.querySelector('.sent-card') }; });
+    ok('T87 选对（读音题）：选项变绿、勾号弹出、回弹动效；先放完反馈再换页（#111）', fb && /おもう/.test(fb.txt) && fb.anim === 'ok-bump' && fb.mk && fb.bg === 'rgb(31, 169, 113)' && fb.sent, JSON.stringify(fb));
+    await p.waitForSelector('#next');
+    const after = await p.evaluate(() => { const rts = [...document.querySelectorAll('#reveal .all-sents .s.cur b rt')]; return { res: document.querySelector('.res')?.textContent, rt: rts.length > 0 && rts.every(r => getComputedStyle(r).visibility === 'visible'), sent: !!document.querySelector('.sent-card'), info: document.querySelector('.next-info').textContent }; });
+    ok('T87 答对后只留单词卡片，底部「回答正确 下次复习」', !after.sent && /回答正确\s*下次复习：\d+ 天后/.test(after.info), JSON.stringify(after));
     const prog = (await idbAll(p)).find(x => x.id === 'wgw_ja_' + W)?.data;
     ok('T79 答对：显示回答正确、注音重新显示、复习间隔照常推进', after.res === '回答正确' && after.rt && prog.iv > 1, JSON.stringify({ after, prog }));
     const said1 = await p.evaluate(() => window.__said.slice());
@@ -1502,13 +1524,16 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     // 纯假名词、写法和读音相同的词不出这种题
     await p.goto(BASE + '#/settings/study'); await p.waitForSelector('input[data-q]');
     const jaQ = await p.$$eval('input[data-q]', a => a.map(x => x.dataset.q));
+    const jaN = await p.$$eval('label:has(input[data-q]) span', a => a.map(x => x.textContent));
     await p.evaluate(() => localStorage.setItem('wg_lang', 'en')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/settings/study'); await p.waitForSelector('input[data-q]');
     const enQ = await p.$$eval('input[data-q]', a => a.map(x => x.dataset.q));
-    ok('T79 日语题型设置里有「读音选择」，英语没有', jaQ.includes('reading') && !enQ.includes('reading') && enQ.includes('choice'), JSON.stringify({ jaQ, enQ }));
-    // 英语设置里改题型不会把日语的「读音选择」开关冲掉
+    { const names = { ja: jaN, en: await p.$$eval('label:has(input[data-q]) span', a => a.map(x => x.textContent)) };
+      ok('T86 题型名改成一看就懂的说法（#110）：选择释义、选择读音（日语）、判断是否认识；下面没有说明小字', names.ja.join() === '选择释义,选择读音,判断是否认识' && names.en.join() === '选择释义,判断是否认识' && !(await p.$('label:has(input[data-q]) .muted')), JSON.stringify(names)); }
+    ok('T79 日语题型设置里有「选择读音」，英语没有', jaQ.includes('reading') && !enQ.includes('reading') && enQ.includes('choice'), JSON.stringify({ jaQ, enQ }));
+    // 英语设置里改题型不会把日语的「选择读音」开关冲掉
     await p.click('label:has(input[data-q="choice"])'); await p.waitForTimeout(200);
     const qt = (await idbAll(p)).find(x => x.id === 'wgconf')?.data.qtypes;
-    ok('T79 英语改题型后日语的「读音选择」设置保留', qt.reading === true && qt.choice === true, JSON.stringify(qt));
+    ok('T79 英语改题型后日语的「选择读音」设置保留', qt.reading === true && qt.choice === true, JSON.stringify(qt));
     ok('T79 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T79c 只写假名的词（词库 hz="-"，如 丈|だけ）：词头只显示假名、不注汉字、不显示汉字构成、不出读音题
@@ -1524,16 +1549,16 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T79c 不出读音题', !(await p.$('#qbox .q-head')), '');
     ok('T79c 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
-  // T79b 纯假名词不出「读音选择」，换成其他题型
+  // T79b 纯假名词不出「选择读音」，换成其他题型
   { const W = 'いる|いる';
     const { c, p, st } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgconf', 'wgconf_ja', { maxExtra: 3, book: 'jlpt:n5' }), item('wgw', 'wgw_ja_' + W, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1).map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, qtypes: { choice: false, rate: true, reading: true } } } : x) });
     st.sentFn = u => ({ items: [...u.matchAll(/\[id: (.+?)\]/g)].map(m => ({ word: m[1], s: ['私は家にいる。', '猫がいる。', '母は部屋にいました。', '友達もいた。'].map(t => ({ t, m: '在', p: 'v' })) })) });
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
     await p.goto(BASE + '#/review'); await toQuiz(p); await p.waitForSelector('#qbox button', { timeout: 60000 });
-    ok('T79 纯假名词（いる）不出「读音选择」', !(await p.$('#qbox .q-head')) && !!(await p.$('#qbox button[data-g]')), '');
+    ok('T79 纯假名词（いる）不出「选择读音」', !(await p.$('#qbox .q-head')) && !!(await p.$('#qbox button[data-g]')), '');
     await c.close(); }
 
-  // T81 一次操作只响一声（R100-1）：手机触摸点学习段「下一个」、刷题段「认识」「下一题」，按下反馈不再加点击音（720Hz），只有 App 自己的翻页音或结果音
+  // T81 一次操作只响一声（R100-1）：手机触摸点学习段「下一个」、刷题段「认识」「下一题」，按下反馈不再加点击音（#109 起是 880Hz 起的三角波），只有 App 自己的翻页音或结果音
   { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', soundVolume: 30 }, mobile: 390 });
     await p.addInitScript(() => { window.__f = []; const O = (window.AudioContext || window.webkitAudioContext).prototype; const co = O.createOscillator; O.createOscillator = function () { const o = co.call(this); const sv = o.frequency.setValueAtTime.bind(o.frequency); o.frequency.setValueAtTime = (f, t) => { window.__f.push(f); return sv(f, t); }; return o; }; });
     const cdp = await c.newCDPSession(p);
@@ -1541,16 +1566,199 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400); return p.evaluate(() => window.__f.slice()); };
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#st-next');
     const f1 = await tap('#st-next');
-    ok('T81 点「下一个」只响翻页音', f1.length >= 1 && !f1.includes(720), JSON.stringify(f1));
+    ok('T81 点「下一个」只响翻页音', f1.length >= 1 && !f1.includes(880), JSON.stringify(f1));
     while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(30); }
     await p.waitForSelector('#qbox button[data-g="3"]');
     const f2 = await tap('#qbox button[data-g="3"]');
-    ok('T81 点「认识」只响答对音', f2.length >= 1 && !f2.includes(720), JSON.stringify(f2));
+    ok('T81 点「认识」只响答对音', f2.length >= 1 && !f2.includes(880), JSON.stringify(f2));
     await p.waitForSelector('#next'); const f3 = await tap('#next');
-    ok('T81 点「下一题」只响翻页音', f3.length >= 1 && !f3.includes(720), JSON.stringify(f3));
+    ok('T81 点「下一题」只响翻页音', f3.length >= 1 && !f3.includes(880), JSON.stringify(f3));
     ok('T81 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
 
+  // T83 主页能点的地方都有按下反馈（#112）：数字块、每轮、词汇量、词库名按卡片类（缩到 98% + 变色），底部标签按图标类；按住时有可见变化
+  { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(400);
+    const types = await p.evaluate(() => Object.fromEntries([['due', '[data-list="due"]'], ['fresh', '[data-list="fresh"]'], ['total', '[data-list="total"]'], ['round', '#round-edit'], ['vocab', '[data-list="vocab"]'], ['book', '.book-name a'], ['tab', '#tabs a']].map(([k, s]) => [k, document.querySelector(s)?.dataset.press || null])));
+    ok('T83 主页数字块、每轮、词汇量、词库名是卡片类，底部标签是图标类', ['due', 'fresh', 'total', 'round', 'vocab', 'book'].every(k => types[k] === 'card') && types.tab === 'icon', JSON.stringify(types));
+    const cdp = await c.newCDPSession(p);
+    const held = async sel => { const b = await p.$eval(sel, e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); const before = await p.$eval(sel, e => getComputedStyle(e).transform + '|' + getComputedStyle(e).backgroundColor);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(150);
+      const during = await p.$eval(sel, e => getComputedStyle(e).transform + '|' + getComputedStyle(e).backgroundColor);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await p.waitForTimeout(250); return before !== during; };
+    const changed = {}; for (const [k, s] of [['due', '[data-list="due"]'], ['total', '[data-list="total"]'], ['round', '#round-edit'], ['book', '.book-name a'], ['tab', '#tabs a']]) changed[k] = await held(s);
+    ok('T83 按住时有可见变化（缩放或变色）', Object.values(changed).every(Boolean), JSON.stringify(changed));
+    ok('T83 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+
+  // T84 新语言首次进入（#104）：欢迎页（两句轮流）→ 4 个问题 → 主页「还未测试」，按回答设词库和每轮；全部跳过用默认；只出现一次；老用户不出
+  { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    const h0 = await p.evaluate(() => ({ hash: location.hash, lines: [...document.querySelectorAll('.h-l')].map(x => x.textContent), on: document.querySelector('.h-l.on')?.textContent, tabs: getComputedStyle(document.querySelector('#tabs')).display }));
+    await p.screenshot({ path: '/tmp/wordgo-hello-en.png' });
+    await p.waitForTimeout(2800); const on2 = await p.$eval('.h-l.on', e => e.textContent);
+    ok('T84 英语第一次进入：欢迎页「Hello, English」/「你好，英语」轮流出现，不显示底栏', h0.hash === '#/hello' && h0.lines.join('|') === 'Hello, English|你好，英语' && h0.on === 'Hello, English' && on2 === '你好，英语' && h0.tabs === 'none', JSON.stringify({ h0, on2 }));
+    await p.click('#hello-start'); await p.waitForSelector('.onb h2');
+    ok('T84 问题一：基础，5 个选项', /英语基础/.test(await p.textContent('.onb h2')) && (await p.$$('.onb-opt')).length === 5);
+    await p.click('.onb-opt[data-i="3"]'); await p.waitForSelector('.onb h2:has-text("为了")');
+    await p.click('.onb-opt[data-i="0"]'); await p.waitForSelector('.onb-exams .chip');
+    const exams = await p.$$eval('.onb-exams .chip', a => a.map(x => x.textContent));
+    await p.click('.onb-exams .chip:has-text("六级")'); await p.click('.onb-opt[data-i="3"]');
+    await p.screenshot({ path: '/tmp/wordgo-onb-q2.png' });
+    ok('T84 问题二：多选，选「考试」后展开具体考试', exams.join() === '中考,高考,四级,六级,考研,雅思,托福' && (await p.$$('.onb-opt.on')).length === 2, exams.join());
+    await p.click('#onb-next'); await p.waitForSelector('.onb h2:has-text("时间")');
+    await p.click('.onb-opt[data-i="2"]'); await p.waitForSelector('.onb h2:has-text("学习阶段")');
+    await p.click('.onb-skip'); await p.waitForSelector('.est-card', { timeout: 20000 });
+    const home = await p.evaluate(() => ({ est: document.querySelector('.est-card').textContent.replace(/\s+/g, ' '), book: document.querySelector('.book-name').textContent, rec: !!document.querySelector('.rec-tag'), round: document.querySelector('#round-edit b')?.textContent, hash: location.hash, test: !!document.querySelector('.test-word, #test-ask') }));
+    const cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T84 答完进主页：词汇量「还未测试」、不自动测试；选了六级 → 六级词库，20 分钟 → 每轮 20，标「按你的回答推荐」', /还未测试/.test(home.est) && /开始测试/.test(home.est) && /六级/.test(home.book) && home.rec && home.round === '20' && !home.test && cf.book === 'tag:cet6' && cf.round === 20 && cf.onb?.level === 3 && cf.onb.stage === null, JSON.stringify({ home, cf }));
+    await p.reload(); await p.waitForSelector('.est-card'); ok('T84 第二次打开不再出引导', !(await p.$('.hello')) && (await p.evaluate(() => location.hash)) !== '#/hello');
+    // 日语第一次：全部跳过 → 默认 N5、每轮 10，不标推荐；英语设置不变
+    await p.evaluate(() => localStorage.setItem('wg_lang', 'ja')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    const ja = await p.$$eval('.h-l', a => a.map(x => x.textContent));
+    await p.click('#hello-start'); for (let i = 0; i < 4; i++) { await p.waitForSelector('.onb-skip'); await p.click('.onb-skip'); await p.waitForTimeout(80); }
+    await p.waitForSelector('.est-card', { timeout: 20000 });
+    const all = await idbAll(p); const cj = all.find(x => x.id === 'wgconf_ja')?.data, ce = all.find(x => x.id === 'wgconf')?.data;
+    ok('T84 日语：欢迎页「こんにちは、日本語」/「你好，日语」；全部跳过 → N5、每轮 10、不标推荐；英语设置不受影响', ja.join('|') === 'こんにちは、日本語|你好，日语' && cj?.book === 'tag:n5' && cj.round === 10 && cj.onb && !cj.onb.rec && !(await p.$('.rec-tag')) && ce.book === 'tag:cet6', JSON.stringify({ ja, cj, ce: ce?.book }));
+    ok('T84 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T84c 日语基础「中级」推荐 N2、「高级」推荐 N1（教研抽查 1.07）
+  for (const [i, tag] of [[3, 'tag:n2'], [4, 'tag:n1']]) { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
+    await p.evaluate(() => localStorage.setItem('wg_lang', 'ja')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    await p.click('#hello-start'); await p.waitForSelector('.onb-opt'); await p.click(`.onb-opt[data-i="${i}"]`); await p.waitForSelector('.onb h2:has-text("为了")');
+    for (let k = 0; k < 3; k++) { await p.waitForSelector('.onb-skip'); await p.waitForTimeout(80); await p.click('.onb-skip'); }
+    await p.waitForSelector('.est-card', { timeout: 20000 });
+    const cj = (await idbAll(p)).find(x => x.id === 'wgconf_ja')?.data;
+    ok(`T84c 日语基础选「${i === 3 ? '中级' : '高级'}」→ 推荐 ${tag.slice(4).toUpperCase()}`, cj?.book === tag, JSON.stringify(cj?.book));
+    await c.close(); }
+  // T84b 减少动态效果：欢迎页两句直接显示，不轮换
+  { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
+    await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    ok('T84 减少动态效果：两句都直接显示', (await p.$$('.h-l.on.still')).length === 2);
+    await c.close(); }
+
+  // T87 答题后只留单词卡片（#111）：选对绿色反馈（方案 2），选错摇一下、底部红色写出正确答案；390 宽一屏放得下；减少动态效果时只变色
+  { const mk = (w, s) => [item('wgw', 'wgw_en_' + w, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 }), item('wgs', 'wgs_en_' + w, { s: [s], at: 1 })];
+    const items = [item('wgt', 'wgt_en', wgt(30000)), item('wgconf', 'wgconf', { book: 'tag:cet4', round: 0, qtypes: { choice: true, rate: false }, maxExtra: 2 }),
+      ...mk('pile', { en: 'I want to pile it now.', m: '义1', p: 'v', v: 2 })];
+    for (const reduce of [false, true]) {
+      const { c, p } = await ctx({ items, settings: { keyMode: 'off' }, mobile: 390 });
+      await p.addInitScript(() => { window.__vib = []; navigator.vibrate = a => { window.__vib.push(a); return true; }; });
+      if (reduce) await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.goto(BASE + '#/review'); await p.waitForSelector('#qbox .opt');
+      const mean = await p.evaluate(async () => (await (await fetch('data/en.json')).json()).rows.find(x => x[0] === 'pile')[2]);
+      const verbLines = mean.split('\n').filter(l => /^v[ti]?\.\s/.test(l)).map(l => l.replace(/\s+/g, ''));
+      const opts = await p.$$eval('#qbox .opt span:last-child', a => a.map(x => x.textContent));
+      const good = opts.find(o => verbLines.includes(o.replace(/\s+/g, '')));
+      await p.tap(`#qbox .opt:has-text("${good.slice(0, 12)}")`); await p.waitForTimeout(200);
+      // 底色有过渡：机器忙时 200ms 还没走完，等到变成最终的绿再取（最多 400ms，答案页在 650ms 后才出）
+      if (!reduce) await p.waitForFunction(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && getComputedStyle(b).backgroundColor === 'rgb(31, 169, 113)'; }, null, { timeout: 400, polling: 20 }).catch(() => {});
+      const fb = await p.evaluate(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && { anim: getComputedStyle(b).animationName, ring: getComputedStyle(b, '::after').animationName, ringShown: getComputedStyle(b, '::after').display !== 'none', bg: getComputedStyle(b).backgroundColor, mk: !!b.querySelector('.mk'), vib: window.__vib }; });
+      if (!reduce) ok('T87 选对（选择释义）：绿色填充、勾号、回弹和光圈，安卓轻震两下', fb && fb.anim === 'ok-bump' && fb.ring === 'ok-ring' && fb.bg === 'rgb(31, 169, 113)' && fb.mk && JSON.stringify(fb.vib) === '[[12,40,12]]', JSON.stringify(fb));
+      else ok('T87 减少动态效果：选对只变色（没有回弹和光圈）', fb && fb.anim === 'none' && !fb.ringShown && fb.bg === 'rgb(31, 169, 113)', JSON.stringify(fb));
+      await p.waitForSelector('#next');
+      const r = await p.evaluate(() => ({ sent: !!document.querySelector('.sent-card'), q: document.querySelector('#qbox')?.hidden, info: document.querySelector('.next-info').textContent.replace(/\s+/g, ' '), fit: document.querySelector('#next').getBoundingClientRect().bottom <= innerHeight && document.querySelector('#reveal .word-card').getBoundingClientRect().top >= 0, icon: getComputedStyle(document.querySelector('.res.ok'), '::before').backgroundColor }));
+      ok(`T87 ${reduce ? '减少动态效果：' : ''}答对后只留单词卡片、底部「回答正确 下次复习」带绿色圆勾`, !r.sent && r.q && /回答正确\s*下次复习：\d+ 天后/.test(r.info) && r.icon === 'rgb(31, 169, 113)', JSON.stringify(r));
+      if (!reduce) await p.screenshot({ path: '/tmp/wordgo-ok-after.png' });
+      ok('T87 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close();
+    }
+    // 选错：选的那项变红摇一下，然后只留卡片，底部红色写出正确答案；「不认识」也写出正确答案
+    { const { c, p } = await ctx({ items, settings: { keyMode: 'off' }, mobile: 390 });
+      await p.goto(BASE + '#/review'); await p.waitForSelector('#qbox .opt');
+      const mean = await p.evaluate(async () => (await (await fetch('data/en.json')).json()).rows.find(x => x[0] === 'pile')[2]);
+      const verbLines = mean.split('\n').filter(l => /^v[ti]?\.\s/.test(l)).map(l => l.replace(/\s+/g, ''));
+      const opts = await p.$$eval('#qbox .opt span:last-child', a => a.map(x => x.textContent));
+      const bad = opts.find(o => !verbLines.includes(o.replace(/\s+/g, '')));
+      await p.tap(`#qbox .opt:has-text("${bad.slice(0, 12)}")`);
+      const sh = await p.evaluate(() => getComputedStyle(document.querySelector('#qbox .opt.wrong')).animationName);
+      await p.waitForSelector('#next');
+      const r = await p.evaluate(() => ({ sent: !!document.querySelector('.sent-card'), info: document.querySelector('.next-info').textContent.replace(/\s+/g, ''), color: getComputedStyle(document.querySelector('.res.bad')).color, fit: document.querySelector('#next').getBoundingClientRect().bottom <= innerHeight }));
+      ok('T87 选错：选项摇一下，之后只留单词卡片，底部红色「回答错误 正确答案：…」', sh === 'bad-shake' && !r.sent && /^回答错误正确答案：/.test(r.info) && verbLines.some(l => r.info.includes(l)) && r.color === 'rgb(194, 51, 61)' && r.fit, JSON.stringify({ sh, r }));
+      await p.screenshot({ path: '/tmp/wordgo-bad-after.png' });
+      ok('T87 选错没有脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+  }
+  // T89 按钮互动音和答对音（#109）：click / tap / on / off 和试玩页参数一致（波形、起止频率、时长、峰值），答对音换成「欢快三连跳」；音量按设置比例；答错、翻页音不变
+  { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', soundVolume: 60 }, mobile: 390 });
+    await p.addInitScript(() => { window.__osc = []; const O = (window.AudioContext || window.webkitAudioContext).prototype; const co = O.createOscillator, cg = O.createGain;
+      O.createOscillator = function () { const o = co.call(this); const rec = { f: [], r: [] }; window.__osc.push(rec); const sv = o.frequency.setValueAtTime.bind(o.frequency), er = o.frequency.exponentialRampToValueAtTime.bind(o.frequency);
+        o.frequency.setValueAtTime = (f, t) => { rec.f.push(f); return sv(f, t); }; o.frequency.exponentialRampToValueAtTime = (f, t) => { rec.r.push(f); return er(f, t); };
+        const ty = Object.getOwnPropertyDescriptor(OscillatorNode.prototype, 'type'); Object.defineProperty(o, 'type', { set(v) { rec.type = v; ty.set.call(o, v); }, get() { return ty.get.call(o); } }); return o; };
+      O.createGain = function () { const g = cg.call(this); const sv = g.gain.setValueAtTime.bind(g.gain), er = g.gain.exponentialRampToValueAtTime.bind(g.gain); const rec = { s: [], r: [] }; (window.__gain ||= []).push(rec);
+        g.gain.setValueAtTime = (v, t) => { rec.s.push(+v.toFixed(4)); return sv(v, t); }; g.gain.exponentialRampToValueAtTime = (v, t) => { rec.r.push(+v.toFixed(4)); return er(v, t); }; return g; }; });
+    const cdp = await c.newCDPSession(p);
+    const hit = async sel => { const b = await p.$eval(sel, e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await p.evaluate(() => { window.__sfxLog = []; window.__osc = []; window.__gain = []; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400);
+      return p.evaluate(() => ({ log: window.__sfxLog.map(x => x.kind), osc: window.__osc, gain: window.__gain })); };
+    await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(300);
+    const tapS = await hit('#menu-btn'); await p.waitForSelector('.opts-sheet');
+    ok('T89 图标按钮（☰）：tap = 正弦 1200→1000Hz，峰值 0.12 × 音量比例 2', tapS.log.includes('tap') && tapS.osc.some(o => o.type === 'sine' && o.f[0] === 1200 && o.r[0] === 1000) && tapS.gain.some(g => g.s[0] === 0.24 && g.r[0] === 0.001), JSON.stringify(tapS));
+    const st0 = await p.isChecked('#o-say'); const sw1 = await hit('label:has(#o-say)'); const sw2 = await hit('label:has(#o-say)');
+    const onS = st0 ? sw2 : sw1, offS = st0 ? sw1 : sw2;
+    ok('T89 开关：打开 on = 正弦 660→990Hz 峰值 0.16；关闭 off = 正弦 880→560Hz 峰值 0.14（× 2）', onS.osc.some(o => o.type === 'sine' && o.f[0] === 660 && o.r[0] === 990) && onS.gain.some(g => g.s[0] === 0.32) && offS.osc.some(o => o.type === 'sine' && o.f[0] === 880 && o.r[0] === 560) && offS.gain.some(g => g.s[0] === 0.28), JSON.stringify({ onS, offS }));
+    await p.mouse.click(20, 600); await p.waitForTimeout(300);
+    const clk = await hit('#go-learn'); await p.waitForSelector('#st-next');
+    ok('T89 主按钮：click = 三角波 880→520Hz，峰值 0.22 × 2', clk.osc.some(o => o.type === 'triangle' && o.f[0] === 880 && o.r[0] === 520) && clk.gain.some(g => g.s[0] === 0.44 && g.r[0] === 0.001), JSON.stringify(clk));
+    while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(30); }
+    await p.waitForSelector('#qbox button[data-g="3"]');
+    const ok3 = await hit('#qbox button[data-g="3"]');
+    ok('T89 答对音：三角波 784 / 988 / 1175 / 1568Hz 往上跳（欢快三连跳），峰值 0.2、0.2、0.2、0.22 × 2', JSON.stringify(ok3.osc.filter(o => o.type === 'triangle').map(o => o.f[0])) === '[784,988,1175,1568]' && JSON.stringify(ok3.gain.map(g => g.r[0])) === '[0.4,0.4,0.4,0.44]', JSON.stringify(ok3));
+    await p.waitForSelector('#next'); const nav = await hit('#next');
+    ok('T89 翻页音不变（正弦 440Hz）', nav.log.join() === 'navigate' && nav.osc.length === 1 && nav.osc[0].type === 'sine' && nav.osc[0].f[0] === 440, JSON.stringify(nav));
+    ok('T89 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T91 共用界面组件（#46）：设置首页顺序、「声音」页、「显示」页、数值带 %、☰ 和设置两处同步、二级页页名、返回图标底色、同步失败点按重试
+  { const { c, p, st } = await ctx({ items: base([], 1), settings: { keyMode: 'off', rate: 0.9, soundVolume: 30 } });
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist');
+    ok('T91 设置首页用共用列表（.ui-setlist），没有方框勾选', (await p.$$('.ui-setlist .ui-setrow')).length === 5 && !(await p.$('#view input[type=checkbox]:not([role=switch])')));
+    await p.goto(BASE + '#/settings/sound'); await p.waitForSelector('#s-vol');
+    const snd = await p.evaluate(() => ({ vol: document.querySelector('#s-vol-v').textContent, rate: document.querySelector('#s-rate-v').textContent, say: !!document.querySelector('#s-say[role=switch]'), title: document.querySelector('#page-title').textContent, tv: !document.querySelector('#page-title').hidden }));
+    ok('T91 「声音」页：音效音量、自动朗读、语速，数值带 %；顶部页名「声音」', snd.vol === '30%' && snd.rate === '90%' && snd.say && snd.title === '声音' && snd.tv, JSON.stringify(snd));
+    await p.fill('#s-rate', '110'); await p.dispatchEvent('#s-rate', 'input');
+    await p.fill('#s-vol', '50'); await p.dispatchEvent('#s-vol', 'input');
+    const saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wg_settings')); return { rate: s.rate, vol: s.soundVolume, v: document.querySelector('#s-rate-v').textContent }; });
+    ok('T91 拖动语速、音量：立即保存（110% → 1.1）', Math.abs(saved.rate - 1.1) < 1e-9 && saved.vol === 50 && saved.v === '110%', JSON.stringify(saved));
+    await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-rate');
+    const m = await p.evaluate(() => ({ vol: document.querySelector('#o-vol-v').textContent, rate: document.querySelector('#o-rate-v').textContent }));
+    ok('T91 ☰ 里的音量、语速和「声音」页一致，带 %', m.vol === '50%' && m.rate === '110%', JSON.stringify(m));
+    await p.click('label:has(#o-zh)'); await p.waitForTimeout(100);
+    await p.mouse.click(20, 500); await p.waitForTimeout(250);
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-zh');
+    const sd = await p.evaluate(() => ({ zh: document.querySelector('#st-zh').checked, parts: [...document.querySelectorAll('#view input[data-show]')].length, title: document.querySelector('#page-title').textContent }));
+    ok('T91 ☰ 关掉「例句翻译」后，「学习」设置里同一开关也是关的；单词卡片各部分在设置里也有', !sd.zh && sd.parts === 4 && sd.title === '学习', JSON.stringify(sd));
+    await p.click('label:has(#st-zh)'); await p.waitForTimeout(100);
+    ok('T91 在设置里打开「例句翻译」，☰ 同步', !(await p.evaluate(() => document.documentElement.classList.contains('no-zh'))) && (await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).showZh)) === true);
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-size');
+    const dp = await p.evaluate(() => ({ labels: [...document.querySelectorAll('.ui-display .ui-field-label, .ui-display .ui-slider-label')].map(x => x.textContent), sizes: [...document.querySelectorAll('#ui-d-size button')].map(b => b.textContent), on: document.querySelector('#ui-d-size button.on')?.textContent, br: document.querySelector('#ui-d-br-v').textContent }));
+    ok('T91 「显示」页：主题 → 字号（四档）→ 字体 → 深色模式 → 亮度', JSON.stringify(dp.labels) === JSON.stringify(['主题', '字号', '字体', '深色模式', '亮度']) && dp.sizes.join() === '小,标准,大,特大' && dp.on === '标准' && dp.br === '100%', JSON.stringify(dp));
+    await p.click('#ui-d-size button[data-v="1.2"]'); await p.waitForTimeout(100);
+    const fs = await p.evaluate(() => ({ v: getComputedStyle(document.documentElement).getPropertyValue('--fs').trim(), s: JSON.parse(localStorage.getItem('wg_settings')).fontScale }));
+    await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-fs');
+    const mfs = await p.$eval('#o-fs button.on', b => b.textContent);
+    ok('T91 「显示」页改字号「大」：立即生效，☰ 里也是「大」', fs.v === '1.2' && fs.s === 1.2 && mfs === '大', JSON.stringify({ fs, mfs }));
+    await p.mouse.click(20, 500); await p.waitForTimeout(250);
+    const back = await p.evaluate(() => { const b = getComputedStyle(document.querySelector('#back')); return { bg: b.backgroundColor, r: b.borderRadius, w: b.width }; });
+    ok('T91 返回图标有底色（圆底）', back.bg !== 'rgba(0, 0, 0, 0)' && back.r === '50%' && back.w === '40px', JSON.stringify(back));
+    await p.goto(BASE + '#/plan'); await p.waitForSelector('#pl-round');
+    ok('T91 学习计划页顶部页名「学习计划」', (await p.textContent('#page-title')) === '学习计划');
+    await p.goto(BASE + '#/settings'); await p.waitForSelector('.ui-setlist');
+    ok('T91 一级页面没有页名', await p.$eval('#page-title', e => e.hidden));
+    ok('T91 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  { const { c, p, st } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
+    st.sb.failUpsert = 99;
+    await p.addInitScript(() => { window.__toasts = []; const t = setInterval(() => { const el = document.querySelector('#toast'); if (!el) return; clearInterval(t); new MutationObserver(() => { if (el.textContent) window.__toasts.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true }); }, 20); });
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    await p.waitForFunction(() => document.querySelector('#toast.show.tap'), null, { timeout: 20000 }).catch(() => {});
+    const t0 = await p.evaluate(() => ({ text: document.querySelector('#toast').textContent, tap: document.querySelector('#toast').classList.contains('tap'), pe: getComputedStyle(document.querySelector('#toast')).pointerEvents }));
+    st.sb.failUpsert = 0; const posts = () => st.sb.log.filter(x => x.method === 'POST' && /items/.test(x.path)).length; const up0 = posts();
+    await p.click('#toast'); await p.waitForTimeout(1500);
+    const t1 = await p.evaluate(() => ({ show: document.querySelector('#toast').classList.contains('show') && /同步失败/.test(document.querySelector('#toast').textContent), tap: document.querySelector('#toast').classList.contains('tap') }));
+    ok('T91 同步失败提示「同步失败，点按重试」，可以点按', t0.text === '同步失败，点按重试' && t0.tap && t0.pe === 'auto', JSON.stringify(t0));
+    ok('T91 点按提示：提示收起并立即重试（这次成功，不再提示）', !t1.show && !t1.tap && posts() > up0, JSON.stringify({ t1, up0, up1: posts() }));
+    ok('T91 同步失败点按重试：没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T45 Claude：默认会先思考，思考算在 max_tokens 里。请求要放大额度、下拉里的型号带 effort low；只有思考块被截断时加大额度重试一次，仍截断给明确提示；拒绝单独提示
   { const claudeCase = async (model, mode) => {
       const { c, p, st } = await ctx({ items: base([], 1), noKey: true, settings: { showZh: false } }); // 和创始人一样只有 Claude 的密钥
@@ -1611,7 +1819,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('.done-big .mascot');
     await p.waitForFunction(() => { const i = document.querySelector('.done-big .mascot'); return i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 }).catch(() => {});
     ok('T40 App 内图标（本轮完成页）跟随主题', /icons\/dog\/icon\.svg$/.test(await p.getAttribute('.done-big .mascot', 'src')) && (await p.$eval('.done-big .mascot', i => i.complete && i.naturalWidth > 0)));
-    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-th'); await p.click('#d-th button[data-v="dark"]'); await p.waitForTimeout(100);
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-dark'); await p.click('#ui-d-dark button[data-v="dark"]'); await p.waitForTimeout(100);
     const dk = await look();
     await p.click('#d-skin button[data-v="gull"]'); await p.waitForTimeout(100);
     const gk = await look();
@@ -1716,7 +1924,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.screenshot({ path: '/tmp/wordgo-u-rate.png' });
     await c.close(); }
   { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'wordgo.js'), 'utf8');
-    ok('T48 释义选择题也不再有「选择加粗单词的释义」', !/选择加粗单词的释义|是否认识加粗的单词/.test(src)); }
+    ok('T48 选择释义题也不再有「选择加粗单词的释义」', !/选择加粗单词的释义|是否认识加粗的单词/.test(src)); }
 
   // T49 图标：定稿的蜡笔版无字版（#69，#92 换回无字版）；两个主题的 App 内图标、favicon、manifest 都指向它
   { const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -1735,7 +1943,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // ---------- T50 语言切换和按语言分开存储（#60）----------
   { const JA = { rows: Array.from({ length: 40 }, (_, i) => [['ねこ', 'いぬ', 'みず', 'やま', 'かわ', 'そら', 'はな', 'くるま', 'ほん', 'いえ'][i % 10] + (i >= 10 ? i : ''), '', 'n. 词' + i, 0, i + 1, 'n', '']) };
     const jaRoute = async c => { await c.route(/\/wordgo\/data\/ja\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(JA) })); await c.route(/\/wordgo\/data\/ja-fake\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' })); await c.route(/\/wordgo\/data\/ko(-fake)?\.json/, r => r.fulfill({ status: 404, body: '' })); };
-    const pickLang = async (p, name) => { await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.menu'); await p.click(`.menu button:has-text("${name}")`); await p.waitForTimeout(600); };
+    // #104：新语言第一次进入先出欢迎页和 4 个问题，没有语言按钮；先全部跳过回主页
+    const skipOnb = async p => { if (await p.waitForSelector('.hello, #lang-btn', { timeout: 15000 }).then(() => p.$('.hello')).catch(() => null)) { await p.click('#hello-start'); for (let i = 0; i < 4; i++) { await p.waitForSelector('.onb-skip'); await p.click('.onb-skip'); await p.waitForTimeout(80); } } };
+    const pickLang = async (p, name) => { await skipOnb(p); await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.menu'); await p.click(`.menu button:has-text("${name}")`); await p.waitForTimeout(600); };
     const lsGet = (p, k) => p.evaluate(k => localStorage.getItem(k), k);
     const wgcJ = item('wgc', 'wgc_j1', { name: '日语自建', lang: 'ja', words: ['ねこ', 'いぬ', 'みず'], m: {}, at: 2 });
     const wgcE = item('wgc', 'wgc_e1', { name: '英语自建', lang: 'en', words: ['apple', 'book'], m: {}, at: 1 });
@@ -1749,7 +1959,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T50 升级后：没有 wg_lang 时是英语，首页最上方显示「英语」', (await p.textContent('#lang-btn')).includes('英语') && (await lsGet(p, 'wg_lang')) === null);
       ok('T50 升级后：1.05 留下的未完成学习段（旧键）照常可以继续', /继续学习（剩余 1）/.test(await p.textContent('#go-learn')), await p.textContent('#go-learn'));
       await pickLang(p, '日语');
-      ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试/.test(await p.textContent('#view')));
+      // #104 起新语言第一次进入先出欢迎页和 4 个问题：全部跳过后回主页
+      await skipOnb(p); await p.waitForSelector('#lang-btn');
+      ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试|还未测试/.test(await p.textContent('#view')));
       ok('T50 切换菜单里当前语言打勾', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.menu'); const t = await p.$$eval('.menu button', b => b.map(x => x.textContent)); await p.click('.menu button:has-text("取消")'); return t.includes('✓ 日语') && t.includes('英语') && t.includes('韩语'); })());
       await pickLang(p, '韩语');
       ok('T50 还没有词库的语言（韩语）：显示「暂无词库」，不报错', /暂无词库/.test(await p.textContent('#view')) && !p.errors.length, p.errors.join('|'));
@@ -1779,7 +1991,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE); await pickLang(p, '英语'); await p.waitForSelector('.est-card');
       ok('T50 切回英语：英语的词库和每轮词数照旧', /四级词汇/.test(await p.textContent('.book-name')) && /每轮\s*3/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
-      ok('T50 英语：例句生词上限仍是 0，题型和日语共用（释义选择已关）', (await p.$eval('#maxextra', s => s.value)) === '0' && !(await p.isChecked('input[data-q="choice"]')));
+      ok('T50 英语：例句生词上限仍是 0，题型和日语共用（选择释义已关）', (await p.$eval('#maxextra', s => s.value)) === '0' && !(await p.isChecked('input[data-q="choice"]')));
       await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
       const enBooks = await p.$$eval('.bookrow h3', h => h.map(x => x.textContent.trim()).join('|'));
       ok('T50 英语词库列表：有英语自建和没写语言的旧自建，没有日语自建', /英语自建/.test(enBooks) && /旧自建/.test(enBooks) && !/日语自建/.test(enBooks), enBooks);
@@ -1934,6 +2146,100 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.click('[data-tier="保守"]'); await p.waitForTimeout(400);
       ok('T63 有词库测试：直接去除，不再提示', !(await p.$('.menu')) && (await idbAll(p)).some(x => x.kind === 'wgk'));
       ok('T63 无脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    const roundBase = [item('wgconf', 'wgconf', { ...conf0, daily: 10, round: 10 })];
+    // T85 返回和浏览记录（#105）：点词库名拉出清单（筛选、去除入口）；返回 = 回到来的地方，一次就回；弹层开着时系统返回只关弹层；App 返回和系统返回交替不打转；底部弹层有滑入动效
+    { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_adv1', advRec({ completedAt: Date.now() - 3600000 }))] });
+      const hs = () => p.evaluate(() => ({ hash: location.hash || '#/', sheet: history.state?.sheet || 0, i: history.state?.i }));
+      await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      await p.click('.book-name a'); await p.waitForSelector('.lsheet .ls-chips'); await p.waitForTimeout(400);
+      const s1 = await p.evaluate(() => ({ title: document.querySelector('.lsheet .vb-head b').textContent, chips: [...document.querySelectorAll('.ls-chips .chip')].map(x => x.textContent.replace(/\s*\d+$/, '')), rm: !!document.querySelector('#ls-remove'), rows: document.querySelectorAll('.lsheet .lrow').length, n: document.querySelector('#ls-n').textContent, hash: location.hash, anim: getComputedStyle(document.querySelector('.lsheet')).animationName }));
+      ok('T85 主页点词库名：不跳页，从底部拉出该词库清单（全部/未学习/学习中/已掌握、按测验结果去除）', /^(#\/)?$/.test(s1.hash) && /四级/.test(s1.title) && s1.chips.join() === '全部,未学习,学习中,已掌握' && s1.rm && s1.rows > 0 && /\d+ 个单词/.test(s1.n) && s1.anim === 'ws-in', JSON.stringify(s1));
+      await p.click('.ls-chips .chip[data-f="mastered"]'); await p.waitForTimeout(150);
+      const s2 = await p.evaluate(() => ({ rows: document.querySelectorAll('.lsheet .lrow').length, empty: !!document.querySelector('.lsheet .ls-list .empty'), n: document.querySelector('#ls-n').textContent, on: document.querySelector('.ls-chips .chip.on')?.dataset.f }));
+      await p.click('.ls-chips .chip[data-f="all"]'); await p.waitForTimeout(150);
+      const rowsAll = await p.$$eval('.lsheet .lrow', a => a.length);
+      ok('T85 筛选「已掌握」（没有）→ 暂无单词、0 个；切回「全部」列表回来', s2.rows === 0 && s2.empty && s2.n === '0 个单词' && s2.on === 'mastered' && rowsAll === s1.rows, JSON.stringify({ s2, rowsAll }));
+      await p.goBack(); await p.waitForTimeout(500);
+      const s3 = { ...(await hs()), sheet: !!(await p.$('.lsheet')), home: !!(await p.$('.est-card')) };
+      ok('T85 清单开着按系统返回：只关清单，留在主页', !s3.sheet && s3.home && s3.hash === '#/', JSON.stringify(s3));
+      await p.click('.book-name a'); await p.waitForSelector('.lsheet'); await p.waitForTimeout(400);
+      await p.mouse.click(200, 30); await p.waitForTimeout(600);
+      const s4 = await hs();
+      ok('T85 点遮罩关闭清单后，弹层那条记录也退掉（再按返回不会白按一次）', !(await p.$('.lsheet')) && s4.sheet === 0 && s4.hash === '#/', JSON.stringify(s4));
+      // 去除：清单 → 按测验结果去除 → 返回一次回主页；去除完成也回主页
+      await p.click('.book-name a'); await p.waitForSelector('#ls-remove'); await p.waitForTimeout(400);
+      await p.click('#ls-remove'); await p.waitForSelector('.tier-row');
+      const s5 = await hs();
+      await p.click('#back'); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      const s6 = await hs();
+      ok('T85 从清单进「按测验结果去除」，左上返回一次就回主页', /\/remove$/.test(s5.hash) && s6.hash === '#/' && s6.sheet === 0 && !(await p.$('.lsheet')), JSON.stringify({ s5, s6 }));
+      await p.click('.book-name a'); await p.waitForSelector('#ls-remove'); await p.waitForTimeout(400); await p.click('#ls-remove'); await p.waitForSelector('.tier-row');
+      await p.click('[data-tier="均衡"]'); await p.waitForSelector('.menu'); await p.click('.menu button[data-v="0"]'); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      ok('T85 去除完成回到来的页面（主页）', (await hs()).hash === '#/');
+      // 学习计划 → 词库列表 → 返回 → 返回：每次一步；App 返回后再用系统返回，不会跳回刚离开的页面
+      await p.click('#book-more'); await p.waitForSelector('#pl-book'); await p.click('#pl-book'); await p.waitForSelector('.bookrow');
+      await p.click('#back'); await p.waitForSelector('#pl-book'); const a1 = (await hs()).hash;
+      await p.goBack(); await p.waitForSelector('.est-card'); await p.waitForTimeout(200); const a2 = (await hs()).hash;
+      ok('T85 主页 → 学习计划 → 词库列表：App 返回回学习计划，接着系统返回回主页（不打转）', a1 === '#/plan' && a2 === '#/', JSON.stringify({ a1, a2 }));
+      // 词库列表选完：回到来的页面
+      await p.click('#book-more'); await p.waitForSelector('#pl-book'); await p.click('#pl-book'); await p.waitForSelector('.bookrow');
+      await p.click('.bookrow:has-text("六级词汇")'); await p.waitForSelector('#pl-book'); await p.waitForTimeout(200);
+      await p.click('#back'); await p.waitForSelector('.est-card'); await p.waitForTimeout(200);
+      ok('T85 学习计划「更换」选完词库回学习计划，再返回一次回主页', (await hs()).hash === '#/' && /六级/.test(await p.textContent('.book-name')));
+      // 每轮新词数：底部弹层滑入；系统返回只关弹层
+      await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]'); await p.waitForTimeout(100);
+      const an = await p.$eval('.menu .box', e => getComputedStyle(e).animationName);
+      await p.goBack(); await p.waitForTimeout(500);
+      ok('T85 每轮新词数弹层从底部滑入；系统返回只关弹层、留在主页', an === 'ws-in' && !(await p.$('.menu')) && (await hs()).hash === '#/' && !!(await p.$('.est-card')), an);
+      await p.click('#round-edit'); await p.waitForSelector('.menu button[data-i]'); await p.click('.menu button[data-i="2"]'); await p.waitForTimeout(500);
+      ok('T85 选了每轮数量：弹层滑出关闭，记录退掉，数字更新', !(await p.$('.menu')) && (await hs()).sheet === 0 && (await p.textContent('#round-edit b')) === '20');
+      // ☰ 菜单：系统返回只关菜单
+      await p.click('#menu-btn'); await p.waitForSelector('.opts-sheet'); const shell = await p.evaluate(() => ({ box: !!document.querySelector('.ui-menu.opts-box > .box'), exp: document.querySelector('#menu-btn').getAttribute('aria-expanded') })); await p.goBack(); await p.waitForTimeout(400);
+      ok('T85 ☰ 菜单用共用外壳（#43、#108）', shell.box && shell.exp === 'true', JSON.stringify(shell));
+      ok('T85 ☰ 菜单开着按系统返回：只关菜单，留在原页面', !(await p.$('.opts-sheet')) && (await hs()).hash === '#/' && !!(await p.$('.est-card')));
+      // 直接打开的页面（没有来源）：返回去上级页面
+      await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow'); await p.click('#back'); await p.waitForSelector('#pl-book');
+      ok('T85 直接打开词库列表：返回去学习计划（没有来源时去上级）', (await hs()).hash === '#/plan');
+      ok('T85 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T85b 手机：清单下滑关闭；减少动态效果时弹层直接出现
+    { const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_adv1', advRec())], mobile: 390 });
+      await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
+      await p.tap('.book-name a'); await p.waitForSelector('.lsheet'); await p.waitForTimeout(450);
+      const cdp = await c.newCDPSession(p); const bar = await p.$eval('.lsheet .wsheet-bar', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 4]; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bar[0], y: bar[1], id: 1 }] });
+      for (let k = 1; k <= 6; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: bar[0], y: bar[1] + k * 30, id: 1 }] }); await p.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(700);
+      ok('T85b 手机：词库清单下滑关闭，记录退掉，留在主页', !(await p.$('.lsheet')) && (await p.evaluate(() => (history.state?.sheet || 0) === 0 && /^(#\/)?$/.test(location.hash))));
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.tap('#round-edit'); await p.waitForSelector('.menu .box');
+      ok('T85b 减少动态效果：底部弹层直接出现（无动效）', (await p.$eval('.menu .box', e => getComputedStyle(e).animationName)) === 'none');
+      ok('T85b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T88 小问题（#101）：「详情」文字垂直居中；清单弹层小横条居中；估计范围一行不贴波浪边；可信度低的完整测试不列分段明细
+    {
+      for (const skin of ['gull', 'dog']) {
+        const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_adv1', advRec({ completedAt: Date.now() - 3600000 }))], settings: { skin, theme: 'light' }, mobile: 390 });
+        await p.goto(BASE); await p.waitForSelector('.est-card .small'); await p.waitForTimeout(300);
+        const g = await p.evaluate(() => { const h = parseFloat(getComputedStyle(document.body, '::before').height); const sm = document.querySelector('.est-card .small').getBoundingClientRect(); return { h, smB: sm.bottom + scrollY, edge: h * 236 / 300, book: document.querySelector('.book-card').getBoundingClientRect().top + scrollY }; });
+        ok(`T88 ${skin} 浅色：估计范围一行离波浪边至少 8px，当前词库卡片仍压在波浪上（R100-4）`, g.edge - g.smB >= 8 && g.book < g.h, JSON.stringify(g));
+        if (skin === 'gull') {
+          await p.tap('[data-list="total"]'); await p.waitForSelector('.lsheet .wsheet-bar'); await p.waitForTimeout(400);
+          const bar = await p.evaluate(() => { const b = document.querySelector('.lsheet .wsheet-bar').getBoundingClientRect(), s = document.querySelector('.lsheet').getBoundingClientRect(); return { mid: b.left + b.width / 2, smid: s.left + s.width / 2 }; });
+          ok('T88 清单弹层顶部小横条居中（R100-3）', Math.abs(bar.mid - bar.smid) < 2, JSON.stringify(bar));
+          await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow a.btn');
+          const d = await p.$eval('.bookrow a.btn', a => { const r = a.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(a); const t = rg.getBoundingClientRect(); return { b: r.top + r.height / 2, t: t.top + t.height / 2 }; });
+          ok('T88 词库列表「详情」文字垂直居中（R100-2）', Math.abs(d.b - d.t) < 2, JSON.stringify(d));
+        }
+        await c.close();
+      }
+      // V2.1 的记录可信度低时不保存（T61），这里看正常记录：词汇量清单是按 BNC/COCA 级别的表格，不展开单词
+      const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_adv1', advRec())], mobile: 390 });
+      await p.goto(BASE); await p.waitForSelector('.est-card');
+      await p.tap('[data-list="vocab"]'); await p.waitForSelector('.lsheet .band-table');
+      const sheet = (await p.textContent('.lsheet')).replace(/\s+/g, ' ');
+      ok('T88 词汇量清单：按词族级别列表格（第 N 级、估计认识、约多少个），不展开单词', /词族级别/.test(sheet) && /第 1 级/.test(sheet) && /约 [\d,]+ 个/.test(sheet) && !(await p.$('.lsheet [data-band]')), sheet.slice(0, 160));
       await c.close(); }
   }
 
