@@ -655,3 +655,6 @@ html[data-skin="dog"] .vti-char { background-image: url(icons/dog/mascot.svg); a
 /* 未登录无法显示的内容（#122）：整行可点的链接，去账号页 */
 .login-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 0; color: var(--accent); text-decoration: none; font-size: 14px; font-weight: 600; border-radius: 10px; }
 .login-row span { font-size: 18px; line-height: 1; }
+/* 测试选择页：照介绍最后一页的卡片（创始人 2026-12-16） */
+.vti-sc.vt-sel { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .vt-sel .vti-char { animation: none; transform: scaleX(-1); } html[data-skin="dog"] .vt-sel .vti-char { transform: none; } }
