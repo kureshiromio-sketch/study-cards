@@ -38,9 +38,9 @@
 ### 开发者怎么更新 Demo
 
 - **基础自测**：只跑自己改动影响到的测试（本 App 的测试，加上改动碰到的共用部分），在浏览器里把改的功能用一遍。不用跑全套 `tests/run-all.sh`，不用写长篇自审报告。
-- **合进 demo**：先把最新的 `demo` 合进自己的分支（合并，不改写历史），解决冲突、自测，推到自己的分支，然后
-  `gh api repos/kureshiromio-sketch/study-cards/merges -f base=demo -f head=<自己的分支> -f commit_message="Demo 更新：<App> <改了什么>"`。
-  返回 409 表示有冲突，回到第一步。这是每个开发者唯一可以写入的共用分支；不要推送或合并到 `main`。
+- **合进 demo**：先把最新的 `demo` 合进自己的分支（合并，不改写历史），解决冲突、自测，推到自己的分支。然后在 `demo` 上做一次合并提交再推送（`demo` 必须是合并提交的第一父提交，Demo 版本号按 `demo` 主线上的提交来数；不要把自己的分支直接快进推到 `demo`）：
+  `git fetch origin demo && git checkout -B demo-merge origin/demo && git merge --no-ff --no-edit <自己的分支> -m "Demo 更新：<App> <改了什么>" && git push origin demo-merge:demo`。
+  推送被拒（demo 刚被别人更新）就从 `git fetch` 重来。这是每个开发者唯一可以写入的共用分支；不要推送或合并到 `main`。（GitHub 的 merges 接口在线程环境里被拦，不用它。）
 - **自动部署**：合进 `demo` 后 GitHub Actions 自动发布 Demo 版。Demo 版本号自动加字母（这个 App 有改动才加），开发者不用改版本号。部署结果看仓库 Actions 里的 `pages` 工作流。
 - **告诉创始人**：在自己的线程里一句话说明改了什么、Demo 地址。不用另写报告，不用通知其他线程。
 - Demo 和正式版的本地数据、缓存、云端数据库都是分开的（见 [ARCHITECTURE.md](../ARCHITECTURE.md) 的「正式版和 Demo 版」），Demo 里怎么试都碰不到正式版的数据。
