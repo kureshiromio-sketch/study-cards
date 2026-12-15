@@ -243,6 +243,17 @@ LEAK = set()
 lp = os.path.join(here, "en_test_leak.tsv")
 if os.path.exists(lp):
     LEAK = {ln.rstrip("\n").split("\t")[1] for ln in open(lp, encoding="utf-8") if "\t" in ln}
+# 干扰项（照 VST，教研 2026-12-13 定）：en_test_dist.tsv 每行 级、词、第 1 组、第 2 组，每组 3 个义项用 | 隔开；
+# 模型从同级同词性（先同句式）候选里挑能放进这句话、和正确项意思不同的。题库范围（创始人 2026-12-16 定）：
+# en_test_scope.tsv = 内置单词本用到的词族 + 15～25 级按种子 20261216 随机补到每级 200 族；scope = 0 的不出题。
+DIST, SCOPE = {}, set()
+dp, scp = os.path.join(here, "en_test_dist.tsv"), os.path.join(here, "en_test_scope.tsv")
+if os.path.exists(dp):
+    for ln in open(dp, encoding="utf-8"):
+        p = ln.rstrip("\n").split("\t")
+        if len(p) == 4: DIST[p[1]] = [p[2].split("|"), p[3].split("|")]
+if os.path.exists(scp):
+    SCOPE = {ln.rstrip("\n").split("\t")[1] for ln in open(scp, encoding="utf-8") if "\t" in ln}
 dropped = set(); kept = []
 for row in rows:
     w, lv, of = row[0], row[1], row[10]
@@ -255,8 +266,10 @@ for row in rows:
     if s5 and s5[3] != "-":
         row[4] = s5[4].split(".")[0]  # 词性按句中义项统一（pos、sense 前缀、句中用法一致）
     row += [s5[3], s5[4], s5[5], frame(w, row[9], s5[3]), 1 if w in LEAK else 0] if s5 else ["", "", "", "", 0]
+    dd = DIST.get(w) if w in SCOPE else None
+    row += [dd[0], dd[1], 1] if dd else [[], [], 0]
     kept.append(row)
-rows = [r + ["", "", "", "", 0] if r[10] else r for r in kept if not (r[10] and r[10] in dropped)]
+rows = [r + ["", "", "", "", 0, [], [], 0] if r[10] else r for r in kept if not (r[10] and r[10] in dropped)]
 # ECDICT 的旧写法：作「好像」讲的「象」改成「像」（大象、现象、象征、象甲 等不动）；只列实际出现的写法
 XIANG = [("a象闪电一样", "像闪电一样的"), ("蝥", "螯"), ("膺象", "赝像"), ("偶象", "偶像"), ("摄象", "摄像"), ("相象", "相像"), ("象是", "像是"),
          ("prep. 象，", "prep. 像，")] + [("象" + x, "像" + x) for x in
@@ -266,7 +279,7 @@ def xiang(t):
     return t
 for row in rows:
     row[3] = xiang(row[3]); row[5] = xiang(row[5])
-cols = ["w", "lv", "ph", "mean", "pos", "short", "frq", "bnc", "tags", "forms", "of", "src", "sent", "sense", "note", "frame", "leak"]
+cols = ["w", "lv", "ph", "mean", "pos", "short", "frq", "bnc", "tags", "forms", "of", "src", "sent", "sense", "note", "frame", "leak", "d1", "d2", "scope"]
 sha = hashlib.sha256(open(src, "rb").read()).hexdigest()
 outd = {"v": 1, "src": f"ECDICT (MIT, Copyright (c) 2017 Linwei) ecdict.csv sha256 {sha[:16]}；词族表 Nation (2017) BNC/COCA",
         "cols": cols, "excl_codes": {"noentry": "ECDICT 没有这个词或没有中文释义", "nomean": "去掉 [网络] 等后没有可用释义",
