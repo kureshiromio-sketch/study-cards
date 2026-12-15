@@ -21,16 +21,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
   const type = sel => pg.evaluate(s => document.querySelector(s)?.dataset.press || '', sel);
   const tones = () => pg.evaluate(() => window.__tones);
-  const nav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(500); };
+  // 换页；考试没交卷时离开会弹确认框，点「离开」
+  const nav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(500); if (await pg.locator('.modal-card .o').count() && !h.includes('/exam/')) { await pg.click('.modal-card .o'); await sleep(500); } };
   // 当前页面上可点但没标类型的元素（底部标签栏不在规格里）
-  const untagged = () => pg.evaluate(() => [...document.querySelectorAll('#view button, #view a[href], #view .opt, #bar button, #bar a, #menu, .modal-card button')]
-    .filter(el => el.offsetParent !== null && !el.dataset.press).map(el => el.tagName + (el.id ? '#' + el.id : '') + '.' + el.className + '「' + el.textContent.trim().slice(0, 8) + '」'));
+  const untagged = () => pg.evaluate(() => [...document.querySelectorAll('#view button, #view a[href], #view .opt, #view label.chk, #view label.btn, #view summary, #view .ui-subtop button, #view .ui-subtop a, .ui-menu button, #menu, #tabs a, .modal-card button')]
+    .filter(el => (el.offsetParent !== null || el.closest('#tabs')) && !el.dataset.press).map(el => el.tagName + (el.id ? '#' + el.id : '') + '.' + el.className + '「' + el.textContent.trim().slice(0, 8) + '」'));
 
   await pg.goto(B + '#/'); await sleep(800);
   await pg.click('#demo'); await sleep(1200);
   await nav('#/');
   ok(await type('#menu') === 'icon' && await type('#new-p') === 'secondary' && await type('a.btn.cont') === 'primary' && await type('a.proj-main') === 'row' && await type('.quick a') === 'secondary',
     '首页：☰ 图标按钮、主按钮「开始学习」、次按钮、项目卡片列表行、快捷入口');
+  ok(await pg.evaluate(() => [...document.querySelectorAll('#tabs a')].every(a => a.dataset.press === 'icon')), '底部标签：图标按钮（T-48 新补）');
   let un = await untagged(); ok(!un.length, '首页：可点的元素都有类型', un.join(' '));
   // 按下立刻有变化，松开复原
   const r = await pg.locator('a.btn.cont').boundingBox();
@@ -55,9 +57,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   un = await untagged(); ok(!un.length, '章节页：可点的元素都有类型', un.join(' '));
   const opt = pg.locator('.qbox[data-mode=instant] .opt[data-pick]').first();
   ok(await opt.count() && await opt.evaluate(el => el.dataset.press) === 'secondary', '小题选项：次按钮');
-  t1 = await tones(); await opt.click(); await sleep(500);
-  const d = await tones() - t1;
-  ok(d === 2, '当场判分的选项：只响判分音（2 个音调），不叠加点击音', `${d} 个音调`);
+  t1 = await tones(); await opt.click(); await sleep(600);
+  const d = await tones() - t1, right = await pg.locator('.qbox .verdict.ok').count() > 0;
+  ok(d === (right ? 4 : 2), '当场判分的选项：只响判分音（答对 4 个音调、答错 2 个），不叠加点击音', `${d} 个音调，${right ? '答对' : '答错'}`);
   // 判分后选项不能点：没有按下反馈
   const dis = pg.locator('.qbox .opt[disabled]').first();
   if (await dis.count()) {
@@ -67,13 +69,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   } else ok(false, '判分后选项应为不能点');
   // ☰ 菜单：字号按钮一次只响一声
   await pg.click('#menu'); await sleep(200);
-  ok(await type('#fs-up') === 'secondary', '☰ 菜单的字号按钮：次按钮');
-  t1 = await tones(); await pg.click('#fs-up'); await sleep(300);
+  ok(await type('#m-size button[data-v="19"]') === 'secondary', '☰ 菜单的字号按钮：次按钮');
+  t1 = await tones(); await pg.click('#m-size button[data-v="19"]'); await sleep(300);
   ok(await tones() - t1 === 1, '字号按钮：一次点击只响一声（App 的点击音不重复）', `${await tones() - t1}`);
-  await pg.click('#menu-pop', { position: { x: 10, y: 700 } }); await sleep(200);
+  await pg.mouse.click(10, 700); await sleep(250); // 点菜单外的遮罩（#43 共用 ☰ 外壳）
   // 项目设置页、弹窗
   const pid = 'lp-demo-boki3';
-  ok(await pg.locator('#menu-pop').isHidden(), '点菜单外关闭菜单');
+  ok(!(await pg.$('#menu-pop')), '点菜单外关闭菜单');
   await nav('#/pm/' + pid);
   un = await untagged(); ok(!un.length, '项目设置页：可点的元素都有类型', un.join(' '));
   ok(await type('a.list-item') === 'row' && await type('#save') === 'secondary' && await type('#del') === 'secondary', '项目设置：入口是列表行，小按钮、删除是次按钮');
@@ -100,15 +102,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   un = await untagged(); ok(!un.length && await type('.sheet a') === 'secondary', '答题卡：题号格是次按钮，可点的元素都有类型', un.join(' '));
   await nav('#/exam/' + pid);
   // 其他页面：可点的元素都有类型
-  for (const h of ['#/settings', '#/settings/account', '#/settings/ai', '#/import', `#/import/${pid}`, `#/wrong/${pid}`, `#/gen/${pid}`, `#/p/${pid}`]) {
+  for (const h of ['#/settings', '#/settings/display', '#/settings/sound', '#/settings/account', '#/settings/ai', '#/import', `#/import/${pid}`, `#/wrong/${pid}`, `#/gen/${pid}`, `#/p/${pid}`]) {
     await nav(h); await sleep(300);
+    ok(await pg.evaluate(() => location.hash) === h, `${h}：已打开`);
     un = await untagged(); ok(!un.length, `${h}：可点的元素都有类型`, un.join(' '));
+    if (h.startsWith('#/wrong/')) ok(await pg.evaluate(() => { const bs = [...document.querySelectorAll('.seg button')]; return bs.length === 3 && bs.every(b => b.dataset.press === 'secondary'); }), '错题本筛选按钮：都是次按钮（1.06 时「全部」误标为主按钮）');
   }
+  // 对照：正常时次按钮按下会缩放
+  { await nav('#/'); const nb = pg.locator('#new-p'); const rr = await nb.boundingBox(); await pg.mouse.move(rr.x + 10, rr.y + 10); await pg.mouse.down(); await sleep(150);
+    const tf = await nb.evaluate(el => getComputedStyle(el).transform); await pg.mouse.move(rr.x + 10, rr.y + 300, { steps: 3 }); await pg.mouse.up(); await sleep(300);
+    ok(tf !== 'none', '正常时：次按钮按下缩放', tf); }
   // 减少动态效果：只变颜色
   await pg.emulateMedia({ reducedMotion: 'reduce' });
-  const rr = await pg.locator('.opt').first().boundingBox(); await pg.mouse.move(rr.x + 10, rr.y + 10); await pg.mouse.down(); await sleep(120);
-  const st = await pg.evaluate(() => { const s = getComputedStyle(document.querySelector('.opt')); return s.transform; }); await pg.mouse.up();
-  ok(st === 'none', '减少动态效果：按下不缩放', st);
+  // 用项目页的「新建学习项目」（次按钮，正常时按下缩到 97%）
+  await nav('#/');
+  const nb = pg.locator('#new-p'); const rr = await nb.boundingBox(); await pg.mouse.move(rr.x + 10, rr.y + 10); await pg.mouse.down(); await sleep(150);
+  const st = await nb.evaluate(el => [getComputedStyle(el).transform, el.classList.contains('is-pressed')]); await pg.mouse.move(rr.x + 10, rr.y + 300, { steps: 3 }); await pg.mouse.up();
+  ok(st[0] === 'none' && st[1], '减少动态效果：按下有按下状态但不缩放', JSON.stringify(st));
   await pg.emulateMedia({ reducedMotion: 'no-preference' });
   ok(errs.length === 0, '没有页面错误', errs.slice(0, 3).join(' | '));
   await b.close();
