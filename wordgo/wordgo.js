@@ -2018,6 +2018,8 @@ function openVtIntro() {
 const noTestKey = () => lsKey("wg_notest", curLang, ownerKey()); // 选了「跳过」：不测直接学习
 const testReady = () => hasTest() || !!readLS(noTestKey()).at || !!conf().onb; // 走过新语言引导（#104）：不要求先测试
 let test = null;
+// 没做过基础测试的人点进阶 → 先做基础（创始人 2026-12-17）：advWant = 刚在提示页点了「开始基础测试」；advNext = 这样做完的那次基础测试，它的结果页主按钮是「继续进阶测试」
+let advWant = false, advNext = null;
 // 题库（每种语言一份）：英语 = BNC/COCA 词族的词头（data/en-families.json，做测试或排学新词顺序时才下载）；日语韩语 = 测评总体里的词
 const banks = {}; const bankPromises = {};
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
@@ -2050,7 +2052,8 @@ const bookHash = id => fnv(bookWords(id).join("\n"));
 // 记录 → scorer 用的完整结果（段的范围、词库测试的单位归属按当前词库重算；词库变了就不能用）
 function recFull(rec) {
   const bank = bankNow(); if (!bank || rec.bank !== bank.hash) return null;
-  const out = { ...rec, segs: rec.segs.map(([N, p, sd], i) => ({ a: i * V21.SEG + 1, b: (i + 1) * V21.SEG, N, p, sd })), log: String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, t] = l.split("\t"); return [w, +o, +t]; }) };
+  const rows = t => String(t || "").split("\n").filter(Boolean).map(l => { const [w, o, t] = l.split("\t"); return [w, +o, +t]; });
+  const out = { ...rec, segs: rec.segs.map(([N, p, sd], i) => ({ a: i * V21.SEG + 1, b: (i + 1) * V21.SEG, N, p, sd })), log: [...rows(rec.pre), ...rows(rec.obs)] }; // pre = 进阶算进来的基础测试作答（结果是连它们一起算的）
   if (rec.kind === "book") {
     if (!bookById(rec.book) || bookHash(rec.book) !== rec.bh) return null;
     out.units = rec.units.map(([last, N, p]) => ({ last, N, p }));
@@ -2059,6 +2062,7 @@ function recFull(rec) {
   return out;
 }
 const RECENT = 30 * 86400000;
+const REUSE = RECENT; // 进阶把这段时间内做完的基础测试的题算进来（创始人 2026-12-17 定 30 天内，和基础结果的有效期一样）
 // 一本词库能用的结果：这本词库最近的词库测试；没有就用最近的进阶测试（都要 30 天内、题库没变）
 function basisFor(bookId) {
   const bank = bankNow(); if (!bank) return null; const now = Date.now();
@@ -2070,11 +2074,12 @@ function basisFor(bookId) {
   return null;
 }
 function testRec(cur, res) {
-  return { v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
+  const ri = V21.reuseInfo(cur.T), line = ([w, o, t]) => w + "\t" + o + "\t" + t; // 进阶算进了基础测试的题：obs 只存进阶自己出的题，基础的那些另存 pre（不在作答情况里显示）
+  return { ...(ri ? { pv: ri, base: cur.baseId || null, pre: V21.preLog(cur.T).map(line).join("\n") } : {}), v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
     startedAt: cur.startedAt, completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total,
     segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]) /* 第 5 项 = 这一级出过几题（0 = 推算；旧记录没有这一项） */, units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
     guess: res.guess, fast: res.fastShare, n: res.n, used: res.used, unsure: res.unsure, sec: res.sec,
-    obs: cur.T.log.map(([w, o, t]) => { const x = cur.ansX?.[w], cl = v => String(v ?? "").replace(/[\t\n]/g, " "); return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") + (x.to ? "\t1" : "") : ""); }).join("\n") }; // 第 4～6 列（#136）：正确意思、答错时选的、词频名次
+    obs: V21.ownLog(cur.T).map(([w, o, t]) => { const x = cur.ansX?.[w], cl = v => String(v ?? "").replace(/[\t\n]/g, " "); return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") + (x.to ? "\t1" : "") : ""); }).join("\n") }; // 第 4～6 列（#136）：正确意思、答错时选的、词频名次
 }
 // 词库测试接着进阶测试：把进阶测试的作答还原成测验状态
 function prevFrom(rec, bank) {
@@ -2120,12 +2125,21 @@ async function testView(g, arg) {
       base.grouped = !!conf().eduSeg;
       base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full, bank), groupOf: base.grouped ? eduGroup : null });
     } else { // 进阶：OPT.advFromBasic 开着且最近做过基础测试时，从「基础估计 ÷ 1000 − 3」级开始细测（更低的级每级只抽 1 题）
-      const bs = kind === "adv" && V21.OPT.advFromBasic ? v3Tests().find(r => r.kind === "basic" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null;
+      const bsRec = kind === "adv" ? v3Tests().find(r => r.kind === "basic" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null, bs = V21.OPT.advFromBasic ? bsRec : null;
+      // 没做过基础测试（30 天内没有基础测试结果）：先做基础测试（创始人 2026-12-17；和词库测试提示「请先完成进阶测试」同一个样子）
+      if (kind === "adv" && !bsRec) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>请先完成基础测试</p><button id="t-need-basic" class="big">开始基础测试</button></div>`;
+        $("#t-need-basic").onclick = () => { sfx("click"); advWant = true; replaceHash("#/test/basic"); }; return; }
+      if (kind === "adv") advNext = null;
       // 基础测试从上次结果开始（创始人 2026-12-16 晚，照百词斩）：这门语言最近一次基础或进阶测试的估计
       const last = kind === "basic" ? v3Tests().find(r => (r.kind === "basic" || r.kind === "adv") && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null;
-      base.T = V21.newTest(bank, kind, { seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, priorEst: last ? last.est : null }); }
+      // 进阶算进刚做的基础测试的题（创始人 2026-12-17）：REUSE 时间内做完的那次基础测试，作答还原后交给引擎（答过的词不再出、每级只补还缺的题、最多 80 题）
+      const pre = bs && Date.now() - (bs.completedAt || 0) <= REUSE ? recFull(bs) : null;
+      if (pre?.log.length) base.baseId = bs.testId;
+      base.T = V21.newTest(bank, kind, { seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, midEst: bs ? bs.est : null, prev: pre?.log.length ? prevFrom(pre, bank) : null, priorEst: last ? last.est : null }); } // midEst：进阶第一轮「中间密、两边疏」的中间位置 = 基础结果（创始人 2026-12-17）
     test = base;
   }
+  if (kind === "basic" && advWant) test.thenAdv = true;
+  advWant = false;
   showTestItem();
 }
 // 英语短句里把目标词加粗（原形或变形：从词头开始的那个词）
@@ -2140,10 +2154,17 @@ function testPct(cur) {
   let E;
   if (cur.kind === "book") E = T.budget;
   else if (low) E = K.cap;
-  else if (cur.kind === "basic") E = Math.max(K.target ?? K.min, used + (K.step || 5));
-  else if (T.vst) E = used + V21.vstLeft(T); // 进阶逐级测：已答 + 这一级剩下的 + 再一级
+  else if (cur.kind === "basic") { E = Math.max(V21.basicTarget(T), used + (K.step || 5)); if (V21.basicFresh(T)) return smoothPct(cur, used, E - used); } // 第一次测（没有上次结果）按 55 题算，其余按 30 题
+  else if (T.vst) { const left = V21.vstLeft(T, cur.bank); if (V21.vstSmooth(T)) return smoothPct(cur, used, left); E = used + left; } // 进阶逐级测：已答 + 这一级剩下的 + 再一级
   else E = K.min;
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
+}
+// 预计题数会随作答变的两种测试（第一次测的基础测试、进阶「中间密、两边疏」，2026-12-17）：每答一题，把进度条剩下的那一段走掉「1 ÷ 预计还剩几题」。
+// 预计准的时候就是匀速走到头；预计变了只改快慢，不往回退、也不会一下跳一大截
+function smoothPct(cur, used, left) {
+  const d = used - (cur.pu || 0);
+  if (d > 0) { cur.pp = (cur.pp || 0) + (100 - (cur.pp || 0)) * d / (d + Math.max(1, left)); cur.pu = used; }
+  return Math.min(98, Math.round(cur.pp || 0));
 }
 const TEST_LIMIT = 5; // 基础、进阶测试每题限时（秒，#141，创始人 2026-12-16「先五秒钟上线试一下」）
 // 倒计时圈的颜色（#141，创始人 2026-12-17）：按已过时间从绿到黄再到红连续变化（RGB 线性），浅色、深色各一组
@@ -2231,6 +2252,7 @@ function finishTest() {
   const res = V21.result(cur.bank, cur.T);
   const rec = testRec(cur, res); const L = cur.lang;
   put("wgv", idOf("wgv", L, cur.testId), rec);
+  if (cur.thenAdv) advNext = rec.testId;
   // 旧测验每种只留最近 20 次；词库测试按词库分开算（每个词库各留最近 20 次）
   const old = v3Tests(L).filter(r => r.kind === cur.kind && (cur.kind !== "book" || r.book === cur.book) && r.testId !== rec.testId).slice(19).map(r => idOf("wgv", L, r.testId)); if (old.length) remove(old);
   test = null; sfx("done");
@@ -2425,13 +2447,14 @@ function openLevels(v) {
   closeLvd = close;
 }
 function showTestResult(r) {
-  const b = bookById(conf().book);
+  const b = bookById(conf().book), chain = r.kind === "basic" && advNext === r.testId; // chain：从「请先完成基础测试」过来做的基础测试，主按钮是「继续进阶测试」
   V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${rangeOnly(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
       ${rangeOnly(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}</div>
     ${lvCardHTML(r)}
+    ${chain ? `<button id="to-adv" class="big">继续进阶测试</button>` : ""}
     ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">按测验结果去除</button>` : ""}
-    <button id="to-books" class="${r.kind !== "basic" && b && curLang !== "ja" ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
-    ${r.kind === "basic" ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}${repeatsHTML(r)}`;
+    <button id="to-books" class="${chain || (r.kind !== "basic" && b && curLang !== "ja") ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
+    ${r.kind === "basic" && !chain ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}${repeatsHTML(r)}`;
   $("#rep-more")?.addEventListener("click", () => { const d = $("#rep-list"); d.hidden = !d.hidden; });
   $("#lv-more")?.addEventListener("click", () => openLevels(lvVal(r)));
   $("#to-books").onclick = () => { location.hash = "#/lex"; };
