@@ -1660,7 +1660,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /gradient/.test(chrome[1]), JSON.stringify(chrome));
     await drag(320, 100); await p.waitForTimeout(800); await drag(320, 100); await p.waitForTimeout(800);
     const s2 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
-    ok('T94 末页（韩语）再左滑不翻页', s2.on === 2 && s2.sfx === 2, JSON.stringify(s2));
+    ok('T94 三页循环：韩语页再左滑回到英语页（创始人 2026-12-16）', s2.on === 0 && s2.sfx === 3 && await p.evaluate(() => document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent) === 'Hello, English', JSON.stringify(s2));
+    await drag(80, 300); await p.waitForTimeout(800);
+    ok('T94 英语页右滑到韩语页', await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))) === 2);
     await drag(80, 300); await p.waitForTimeout(800);
     ok('T94 右滑回到日语页', await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))) === 1);
     await p.click('#hello-start'); await p.waitForSelector('.onb h2', { timeout: 20000 });

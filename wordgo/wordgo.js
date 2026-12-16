@@ -1565,10 +1565,12 @@ function helloView(g) {
     sb.style.color = P[keys[idx]][4]; helloBg = P[keys[idx]]; applyChrome();
     root.classList.toggle("lightpg", skin() === "dog" && !isDark());
   };
+  // 三页循环（创始人 2026-12-16）：韩语页再往左回到英语页；位置连续不设边界，页距取 (-1.5, 1.5] 内最近的值
+  const M = n => ((n % 3) + 3) % 3, WR = x => M(x + 1.5) - 1.5;
   const layout = pos => {
     const w = W();
     pgs.forEach((p, i) => {
-      const d = i - pos; let tx = 0, sc = 1, br = 1, z;
+      const d = WR(i - pos); let tx = 0, sc = 1, br = 1, z;
       if (reduce) { p.style.transform = "none"; p.style.filter = "none"; p.style.zIndex = i === idx ? 20 : 10; p.style.visibility = i === idx ? "visible" : "hidden"; return; }
       if (d >= 0) { tx = Math.min(d, 1) * w; z = 20 + i; } else { sc = 1 - Math.min(-d, 1) * 0.1; br = 1 - Math.min(-d, 1) * 0.45; tx = Math.max(d, -1) * w * 0.25; z = 10 + i; }
       p.style.transform = `translateX(${tx}px) scale(${sc})`; p.style.filter = br < 1 ? `brightness(${br})` : "none"; p.style.zIndex = z;
@@ -1576,7 +1578,7 @@ function helloView(g) {
       p.querySelector(".hl-glyph").style.transform = `translateX(${d * w * 0.35}px)`; p.querySelector(".hl-pat").style.transform = `translateX(${d * w * 0.12}px)`;
       p.querySelector(".hello-txt").style.opacity = 1 - Math.min(Math.abs(d) * 1.6, 1);
     });
-    dots.forEach((x, i) => x.classList.toggle("on", i === Math.round(Math.max(0, Math.min(2, pos)))));
+    dots.forEach((x, i) => x.classList.toggle("on", i === M(Math.round(pos))));
   };
   // 欢迎词：该语言 ↔ 中文 每 2.6 秒轮换，只播当前页
   const startHello = () => {
@@ -1591,16 +1593,16 @@ function helloView(g) {
   onb.stop = () => { ht.forEach(clearTimeout); cancelAnimationFrame(anim); };
   const settle = () => { if (reduce) return; const p = pgs[idx]; p.animate?.([{ transform: p.style.transform + " scale(1.015)" }, { transform: p.style.transform }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1.4)" }); };
   const goTo = (i, dur = 620) => {
-    i = Math.max(0, Math.min(2, i)); cancelAnimationFrame(anim);
-    if (i !== idx) { idx = i; helloThud(); startHello(); paint(); }
+    cancelAnimationFrame(anim);
+    if (M(i) !== idx) { idx = M(i); helloThud(); startHello(); paint(); }
     if (reduce) { // 减少动态：只做 200ms 交叉淡入
-      cur = i; const p = pgs[i]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
+      cur = i; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
     }
     const from = cur, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 4);
     const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); settle(); } };
     anim = requestAnimationFrame(step);
   };
-  // 跟手：方向锁 8px；首页左拉、末页右拉阻尼 1/3；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
+  // 跟手：方向锁 8px；三页循环，没有尽头；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
   let sx = null, sy = 0, lx = 0, lock = null, st = 0, base = 0, pid = null;
   vp.addEventListener("dragstart", e => e.preventDefault());
   vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = lx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); base = cur; cancelAnimationFrame(anim); try { vp.setPointerCapture(pid); } catch {} });
@@ -1608,16 +1610,16 @@ function helloView(g) {
     if (sx == null || e.pointerId !== pid) return; lx = e.clientX; const x = e.clientX - sx, y = e.clientY - sy;
     if (lock == null && (Math.abs(x) > 8 || Math.abs(y) > 8)) lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
     if (lock !== "x" || reduce) return;
-    let p = base - x / W(); if (p < 0) p /= 3; if (p > 2) p = 2 + (p - 2) / 3; cur = p; layout(cur);
+    cur = base - x / W(); layout(cur);
   });
   const end = e => {
     if (sx == null || e.pointerId !== pid) return; pid = null;
     const x = (e.type === "pointercancel" ? lx : e.clientX) - sx, dt = Math.max(1, performance.now() - st); sx = null;
-    if (lock !== "x" || e.type === "pointercancel") { if (!reduce && cur !== idx) goTo(idx, 300); return; } // 被浏览器接管（取消）：回到原页，不翻页
-    const v = Math.abs(x) / dt, w = W(); let to = idx;
-    if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = idx + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = idx - 1;
-    to = Math.max(0, Math.min(2, to));
-    goTo(to, to === idx ? 300 : Math.max(380, 620 * (1 - Math.abs(cur - to) / 2)));
+    const b0 = Math.round(base);
+    if (lock !== "x" || e.type === "pointercancel") { if (!reduce && cur !== b0) goTo(b0, 300); return; } // 被浏览器接管（取消）：回到原页，不翻页
+    const v = Math.abs(x) / dt, w = W(); let to = b0;
+    if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = b0 + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = b0 - 1;
+    goTo(to, to === b0 ? 300 : Math.max(380, 620 * Math.min(1, Math.abs(cur - to))));
   };
   vp.addEventListener("pointerup", end); vp.addEventListener("pointercancel", end);
   sb.onclick = () => {
@@ -1900,7 +1902,7 @@ function testLabel(r) { return r ? (r.v === 2 ? TEST_MODES[r.mode] : "旧版测�
 function showTestResult(r) {
   const warn = r.quality === "low" ? `<p class="warn">结果可信度低，建议重新测试</p>` : "";
   const bands = r.mode === "full" && !lowQ(r) ? `<div class="card"><div class="muted">各词频段认识率</div>${r.bands.map(b => `<div class="band"><span>${b.a.toLocaleString()}–${b.b.toLocaleString()}</span><div class="bar"><div style="width:${b.p * 100}%"></div></div><b>${Math.round(b.p * 100)}%</b><i>(${b.yes}/${b.n})</i></div>`).join("")}</div>` : "";
-  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${lowQ(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
+  V().innerHTML = `<div class="card hero center res-card"><div class="res-hd"><div class="muted">${testLabel(r)}</div><div class="est-big">${lowQ(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div></div>
       ${lowQ(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}${warn}</div>
     ${bands}
     <button id="to-books" class="big">选择词库</button>
@@ -2549,7 +2551,7 @@ function finishSession() {
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
   const more = review ? dueWords().length > 0 : v.capLeft > 0;
   const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
-  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="card"><h3 class="center">${head}</h3>
+  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="card res-card"><h3 class="center res-hd">${head}</h3>
       ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
       <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
       <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
@@ -2605,6 +2607,14 @@ async function planView(g) {
 // AI 服务（服务商、密钥、模型、上限）在「账号与同步」里，三个 App 共用（#30）；单词go 自己的「启用 AI 例句」在「学习」里
 const SETTING_PAGES = { study: "学习", display: SETTINGS_LABELS.display, sound: SETTINGS_LABELS.sound, account: SETTINGS_LABELS.account, about: "关于" };
 // 设置首页顺序（共用 settingsHomeHTML，#46）：本 App 专有分类 → 显示 → 声音 → 账号与同步；「关于」在最后
+const SVG_I = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const SET_ICON = {
+  study: SVG_I('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>'),
+  display: SVG_I('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>'),
+  sound: SVG_I('<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  account: SVG_I('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
+  about: SVG_I('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
+};
 const SETTING_KIND = { study: "app", display: "display", sound: "sound", account: "account" };
 // 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名（文字按词库线程整理的署名文字）
 const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://creativecommons.org/licenses/by-sa/2.0/kr/";
@@ -2647,7 +2657,9 @@ async function settingsView(g, sub) {
     const about = `<a class="ui-setrow" data-press="row" href="#/settings/about"><span class="ui-grow">${SETTING_PAGES.about}</span><span class="ui-chev" aria-hidden="true">›</span></a>`;
     // Demo 版专用（#123）：从头开始，模拟刚安装；正式版没有 window.__DEMO_ENV__，不显示
     const demo = window.__DEMO_ENV__?.reset ? `<button type="button" class="ui-setrow" id="demo-reset" data-press="row"><span class="ui-grow">从头开始（模拟刚安装）</span><span class="ui-chev" aria-hidden="true">›</span></button>` : "";
-    V().innerHTML = `<div class="top-gap">${home.replace(/<\/div>$/, about + demo + "</div>")}</div>`;
+    // 设置首页每行左侧彩色圆角图标（#124）
+    const icoRow = h => h.replace(/<a class="ui-setrow"([^>]*) href="#\/settings\/(\w+)"><span class="ui-grow">/g, (m, a, k) => SET_ICON[k] ? `<a class="ui-setrow"${a} href="#/settings/${k}"><span class="set-ic set-ic-${k}" aria-hidden="true">${SET_ICON[k]}</span><span class="ui-grow">` : m);
+    V().innerHTML = `<div class="top-gap">${icoRow(home.replace(/<\/div>$/, about + "</div>")).replace(/<\/div>$/, demo + "</div>")}</div>`;
     { const el = $("#demo-reset"); if (el) el.onclick = async () => {
       const ok = await confirmBox("要从头开始吗？这台设备上 Demo 的本地数据会全部清空并退出登录，回到刚安装的样子。", "从头开始", "取消");
       if (ok && window.__DEMO_ENV__?.reset) window.__DEMO_ENV__.reset();
