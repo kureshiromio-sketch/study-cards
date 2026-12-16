@@ -68,7 +68,7 @@ async function ctx(opts = {}) {
 }
 const idbAll = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); }; }));
 // 词汇量测试作答一题（#131 起每题有对错反馈、点任意处进下一题、下一题头 300ms 不接受点击）：等到新题，点选项，再点一下屏幕进下一题
-const tAns = async (p, sel) => { await p.waitForSelector('.test-card:not([data-done]), .est-big, #t-again', { timeout: 20000 }); if (!(await p.$('.test-card:not([data-done])'))) return false; await p.waitForTimeout(320); await p.click(sel); await p.waitForTimeout(30); await p.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); return true; };
+const tAns = async (p, sel) => { await p.waitForSelector('.test-card:not([data-done]), .est-big, #t-again, #ans-next', { timeout: 20000 }); if (await p.$('#ans-next')) { await p.click('#ans-next'); await p.waitForSelector('.est-big'); return false; } if (!(await p.$('.test-card:not([data-done])'))) return false; await p.waitForTimeout(320); await p.click(sel); await p.waitForTimeout(30); await p.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); return true; };
 const base = (extra = [], daily = 3, book = 'tag:cet4') => [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book, daily, qtypes: { choice: false, rate: true }, maxExtra: 0 }), ...extra];
 // 学习段（每词一张卡）：一直点「下一个 / 开始练习」到刷题段
 async function toQuiz(p) { await p.waitForSelector('#st-next, #qbox button, .done-big', { timeout: 20000 }); while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(20); } }
@@ -2397,7 +2397,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const noTestBase = [item('wgconf', 'wgconf', conf0)];
     // 自动点击太快会被当成「作答过快」（可信度低）：让页面里的时钟每读一次走 3.5 秒
     const slow = p => p.addInitScript(() => { let t = 0; performance.now = () => (t += 3500); });
-    const clickUntil = async (p, sel, done, max = 400) => { for (let i = 0; i < max; i++) { await p.waitForSelector(`.test-card:not([data-done]), ${done}`, { timeout: 20000 }).catch(() => {}); if (await p.$(done) || !(await p.$('.test-card:not([data-done])'))) return i; await tAns(p, sel); } return max; };
+    const clickUntil = async (p, sel, done, max = 400) => { for (let i = 0; i < max; i++) { await p.waitForSelector(`.test-card:not([data-done]), ${done}, #ans-next`, { timeout: 20000 }).catch(() => {}); if (await p.$('#ans-next')) { await p.click('#ans-next'); await p.waitForSelector(done).catch(() => {}); return i; } if (await p.$(done) || !(await p.$('.test-card:not([data-done])'))) return i; await tAns(p, sel); } return max; };
     // T60 没测过：入口、基础测试、写记录
     { const { c, p } = await ctx({ items: noTestBase }); await slow(p);
       await p.goto(BASE); await p.waitForSelector('#no-test');
@@ -2448,6 +2448,30 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T61 写了测试记录', (await idbAll(p)).some(x => x.kind === 'wgv'));
       ok('T61 无脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
+    // T136 作答情况：测完先看每段几题、答对几题，点开看每个词，一键加入单词本；「下一步」进结果页，返回回到作答情况；主页明细能再看
+    { const { c, p } = await ctx({ items: noTestBase, mobile: 390 }); await slow(p);
+      await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
+      let n = 0; while (n < 60) { await p.waitForSelector('.test-card:not([data-done]), #ans-next'); if (await p.$('#ans-next')) break;
+        await p.waitForTimeout(320); await p.click(n % 3 === 2 ? '.test-card button[data-o="3"]' : '.test-card .opt'); await p.waitForTimeout(30); await p.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); n++; }
+      const g = await p.$$eval('.ans-h', a => a.map(h => [h.querySelector('b').textContent, h.querySelector('.ans-n').textContent]));
+      const tot = g.reduce((t, x) => t + +x[1].match(/^(\d+) 题/)[1], 0);
+      ok('T136 测完先出作答情况：按词频背单词分册分行，「N 题 · 答对 M」，题数合计 = 作答数', g.length > 0 && tot === n && g.every(x => /^\d+ 题 · 答对 \d+$/.test(x[1])) && /阶段/.test(g[0][0]) && /#\/test\/done\//.test(p.url()), JSON.stringify(g) + ' n=' + n);
+      await p.click('.ans-h'); await p.waitForTimeout(100);
+      const w = await p.$$eval('.ans-grp:first-child .ans-w', a => a.map(r => [r.querySelector('b').textContent, r.querySelector('.grow .muted').textContent, r.querySelector('.ans-o').textContent, !!r.querySelector('.vb-mark')]));
+      ok('T136 点开列出每个词：单词、正确意思、作答，答错写你选的；每个词有单词本书签', w.length > 0 && w.every(x => x[1] && /答对|答错|不确定|不认识/.test(x[2]) && x[3]) && w.filter(x => /答错/.test(x[2])).every(x => /你选：/.test(x[2])), JSON.stringify(w.slice(0, 3)));
+      const btn = await p.textContent('#ans-add'); const bad = +btn.match(/（(\d+) 个）/)[1];
+      await p.click('#ans-add');
+      const cards = (await idbAll(p)).filter(x => x.kind === 'card' && !x.deleted);
+      ok('T136 一键把答错、不确定、不认识的词加入单词本，按钮变「已加入 N 个」', bad > 0 && (await p.textContent('#ans-add')) === `已加入 ${bad} 个` && cards.length === bad, `${btn} cards=${cards.length}`);
+      await p.click('#ans-next'); await p.waitForSelector('.est-big');
+      ok('T136 「下一步」进结果页', /#\/test\/result\//.test(p.url()));
+      await p.goBack(); await p.waitForSelector('#ans-next');
+      ok('T136 结果页返回回到作答情况', /#\/test\/done\//.test(p.url()));
+      await p.goto(BASE); await p.waitForSelector('.est-card'); await p.tap('[data-list="vocab"]'); await p.waitForSelector('.lsheet .ans-link'); await p.waitForTimeout(400);
+      await p.tap('.lsheet .ans-link'); await p.waitForSelector('#ans-next');
+      ok('T136 主页词汇量明细「查看作答情况」看最近一次', (await p.$$('.ans-h')).length === g.length);
+      ok('T136 无脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
     // T62 进阶测试结果：学新词顺序（#75）、学新词难度、学习计划页的去除入口
     { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_adv1', advRec())] });
       await p.goto(BASE); await p.waitForSelector('.est-card');
@@ -2480,7 +2504,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.click('#rm-book'); await p.waitForSelector('.test-card');
       // 和进阶测试一样作答：前 6000 个词族选对的意思，其余选「不认识」
       let n = 0; const byW = new Map(items.map(x => [x.w, x]));
-      while (n < 400 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card:not([data-done]), .est-big'); if (await p.$('.est-big')) break;
+      while (n < 400 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card:not([data-done]), .est-big, #ans-next'); if (await p.$('#ans-next')) { await p.click('#ans-next'); await p.waitForSelector('.est-big'); } if (await p.$('.est-big')) break;
         const w = (await p.textContent('.test-word')).trim(); const x = byW.get(w); const opts = await p.$$eval('.test-card .opt', bs => bs.map(b => b.textContent));
         const i = x && x.r <= 6000 ? opts.indexOf(E.noPos(x.sense)) : -1;
         await tAns(p, i >= 0 ? `.test-card .opt[data-i="${i}"]` : '.test-card button[data-o="3"]'); n++; }
@@ -2619,7 +2643,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.addInitScript(() => { let t = 0; performance.now = () => (t += 3500); });
     await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card .opt', { timeout: 30000 });
     const seen = { read: 0, sense: 0, ruby: 0 }; let n = 0;
-    while (n < 80 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card:not([data-done]), .est-big'); if (await p.$('.est-big')) break;
+    while (n < 80 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card:not([data-done]), .est-big, #ans-next'); if (await p.$('#ans-next')) { await p.click('#ans-next'); await p.waitForSelector('.est-big'); } if (await p.$('.est-big')) break;
       const ask = await p.textContent('.test-card .ask'); if (/读音/.test(ask)) seen.read++; else seen.sense++; if (await p.$('.test-word ruby')) seen.ruby++;
       await tAns(p, '.test-card button[data-o="3"]'); n++; }
     ok(`T64 ${L}：基础测试能做完，四个选项 +「不确定」「不认识」，题面不注读音`, !!(await p.$('.est-big')) && seen.ruby === 0 && n >= 20 && n <= 50, JSON.stringify({ n, ...seen }));
