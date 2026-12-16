@@ -1,7 +1,7 @@
 // 第四轮复审（R4-01、R4-02）的专项测试。运行：仓库根目录 python3 -m http.server 8765，然后 node tests/integration/round4.test.cjs
 // 断言范围：页面（DOM、弹出的原生对话框）+ 本机 IndexedDB + 出站请求 + 假云端。
 const L = require('./lib.cjs');
-const { record, newCtx, open, idb, login, sleep } = L;
+const { record, newCtx, open, idb, login, sleep, rdAsk } = L;
 const A = { email: 'a@test', pw: 'pw-aaaa' }, B = { email: 'b@test', pw: 'pw-bbbb' };
 const AID = '11111111-1111-4111-8111-111111111111', BID = '22222222-2222-4222-8222-222222222222';
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
@@ -46,12 +46,13 @@ for (const [key, label, dialog, extra] of [
     const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
     await p.goto(L.BASE + 'reader/#/'); await sleep(1200);
     await p.click('.book-row .more-btn'); await sleep(300);
-    const opened = await p.evaluate(s => !!document.querySelector('.menu') && document.querySelector('.menu').innerText.includes(s), SECRET);
+    const opened = await p.evaluate(s => !!document.querySelector('.ui-mask:not(.ui-out) .rd-menu') && document.querySelector('.ui-mask:not(.ui-out) .rd-menu').innerText.includes(s), SECRET);
     const q = await open(ctx, 'root'); await switchToB(q); await sleep(2000);
-    const still = await p.evaluate(() => !!document.querySelector('.menu'));
+    const still = await p.evaluate(() => !!document.querySelector('.ui-mask:not(.ui-out) .rd-menu'));
     const domLeak = await p.evaluate(s => document.body.innerText.includes(s), SECRET);
-    await p.click(`.menu button:has-text("${label}")`, { timeout: 1000 }).catch(() => {}); await sleep(800);
-    if (extra) { await p.click(`.menu button:has-text("${extra}")`, { timeout: 1000 }).catch(() => {}); await sleep(800); }
+    await p.click(`.rd-menu button:has-text("${label}")`, { timeout: 1000 }).catch(() => {}); await sleep(800);
+    if (dialog) await rdAsk(p, dialog, dialogs, null, 1500);
+    if (extra) { await p.click(`.rd-menu button:has-text("${extra}")`, { timeout: 1000 }).catch(() => {}); await sleep(800); }
     await sleep(800);
     await q.evaluate(() => window.__stores.root.syncNow()).catch(() => {}); await sleep(2000);
     const s = await bState(q, st);
@@ -63,16 +64,16 @@ for (const [key, label, dialog, extra] of [
 }
 
 // 原生确认框已经弹出时另一标签换账号，再点「确定」（这一标签的脚本被确认框挡住，账号切换的消息排在后面）
-T('R4-01-reader-delete-confirm', '书读「删除」原生确认框弹出期间另一标签 A→B，再点确定：B 的同 ID 书和正文不被删除', async b => {
+T('R4-01-reader-delete-confirm', '书读「删除」确认弹层开着时另一标签 A→B，再点确定：B 的同 ID 书和正文不被删除', async b => {
   const { ctx, st } = await newCtx(b); seedSameBook(st);
   const p = await open(ctx, 'reader'); await login(p, A.email, A.pw, 'reader');
   await p.goto(L.BASE + 'reader/#/'); await sleep(1200);
   const q = await open(ctx, 'root');
   const dialogs = [];
-  ctx.onDialog = async (d, page) => { dialogs.push(d.message().slice(0, 40)); if (page !== p) return d.dismiss(); await switchToB(q); await sleep(1500); await d.accept(); };
-  await p.click('.book-row .more-btn'); await sleep(300);
-  await p.click('.menu button:has-text("删除")', { timeout: 1000 }).catch(() => {});
-  await sleep(14000);
+  await p.click('.book-row .more-btn'); await sleep(500);
+  await p.click('.rd-menu button:has-text("删除")', { timeout: 1000 }).catch(() => {});
+  await rdAsk(p, 'accept', dialogs, async () => { await switchToB(q); await sleep(1500); });
+  await sleep(3000);
   await q.evaluate(() => window.__stores.root.syncNow()).catch(() => {}); await sleep(2000);
   const s = await bState(q, st);
   await ctx.close();
@@ -81,13 +82,12 @@ T('R4-01-reader-delete-confirm', '书读「删除」原生确认框弹出期间�
 
 T('R4-01-reader-same', '书读书籍菜单同一账号正常操作：改名、删除照常生效并同步', async b => {
   const { ctx, st } = await newCtx(b); seedSameBook(st);
-  ctx.onDialog = d => d.type() === 'prompt' ? d.accept('新名字R4') : d.accept();
   const p = await open(ctx, 'reader'); await login(p, B.email, B.pw, 'reader');
   await p.goto(L.BASE + 'reader/#/'); await sleep(1200);
-  await p.click('.book-row .more-btn'); await sleep(300); await p.click('.menu button:has-text("重命名")'); await sleep(800);
+  await p.click('.book-row .more-btn'); await sleep(300); await p.click('.rd-menu button:has-text("重命名")'); await rdAsk(p, '新名字R4'); await sleep(800);
   await p.evaluate(() => window.__stores.reader.syncNow()); await sleep(1500);
   const renamed = st.rowsOf(BID).find(r => r.id === 'rb_' + BK)?.data.title;
-  await p.click('.book-row .more-btn'); await sleep(300); await p.click('.menu button:has-text("删除")'); await sleep(800);
+  await p.click('.book-row .more-btn'); await sleep(300); await p.click('.rd-menu button:has-text("删除")'); await rdAsk(p, 'accept'); await sleep(800);
   await p.evaluate(() => window.__stores.reader.syncNow()); await sleep(1500);
   const del = ['rb_', 'rbt_'].map(x => st.rowsOf(BID).find(r => r.id === x + BK)?.deleted);
   await ctx.close();

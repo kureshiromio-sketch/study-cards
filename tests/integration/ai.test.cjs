@@ -2,7 +2,7 @@
 // 运行：仓库根目录 python3 -m http.server 8765，然后 node tests/integration/ai.test.cjs
 // 假 Supabase 模拟 002 迁移的表和函数；服务商（OpenAI / Anthropic）由测试提供回答。真实 Supabase、真实 Vault、真实 AI 服务不在范围内。
 const L = require('./lib.cjs');
-const { record, newCtx, open, idb, login, sleep, it } = L;
+const { record, newCtx, open, idb, login, sleep, it, rdAsk } = L;
 const A = { email: 'a@test', pw: 'pw-aaaa' }, B = { email: 'b@test', pw: 'pw-bbbb' };
 const AID = '11111111-1111-4111-8111-111111111111';
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
@@ -123,8 +123,8 @@ T('AI06', '旧版明文密钥：暂不上传 → 不上传、本机保留；设�
   const { ctx, st } = await newCtx(b);
   const p = await open(ctx, 'reader');
   await p.evaluate(k => localStorage.setItem('sd_settings', JSON.stringify({ keys: { openai: k }, target: 'zh' })), KEY);
-  ctx.onDialog = d => d.dismiss();
-  await login(p, A.email, A.pw, 'reader'); await sleep(1500);
+  const asked = []; // 书读的「是否上传」是 App 自己的底部弹层（2026-12-17 设计走查 2）
+  await login(p, A.email, A.pw, 'reader'); await rdAsk(p, 'dismiss', asked, null, 6000); await sleep(1500);
   const before = Object.keys(st.ai.keys[AID] || {}).length;
   const kept = (await p.evaluate(() => localStorage.getItem('sd_settings'))).includes('SECRET');
   await p.goto(L.BASE + 'reader/#/settings/account'); await sleep(1200);
@@ -133,8 +133,8 @@ T('AI06', '旧版明文密钥：暂不上传 → 不上传、本机保留；设�
   const after = st.ai.keys[AID]?.openai?.key;
   const left = (await p.evaluate(() => localStorage.getItem('sd_settings'))).includes('SECRET');
   await ctx.close();
-  const ok = (ctx.dialogs || []).some(m => /上传到账号/.test(m)) && before === 0 && kept && btn && after === KEY && !left;
-  return { ok, info: { asked: ctx.dialogs, before, kept, btn, uploaded: after === KEY, left } };
+  const ok = asked.some(m => /上传到账号/.test(m)) && before === 0 && kept && btn && after === KEY && !left;
+  return { ok, info: { asked, before, kept, btn, uploaded: after === KEY, left } };
 });
 
 // AI07 退出登录 / 换账号：本机缓存清除，B 看不到 A 的密钥，AI 不可用直到登录
