@@ -1402,6 +1402,16 @@ function lockedView() {
 // 首页
 // 首页最上方的当前语言：点击弹出列表切换
 const langBtn = () => `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
+// 主页顶部（创始人 2026-12-17 选方案二）：语言圆钮（白圆里欢迎页大字，名字在旁边）+ 半透明词汇量卡 + 竖排「重新测试」；按下缩 94% 变亮（不挂共用 press）
+const HT_GLYPH = { en: "Aa", ja: "あ", ko: "한" };
+const HT_RE = `<svg class="ht-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>`;
+const langBtnTop = () => `<button id="lang-btn" class="ht-lang" aria-haspopup="true" aria-label="切换语言：${LANGS[curLang]}"><span class="ht-circ"><span class="ht-glyph ${curLang}">${HT_GLYPH[curLang]}</span></span><span class="ht-lname">${LANGS[curLang]}</span></button>`;
+function htPress(el) {
+  if (!el) return;
+  const off = () => el.classList.remove("is-pressed");
+  el.addEventListener("pointerdown", () => el.classList.add("is-pressed"));
+  ["pointerup", "pointercancel", "pointerleave"].forEach(k => el.addEventListener(k, off));
+}
 function bindLangBtn() {
   const el = $("#lang-btn"); if (!el) return;
   el.onclick = () => { sfx("click"); location.hash = "#/hello/pick"; }; // 回到三页欢迎页，左右滑选语言（#121）
@@ -1443,8 +1453,10 @@ async function homeView(g) {
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
-    <div class="card est-card">${langBtn()}<img class="est-mascot" src="icons/dog/mascot.svg" alt=""><div class="est"><span>词汇量</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "还未测试" : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b><a href="#/test" class="muted small-link">${t ? "重新测试" : "开始测试 ›"}</a></div>
-      ${t?.lo != null ? `<div class="muted small">${testLabel(t)}${lowQ(t) ? " · 可信度低" : rangeOnly(t) ? "" : ` · 估计范围 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}`}</div>` : ""}</div>
+    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">
+      <div class="ht-box"><div class="ht-l"><div class="est"><span>词汇量</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "还未测试" : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>
+      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? "可信度低" : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>
+      <a href="#/test" class="small-link ht-re"><span class="ht-ic">${HT_RE}</span>${t ? "重新测试" : "开始测试"}</a></div></div>
     <div class="card book-card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库${c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">按你的回答推荐</span>` : ""}</div>
       <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">更换</button>${curLang === "en" ? `<button class="ghost small" id="bk-rec">学推荐</button>` : ""}</div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
@@ -1458,7 +1470,8 @@ async function homeView(g) {
       ${(() => { const any = brushPool(b.id, 1).length > 0; return `<button id="go-brush" class="big" ${any ? "" : "disabled"}>${any ? "刷词" : "刷词（已全部过完）"}</button>`; })()}
     </div>`;
   $("#go-learn").onclick = () => { location.hash = "#/learn"; };
-  bindLangBtn();
+  bindLangBtn(); htPress($("#lang-btn"));
+  { const re = $(".ht-re"); htPress(re); re.onclick = () => { if (!reduceMotion()) { re.classList.remove("turned"); void re.offsetWidth; re.classList.add("turned"); } }; } // ↻ 转一圈，同时照常去测试页
   $("#go-brush").onclick = () => { location.hash = "#/brush"; };
   $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; };
   $("#bk-change").onclick = () => { location.hash = "#/lex"; };
