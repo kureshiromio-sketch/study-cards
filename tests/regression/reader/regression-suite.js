@@ -163,6 +163,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     ok('T07 预算到了就停', ai.calls.length - c2 === 2 && /已达上限/.test(st), `reqs=${ai.calls.length - c2} stat=${st}`);
     // pause
     await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.budget = 1e9; localStorage.sd_settings = JSON.stringify(s); });
+    await pg.emulateMedia({ reducedMotion: 'reduce' }); // 弹层不做出场动画，免得点「暂停」比第一批回答晚（只影响测试的时间）
     await pg.reload(); await pg.waitForTimeout(300); ai.delay = 800;
     const c3 = ai.calls.length;
     const id6 = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(500);
@@ -325,17 +326,19 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const backType = await pg.evaluate(() => document.querySelector('.ui-back').dataset.press);
     await pg.click('.ui-back'); await pg.waitForTimeout(300);
     const back = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
-    ok('T18 收起、返回只响一声翻页音（不再加点击音）；返回按钮是图标按钮', close.join() === '440' && back.join() === '440' && backType === 'icon', JSON.stringify({ close, back, backType }));
+    ok('T18 收起、返回不出声（#128）；返回按钮是图标按钮', close.length === 0 && back.length === 0 && backType === 'icon', JSON.stringify({ close, back, backType }));
     await pg.goto(readUrl); await pg.waitForSelector('.sent .t');
     // #109 按钮互动四个音和试玩页一致（音量为默认 30 时）
-    const press = await pg.evaluate(() => { window.__snd2 = []; window.__shudu.playSound('click', true); window.__shudu.playSound('tap', true); window.__shudu.playSound('on', true); window.__shudu.playSound('off', true); return window.__snd2.slice(); });
-    const want = [{ w: 'triangle', f0: 880, f1: 520, v: 0.22, dur: 0.1 }, { w: 'sine', f0: 1200, f1: 1000, v: 0.12, dur: 0.085 }, { w: 'sine', f0: 660, f1: 990, v: 0.16, dur: 0.14 }, { w: 'sine', f0: 880, f1: 560, v: 0.14, dur: 0.14 }];
-    ok('T18 按钮互动 click/tap/on/off：波形、频率、峰值音量、时长与试玩页一致（#109）', JSON.stringify(press) === JSON.stringify(want), JSON.stringify(press));
+    const press = await pg.evaluate(() => { window.__snd2 = []; for (const k of ['click', 'tap', 'on', 'off', 'navigate', 'select']) window.__shudu.playSound(k, true); return window.__snd2.slice(); });
+    await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300); await pg.evaluate(() => window.__snd.length = 0);
+    await pg.dispatchEvent('#sndvol', 'change'); await pg.waitForTimeout(200);
+    const preview = await pg.evaluate(() => window.__snd.slice()); await pg.goto(readUrl); await pg.waitForSelector('.sent .t');
+    ok('T18 按钮、开关、导航、选中不出声；音量试听放 success（#128）', press.length === 0 && preview.join() === '660,880', JSON.stringify({ press, preview }));
     await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.soundVolume = 0; localStorage.sd_settings = JSON.stringify(s); });
     await pg.reload(); await pg.waitForSelector('.sent .t'); await pg.evaluate(() => window.__snd.length = 0);
     await pg.locator('.sent .t').nth(2).click(); await pg.waitForTimeout(200);
     const muted = await pg.evaluate(() => window.__snd.length);
-    ok('T18 导入完成/点词/加入单词本有音效', afterImport.includes(1040) && tap.join() === '520' && add.join() === '660,880', JSON.stringify({ afterImport, tap, add }));
+    ok('T18 导入完成有音效；点词、加入单词本不出声（#128）', afterImport.includes(1040) && tap.length === 0 && add.length === 0, JSON.stringify({ afterImport, tap, add }));
     ok('T18 音量为 0 时不发声', muted === 0 && errs.length === 0, 'muted=' + muted + ' errs=' + errs.join(';'));
     await ctx.close(); }
   // ---- T19 ☰ 菜单、显示设置、禁用下拉刷新 ----

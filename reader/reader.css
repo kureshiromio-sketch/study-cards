@@ -86,3 +86,30 @@ html[data-theme=dark] { --bg: #000000; --card: #1c1c1e; --text: #f2f2f7; --muted
 /* 没登录时显示不了的地方：写明缺什么，像链接一样可点（#122） */
 .login-link, a.login-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .sent .tr.wait.login-link { opacity: 1; color: var(--accent); }
+/* #128 动效 ② 底部弹层：遮罩淡入 250ms，弹层上滑过冲后停住，各行依次出现；收起时遮罩淡出、弹层滑下 */
+.menu { animation: rd-fade 250ms ease-out both; }
+.menu .box { animation: rd-sheet-in 440ms cubic-bezier(.2,.9,.3,1) both; }
+.menu .box > * { animation: rd-row-in 260ms ease-out both; animation-delay: calc(120ms + 45ms * var(--i, 0)); }
+.menu.out { animation: rd-fade-out 200ms ease-in both; }
+.menu.out .box { animation: rd-sheet-out 260ms cubic-bezier(.5,0,.75,0) both; }
+/* ☰ 菜单的各行也依次出现（外壳动画是共用的） */
+.qmenu-body > * { animation: rd-row-in 260ms ease-out both; }
+.qmenu-body > :nth-child(1) { animation-delay: 120ms; } .qmenu-body > :nth-child(2) { animation-delay: 165ms; } .qmenu-body > :nth-child(3) { animation-delay: 210ms; }
+.qmenu-body > :nth-child(4) { animation-delay: 255ms; } .qmenu-body > :nth-child(5) { animation-delay: 300ms; } .qmenu-body > :nth-child(n+6) { animation-delay: 345ms; }
+/* ③ 开关：按住圆钮拉长到 30px（140ms）；切换时圆钮过冲回弹 340ms，底色 .25s */
+label[data-press="switch"] > input[type="checkbox"] { transition: background-color .25s ease-out; }
+label[data-press="switch"] > input[type="checkbox"]::after { transition: left 340ms cubic-bezier(.3,1.6,.5,1), width 140ms ease-out; }
+label[data-press="switch"].is-pressed > input[type="checkbox"]::after { width: 30px; transition-duration: 340ms, 140ms; }
+label[data-press="switch"].is-pressed > input[type="checkbox"]:checked::after { left: 15px; }
+/* ⑥ 换页：新内容从右 30px 淡入 220ms */
+#view.view-in { animation: rd-view-in 220ms ease-out; }
+@keyframes rd-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rd-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes rd-sheet-in { 0% { transform: translateY(105%); } 70% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+@keyframes rd-sheet-out { from { transform: translateY(0); } to { transform: translateY(105%); } }
+@keyframes rd-row-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes rd-view-in { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .menu, .menu .box, .menu .box > *, .qmenu-body > *, #view.view-in { animation: none !important; }
+  label[data-press="switch"] > input[type="checkbox"]::after { transition: none !important; }
+}
