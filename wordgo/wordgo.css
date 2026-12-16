@@ -667,3 +667,7 @@ button.ui-setrow { width: 100%; margin: 0; background: none; border: 0; border-t
 /* 问题页（#121）：没有底栏，不留底栏的空，尽量一屏放下不滚动 */
 body[data-page="onb"], html[data-skin] body[data-page="onb"]:not(.studying) { padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important; }
 
+/* 选择词库（#126）：当前词库单独一块，和其他卡片明显区别 */
+.bookrow.cur { border: 2px solid var(--btn); background: var(--accent-soft); }
+.bookrow .bk-pick { flex: none; min-width: 72px; }
+.bookrow .bk-pick:disabled { opacity: 1; background: var(--btn); color: #fff; border: 0; box-shadow: none; }
