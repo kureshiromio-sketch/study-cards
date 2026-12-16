@@ -125,8 +125,6 @@ export default {
   // learn.js:602
   "confirmBox.k1589w": "キャンセル",
   // learn.js:619
-  "promptBox.k1589w": "キャンセル",
-  // learn.js:619
   "promptBox.k0r7xf": "OK",
   // learn.js:650
   "posLabel.k1e2n2": "模擬試験",
@@ -156,12 +154,8 @@ export default {
   "pg.k1e2n2": "模擬試験",
   // learn.js:667
   "pg.k1evkk": "間違えた問題{p}",
-  // learn.js:667
-  "pg.k1vmub": "設定",
   // learn.js:676
   "pg.k1it6w": "学習コースはありません",
-  // learn.js:664
-  "pg.k159os": "＋ 学習コースを作成",
   // learn.js:664
   "pg.k163le": "コースを読み込む",
   // learn.js:678
@@ -322,10 +316,6 @@ export default {
   "pg.k0melu": "第{p}問に戻る",
   // learn.js:887
   "pg.k1lfxu": "提出",
-  // learn.js:898
-  "pg.k0lzba": "★ 見直し",
-  // learn.js:898
-  "pg.k0vn57": "☆ 見直し",
   // learn.js:896
   "pg.k1rogt": "解答を消去",
   // learn.js:896
@@ -441,15 +431,9 @@ export default {
   // learn.js:1057
   "pg.k0xuxp": "章はまだありません",
   // learn.js:1041
-  "pg.k162m0": "＋ 章を追加",
-  // learn.js:1041
   "pg.k1bt8b": "出題形式",
   // learn.js:1061
   "pg.k0hzx9": "名前",
-  // learn.js:1061
-  "pg.k0lrr7": "ID",
-  // learn.js:1041
-  "pg.k1g3gb": "＋ 出題形式",
   // learn.js:1041
   "pg.k0a5ul": "出題形式を保存",
   // learn.js:1041
@@ -462,8 +446,6 @@ export default {
   "pg.k0q2jg": "学習記録を消去",
   // learn.js:1041
   "pg.k0lkok": "コースを削除",
-  // learn.js:1069
-  "onclick.k1m4hv": "名称未設定のコース",
   // learn.js:1069
   "onclick.k1lziv": "保存しました",
   // learn.js:1072
@@ -868,8 +850,6 @@ export default {
   "label.k1abbm": "エラー",
   // learn.js:1584
   "jobCard.k0y7lj": "使用量",
-  // learn.js:1584
-  "jobCard.k0r2km": "リクエスト{p}回 · {p2}トークン",
   // learn.js:1599
   "draw.k04xy2": "資料",
   // learn.js:1602
@@ -896,10 +876,6 @@ export default {
   "draw.k1ort1": "このコースには自動で作成できる出題形式がありません",
   // learn.js:1606
   "draw.k01ow6": "モデル",
-  // learn.js:1606
-  "draw.k1dpcr": "推定使用量",
-  // learn.js:1606
-  "draw.k12cur": "<b>リクエスト{calls}回 · 約{tokens}トークン</b>",
   // learn.js:1612
   "draw.k192nd": "最初から生成し直す",
   // learn.js:1612
@@ -914,8 +890,6 @@ export default {
   "onclick.k0fv8l": "「{name}」を削除しますか？",
   // learn.js:1642
   "draw.k14awr": "出題形式を1つ以上選択してください",
-  // learn.js:1643
-  "use.k1gb5j": "リクエスト{calls}回、約{tokens}トークンの見込みです（実際の使用量に応じて課金されます）。",
   // learn.js:1644
   "draw.k1iik5": "現在の資料で再生成します。新しい章が生成されると、このコースの既存の章・学習ポイント・問題はすべて置き換えられ、提出していない模擬試験は無効になります。{use}",
   // learn.js:1645
@@ -1114,4 +1088,30 @@ export default {
   "index.k1vmub": "設定",
   // index.html
   "index.k1yyx3": "メニュー",
+  // learn.js:629
+  "L.k1589w": "キャンセル",
+  // learn.js:690
+  "pg.k1wr00": "続きから学習",
+  // learn.js:684
+  "pg.k155wd": "コース設定",
+  // learn.js:693
+  "pg.k1gh4i": "{plus}学習コースを作成",
+  // learn.js:697
+  "name.k10094": "学習コースを作成",
+  // learn.js:890
+  "pg.k0uw5k": "{p}見直し",
+  // learn.js:1016
+  "pg.k1xx5i": "{plus}章を追加",
+  // learn.js:1016
+  "pg.k10kwl": "{plus}出題形式",
+  // learn.js:1043
+  "autoSave.k1lziv": "保存しました",
+  // learn.js:1044
+  "projectMenuView.k1m4hv": "名称未設定のコース",
+  // learn.js:1517
+  "jobCard.k1emqi": "リクエスト{p}回",
+  // learn.js:1539
+  "draw.k1np5i": "推定 約{calls}回のリクエスト",
+  // learn.js:1576
+  "use.k0tfo2": "推定 約{calls}回のリクエスト（実際の使用量に応じて課金されます）。",
 };
