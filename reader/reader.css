@@ -3,7 +3,7 @@
 @media (prefers-color-scheme: dark) { :root { --accent: #fb923c; --accent-soft: #431407; } }
 body.reading #tabs { display: none; }
 body.reading { padding-bottom: env(safe-area-inset-bottom); }
-body.reading main { padding-top: env(safe-area-inset-top, 0px); }
+body.reading main { padding-top: 0; }
 
 .book { display: block; color: inherit; text-decoration: none; }
 .book h3 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 8px; align-items: center; }
@@ -15,9 +15,10 @@ body.reading main { padding-top: env(safe-area-inset-top, 0px); }
 .bar-mini div { height: 100%; background: var(--accent); }
 
 /* 阅读工具条 */
-.rtools { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 4; display: flex; gap: 8px; align-items: center;
-  background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
-.rtools button { min-height: 38px; padding: 6px 12px; font-size: 15px; border-radius: 10px; }
+/* 阅读页顶栏（设计走查 9）：和 ☰、左上角返回同一行，吸顶；左右让出返回和 ☰ 的位置，句子从这一行下面开始 */
+.rtools { position: sticky; top: 0; z-index: 4; display: flex; gap: 8px; align-items: center; min-height: var(--ui-menu-size);
+  margin: 0 -16px 8px; background: var(--bg); padding: calc(env(safe-area-inset-top, 0px) + var(--ui-menu-gap)) calc(var(--ui-menu-size) + var(--ui-menu-gap) + 10px) 10px calc(var(--ui-menu-size) + var(--ui-menu-gap) + 10px); border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.rtools button:not(.ui-back) { min-height: 38px; padding: 6px 12px; font-size: 15px; border-radius: 10px; }
 .rtools .grow { flex: 1; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 每句一栏 */
@@ -41,9 +42,11 @@ body.reading main { padding-top: env(safe-area-inset-top, 0px); }
 .sent .ops button.say { color: var(--accent); }
 .hide-tr .sent .tr { display: none; }
 
-.menu { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
-.menu .box { background: var(--card); width: 100%; max-width: 640px; border-radius: 16px 16px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
-.menu .box .muted { padding: 2px 4px 6px; }
+/* 底部弹层（共用 openSheet，cls rd-menu）里的按钮列表 */
+.rd-menu .rd-box { display: grid; gap: 8px; }
+.rd-menu .rd-msg { padding: 2px 4px 8px; line-height: 1.6; }
+.rd-menu .rd-input { width: 100%; box-sizing: border-box; }
+.rd-menu .rd-title { padding: 2px 4px 6px; }
 .importbox .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); }
 .kv { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .kv input[type=range] { flex: 1; }
@@ -57,18 +60,13 @@ body.reading main { padding-top: env(safe-area-inset-top, 0px); }
 
 /* 无标题栏；二级页顶部、右上角 ☰、亮度遮罩用共用组件（shared/ui.css，#45）；禁用下拉刷新 */
 html, body { overscroll-behavior-y: none; }
-main { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+/* 内容从 ☰ 下方开始，不和 ☰ 重叠（设计走查 7，同单词go） */
+main { padding-top: calc(env(safe-area-inset-top, 0px) + 58px); }
 body.sub main { padding-top: 0; }
 #tabs { z-index: var(--ui-z-chrome); }
 #tabs a svg { display: block; margin: 0 auto 2px; }
 #toast { z-index: var(--ui-z-toast); }
 .ui-subtop { margin: 0 -16px 6px; }
-/* 每页第一块内容只让首行避开 ☰：卡片整宽，右侧按钮和箭头与下面各行对齐 */
-#view > .rtools:first-child::after { content: ""; flex: none; width: 34px; }
-#view > .book-row:first-child h3 { padding-right: 32px; }
-#view > .book-row:first-child .more-btn { margin-top: 40px; }
-#view > .ui-setlist:first-child { margin-top: 50px; } /* 设置首页：列表从 ☰ 下方开始 */
-body:not(.sub) #view > .importbox:first-child::before { content: ""; float: right; width: 30px; height: 30px; }
 #rstat { display: flex; justify-content: flex-end; min-width: 0; }
 #rstat a { flex: none; color: var(--accent); text-decoration: none; }
 #rstat .cnt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -87,11 +85,8 @@ html[data-theme=dark] { --bg: #000000; --card: #1c1c1e; --text: #f2f2f7; --muted
 .login-link, a.login-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .sent .tr.wait.login-link { opacity: 1; color: var(--accent); }
 /* #128 动效 ② 底部弹层：遮罩淡入 250ms，弹层上滑过冲后停住，各行依次出现；收起时遮罩淡出、弹层滑下 */
-.menu { animation: rd-fade 250ms ease-out both; }
-.menu .box { animation: rd-sheet-in 440ms cubic-bezier(.2,.9,.3,1) both; }
-.menu .box > * { animation: rd-row-in 260ms ease-out both; animation-delay: calc(120ms + 45ms * var(--i, 0)); }
-.menu.out { animation: rd-fade-out 200ms ease-in both; }
-.menu.out .box { animation: rd-sheet-out 260ms cubic-bezier(.5,0,.75,0) both; }
+.ui-in > .ui-sheet.rd-menu { animation: rd-sheet-in 440ms cubic-bezier(.2,.9,.3,1) both; }
+.rd-menu .rd-box > * { animation: rd-row-in 260ms ease-out both; animation-delay: calc(120ms + 45ms * var(--i, 0)); }
 /* ☰ 菜单的各行也依次出现（外壳动画是共用的） */
 .qmenu-body > * { animation: rd-row-in 260ms ease-out both; }
 .qmenu-body > :nth-child(1) { animation-delay: 120ms; } .qmenu-body > :nth-child(2) { animation-delay: 165ms; } .qmenu-body > :nth-child(3) { animation-delay: 210ms; }
@@ -103,13 +98,35 @@ label[data-press="switch"].is-pressed > input[type="checkbox"]::after { width: 3
 label[data-press="switch"].is-pressed > input[type="checkbox"]:checked::after { left: 15px; }
 /* ⑥ 换页：新内容从右 30px 淡入 220ms */
 #view.view-in { animation: rd-view-in 220ms ease-out; }
+#view.view-in.view-back { animation-name: rd-view-back; }
 @keyframes rd-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rd-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes rd-sheet-in { 0% { transform: translateY(105%); } 70% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
 @keyframes rd-sheet-out { from { transform: translateY(0); } to { transform: translateY(105%); } }
 @keyframes rd-row-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes rd-view-in { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+@keyframes rd-view-back { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .menu, .menu .box, .menu .box > *, .qmenu-body > *, #view.view-in { animation: none !important; }
+  .ui-in > .ui-sheet.rd-menu, .rd-menu .rd-box > *, .qmenu-body > *, #view.view-in { animation: none !important; }
   label[data-press="switch"] > input[type="checkbox"]::after { transition: none !important; }
 }
+/* 深色模式主按钮：亮橙底 + 黑字（对比度约 8，设计走查 6） */
+html[data-theme=dark] [data-press="primary"], html[data-theme=dark] a.btn:not(.secondary) { color: #1c1c1e; }
+.imp-login { display: block; margin-top: 12px; }
+/* 「朗读」胶囊：高同 ☰，浅橙底橙字，左边三角图标（设计走查 9） */
+.rtools #play { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: var(--ui-menu-size); padding: 0 16px 0 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: none; }
+.rtools .grow { text-align: left; }
+#rstat { justify-content: flex-start; }
+/* 句首播放点（设计走查 8）：22px，主题橙，换行后的文字和第一行文字对齐；朗读这句时换成暂停 */
+.sent .src { display: flex; align-items: flex-start; }
+.sent .src .stx { flex: 1; min-width: 0; }
+.sent .src .pdot { flex: none; display: inline-flex; width: 22px; height: 22px; min-height: 0; padding: 0; margin: calc((1.6em - 22px) / 2) 8px 0 0; border: 0; background: none; color: var(--accent); border-radius: 50%; cursor: pointer; }
+.sent .src .pdot svg { width: 100%; height: 100%; }
+.sent .pd-pause, .sent.playing .pd-play { display: none; }
+.sent.playing .pd-pause { display: block; }
+.sent .rd { padding-right: 32px; }
+.sent .ops button.smore, .book-row .more-btn { display: flex; padding: 2px 4px; color: var(--muted); }
+/* 空书架（设计走查 10）：线条书插图 + 「暂无书籍」+ 通栏「导入」 */
+.empty2 { display: flex; flex-direction: column; align-items: center; padding: 120px 24px 0; color: var(--accent); }
+.empty2 h2 { margin: 20px 0 28px; font-size: 18px; font-weight: 600; color: var(--text); }
+.empty2 .btn { display: flex; justify-content: center; width: 100%; max-width: 320px; box-sizing: border-box; }

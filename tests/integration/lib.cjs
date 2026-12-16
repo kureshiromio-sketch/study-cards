@@ -50,4 +50,16 @@ function summary() {
   const c = s => results.filter(r => r.status === s).length;
   return { total: results.length, PASS: c('PASS'), FAIL: c('FAIL'), SKIP: c('SKIP'), 'NOT RUN': c('NOT RUN') };
 }
-module.exports = { chromium, fake, BASE, APPS, results, record, newCtx, open, idb, login, clickSync, sleep, it, summary };
+// 书读的确认框和输入框是 App 自己的底部弹层（2026-12-17 设计走查 2），不再是系统弹窗。
+// rdAsk(p, act, log, before)：等弹层出现（最多 waitMs），把文字记进 log，先跑 before()（如另一标签换账号），再按 act 处理：
+// 'accept' 点主按钮；字符串 = 填进输入框再点主按钮；'dismiss' 点「取消」。返回是否出现过弹层
+async function rdAsk(p, act = 'accept', log = null, before = null, waitMs = 3000) {
+  const h = await p.waitForSelector('.ui-mask:not(.ui-out) .rd-menu [data-ok]', { timeout: waitMs }).catch(() => null); if (!h) return false;
+  const text = await p.evaluate(() => { const m = document.querySelector('.ui-mask:not(.ui-out) .rd-menu'); return (m.querySelector('.rd-msg')?.textContent || '') + (m.querySelector('.rd-title')?.textContent || '') + (m.querySelector('.rd-input') ? ' [默认值:' + m.querySelector('.rd-input').value + ']' : ''); });
+  log?.push(text);
+  if (before) await before();
+  if (typeof act === 'string' && act !== 'accept' && act !== 'dismiss') await p.fill('.ui-mask:not(.ui-out) .rd-menu .rd-input', act, { timeout: 1000 }).catch(() => {});
+  await p.click(`.ui-mask:not(.ui-out) .rd-menu ${act === 'dismiss' ? '[data-no]' : '[data-ok]'}`, { timeout: 1000 }).catch(() => {});
+  return true;
+}
+module.exports = { rdAsk, chromium, fake, BASE, APPS, results, record, newCtx, open, idb, login, clickSync, sleep, it, summary };

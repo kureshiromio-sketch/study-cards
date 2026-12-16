@@ -1,7 +1,7 @@
 // 第二轮审查（R17-01～07）的专项测试。运行：仓库根目录 python3 -m http.server 8765，然后 node tests/integration/round2.test.cjs
 // R07 另需旧版 main 放在同源的 /old/ 下（见 tests/run-all.sh 里的准备步骤），没有就记 NOT RUN。
 const L = require('./lib.cjs');
-const { record, newCtx, open, idb, login, sleep, it } = L;
+const { record, newCtx, open, idb, login, sleep, it, rdAsk } = L;
 const A = { email: 'a@test', pw: 'pw-aaaa' }, B = { email: 'b@test', pw: 'pw-bbbb' };
 const AID = '11111111-1111-4111-8111-111111111111', BID = '22222222-2222-4222-8222-222222222222';
 const ONLY = (process.env.ONLY || '').split(',').filter(Boolean);
@@ -93,8 +93,8 @@ T('R03', '书读导入中（确认框打开时）另一标签换账号：导入�
   const text = Array.from({ length: 400 }, (_, i) => `This is imported sentence number ${i} from account A only.`).join(' ');
   await p.fill('#paste', text); await p.selectOption('#lang', 'en'); await p.selectOption('#trmode', 'full');
   let switched = null;
-  ctx.onDialog = async (d, page) => { if (page !== p) return d.dismiss(); switched = switchToB(ctx); await switched; await sleep(1500); await d.accept(); };
-  await p.click('#go'); await sleep(1000); if (switched) await switched; await sleep(4000);
+  // 全文翻译的确认是 App 自己的底部弹层（书读 2026-12-17 设计走查 2）：弹层开着时另一标签换账号，再点「继续」
+  await p.click('#go'); await rdAsk(p, 'accept', null, async () => { switched = switchToB(ctx); await switched; await sleep(1500); }); if (switched) await switched; await sleep(4000);
   const s = await bIds(p);
   const books = (await idb(p, api => api.all())).filter(x => x.kind === 'rb' || x.kind === 'rbt').map(x => x.id);
   await p.evaluate(() => window.__stores.reader.syncNow()).catch(() => {}); await sleep(1500);
