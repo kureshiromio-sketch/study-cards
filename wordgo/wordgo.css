@@ -483,10 +483,12 @@ body[data-page="hello"] #tabs, body[data-page="hello"] #menu-btn, body[data-page
 .hello-btn { position: absolute; z-index: 50; left: 0; right: 0; margin: 0 auto; width: fit-content; padding: 0 28px; bottom: calc(120px + env(safe-area-inset-bottom)); min-width: 180px; --press-edge: rgba(0,0,0,.25); height: 56px; border: 0; border-radius: 28px; background: #fff; font-size: 18px; font-weight: 800; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
 html[data-skin="dog"] .hello-btn { border-radius: 16px; }
 .hello-dots { position: absolute; z-index: 50; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 10px; pointer-events: none; }
-.hello-dots i { width: 9px; height: 9px; border-radius: 5px; background: rgba(255,255,255,.45); transition: width .45s cubic-bezier(.2,.9,.3,1.1), background .45s; }
-.hello-dots i.on { width: 28px; background: #fff; }
+.hl-dtrack { position: relative; width: 96px; height: 9px; overflow: hidden; display: flex; }
+.hl-dtrack i { flex: 1; display: flex; justify-content: center; }
+.hl-dtrack i::before { content: ""; width: 9px; height: 9px; border-radius: 5px; background: rgba(255,255,255,.45); }
+.hl-pill { position: absolute; top: 0; left: 0; width: 28px; height: 9px; border-radius: 5px; background: #fff; will-change: transform; }
 .hl-hint { position: absolute; z-index: 50; left: 0; right: 0; bottom: calc(30px + env(safe-area-inset-bottom)); text-align: center; font-size: 12px; opacity: .6; color: #fff; pointer-events: none; }
-.hello.lightpg .hello-dots i { background: rgba(0,35,102,.22); } .hello.lightpg .hello-dots i.on { background: #002366; } .hello.lightpg .hl-hint { color: #002366; }
+.hello.lightpg .hl-dtrack i::before { background: rgba(0,35,102,.22); } .hello.lightpg .hl-pill { background: #002366; } .hello.lightpg .hl-hint { color: #002366; }
 .onb { padding: 4px 2px 12px; display: grid; gap: 8px; }
 .onb p.muted.small { margin: 0; }
 .onb h2 { margin: 8px 0 2px; font-size: 21px; }
@@ -504,7 +506,7 @@ html[data-skin="dog"] .hello-btn { border-radius: 16px; }
 .onb-exams .chip.on { border-color: var(--btn); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
 .onb #onb-next { margin-top: 4px; }
 .rec-tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--pop-soft); color: var(--pop-text); margin-left: 4px; vertical-align: 1px; }
-@media (prefers-reduced-motion: reduce) { .hello, .hello-txt .h-l, .hello-dots i, .onb-bar div { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hello, .hello-txt .h-l, .onb-bar div { transition: none; } }
 /* 底部弹层统一动效（#105，T-37）：每轮新词数、确认框等 .menu 也和查词卡、清单一样滑入滑出 */
 .menu:not(.opts-sheet) { animation: ws-fade 200ms ease-out; }
 .menu:not(.opts-sheet) > .box { animation: ws-in 320ms cubic-bezier(.2,.9,.3,1.12); }
