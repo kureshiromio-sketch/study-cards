@@ -2531,7 +2531,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE); await p.waitForSelector('.est-card');
       await p.tap('[data-list="vocab"]'); await p.waitForSelector('.lsheet .band-table');
       const sheet = (await p.textContent('.lsheet')).replace(/\s+/g, ' ');
-      ok('T88 词汇量清单：按词族级别列表格（第 N 级、估计认识、约多少个），不展开单词', /词族级别/.test(sheet) && /第 1 级/.test(sheet) && /约 [\d,]+ 个/.test(sheet) && !(await p.$('.lsheet [data-band]')), sheet.slice(0, 160));
+      ok('T88 词汇量清单：表格（分册、估计认识、约多少个），不展开单词', /分册/.test(sheet) && /约 [\d,]+ 个/.test(sheet) && !(await p.$('.lsheet [data-band]')), sheet.slice(0, 160));
+      // #132 按「词频背单词」13 册分组：名称、范围和选择词库页一致；14,000 以上合一行；各行个数加起来 = 各级加起来
+      const fam = await p.evaluate(() => [...document.querySelectorAll('.lsheet .band-fam')].map(r => [r.querySelector('b').textContent, r.querySelector('small').textContent, +r.querySelector('.b-n').textContent.replace(/[^\d]/g, '')]));
+      const rec = advRec(); const lvSum = rec.segs.reduce((a, [N, pp, , F]) => a + (N ? (F ?? N) * (pp || 0) : 0), 0);
+      ok('T132 词汇量明细按 13 册分：基础阶段 1～超高手阶段 2 + 14,000 以上，范围同选择词库页', fam.length === 14 && fam[0][0] === '基础阶段 1' && fam[0][1] === '词频第 1–1,500 个词族' && fam[2][0] === '进阶阶段 1' && fam[2][1] === '词频第 3,001–3,750 个词族' && fam[12][0] === '超高手阶段 2' && fam[13][0] === '14,000 以上', JSON.stringify(fam.map(x => x[0] + ' ' + x[1])));
+      ok('T132 各册个数加起来和按级加起来一致（只改显示）', Math.abs(fam.reduce((a, x) => a + x[2], 0) - lvSum) <= 14, `${fam.reduce((a, x) => a + x[2], 0)} vs ${Math.round(lvSum)}`);
       await c.close(); }
   }
 
