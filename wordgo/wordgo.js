@@ -1644,6 +1644,14 @@ function helloView(g) {
     };
     root.classList.add("out"); setTimeout(go, reduce ? 0 : 320);
   };
+  // 欢迎词一律单行：六句按最宽的一句统一算字号（默认 38px，可用宽 = 屏宽 − 48px），所有语言同一字号（#121）
+  const fit = () => {
+    const probe = document.createElement("span"); probe.className = "h-l-probe"; root.append(probe);
+    let mw = 0; for (const k of keys) for (const t of HELLO[k]) { probe.lang = k; probe.textContent = t; mw = Math.max(mw, probe.getBoundingClientRect().width); }
+    probe.remove(); const fs = mw ? Math.min(38, Math.floor(38 * (W() - 48) / mw)) : 38;
+    root.style.setProperty("--hello-fs", fs + "px");
+  };
+  fit(); addEventListener("resize", () => { if (root.isConnected) { fit(); layout(cur); } });
   paint(); layout(cur); startHello();
 }
 function onbView(g) {

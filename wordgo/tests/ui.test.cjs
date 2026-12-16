@@ -1640,6 +1640,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.addInitScript(() => { window.__vib = []; navigator.vibrate = a => { window.__vib.push(a); return true; }; });
     await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
     const st0 = await p.evaluate(() => ({ n: document.querySelectorAll('.hl-pg').length, on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent, names: [...document.querySelectorAll('.hl-name')].map(x => x.textContent).join(), startTop: document.elementFromPoint(195, document.querySelector('#hello-start').getBoundingClientRect().top + 20)?.id }));
+    const one = await p.evaluate(() => { const box = document.querySelector('.hl-pg[data-l="en"] .hello-txt'); const sp = box.querySelector('.h-l'); const r = sp.getBoundingClientRect(); return { fs: getComputedStyle(box).fontSize, h: r.height, w: r.width, vw: innerWidth }; });
+    ok('T94 欢迎词单行、统一字号（最宽的「こんにちは、日本語」也放得下）', parseFloat(one.fs) <= 38 && one.h < parseFloat(one.fs) * 1.6 && one.w <= one.vw - 40, JSON.stringify(one));
     ok('T94 三页 英语/日语/韩语，打开停在当前语言（英语）页，Start 在页面层上方能点到', st0.n === 3 && st0.on === 0 && st0.txt === 'Hello, English' && st0.names === 'ENGLISH,日本語,한국어' && st0.startTop === 'hello-start', JSON.stringify(st0));
     const bgs = await p.$$eval('.hl-bg', a => a.map(x => x.style.background));
     ok('T94 三页背景配色各不相同', new Set(bgs).size === 3, bgs.join(' | '));

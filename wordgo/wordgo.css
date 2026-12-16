@@ -475,10 +475,11 @@ body[data-page="hello"] #tabs, body[data-page="hello"] #menu-btn, body[data-page
 .hl-bg { position: absolute; inset: 0; }
 .hl-pat { position: absolute; inset: -20%; opacity: .16; will-change: transform; pointer-events: none; }
 .hl-glyph { position: absolute; font-weight: 900; line-height: 1; pointer-events: none; user-select: none; will-change: transform; }
-.hello-txt { position: absolute; left: 0; right: 0; top: 36%; min-height: 60px; padding: 0 20px; text-align: center; font-size: 38px; font-weight: 800; letter-spacing: .01em; pointer-events: none; }
+.hello-txt { position: absolute; left: 0; right: 0; top: 36%; min-height: 60px; padding: 0 20px; text-align: center; font-size: var(--hello-fs, 38px); white-space: nowrap; font-weight: 800; letter-spacing: .01em; pointer-events: none; }
 .hello-txt .h-l { position: absolute; left: 20px; right: 20px; opacity: 0; filter: blur(8px); transform: translateY(8px) scale(.98); transition: opacity .7s, filter .7s, transform .7s; }
 .hello-txt .h-l.on { opacity: 1; filter: none; transform: none; }
 .hello-txt .h-l.still { position: static; display: block; font-size: .7em; }
+.h-l-probe { position: absolute; left: -9999px; top: 0; visibility: hidden; white-space: nowrap; font-size: 38px; font-weight: 800; letter-spacing: .01em; }
 .hl-name { position: absolute; left: 0; right: 0; top: calc(36% + 74px); text-align: center; font-size: 14px; letter-spacing: .3em; opacity: .75; pointer-events: none; }
 .hello-btn { position: absolute; z-index: 50; left: 0; right: 0; margin: 0 auto; width: fit-content; padding: 0 28px; bottom: calc(120px + env(safe-area-inset-bottom)); min-width: 180px; --press-edge: rgba(0,0,0,.25); height: 56px; border: 0; border-radius: 28px; background: #fff; font-size: 18px; font-weight: 800; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
 html[data-skin="dog"] .hello-btn { border-radius: 16px; }
