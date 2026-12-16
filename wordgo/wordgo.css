@@ -458,6 +458,9 @@ html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; }
 .band-row > span { overflow: hidden; text-overflow: ellipsis; }
 .band-row .b-p { font-weight: 700; color: var(--accent); text-align: right; }
 .band-row .b-n { text-align: right; font-size: 13px; }
+.band-row.band-fam, .band-table:has(.band-fam) .band-th { grid-template-columns: minmax(0, 2fr) minmax(0, .7fr) minmax(0, .9fr); }
+.band-fam .b-rng { display: flex; flex-direction: column; padding: 6px 0; line-height: 1.3; }
+.band-fam .b-rng small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .band-th { min-height: 32px; font-size: 12px; }
 .band-th span:nth-child(2) { text-align: right; }
 /* 日语「读音选择」（#96）：作答前题目句里目标词不显示假名注音 */

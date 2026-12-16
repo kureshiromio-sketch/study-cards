@@ -1528,15 +1528,32 @@ function homeListWords(kind, bookId) {
   return bookWords(bookId).filter(w => kind === "total" || ok(wordStatus(w, bookId)));
 }
 const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="显示释义" aria-pressed="false">${EYE}</button><b class="vb-w">${vbHead({ w, raw: w })}</b><span class="vb-m"><span>${esc(shortMean(entry(w))) || "（无释义）"}</span></span></div>`;
+// 第 a～b 个词族（按 1,000 一级）在各级的折算：每级认识率 × 落在范围内的份额；没出过题的级是推算
+function famBandSum(segs, a, b) {
+  let k = 0, tot = 0, est = false;
+  segs.forEach(([N, p, , F, n], i) => {
+    const lo = i * 1000 + 1, hi = (i + 1) * 1000, ov = Math.min(b, hi) - Math.max(a, lo) + 1; if (!N || ov <= 0) return;
+    const w = (F ?? N) * ov / 1000; tot += w; k += w * (p || 0); if (n === 0) est = true;
+  });
+  return { k, p: tot ? k / tot : 0, est, tot };
+}
+function famBandRows(segs) {
+  const rows = FAM_BOOKS.map(bk => { const { a, b, n, i } = bk.fam, per = (b - a + 1) * 1000 / n, lo = (a - 1) * 1000 + i * per + 1;
+    return { name: bk.name, range: bk.range, ...famBandSum(segs, lo, lo + per - 1) }; });
+  const top = FAM_STAGES[FAM_STAGES.length - 1][2] * 1000, rest = famBandSum(segs, top + 1, segs.length * 1000);
+  if (rest.tot) rows.push({ name: `${top.toLocaleString()} 以上`, range: `词频第 ${(top + 1).toLocaleString()} 个词族以后`, ...rest });
+  return rows.filter(r => r.tot);
+}
 // 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
 function vocabBandsHTML() {
   const K = knownInfo(); const t = K.last || K.t; const pct = p => Math.round((p || 0) * 100);
   if (t && lowQ(t)) return `<div class="empty muted">测试结果可信度低，请重新测试</div>`; // 可信度低只给范围，不列分段（R100-5）
-  const rows = t?.v === 3 ? t.segs.map(([N, p, , F, n], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? `第 ${i + 1} 级` : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%${n === 0 ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round((F ?? N) * (p || 0)).toLocaleString()} 个</span></div>` : "").join("") : (t?.bands || []).map(x => {
+  const famT = t?.v === 3 && curLang === "en"; // 英语：按「词频背单词」的分册分组（#132），名称和范围用 FAM_BOOKS
+  const rows = famT ? famBandRows(t.segs).map(r => `<div class="band-row band-fam"><span class="b-rng"><b>${esc(r.name)}</b><small class="muted">${esc(r.range)}</small></span><span class="b-p">${pct(r.p)}%${r.est ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round(r.k).toLocaleString()} 个</span></div>`).join("") : t?.v === 3 ? t.segs.map(([N, p, , F, n], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? `第 ${i + 1} 级` : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%${n === 0 ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round((F ?? N) * (p || 0)).toLocaleString()} 个</span></div>` : "").join("") : (t?.bands || []).map(x => {
     const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
     return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">未测试</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(n * (p || 0)).toLocaleString()} 个</span>`}</div>`;
   }).join("");
-  return rows ? `<div class="band-table"><div class="band-row band-th muted"><span>${t?.v === 3 && curLang === "en" ? "词族级别" : "词频名次"}</span><span>估计认识</span><span></span></div>${rows}</div>` : "";
+  return rows ? `<div class="band-table"><div class="band-row band-th muted"><span>${famT ? "分册" : "词频名次"}</span><span>估计认识</span><span></span></div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller, rowFn = listRowHTML) {
