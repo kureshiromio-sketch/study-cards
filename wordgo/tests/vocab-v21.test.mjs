@@ -72,7 +72,8 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   const bad = { ...it0, d: [[it0.sense, "a", "b"], it0.d[1]] }; let all2 = true; for (let i = 0; i < 20; i++) { const q = E.options(bank, bad, r); if (!q || q.group !== 2) all2 = false; }
   ok("V21 一组不合格（含正确项）时总用另一组；两组都不合格就跳过", all2 && E.options(bank, { ...it0, d: [[it0.sense, "a", "b"], ["x", "x", "y"]] }, r) === null); }
 { const Ta = run("adv", 31, 5000), Tb = run("basic", 32, 5000); const ra = E.result(bank, Ta), rb = E.result(bank, Tb);
-  ok("V22 进阶给用户看的是按级外推（B），另存只算范围内的（A）", ra.est === ra.ext.est && ra.lo === ra.ext.lo && ra.a.est <= ra.est && ra.total === ra.ext.total, JSON.stringify({ e: ra.est, a: ra.a.est }));
+  ok("V22 进阶给用户看的是按级外推（B），另存只算范围内的（A）", ra.est === ra.ext.est && ra.a.est <= ra.est && ra.total === ra.ext.total, JSON.stringify({ e: ra.est, a: ra.a.est }));
+  ok("V24 进阶的范围 = B 的半宽 × rangeK（0.668）", E.OPT.rangeK === 0.668 && (ra.ext.lo === 0 || Math.abs((ra.est - ra.lo) - (ra.ext.est - ra.ext.lo) * 0.668) <= 2) && Math.abs((ra.hi - ra.est) - (ra.ext.hi - ra.ext.est) * 0.668) <= 2, JSON.stringify({ lo: ra.lo, hi: ra.hi, x: ra.ext }));
   ok("V23 基础测试 = 按级外推 × basicShrink（0.91），范围一起缩", Math.abs(rb.est - rb.ext.est * E.OPT.basicShrink) <= 1 && rb.hi <= rb.ext.hi && rb.lo <= rb.ext.lo && E.OPT.basicShrink === 0.91, JSON.stringify({ e: rb.est, x: rb.ext.est })); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;

@@ -23,7 +23,7 @@ export const KINDS = {
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
 // 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
 export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
-export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basicShrink: 0.91, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
+export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basicShrink: 0.91, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
@@ -179,8 +179,9 @@ export function result(bank, T) {
   // 给用户看的 est/lo/hi：进阶、词库测试用 B；基础测试用 B × basicShrink（题少，外推偏高，开发种子拟合的全局收缩；界面只给范围）。没有每级总数（日语韩语）时 A = B
   const A = { est: Math.round(est), lo: Math.max(0, Math.round(est - 1.645 * v)), hi: Math.min(bank.total, Math.round(est + 1.645 * v)), total: bank.total };
   const B = { est: Math.round(ex), lo: Math.max(0, Math.round(ex - 1.645 * vx)), hi: Math.min(bank.totalFull ?? bank.total, Math.round(ex + 1.645 * vx)), total: bank.totalFull ?? bank.total };
-  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1;
-  const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(ex * k), lo: Math.max(0, Math.round((ex - 1.645 * vx) * k)), hi: Math.min(B.total, Math.round((ex + 1.645 * vx) * k)), total: B.total, a: A, ext: B,
+  // 范围：各级误差按完全相关算太宽（进阶覆盖约 98%），进阶和词库测试的半宽乘 rangeK（开发种子拟合到诚实型覆盖约 90%）；基础测试不缩
+  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1, hw = 1.645 * vx * (T.kind === "basic" ? 1 : (T.opt.rangeK ?? OPT.rangeK));
+  const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(ex * k), lo: Math.max(0, Math.round((ex - hw) * k)), hi: Math.min(B.total, Math.round((ex + hw) * k)), total: B.total, a: A, ext: B,
     segs, th: { a: T.th.a.map(x => +x.toFixed(4)), b: T.th.b.map(x => +x.toFixed(4)) }, cv: T.cv.map(x => +x.toFixed(4)), guess: +guessRate(T).toFixed(3), fastShare: +(T.fast / Math.max(1, T.n)).toFixed(3),
     low: isLow(T), n: T.n, used: T.used, unsure: T.unsure, sec: Math.round(T.sec) };
   if (T.units) { // 每个单位：p 和它包含的题库项（scorer 按项查单位；按词频分的单位也记最后一项的排名）
