@@ -18,7 +18,7 @@ export const SEG = 1000;
 export const KINDS = {
   // 基础测试题数自适应（创始人 2026-12-16）：第 first 题起每 step 题重新拟合一次；从 min 题起，这次估计和上次相差 ≤ opt.basicStop（相对）就停；
   // 开发种子上诚实作答中位数 30 题，最多 cap 题（含可信度低时加的题）。target = 进度条按它算
-  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, start: 3, probeN: 2, label: "基础测试" },
+  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, start: 3, perLv: 4, confEvery: 3, label: "基础测试" },
   adv: { min: 100, cap: 150, label: "进阶测试" },
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
@@ -125,7 +125,7 @@ export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev
     for (const u of T.units) { u.sc = new Map(); u.sw = new Map(); for (const w of u.ws) { const sI = segOf(bank.by.get(w).r); u.sw.set(sI, (u.sw.get(sI) || 0) + 1 / u.ws.length); if (!u.sc.has(sI)) u.sc.set(sI, new Array(NC).fill(0)); const c = T.ans.get(w); if (c != null) { u.cnt[c]++; u.sc.get(sI)[c]++; } } }
     T.budget = bookBudget(bookCover(book, itemOf)); T.firstPass = 0;
   }
-  if (kind === "basic") T.pr = { k: KINDS.basic.start, got: [], lo: 0, hi: null, done: new Set(), on: true, path: [] };
+  if (kind === "basic") T.pr = { phase: "up", k: KINDS.basic.start, got: [], lo: 0, hi: null, c: null, tick: 0, want: null, path: [] };
   refit(bank, T);
   return T;
 }
@@ -166,12 +166,10 @@ export function next(bank, T) {
     while (T.firstPass < U.length) { const u = U[T.firstPass]; const left = u.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)); const done = u.pool.filter(w => T.ans.has(w)).length;
       if (done >= 2 || !left.length || (u.fp || 0) >= 2) { T.firstPass++; continue; } u.fp = (u.fp || 0) + 1; return bank.by.get(left[Math.floor(T.r() * left.length)]); }
   }
-  const P = T.pr; const L = U.length;
-  if (P?.on) { const u = U[P.k - 1]; const left = u.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); P.on = false; }
-  if (P && !P.on && !P.fit) { P.fit = true; refit(bank, T); }
-  let win = null; if (P) { const hi = P.hi ?? L + 1; let a = P.lo + 1, b = hi - 1; if (a > b) { a = Math.max(1, P.lo); b = Math.min(L, P.lo + 1); } win = [a, b]; }
+  const P = T.pr;
+  if (P) { const it = basicPick(bank, T); if (it) return it; }
   let best = -1, bs = -1;
-  for (let i = 0; i < U.length; i++) { const u = U[i]; if (win && (i + 1 < win[0] || i + 1 > win[1])) continue; if (!u.pool.some(w => !T.ans.has(w) && !T.skip.has(w))) continue; const sc = u.wt * moments(postW(u.m0, u.cnt, T.th, T.opt)).var; if (sc > bs) { bs = sc; best = i; } }
+  for (let i = 0; i < U.length; i++) { const u = U[i]; if (!u.pool.some(w => !T.ans.has(w) && !T.skip.has(w))) continue; const sc = u.wt * moments(postW(u.m0, u.cnt, T.th, T.opt)).var; if (sc > bs) { bs = sc; best = i; } }
   if (best < 0) return null;
   const left = U[best].pool.filter(w => !T.ans.has(w) && !T.skip.has(w));
   return bank.by.get(left[Math.floor(T.r() * left.length)]);
@@ -186,30 +184,45 @@ export function answer(bank, T, item, o, sec) {
   const sI = segOf(item.r); T.segs[sI].cnt[c]++;
   if (T.units) { for (const u of T.units) if (u.sc.has(sI) && u.ws.includes(item.w)) { u.cnt[c]++; u.sc.get(sI)[c]++; break; } }
   ++T.since;
-  if (T.pr?.on && sI === T.pr.k - 1) probeStep(T, o === 0, T.segs.length);
-  else if (T.pr && !T.pr.on) { const c = T.segs[sI].cnt, n = c.reduce((x, y) => x + y, 0), L = sI + 1; // 第二步里某级答满 3 题全对 / 全不对：边界收窄
-    if (n >= 3 && c[0] + c[3] === n && (T.pr.hi == null || L < T.pr.hi)) T.pr.lo = Math.max(T.pr.lo, L);
-    if (n >= 3 && c[0] + c[3] === 0 && L > T.pr.lo) T.pr.hi = Math.min(T.pr.hi ?? Infinity, L); }
+  if (T.pr) basicStep(T, sI + 1, o === 0);
   if (T.kind === "basic" ? T.used >= KINDS.basic.first && (T.used - KINDS.basic.first) % KINDS.basic.step === 0 : T.since >= 10 || T.used === kindMin(T)) refit(bank, T); // 每 10 题重新拟合；基础测试从第 15 题起每 5 题
   return true;
 }
 
-// 基础测试第一步「跳级找边界」：每次在一级出 probeN 题；全对 → 往上跳（还没碰到不会的级就翻倍，碰到过就取中间）；
-// 全不对 → 往下取中间；对一部分 = 这一级拿不准，先往上找不会的级，再往下找全会的级。没有新的级可探就结束，转第二步
-function probeStep(T, ok, L) {
-  const P = T.pr; P.got.push(ok); const N = KINDS.basic.probeN + (P.strict ? 1 : 0); // 出现过「对一部分」后（可能在蒙），往上跳要 3 题全对
-  if (P.got.length < N && !(P.strict && P.got.length >= 2 && P.got.some(x => !x))) return;
-  const all = P.got.every(Boolean), s = P.got.filter(Boolean).length, k = P.k; P.got = []; P.done.add(k); P.path.push([k, s]);
-  let nk = null;
-  if (all) { P.lo = Math.max(P.lo, k); nk = P.hi == null ? Math.min(L, k * 2) : Math.floor((k + P.hi) / 2); }
-  else if (s === 0) { P.hi = Math.min(P.hi ?? L + 1, k); nk = Math.floor((P.lo + k) / 2); }
-  else { P.strict = true; if (P.hi == null) nk = Math.min(L, k + Math.max(2, Math.round(k / 2))); else nk = Math.floor((P.lo + k) / 2); }
-  if (P.hi == null && nk === k && k === L) { if (all) P.lo = L; }
-  if (nk == null || nk < 1 || nk <= P.lo || (P.hi != null && nk >= P.hi) || P.done.has(nk)) {
-    // 对一部分且上面没找到不会的级：继续往上；否则结束
-    if (s > 0 && !all && P.hi != null) { const d = Math.floor((P.lo + k) / 2); if (d > P.lo && !P.done.has(d)) { P.k = d; return; } }
-    P.on = false; return; }
-  P.k = nk;
+// 基础测试出题（创始人 2026-12-16 定，按任务书 4.3）：
+// ① 跳级找边界：从第 3 级起每级先出 1 题；答对再补 1 题确认，两题都对就往上跳（3→6→12→24→25）；一答错或点不认识就停止往上
+// ② 阶梯贴近：从停下的地方（和最后确认会的级取中间）开始，这一级大多答对就上移一级、大多不会就下移一级，跟着作答来回贴近边界；
+//    每级最多 perLv 题，满了就按这一级的对错换相邻的级
+// ③ 跳过的级回抽：阶梯阶段每 confEvery 题插 1 题，给边界以下跳过没测的级各抽 1 题确认（从靠近边界的开始），不直接按「会」推算
+const cntOf = (T, l) => T.segs[l - 1].cnt.reduce((x, y) => x + y, 0);
+const okOf = (T, l) => { const c = T.segs[l - 1].cnt; return c[0] + c[3]; };
+const leftOf = (T, l) => T.segs[l - 1]?.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)) || [];
+function basicPick(bank, T) {
+  const P = T.pr, L = T.segs.length, pick = (l, role) => { const left = leftOf(T, l); if (!left.length) return null; P.want = { l, role }; return bank.by.get(left[Math.floor(T.r() * left.length)]); };
+  if (P.phase === "up") { const it = pick(P.k, "up"); if (it) return it; startStair(T, P.k); }
+  if (!P.fit) { P.fit = true; refit(bank, T); }
+  P.tick++;
+  if (P.tick % KINDS.basic.confEvery === 0) { // 回抽：边界以下没出过题的级，从靠近边界的开始
+    for (let l = Math.min(P.c, P.stairMin) - 1; l >= 1; l--) if (!cntOf(T, l)) { const it = pick(l, "conf"); if (it) return it; } }
+  for (let t = 0; t < L; t++) { const it = pick(P.c, "stair"); if (it) return it; P.c = P.c < L ? P.c + 1 : P.c - 1; }
+  return null;
+}
+function startStair(T, k) { const P = T.pr; P.phase = "stair"; P.c = Math.max(1, Math.min(T.segs.length, P.lo > 0 ? Math.max(P.lo, Math.floor((P.lo + k) / 2)) : k - 1)); P.stairMin = P.c; }
+function basicStep(T, l, ok) {
+  const P = T.pr, L = T.segs.length, w = P.want; P.want = null; if (!w || w.l !== l) return;
+  if (w.role === "up") { P.got.push(ok);
+    if (!ok) { const tried = P.got.length; P.path.push([l, tried - 1, tried]); P.got = []; P.hi = l; // 停止往上
+      if (tried === 2) { P.phase = "stair"; P.c = l; P.stairMin = l; } else startStair(T, l); return; } // 这一级对一错一：就从这一级开始阶梯
+    if (P.got.length < 2) return;
+    P.path.push([l, 2, 2]); P.got = []; P.lo = l; if (l >= L) { P.phase = "stair"; P.c = L; P.stairMin = L; return; } P.k = Math.min(L, l * 2); return; }
+  if (w.role !== "stair") return;
+  P.stairMin = Math.min(P.stairMin, l);
+  const n = cntOf(T, l), r = okOf(T, l) / Math.max(1, n); let d = 0;
+  if (n >= 2 && r >= 0.75) d = 1; else if (n >= 2 && r <= 0.25) d = -1; else if (n >= KINDS.basic.perLv) d = r >= 0.5 ? 1 : -1;
+  if (!d) return;
+  let c = l + d; while (c >= 1 && c <= L && cntOf(T, c) >= KINDS.basic.perLv) c += d; // 满了的级跳过
+  if (c < 1 || c > L) { c = l; if (cntOf(T, l) >= KINDS.basic.perLv) { c = l - d; while (c >= 1 && c <= L && cntOf(T, c) >= KINDS.basic.perLv) c -= d; if (c < 1 || c > L) c = l; } }
+  P.c = c;
 }
 
 // ---------- 结果 ----------

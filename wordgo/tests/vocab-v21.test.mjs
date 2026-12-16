@@ -84,7 +84,7 @@ const lvOf = T => T.log.map(([w]) => Math.ceil(bank.by.get(w).r / 1000));
 { const T = run("basic", 51, 30000); const R = E.result(bank, T); const lv = lvOf(T);
   ok("V27 全对：跳级到最高级（3→6→12→24→25），不在 1～2 级出题，结果接近题库上限", lv.slice(0, 8).join() === "3,3,6,6,12,12,24,24" && !lv.includes(1) && !lv.includes(2) && R.est > 0.95 * R.total, `${lv.join()} ${R.est}/${R.total}`); }
 { const T = run("basic", 52, 8000); const R = E.result(bank, T); const lv = lvOf(T); const above = R.segs.slice(8).reduce((t, g) => t + g.p * g.F, 0);
-  const mid = lv.slice(T.pr.path.length * 2);
+  const mid = lv.slice(T.pr.path.reduce((t, x) => t + x[2], 0)).filter((l, i) => (i + 1) % 3 !== 0); // 去掉每 3 题插的回抽
   ok("V28 前 8000 族会、其余点不认识：第二步只在交界几级出题；9 级以上合计推算 < 600 词；结果在真值 ±5%", mid.every(l => l >= 6 && l <= 10) && above < 600 && Math.abs(R.est - 7881) < 400, `${lv.join()} 9级以上 ${Math.round(above)} 结果 ${R.est}`); }
 { const T = run("basic", 53, 0); const R = E.result(bank, T);
   ok("V29 全点不认识：30 题内出结果，结果 < 500", T.used <= 30 && R.est < 500, `${T.used} ${R.est}`); }
