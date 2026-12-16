@@ -154,9 +154,11 @@ function makeT(table, lang = UI_LANG) {
     let s = table[key];
     if (s == null) { console.warn("i18n: missing key " + key); return key; }
     if (typeof s === "object") {
-      const p = params || {}, name = s._n || Object.keys(p).find(k => typeof p[k] === "number");
+      // 数字参数也可能是已经排好版的字符串（"1,234"），去掉千分位再当数字
+      const p = params || {}, num = v => (typeof v === "number" ? v : Number(String(v ?? "").replace(/[,\s\u00a0]/g, "")));
+      const name = s._n || Object.keys(p).find(k => Number.isFinite(num(p[k])));
       rules ||= new Intl.PluralRules(lang);
-      s = s[rules.select(Number(p[name]) || 0)] ?? s.other;
+      s = s[rules.select(num(p[name]) || 0)] ?? s.other;
     }
     return params ? s.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(params, k) ? String(params[k]) : m)) : s;
   };
