@@ -165,6 +165,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   const sb = run(Tb, TRACE ? T => { if (T.used >= E.KINDS.basic.min) { const { ex, vx } = E.widthNow(T); tr.push([T.used, Math.round(ex), Math.round(1.645 * vx), E.isLow(T) ? 1 : 0]); } } : null); const rb = E.result(BANK, Tb);
   if (TRACE) return { known, n: book.length, trueFam: user.know.size, trueAll: user.know.size + user.oosKnown, tr, basic: { est: rb.est, lo: rb.lo, hi: rb.hi, status: sb, items: Tb.used } };
   out.basic = { est: rb.est, lo: rb.lo, hi: rb.hi, a: rb.a, ext: rb.ext, items: Tb.used, sec: Math.round(Tb.sec), status: sb };
+  if (process.env.V21_BASIC_ONLY) return { known, trueAll: out.trueAll, basic: out.basic, probe: Tb.pr?.path?.length * (E.KINDS.basic.probeN || 0), segs: process.env.V21_SEGS ? rb.segs.map((g, i) => [g.n, Math.round(g.p * g.F), BANK.segs[i].ws.filter(w => user.know.has(w)).length]) : undefined }; // 只跑基础测试（出题和停止规则实验用）
   out.ph = { 1: { items: Tb.used, sec: Tb.sec, unsure: Tb.unsure } };
   // --- 旧版 V1 + 旧规则（参照；自评「认识」= 会选选项；假词按「不认识的词去猜」）---
   { const r1 = C.rng(seed * 37 + 11); const T1 = C.newTest(v1pools, fakesAll, seed); let it1, n = 0, items = 0, sec = 0;
@@ -182,6 +183,7 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
   out.advItems = Ta.used; out.advStatus = sa; out.pickAdv = +(Ta.nopick / Ta.n).toFixed(3); out.wrongAdv = +(Ta.wrong / Ta.n).toFixed(3); out.lowAdv = sa === "ok" ? 0 : 1; out.gAdv = +E.guessRate(Ta).toFixed(3); out.fastAdv = +(Ta.fast / Ta.n).toFixed(3);
   const ra = snapshot("进阶产品", Ta); select("进阶产品", ra, Ta); out.est2 = ra.est; out.adv = { est: ra.est, lo: ra.lo, hi: ra.hi, a: ra.a, ext: ra.ext };
   out.ph[2] = { items: Ta.used, sec: Ta.sec, unsure: Ta.unsure };
+  if (process.env.V21_ADV_ONLY) return { known, trueAll: out.trueAll, adv: { ...out.adv, items: Ta.used } }; // 只跑到进阶测试（偏差实验用）
   // --- 词库测试（接在进阶测试后面；两种分段）---
   const prod = prodBudget(E.bookCover(book, itemOf)); const snaps = [...new Set([...BOOK_LEVELS, prod])].sort((a, b) => a - b);
   for (const [name, groupOf] of [["词库", null], ["词库教育", eduGroup]]) {
