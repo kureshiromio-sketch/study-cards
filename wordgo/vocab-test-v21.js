@@ -12,6 +12,7 @@
 // 可信度（T-31）：估计的「不认识时去猜」比例 ≥ LOW_GUESS，或 FAST_SEC 秒内作答的题 ≥ FAST_SHARE，算可信度低：不出结果，继续加题，
 //   到题数上限仍低就要求重测
 import { rng, shuffle, overlaps, terms } from "./core.js?v=0.01";
+import { $t } from "./t.js";
 
 export const ALGORITHM = "v2.1";
 export const SEG = 1000;
@@ -28,9 +29,9 @@ export const KINDS = {
   //   up = 边界以上也回抽：回抽的那一题（每 confEvery 题 1 题），边界以下没有要抽的级时，去阶梯到过的最高级以上，逐级抽到每级 n 题，连续 zeros 级一题都不认识就不再往上（第 from 题起）。
   //     原来 1 万以上几乎不出题，曲线在高处怎么画都和作答对得上，范围的上限收不拢
   //   narrow.on 关掉 = 回到原来的停止规则和出题规则
-  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, finishAt: 20, start: 3, perLv: 4, confEvery: 3, label: "基础测试", fresh: { on: true, min: 50, target: 55, cap: 80, deepAt: 30, deepLv: 10, clearLv: 1 }, narrow: { on: true, width: 2000, target: 45, up: { from: 15, n: 3, zeros: 3 } } },
-  adv: { min: 100, cap: 150, label: "进阶测试" },
-  book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
+  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, finishAt: 20, start: 3, perLv: 4, confEvery: 3, label: $t("KINDS.k0odp9"), fresh: { on: true, min: 50, target: 55, cap: 80, deepAt: 30, deepLv: 10, clearLv: 1 }, narrow: { on: true, width: 2000, target: 45, up: { from: 15, n: 3, zeros: 3 } } },
+  adv: { min: 100, cap: 150, label: $t("KINDS.k0idg1") },
+  book: { label: $t("KINDS.k1svkw") }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
 // 只按能出题的词数算词库测试题量。筛除另用 removalLookup，不扩大题库。

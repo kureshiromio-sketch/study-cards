@@ -25,10 +25,13 @@ import { loadKuromoji } from "../shared/kuromoji.js";
 import { contentLang, langName, hlOf } from "../shared/i18n.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
+import { $t } from "./t.js";
+import { applyI18n } from "../shared/i18n.js";
+applyI18n($t); // index.html 里写死的文字（底部标签、返回和菜单按钮）换成文字表里的，和 HTML 原文相同（#144）
 const VERSION = "0.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
-const LANGS = { en: "英语", ja: "日语", ko: "韩语" };
+const LANGS = { en: $t("LANGS.k1ahhu"), ja: $t("LANGS.k189kr"), ko: $t("LANGS.k0n66h") };
 const LANG_KEY = "wg_lang";
 let curLang = (() => { try { const v = localStorage.getItem(LANG_KEY); return v && Object.hasOwn(LANGS, v) ? v : "en"; } catch { return "en"; } })();
 // 按语言的记录 id（wgt_en、wgw_en_<词>…）；后台请求在开始时定下语言 L，之后读写都用 L，切换语言后晚到的结果不会写进另一种语言
@@ -131,7 +134,7 @@ const openBoxes = new Set();
 const closeBoxes = () => [...openBoxes].forEach(f => f(null));
 const ctxNow = () => (typeof store === "undefined" ? null : store.ctx());
 const sameCtx = (a, b) => !a || !b || (a.owner === b.owner && a.epoch === b.epoch);
-function confirmBox(text, ok = "确定", cancel = "取消") {
+function confirmBox(text, ok = $t("confirmBox.k0r7xf"), cancel = $t("confirmBox.k1589w")) {
   const c0 = ctxNow();
   return new Promise(res => {
     const m = document.createElement("div"); m.className = "menu";
@@ -149,7 +152,7 @@ function menuPick(title, labels) {
   const c0 = ctxNow();
   return new Promise(res => {
     const m = document.createElement("div"); m.className = "menu";
-    m.innerHTML = `<div class="box"><div class="muted">${esc(title)}</div>${labels.map((l, i) => `<button class="secondary" data-i="${i}">${esc(l)}</button>`).join("")}<button class="ghost" data-i="-1">取消</button></div>`;
+    m.innerHTML = `<div class="box"><div class="muted">${esc(title)}</div>${labels.map((l, i) => `<button class="secondary" data-i="${i}">${esc(l)}</button>`).join("")}<button class="ghost" data-i="-1">${$t("menuPick.k1589w")}</button></div>`;
     let rel = null;
     const done = (v, popped) => { if (!m.isConnected || m.classList.contains("menu-out")) return; fadeOutMenu(m); openBoxes.delete(done);
       const r = v === null || !sameCtx(c0, ctxNow()) ? -1 : v; (popped || !rel ? Promise.resolve() : rel()).then(() => res(r)); };
@@ -182,11 +185,11 @@ if (settings.brightness < 60) settings.brightness = 60; // 1.04：亮度下限�
 // 1.03：自动朗读例句改为默认开启（以前保存过 autoSay:false 的也开启一次，之后按用户的选择）
 if (!settings.autoSayV) { settings.autoSay = true; settings.autoSayV = 1; saveSettings(); }
 // 单词卡片的各部分（右上角菜单里可以分别开关）
-const CARD_PARTS = [["Ph", "音标"], ["Mean", "词性与释义"], ["Ety", "词根与词源"], ["Ex", "例句"]];
+const CARD_PARTS = [["Ph", $t("CARD_PARTS.k0ud1r")], ["Mean", $t("CARD_PARTS.k0nu1u")], ["Ety", $t("CARD_PARTS.k0pnc5")], ["Ex", $t("CARD_PARTS.k0lwqy")]];
 // 显示设置：主题（海鸥 / 小狗）、深色模式、亮度、字号、字体、例句翻译和生词释义的显示
 // 主题切换时配色、样式、App 内图标、favicon、manifest 图标一起换（manifest 只影响下次添加到主屏幕）
 // #138：小狗主题暂停维护，选项先去掉（代码和图片留着，恢复时把 dog: "小狗" 加回来）；用小狗的人打开后自动换成海鸥
-const SKINS = { gull: "海鸥" };
+const SKINS = { gull: $t("SKINS.k1sq0q") };
 if (settings.skin && !SKINS[settings.skin]) { settings.skin = "gull"; writeLS(SET_KEY, settings); }
 const skin = () => (SKINS[settings.skin] ? settings.skin : "gull");
 const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
@@ -234,7 +237,7 @@ let sb = null, sbUser = null;
 let stallTimer = 0, asking = 0;
 function armStall() {
   clearTimeout(stallTimer);
-  stallTimer = setTimeout(() => { if (!booted && !asking && !document.querySelector('[data-kind="stall"]')) V().innerHTML = `<div class="card empty stall"><p>加载超时</p><button onclick="location.reload()">重试</button></div>`; }, 10000);
+  stallTimer = setTimeout(() => { if (!booted && !asking && !document.querySelector('[data-kind="stall"]')) V().innerHTML = `<div class="card empty stall"><p>${$t("armStall.k0mnx3")}</p><button onclick="location.reload()">${$t("armStall.k0lswd")}</button></div>`; }, 10000);
 }
 const setDot = syncNotice({ toast, retry: () => syncNow(true) });
 const store = createStore({
@@ -243,7 +246,7 @@ const store = createStore({
   // 等用户回答期间暂停「加载超时」计时，回答后重新计时（#41）
   confirmClaim: async n => {
     asking++; clearTimeout(stallTimer);
-    try { return await confirmBox(`此设备上有 ${n} 条未同步的学习记录，是否归入当前账户？`, "归入", "暂不"); }
+    try { return await confirmBox($t("confirmClaim.k1htsx", { n }), $t("confirmClaim.k1dq3r"), $t("confirmClaim.k0k5vy")); }
     finally { asking--; if (!booted && !asking) armStall(); }
   },
   // 换账号、退出、别的页面清库：先作废所有后台任务，再换数据
@@ -273,7 +276,7 @@ installPress({
   // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
   quiet: "#st-next, #st-prev, #next, .rate3 button, .qx button, #vi-prev, #vi-next", // 测试介绍的上一页、下一页只出翻页音（#120）
 });
-const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, "上传", "以后再说") });
+const ai = createAI(store, { sbUrl, sbKey, toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"), confirm: m => confirmBox(m, $t("confirm.k0e4ia"), $t("confirm.k0cots")) });
 function refreshAI() {
   ai.refresh().then(() => { gen.err = ""; gen.noKey = false; gen.failed.clear(); topUp(); retryShown(); if (view.name === "settings" && location.hash === "#/settings/account") settingsView(view.gen, "account"); return ai.offerLegacy(); })
     .catch(e => console.warn("AI 设置读取失败", e?.message || e));
@@ -318,7 +321,7 @@ function conf(L = curLang) {
 // 每日新词上限（#73）：默认不限。新字段 dailyCap（空 = 不限），旧字段 dailyMax 不再读，这样已有用户也都变成不限，旧版本照常读 dailyMax
 const dayCap = c => (c.dailyCap > 0 ? c.dailyCap : Infinity);
 // 自适应学习强度：一轮新词中「不认识」的比例达到该值就停止（「模糊」算半个），且至少 2 个不认识
-const MODES = { low: "低", mid: "中", high: "高" };
+const MODES = { low: $t("MODES.k1kffm"), mid: $t("MODES.k0b7cu"), high: $t("MODES.k0pk6g") };
 const STOP_AT = { low: 0.2, mid: 0.3, high: 0.5 };
 function roundVerdict(s) {
   const c = conf(); const nw = s.newWords || [];
@@ -340,7 +343,7 @@ function setConf(patch, L = curLang) {
 
 // ---------- 词库 ----------
 // data/en.json 来自 ECDICT（MIT）：每行 [词, 音标, 中文释义, 考试标签位, 词频排名, 词性, 变形]
-const TAGS = [["zk", "中考"], ["gk", "高考"], ["cet4", "四级"], ["cet6", "六级"], ["ky", "考研"], ["toefl", "托福"], ["ielts", "雅思"], ["gre", "GRE"]];
+const TAGS = [["zk", $t("TAGS.k1kk26")], ["gk", $t("TAGS.k1b52r")], ["cet4", $t("TAGS.k07g0q")], ["cet6", $t("TAGS.k1834r")], ["ky", $t("TAGS.k1u0jq")], ["toefl", $t("TAGS.k157cn")], ["ielts", $t("TAGS.k10rzh")], ["gre", "GRE"]];
 const IRREG = { am: "be", are: "be", is: "be", was: "be", were: "be", been: "be", being: "be", has: "have", had: "have", does: "do", did: "do", done: "do",
   me: "i", my: "i", mine: "i", us: "we", our: "we", ours: "we", him: "he", his: "he", her: "she", hers: "she", them: "they", their: "they", theirs: "they", its: "it",
   an: "a", children: "child", men: "man", women: "woman", people: "person", feet: "foot", teeth: "tooth", mice: "mouse", better: "good", best: "good", worse: "bad", worst: "bad" };
@@ -354,7 +357,7 @@ const dictPromises = {};
 function loadDict(L = curLang) {
   const dict = dicts[L] ||= newDict();
   return dictPromises[L] ||= (async () => {
-    const get404 = r => { if (r.status === 404) return null; if (!r.ok) throw new Error("词库下载失败（" + r.status + "）"); return r.json(); };
+    const get404 = r => { if (r.status === 404) return null; if (!r.ok) throw new Error($t("get404.k1xsl7") + r.status + "）"); return r.json(); };
     const [d, f, fm] = await Promise.all([fetch(`data/${L}.json`).then(get404), fetch(`data/${L}-fake.json`).then(get404), L === "en" ? fetch("data/en-fam.json").then(get404).catch(() => null) : null]);
     if (!d) { Object.assign(dict, { missing: true, ready: true, pools: C.BANDS.map(() => []), pop: V2.population(C.BANDS.map(() => [])) }); return; }
     for (const [w, ph, mean, tags, rank, pos, forms, hz] of d.rows) {
@@ -563,11 +566,11 @@ function boldTarget(text, target, s) {
   for (const [a, b] of spans) { html += esc(text.slice(last, a)) + "<b>" + esc(text.slice(a, b)) + "</b>"; last = b; }
   return html + esc(text.slice(last));
 }
-const glossOf = l => { const e = dict.byWord.get(l); return [l, e ? shortMean(e).replace(/^(?:[a-z]+\.\s*)+/, "").split("，").slice(0, 2).join("，") : "（无释义）"]; };
+const glossOf = l => { const e = dict.byWord.get(l); return [l, e ? shortMean(e).replace(/^(?:[a-z]+\.\s*)+/, "").split("，").slice(0, 2).join("，") : $t("glossOf.k0aj4g")]; };
 const sentencesOf = (w, L = curLang) => wgsOf(w, L).s || [];
 // 读取时按当前掌握情况和难度设置重新校验：变难了的句子不再当作合格句显示（不会自动去重新生成整库）
 function validSentences(w, L = curLang) {
-  return sentencesOf(w, L).map(s => { const c = sentenceOk(s, w, conf(L).maxExtra); return c ? { ...s, x: [...c.unknown.map(glossOf), ...c.names.map(n => [n, "专有名词"])] } : null; }).filter(Boolean);
+  return sentencesOf(w, L).map(s => { const c = sentenceOk(s, w, conf(L).maxExtra); return c ? { ...s, x: [...c.unknown.map(glossOf), ...c.names.map(n => [n, $t("validSentences.k0q9dw")])] } : null; }).filter(Boolean);
 }
 
 // ---------- AI ----------
@@ -576,15 +579,15 @@ function extractJSON(s) {
   try { return JSON.parse(s); } catch {}
   const a = s.search(/[[{]/), b = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]"));
   if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
-  throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" });
+  throw Object.assign(new Error($t("extractJSON.k1y48v")), { kind: "format" });
 }
 // 超时 45 秒；超时、网络错误、429、5xx 自动重试一次；换账号会取消。请求次数上限只在云端代理（超限返回 limit，不重试）
 // onText(全文)：有它时用流式返回，每收到一段就回调一次（例句逐句显示，#42）；服务商或代理不支持流式时照常整段返回
 async function callAI(system, user, maxTokens = 2500, onText) {
   const A = aiConf();
-  if (A.off) throw Object.assign(new Error("AI 未启用"), { noKey: true });
+  if (A.off) throw Object.assign(new Error($t("callAI.k1y3e7")), { noKey: true });
   if (A.why) throw Object.assign(new Error(A.why), { noKey: true });
-  if (!A.model) throw new Error("未设置模型");
+  if (!A.model) throw new Error($t("callAI.k0xn40"));
   let auth; try { auth = await ai.headers(); } catch (e) { throw Object.assign(e, { noKey: true }); }
   const ep = epoch;
   // 请求组装和响应读取用共用的 shared/ai-call.js（#54）：思考型号放大额度、Claude 下拉型号设 effort low、统一结束原因和提示用语
@@ -611,17 +614,17 @@ async function callAI(system, user, maxTokens = 2500, onText) {
           if (r.text) { text += r.text; onText(text); }
           if (r.end) ended = true;
           // 中途的错误事件、没有结束标记就断开：和断网一样处理（已显示的句子保留，自动再请求一次补缺的），不当作格式错误（R55-1）
-          if (r.error) { try { ac.abort(); } catch {} throw Object.assign(new Error("AI 服务出错：" + r.error), { kind: "stream" }); }
-          if (done) { if (!ended && ep === epoch) throw Object.assign(new Error("AI 回答中途断开"), { kind: "stream" }); break; }
+          if (r.error) { try { ac.abort(); } catch {} throw Object.assign(new Error($t("callAI.k0p3up") + r.error), { kind: "stream" }); }
+          if (done) { if (!ended && ep === epoch) throw Object.assign(new Error($t("callAI.k13lxk")), { kind: "stream" }); break; }
         }
         res = { ok: true, streamed: true };
       }
     } catch (e) { err = e; }
     finally { clearTimeout(timer); aborters.delete(ac); }
-    if (ep !== epoch || (err && err.name === "AbortError" && !timedOut)) throw Object.assign(new Error("已取消"), { cancelled: true });
+    if (ep !== epoch || (err && err.name === "AbortError" && !timedOut)) throw Object.assign(new Error($t("callAI.k1d8x3")), { cancelled: true });
     if (err) {
       // 已经收到一部分（例句已经显示出来）：不整段重来，由调用方只补缺的句子
-      if (attempt >= 1 || text) throw Object.assign(new Error(err.kind === "stream" ? err.message : timedOut ? "请求超时" : "无法连接 AI 服务"), { kind: err.kind === "stream" ? "stream" : timedOut ? "timeout" : "network", partial: text });
+      if (attempt >= 1 || text) throw Object.assign(new Error(err.kind === "stream" ? err.message : timedOut ? $t("callAI.k18k20") : $t("callAI.k0lgfh")), { kind: err.kind === "stream" ? "stream" : timedOut ? "timeout" : "network", partial: text });
       await sleep(2000 * (attempt + 1)); continue;
     }
     if (!res.ok) {
@@ -630,7 +633,7 @@ async function callAI(system, user, maxTokens = 2500, onText) {
       throw e;
     }
     if (!res.streamed) {
-      let j; try { j = await res.json(); } catch { throw Object.assign(new Error("AI 返回格式错误"), { kind: "format" }); }
+      let j; try { j = await res.json(); } catch { throw Object.assign(new Error($t("callAI.k1y48v")), { kind: "format" }); }
       const r = aiResult(A.p, j); text = r.text; stop = r.stop;
       if (text && onText) onText(text);
     }
@@ -760,7 +763,7 @@ async function genFor(words) {
     const keep = new Set([...list].sort((a, b) => a.c.extra - b.c.extra).slice(0, KEEP_MAX));
     const s = list.filter(t => keep.has(t)).map(t => (zhNow.has(t.en) ? { ...t, zh: zhNow.get(t.en) } : t));
     const data = { s: s.map(t => toStored(t, L)), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}), ...(old.u ? { u: old.u } : {}), ...(old.st ? { st: old.st } : {}) };
-    if (final && s.length < target.get(w)) Object.assign(data, { short: "暂无符合难度要求的例句", shortMax: max });
+    if (final && s.length < target.get(w)) Object.assign(data, { short: $t("save.k0r0ll"), shortMax: max });
     put("wgs", idOf("wgs", L, w), data, 8000); // 已经是存储格式
   };
   const live = (w, s) => { if (ep === epoch && pool.has(w) && take(w, s)) { save(w, false); genProgress(); } };
@@ -832,7 +835,7 @@ async function flushZh() {
     zh.busy.delete(en);
     const t = typeof got[i] === "string" ? got[i].trim().slice(0, 300) : "";
     if (t) { zh.mem.set(en, t); if (!byWord.has(w)) byWord.set(w, new Map()); byWord.get(w).set(en, t); }
-    else if (!err?.cancelled) zh.failed.set(en, err ? errText(err) : "未返回译文");
+    else if (!err?.cancelled) zh.failed.set(en, err ? errText(err) : $t("flushZh.k0k7ud"));
   });
   for (const [w, m] of byWord) {
     const d = wgsOf(w, L); if (!d.s) continue;
@@ -852,11 +855,11 @@ function fillZh() {
     if (z) { el.textContent = z; el.classList.remove("zh-wait", "zh-fail"); continue; }
     if (el.closest("[hidden]")) continue; // 例句栏收起时不请求，点眼睛展开后才请求
     const force = el.classList.contains("zh-force");
-    if (zh.failed.has(en)) { el.textContent = force ? "翻译失败，点击重试" : "翻译失败：" + zh.failed.get(en); if (force) el.title = zh.failed.get(en); el.classList.add("zh-fail"); el.onclick = () => { zh.failed.clear(); $$(".zh-fail").forEach(x => { x.onclick = null; x.classList.remove("zh-fail"); }); fillZh(); }; continue; }
+    if (zh.failed.has(en)) { el.textContent = force ? $t("fillZh.k0pshj") : $t("fillZh.k1p6iu") + zh.failed.get(en); if (force) el.title = zh.failed.get(en); el.classList.add("zh-fail"); el.onclick = () => { zh.failed.clear(); $$(".zh-fail").forEach(x => { x.onclick = null; x.classList.remove("zh-fail"); }); fillZh(); }; continue; }
     if (settings.showZh === false && !force) continue;
-    if (needLogin()) { if (!el.querySelector(".login-row")) el.innerHTML = loginRow("例句翻译"); continue; }
+    if (needLogin()) { if (!el.querySelector(".login-row")) el.innerHTML = loginRow($t("fillZh.k11ml0")); continue; }
     if (aiConf().off || aiConf().why) continue;
-    el.textContent = force ? "翻译中…" : "正在翻译…"; wantZh(w, en);
+    el.textContent = force ? $t("fillZh.k0e70f") : $t("fillZh.k14e2t"); wantZh(w, en);
   }
 }
 
@@ -881,7 +884,7 @@ async function notesFn(L, words, A) {
   const timer = setTimeout(() => { ac.timedOut = true; ac.abort(); }, 90000);
   let res;
   try { res = await fetch(sbUrl().replace(/\/+$/, "") + "/functions/v1/word-notes", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ lang: L, hl: contentLang(), provider: A.p, model: A.model, words }) }); }
-  catch (e) { if (ac.signal.aborted && !ac.timedOut) throw Object.assign(new Error("已取消"), { cancelled: true }); return null; }
+  catch (e) { if (ac.signal.aborted && !ac.timedOut) throw Object.assign(new Error($t("notesFn.k1d8x3")), { cancelled: true }); return null; }
   finally { clearTimeout(timer); aborters.delete(ac); }
   if (res.status === 400 || res.status === 401 || res.status === 429) throw await aiError(res);
   if (!res.ok) return null;
@@ -917,7 +920,7 @@ async function genNotes(words) {
       if (r) {
         const got = new Set();
         for (const it of r.items) if (it && typeof it.word === "string") { saveSharedNote(L, it); got.add(it.word); }
-        for (const f of Array.isArray(r.failed) ? r.failed : []) if (f && typeof f.word === "string") { notes.failed.set(f.word, String(f.msg || "AI 未返回内容")); got.add(f.word); }
+        for (const f of Array.isArray(r.failed) ? r.failed : []) if (f && typeof f.word === "string") { notes.failed.set(f.word, String(f.msg || $t("genNotes.k1g8wr"))); got.add(f.word); }
         const personal = new Set(Array.isArray(r.personal) ? r.personal : []);
         rest = rest.filter(w => !got.has(nfc(w)) && (!inDict(w) || personal.has(nfc(w))));
       }
@@ -934,7 +937,7 @@ async function genPersonalNotes(words, L, ep) {
   for (const w of words) {
     const it = got.get(w);
     if (it) put("wgn", idOf("wgn", L, w), { ety: it.ety, root: it.root, src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
-    else notes.failed.set(w, "AI 未返回内容");
+    else notes.failed.set(w, $t("genPersonalNotes.k1g8wr"));
   }
 }
 // 词根词源一栏：首行词根拆分（加粗），下面是词源；没有词根可拆时只写词源；两样都没有时整栏不显示
@@ -949,12 +952,12 @@ function notesHTML(w) {
     if (!root && !ety) return "";
     if (!root) return `<div class="wsec ws-ety"><div class="ety-txt">${esc(ety)}</div></div>`; // 词根拆不开：直接写词源，不放眼睛
     const open = !!settings.etyOpen;
-    return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root">${esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? "隐藏词源" : "显示词源"}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
+    return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root">${esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? $t("notesHTML.k19a20") : $t("notesHTML.k1k2gq")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
   }
   if (!notesWanted()) return "";
-  if (needLogin()) return `<div class="wsec ws-ety ws-notes"><div class="wbody">${loginRow("词根与词源")}</div></div>`;
-  const msg = aiConf().off || aiConf().why ? "" : notes.busy.has(w) ? "正在生成…" : notes.failed.has(w) ? "生成失败：" + notes.failed.get(w) : "";
-  return msg ? `<div class="wsec ws-ety ws-notes"><div class="wbody muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small notes-retry">重试</button>` : ""}</div></div>` : "";
+  if (needLogin()) return `<div class="wsec ws-ety ws-notes"><div class="wbody">${loginRow($t("notesHTML.k0pnc5"))}</div></div>`;
+  const msg = aiConf().off || aiConf().why ? "" : notes.busy.has(w) ? $t("msg.k0q5u1") : notes.failed.has(w) ? $t("msg.k1qv1o") + notes.failed.get(w) : "";
+  return msg ? `<div class="wsec ws-ety ws-notes"><div class="wbody muted">${esc(msg)}${notes.failed.has(w) ? ` <button class="ghost small notes-retry">${$t("notesHTML.k0lswd")}</button>` : ""}</div></div>` : "";
 }
 function refreshNotes() {
   for (const el of $$(".wnotes")) {
@@ -1021,7 +1024,7 @@ function urgentSentences(w) {
 const waitGen = () => new Promise(r => gen.waiters.push(r));
 // 流式生成中每多一句：叫醒等着的界面（它们重画后如果还缺句子会再等）
 const genProgress = () => gen.waiters.splice(0).forEach(f => f());
-function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.busy.size ? "正在生成例句…" : gen.err ? "例句生成失败：" + gen.err : ""; }
+function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.busy.size ? $t("paintGen.k09gda") : gen.err ? $t("paintGen.k0ytef") + gen.err : ""; }
 const BUFFER = () => Math.max(10, conf().round | 0);
 function topUp() {
   if (!booted || !dict.ready || locked || !testReady() || !aiUsable()) return;
@@ -1038,7 +1041,7 @@ function topUp() {
 // 单词本按语言分开（#65，与书读 #66 同一套）：英语仍是原来的 vocabulary-book（卡片 vocab_<词>，不改名、不迁移）；
 // 日语 vocabulary-book-ja（vocab_ja_<词>）、韩语 vocabulary-book-ko（vocab_ko_<词>）。<词> = 看到的写法（日语：有汉字写汉字，
 // 通常只写假名的词写假名；韩语：谚文，不带同形号），NFC。单词go 加的卡另存词键 k，查回同形词里的那一个
-const VB = { en: { deck: "vocabulary-book", pre: "vocab_", name: "单词本" }, ja: { deck: "vocabulary-book-ja", pre: "vocab_ja_", name: "日语单词本" }, ko: { deck: "vocabulary-book-ko", pre: "vocab_ko_", name: "韩语单词本" } };
+const VB = { en: { deck: "vocabulary-book", pre: "vocab_", name: $t("VB.k0d9f3") }, ja: { deck: "vocabulary-book-ja", pre: "vocab_ja_", name: $t("VB.k0w7hn") }, ko: { deck: "vocabulary-book-ko", pre: "vocab_ko_", name: $t("VB.k0yt9d") } };
 const vbOf = (L = curLang) => VB[L] || VB.en;
 const vbOn = () => !!VB[curLang];
 const vbTerm = w => curLang === "en" ? w : String(curLang === "ja" && entry(w).hz && entry(w).ph ? entry(w).ph : headOf(w)).normalize("NFC");
@@ -1048,7 +1051,7 @@ const wgcList = () => all("wgc").filter(c => (c.data.lang || "en") === curLang);
 // 考试标签词库只有英语有（ECDICT 的考试标签）；日语、韩语的词库以后加在这里
 // 各语言的分级词库：英语按考试，日语按 JLPT（tanos 词表），韩语按韩国语基础词典的初中高级；日韩另有按词频分的「常用 N 词」（创始人定：两种分级方式都给，用户自选）
 const TAGS_JA = [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"]];
-const TAGS_KO = [["beg", "初级"], ["mid", "中级"], ["adv", "高级"]];
+const TAGS_KO = [["beg", $t("TAGS_KO.k01vd2")], ["mid", $t("TAGS_KO.k0dmqq")], ["adv", $t("TAGS_KO.k01gmd")]];
 const tagsOf = L => (L === "en" ? TAGS : L === "ja" ? TAGS_JA : L === "ko" ? TAGS_KO : []);
 const FREQ_BOOKS = [1000, 3000, 5000, 10000];
 const NO_RANK = 100000; // 日韩词库里 rank ≥ 100000 = 没有词频数据
@@ -1057,8 +1060,8 @@ const EN_EXCL = { cet6: 0b111, ky: 0b11, toefl: 0b11, ielts: 0b11, gre: 0b11 };
 // 词频背单词（#130）：BNC/COCA 词族表 1～14 级（data/en-fam.json，wordgo/tools/build-fam-books.mjs 生成），一个词族一张卡（词头），按级别、词频排。
 // 四个阶段 13 册：基础 1～3 级 2 册、进阶 4～6 级 4 册、高阶 7～10 级 5 册、超高手 11～14 级 2 册；同一阶段里的词族平均分到各册。
 // 词头不在 en.json 的（friday、north 等）用题库的释义补进 byWord（不进 dict.list，不改变词汇量测试的总体）
-const FAM_STAGES = [["基础", 1, 3, 2], ["进阶", 4, 6, 4], ["高阶", 7, 10, 5], ["超高手", 11, 14, 2]];
-const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n; for (let i = 0; i < n; i++) FAM_BOOKS.push({ id: "fam:" + ++k, name: n > 1 ? `${st}阶段 ${i + 1}` : `${st}阶段`, fam: { a, b, n, i }, range: `词频第 ${((a - 1) * 1000 + i * per + 1).toLocaleString()}–${((a - 1) * 1000 + (i + 1) * per).toLocaleString()} 个词族` }); } }
+const FAM_STAGES = [[$t("FAM_STAGES.k1oty7"), 1, 3, 2], [$t("FAM_STAGES.k1gwn8"), 4, 6, 4], [$t("FAM_STAGES.k15ufc"), 7, 10, 5], [$t("FAM_STAGES.k02nk1"), 11, 14, 2]];
+const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n; for (let i = 0; i < n; i++) FAM_BOOKS.push({ id: "fam:" + ++k, name: n > 1 ? $t("top.k127k4", { st, p: i + 1 }) : $t("top.k1kdh6", { st }), fam: { a, b, n, i }, range: $t("top.k1qfrr", { p: ((a - 1) * 1000 + i * per + 1).toLocaleString(), p2: ((a - 1) * 1000 + (i + 1) * per).toLocaleString() }) }); } }
 function loadFam(d, fm) {
   const rows = [], members = new Map();
   for (const [w, lv, fam, ph, mean, pos, rank] of fm.rows) {
@@ -1072,10 +1075,10 @@ const famRows = b => { const { a, b: z, n, i } = b.fam; const all = dict.fam?.ro
 const famMembers = w => dict.fam?.members.get(w) || [];
 const isFamBook = id => String(id || "").startsWith("fam:");
 function books() {
-  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i, excl: curLang === "en" ? EN_EXCL[t] || 0 : 0 }));
-  if (curLang !== "en") for (const n of FREQ_BOOKS) out.push({ id: "freq:" + n, name: `常用 ${n.toLocaleString()} 词`, top: n });
+  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + $t("out.k1xf8m"), bit: 1 << i, excl: curLang === "en" ? EN_EXCL[t] || 0 : 0 }));
+  if (curLang !== "en") for (const n of FREQ_BOOKS) out.push({ id: "freq:" + n, name: $t("books.k1x8xa", { p: n.toLocaleString() }), top: n });
   if (curLang === "en" && dict.fam) out.push(...FAM_BOOKS);
-  if (vbOn() && vocabCards().length) out.unshift({ id: "my", name: "我的单词本" });
+  if (vbOn() && vocabCards().length) out.unshift({ id: "my", name: $t("books.k09abj") });
   for (const c of wgcList().sort((a, b) => (b.data.at || 0) - (a.data.at || 0))) out.push({ id: c.id, name: c.data.name, custom: true });
   return out;
 }
@@ -1126,21 +1129,21 @@ const vocabCardOf = w => ownCard(w) || vocabCards().find(c => cardWord(c) === w)
 const vocabCardsOf = w => { const own = ownCard(w); return [...new Set([...(own ? [own] : []), ...vocabCards().filter(c => cardWord(c) === w)])]; };
 function addToVocabBook(w, auto, quiet) {
   if (!vbOn()) return;
-  if (vocabCardOf(w)) return auto ? undefined : toast("已在单词本");
+  if (vocabCardOf(w)) return auto ? undefined : toast($t("addToVocabBook.k1wtxu"));
   const B = vbOf();
-  if (!get(B.deck)) put("deck", B.deck, { name: B.name, subject: "词汇", newPerDay: 20, sessionSize: 20 });
+  if (!get(B.deck)) put("deck", B.deck, { name: B.name, subject: $t("addToVocabBook.k1xf8m"), newPerDay: 20, sessionSize: 20 });
   put("card", vocabId(w), { type: "flash", q: curLang === "en" ? w : vbTerm(w), a: shortMean(entry(w)), deckId: B.deck, order: Date.now(), ...(curLang === "en" ? {} : { k: w }) });
-  if (!quiet) toast(auto ? "已自动加入单词本" : "已加入单词本");
+  if (!quiet) toast(auto ? $t("addToVocabBook.k1q7or") : $t("addToVocabBook.k155jm"));
 }
 // 「加入单词本 / 移出单词本」书签按钮（单词行右上角）：按当前状态显示，点了就切换
-const vbBtn = (w, id = "to-vb") => { if (!vbOn()) return ""; const on = !!vocabCardOf(w); return `<button id="${id}" class="vb-mark${on ? " on" : ""}" aria-label="${on ? "移出单词本" : "加入单词本"}">${on ? ICON.bmOn : ICON.bmAdd}</button>`; };
+const vbBtn = (w, id = "to-vb") => { if (!vbOn()) return ""; const on = !!vocabCardOf(w); return `<button id="${id}" class="vb-mark${on ? " on" : ""}" aria-label="${on ? $t("vbBtn.k1sx1p") : $t("vbBtn.k0bfj8")}">${on ? ICON.bmOn : ICON.bmAdd}</button>`; };
 function bindVbBtn(w, id = "to-vb") {
   const b = document.getElementById(id); if (!b) return;
   b.onclick = () => {
     sfx("click");
-    if (vocabCardOf(w)) { remove(vocabCardsOf(w).map(c => c.id)); toast("已移出单词本"); } else addToVocabBook(w);
+    if (vocabCardOf(w)) { remove(vocabCardsOf(w).map(c => c.id)); toast($t("onclick.k101da")); } else addToVocabBook(w);
     const on = !!vocabCardOf(w);
-    b.classList.toggle("on", on); b.innerHTML = on ? ICON.bmOn : ICON.bmAdd; b.setAttribute("aria-label", on ? "移出单词本" : "加入单词本");
+    b.classList.toggle("on", on); b.innerHTML = on ? ICON.bmOn : ICON.bmAdd; b.setAttribute("aria-label", on ? $t("onclick.k1sx1p") : $t("onclick.k0bfj8"));
   };
 }
 // 单词本列表：红 = 连续答错 ≥3，绿 = 连续答对 ≥3，黄 = 其他；顺序 红 → 黄 → 绿，组内按累计答错次数从多到少
@@ -1279,7 +1282,7 @@ function optFeedback(box, btn, ok, ev) {
 }
 const QTYPES = {
   choice: {
-    name: "选择释义",
+    name: $t("QTYPES.k01j4x"),
     render(ctx) {
       const e = entry(ctx.w);
       // 四个选项都取词典释义的一行（同一来源、同一格式、都带词性）；正确项要和例句里的词性、意思一致，对不上就不出这种题
@@ -1296,8 +1299,7 @@ const QTYPES = {
       for (const d of C.choiceDistractors(right, rights, near.map(w => entry(w).mean), 8)) { const t = C.stripPos(d); if (!t || seen.has(t)) continue; seen.add(t); ds.push(d); if (ds.length === 3) break; }
       if (ds.length < 3) return false;
       const opts = shuffle([right, ...ds]);
-      ctx.el.innerHTML = `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}" data-pos="${esc(C.posTag(o))}"><span class="n">${"ABCD"[i]}</span><span>${esc(C.stripPos(o))}</span></button>`).join("")}</div>
-        <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">跳过</button></div>`;
+      ctx.el.innerHTML = `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}" data-pos="${esc(C.posTag(o))}"><span class="n">${"ABCD"[i]}</span><span>${esc(C.stripPos(o))}</span></button>`).join("")}</div>\n        <div class="row qx"><button class="ghost small" data-x="dunno">${$t("render.k046iw")}</button><button class="ghost small" data-x="skip">${$t("render.k0gce9")}</button></div>`;
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
         const x = ev.target.closest("[data-x]")?.dataset.x;
@@ -1312,7 +1314,7 @@ const QTYPES = {
   },
   // 日语「选读音」（#96）：看写法（汉字）选读音；只给写法含汉字、且写法和读音不同的词；作答前题目里不显示这个词的假名注音
   reading: {
-    name: "选择读音",
+    name: $t("QTYPES.k1t7ie"),
     langs: ["ja"],
     render(ctx) {
       if (curLang !== "ja") return false;
@@ -1322,8 +1324,7 @@ const QTYPES = {
       if (ds.length < 3) return false;
       const card = $(".sent-card"); card?.classList.add("hide-rt");
       const opts = shuffle([right, ...ds]);
-      ctx.el.innerHTML = `<div class="q-prompt"><b class="q-head">${esc(head)}</b> 的读音</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
-        <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">跳过</button></div>`;
+      ctx.el.innerHTML = `<div class="q-prompt"><b class="q-head">${$t("render.k0e4vs", { head: esc(head) })}</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>\n        <div class="row qx"><button class="ghost small" data-x="dunno">${$t("render.k046iw")}</button><button class="ghost small" data-x="skip">${$t("render.k0gce9")}</button></div>`;
       ctx.noSay = true; // 作答前不朗读（读出来就是答案），作答后再按设置自动朗读
       const fin = () => { ctx.el.dataset.done = 1; card?.classList.remove("hide-rt"); if (settings.autoSay) say(ctx.s ? ctx.s.en : ctx.w, true); };
       ctx.el.onclick = ev => {
@@ -1339,10 +1340,9 @@ const QTYPES = {
     },
   },
   rate: {
-    name: "判断是否认识",
+    name: $t("QTYPES.k1yqt3"),
     render(ctx) {
-      ctx.el.innerHTML = `<div class="rate3"><button data-g="3" class="ok">认识</button><button data-g="2" class="secondary">模糊</button><button data-g="1" class="danger">不认识</button></div>
-        <div class="row qx"><button class="ghost small" data-x="skip">跳过</button></div>`;
+      ctx.el.innerHTML = `<div class="rate3"><button data-g="3" class="ok">${$t("render.k1bws9")}</button><button data-g="2" class="secondary">${$t("render.k1img9")}</button><button data-g="1" class="danger">${$t("render.k046iw")}</button></div>\n        <div class="row qx"><button class="ghost small" data-x="skip">${$t("render.k0gce9")}</button></div>`;
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
         if (ev.target.closest("[data-x]")) { ctx.el.dataset.done = 1; return ctx.skip(); }
@@ -1368,7 +1368,7 @@ function say(text, auto, el) {
   // 正在读的这一句再点一次：停止（卡片 v3）
   if (el && !auto && el.classList.contains("speaking")) { try { speechSynthesis.cancel(); } catch {} el.classList.remove("speaking"); $$(".tk.rd", el).forEach(x => x.classList.remove("rd")); return; }
   $$(".speaking").forEach(x => x.classList.remove("speaking")); $$(".tk.rd").forEach(x => x.classList.remove("rd"));
-  if (!("speechSynthesis" in window)) return auto ? undefined : toast("此浏览器不支持语音朗读");
+  if (!("speechSynthesis" in window)) return auto ? undefined : toast($t("say.k0fkul"));
   try { speechSynthesis.cancel(); } catch {}
   // 日韩：词库里的词读词头（日语有读音时读假名，避免读错音），句子原样读
   if (curLang !== "en" && dict.byWord.has(text)) text = (curLang === "ja" && entry(text).ph) || headOf(text);
@@ -1376,14 +1376,14 @@ function say(text, auto, el) {
   const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = settings.rate || 0.9;
   const vs = speechSynthesis.getVoices(); const v = vs.find(v => v.lang?.replace("_", "-") === lang && v.localService) || vs.find(v => v.lang?.startsWith(pre));
   if (v) u.voice = v;
-  else if (vs.length && pre !== "en") { if (!auto) toast(`此设备没有${LANGS[curLang]}语音`); return; } // 设备装有语音但没有这种语言的：不朗读（语音列表还没载入时照常交给系统）
+  else if (vs.length && pre !== "en") { if (!auto) toast($t("say.k0v85v", { p: LANGS[curLang] })); return; } // 设备装有语音但没有这种语言的：不朗读（语音列表还没载入时照常交给系统）
   const off = () => { if (el && curU === u) { el.classList.remove("speaking"); $$(".tk.rd", el).forEach(x => x.classList.remove("rd")); } };
   if (el) el.classList.add("speaking");
   // 逐词跟读：浏览器报告读到哪个词（boundary 事件）时，亮这个词；报告不了就只亮整句，不做假的计时
   const tks = el ? (() => { let at = 0; return $$(".tk", el).map(t => { const i = u.text.indexOf(t.textContent, at); if (i < 0) return null; at = i + t.textContent.length; return [i, at, t]; }).filter(Boolean); })() : [];
   if (tks.length) u.onboundary = e => { if (e.name && e.name !== "word") return; const hit = tks.find(([a, b]) => e.charIndex >= a && e.charIndex < b); tks.forEach(([, , t]) => t.classList.toggle("rd", !!hit && t === hit[2])); };
   u.onend = off;
-  u.onerror = e => { off(); if (!auto && e.error !== "interrupted" && e.error !== "canceled") toast("朗读失败：" + e.error); };
+  u.onerror = e => { off(); if (!auto && e.error !== "interrupted" && e.error !== "canceled") toast($t("onerror.k1so3n") + e.error); };
   curU = u; speechSynthesis.speak(u);
 }
 
@@ -1402,26 +1402,15 @@ function setTop(back, title = "") {
 // 浏览记录仍由单词go 自己的弹层层级管（trackSheet），共用菜单不进浏览记录（history: false），侧滑返回先关菜单
 let closeOpts = null;
 const pct = r => Math.round(r * 100) + "%"; // 语速 0.9 → 90%
-const FONT_SIZES = [[0.85, "小"], [1, "标准"], [1.2, "大"], [1.4, "特大"]];
+const FONT_SIZES = [[0.85, $t("FONT_SIZES.k02uky")], [1, $t("FONT_SIZES.k1dq89")], [1.2, $t("FONT_SIZES.k09ii1")], [1.4, $t("FONT_SIZES.k0s4b2")]];
 function openMenu() {
   if (closeOpts) return closeOpts();
   const sw = (attr, label, on) => `<label class="chk" data-press="switch"><span class="grow">${label}</span><input type="checkbox" role="switch" ${attr} ${on ? "checked" : ""}></label>`;
-  const html = `<div class="box">
-    <div class="kv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}%</b></div>
-    <div class="kv"><span>字号</span><div class="seg" id="o-fs">${FONT_SIZES.map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
-    <div class="grp">朗读</div>
-    ${sw(`id="o-say"`, "自动朗读", settings.autoSay)}
-    <div class="kv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${pct(settings.rate)}</b></div>
-    <div class="grp">显示</div>
-    ${sw(`id="o-zh"`, "例句翻译", settings.showZh !== false)}
-    ${sw(`id="o-gloss"`, "生词释义", settings.showGloss !== false)}
-    <div class="grp">单词卡片</div>
-    ${CARD_PARTS.map(([k, t]) => sw(`data-show="${k}"`, t, settings["show" + k] !== false)).join("")}
-  </div>`;
+  const html = `<div class="box">\n    <div class="kv"><span>${$t("html.k11p82")}</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}%</b></div>\n    <div class="kv"><span>${$t("html.k0d9xd")}</span><div class="seg" id="o-fs">${FONT_SIZES.map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>\n    <div class="grp">${$t("html.k1g89t")}</div>\n    ${sw(`id="o-say"`, $t("html.k0315e"), settings.autoSay)}\n    <div class="kv"><span>${$t("html.k0r3x2")}</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${pct(settings.rate)}</b></div>\n    <div class="grp">${$t("html.k1x51k")}</div>\n    ${sw(`id="o-zh"`, $t("html.k11ml0"), settings.showZh !== false)}\n    ${sw(`id="o-gloss"`, $t("html.k1wm6z"), settings.showGloss !== false)}\n    <div class="grp">${$t("html.k091cj")}</div>\n    ${CARD_PARTS.map(([k, t]) => sw(`data-show="${k}"`, t, settings["show" + k] !== false)).join("")}\n  </div>`;
   let rel = null, popped = false, changed = false; const h0 = location.hash;
   // 设置页开着时在 ☰ 里改了设置：关菜单后按新值重画这一页（R116-1），不然页面上的旧值再被碰一下会盖掉刚改的
   const refresh = () => { const sub = (h0.match(/^#\/settings\/(study|display|sound)$/) || [])[1]; if (changed && sub && location.hash === h0 && view.name === "settings") settingsView(view.gen, sub); };
-  const L = openUIMenu({ anchor: $("#menu-btn"), content: html, label: "菜单", history: false, onClose: () => { if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); setTimeout(refresh, 0); } });
+  const L = openUIMenu({ anchor: $("#menu-btn"), content: html, label: $t("L.k1yyx3"), history: false, onClose: () => { if (closeOpts === done) closeOpts = null; if (!popped) rel?.(); setTimeout(refresh, 0); } });
   if (!L) return;
   const done = () => { L.close(); };
   closeOpts = done; rel = trackSheet(() => { popped = true; L.close(); });
@@ -1438,16 +1427,16 @@ function openMenu() {
 }
 function setTab(t) { $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === t)); }
 const V = () => $("#view");
-function loading(msg = "正在加载…") { V().innerHTML = `<div class="empty"><div class="spinner"></div><p>${esc(msg)}</p></div>`; }
+function loading(msg = $t("loading.k0zw67")) { V().innerHTML = `<div class="empty"><div class="spinner"></div><p>${esc(msg)}</p></div>`; }
 async function needDict(g) {
   if (dict.ready) return true;
-  loading("正在下载词库…");
+  loading($t("needDict.k1qkor"));
   await loadDict();
   return g === view.gen;
 }
 function lockedView() {
   setTop(null); setTab("home");
-  V().innerHTML = `<div class="card hero center">${mascot()}<h2>请先登录</h2><a class="btn" href="#/settings/account" style="display:block;text-align:center">登录</a><button id="anon" class="ghost" style="width:100%;margin-top:8px">不登录使用</button></div>`;
+  V().innerHTML = `<div class="card hero center">${mascot()}<h2>请先登录</h2><a class="btn" href="#/settings/account" style="display:block;text-align:center">${$t("lockedView.k1yggx")}</a><button id="anon" class="ghost" style="width:100%;margin-top:8px">${$t("lockedView.k0jqov")}</button></div>`;
   $("#anon").onclick = () => store.enterAnon();
 }
 
@@ -1457,7 +1446,7 @@ const langBtn = () => `<button id="lang-btn" class="lang-btn" aria-haspopup="tru
 // 主页顶部（创始人 2026-12-17 选方案二）：语言圆钮（白圆里欢迎页大字，名字在旁边）+ 半透明词汇量卡 + 竖排「重新测试」；按下缩 94% 变亮（不挂共用 press）
 const HT_GLYPH = { en: "Aa", ja: "あ", ko: "한" };
 const HT_RE = `<svg class="ht-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>`;
-const langBtnTop = () => `<button id="lang-btn" class="ht-lang" aria-haspopup="true" aria-label="切换语言：${LANGS[curLang]}"><span class="ht-circ"><span class="ht-glyph ${curLang}">${HT_GLYPH[curLang]}</span></span><span class="ht-lname">${LANGS[curLang]}</span></button>`;
+const langBtnTop = () => `<button id="lang-btn" class="ht-lang" aria-haspopup="true" aria-label="${$t("langBtnTop.k0ioqi", { p: LANGS[curLang] })}"><span class="ht-circ"><span class="ht-glyph ${curLang}">${HT_GLYPH[curLang]}</span></span><span class="ht-lname">${LANGS[curLang]}</span></button>`;
 function htPress(el) {
   if (!el) return;
   const off = () => el.classList.remove("is-pressed");
@@ -1481,14 +1470,13 @@ async function homeView(g) {
   setTop(null); setTab("home");
   if (!(await needDict(g))) return;
   if (dict.missing) {
-    V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>暂无词库</h2></div>`;
+    V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>${$t("homeView.k0yt5v")}</h2></div>`;
     bindLangBtn(); return;
   }
   if (needOnboard()) { replaceHash("#/hello"); return; } // 第一次进入这门语言：先欢迎和几个问题（#104）
   if (onb.a) { onb.a = null; onb.step = 0; } // 欢迎页选了已经设置过的语言：直接到它的主页
   if (!testReady()) {
-    V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>词汇量测试</h2>
-      <button id="go-test" class="big">开始测试</button><button id="no-test" class="ghost">跳过</button></div>`;
+    V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>${$t("homeView.k1caht")}</h2>\n      <button id="go-test" class="big">${$t("homeView.k00hgp")}</button><button id="no-test" class="ghost">${$t("homeView.k0gce9")}</button></div>`;
     $("#go-test").onclick = () => { location.hash = "#/test"; };
     $("#no-test").onclick = () => { sfx("click"); writeLS(noTestKey(), { at: Date.now() }); location.hash = "#/lex"; };
     bindLangBtn(); return;
@@ -1497,30 +1485,14 @@ async function homeView(g) {
   const K = knownInfo(); const t = K.last || K.t;
   const c = conf(); const b = bookById(c.book); const tc = todayCounts();
   if (!b) {
-    V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>暂无词库</h2><a class="btn" href="#/lex" style="display:block;text-align:center">新建词库</a></div>`;
+    V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>${$t("homeView.k0yt5v")}</h2><a class="btn" href="#/lex" style="display:block;text-align:center">${$t("homeView.k0kkaz")}</a></div>`;
     bindLangBtn(); return;
   }
   const st = bookStats(b.id);
   const newLeft = Math.max(0, dayCap(c) - tc.fresh);
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `
-    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">
-      <div class="ht-box"><div class="ht-l"><div class="est"><span>词汇量</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? "还未测试" : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>
-      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? "可信度低" : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>
-      <a href="#/test" class="small-link ht-re"><span class="ht-ic">${HT_RE}</span>${t ? "重新测试" : "开始测试"}</a></div></div>
-    <div class="card book-card">
-      <div class="book-head"><div class="grow"><div class="muted">当前词库${c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">按你的回答推荐</span>` : ""}</div>
-      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">更换</button>${curLang === "en" ? `<button class="ghost small" id="bk-rec">学推荐</button>` : ""}</div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
-      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
-      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">总数 <b>${st.total}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="learning">学习中 <b>${st.learning}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">已掌握 <b>${st.mastered}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="left">未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div>
-    </div>
-    <div class="card go-card">
-      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">待复习 <b>${tc.due}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="fresh">今日新词 <b>${tc.fresh}</b></span></div>
-      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">每轮 <b>${c.round}</b></span></div>
-      <button id="go-learn" class="big" ${sL || canNew || tc.due ? "" : "disabled"}>${sL ? `继续学习（剩余 ${sL.q.length}）` : canNew || tc.due || !st.left ? "开始学习" : "今日新词已达每日上限"}</button>
-      ${(() => { const any = brushPool(b.id, 1).length > 0; return `<button id="go-brush" class="big" ${any ? "" : "disabled"}>${any ? "刷词" : "刷词（已全部过完）"}</button>`; })()}
-    </div>`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n      <a href="#/test" class="small-link ht-re"><span class="ht-ic">${HT_RE}</span>${t ? $t("homeView.k0b8on") : $t("homeView.k00hgp")}</a></div></div>\n    <div class="card book-card">\n      <div class="book-head"><div class="grow"><div class="muted">${$t("homeView.k10r6y", { p: c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">${$t("homeView.k0nyr8")}</span>` : "" })}</div>\n      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">${$t("homeView.k08fha")}</button>${curLang === "en" ? `<button class="ghost small" id="bk-rec">${$t("homeView.k049q6")}</button>` : ""}</div><button class="icon-btn" id="book-more" aria-label="${$t("homeView.k06a5c")}">⋯</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>\n    <div class="card go-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" data-list="fresh">${$t("homeView.k1bzc4", { fresh: tc.fresh })}</span></div>\n      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">${$t("homeView.k1qq8o", { round: c.round })}</span></div>\n      <button id="go-learn" class="big" ${sL || canNew || tc.due ? "" : "disabled"}>${sL ? $t("homeView.k1ndas", { length: sL.q.length }) : canNew || tc.due || !st.left ? $t("homeView.k0chpg") : $t("homeView.k0nfb8")}</button>\n      ${(() => { const any = brushPool(b.id, 1).length > 0; return `<button id="go-brush" class="big" ${any ? "" : "disabled"}>${any ? $t("homeView.k0zy07") : $t("homeView.k0yduy")}</button>`; })()}\n    </div>`;
   $("#go-learn").onclick = () => { location.hash = "#/learn"; };
   bindLangBtn(); htPress($("#lang-btn"));
   { const re = $(".ht-re"); htPress(re); re.onclick = () => { if (!reduceMotion()) { re.classList.remove("turned"); void re.offsetWidth; re.classList.add("turned"); } }; } // ↻ 转一圈，同时照常去测试页
@@ -1587,7 +1559,7 @@ function swipeClose(sh, scroller, done) {
 }
 
 // ---------- 主页清单弹层（#95）：从底部拉出，向下滑或点遮罩关闭；只看，不改学习状态 ----------
-const LIST_TITLE = { due: "待复习", fresh: "今日新词", total: "总数", learning: "学习中", mastered: "已掌握", left: "未学习", vocab: "词汇量" };
+const LIST_TITLE = { due: $t("LIST_TITLE.k0y3xx"), fresh: $t("LIST_TITLE.k1bhrd"), total: $t("LIST_TITLE.k0jc8l"), learning: $t("LIST_TITLE.k1emap"), mastered: $t("LIST_TITLE.k1mc8y"), left: $t("LIST_TITLE.k15y4i"), vocab: $t("LIST_TITLE.k191z2") };
 function homeListWords(kind, bookId) {
   const K = knownInfo(), now = Date.now(), today = dayKey();
   if (kind === "due" || kind === "fresh") {
@@ -1598,7 +1570,7 @@ function homeListWords(kind, bookId) {
   const ok = { learning: s => s === "learning" || s === "due", mastered: s => s === "mastered", left: s => ["new", "new-inferred", "known", "inferred"].includes(s) }[kind];
   return bookWords(bookId).filter(w => kind === "total" || ok(wordStatus(w, bookId)));
 }
-const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="显示释义" aria-pressed="false">${EYE}</button><b class="vb-w">${vbHead({ w, raw: w })}</b><span class="vb-m"><span>${esc(shortMean(entry(w))) || "（无释义）"}</span></span></div>`;
+const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="${$t("listRowHTML.k0inpi")}" aria-pressed="false">${EYE}</button><b class="vb-w">${vbHead({ w, raw: w })}</b><span class="vb-m"><span>${esc(shortMean(entry(w))) || $t("listRowHTML.k0aj4g")}</span></span></div>`;
 // 第 a～b 个词族（按 1,000 一级）在各级的折算：每级认识率 × 落在范围内的份额；没出过题的级是推算
 function famBandSum(segs, a, b) {
   let k = 0, tot = 0, est = false;
@@ -1612,7 +1584,7 @@ function famBandRows(segs) {
   const rows = FAM_BOOKS.map(bk => { const { a, b, n, i } = bk.fam, per = (b - a + 1) * 1000 / n, lo = (a - 1) * 1000 + i * per + 1;
     return { id: bk.id, name: bk.name, range: bk.range, ...famBandSum(segs, lo, lo + per - 1) }; });
   const top = FAM_STAGES[FAM_STAGES.length - 1][2] * 1000, rest = famBandSum(segs, top + 1, segs.length * 1000);
-  if (rest.tot) rows.push({ name: `${top.toLocaleString()} 以上`, range: `词频第 ${(top + 1).toLocaleString()} 个词族以后`, ...rest });
+  if (rest.tot) rows.push({ name: $t("famBandRows.k1ea1z", { p: top.toLocaleString() }), range: $t("famBandRows.k0jx27", { p: (top + 1).toLocaleString() }), ...rest });
   return rows.filter(r => r.tot);
 }
 // 按测验结果推荐词库（#135，英语）：最近一次进阶测试（没有就用基础），按 13 册顺序第一个估计认识率 < 60% 的册；都 ≥60% 推超高手阶段 2
@@ -1626,18 +1598,16 @@ function famRec() {
 }
 // 换成这一册并直接开始学习；今日新词已到上限（又没有没学完的这一轮）就回主页
 function startBook(id, nav = h => { location.hash = h; }) {
-  if (conf().book !== id) { setConf({ book: id }); toast("已切换"); topUp(); }
+  if (conf().book !== id) { setConf({ book: id }); toast($t("startBook.k1lbuw")); topUp(); }
   const c = conf(), canNew = Math.max(0, dayCap(c) - todayCounts().fresh) > 0 && bookStats(id).left > 0;
-  if (loadSess(id) || canNew) nav("#/learn"); else { toast("今日新词已达每日上限"); goHome(); }
+  if (loadSess(id) || canNew) nav("#/learn"); else { toast($t("startBook.k0nfb8")); goHome(); }
 }
 function openRecBox() {
   const r = famRec(); if (!r) { location.hash = "#/test"; return; }
   const m = document.createElement("div"); m.className = "menu";
-  m.innerHTML = `<div class="box rec-box"><div class="muted">按测验结果推荐</div><h3>${r.cur ? "当前词库就是推荐的" : `推荐：${esc(r.name)}`}</h3>
-    <div class="muted">${esc(r.range)} · 估计认识 ${Math.round(r.p * 100)}%</div><div class="rec-n">这一册约有 ${r.unknown.toLocaleString()} 个你可能不认识的词</div>
-    ${r.cur ? `<button class="ghost" data-v="0">关闭</button>` : `<button data-v="1">使用这个词库</button><button class="ghost" data-v="0">取消</button>`}</div>`;
+  m.innerHTML = `<div class="box rec-box"><div class="muted">${$t("openRecBox.k0wa64")}</div><h3>${r.cur ? $t("openRecBox.k0yawu") : $t("openRecBox.k024r9", { name: esc(r.name) })}</h3>\n    <div class="muted">${$t("openRecBox.k1lpgu", { range: esc(r.range), p: Math.round(r.p * 100) })}</div><div class="rec-n">${$t("openRecBox.k199e8", { p: r.unknown.toLocaleString() })}</div>\n    ${r.cur ? `<button class="ghost" data-v="0">${$t("openRecBox.k0g0fa")}</button>` : `<button data-v="1">${$t("openRecBox.k1pn74")}</button><button class="ghost" data-v="0">${$t("openRecBox.k1589w")}</button>`}</div>`;
   let rel = null, shut = false;
-  const done = (v, popped) => { if (shut) return; shut = true; fadeOutMenu(m); (popped || !rel ? Promise.resolve() : rel()).then(() => { if (v) { setConf({ book: r.id }); toast("已切换"); topUp(); goHome(); } }); };
+  const done = (v, popped) => { if (shut) return; shut = true; fadeOutMenu(m); (popped || !rel ? Promise.resolve() : rel()).then(() => { if (v) { setConf({ book: r.id }); toast($t("done.k1lbuw")); topUp(); goHome(); } }); };
   m.onclick = e => { const b = e.target.closest("button[data-v]"); if (b) done(b.dataset.v === "1"); else if (e.target === m) done(false); };
   document.body.appendChild(m);
   rel = trackSheet(() => done(false, true)); swipeClose($(".box", m), null, () => done(false));
@@ -1647,14 +1617,14 @@ document.addEventListener("click", ev => { const g = ev.target.closest?.(".b-go"
 // 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
 function vocabBandsHTML() {
   const K = knownInfo(); const t = K.last || K.t; const pct = p => Math.round((p || 0) * 100);
-  if (t && lowQ(t)) return `<div class="empty muted">测试结果可信度低，请重新测试</div>`; // 可信度低只给范围，不列分段（R100-5）
+  if (t && lowQ(t)) return `<div class="empty muted">${$t("vocabBandsHTML.k0snsd")}</div>`; // 可信度低只给范围，不列分段（R100-5）
   const famT = t?.v === 3 && curLang === "en"; // 英语：按「词频背单词」的分册分组（#132），名称和范围用 FAM_BOOKS
-  const rows = famT ? famBandRows(t.segs).map(r => `<div class="band-row band-fam"><span class="b-rng"><b>${esc(r.name)}</b><small class="muted">${esc(r.range)}</small></span><span class="b-p">${pct(r.p)}%${r.est ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round(r.k).toLocaleString()} 个</span>${r.id ? `<button class="ghost small b-go" data-book="${r.id}">${conf().book === r.id ? "学习中" : "学习"}</button>` : "<span></span>"}</div>`).join("") : t?.v === 3 ? t.segs.map(([N, p, , F, n], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? `第 ${i + 1} 级` : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%${n === 0 ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round((F ?? N) * (p || 0)).toLocaleString()} 个</span></div>` : "").join("") : (t?.bands || []).map(x => {
+  const rows = famT ? famBandRows(t.segs).map(r => `<div class="band-row band-fam"><span class="b-rng"><b>${esc(r.name)}</b><small class="muted">${esc(r.range)}</small></span><span class="b-p">${pct(r.p)}%${r.est ? ` <span class="muted">${$t("rows.k0p6bb")}</span>` : ""}</span><span class="b-n muted">${$t("rows.k14965", { p: Math.round(r.k).toLocaleString() })}</span>${r.id ? `<button class="ghost small b-go" data-book="${r.id}">${conf().book === r.id ? $t("rows.k1emap") : $t("rows.k1kdo4")}</button>` : "<span></span>"}</div>`).join("") : t?.v === 3 ? t.segs.map(([N, p, , F, n], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? $t("rows.k11p6q", { p: i + 1 }) : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%${n === 0 ? ` <span class="muted">${$t("rows.k0p6bb")}</span>` : ""}</span><span class="b-n muted">${$t("rows.k14965", { p: Math.round((F ?? N) * (p || 0)).toLocaleString() })}</span></div>` : "").join("") : (t?.bands || []).map(x => {
     const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
-    return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">未测试</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(n * (p || 0)).toLocaleString()} 个</span>`}</div>`;
+    return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">${$t("rows.k0dxx0")}</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">${$t("rows.k14965", { p: Math.round(n * (p || 0)).toLocaleString() })}</span>`}</div>`;
   }).join("");
-  const ansLink = t?.v === 3 && t.obs && t.testId ? `<button class="ghost ans-link" data-t="${esc(t.testId)}">查看作答情况</button>` : "";
-  return rows ? `${ansLink}<div class="band-table"><div class="band-row band-th muted"><span>${famT ? "分册" : "词频名次"}</span><span>估计认识</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
+  const ansLink = t?.v === 3 && t.obs && t.testId ? `<button class="ghost ans-link" data-t="${esc(t.testId)}">${$t("ansLink.k14aa1")}</button>` : "";
+  return rows ? `${ansLink}<div class="band-table"><div class="band-row band-th muted"><span>${famT ? $t("vocabBandsHTML.k1go7f") : $t("vocabBandsHTML.k0rawj")}</span><span>${$t("vocabBandsHTML.k04z2j")}</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller, rowFn = listRowHTML) {
@@ -1674,11 +1644,11 @@ function bookListData(bookId) {
 // 单个词的操作（#126）：恢复 / 取消已掌握 / 重新学习 / 标记为已掌握 / 朗读
 function wordActs(w, bookId) {
   const st = wordStatus(w, bookId), acts = [];
-  if (st === "removed") acts.push(["恢复", () => restoreWords(bookId, [w])]);
-  if (st === "mastered" && progOf(w)?.known) acts.push(["取消已掌握", () => unmarkKnown(w)]);
-  if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学习", () => relearn(w)]);
-  if (st !== "mastered" && st !== "removed") acts.push(["标记为已掌握", () => markKnown(w)]);
-  acts.push(["朗读", () => say(w)]);
+  if (st === "removed") acts.push([$t("wordActs.k13bnw"), () => restoreWords(bookId, [w])]);
+  if (st === "mastered" && progOf(w)?.known) acts.push([$t("wordActs.k19e9g"), () => unmarkKnown(w)]);
+  if (st === "mastered" || st === "known" || st === "inferred") acts.push([$t("wordActs.k1h71p"), () => relearn(w)]);
+  if (st !== "mastered" && st !== "removed") acts.push([$t("wordActs.k16goz"), () => markKnown(w)]);
+  acts.push([$t("wordActs.k1g89t"), () => say(w)]);
   return acts;
 }
 function openListSheet(kind, bookId) {
@@ -1689,13 +1659,13 @@ function openListSheet(kind, bookId) {
   const title = isBook ? bookById(bookId)?.name || "" : LIST_TITLE[kind];
   // 已去除的词：按词频段整段恢复、全部恢复
   const remBands = () => C.BANDS.map(([a, z], i) => ({ i, a, z, ws: bd.words("removed").filter(w => { const r = dict.byWord.get(w)?.rank; return r >= a && r <= z; }) })).filter(x => x.ws.length);
-  const restHTML = () => filt !== "removed" || !bd.cnt("removed") ? "" : `<div class="ls-rest"><button class="ghost small" id="ls-rest-all">全部恢复</button>${remBands().map(x => `<button class="chip" data-rb="${x.i}">恢复第 ${x.a.toLocaleString()}–${x.z.toLocaleString()} 名（${x.ws.length}）</button>`).join("")}</div>`;
-  const chipsHTML = () => `<div class="chips ls-chips">${BOOK_GROUPS.filter(k => !["removed", "outside"].includes(k) || bd.cnt(k) || filt === k).map(k => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${GROUPS[k]} ${bd.cnt(k)}</button>`).join("")}</div>${knownInfo().last ? `<button id="ls-remove" class="ghost small ls-remove">按测验结果去除</button>` : ""}`;
+  const restHTML = () => filt !== "removed" || !bd.cnt("removed") ? "" : `<div class="ls-rest"><button class="ghost small" id="ls-rest-all">${$t("restHTML.k058ci")}</button>${remBands().map(x => `<button class="chip" data-rb="${x.i}">${$t("restHTML.k18d4j", { p: x.a.toLocaleString(), p2: x.z.toLocaleString(), length: x.ws.length })}</button>`).join("")}</div>`;
+  const chipsHTML = () => `<div class="chips ls-chips">${BOOK_GROUPS.filter(k => !["removed", "outside"].includes(k) || bd.cnt(k) || filt === k).map(k => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${GROUPS[k]} ${bd.cnt(k)}</button>`).join("")}</div>${knownInfo().last ? `<button id="ls-remove" class="ghost small ls-remove">${$t("chipsHTML.k0yb97")}</button>` : ""}`;
   const m = document.createElement("div"); m.className = "wsheet-mask list-mask";
   m.innerHTML = `<div class="wsheet lsheet" role="dialog" aria-label="${esc(title)}"><div class="wsheet-bar"></div>
-    <div class="vb-head">${isVocab ? "" : `<button class="eye" id="ls-all" aria-label="显示全部释义" aria-pressed="false">${EYE}</button>`}<b>${esc(title)}</b><span class="muted" id="ls-n">${isVocab ? "" : `${words.length} 个单词`}</span></div>
+    <div class="vb-head">${isVocab ? "" : `<button class="eye" id="ls-all" aria-label="${$t("openListSheet.k0s0ym")}" aria-pressed="false">${EYE}</button>`}<b>${esc(title)}</b><span class="muted" id="ls-n">${isVocab ? "" : $t("openListSheet.k08ean", { length: words.length })}</span></div>
     ${isBook ? `<div class="ls-tools">${chipsHTML()}</div>` : ""}
-    <div class="ls-body">${isVocab ? vocabBandsHTML() || `<div class="empty muted">暂无测试结果</div>` : words.length || isBook ? `<div class="vb ls-list"></div>` : `<div class="empty muted">暂无单词</div>`}</div></div>`;
+    <div class="ls-body">${isVocab ? vocabBandsHTML() || `<div class="empty muted">${$t("openListSheet.k04ckw")}</div>` : words.length || isBook ? `<div class="vb ls-list"></div>` : `<div class="empty muted">${$t("openListSheet.k1tue3")}</div>`}</div></div>`;
   const sh = $(".lsheet", m), body = $(".ls-body", m);
   let rel = null;
   const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
@@ -1705,8 +1675,8 @@ function openListSheet(kind, bookId) {
   openBoxes.add(done); closeSheet = done;
   document.body.appendChild(m);
   rel = trackSheet(() => done(true));
-  const rowFn = w => listRowHTML(w).replace(/<\/div>$/, `<button class="icon-btn ls-act" aria-label="操作">⋯</button></div>`);
-  const fill = ws => { const box = $(".ls-list", m); fillRows(box, ws, body, isVocab ? listRowHTML : rowFn); if (!ws.length) box.innerHTML = `<div class="empty muted">暂无单词</div>`; $("#ls-n", m).textContent = `${ws.length} 个单词`; };
+  const rowFn = w => listRowHTML(w).replace(/<\/div>$/, `<button class="icon-btn ls-act" aria-label="${$t("rowFn.k0501w")}">⋯</button></div>`);
+  const fill = ws => { const box = $(".ls-list", m); fillRows(box, ws, body, isVocab ? listRowHTML : rowFn); if (!ws.length) box.innerHTML = `<div class="empty muted">${$t("fill.k1tue3")}</div>`; $("#ls-n", m).textContent = $t("fill.k08ean", { length: ws.length }); };
   if (!isVocab && (words.length || isBook)) fill(words);
   let all = false;
   const setOpen = (r, on) => { r.classList.toggle("open", on); const y = $(".eye", r); y.classList.toggle("on", on); y.setAttribute("aria-pressed", on); };
@@ -1717,11 +1687,11 @@ function openListSheet(kind, bookId) {
     if (e.target.closest("#ls-remove")) return sheetNav(`#/book/${encodeURIComponent(bookId)}/remove`);
     if (e.target.closest("#ls-all")) { all = !all; const b = $("#ls-all", m); b.classList.toggle("on", all); b.setAttribute("aria-pressed", all); sh.classList.toggle("all-open", all); $$(".lrow", m).forEach(r => setOpen(r, all)); return; }
     const redraw = () => { if (isBook) { bd = bookListData(bookId); $(".ls-tools", m).innerHTML = chipsHTML() + restHTML(); fill(bd.words(filt)); } else fill(homeListWords(kind, bookId)); };
-    if (e.target.closest("#ls-rest-all")) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, bd.words("removed"))); toast("已恢复"); redraw(); return; }
-    const rb = e.target.closest("[data-rb]"); if (rb) { const x = remBands().find(y => y.i === +rb.dataset.rb); if (x) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, x.ws)); toast("已恢复"); redraw(); } return; }
+    if (e.target.closest("#ls-rest-all")) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, bd.words("removed"))); toast($t("onclick.k0ur91")); redraw(); return; }
+    const rb = e.target.closest("[data-rb]"); if (rb) { const x = remBands().find(y => y.i === +rb.dataset.rb); if (x) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, x.ws)); toast($t("onclick.k0ur91")); redraw(); } return; }
     const act = e.target.closest(".ls-act");
     if (act) { const w = act.closest(".lrow").dataset.w, acts = wordActs(w, bookId), c0 = store.ctx();
-      menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0])).then(i => { if (i < 0 || !m.isConnected) return; inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== "朗读") { toast("已更新"); redraw(); } });
+      menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0])).then(i => { if (i < 0 || !m.isConnected) return; inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== $t("wordActs.k1g89t")) { toast($t("onclick.k0smvw")); redraw(); } });
       return; }
     const row = e.target.closest(".lrow"); if (row) setOpen(row, !row.classList.contains("open"));
   };
@@ -1730,7 +1700,7 @@ function openListSheet(kind, bookId) {
 }
 async function editRound() {
   const c = conf();
-  const i = await menuPick("每轮新词数", ROUND_OPTS.map(n => (n === c.round ? `${n}（当前）` : String(n))));
+  const i = await menuPick($t("i.k0koio"), ROUND_OPTS.map(n => (n === c.round ? $t("i.k1qcfp", { n }) : String(n))));
   if (i < 0) return;
   setConf({ round: ROUND_OPTS[i] }); if (view.name === "home") homeView(view.gen);
 }
@@ -1738,15 +1708,15 @@ async function editRound() {
 // ---------- 新语言首次进入（#104）：欢迎页 → 4 个问题 → 主页（不直接测试）----------
 // 每种语言只出现一次；答案存在这门语言的学习设置里（wgconf / wgconf_<语言> 的 onb），按语言分开、跟账号同步
 const HELLO = { en: ["Hello, English", "你好，英语"], ja: ["こんにちは、日本語", "你好，日语"], ko: ["안녕, 한국어", "你好，韩语"] };
-const LANG_ZH = { en: "英语", ja: "日语", ko: "韩语" };
-const ONB_LEVELS = [["完全零基础", "从来没学过"], ["入门", { en: "认识字母，会一些常用词", ja: "认识假名，会一些常用词", ko: "认识韩文字母（한글）和一些常用词" }], ["初级", "能看懂简单的句子"], ["中级", "能读一般的文章"], ["高级", "接近母语，想再扩充词汇"]];
+const LANG_ZH = { en: $t("LANG_ZH.k1ahhu"), ja: $t("LANG_ZH.k189kr"), ko: $t("LANG_ZH.k0n66h") };
+const ONB_LEVELS = [[$t("ONB_LEVELS.k0z4i3"), $t("ONB_LEVELS.k0q8g8")], [$t("ONB_LEVELS.k0ddrs"), { en: $t("ONB_LEVELS.k1f0it"), ja: $t("ONB_LEVELS.k0chhd"), ko: $t("ONB_LEVELS.k1haa5") }], [$t("ONB_LEVELS.k01vd2"), $t("ONB_LEVELS.k0jh3c")], [$t("ONB_LEVELS.k0dmqq"), $t("ONB_LEVELS.k1a5ef")], [$t("ONB_LEVELS.k01gmd"), $t("ONB_LEVELS.k12lg7")]];
 const ONB_LEVEL_BOOK = { en: ["zk", "zk", "gk", "cet4", "cet6"], ja: ["n5", "n5", "n4", "n2", "n1"], ko: ["beg", "beg", "beg", "mid", "adv"] };
-const ONB_EXAMS = { en: [["zk", "中考"], ["gk", "高考"], ["cet4", "四级"], ["cet6", "六级"], ["ky", "考研"], ["ielts", "雅思"], ["toefl", "托福"]],
-  ja: [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"], ["n3", "J.TEST", "jtest"], ["n3", "高考日语", "gkja"]],
-  ko: [["beg", "TOPIK I（1–2 级）"], ["mid", "TOPIK II（3–4 级）"], ["adv", "TOPIK II（5–6 级）"]] };
-const ONB_GOALS = [["exam", "考试"], ["travel", "旅行"], ["work", "工作"], ["fun", "兴趣", "影视、音乐、游戏、阅读"], ["abroad", "留学或移居"]]; // 「其他」由「以后再说」取代（创始人 2026-12-16）
-const ONB_TIME = [[5, "5 分钟", "每轮 5 个词"], [10, "10 分钟", "每轮 10 个词"], [20, "20 分钟", "每轮 20 个词"], [30, "30 分钟以上", "每轮 30 个词"]];
-const ONB_STAGE = ["初中及以下", "高中", "大学在读", "已工作", "其他"];
+const ONB_EXAMS = { en: [["zk", $t("ONB_EXAMS.k1kk26")], ["gk", $t("ONB_EXAMS.k1b52r")], ["cet4", $t("ONB_EXAMS.k07g0q")], ["cet6", $t("ONB_EXAMS.k1834r")], ["ky", $t("ONB_EXAMS.k1u0jq")], ["ielts", $t("ONB_EXAMS.k10rzh")], ["toefl", $t("ONB_EXAMS.k157cn")]],
+  ja: [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"], ["n3", "J.TEST", "jtest"], ["n3", $t("ONB_EXAMS.k09zjo"), "gkja"]],
+  ko: [["beg", $t("ONB_EXAMS.k1hvwz")], ["mid", $t("ONB_EXAMS.k0pmuv")], ["adv", $t("ONB_EXAMS.k0zilk")]] };
+const ONB_GOALS = [["exam", $t("ONB_GOALS.k1ce9o")], ["travel", $t("ONB_GOALS.k1yz7c")], ["work", $t("ONB_GOALS.k1igja")], ["fun", $t("ONB_GOALS.k1tcfa"), $t("ONB_GOALS.k0tid1")], ["abroad", $t("ONB_GOALS.k0emos")]]; // 「其他」由「以后再说」取代（创始人 2026-12-16）
+const ONB_TIME = [[5, $t("ONB_TIME.k0psg9"), $t("ONB_TIME.k0ccy9")], [10, $t("ONB_TIME.k0w7cm"), $t("ONB_TIME.k0l59x")], [20, $t("ONB_TIME.k0wj8m"), $t("ONB_TIME.k0d6ac")], [30, $t("ONB_TIME.k1du65"), $t("ONB_TIME.k1s9f8")]];
+const ONB_STAGE = [$t("ONB_STAGE.k0arz3"), $t("ONB_STAGE.k13u1o"), $t("ONB_STAGE.k0znw9"), $t("ONB_STAGE.k1dd26"), $t("ONB_STAGE.k0dcd4")];
 const ONB_DEFAULT_BOOK = { en: "zk", ja: "n5", ko: "beg" };
 // 已经在用这门语言的老用户（测过、选过跳过、学过词、改过学习设置）不出引导
 function needOnboard(L = curLang) {
@@ -1802,8 +1772,7 @@ function helloView(g) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const keys = HELLO_PG.map(x => x.k); let idx = Math.max(0, keys.indexOf(curLang)), cur = idx, anim = 0, ht = [];
   const pal = () => HELLO_PAL[skin()][isDark() ? "dark" : "light"];
-  V().innerHTML = `<div class="hello"><div class="hl-vp">${HELLO_PG.map((l, i) => `<section class="hl-pg" data-l="${l.k}"><div class="hl-bg"></div><div class="hl-pat">${HELLO_PAT[l.pat]("hlp" + i)}</div><div class="hl-glyph" style="font-family:${esc(l.font)};${l.gp}" aria-hidden="true">${l.glyph}</div><div class="hello-txt"></div><div class="hl-name" lang="${l.k}">${esc(l.name)}</div></section>`).join("")}</div>
-    <button id="hello-start" class="hello-btn">Start</button><div class="hello-dots" aria-hidden="true"><div class="hl-dtrack"><i></i><i></i><i></i><b class="hl-pill"></b><b class="hl-pill"></b></div></div><div class="hl-hint">左右滑动选择语言</div></div>`;
+  V().innerHTML = `<div class="hello"><div class="hl-vp">${HELLO_PG.map((l, i) => `<section class="hl-pg" data-l="${l.k}"><div class="hl-bg"></div><div class="hl-pat">${HELLO_PAT[l.pat]("hlp" + i)}</div><div class="hl-glyph" style="font-family:${esc(l.font)};${l.gp}" aria-hidden="true">${l.glyph}</div><div class="hello-txt"></div><div class="hl-name" lang="${l.k}">${esc(l.name)}</div></section>`).join("")}</div>\n    <button id="hello-start" class="hello-btn">Start</button><div class="hello-dots" aria-hidden="true"><div class="hl-dtrack"><i></i><i></i><i></i><b class="hl-pill"></b><b class="hl-pill"></b></div></div><div class="hl-hint">${$t("helloView.k130a3")}</div></div>`;
   const root = $(".hello"), vp = $(".hl-vp"), pgs = $$(".hl-pg"), dots = $$(".hello-dots i"), pills = $$(".hl-pill"), sb = $("#hello-start");
   const W = () => vp.clientWidth || innerWidth;
   const paint = () => {
@@ -1922,14 +1891,14 @@ function onbView(g) {
   document.body.dataset.page = onb.step === 0 ? "hello" : "onb"; applyChrome();
   if (onb.step === 0) { helloView(g); return; }
   const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEFG"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
-  const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="上一题">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">跳过</button></div>`;
+  const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="${$t("head.k0hk66")}">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">${$t("head.k0gce9")}</button></div>`;
   let body = "";
-  if (onb.step === 1) body = `<h2>你现在的${Lz}基础是？</h2>${ONB_LEVELS.map(([t, s], i) => opt(i, t, typeof s === "string" ? s : s[L], A.level === i)).join("")}`;
-  else if (onb.step === 2) body = `<h2>学${Lz}主要是为了？</h2><p class="muted small">可以多选</p>${ONB_GOALS.map(([k, t, s], i) => opt(i, t, s, A.goals.includes(k)) + (k === "exam" && A.goals.includes("exam") ? `<div class="onb-exams">${ONB_EXAMS[L].map(x => { const id = x[2] || x[0] + x[1]; return `<button class="chip${A.exams.includes(id) ? " on" : ""}" data-ex="${esc(id)}">${esc(x[1])}</button>`; }).join("")}</div>` : "")).join("")}<button id="onb-next" class="big">下一步</button>`;
-  else if (onb.step === 3) body = `<h2>每天想花多少时间？</h2>${ONB_TIME.map(([n, t, s], i) => opt(i, t, s, A.time === n)).join("")}`;
-  else body = `<h2>你目前的学习阶段是？</h2>${ONB_STAGE.map((t, i) => opt(i, t, "", A.stage === i)).join("")}`;
+  if (onb.step === 1) body = `<h2>${$t("onbView.k04rgm", { Lz })}</h2>${ONB_LEVELS.map(([t, s], i) => opt(i, t, typeof s === "string" ? s : s[L], A.level === i)).join("")}`;
+  else if (onb.step === 2) body = `<h2>${$t("onbView.k0v9zs", { Lz })}</h2><p class="muted small">${$t("onbView.k0pw0g")}</p>${ONB_GOALS.map(([k, t, s], i) => opt(i, t, s, A.goals.includes(k)) + (k === "exam" && A.goals.includes("exam") ? `<div class="onb-exams">${ONB_EXAMS[L].map(x => { const id = x[2] || x[0] + x[1]; return `<button class="chip${A.exams.includes(id) ? " on" : ""}" data-ex="${esc(id)}">${esc(x[1])}</button>`; }).join("")}</div>` : "")).join("")}<button id="onb-next" class="big">${$t("onbView.k04nmr")}</button>`;
+  else if (onb.step === 3) body = `<h2>${$t("onbView.k0chxb")}</h2>${ONB_TIME.map(([n, t, s], i) => opt(i, t, s, A.time === n)).join("")}`;
+  else body = `<h2>${$t("onbView.k1dh5q")}</h2>${ONB_STAGE.map((t, i) => opt(i, t, "", A.stage === i)).join("")}`;
   // 每题最后一项「以后再说」：不回答这一题，直接到下一题（#121）
-  const later = opt(onb.step === 1 ? ONB_LEVELS.length : onb.step === 2 ? ONB_GOALS.length : onb.step === 3 ? ONB_TIME.length : ONB_STAGE.length, "以后再说", "", false, "data-later").replace('class="onb-opt', 'class="onb-opt onb-later');
+  const later = opt(onb.step === 1 ? ONB_LEVELS.length : onb.step === 2 ? ONB_GOALS.length : onb.step === 3 ? ONB_TIME.length : ONB_STAGE.length, $t("later.k0cots"), "", false, "data-later").replace('class="onb-opt', 'class="onb-opt onb-later');
   if (onb.step === 2) body = body.replace('<button id="onb-next"', later + '<button id="onb-next"'); else body += later;
   V().innerHTML = `<div class="onb">${head}${body}</div>`;
   const next = () => { if (onb.step >= 4) return onbFinish(g); onb.step++; onbView(g); };
@@ -1965,9 +1934,9 @@ function onbFinish(g) {
 // 每题释义四选一 +「不确定」「不认识」，不出假词、不自评（英语加 VST 式短句；日语有汉字的词随机出读音题或意思题，只考一道）。
 // 中途离开不保留进度（T-30）：每次进来都从头开始。可信度低时不出结果、继续加题，到上限仍低就请用户重测（T-31）。
 // 完成时一次写入一条 wgv 记录（v:3，只写一次）；进阶测试和词库测试的结果用于按测验结果去除（三档）和学新词选词（#75）。
-const TEST_KINDS = { basic: "基础测试", adv: "进阶测试", book: "词库测试" };
+const TEST_KINDS = { basic: $t("TEST_KINDS.k0odp9"), adv: $t("TEST_KINDS.k0idg1"), book: $t("TEST_KINDS.k1svkw") };
 const TEST_SEC = 4.7; // 说明里的预计用时：每题平均约 4.7 秒（创始人 Demo 作答：答题平均约 3.5 秒，限时 6.5 秒内，加对错反馈 0.8～1.5 秒）
-const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "需先完成基础测试<br>约 4～7 分钟，结果更准确" };
+const TEST_DESC = { basic: $t("TEST_DESC.k1crpw"), adv: $t("TEST_DESC.k1edn4") };
 // ---------- 词汇量测试介绍（#120，先只英语）：第一次点「词汇量测试」直接打开 8 页介绍（2026-12-16 第二版）；右上「跳过」；最后一页直接选基础测试或进阶测试 ----------
 // 照设计师试玩页（设计规格/词汇量测试介绍/）。看过介绍记在本机 wg_vt_intro（按语言）。卡片不设成滚动容器（会吃掉横滑），只有最后一页放不下时可以上下滚
 const VT_INTRO_KEY = "wg_vt_intro";
@@ -1975,22 +1944,22 @@ const vtIntroOn = () => curLang === "en";
 const vtIntroSeen = () => !!readLS(VT_INTRO_KEY)[curLang];
 const vtChar = (style = "") => `<div class="vti-char"${style ? ` style="${style}"` : ""}></div>`;
 const VT_PAGES = [
-  { t: "测试方法", ill: `<div class="vti-ill"><div class="q1"><div class="w">reject</div><div class="s">She <b>rejected</b> the offer.</div><div class="os"><div class="o">接受</div><div class="o" data-ok>拒绝</div><div class="o">推迟</div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定</span></div></div><div class="finger"></div></div>`,
-    b: `<p>本测试参照国际通用的词汇量测试 VST（Vocabulary Size Test）设计。</p><p>每题给出一个单词和一句短句，请从四个选项中选出该词在句中的意思。答完立即显示对错。</p>`, s: "Nation &amp; Beglar, 2007" },
-  { t: "按词族计数", ill: `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">= 1 个词族</span></div></div>`,
-    b: `<p>词汇量以词族为单位统计：认识 <b>reject</b>，即计入 rejected、rejection 等同族词。</p><p>词族与词频分级采用 BNC/COCA 词族表，共 25 级，每级 1,000 个词族。</p>`, s: "Nation, 2017" },
-  { t: "基础测试", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>大致水平</b></div><svg><polyline points=""/></svg></div></div>`,
-    b: `<p>20 题后可随时交卷，约 2～6 分钟。答题时显示预计词汇量。</p><p>做过测试的，从上次的结果开始出题；第一次测试先跳级出题，找到大致水平。之后题目集中在拿不准的几级。</p>` },
-  { t: "进阶测试", ill: `<div class="vti-ill"><div class="lvs"><div class="lv sp"><span>1～3 级</span><b><i class="y">✓</i><i class="y">✓</i></b><em>抽查</em></div><div class="lv"><span>4 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>5 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>6 级</span><b><i class="y">✓</i><i class="n">✗</i><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>7 级</span><b><i class="n">✗</i><i class="y">✓</i><i class="n">✗</i><i class="n">✗</i><i class="y">✓</i></b></div><div class="lv"><span>8 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="lv"><span>9 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="end">结束</div></div></div>`,
-    b: `<p>需在 30 天内做过基础测试。照 VST 的做法按级测试：基础测试结果附近的 4 级每级至少 10 题，再往两边每级 5 题，更远的级别只抽查。</p><p>最近一次基础测试答过的题计入结果，不重复出题。通常 7 分钟以内，最长约 10 分钟。</p>` },
-  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="19%"></i><em>约 2～6 分钟</em></div><div class="r"><span>进阶</span><i data-w="26%"></i><em>约 4～7 分钟</em></div></div></div>`,
-    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>用时</span><div>约 2～6 分钟</div><div>约 4～7 分钟</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>进阶测试需先完成基础测试。</p>` },
-  { t: "如实作答", ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">没有把握……</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">接受</div><div class="o">拒绝</div><div class="o">推迟<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
-    b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>答错的题会扣除猜对的可能，猜测不会提高结果。</p>` },
-  { t: "测试结果", ill: `<div class="vti-ill"><div class="res"><div class="bars"><i data-h="92%"></i><i data-h="88%"></i><i data-h="80%"></i><i data-h="64%"></i><i data-h="40%"></i><i data-h="18%"></i><i data-h="6%"></i></div><div class="sum"><div class="num">5,200</div><div class="lvl">日常交流基本没有障碍</div><div class="add">＋ 加入单词本</div></div></div></div>`,
-    b: `<p>作答情况：各词频段的题数和正确率，可查看每个词，答错和没有把握的词可一键加入单词本。</p><p>词汇量：附水平解读，包括能做到什么、对应的学段和考试、相当于母语者的水平。</p><p>之后可按测验结果推荐词库、去除词库中的熟词。</p>` },
-  { t: "开始测试", ill: `<div class="vti-ill ill6">${vtChar()}</div>`,
-    b: `<div class="vti-pick"><b>基础测试</b><p>${TEST_DESC.basic}</p><button class="big" data-m="basic">开始基础测试</button></div><div class="vti-pick"><b>进阶测试</b><p>${TEST_DESC.adv}</p><button class="big" data-m="adv">开始进阶测试</button></div>` },
+  { t: $t("VT_PAGES.k0ivio"), ill: `<div class="vti-ill"><div class="q1"><div class="w">reject</div><div class="s">She <b>rejected</b> the offer.</div><div class="os"><div class="o">${$t("VT_PAGES.k1obf0")}</div><div class="o" data-ok>${$t("VT_PAGES.k1qrnt")}</div><div class="o">${$t("VT_PAGES.k18qj6")}</div><div class="o">${$t("VT_PAGES.k0k76o")}</div></div><div class="ex"><span>${$t("VT_PAGES.k046iw")}</span><span>${$t("VT_PAGES.k11xa5")}</span></div></div><div class="finger"></div></div>`,
+    b: `<p>${$t("VT_PAGES.k16v3s")}</p><p>${$t("VT_PAGES.k1nsku")}</p>`, s: "Nation &amp; Beglar, 2007" },
+  { t: $t("VT_PAGES.k0hbxx"), ill: `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">${$t("VT_PAGES.k0tp72")}</span></div></div>`,
+    b: `<p>${$t("VT_PAGES.k1s4z1")}</p><p>${$t("VT_PAGES.k1j381")}</p>`, s: "Nation, 2017" },
+  { t: $t("VT_PAGES.k0odp9"), ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>${$t("VT_PAGES.k13sxv")}</span><span>12</span><span>${$t("VT_PAGES.k1wcfr")}</span></div><div class="band">${$t("VT_PAGES.k1hqgi")}</div><svg><polyline points=""/></svg></div></div>`,
+    b: `<p>${$t("VT_PAGES.k19thw")}</p><p>${$t("VT_PAGES.k18trj")}</p>` },
+  { t: $t("VT_PAGES.k0idg1"), ill: `<div class="vti-ill"><div class="lvs"><div class="lv sp"><span>${$t("VT_PAGES.k0g7ke")}</span><b><i class="y">✓</i><i class="y">${$t("VT_PAGES.k1kyq9")}</div><div class="lv"><span>${$t("VT_PAGES.k1gufd")}</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>${$t("VT_PAGES.k0ifo3")}</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>${$t("VT_PAGES.k1x6o3")}</span><b><i class="y">✓</i><i class="n">✗</i><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>${$t("VT_PAGES.k1xrfd")}</span><b><i class="n">✗</i><i class="y">✓</i><i class="n">✗</i><i class="n">✗</i><i class="y">✓</i></b></div><div class="lv"><span>${$t("VT_PAGES.k0bxzg")}</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="lv"><span>${$t("VT_PAGES.k0ua1a")}</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="end">${$t("VT_PAGES.k08893")}</div></div></div>`,
+    b: `<p>${$t("VT_PAGES.k0zom7")}</p><p>${$t("VT_PAGES.k1s8ny")}</p>` },
+  { t: $t("VT_PAGES.k1tc8b"), ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>${$t("VT_PAGES.k1oty7")}</span><i data-w="19%">${$t("VT_PAGES.k1lwuc")}</div><div class="r"><span>${$t("VT_PAGES.k1gwn8")}</span><i data-w="26%">${$t("VT_PAGES.k03gfy")}</div></div></div>`,
+    b: `<div class="cmp"><span></span>${$t("VT_PAGES.k1mpef")}<span>${$t("VT_PAGES.k115br")}</span><div>${$t("VT_PAGES.k02hao")}</div><div>${$t("VT_PAGES.k0cbnj")}</div><span>${$t("VT_PAGES.k0q9h2")}</span><div>${$t("VT_PAGES.k1vmfd")}</div><div>${$t("VT_PAGES.k0xncp")}</div><span>${$t("VT_PAGES.k1acco")}</span><div>${$t("VT_PAGES.k1gr7f")}</div><div>${$t("VT_PAGES.k1lhee")}</div></div><p>${$t("VT_PAGES.k1q79k")}</p>` },
+  { t: $t("VT_PAGES.k1eork"), ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">${$t("VT_PAGES.k03jen")}</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">${$t("VT_PAGES.k1obf0")}</div><div class="o">${$t("VT_PAGES.k1qrnt")}</div><div class="o">${$t("VT_PAGES.k18qj6")}<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">${$t("VT_PAGES.k0k76o")}</div></div><div class="ex"><span>${$t("VT_PAGES.k046iw")}</span><span>${$t("VT_PAGES.k11xa5")}<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
+    b: `<p>${$t("VT_PAGES.k1hthy")}</p><p>${$t("VT_PAGES.k0xe81")}</p>` },
+  { t: $t("VT_PAGES.k00sjj"), ill: `<div class="vti-ill"><div class="res"><div class="bars"><i data-h="92%"></i><i data-h="88%"></i><i data-h="80%"></i><i data-h="64%"></i><i data-h="40%"></i><i data-h="18%"></i><i data-h="6%"></i></div><div class="sum"><div class="num">5,200</div><div class="lvl">${$t("VT_PAGES.k1b70m")}</div><div class="add">${$t("VT_PAGES.k0mjgl")}</div></div></div></div>`,
+    b: `<p>${$t("VT_PAGES.k1vhjr")}</p><p>${$t("VT_PAGES.k072dw")}</p><p>${$t("VT_PAGES.k1sre1")}</p>` },
+  { t: $t("VT_PAGES.k00hgp"), ill: `<div class="vti-ill ill6">${vtChar()}</div>`,
+    b: `<div class="vti-pick">${$t("VT_PAGES.k1e65u")}<p>${TEST_DESC.basic}</p><button class="big" data-m="basic">${$t("VT_PAGES.k0need")}</button></div><div class="vti-pick">${$t("VT_PAGES.k1ah6j")}<p>${TEST_DESC.adv}</p><button class="big" data-m="adv">${$t("VT_PAGES.k1nphm")}</button></div>` },
 ];
 // 翻页音（#128 例外，创始人 2026-12-16 要留）：A「纸页轻刷」（带通噪声 0.14s，2400→900 Hz，Q 1.2，峰值 0.09，安卓震动 6ms），跟音效音量
 function pageSnd() {
@@ -2017,10 +1986,8 @@ function openVtIntro() {
   if (closeVtIntro) return;
   writeLS(VT_INTRO_KEY, { ...readLS(VT_INTRO_KEY), [curLang]: 1 });
   const rm = reduceMotion(), N = VT_PAGES.length;
-  const el = document.createElement("div"); el.id = "vt-intro"; el.className = "vti" + (rm ? " still" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "测试介绍");
-  el.innerHTML = `<div class="vti-head"><b>测试介绍</b><button class="vti-skip" id="vi-skip">跳过</button></div>
-    <div class="vti-vp" id="vi-vp"><div class="vti-track" id="vi-track">${VT_PAGES.map(p => `<div class="vti-slide"><div class="vti-sc">${p.ill}<h2>${p.t}</h2>${p.b}${p.s ? `<div class="src">参考：${p.s}</div>` : ""}</div></div>`).join("")}</div></div>
-    <div class="vti-foot"><div class="vti-dots">${VT_PAGES.map(() => "<i></i>").join("")}</div><div class="vti-nav"><button class="ghost" id="vi-prev">上一页</button><button class="big" id="vi-next">下一页</button></div></div>`;
+  const el = document.createElement("div"); el.id = "vt-intro"; el.className = "vti" + (rm ? " still" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", $t("openVtIntro.k0pxth"));
+  el.innerHTML = `<div class="vti-head">${$t("openVtIntro.k10v0s")}<button class="vti-skip" id="vi-skip">${$t("openVtIntro.k0gce9")}</button></div>\n    <div class="vti-vp" id="vi-vp"><div class="vti-track" id="vi-track">${VT_PAGES.map(p => `<div class="vti-slide"><div class="vti-sc">${p.ill}<h2>${p.t}</h2>${p.b}${p.s ? `<div class="src">${$t("openVtIntro.k0p1au", { s: p.s })}</div>` : ""}</div></div>`).join("")}</div></div>\n    <div class="vti-foot"><div class="vti-dots">${VT_PAGES.map(() => "<i></i>").join("")}</div><div class="vti-nav"><button class="ghost" id="vi-prev">${$t("openVtIntro.k0mtyn")}</button><button class="big" id="vi-next">${$t("openVtIntro.k1yw31")}</button></div></div>`;
   document.body.append(el); document.body.classList.add("vti-open");
   const vp = $("#vi-vp", el), track = $("#vi-track", el);
   let idx = 0, AT = [];
@@ -2095,7 +2062,7 @@ function loadBank(L = curLang) {
     const dict = await loadDict(L).then(() => dicts[L]);
     let items, rep = null, levelN = null;
     if (L === "en") {
-      const r = await fetch("data/en-families.json"); if (!r.ok) throw new Error("题库下载失败（" + r.status + "）");
+      const r = await fetch("data/en-families.json"); if (!r.ok) throw new Error($t("loadBank.k08yrp") + r.status + "）");
       const F = await r.json(); rep = F.rep || {}; levelN = F.levelN || null;
       items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10]] : null, leak: f[11] ? 1 : 0 }));
     } else {
@@ -2103,7 +2070,7 @@ function loadBank(L = curLang) {
       items = ws.map((e, i) => { const h = String(e.w).split(L === "ja" ? "|" : "#")[0];
         return { w: e.w, r: i + 1, pos: e.pos, sense: (e.mean || "").split("\n")[0], read: L === "ja" && !e.hz && e.ph && HAN.test(h) ? e.ph : "" }; }).filter(x => x.sense);
     }
-    if (!items.length) throw new Error("暂无题库");
+    if (!items.length) throw new Error($t("loadBank.k18whj"));
     const bank = V21.makeBank(items, levelN); bank.hash = fnv(items.map(x => x.w + ":" + x.r).join("|"));
     bank.itemOf = L === "en" ? (w => bank.by.get(rep[w] || w) || null) : (w => bank.by.get(w) || null);
     return (banks[L] = bank);
@@ -2156,28 +2123,26 @@ function prevFrom(rec, bank) {
 async function testView(g, arg) {
   setTop("#/"); setTab("home");
   if (!(await needDict(g))) return;
-  if (dict.missing) { V().innerHTML = `<div class="card hero center">${mascot()}<h2>暂无词库</h2></div>`; return; }
+  if (dict.missing) { V().innerHTML = `<div class="card hero center">${mascot()}<h2>${$t("testView.k0yt5v")}</h2></div>`; return; }
   const [kind, bid0] = String(arg || "").split("/"); const bid = bid0 ? decodeURIComponent(bid0) : null;
   if (kind === "done" || kind === "result") { // 测完：作答情况 → 结果页（#136）；主页明细里也能看最近一次
     document.body.classList.remove("studying"); test = null;
     const rec = v3Tests().find(r => r.testId === bid); if (!rec) { replaceHash("#/"); return; }
-    if (kind === "result") { setTop("#/", "词汇量测试"); showTestResult(rec); return; }
-    setTop("#/", "作答情况"); await answersView(g, rec); return;
+    if (kind === "result") { setTop("#/", $t("testView.k1caht")); showTestResult(rec); return; }
+    setTop("#/", $t("testView.k01szd")); await answersView(g, rec); return;
   }
   if (!TEST_KINDS[kind]) {
     document.body.classList.remove("studying"); test = null;
     // 测试选择页（#120）：基础测试、进阶测试各一张卡；英语底部「查看测试介绍」，第一次进来直接打开介绍。不保留进度（T-30），没有「继续」
-    setTop("#/", "词汇量测试");
+    setTop("#/", $t("testView.k1caht"));
     // 和介绍最后一页「开始测试」同一个样子（创始人 2026-12-16）
-    V().innerHTML = `<div class="vti-sc vt-sel"><div class="vti-ill ill6">${vtChar()}</div><h2>开始测试</h2>
-      ${["basic", "adv"].map(k => `<div class="vti-pick"><b>${TEST_KINDS[k]}</b><p class="test-desc">${TEST_DESC[k]}</p><button id="t-${k}" class="big">开始${TEST_KINDS[k]}</button></div>`).join("")}
-      ${vtIntroOn() ? `<button id="vt-reintro" class="link-btn">查看测试介绍</button>` : ""}</div>`;
+    V().innerHTML = `<div class="vti-sc vt-sel"><div class="vti-ill ill6">${vtChar()}</div><h2>${$t("testView.k00hgp")}</h2>\n      ${["basic", "adv"].map(k => `<div class="vti-pick"><b>${TEST_KINDS[k]}</b><p class="test-desc">${TEST_DESC[k]}</p><button id="t-${k}" class="big">${$t("testView.k1xsxo", { p: TEST_KINDS[k] })}</button></div>`).join("")}\n      ${vtIntroOn() ? `<button id="vt-reintro" class="link-btn">${$t("testView.k1cwzn")}</button>` : ""}</div>`;
     for (const k of ["basic", "adv"]) $("#t-" + k).onclick = () => { sfx("click"); replaceHash("#/test/" + k); };
     const ri = $("#vt-reintro"); if (ri) ri.onclick = () => openVtIntro();
     if (vtIntroOn() && !vtIntroSeen()) openVtIntro();
     return;
   }
-  if (!banks[curLang]) { loading("正在下载题库…"); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}<br><button id="bank-retry" style="margin-top:12px">重试</button></div>`; $("#bank-retry")?.addEventListener("click", () => testView(view.gen, arg)); return; } if (g !== view.gen) return; }
+  if (!banks[curLang]) { loading($t("testView.k1ay89")); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}<br><button id="bank-retry" style="margin-top:12px">${$t("testView.k0lswd")}</button></div>`; $("#bank-retry")?.addEventListener("click", () => testView(view.gen, arg)); return; } if (g !== view.gen) return; }
   const bank = bankNow();
   document.body.classList.add("studying");
   if (!test || test.kind !== kind || test.lang !== curLang || test.owner !== ownerKey() || test.book !== bid) {
@@ -2186,14 +2151,14 @@ async function testView(g, arg) {
     if (kind === "book") {
       const b = bookById(bid); const adv = v3Tests().find(r => r.kind === "adv" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT);
       const full = adv && recFull(adv);
-      if (!b || !full) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`; return; }
-      if (!V21.bookCover(bookWords(bid), bank.itemOf)) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>这个词库的词不在词汇量测试的题库范围内</p></div>`; return; }
+      if (!b || !full) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>${$t("testView.k1yvhg")}</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">${$t("testView.k0idg1")}</a></div>`; return; }
+      if (!V21.bookCover(bookWords(bid), bank.itemOf)) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>${$t("testView.k1g2e6")}</p></div>`; return; }
       base.grouped = !!conf().eduSeg;
       base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full, bank), groupOf: base.grouped ? eduGroup : null });
     } else { // 进阶：OPT.advFromBasic 开着且最近做过基础测试时，从「基础估计 ÷ 1000 − 3」级开始细测（更低的级每级只抽 1 题）
       const bsRec = kind === "adv" ? v3Tests().find(r => r.kind === "basic" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null, bs = V21.OPT.advFromBasic ? bsRec : null;
       // 没做过基础测试（30 天内没有基础测试结果）：先做基础测试（创始人 2026-12-17；和词库测试提示「请先完成进阶测试」同一个样子）
-      if (kind === "adv" && !bsRec) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>请先完成基础测试</p><button id="t-need-basic" class="big">开始基础测试</button></div>`;
+      if (kind === "adv" && !bsRec) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>${$t("testView.k1mfw0")}</p><button id="t-need-basic" class="big">${$t("testView.k0need")}</button></div>`;
         $("#t-need-basic").onclick = () => { sfx("click"); advWant = true; replaceHash("#/test/basic"); }; return; }
       if (kind === "adv") advNext = null;
       // 基础测试从上次结果开始（创始人 2026-12-16 晚，照百词斩）：这门语言最近一次基础或进阶测试的估计
@@ -2257,12 +2222,7 @@ function showTestItem() {
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
   const timed = cur.kind === "basic" || cur.kind === "adv"; // 每题限时 TEST_LIMIT 秒（#141）：时间到记「不认识」（另记超时），自动下一题
   const lr = cur.kind === "basic" ? V21.liveRange(bank, cur.T) : null; // 基础测试：顶栏实时显示预计词汇量（照百词斩）
-  V().innerHTML = `${lr ? `<div class="test-est">预计词汇量：${lr.lo} ~ ${lr.hi}</div>` : cur.kind === "basic" ? `<div class="test-est">预计词汇量：—</div>` : ""}<div class="progress"><div style="width:${pct}%"></div></div>
-    <div class="card test-card"><div class="test-word">${head}</div>${timed ? `<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-rip" cx="18" cy="18" r="15"/><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>` : ""}${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
-      <div class="ask">${q.field === "read" ? "请选择读音" : "请选择意思"}</div>
-      <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
-      <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>
-    ${V21.canFinish(cur.T) ? `<button id="t-fin" class="link-btn test-fin">查看当前结果</button>` : ""}`;
+  V().innerHTML = `${lr ? `<div class="test-est">${$t("showTestItem.k0v9ex", { lo: lr.lo, hi: lr.hi })}</div>` : cur.kind === "basic" ? `<div class="test-est">${$t("showTestItem.k0oe1p")}</div>` : ""}<div class="progress"><div style="width:${pct}%"></div></div>\n    <div class="card test-card"><div class="test-word">${head}</div>${timed ? `<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-rip" cx="18" cy="18" r="15"/><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>` : ""}${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}\n      <div class="ask">${q.field === "read" ? $t("showTestItem.k0v94x") : $t("showTestItem.k19jpl")}</div>\n      <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>\n      <div class="rate2"><button data-o="2" class="ghost">${$t("showTestItem.k11xa5")}</button><button data-o="3" class="ghost">${$t("showTestItem.k046iw")}</button></div></div>\n    ${V21.canFinish(cur.T) ? `<button id="t-fin" class="link-btn test-fin">${$t("showTestItem.k161p4")}</button>` : ""}`;
   cur.t0 = performance.now();
   const fin = $("#t-fin"); if (fin) fin.onclick = () => { if (test !== cur) return; sfx("click"); finishTest(); };
   const card = $(".test-card");
@@ -2310,8 +2270,7 @@ function finishTest() {
   const st = V21.status(cur.T) ?? (V21.isLow(cur.T) || !V21.ownItems(cur.T) ? "retry" : "ok"); // 题出完了还没到题数（小词库）：按可信度定
   if (st !== "ok") { // 到上限仍可信度低（或没有题可出）：不出结果，请用户重测
     test = null; sfx("wrong");
-    V().innerHTML = `<div class="card hero center">${mascot()}<h2>测试结果不够可靠</h2><p class="warn">拿不准的词请选「不认识」或「不确定」</p>
-      <button id="t-again" class="big">重新测试</button></div>`;
+    V().innerHTML = `<div class="card hero center">${mascot()}<h2>${$t("finishTest.k1uma0")}</h2><p class="warn">${$t("finishTest.k06qoy")}</p>\n      <button id="t-again" class="big">${$t("finishTest.k0b8on")}</button></div>`;
     $("#t-again").onclick = () => { const h = location.hash; test = null; testView(view.gen, h.replace(/^#\/test\/?/, "")); };
     return;
   }
@@ -2325,7 +2284,7 @@ function finishTest() {
   replaceHash(`#/test/done/${encodeURIComponent(rec.testId)}`); // 先看作答情况（#136），「下一步」进结果页
 }
 // ---------- 作答情况（#136）：按词频段列出这次每段几题、答对几题；点开看每个词；一键把答错、不确定、不认识的词加入单词本 ----------
-const ANS_TXT = ["答对", "答错", "不确定", "不认识"];
+const ANS_TXT = [$t("ANS_TXT.k10qpd"), $t("ANS_TXT.k09z7w"), $t("ANS_TXT.k11xa5"), $t("ANS_TXT.k046iw")];
 function ansRows(rec) {
   const bank = bankNow();
   return String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, , m, c, r, to] = l.split("\t"); const it = bank?.by?.get(w);
@@ -2337,137 +2296,132 @@ function ansGroups(rec) {
   for (const x of rows) {
     if (curLang === "en") {
       const bk = FAM_BOOKS.find(b => { const { a, b: e, n, i } = b.fam, per = (e - a + 1) * 1000 / n, lo = (a - 1) * 1000 + i * per + 1; return x.r >= lo && x.r <= lo + per - 1; });
-      if (bk) add(bk.id, bk.name, bk.range, x); else add("top", "14,000 以上", "词频第 14,001 个词族以后", x);
-    } else { const i = Math.max(0, Math.ceil((x.r || 1) / V21.SEG) - 1); add("s" + i, `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`, "词频名次", x); }
+      if (bk) add(bk.id, bk.name, bk.range, x); else add("top", $t("ansGroups.k0td2m"), $t("ansGroups.k1bu06"), x);
+    } else { const i = Math.max(0, Math.ceil((x.r || 1) / V21.SEG) - 1); add("s" + i, `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`, $t("ansGroups.k0rawj"), x); }
   }
   const ord = k => (k === "top" ? 1e9 : k.startsWith("fam:") ? +k.slice(4) : +k.slice(1));
   return G.sort((a, b) => ord(a.key) - ord(b.key));
 }
 async function answersView(g, rec) {
-  if (!bankNow() && !String(rec.obs || "").split("\n")[0]?.split("\t")[5]) { loading("正在下载题库…"); try { await loadBank(); } catch {} if (g !== view.gen) return; } // 旧记录没存名次和意思：用题库补
+  if (!bankNow() && !String(rec.obs || "").split("\n")[0]?.split("\t")[5]) { loading($t("answersView.k1ay89")); try { await loadBank(); } catch {} if (g !== view.gen) return; } // 旧记录没存名次和意思：用题库补
   const G = ansGroups(rec), bad = [...new Set(G.flatMap(x => x.ws).filter(x => x.o > 0).map(x => x.w))];
   const head = w => (curLang === "en" ? esc(w) : esc(headOf(w)));
   let k = 0;
   V().innerHTML = `<div class="card ans-card">${G.map(x => { const ok = x.ws.filter(y => y.o === 0).length;
-      return `<div class="ans-grp"><button class="ans-h"><span class="b-rng"><b>${esc(x.name)}</b><small class="muted">${esc(x.range)}</small></span><span class="muted ans-n">${x.ws.length} 题 · 答对 ${ok}</span><span class="b-p">${Math.round(ok / x.ws.length * 100)}%</span><span class="c">›</span></button>
-        <div class="ans-list" hidden>${x.ws.map(y => `<div class="ans-w"><div class="grow"><b>${head(y.w)}</b><div class="muted">${esc(y.m) || "（无释义）"}</div></div><span class="ans-o o${y.o}">${y.to ? "超时" : ANS_TXT[y.o] || ""}${y.o === 1 && y.c ? `<small>你选：${esc(y.c)}</small>` : ""}</span>${vbBtn(y.w, "ab-" + k++)}</div>`).join("")}</div></div>`; }).join("") || `<div class="empty muted">这次测试没有作答记录</div>`}</div>
-    ${bad.length && vbOn() ? `<button id="ans-add" class="ghost" style="width:100%">把答错和不认识的词加入单词本（${bad.length} 个）</button>` : ""}
-    <button id="ans-next" class="big">下一步</button>`;
+      return `<div class="ans-grp"><button class="ans-h"><span class="b-rng"><b>${esc(x.name)}</b><small class="muted">${esc(x.range)}</small></span><span class="muted ans-n">${$t("answersView.k0cewq", { length: x.ws.length, ok })}</span><span class="b-p">${Math.round(ok / x.ws.length * 100)}%</span><span class="c">›</span></button>\n        <div class="ans-list" hidden>${x.ws.map(y => `<div class="ans-w"><div class="grow"><b>${head(y.w)}</b><div class="muted">${esc(y.m) || $t("answersView.k0aj4g")}</div></div><span class="ans-o o${y.o}">${y.to ? $t("answersView.k0ts0q") : ANS_TXT[y.o] || ""}${y.o === 1 && y.c ? $t("answersView.k10kz2", { c: esc(y.c) }) : ""}</span>${vbBtn(y.w, "ab-" + k++)}</div>`).join("")}</div></div>`; }).join("") || `<div class="empty muted">${$t("answersView.k0s9uu")}</div>`}</div>\n    ${bad.length && vbOn() ? `<button id="ans-add" class="ghost" style="width:100%">${$t("answersView.k1k078", { length: bad.length })}</button>` : ""}\n    <button id="ans-next" class="big">${$t("answersView.k04nmr")}</button>`;
   k = 0; for (const x of G) for (const y of x.ws) bindVbBtn(y.w, "ab-" + k++);
   $$(".ans-h").forEach(h => h.onclick = () => { const l = h.nextElementSibling; l.hidden = !l.hidden; h.classList.toggle("open", !l.hidden); });
   $("#ans-add")?.addEventListener("click", e => {
     let n = 0; for (const w of bad) if (!vocabCardOf(w)) { addToVocabBook(w, true, true); n++; }
-    e.currentTarget.textContent = `已加入 ${n} 个`; e.currentTarget.disabled = true;
-    k = 0; for (const x of G) for (const y of x.ws) { const b = document.getElementById("ab-" + k++); if (b && vocabCardOf(y.w)) { b.classList.add("on"); b.innerHTML = ICON.bmOn; b.setAttribute("aria-label", "移出单词本"); } }
+    e.currentTarget.textContent = $t("answersView.k0usw3", { n }); e.currentTarget.disabled = true;
+    k = 0; for (const x of G) for (const y of x.ws) { const b = document.getElementById("ab-" + k++); if (b && vocabCardOf(y.w)) { b.classList.add("on"); b.innerHTML = ICON.bmOn; b.setAttribute("aria-label", $t("answersView.k1sx1p")); } }
   });
   $("#ans-next").onclick = () => { location.hash = `#/test/result/${encodeURIComponent(rec.testId)}`; };
 }
 const lowQ = t => (t.v === 3 ? false : t.v === 2 ? t.quality === "low" : !!t.quality && t.quality !== "ok"); // 旧版：可信度低只显示范围
 // 只显示范围、不显示单个数字：可信度低的旧版记录；V2.1 基础测试（题少，教研 2026-12-16）
 const rangeOnly = t => !!t && lowQ(t);
-function testLabel(r) { return r ? (r.v === 3 ? TEST_KINDS[r.kind] : r.v === 2 ? "旧版测试" : "旧版测试") : ""; }
+function testLabel(r) { return r ? (r.v === 3 ? TEST_KINDS[r.kind] : r.v === 2 ? $t("testLabel.k0wfde") : $t("testLabel.k0wfde")) : ""; }
 // ---------- 词汇量水平解读（#133，英语）：8 档对照 + 参考资料；数据照设计师试玩页（设计规格/133-词汇量水平解读/）----------
 // r 为参考序号；四六级、考研、专八的出处还在核，暂无序号
 const LV_BANDS = [
-  { lo: 0, hi: 1000, rg: "1,000 以下", say: "能打招呼、看懂简单的标识和菜单", sayR: [3], cefr: "A1", cefrR: [3], ielts: "低于 4", ieltsR: [3], toefl: "1～1.5", toeflOld: "约 24 分以下", toeflR: [2], nat: "比母语幼儿园孩子少很多", natR: [5], cn: "小学（课标约 500 词）", cnR: [8] },
-  { lo: 1000, hi: 2000, rg: "1,000～2,000", say: "能用简单的句子买东西、问路、介绍自己", sayR: [3], cefr: "A2", cefrR: [3], ielts: "4 左右", ieltsR: [3], toefl: "1.5～2", toeflOld: "约 12 分以上", toeflR: [2], nat: "比母语幼儿园孩子少", natR: [5], cn: "初中（课标约 1,600 词）", cnR: [8] },
-  { lo: 2000, hi: 4000, rg: "2,000～4,000", say: "能就熟悉的话题和人交流，看懂简单读物", sayR: [3], cefr: "B1", cefrR: [3], ielts: "4.5～5", ieltsR: [3], toefl: "2～3", toeflOld: "约 24 分以上", toeflR: [2], nat: "不到母语 5 岁孩子", natR: [5], cn: "高中、高考", cnR: [] },
-  { lo: 4000, hi: 6000, rg: "4,000～6,000", say: "日常交流基本没有障碍，能表达自己的想法；读一般文章还会遇到不少生词", sayR: [3], cefr: "B2", cefrR: [3], ielts: "5～5.5", ieltsR: [3], toefl: "2.5～3.5", toeflOld: "约 34 分以上", toeflR: [2], nat: "母语 5～6 岁", natR: [5], cn: "四级、六级，考研（大纲约 5,500 词）", cnR: [9] },
-  { lo: 6000, hi: 8000, rg: "6,000～8,000", say: "能看懂大部分影视对白和新闻，能用英语上课、工作", sayR: [7], cefr: "B2～C1", cefrR: [1], ielts: "5.5～6.5", ieltsR: [1], toefl: "3.5～4.5", toeflOld: "约 58 分以上", toeflR: [2], nat: "母语 6～8 岁", natR: [5], cn: "六级以上", cnR: [] },
-  { lo: 8000, hi: 10000, rg: "8,000～10,000", say: "能比较流畅地读原版小说和专业文章", sayR: [7], cefr: "C1", cefrR: [1], ielts: "7～7.5", ieltsR: [1], toefl: "5～5.5", toeflOld: "约 95 分以上", toeflR: [2], nat: "母语 9～12 岁", natR: [5], cn: "英语专业八级左右", cnR: [] },
-  { lo: 10000, hi: 14000, rg: "10,000～14,000", say: "读写接近英语母语中学生，很少遇到生词", sayR: [4], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflOld: "约 114 分以上", toeflR: [2], nat: "母语 13～17 岁", natR: [4], cn: "专八以上", cnR: [] },
-  { lo: 14000, hi: 1e9, rg: "14,000 以上", say: "接近英语母语大学生", sayR: [6], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflOld: "约 114 分以上", toeflR: [2], nat: "母语大学生约 17,000", natRes: "接近英语母语大学生（约 17,000）", natR: [6], cn: "—", cnR: [] },
+  { lo: 0, hi: 1000, rg: $t("LV_BANDS.k0ak10"), say: $t("LV_BANDS.k12mk2"), sayR: [3], cefr: "A1", cefrR: [3], ielts: $t("LV_BANDS.k01fpa"), ieltsR: [3], toefl: "1～1.5", toeflOld: $t("LV_BANDS.k1iv6w"), toeflR: [2], nat: $t("LV_BANDS.k06aun"), natR: [5], cn: $t("LV_BANDS.k0eehg"), cnR: [8] },
+  { lo: 1000, hi: 2000, rg: "1,000～2,000", say: $t("LV_BANDS.k0im5j"), sayR: [3], cefr: "A2", cefrR: [3], ielts: $t("LV_BANDS.k1e6nh"), ieltsR: [3], toefl: "1.5～2", toeflOld: $t("LV_BANDS.k1j510"), toeflR: [2], nat: $t("LV_BANDS.k1qhng"), natR: [5], cn: $t("LV_BANDS.k1e4ls"), cnR: [8] },
+  { lo: 2000, hi: 4000, rg: "2,000～4,000", say: $t("LV_BANDS.k1srb9"), sayR: [3], cefr: "B1", cefrR: [3], ielts: "4.5～5", ieltsR: [3], toefl: "2～3", toeflOld: $t("LV_BANDS.k1il7a"), toeflR: [2], nat: $t("LV_BANDS.k0zmft"), natR: [5], cn: $t("LV_BANDS.k1qn6v"), cnR: [] },
+  { lo: 4000, hi: 6000, rg: "4,000～6,000", say: $t("LV_BANDS.k08lwx"), sayR: [3], cefr: "B2", cefrR: [3], ielts: "5～5.5", ieltsR: [3], toefl: "2.5～3.5", toeflOld: $t("LV_BANDS.k0pmpb"), toeflR: [2], nat: $t("LV_BANDS.k1j50z"), natR: [5], cn: $t("LV_BANDS.k0ozj7"), cnR: [9] },
+  { lo: 6000, hi: 8000, rg: "6,000～8,000", say: $t("LV_BANDS.k1wo32"), sayR: [7], cefr: "B2～C1", cefrR: [1], ielts: "5.5～6.5", ieltsR: [1], toefl: "3.5～4.5", toeflOld: $t("LV_BANDS.k1pxe6"), toeflR: [2], nat: $t("LV_BANDS.k0k45p"), natR: [5], cn: $t("LV_BANDS.k1m4kk"), cnR: [] },
+  { lo: 8000, hi: 10000, rg: "8,000～10,000", say: $t("LV_BANDS.k0f5zv"), sayR: [7], cefr: "C1", cefrR: [1], ielts: "7～7.5", ieltsR: [1], toefl: "5～5.5", toeflOld: $t("LV_BANDS.k1vudm"), toeflR: [2], nat: $t("LV_BANDS.k1lx9g"), natR: [5], cn: $t("LV_BANDS.k090r3"), cnR: [] },
+  { lo: 10000, hi: 14000, rg: "10,000～14,000", say: $t("LV_BANDS.k04pwd"), sayR: [4], cefr: "C2", cefrR: [3], ielts: $t("LV_BANDS.k0zv3t"), ieltsR: [1], toefl: "6", toeflOld: $t("LV_BANDS.k0p2gq"), toeflR: [2], nat: $t("LV_BANDS.k1g0nc"), natR: [4], cn: $t("LV_BANDS.k0yova"), cnR: [] },
+  { lo: 14000, hi: 1e9, rg: $t("LV_BANDS.k0td2m"), say: $t("LV_BANDS.k0927p"), sayR: [6], cefr: "C2", cefrR: [3], ielts: $t("LV_BANDS.k0zv3t"), ieltsR: [1], toefl: "6", toeflOld: $t("LV_BANDS.k0p2gq"), toeflR: [2], nat: $t("LV_BANDS.k0brdz"), natRes: $t("LV_BANDS.k00sfw"), natR: [6], cn: "—", cnR: [] },
 ];
 // 参考资料：只写原出处；点开显示依据和注意
 const LV_REFS = [
  {t:'Drummond, A. (2018). Investigating the relationship between IELTS scores and receptive vocabulary size. <i>Journal of the Foundation Year Network</i>, 1, 113–125.',
-  b:'伦敦国王学院 205 名预科生做同类四选一词汇量测试（按词族计），雅思 5.5 平均约 6,000，6.0 约 6,600，6.5 约 6,900，7.0 约 8,200，7.5 约 9,500，8.0 约 10,500。',
-  n:'同一个雅思分数的人词汇量差得很多（6.5 分的人从约 3,700 到 10,000 都有）。雅思还考听说写，词汇量只能说明「通常」。5.5 分以下没有数据，表里这几档是按欧标推的。'},
+  b:$t("LV_REFS.k0b1zm"),
+  n:$t("LV_REFS.k12euc")},
  {t:'ETS. (2026). <i>TOEFL iBT score scale update</i>. Educational Testing Service.',
-  b:'新 1～6 分和旧 120 分、欧标、雅思的对照。',
-  n:'托福没有直接和词汇量对照的研究，是经雅思间接换算的。'},
+  b:$t("LV_REFS.k08p31"),
+  n:$t("LV_REFS.k0jkcq")},
  {t:'Nation, I. S. P. <i>Vocabulary, the CEFR levels, and word family size</i>. Victoria University of Wellington.',
-  b:'A2 约 1,000 词族，B1 约 2,000～3,000，B2 约 4,000，C1 约 5,000～6,000，C2 约 7,000～9,000。',
-  n:'这份比雅思研究低大约一档（雅思研究里 B2 的人有 6,000 多）。表里 6,000 以上按雅思研究写，以下按这份写。'},
+  b:$t("LV_REFS.k14qsb"),
+  n:$t("LV_REFS.k0364u")},
  {t:'Coxhead, A., Nation, P., &amp; Sim, D. (2015). Measuring the vocabulary size of native speakers of English in New Zealand secondary schools. <i>New Zealand Journal of Educational Studies</i>, 50(1), 121–135.',
-  b:'新西兰母语中学生：13 岁约 10,800、15 岁约 11,800、17 岁约 13,400 词族。',
-  n:'母语孩子的词多是听说来的，学习者的多是读来的，只能比数量。'},
+  b:$t("LV_REFS.k0gl7u"),
+  n:$t("LV_REFS.k1io7l")},
  {t:'Biemiller, A., &amp; Slonim, N. (2001). Estimating root word vocabulary growth in normative and advantaged populations. <i>Journal of Educational Psychology</i>.',
-  b:'母语儿童：6 岁约 5,200、9 岁约 8,400 词根（Coxhead 等文中转引）。',
-  n:'5 岁以下没有可靠数据，所以 4,000 以下只写「不到母语 5 岁孩子」。'},
+  b:$t("LV_REFS.k122i9"),
+  n:$t("LV_REFS.k04cuk")},
  {t:'Goulden, R., Nation, P., &amp; Read, J. (1990). How large can a receptive vocabulary be? <i>Applied Linguistics</i>, 11.',
-  b:'英语母语大学生约 17,000 词族。',
-  n:'母语者的数据和学习者测法不同，只能作大概参照。'},
+  b:$t("LV_REFS.k1lawl"),
+  n:$t("LV_REFS.k1knim")},
  {t:'Nation, I. S. P. (2006). How large a vocabulary is needed for reading and listening? <i>Canadian Modern Language Review</i>, 63(1), 59–82.',
-  b:'看懂约 98% 的影视对白要 6,000～7,000 词族，看懂约 98% 的书面文章要 8,000～9,000 词族。',
-  n:'「能做到什么」的说明是按这个和欧标等级描述写的。'},
- {t:'中华人民共和国教育部. (2022). 《义务教育英语课程标准（2022 年版）》.',
-  b:'小学毕业约 500 词，初中毕业约 1,600 词。',
-  n:'国内大纲按「单词」数，一个词族通常包含好几个单词，所以同样的数字，词族数其实更难达到。'},
- {t:'教育部教育考试院. (2025). 《2026年全国硕士研究生招生考试英语（二）考试大纲（非英语专业）》.',
-  b:'考生应掌握 5,500 个左右的单词。',
-  n:'国内大纲按「单词」数，一个词族通常包含好几个单词，和词族数不能直接比。四级、六级、专八的现行官方文件里没有找到词汇数字，所以只写学段名。'},
+  b:$t("LV_REFS.k0sl47"),
+  n:$t("LV_REFS.k0lpol")},
+ {t:$t("LV_REFS.k1ym6i"),
+  b:$t("LV_REFS.k13n3r"),
+  n:$t("LV_REFS.k1y9bo")},
+ {t:$t("LV_REFS.k19o6w"),
+  b:$t("LV_REFS.k1sunh"),
+  n:$t("LV_REFS.k1we3g")},
 ];
 // 日语、韩语（按单词计；没有的格子不放进数据，整行不显示）
 const LV_JA_BANDS = [
- {lo:0,hi:800,rg:'800 以下',say:'能打招呼，认识最基础的词',jlpt:'不到 N5',cefr:'不到 A1'},
- {lo:800,hi:1500,rg:'800～1,500',say:'能看懂简单的句子，应付买东西、问路',cn:'高中日语入门',jlpt:'N5～N4',cefr:'A1～A2'},
- {lo:1500,hi:3500,rg:'1,500～3,500',say:'能就熟悉的日常话题和人交流',cn:'高中日语',jlpt:'N4～N3',cefr:'A2～B1'},
- {lo:3500,hi:6000,rg:'3,500～6,000',say:'日常交流基本没有障碍，能表达自己的想法',jlpt:'N3～N2',cefr:'B1～B2'},
- {lo:6000,hi:10000,rg:'6,000～10,000',say:'能看懂大部分新闻和日剧，能在日本上学、工作',jlpt:'N2～N1',cefr:'B2～C1'},
- {lo:10000,hi:15000,rg:'10,000～15,000',say:'能比较流畅地读小说和专业文章',jlpt:'N1',cefr:'C1'},
- {lo:15000,hi:1e9,rg:'15,000 以上',say:'读写接近日本小学高年级学生',jlpt:'N1 以上',cefr:'C1 以上',nat:'接近日本小学六年级学生（约 1.8 万～1.9 万词）',natRes:'接近日本小学六年级学生'},
+ {lo:0,hi:800,rg:$t("LV_JA_BANDS.k04sr5"),say:$t("LV_JA_BANDS.k1mxey"),jlpt:$t("LV_JA_BANDS.k1fd8v"),cefr:$t("LV_JA_BANDS.k0j6un")},
+ {lo:800,hi:1500,rg:'800～1,500',say:$t("LV_JA_BANDS.k18m34"),cn:$t("LV_JA_BANDS.k1uo1i"),jlpt:'N5～N4',cefr:'A1～A2'},
+ {lo:1500,hi:3500,rg:'1,500～3,500',say:$t("LV_JA_BANDS.k0c34a"),cn:$t("LV_JA_BANDS.k1u31j"),jlpt:'N4～N3',cefr:'A2～B1'},
+ {lo:3500,hi:6000,rg:'3,500～6,000',say:$t("LV_JA_BANDS.k10ywa"),jlpt:'N3～N2',cefr:'B1～B2'},
+ {lo:6000,hi:10000,rg:'6,000～10,000',say:$t("LV_JA_BANDS.k0ak6o"),jlpt:'N2～N1',cefr:'B2～C1'},
+ {lo:10000,hi:15000,rg:'10,000～15,000',say:$t("LV_JA_BANDS.k0fsfx"),jlpt:'N1',cefr:'C1'},
+ {lo:15000,hi:1e9,rg:$t("LV_JA_BANDS.k1ylit"),say:$t("LV_JA_BANDS.k1mfyc"),jlpt:$t("LV_JA_BANDS.k0ndzj"),cefr:$t("LV_JA_BANDS.k0jxah"),nat:$t("LV_JA_BANDS.k1bi9x"),natRes:$t("LV_JA_BANDS.k01v7l")},
 ];
 const LV_JA_REFS = [
- {t:'国際交流基金・日本国際教育支援協会. (2009). 『新しい「日本語能力試験」ガイドブック』.',
-  b:'旧考试出题标准：4 级约 800 词、3 级约 1,500 词、2 级约 6,000 词、1 级约 10,000 词。新考试 N5≈旧 4 级、N4≈旧 3 级、N3 在旧 2 级和 3 级之间、N2≈旧 2 级、N1 略高于旧 1 级（另见官网新旧对照表）。',
-  n:'新考试官方不再公布词汇数，表里是按新旧对照推的。'},
- {t:'日本語能力試験 公式サイト. 「CEFR レベル参考表示」（2024 年起印在成绩单上）.',
-  b:'N5 80 分以上为 A1，N4 90 分以上为 A2，N2 112 分以上为 B2，N1 142 分以上为 C1。',
-  n:'没有 C2。表里是按「考过这一级」粗略对应的。'},
- {t:'藤田早苗ほか. (2020). 「小・中・高校生の語彙数調査および単語親密度との関係分析」. 『言語処理学会第 26 回年次大会発表論文集』, 355–358.',
-  b:'日本小学六年级词汇量中位数约 1.8 万～1.9 万词，高二约 3.6 万～3.8 万词。',
-  n:'这项研究的数词方法和我们不一样（它的词表收了很多复合词），所以只在 1.5 万以上给一个参照，更低的没有可靠数据，不显示。'},
- {t:'中华人民共和国教育部.《普通高级中学日语课程标准（实验）》.',
-  b:'在义务教育基础上「再学习 1500 个常用词，掌握其中 1000 个」。',
-  n:'这是旧的实验版。现行版和高考日语、大学日语四六级、日语专业四八级的词汇数还没找到官方原文，所以其他档不显示国内学段。'},
+ {t:$t("LV_JA_REFS.k0s31a"),
+  b:$t("LV_JA_REFS.k12so5"),
+  n:$t("LV_JA_REFS.k0r18n")},
+ {t:$t("LV_JA_REFS.k0q9xa"),
+  b:$t("LV_JA_REFS.k0l1wm"),
+  n:$t("LV_JA_REFS.k1aaxu")},
+ {t:$t("LV_JA_REFS.k0unhq"),
+  b:$t("LV_JA_REFS.k1hwzl"),
+  n:$t("LV_JA_REFS.k09lue")},
+ {t:$t("LV_JA_REFS.k1wu4a"),
+  b:$t("LV_JA_REFS.k0t2h8"),
+  n:$t("LV_JA_REFS.k0luj7")},
 ];
 const LV_KO_BANDS = [
- {lo:0,hi:700,rg:'700 以下',say:'能打招呼，认识最基础的词',topik:'不到 1 级'},
- {lo:700,hi:1800,rg:'700～1,800',say:'能做自我介绍、点餐购物，谈家人、爱好、天气',topik:'1～2 级'},
- {lo:1800,hi:3500,rg:'1,800～3,500',say:'能打电话、提请求、使用公共设施',topik:'2～3 级'},
- {lo:3500,hi:5700,rg:'3,500～5,700',say:'日常生活和社交基本没有障碍，能谈熟悉的社会话题',topik:'3～4 级'},
- {lo:5700,hi:8000,rg:'5,700～8,000',say:'能看懂新闻里较容易的部分，能应付一般工作',topik:'4～5 级'},
- {lo:8000,hi:10600,rg:'8,000～10,600',say:'能在一定程度上用韩语做研究和专业工作',topik:'5～6 级'},
- {lo:10600,hi:1e9,rg:'10,600 以上',say:'能比较准确流畅地做专业工作，接近受过大学教育的母语者',topik:'6 级'},
+ {lo:0,hi:700,rg:$t("LV_KO_BANDS.k18umv"),say:$t("LV_KO_BANDS.k1mxey"),topik:$t("LV_KO_BANDS.k0hd9a")},
+ {lo:700,hi:1800,rg:'700～1,800',say:$t("LV_KO_BANDS.k0dsog"),topik:$t("LV_KO_BANDS.k1gaz0")},
+ {lo:1800,hi:3500,rg:'1,800～3,500',say:$t("LV_KO_BANDS.k14b8z"),topik:$t("LV_KO_BANDS.k0ftqh")},
+ {lo:3500,hi:5700,rg:'3,500～5,700',say:$t("LV_KO_BANDS.k18nvt"),topik:$t("LV_KO_BANDS.k1ool9")},
+ {lo:5700,hi:8000,rg:'5,700～8,000',say:$t("LV_KO_BANDS.k0zou3"),topik:$t("LV_KO_BANDS.k15qnq")},
+ {lo:8000,hi:10600,rg:'8,000～10,600',say:$t("LV_KO_BANDS.k0zfk5"),topik:$t("LV_KO_BANDS.k1uifj")},
+ {lo:10600,hi:1e9,rg:$t("LV_KO_BANDS.k0uu9e"),say:$t("LV_KO_BANDS.k0wy85"),topik:$t("LV_KO_BANDS.k1x6o3")},
 ];
 const LV_KO_REFS = [
- {t:'국립국어원. (2017–2018). 『국제 통용 한국어 표준 교육과정』（김정숙·이정희, 『새국어생활』 2018 年第 2 期）.',
-  b:'各级词汇 1 级 735、2 级 1,100、3 级 1,655、4 级 2,200、5 级 2,365、6 级 2,580；累计 1 级 735、2 级 1,835、3 级 3,490、4 级 5,690、5 级 8,055、6 级 10,635。',
-  n:'这套课程分 1～6 级，和 TOPIK 的 1～6 级大致平行，但官方没有写一一对应，所以是「大约」。TOPIK 和欧标没有官方对照，韩国母语者按年龄的词汇量也没有可靠的公开数据，所以韩语只列 TOPIK。'},
- {t:'국립국제교육원. 한국어능력시험（TOPIK）등급별 평가 기준.',
-  b:'1 级约 800 个基础词，2 级约 1,500～2,000 词；各级能做到什么按官方评价标准写。',
-  n:'目前转引自维基百科 TOPIK 条目，还要到 TOPIK 官网核对原文。'},
+ {t:$t("LV_KO_REFS.k1rwit"),
+  b:$t("LV_KO_REFS.k1q8zl"),
+  n:$t("LV_KO_REFS.k1gl3m")},
+ {t:$t("LV_KO_REFS.k0sbmj"),
+  b:$t("LV_KO_REFS.k0r2o8"),
+  n:$t("LV_KO_REFS.k0lpzk")},
 ];
 // 每种语言：结果页各行、详情页各行（[名称, 内容, 参考序号]），缺的整行不显示
 const LV_LANGS = {
-  en: { bands: LV_BANDS, refs: LV_REFS, note: "按词族计，和测试一致。考试分数、母语年龄、国内学段都是大约的对照。",
-    res: b => [["国内学段", b.cn], ["考试", `雅思 ${b.ielts} · 托福 ${b.toefl} · 欧标 ${b.cefr}`], ["相当于", b.natRes || b.nat.replace("母语", "英语母语")]],
-    det: b => [["国内学段", b.cn, b.cnR], ["欧标", b.cefr, b.cefrR], ["雅思", b.ielts, b.ieltsR], ["托福", b.toefl + (b.toeflOld ? `（旧版${b.toeflOld}）` : ""), b.toeflR], ["母语对照", b.nat, b.natR]], sayR: b => b.sayR },
-  ja: { bands: LV_JA_BANDS, refs: LV_JA_REFS, note: "按单词计，和测试一致。考试等级、母语对照都是大约的对照。",
-    res: b => [["国内学段", b.cn], ["考试", `日语能力考试 ${b.jlpt} · 欧标 ${b.cefr}`], ["相当于", b.natRes]],
-    det: b => [["国内学段", b.cn, [4]], ["日语能力考试", b.jlpt, [1]], ["欧标", b.cefr, [2]], ["母语对照", b.nat, [3]]], sayR: () => [] },
-  ko: { bands: LV_KO_BANDS, refs: LV_KO_REFS, note: "按单词计，和测试一致。考试等级是大约的对照。",
-    res: b => [["考试", `韩国语能力考试（TOPIK）${b.topik}`]], det: b => [["TOPIK", b.topik, [1]]], sayR: () => [2] },
+  en: { bands: LV_BANDS, refs: LV_REFS, note: $t("LV_LANGS.k1sm95"),
+    res: b => [[$t("res.k1n8t8"), b.cn], [$t("res.k1ce9o"), $t("res.k0nirq", { ielts: b.ielts, toefl: b.toefl, cefr: b.cefr })], [$t("res.k0tcld"), b.natRes || b.nat.replace("母语", $t("res.k1fdc2"))]],
+    det: b => [[$t("det.k1n8t8"), b.cn, b.cnR], [$t("det.k0feu6"), b.cefr, b.cefrR], [$t("det.k10rzh"), b.ielts, b.ieltsR], [$t("det.k157cn"), b.toefl + (b.toeflOld ? $t("det.k0c5gl", { toeflOld: b.toeflOld }) : ""), b.toeflR], [$t("det.k1n8mm"), b.nat, b.natR]], sayR: b => b.sayR },
+  ja: { bands: LV_JA_BANDS, refs: LV_JA_REFS, note: $t("LV_LANGS.k077ib"),
+    res: b => [[$t("res.k1n8t8"), b.cn], [$t("res.k1ce9o"), $t("res.k11jwb", { jlpt: b.jlpt, cefr: b.cefr })], [$t("res.k0tcld"), b.natRes]],
+    det: b => [[$t("det.k1n8t8"), b.cn, [4]], [$t("det.k0krgu"), b.jlpt, [1]], [$t("det.k0feu6"), b.cefr, [2]], [$t("det.k1n8mm"), b.nat, [3]]], sayR: () => [] },
+  ko: { bands: LV_KO_BANDS, refs: LV_KO_REFS, note: $t("LV_LANGS.k0hs30"),
+    res: b => [[$t("res.k1ce9o"), $t("res.k01huz", { topik: b.topik })]], det: b => [["TOPIK", b.topik, [1]]], sayR: () => [2] },
 };
 const lvL = () => LV_LANGS[curLang] || LV_LANGS.en;
 const lvBandOf = v => lvL().bands.findIndex(b => v >= b.lo && v < b.hi);
 const lvVal = r => r.lo != null && r.hi != null && rangeOnly(r) ? (r.lo + r.hi) / 2 : r.est; // 只显示范围时用中间值落档
 function lvCardHTML(r) {
   const L = lvL(), b = L.bands[lvBandOf(lvVal(r))]; if (!b) return "";
-  return `<div class="card lv"><div class="say">${b.say}</div>
-    ${L.res(b).filter(x => x[1]).map(x => `<div class="lvkv"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}
-    <button class="lv-more" id="lv-more">了解更多<i>›</i></button></div>`;
+  return `<div class="card lv"><div class="say">${b.say}</div>\n    ${L.res(b).filter(x => x[1]).map(x => `<div class="lvkv"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}\n    <button class="lv-more" id="lv-more">${$t("lvCardHTML.k1wnv4")}</button></div>`;
 }
 // 详情页：从右推入（加一条浏览记录，返回键回结果页），自己那一档高亮并滚到；[n] 跳到参考资料并展开
 let closeLvd = null;
@@ -2475,14 +2429,10 @@ function openLevels(v) {
   if (closeLvd) return;
   const me = lvBandOf(v), rm = reduceMotion(), L = lvL();
   const rf = a => a.map(n => `<sup class="rf" data-r="${n}">[${n}]</sup>`).join("");
-  const el = document.createElement("div"); el.className = "lvd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "词汇量水平对照");
-  el.innerHTML = `<div class="lvd-top"><button class="lvd-back" aria-label="返回">‹</button><h1>词汇量水平对照</h1></div>
-    <div class="lvd-in"><div class="note">${L.note}</div>
-    ${L.bands.map((b, i) => `<div class="card lvband${i === me ? " me" : ""}" id="lvb${i}"><div class="h"><span class="rg">${b.rg}</span>${i === me ? `<span class="lvtag">你的水平</span>` : ""}</div>
+  const el = document.createElement("div"); el.className = "lvd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", $t("openLevels.k1b5de"));
+  el.innerHTML = `<div class="lvd-top"><button class="lvd-back" aria-label="${$t("openLevels.k0omyt")}">‹</button><h1>${$t("openLevels.k1b5de")}</h1></div>\n    <div class="lvd-in"><div class="note">${L.note}</div>\n    ${L.bands.map((b, i) => `<div class="card lvband${i === me ? " me" : ""}" id="lvb${i}"><div class="h"><span class="rg">${b.rg}</span>${i === me ? `<span class="lvtag">${$t("openLevels.k11xax")}</span>` : ""}</div>
       <div class="say">${b.say}${rf(L.sayR(b) || [])}</div>
-      <dl>${L.det(b).filter(x => x[1]).map(x => `<dt>${x[0]}</dt><dd>${x[1]}${rf(x[2] || [])}</dd>`).join("")}</dl></div>`).join("")}
-    <h3 class="sec">参考资料</h3>
-    <div class="card refs">${L.refs.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p><b>依据：</b>${r.b}</p><p><b>注意：</b>${r.n}</p></div></div></div>`).join("")}</div></div>`;
+      <dl>${L.det(b).filter(x => x[1]).map(x => `<dt>${x[0]}</dt><dd>${x[1]}${rf(x[2] || [])}</dd>`).join("")}</dl></div>`).join("")}\n    <h3 class="sec">${$t("openLevels.k1hr6s")}</h3>\n    <div class="card refs">${L.refs.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p>${$t("openLevels.k18sv9", { b: r.b })}</p><p>${$t("openLevels.k1hbez", { n: r.n })}</p></div></div></div>`).join("")}</div></div>`;
   document.body.append(el);
   const main = $("main"), anim = (n, k, o) => rm ? null : n.animate(k, o);
   anim(el, [{ transform: "translateX(100%)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" });
@@ -2514,13 +2464,7 @@ function openLevels(v) {
 }
 function showTestResult(r) {
   const b = bookById(conf().book), chain = r.kind === "basic" && advNext === r.testId; // chain：从「请先完成基础测试」过来做的基础测试，主按钮是「继续进阶测试」
-  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${rangeOnly(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
-      ${rangeOnly(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}</div>
-    ${lvCardHTML(r)}
-    ${chain ? `<button id="to-adv" class="big">继续进阶测试</button>` : ""}
-    ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">按测验结果去除</button>` : ""}
-    <button id="to-books" class="${chain || (r.kind !== "basic" && b && curLang !== "ja") ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
-    ${r.kind === "basic" && !chain ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}${repeatsHTML(r)}`;
+  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${rangeOnly(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>\n      ${rangeOnly(r) ? "" : `<div class="muted">${$t("showTestResult.k1u5ai", { p: r.lo.toLocaleString(), p2: r.hi.toLocaleString() })}</div>`}</div>\n    ${lvCardHTML(r)}\n    ${chain ? `<button id="to-adv" class="big">${$t("showTestResult.k0shzq")}</button>` : ""}\n    ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">${$t("showTestResult.k0yb97")}</button>` : ""}\n    <button id="to-books" class="${chain || (r.kind !== "basic" && b && curLang !== "ja") ? "ghost" : "big"}" style="width:100%;margin-top:10px">${$t("showTestResult.k17b8o")}</button>\n    ${r.kind === "basic" && !chain ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">${$t("showTestResult.k0idg1")}</button>` : ""}${repeatsHTML(r)}`;
   $("#rep-more")?.addEventListener("click", () => { const d = $("#rep-list"); d.hidden = !d.hidden; });
   $("#lv-more")?.addEventListener("click", () => openLevels(lvVal(r)));
   $("#to-books").onclick = () => { location.hash = "#/lex"; };
@@ -2538,8 +2482,7 @@ function repeatsHTML(r) {
   const seen = new Map(); for (const x of others) for (const w of new Set(wordsOf(x))) { if (!seen.has(w)) seen.set(w, []); seen.get(w).push(x); }
   const hit = [...new Set(mine)].filter(w => seen.has(w));
   const when = x => `${TEST_KINDS[x.kind] || x.kind} ${new Date(x.completedAt || 0).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
-  return `<div class="card" style="margin-top:10px"><button id="rep-more" class="ghost" style="width:100%">本次 ${mine.length} 题里有 ${hit.length} 个词在以前的 ${others.length} 次测试里出现过${dupIn ? `；本次内部重复 ${dupIn} 个` : ""}${sameId !== 1 ? `；这次测试存了 ${sameId} 份` : ""}</button>
-    <div id="rep-list" hidden>${hit.map(w => `<div class="muted" style="margin-top:6px"><b>${esc(w)}</b>：${seen.get(w).map(when).join("、")}</div>`).join("") || `<div class="muted">没有</div>`}</div></div>`;
+  return `<div class="card" style="margin-top:10px"><button id="rep-more" class="ghost" style="width:100%">${$t("repeatsHTML.k1va7d", { length: mine.length, length2: hit.length, length3: others.length, p: dupIn ? $t("repeatsHTML.k1hb9h", { dupIn }) : "", p2: sameId !== 1 ? $t("repeatsHTML.k1i9cm", { sameId }) : "" })}</button>\n    <div id="rep-list" hidden>${hit.map(w => `<div class="muted" style="margin-top:6px"><b>${esc(w)}</b>：${seen.get(w).map(when).join("、")}</div>`).join("") || `<div class="muted">${$t("repeatsHTML.k0w9x5")}</div>`}</div></div>`;
 }
 
 // ---------- 单词本（底部 tab）：只放用户自己的生词 ----------
@@ -2571,23 +2514,20 @@ async function booksView(g) {
   document.body.classList.toggle("vb-editing", !!edit);
   const shown = x => vb.all || vb.open.has(x.w);
   const allOn = edit && edit.size === list.length;
-  V().innerHTML = !list.length ? `<div class="card empty top-gap">暂无单词</div>`
-    : edit ? `<div class="vb-head vb-edit-head"><button class="ghost small" id="vb-cancel">取消</button><span class="muted grow center">已选择 ${edit.size} 个</span><button class="ghost small" id="vb-pick-all">${allOn ? "取消全选" : "全选"}</button></div>
-    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${vbHead(x)}</b><span class="vb-m"></span></div>`).join("")}</div>
-    <div class="vb-bar"><button id="vb-remove" class="danger" ${edit.size ? "" : "disabled"}>移出单词本（${edit.size}）</button></div>`
-    : `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="显示全部释义" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${list.length} 个单词</span></div>
-    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="显示释义" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${vbHead(x)}</b><span class="vb-m"><span>${esc(x.mean) || "（无释义）"}</span></span></div>`).join("")}</div>`;
+  V().innerHTML = !list.length ? `<div class="card empty top-gap">${$t("booksView.k1tue3")}</div>`
+    : edit ? `<div class="vb-head vb-edit-head"><button class="ghost small" id="vb-cancel">${$t("booksView.k1589w")}</button><span class="muted grow center">${$t("booksView.k1vr1a", { size: edit.size })}</span><button class="ghost small" id="vb-pick-all">${allOn ? $t("booksView.k1yw46") : $t("booksView.k1yb2s")}</button></div>\n    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${vbHead(x)}</b><span class="vb-m"></span></div>`).join("")}</div>\n    <div class="vb-bar"><button id="vb-remove" class="danger" ${edit.size ? "" : "disabled"}>${$t("booksView.k0j3zr", { size: edit.size })}</button></div>`
+    : `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="${$t("booksView.k0s0ym")}" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${$t("booksView.k08ean", { length: list.length })}</span></div>\n    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="${$t("booksView.k0inpi")}" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${vbHead(x)}</b><span class="vb-m"><span>${esc(x.mean) || $t("booksView.k0aj4g")}</span></span></div>`).join("")}</div>`;
   if (edit) {
     $("#vb-cancel").onclick = () => { sfx("click"); vbExitEdit(); };
     $("#vb-pick-all").onclick = () => { sfx("click"); if (allOn) edit.clear(); else list.forEach(x => edit.add(x.w)); booksView(view.gen); };
     $("#vb-remove").onclick = async () => {
       const words = new Set(edit); if (!words.size) return;
       const c0 = store.ctx();
-      if (!(await confirmBox(`确定将选中的 ${words.size} 个单词移出单词本？`, "移出"))) return;
+      if (!(await confirmBox($t("onclick.k06k1m", { size: words.size }), $t("onclick.k0ycmy")))) return;
       // 同一个词可能有几张卡（刷题 App 加的写法不同）：都移出，否则这个词还会留在单词本里。只改单词本，不动学习进度和例句
       const ids = vocabCards().filter(c => words.has(cardWord(c))).map(c => c.id);
       inCtx(c0, () => remove(ids));
-      toast(`已移出 ${words.size} 个单词`);
+      toast($t("onclick.k0kws1", { size: words.size }));
       vbExitEdit();
     };
     V().onclick = ev => {
@@ -2640,7 +2580,7 @@ const ICON = {
   eyeOff: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>`,
 };
 // 词性释义：每个词性一行，词性（n. v. adj. …）单独标出；right：四选一的正确项那一行，答题后标出
-const meanHTML = (mean, right) => (mean || "（无释义）").split("\n").map(l => { const m = l.match(/^((?:[a-z]+\.\s*)+)(.*)$/); const h = m ? `<span class="pos">${esc(m[1].trim())}</span>${esc(m[2])}` : esc(l); return `<div class="pl${right && l === right ? " mean-right" : ""}">${h}</div>`; }).join("");
+const meanHTML = (mean, right) => (mean || $t("meanHTML.k0aj4g")).split("\n").map(l => { const m = l.match(/^((?:[a-z]+\.\s*)+)(.*)$/); const h = m ? `<span class="pos">${esc(m[1].trim())}</span>${esc(m[2])}` : esc(l); return `<div class="pl${right && l === right ? " mean-right" : ""}">${h}</div>`; }).join("");
 const glossHTML = s => s.x?.length ? `<div class="gloss">${s.x.map(([w, m]) => `<span><i>${esc(headOf(w))}</i> ${esc(m)}</span>`).join("")}</div>` : "";
 // 单词卡片：单词行（点单词朗读，右上角书签 = 加入 / 移出单词本）→「标记为已掌握」→ 分栏组（本句 / 释义 / 词根词源 / 例句，不显示栏名，栏与栏紧贴，一条分隔线）
 // o.cur：本句释义（答题后）；o.right：四选一正确项；o.noEx：不显示例句栏
@@ -2674,21 +2614,21 @@ function meanSecHTML(e, o = {}) {
   if (useBrief && !enBrief) loadEnBrief();
   const brief = useBrief ? enBrief?.[e.w] : "";
   const first = o.cur || firstSense(e.mean), open = !!settings.meanOpen;
-  if (!first && !brief) return `<div class="wsec ws-mean"><div class="mean-first muted">（无释义）</div></div>`;
-  return `<div class="wsec ws-mean"${useBrief && !enBrief ? ` data-brief="${esc(e.w)}"` : ""}><div class="ety-row"><div class="mean-first${brief ? " mean-brief" : ""}">${brief ? briefHTML(brief) : esc(first)}</div><button class="icon-btn s-btn mean-eye" aria-label="${open ? "隐藏词典释义" : "显示词典释义"}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button></div>
+  if (!first && !brief) return `<div class="wsec ws-mean"><div class="mean-first muted">${$t("meanSecHTML.k0aj4g")}</div></div>`;
+  return `<div class="wsec ws-mean"${useBrief && !enBrief ? ` data-brief="${esc(e.w)}"` : ""}><div class="ety-row"><div class="mean-first${brief ? " mean-brief" : ""}">${brief ? briefHTML(brief) : esc(first)}</div><button class="icon-btn s-btn mean-eye" aria-label="${open ? $t("meanSecHTML.k02bms") : $t("meanSecHTML.k0y5ju")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button></div>
     <div class="wbody mean mean-more"${open ? "" : " hidden"}>${meanHTML(e.mean, o.right)}</div></div>`;
 }
 document.addEventListener("click", ev => {
   if (!ev.target.closest?.(".mean-eye")) return;
   settings.meanOpen = !settings.meanOpen; saveSettings(); sfx("click");
   const open = settings.meanOpen;
-  for (const sec of $$(".ws-mean")) { const b = $(".mean-eye", sec), m = $(".mean-more", sec); if (!b || !m) continue; m.hidden = !open; b.innerHTML = open ? ICON.eyeOn : ICON.eyeOff; b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-label", open ? "隐藏词典释义" : "显示词典释义"); }
+  for (const sec of $$(".ws-mean")) { const b = $(".mean-eye", sec), m = $(".mean-more", sec); if (!b || !m) continue; m.hidden = !open; b.innerHTML = open ? ICON.eyeOn : ICON.eyeOff; b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-label", open ? $t("top.k02bms") : $t("top.k0y5ju")); }
 });
 // 词频背单词（#130）：一个词族一张卡，卡上列出同族词（最多 8 个）
 function famHTML(w) {
   if (!isFamBook(conf().book)) return "";
   const m = famMembers(w); if (!m.length) return "";
-  return `<div class="wsec ws-fam muted">同族词：${m.slice(0, 8).map(esc).join("、")}${m.length > 8 ? ` 等 ${m.length} 个` : ""}</div>`;
+  return `<div class="wsec ws-fam muted">${$t("famHTML.k1qt4l", { p: m.slice(0, 8).map(esc).join("、"), p2: m.length > 8 ? ` ${$t("famHTML.k0odn3", { length: m.length })}` : "" })}</div>`;
 }
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
@@ -2713,16 +2653,16 @@ function studySents(w) {
 }
 // 未登录（AI 要登录才能用）：写明显示不了的是什么，整行可点，去账号页登录；返回回到原来的页面（#122）
 const needLogin = () => { const A = aiConf(); return !A.off && A.why === "请先登录"; };
-const loginRow = what => `<a class="login-row" href="#/settings/account" data-press="row">未登录，无法显示${what}<span aria-hidden="true">›</span></a>`;
+const loginRow = what => `<a class="login-row" href="#/settings/account" data-press="row">${$t("loginRow.k1lavm", { what })}<span aria-hidden="true">›</span></a>`;
 document.addEventListener("click", e => { const a = e.target.closest?.(".login-row"); if (!a) return; e.preventDefault(); e.stopPropagation(); location.hash = "#/settings/account"; }, true);
-const whyNoSentHTML = (w, cls = "") => needLogin() ? loginRow("例句") : `<p class="muted ${cls}">${esc(whyNoSent(w))}</p>`;
+const whyNoSentHTML = (w, cls = "") => needLogin() ? loginRow($t("whyNoSentHTML.k0lwqy")) : `<p class="muted ${cls}">${esc(whyNoSent(w))}</p>`;
 // 没有例句时的原因
 // 日语第一次生成例句前要下载分词词典（约 18MB），这期间提示下载；失败时显示原因和「重试」（走例句生成失败的流程）
-const genWaitText = () => (jaTokWait ? "正在下载日语词典（约 18 MB，只下载一次）…" : "生成中…");
+const genWaitText = () => (jaTokWait ? $t("genWaitText.k0ej28") : $t("genWaitText.k0ifye"));
 function whyNoSent(w) {
   const A = aiConf(); const d = wgsOf(w);
-  return A.off ? "AI 未启用" : A.why ? A.why : gen.failed.has(w) ? "例句生成失败：" + gen.failed.get(w).msg : gen.noKey ? gen.err || "未设置 API 密钥"
-    : d.short && d.shortMax === conf().maxExtra ? d.short : "暂无例句";
+  return A.off ? $t("whyNoSent.k1y3e7") : A.why ? A.why : gen.failed.has(w) ? $t("whyNoSent.k0ytef") + gen.failed.get(w).msg : gen.noKey ? gen.err || $t("whyNoSent.k0x0ia")
+    : d.short && d.shortMax === conf().maxExtra ? d.short : $t("whyNoSent.k1pypo");
 }
 const canRetryGen = w => !aiConf().off && !aiConf().why && (gen.failed.has(w) || gen.noKey);
 function retryGen(w) { gen.failed.delete(w); gen.err = ""; gen.noKey = false; urgentSentences(w); }
@@ -2741,11 +2681,7 @@ function renderSentList(w, cur, alive, study) {
   }
   const pending = needsGen(w) && genPending(w) && ss.length < 3;
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
-  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}" data-en="${esc(s.en)}">
-      <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="显示释义和译文" aria-expanded="false">${ICON.eyeOff}</button></div>
-      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}
-      <div class="s-more" hidden>${s.m ? `<div class="s-m">本句：${esc(s.m)}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>
-      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">重试</button>` : ""}`);
+  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
@@ -2755,7 +2691,7 @@ function renderSentList(w, cur, alive, study) {
     const setOpen = on => {
       el.classList.toggle("open", on); more.hidden = !on;
       eye.innerHTML = on ? ICON.eyeOn : ICON.eyeOff; eye.setAttribute("aria-expanded", String(on));
-      eye.setAttribute("aria-label", on ? "隐藏释义和译文" : "显示释义和译文");
+      eye.setAttribute("aria-label", on ? $t("setOpen.k1o1ju") : $t("setOpen.k08vmx"));
     };
     eye.onclick = () => { setOpen(!el.classList.contains("open")); fillZh(); };
     if (open.has(s.en)) setOpen(true);
@@ -2815,8 +2751,8 @@ function openWordSheet(tk, guard) {
   const known = !!(w && dict.byWord.has(w));
   const m = document.createElement("div"); m.className = "wsheet-mask";
   m.innerHTML = `<div class="wsheet" role="dialog" aria-label="${esc(known ? w : raw)}"><div class="wsheet-bar"></div>
-    ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">查看完整卡片</a>`
-      : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">词库中没有这个词</p>`}</div>`;
+    ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">${$t("openWordSheet.k1yavb")}</a>`
+      : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">${$t("openWordSheet.k0qwh0")}</p>`}</div>`;
   // 关闭：弹层 200ms 滑出（滑出期间换成 -out 类名，不再算打开的弹层）；减少动态效果时直接去掉
   let rel = null;
   const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
@@ -2846,9 +2782,9 @@ async function wordView(g, raw) {
   const my = ++cardGen; const alive = () => my === cardGen && g === view.gen;
   if (validSentences(w).length < 3) urgentSentences(w);
   const p = progOf(w);
-  V().innerHTML = `<div class="card word-card study-card">${wordCardHTML(w, `<button id="w-known" class="act act-known">${p?.known ? "取消已掌握" : "✓ 标记为已掌握"}</button>`, { vbId: "w-vb" })}</div>`;
+  V().innerHTML = `<div class="card word-card study-card">${wordCardHTML(w, `<button id="w-known" class="act act-known">${p?.known ? $t("wordView.k19e9g") : $t("wordView.k0524r")}</button>`, { vbId: "w-vb" })}</div>`;
   { const sw = $(".say-w"); sw.onclick = () => say(w, false, sw); }
-  $("#w-known").onclick = () => { sfx("click"); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast("已更新"); wordView(view.gen, w); };
+  $("#w-known").onclick = () => { sfx("click"); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); wordView(view.gen, w); };
   bindVbBtn(w, "w-vb");
   renderSentList(w, null, alive, true);
   refreshNotes();
@@ -2858,51 +2794,44 @@ async function wordView(g, raw) {
 // ---------- 选择词库（首页当前词库的「⋯」）----------
 let lexTab = ""; // 选择词库页停在哪一类：exam / fam（#130），这次打开 App 期间记住
 async function lexView(g) {
-  setTop("#/plan", "选择词库"); setTab("home");
+  setTop("#/plan", $t("lexView.k17b8o")); setTab("home");
   if (!(await needDict(g))) return;
   const cur = bookById(conf().book)?.id;
   // 最上面单独一块「当前词库」（使用中），下面「其他词库」（选择）；不再有「详情」页（创始人 2026-12-16，#126）
-  const row = b => { const st = bookStats(b.id), on = b.id === cur; return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}">
-      <div class="grow"><h3>${esc(b.name)}</h3>
-      <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div></div>
-      ${on ? `<button class="small bk-pick" disabled>使用中</button>` : `<button class="ghost small bk-pick">选择</button>`}</div>`; };
+  const row = b => { const st = bookStats(b.id), on = b.id === cur; return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}">\n      <div class="grow"><h3>${esc(b.name)}</h3>\n      <div class="stats"><span>${$t("row.k15d0j", { total: st.total })}</span><span>${$t("row.k04c2m", { learning: st.learning })}</span><span>${$t("row.k0yfeo", { mastered: st.mastered })}</span><span>${$t("row.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("row.k06559", { removed: st.removed })}</span>` : ""}</div></div>\n      ${on ? `<button class="small bk-pick" disabled>${$t("row.k0kr2h")}</button>` : `<button class="ghost small bk-pick">${$t("row.k0qlsw")}</button>`}</div>`; };
   const bs = books(), curB = bs.find(b => b.id === cur);
   // 英语：顶部切换「考试背单词 / 词频背单词」（#130）；默认停在当前词库所在的那一类
   const hasFam = bs.some(b => b.fam);
   if (!hasFam) lexTab = "exam"; else if (!lexTab) lexTab = isFamBook(cur) ? "fam" : "exam";
   const others = bs.filter(b => b.id !== cur && (!hasFam || (lexTab === "fam") === !!b.fam));
   const famRow = b => row(b).replace("</h3>", `</h3><div class="muted bk-range">${esc(b.range)}</div>`);
-  V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">考试背单词</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">词频背单词</button></div>` : ""}
-    ${curB ? `<div class="section-title">当前词库</div>${curB.fam ? famRow(curB) : row(curB)}` : ""}
-    ${lexTab === "fam" ? FAM_STAGES.map(([st]) => { const list = others.filter(b => b.name.startsWith(st + "阶段")); return list.length ? `<div class="section-title">${st}阶段</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">按 BNC/COCA 词族表（Nation, 2017）的词频排列，一个词族一张卡</p>`
-      : `<div class="section-title">其他词库</div>${others.map(row).join("")}
-    <div class="section-title">新建词库</div>
-    <div class="card"><label>名称</label><input id="cb-name">
-      <label>单词</label><textarea id="cb-words" rows="5" placeholder="abandon&#10;give up = 放弃&#10;photosynthesis = 光合作用"></textarea>
-      <button id="cb-add" style="width:100%;margin-top:10px">创建</button><p class="muted" id="cb-msg"></p></div>`}`;
+  V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">${$t("lexView.k0nyhs")}</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">${$t("lexView.k15cib")}</button></div>` : ""}
+    ${curB ? `<div class="section-title">${$t("lexView.k1cj30")}</div>${curB.fam ? famRow(curB) : row(curB)}` : ""}
+    ${lexTab === "fam" ? FAM_STAGES.map(([st]) => { const list = others.filter(b => b.name.startsWith(st + $t("list.k0czrv"))); return list.length ? `<div class="section-title">${$t("lexView.k1kdh6", { st })}</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
+      : `<div class="section-title">${$t("lexView.k1xvqk")}</div>${others.map(row).join("")}\n    <div class="section-title">${$t("lexView.k0kkaz")}</div>\n    <div class="card"><label>${$t("lexView.k0hzx9")}</label><input id="cb-name">\n      <label>${$t("lexView.k0xvz5")}</label><textarea id="cb-words" rows="5" placeholder="${$t("lexView.k188td")}"></textarea>\n      <button id="cb-add" style="width:100%;margin-top:10px">${$t("lexView.k0khvw")}</button><p class="muted" id="cb-msg"></p></div>`}`;
   $$(".lex-tabs button").forEach(t => t.onclick = () => { if (lexTab === t.dataset.t) return; lexTab = t.dataset.t; lexView(g); });
   V().onclick = ev => {
     if (ev.target.closest("a")) return;
     const row = ev.target.closest(".bookrow"); if (!row || row.classList.contains("cur")) return;
-    if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换"); topUp(); } // 换词库：立即为新词库接下来的词准备例句
+    if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast($t("onclick.k1lbuw")); topUp(); } // 换词库：立即为新词库接下来的词准备例句
     goHome(); // 选完直接回主页（创始人 2026-12-16），返回键不再回到学习计划页、选择词库页
   };
   if ($("#cb-add")) $("#cb-add").onclick = () => {
-    const name = $("#cb-name").value.trim() || "自定义词库";
+    const name = $("#cb-name").value.trim() || $t("name.k1qpi7");
     const { words, m } = parseWordList($("#cb-words").value);
-    if (!words.length) { $("#cb-msg").textContent = "请输入单词"; return; }
+    if (!words.length) { $("#cb-msg").textContent = $t("onclick.k1rxru"); return; }
     const id = "wgc_" + uid();
     put("wgc", id, { name, lang: curLang, words, m, at: Date.now() });
     setConf({ book: id });
-    toast(`已创建（${words.length} 条）`);
+    toast($t("onclick.k1fg62", { length: words.length }));
     topUp();
     goHome(); // 新建后直接作为当前词库，回主页
   };
 }
 
 // 词库详情：浏览、筛选、撤销「已掌握」、把不会出现的词找回来学
-const STATUS_NAME = { new: "未学习", "new-inferred": "未学习", learning: "学习中", due: "待复习", mastered: "已掌握", known: "未学习", inferred: "未学习", removed: "已去除" };
-const GROUPS = { all: "全部", new: "未学习", learning: "学习中", mastered: "已掌握", removed: "已去除", outside: "词库外" };
+const STATUS_NAME = { new: $t("STATUS_NAME.k15y4i"), "new-inferred": $t("STATUS_NAME.k15y4i"), learning: $t("STATUS_NAME.k1emap"), due: $t("STATUS_NAME.k0y3xx"), mastered: $t("STATUS_NAME.k1mc8y"), known: $t("STATUS_NAME.k15y4i"), inferred: $t("STATUS_NAME.k15y4i"), removed: $t("STATUS_NAME.k1h5fz") };
+const GROUPS = { all: $t("GROUPS.k0q6w6"), new: $t("GROUPS.k15y4i"), learning: $t("GROUPS.k1emap"), mastered: $t("GROUPS.k1mc8y"), removed: $t("GROUPS.k1h5fz"), outside: $t("GROUPS.k1oz54") };
 const inGroup = (k, x) => k === "all" || (k === "new" && (x.st.startsWith("new") || x.st === "known" || x.st === "inferred")) || (k === "learning" && (x.st === "learning" || x.st === "due")) || (k === "mastered" && x.st === "mastered") || (k === "removed" && x.st === "removed") || (k === "outside" && !x.inDict);
 // ---------- 词库详情 ----------
 async function bookView(g, id) {
@@ -2917,31 +2846,31 @@ async function bookView(g, id) {
   // 已去除的词：按词频段整段恢复
   const remBands = filt === "removed" ? C.BANDS.map(([a, z], i) => ({ i, a, z, ws: shown.filter(x => { const r = dict.byWord.get(x.w)?.rank; return r >= a && r <= z; }).map(x => x.w) })).filter(x => x.ws.length) : [];
   V().innerHTML = `<div class="chips">${groups.map(([k, v]) => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${v} ${cnt(k)}</button>`).join("")}</div>
-    ${filt === "removed" && shown.length ? `<div class="card"><button id="rm-all" class="ghost" style="width:100%">全部恢复</button>${remBands.map(x => `<div class="list-item"><div class="grow">第 ${x.a.toLocaleString()}–${x.z.toLocaleString()} 名 · ${x.ws.length} 个</div><button class="ghost small" data-rb="${x.i}">恢复这一段</button></div>`).join("")}</div>`
-      : knownInfo().last ? `<button id="go-remove" class="ghost" style="width:100%;margin-bottom:10px">按测验结果去除</button>` : ""}
-    <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${x.inDict ? headHTML(x.w) : esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || "（无释义）"}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">无</div>`}
-    ${shown.length > 300 ? `<p class="muted center">仅显示前 300 条</p>` : ""}</div>
-    ${b.custom ? `<button id="del-book" class="ghost small">删除词库</button>` : ""}`;
+    ${filt === "removed" && shown.length ? `<div class="card"><button id="rm-all" class="ghost" style="width:100%">${$t("bookView.k058ci")}</button>${remBands.map(x => `<div class="list-item"><div class="grow">${$t("bookView.k0s4h0", { p: x.a.toLocaleString(), p2: x.z.toLocaleString(), length: x.ws.length })}</div><button class="ghost small" data-rb="${x.i}">${$t("bookView.k0flfc")}</button></div>`).join("")}</div>`
+      : knownInfo().last ? `<button id="go-remove" class="ghost" style="width:100%;margin-bottom:10px">${$t("bookView.k0yb97")}</button>` : ""}
+    <div class="card wl">${shown.slice(0, 300).map(x => `<div class="list-item" data-w="${esc(x.w)}"><div class="grow"><b>${x.inDict ? headHTML(x.w) : esc(x.raw)}</b> <span class="muted">${esc(shortMean(entry(x.w))) || $t("bookView.k0aj4g")}</span></div><span class="tag ${x.st === "mastered" ? "okt" : ""}">${STATUS_NAME[x.st]}</span></div>`).join("") || `<div class="empty">${$t("bookView.k0s6w7")}</div>`}
+    ${shown.length > 300 ? `<p class="muted center">${$t("bookView.k198e1")}</p>` : ""}</div>
+    ${b.custom ? `<button id="del-book" class="ghost small">${$t("bookView.k0ohpl")}</button>` : ""}`;
   V().onclick = async ev => {
     const f = ev.target.closest("[data-f]"); if (f) { view.filter = f.dataset.f; bookView(view.gen, id); return; }
     if (ev.target.closest("#go-remove")) { location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; return; }
-    if (ev.target.closest("#rm-all")) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(b.id, shown.map(x => x.w))); toast("已恢复"); bookView(view.gen, id); return; }
-    const rb = ev.target.closest("[data-rb]"); if (rb) { const x = remBands.find(y => y.i === +rb.dataset.rb); const c0 = store.ctx(); inCtx(c0, () => restoreWords(b.id, x.ws)); toast("已恢复"); bookView(view.gen, id); return; }
+    if (ev.target.closest("#rm-all")) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(b.id, shown.map(x => x.w))); toast($t("onclick.k0ur91")); bookView(view.gen, id); return; }
+    const rb = ev.target.closest("[data-rb]"); if (rb) { const x = remBands.find(y => y.i === +rb.dataset.rb); const c0 = store.ctx(); inCtx(c0, () => restoreWords(b.id, x.ws)); toast($t("onclick.k0ur91")); bookView(view.gen, id); return; }
     const row = ev.target.closest("[data-w]"); if (!row) return;
     const w = row.dataset.w; const st = wordStatus(w, b.id);
     const acts = [];
-    if (st === "removed") acts.push(["恢复", () => restoreWords(b.id, [w])]);
-    if (st === "mastered" && progOf(w)?.known) acts.push(["取消已掌握", () => unmarkKnown(w)]);
-    if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学习", () => relearn(w)]);
-    if (st !== "mastered") acts.push(["标记为已掌握", () => markKnown(w)]);
-    acts.push(["朗读", () => say(w)]);
+    if (st === "removed") acts.push([$t("onclick.k13bnw"), () => restoreWords(b.id, [w])]);
+    if (st === "mastered" && progOf(w)?.known) acts.push([$t("onclick.k19e9g"), () => unmarkKnown(w)]);
+    if (st === "mastered" || st === "known" || st === "inferred") acts.push([$t("onclick.k1h71p"), () => relearn(w)]);
+    if (st !== "mastered") acts.push([$t("onclick.k16goz"), () => markKnown(w)]);
+    acts.push([$t("onclick.k1g89t"), () => say(w)]);
     const c0 = store.ctx();
     const i = await menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0]));
-    if (i >= 0) { inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== "朗读") { toast("已更新"); bookView(view.gen, id); } }
+    if (i >= 0) { inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== $t("onclick.k1g89t")) { toast($t("onclick.k0smvw")); bookView(view.gen, id); } }
   };
   $("#del-book")?.addEventListener("click", async () => {
     const c0 = store.ctx();
-    if (!(await confirmBox("确定删除此词库？", "删除"))) return;
+    if (!(await confirmBox($t("bookView.k113d7"), $t("bookView.k1t2vi")))) return;
     inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: DEF_BOOK[curLang] }); }); goBack("#/lex");
   });
 }
@@ -2951,60 +2880,56 @@ async function bookView(g, id) {
 // 去除的词不算已掌握、不进学习统计、不影响词汇量；不改学习记录、不影响其他词库。正在进行的一轮不受影响，从下一轮生效。日语不提供（教研）。
 function saveRemoved(bookId, words, L = curLang) { put("wgk", idOf("wgk", L, bookId), VP.removeRecord(words)); }
 function restoreWords(bookId, ws) { const drop = new Set(ws); saveRemoved(bookId, [...removedFor(bookId)].filter(w => !drop.has(w))); }
-const TIER_DESC = { 保守: "只去除估计认识率 90% 以上的词", 均衡: "去除估计认识率 75% 以上的词", 激进: "去除估计认识率 60% 以上的词" };
+const TIER_DESC = { 保守: $t("TIER_DESC.k1ru2e"), 均衡: $t("TIER_DESC.k1uk0k"), 激进: $t("TIER_DESC.k0cvwc") };
 // 仅在英语去除页有题库外的词时加载。首次离线缺表时仍可使用原题库，下次进来重试。
 async function loadRemovalLookup(bank, members) {
   if (!bank.removalLookup) {
     const r = await fetch("data/en-families-oos.json");
-    if (!r.ok) throw new Error("词族排名下载失败");
+    if (!r.ok) throw new Error($t("loadRemovalLookup.k1jdhr"));
     const { oos } = await r.json();
-    if (!Array.isArray(oos)) throw new Error("词族排名格式错误");
+    if (!Array.isArray(oos)) throw new Error($t("loadRemovalLookup.k0nj45"));
     bank.removalLookup = V21.removalLookup(bank, oos, members);
   }
   return bank.removalLookup;
 }
 async function removeView(g, id) {
   if (!(await needDict(g))) return;
-  const b = bookById(id); setTop("#/plan", "按测验结果去除"); setTab("home");
+  const b = bookById(id); setTop("#/plan", $t("removeView.k0yb97")); setTab("home");
   if (!b) { replaceHash("#/lex"); return; }
-  if (curLang === "ja") { V().innerHTML = `<div class="card center"><p>日语词库暂不提供按测验结果去除</p></div>`; return; }
-  if (!bankNow()) { loading("正在下载题库…"); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; } if (g !== view.gen) return; }
+  if (curLang === "ja") { V().innerHTML = `<div class="card center"><p>${$t("removeView.k0ic1r")}</p></div>`; return; }
+  if (!bankNow()) { loading($t("removeView.k1ay89")); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; } if (g !== view.gen) return; }
   const bank = bankNow(); const rec = basisFor(b.id);
   const bookN = bookWords(b.id).length; const cover = V21.bookCover(bookWords(b.id), bank.itemOf); const nBook = Math.min(cover, V21.bookBudget(cover));
-  const eduRow = `<label class="row-switch"><span class="grow">按教育体系分段</span><input type="checkbox" id="rm-edu" ${conf().eduSeg ? "checked" : ""}></label>`;
-  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">词库测试</button><p class="muted small test-desc">约 ${Math.max(1, Math.round(nBook * TEST_SEC / 60))} 分钟，结果更准确</p>`;
+  const eduRow = `<label class="row-switch"><span class="grow">${$t("eduRow.k1wbq5")}</span><input type="checkbox" id="rm-edu" ${conf().eduSeg ? "checked" : ""}></label>`;
+  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">${$t("bookBtn.k1svkw")}</button><p class="muted small test-desc">${$t("bookBtn.k1jl09", { p: Math.max(1, Math.round(nBook * TEST_SEC / 60)) })}</p>`;
   if (!rec) {
-    V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`;
+    V().innerHTML = `<div class="card center"><p>${$t("removeView.k1yvhg")}</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">${$t("removeView.k0idg1")}</a></div>`;
     return;
   }
   let lookup = bank.itemOf, rankNotice = "";
   if (curLang === "en" && cover < bookN) {
     try { lookup = await loadRemovalLookup(bank, dict.fam?.members); }
-    catch { rankNotice = '<p class="muted small">暂时无法加载补充词频排名，题库外的词将保留。联网后可重新打开此页。</p>'; }
+    catch { rankNotice = `<p class="muted small">${$t("removeView.k0l2g3")}</p>`; }
     if (g !== view.gen) return;
   }
   const removed = removedFor(b.id); const prog = knownInfo().prog;
   const cands = bookWords(b.id).filter(w => !removed.has(w) && !prog.get(w));
   const rows = Object.keys(V21.TIERS).map(k => ({ k, ...V21.removeStats(rec, cands, lookup, k) }));
   const when = new Date(rec.completedAt).toLocaleDateString("zh-CN");
-  V().innerHTML = `<div class="card"><div class="muted small">依据：${TEST_KINDS[rec.kind]}（${esc(when)}）</div>${rankNotice}
-      ${rows.map(x => `<div class="list-item tier-row"><div class="grow"><b>${x.k}</b><div class="muted small">${TIER_DESC[x.k]}</div>
-        <div class="small">去除 ${x.n.toLocaleString()} 个，其中约 ${x.unknown.toLocaleString()} 个可能不认识；剩余 ${(x.left + (bookN - cands.length - removed.size)).toLocaleString()} 个</div></div>
-        <button class="ghost small" data-tier="${x.k}" ${x.n ? "" : "disabled"}>去除</button></div>`).join("")}</div>
-    <div class="card">${eduRow}${bookBtn}</div>`;
+  V().innerHTML = `<div class="card"><div class="muted small">${$t("removeView.k1k7gf", { p: TEST_KINDS[rec.kind], when: esc(when) })}</div>${rankNotice}\n      ${rows.map(x => `<div class="list-item tier-row"><div class="grow"><b>${x.k}</b><div class="muted small">${TIER_DESC[x.k]}</div>\n        <div class="small">${$t("removeView.k10nv9", { p: x.n.toLocaleString(), p2: x.unknown.toLocaleString(), p3: (x.left + (bookN - cands.length - removed.size)).toLocaleString() })}</div></div>\n        <button class="ghost small" data-tier="${x.k}" ${x.n ? "" : "disabled"}>${$t("removeView.k1riq6")}</button></div>`).join("")}</div>\n    <div class="card">${eduRow}${bookBtn}</div>`;
   $("#rm-edu").onchange = e => setConf({ eduSeg: e.target.checked });
   $("#rm-book") && ($("#rm-book").onclick = () => { sfx("click"); location.hash = `#/test/book/${encodeURIComponent(b.id)}`; });
   V().onclick = async ev => {
     const t = ev.target.closest("[data-tier]"); if (!t || t.disabled) return;
     const c0 = store.ctx(); const k = t.dataset.tier;
     if (rec.kind !== "book" && cover) {
-      const go = await confirmBox("只做了进阶测试。先做词库测试，去除得更准确", "去做词库测试", "直接去除");
+      const go = await confirmBox($t("go.k1hx3a"), $t("go.k00hnf"), $t("go.k1eolp"));
       if (go === null || g !== view.gen) return;
       if (go) { location.hash = `#/test/book/${encodeURIComponent(b.id)}`; return; }
     }
     const ws = V21.removable(rec, cands, lookup, k);
     inCtx(c0, () => saveRemoved(b.id, [...removedFor(b.id), ...ws]));
-    toast(`已去除 ${ws.length} 个`); goBack("#/plan");
+    toast($t("onclick.k15927", { length: ws.length })); goBack("#/plan");
   };
 }
 
@@ -3041,7 +2966,7 @@ async function learnView(g, review) {
   document.body.classList.add("studying");
   const id = review ? REVIEW : bookById(conf().book)?.id || "";
   if (!sess || sess.book !== id || sess.owner !== ownerKey()) sess = loadSess(id) || newSess(id);
-  if (!sess.q.length && !Object.keys(sess.res).length) { sess = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">${review ? "暂无待复习的单词" : `暂无待学习的单词<br><a href="#/lex">选择词库</a>`}</div>`; return; }
+  if (!sess.q.length && !Object.keys(sess.res).length) { sess = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">${review ? $t("learnView.k1ewpn") : `${$t("learnView.k0jie1")}<a href="#/lex">${$t("learnView.k17b8o")}</a>`}</div>`; return; }
   saveSess(id, sess);
   showCard();
 }
@@ -3060,11 +2985,8 @@ function showRoundList() {
   const my = ++cardGen, s = sess;
   const rows = s.q.filter((x, i, a) => a.findIndex(y => y.w === x.w) === i);
   wantSentences(rows.map(x => x.w)); topUp();
-  V().innerHTML = `<div class="meta-row"><span class="tag">本轮清单</span><span class="muted">新词 ${s.newWords.length}${rows.length - s.newWords.length ? ` · 复习 ${rows.length - s.newWords.length}` : ""}</span></div>
-    <div class="card rl-card">${rows.map(x => { const st = studySents(x.w)[0] || validSentences(x.w)[0];
-      return `<button class="rl-row" data-k="${esc(x.w)}"><span class="rl-w"><b>${headHTML(x.w)}</b>${x.isNew ? "" : `<span class="tag okt">复习</span>`}</span>${st ? `<span class="rl-s">${listSentHTML(st.en, x.w)}</span>` : `<span class="rl-s muted">${esc(shortMean(entry(x.w)))}</span>`}</button>`; }).join("")}</div>
-    <div class="nav-space"></div>
-    <div class="study-nav rl-nav">${s.study.length ? `<button id="ls-study" class="big">逐个学习</button>` : ""}<button id="ls-quiz" class="${s.study.length ? "ghost" : "big"}">直接做题</button></div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showRoundList.k1g8tz")}</span><span class="muted">${$t("showRoundList.k1h0up", { length: s.newWords.length, p: rows.length - s.newWords.length ? ` ${$t("showRoundList.k0bw7h", { p: rows.length - s.newWords.length })}` : "" })}</span></div>\n    <div class="card rl-card">${rows.map(x => { const st = studySents(x.w)[0] || validSentences(x.w)[0];
+      return `<button class="rl-row" data-k="${esc(x.w)}"><span class="rl-w"><b>${headHTML(x.w)}</b>${x.isNew ? "" : `<span class="tag okt">${$t("showRoundList.k1ibdn")}</span>`}</span>${st ? `<span class="rl-s">${listSentHTML(st.en, x.w)}</span>` : `<span class="rl-s muted">${esc(shortMean(entry(x.w)))}</span>`}</button>`; }).join("")}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav rl-nav">${s.study.length ? `<button id="ls-study" class="big">${$t("showRoundList.k0f9cc")}</button>` : ""}<button id="ls-quiz" class="${s.study.length ? "ghost" : "big"}">${$t("showRoundList.k14tl6")}</button></div>`;
   V().onclick = ev => { const r = ev.target.closest(".rl-row"); if (r) openWordSheet(r); };
   $("#ls-study")?.addEventListener("click", () => { V().onclick = null; sess.phase = "study"; sess.si = 0; saveSess(sess.book, sess); showCard(); });
   $("#ls-quiz").onclick = () => { V().onclick = null; sess.phase = "quiz"; saveSess(sess.book, sess); showCard(); };
@@ -3080,27 +3002,20 @@ function showStudy() {
   const i = sess.si, w = sess.study[i], last = i === n - 1;
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
-  V().innerHTML = `<div class="meta-row"><span class="tag">新词</span><span class="muted">${i + 1} / ${n}</span></div>
-    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>
-    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>`)}</div>
-    <div class="nav-space"></div>
-    <div class="study-nav">
-      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="上一个" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? "开始练习" : "下一个"}">${last ? "开始练习" : ICON.next}</button></div>
-      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>跳过学习</button>
-    </div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">${$t("showStudy.k0524r")}</button>`)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
   // 跳过本轮剩下的学习卡片，直接进入练习（跳过的词照常出题）
   $("#st-skip").onclick = async () => {
-    if (!(await confirmBox("跳过本轮学习，直接开始练习？", "跳过", "取消"))) return;
+    if (!(await confirmBox($t("onclick.k09d6t"), $t("onclick.k0gce9"), $t("onclick.k1589w")))) return;
     if (!inLearn(my) || !sess || sess.phase !== "study") return;
     sfx("navigate"); sess.phase = "quiz"; saveSess(sess.book, sess); showCard();
   };
   if (slideIn) { $(".study-card").classList.add("in-" + slideIn); slideIn = ""; }
   $("#too-easy").onclick = () => {
     sfx("click"); markKnown(w); sess.q = sess.q.filter(y => y.w !== w); sess.res[w] = "known"; saveSess(sess.book, sess);
-    toast("已标记为已掌握"); if (!sess.q.length) return finishSession(); showCard();
+    toast($t("onclick.k0bqwr")); if (!sess.q.length) return finishSession(); showCard();
   };
   bindVbBtn(w);
   renderSentList(w, null, () => inLearn(my), true);
@@ -3153,11 +3068,11 @@ function showQuiz() {
   const s = pickSentence(x.w);
   const pending = !s && needsGen(x.w) && genPending(x.w);
   const total = sess.words.length, done = Object.keys(sess.res).length;
-  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew ? "" : "okt"}">${x.isNew ? "新词" : "复习"}${sess.tries[x.w] ? " · 重复" : ""}</span><span class="muted">${done} / ${total}</span></div>
+  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew ? "" : "okt"}">${x.isNew ? $t("showQuiz.k1iydh") : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}</span><span class="muted">${done} / ${total}</span></div>
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en" role="button">${ICON.pdot}${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
-          : `<div class="sent-en" role="button">${ICON.pdot}<b>${headHTML(x.w)}</b></div>${pending ? `<p class="muted">${jaTokWait ? genWaitText() : "例句生成中…"}</p>` : whyNoSentHTML(x.w)}${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">重试</button>` : ""}`}
+          : `<div class="sent-en" role="button">${ICON.pdot}<b>${headHTML(x.w)}</b></div>${pending ? `<p class="muted">${jaTokWait ? genWaitText() : $t("showQuiz.k0dlb5")}</p>` : whyNoSentHTML(x.w)}${!pending && canRetryGen(x.w) ? `<button id="retry-gen" class="ghost small">${$t("showQuiz.k0lswd")}</button>` : ""}`}
     </div>
     <div class="card" id="qbox"></div>
     <div id="reveal"></div>`;
@@ -3220,20 +3135,16 @@ function answered(x, g, objective, s, my, pick) {
     // 答题后只留单词卡片（题目句就是卡片里的第 1 句例句）；底部写结果（答错写出正确答案），「下一个」固定在底部
     $(".sent-card")?.remove(); if (qb) qb.hidden = true;
     // 「标记为已掌握」「加入单词本」放在单词卡大单词正下方（和学习段同一位置），远离底部的「下一个」，避免误触（#71）
-    const info = !objective ? `<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span>`
-      : g === 3 ? `<span class="res ok">回答正确</span><span class="muted">下次复习：${p.iv} 天后</span>`
-      : `<span class="res bad">回答错误</span>${pick?.ans ? `<span class="muted ans-txt">正确答案：${esc(C.stripPos(pick.ans))}</span>` : ""}`;
-    $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>`, { cur: s?.m, right: pick?.right })}</div>
-    <div class="next-bar">
-      <div class="next-info">${info}</div>
-      <button id="next" class="big">下一个</button>
-    </div>`;
+    const info = !objective ? `<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? $t("info.k15uab") : $t("info.k0ky8g")) : $t("info.k1610k", { iv: p.iv })}</span>`
+      : g === 3 ? `<span class="res ok">${$t("info.k1c1xf")}</span><span class="muted">${$t("info.k1610k", { iv: p.iv })}</span>`
+      : `<span class="res bad">${$t("info.k0gacw")}</span>${pick?.ans ? `<span class="muted ans-txt">${$t("info.k0pbyt", { p: esc(C.stripPos(pick.ans)) })}</span>` : ""}`;
+    $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">${$t("show.k0524r")}</button>`, { cur: s?.m, right: pick?.right })}</div>\n    <div class="next-bar">\n      <div class="next-info">${info}</div>\n      <button id="next" class="big">${$t("show.k0keuq")}</button>\n    </div>`;
     renderSentList(x.w, s, () => my === cardGen, false);
     refreshNotes(); fillZh();
     { const sw = $("#reveal .say-w"); sw.onclick = () => say(x.w, false, sw); }
     $("#too-easy").onclick = () => {
       sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
-      toast("已标记为已掌握"); showCard();
+      toast($t("onclick.k0bqwr")); showCard();
     };
     bindVbBtn(x.w);
     $("#next").onclick = () => { flyCard($("#reveal .word-card"), 1); quizIn = true; showCard(); };
@@ -3273,7 +3184,7 @@ async function brushView(g) {
   if (!testReady()) { replaceHash("#/"); return; }
   const b = bookById(conf().book); if (!b) { replaceHash("#/"); return; }
   if (!brush || brush.owner !== ownerKey() || brush.lang !== curLang || brush.book !== b.id) brush = { owner: ownerKey(), lang: curLang, book: b.id, q: brushPool(b.id), i: 0, log: [] };
-  if (!brush.q.length) { brush = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">此词库已没有未学过的单词</div>`; return; }
+  if (!brush.q.length) { brush = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">${$t("brushView.k1fmup")}</div>`; return; }
   document.body.classList.add("studying");
   showBrush();
 }
@@ -3301,14 +3212,7 @@ function showBrush() {
   const brSt = () => studySents(w)[0] || validSentences(w)[0];
   const brSent = () => { const st = brSt(); return st ? listSentHTML(st.en, w) : ""; };
   const s0 = brSent();
-  V().innerHTML = `<div class="meta-row"><button id="br-undo" class="br-undo" ${B.log.length ? "" : "disabled"}>撤销</button><span class="muted">${B.i + 1} / ${n}</span></div>
-    <div class="progress"><div style="width:${(B.i / n * 100).toFixed(1)}%"></div></div>
-    <div class="card word-card brush-card${slideIn ? " in-" + slideIn : ""}" role="button" tabindex="0" aria-label="点按显示释义">
-      <div class="wline br-wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}</div>
-      <div class="br-sent"${s0 ? "" : " hidden"}>${s0}</div>
-      <div class="br-mean mean" hidden>${meanHTML(e.mean)}</div>
-    </div>
-    <div class="br-btns"><button id="br-yes" class="big">认识</button><button id="br-unsure" class="ghost">不确定</button><button id="br-no" class="ghost">不认识</button></div>`;
+  V().innerHTML = `<div class="meta-row"><button id="br-undo" class="br-undo" ${B.log.length ? "" : "disabled"}>${$t("showBrush.k07nvq")}</button><span class="muted">${B.i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${(B.i / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card brush-card${slideIn ? " in-" + slideIn : ""}" role="button" tabindex="0" aria-label="${$t("showBrush.k04711")}">\n      <div class="wline br-wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}</div>\n      <div class="br-sent"${s0 ? "" : " hidden"}>${s0}</div>\n      <div class="br-mean mean" hidden>${meanHTML(e.mean)}</div>\n    </div>\n    <div class="br-btns"><button id="br-yes" class="big">${$t("showBrush.k1bws9")}</button><button id="br-unsure" class="ghost">${$t("showBrush.k11xa5")}</button><button id="br-no" class="ghost">${$t("showBrush.k046iw")}</button></div>`;
   slideIn = null;
   const c = $(".brush-card"), sw = $(".say-w", c);
   // 到下一个词自动念例句（创始人 2026-12-17，跟「自动朗读」开关）；例句后补上时，还在这张卡上就补念
@@ -3340,9 +3244,7 @@ function brushDone() {
   const yes = B.log.filter(x => x.known === 1).length, mid = B.log.filter(x => x.known === 0.5).length, no = B.log.length - yes - mid;
   sfx("done");
   const more = brushPool(B.book, 1).length > 0;
-  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b>${B.log.length}</b><span class="muted">本组刷过的单词</span></div>
-    <div class="card"><h3 class="center">认识 ${yes} · 不确定 ${mid} · 不认识 ${no}</h3></div>
-    <div class="row">${more ? `<button id="br-more" class="secondary">再刷一组</button>` : ""}<button id="home">返回</button></div>`;
+  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b>${B.log.length}</b><span class="muted">${$t("brushDone.k081u3")}</span></div>\n    <div class="card"><h3 class="center">${$t("brushDone.k0b71k", { yes, mid, no })}</h3></div>\n    <div class="row">${more ? `<button id="br-more" class="secondary">${$t("brushDone.k0ds3v")}</button>` : ""}<button id="home">${$t("brushDone.k0omyt")}</button></div>`;
   $("#br-more")?.addEventListener("click", () => route());
   $("#home").onclick = () => goBack("#/");
   doneBurst($(".done-num"), B.log.length);
@@ -3352,7 +3254,7 @@ function finishSession() {
   // 自适应：没到停止线、也没到每日上限，直接进入下一轮（从学习段开始）
   if (!review && c.mode !== "fixed" && !v.stop && v.capLeft > 0 && v.n > 0) {
     const ns = newSess(s.book);
-    if (ns.newWords.length) { sfx("navigate"); sess = ns; saveSess(ns.book, ns); toast(`进入下一轮（${ns.newWords.length} 个新词）`); showCard(); return; }
+    if (ns.newWords.length) { sfx("navigate"); sess = ns; saveSess(ns.book, ns); toast($t("finishSession.k1etdy", { length: ns.newWords.length })); showCard(); return; }
   }
   sfx("done");
   sess = null; saveSess(s.book, null); document.body.classList.remove("studying");
@@ -3363,17 +3265,9 @@ function finishSession() {
   const cnt = v => words.filter(w => res[w] === v).length;
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
   const more = review ? dueWords().length > 0 : v.capLeft > 0 || dueWords().length > 0;
-  const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
-  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b id="dn-n">${words.length}</b><span class="muted">${review ? "本轮复习的单词" : "本轮学完的单词"}</span></div><div class="card"><h3 class="center">${head}</h3>
-      ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
-      <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
-      <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
-      <div class="kv"><span>已记住</span><b>${cnt("ok")}</b></div>
-      <div class="kv"><span>待复习</span><b>${cnt("weak")}</b></div>
-      <div class="kv"><span>已跳过</span><b>${cnt("skip")}</b></div>
-      <div class="kv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
-    <div class="row">${more ? `<button id="more" class="secondary">${review ? "继续复习" : "继续学习"}</button>` : ""}<button id="home">返回首页</button></div>`;
-  $("#more")?.addEventListener("click", () => { const ns = newSess(s.book); if (!ns.q.length) return toast(review ? "暂无待复习的单词" : "此词库已无新词"); sess = ns; saveSess(ns.book, ns); route(); });
+  const head = review ? $t("head.k1loiz", { length: words.length }) : v.capLeft <= 0 ? $t("head.k0nfb8") : v.stop ? $t("head.k1ntvh") : $t("head.k164zg", { length: words.length });
+  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b id="dn-n">${words.length}</b><span class="muted">${review ? $t("finishSession.k0jv7q") : $t("finishSession.k00a98")}</span></div><div class="card"><h3 class="center">${head}</h3>\n      ${v.n ? `<div class="kv"><span>${$t("finishSession.k0oqk5")}</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}\n      <div class="kv"><span>${$t("finishSession.k0dra8")}</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0fm79")}</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0nkvb")}</span><b>${cnt("ok")}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0y3xx")}</span><b>${cnt("weak")}</b></div>\n      <div class="kv"><span>${$t("finishSession.k128s6")}</span><b>${cnt("skip")}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0bqwr")}</span><b>${cnt("known")}</b></div></div>\n    <div class="row">${more ? `<button id="more" class="secondary">${review ? $t("finishSession.k1v40o") : $t("finishSession.k1wr00")}</button>` : ""}<button id="home">${$t("finishSession.k17zyr")}</button></div>`;
+  $("#more")?.addEventListener("click", () => { const ns = newSess(s.book); if (!ns.q.length) return toast(review ? $t("finishSession.k1ewpn") : $t("finishSession.k1m8lx")); sess = ns; saveSess(ns.book, ns); route(); });
   $("#home").onclick = () => goBack("#/");
   doneBurst($(".done-num"), words.length);
 }
@@ -3396,34 +3290,20 @@ function doneBurst(box, N) {
 // ---------- 学习计划（首页当前词库的「⋯」）：每轮新词数、学习强度、每日新词上限 ----------
 const ROUND_OPTS = [5, 10, 20, 30];
 async function planView(g) {
-  setTop("#/", "学习计划"); setTab("home");
+  setTop("#/", $t("planView.k0krld")); setTab("home");
   if (!(await needDict(g))) return;
   const c = conf(); const custom = !ROUND_OPTS.includes(c.round);
   const adaptive = c.mode !== "fixed";
   const b = bookById(c.book);
-  V().innerHTML = `<div class="card plan-book"><div class="book-head"><div class="grow"><div class="muted">当前词库</div><h3 class="book-name">${b ? esc(b.name) : "暂无词库"}</h3></div><a class="ghost small btn" id="pl-book" href="#/lex">更换</a></div>
-      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">按测验结果去除</button>` : ""}
-      ${curLang === "en" ? `<button id="pl-rec" class="ghost" style="width:100%;margin-top:10px">${famRec() ? "按测验结果推荐" : "做完词汇量测试后推荐"}</button>` : ""}${b?.custom ? `<button id="pl-del" class="ghost small danger-t">删除词库</button>` : ""}</div>
-    <div class="card plan">
-      <label>每轮新词数</label>
-      <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">自定义</button></div>
-      <input id="pl-round-n" type="number" min="5" max="50" step="1" value="${c.round}" ${custom ? "" : "hidden"}>
-      <label>学习强度</label>
-      <div class="seg" id="pl-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">固定</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">自适应</button></div>
-      <div class="seg" id="pl-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>
-      ${knownInfo().v3 ? `<label>学新词难度</label>
-      <div class="seg" id="pl-tier">${Object.keys(V21.LEARN_TIERS).map(k => `<button data-v="${k}" class="${(c.learnTier || "适中") === k ? "on" : ""}">${k}</button>`).join("")}</div>` : ""}
-      <label>每日新词上限</label>
-      <input id="pl-max" type="number" inputmode="numeric" min="5" max="300" step="5" placeholder="—" value="${c.dailyCap > 0 ? c.dailyCap : ""}">
-    </div>`;
+  V().innerHTML = `<div class="card plan-book"><div class="book-head"><div class="grow"><div class="muted">${$t("planView.k1cj30")}</div><h3 class="book-name">${b ? esc(b.name) : $t("planView.k0yt5v")}</h3></div><a class="ghost small btn" id="pl-book" href="#/lex">${$t("planView.k08fha")}</a></div>\n      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">${$t("planView.k0yb97")}</button>` : ""}\n      ${curLang === "en" ? `<button id="pl-rec" class="ghost" style="width:100%;margin-top:10px">${famRec() ? $t("planView.k0wa64") : $t("planView.k1w6oj")}</button>` : ""}${b?.custom ? `<button id="pl-del" class="ghost small danger-t">${$t("planView.k0ohpl")}</button>` : ""}</div>\n    <div class="card plan">\n      <label>${$t("planView.k0koio")}</label>\n      <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">${$t("planView.k0ougz")}</button></div>\n      <input id="pl-round-n" type="number" min="5" max="50" step="1" value="${c.round}" ${custom ? "" : "hidden"}>\n      <label>${$t("planView.k0ud91")}</label>\n      <div class="seg" id="pl-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">${$t("planView.k0b0yi")}</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">${$t("planView.k07w26")}</button></div>\n      <div class="seg" id="pl-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>\n      ${knownInfo().v3 ? `<label>${$t("planView.k1jwj7")}</label>\n      <div class="seg" id="pl-tier">${Object.keys(V21.LEARN_TIERS).map(k => `<button data-v="${k}" class="${(c.learnTier || "适中") === k ? "on" : ""}">${k}</button>`).join("")}</div>` : ""}\n      <label>${$t("planView.k0thsp")}</label>\n      <input id="pl-max" type="number" inputmode="numeric" min="5" max="300" step="5" placeholder="—" value="${c.dailyCap > 0 ? c.dailyCap : ""}">\n    </div>`;
   const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
   $("#pl-remove")?.addEventListener("click", () => { sfx("click"); location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
   $("#pl-rec")?.addEventListener("click", openRecBox);
   $("#pl-tier")?.addEventListener("click", e => { const x = e.target.closest("button[data-v]"); if (!x) return; pick($("#pl-tier"), x); sfx("click"); setConf({ learnTier: x.dataset.v }); });
   $("#pl-del")?.addEventListener("click", async () => { // 删除自建词库（#126：原在词库详情页）
     const c0 = store.ctx();
-    if (!(await confirmBox(`确定删除词库「${b.name}」？`, "删除"))) return;
-    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); setConf({ book: DEF_BOOK[curLang] }); }); toast("已删除"); planView(view.gen);
+    if (!(await confirmBox($t("planView.k0x6js", { name: b.name }), $t("planView.k1t2vi")))) return;
+    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); setConf({ book: DEF_BOOK[curLang] }); }); toast($t("planView.k1gyqc")); planView(view.gen);
   });
   $("#pl-round").onclick = e => {
     const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-round"), b); sfx("click");
@@ -3446,39 +3326,39 @@ async function planView(g) {
 
 // ---------- 设置：一级只放分类，具体选项在二级页面 ----------
 // AI 服务（服务商、密钥、模型、上限）在「账号与同步」里，三个 App 共用（#30）；单词go 自己的「启用 AI 例句」在「学习」里
-const SETTING_PAGES = { study: "学习", display: SETTINGS_LABELS.display, sound: SETTINGS_LABELS.sound, account: SETTINGS_LABELS.account, about: "关于" };
+const SETTING_PAGES = { study: $t("SETTING_PAGES.k1kdo4"), display: SETTINGS_LABELS.display, sound: SETTINGS_LABELS.sound, account: SETTINGS_LABELS.account, about: $t("SETTING_PAGES.k1n85t") };
 // 设置首页顺序（共用 settingsHomeHTML，#46）：本 App 专有分类 → 显示 → 声音 → 账号与同步；「关于」在最后
 const SETTING_KIND = { study: "app", display: "display", sound: "sound", account: "account" };
 // 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名（文字按词库线程整理的署名文字）
 const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://creativecommons.org/licenses/by-sa/2.0/kr/";
 const DATA_SOURCES = [
-  { g: "英语", items: [
+  { g: $t("DATA_SOURCES.k1ahhu"), items: [
     { name: "ECDICT", by: "skywind3000（Linwei）", lic: "MIT", licUrl: "https://github.com/skywind3000/ECDICT/blob/master/LICENSE", urls: ["https://github.com/skywind3000/ECDICT"] },
-    { name: "BNC/COCA word family lists", by: "Nation, I. S. P. (2017). The BNC/COCA Level 6 word family lists (Version 1.0.0). Victoria University of Wellington. 词汇量测试按这份词族表分级、按词族计数，词频背单词的词表也按它编排（1～14 级）；本 App 据此改编题库和词表（同样按 CC BY-SA 4.0）", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.wgtn.ac.nz/lals/resources/paul-nations-resources/vocabulary-lists"] },
+    { name: "BNC/COCA word family lists", by: $t("DATA_SOURCES.k08b7a"), lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.wgtn.ac.nz/lals/resources/paul-nations-resources/vocabulary-lists"] },
   ] },
-  { g: "日语", items: [
+  { g: $t("DATA_SOURCES.k189kr"), items: [
     { name: "JMdict / EDICT", by: "This application uses the JMdict/EDICT and KANJIDIC dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/edrdg/licence.html"] },
-    { name: "中文维基词典（日语词条）", by: "维基词典贡献者，经 Wiktextract / Kaikki.org 提取，Hanbin Zhang 整理（nichu-offline-dictionary）", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://zh.wiktionary.org/", "https://kaikki.org/", "https://github.com/Hanbin-Zhang-JPN/nichu-offline-dictionary"] },
+    { name: $t("DATA_SOURCES.k0at2e"), by: $t("DATA_SOURCES.k15yab"), lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://zh.wiktionary.org/", "https://kaikki.org/", "https://github.com/Hanbin-Zhang-JPN/nichu-offline-dictionary"] },
     { name: "zh-ja-dict", by: "inakaegg", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/inakaegg/zh-ja-dict"] },
-    { name: "KANJIDIC2", by: "汉字的音读、训读：Electronic Dictionary Research and Development Group", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/wiki/index.php/KANJIDIC_Project"] },
-    { name: "OpenCC", by: "日本汉字对应的简体字：BYVoid 等", lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/BYVoid/OpenCC"] },
-    { name: "JLPT 分级词表", by: "Jonathan Waller，tanos.co.uk；经 open-anki-jlpt-decks（Jamie Sinclair，MIT 许可）整理", lic: "", licUrl: "", urls: ["http://www.tanos.co.uk/jlpt/", "https://github.com/jamsinclair/open-anki-jlpt-decks"] },
-    { name: "日语词库", by: "据以上资料整理，含本 App 补写的释义", lic: "CC BY-SA 4.0", licUrl: CC4, urls: [] },
-    { name: "kuromoji.js", by: "日语分词", lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/takuyaa/kuromoji.js"] },
-    { name: "mecab-ipadic", by: "日语分词词典", lic: "NAIST-2003", licUrl: "https://spdx.org/licenses/NAIST-2003.html", urls: [] },
+    { name: "KANJIDIC2", by: $t("DATA_SOURCES.k0ocf2"), lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/wiki/index.php/KANJIDIC_Project"] },
+    { name: "OpenCC", by: $t("DATA_SOURCES.k0bnxa"), lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/BYVoid/OpenCC"] },
+    { name: $t("DATA_SOURCES.k0sqmq"), by: $t("DATA_SOURCES.k0rdne"), lic: "", licUrl: "", urls: ["http://www.tanos.co.uk/jlpt/", "https://github.com/jamsinclair/open-anki-jlpt-decks"] },
+    { name: $t("DATA_SOURCES.k0m4ku"), by: $t("DATA_SOURCES.k0akuh"), lic: "CC BY-SA 4.0", licUrl: CC4, urls: [] },
+    { name: "kuromoji.js", by: $t("DATA_SOURCES.k0aafc"), lic: "Apache License 2.0", licUrl: "https://www.apache.org/licenses/LICENSE-2.0", urls: ["https://github.com/takuyaa/kuromoji.js"] },
+    { name: "mecab-ipadic", by: $t("DATA_SOURCES.k1tfr5"), lic: "NAIST-2003", licUrl: "https://spdx.org/licenses/NAIST-2003.html", urls: [] },
   ] },
-  { g: "韩语", items: [
-    { name: "한국어기초사전（韩国语基础词典）", by: "国立国语院（국립국어원）", lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: ["https://krdict.korean.go.kr"] },
-    { name: "韩语词库", by: "据上述词典整理", lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: [] },
+  { g: $t("DATA_SOURCES.k0n66h"), items: [
+    { name: $t("DATA_SOURCES.k0sfii"), by: $t("DATA_SOURCES.k13498"), lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: ["https://krdict.korean.go.kr"] },
+    { name: $t("DATA_SOURCES.k0alrm"), by: $t("DATA_SOURCES.k0igvl"), lic: "CC BY-SA 2.0 KR", licUrl: CCKR, urls: [] },
   ] },
-  { g: "词频", items: [
-    { name: "wordfreq", by: "Robyn Speer. (2022). rspeer/wordfreq: v3.0 (v3.0.2). Zenodo. https://doi.org/10.5281/zenodo.7199437 。数据来源包括 SUBTLEX、OpenSubtitles、Google Books Ngrams、Wikipedia、Twitter、Reddit、Common Crawl 等", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/rspeer/wordfreq#sources-and-supported-languages"] },
+  { g: $t("DATA_SOURCES.k09t02"), items: [
+    { name: "wordfreq", by: $t("DATA_SOURCES.k15zgv"), lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://github.com/rspeer/wordfreq#sources-and-supported-languages"] },
   ] },
 ];
 async function settingsView(g, sub) {
   setTab("settings");
   if (sub === "sources") {
-    setTop("#/settings/about", "数据来源");
+    setTop("#/settings/about", $t("settingsView.k16hya"));
     const a = (u, t) => `<a class="small-link src-url" href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u.replace(/^https?:\/\//, ""))}</a>`;
     V().innerHTML = DATA_SOURCES.map(g => `<div class="section-title">${esc(g.g)}</div>${g.items.map(d => `<div class="card src-card"><h3>${esc(d.name)}</h3>
       <p class="src-by">${esc(d.by)}</p>${d.lic ? `<div class="src-lic">${d.licUrl ? a(d.licUrl, d.lic) : esc(d.lic)}</div>` : ""}${d.urls.map(u => a(u)).join("")}</div>`).join("")}`).join("");
@@ -3490,10 +3370,10 @@ async function settingsView(g, sub) {
     const home = settingsHomeHTML(Object.keys(SETTING_KIND).map(k => ({ href: "#/settings/" + k, label: SETTING_PAGES[k], kind: SETTING_KIND[k] })));
     const about = `<a class="ui-setrow" data-press="row" href="#/settings/about"><span class="ui-grow">${SETTING_PAGES.about}</span><span class="ui-chev" aria-hidden="true">›</span></a>`;
     // Demo 版专用（#123）：从头开始，模拟刚安装；正式版没有 window.__DEMO_ENV__，不显示
-    const demo = window.__DEMO_ENV__?.reset ? `<button type="button" class="ui-setrow" id="demo-reset" data-press="row"><span class="ui-grow">从头开始（模拟刚安装）</span><span class="ui-chev" aria-hidden="true">›</span></button>` : "";
+    const demo = window.__DEMO_ENV__?.reset ? `<button type="button" class="ui-setrow" id="demo-reset" data-press="row"><span class="ui-grow">${$t("demo.k06jjw")}</span><span class="ui-chev" aria-hidden="true">›</span></button>` : "";
     V().innerHTML = `<div class="top-gap">${home.replace(/<\/div>$/, about + demo + "</div>")}</div>`;
     { const el = $("#demo-reset"); if (el) el.onclick = async () => {
-      const ok = await confirmBox("要从头开始吗？这台设备上 Demo 的本地数据会全部清空并退出登录，回到刚安装的样子。", "从头开始", "取消");
+      const ok = await confirmBox($t("ok.k0tfj8"), $t("ok.k1dpej"), $t("ok.k1589w"));
       if (ok && window.__DEMO_ENV__?.reset) window.__DEMO_ENV__.reset();
     }; }
     return;
@@ -3503,25 +3383,10 @@ async function settingsView(g, sub) {
   const c = conf();
   const aiReset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
   if (sub === "study") {
-    V().innerHTML = `<div class="card">
-      <label class="chk" data-press="switch"><span>启用 AI 例句</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>
-      <label>题型</label>
-      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}
-      <label>例句生词上限</label>
-      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>
-      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>跳过推测已掌握的单词</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}
-    </div>
-    <div class="card">
-      <label>显示</label>
-      <label class="chk" data-press="switch"><span>例句翻译</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>
-      <label class="chk" data-press="switch"><span>生词释义</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>
-      <label>单词卡片</label>
-      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}
-    </div>
-    <button id="retest" class="ghost" style="width:100%">重新测试词汇量</button>`;
+    V().innerHTML = `<div class="card">\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k18uwz")}</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>\n      <label>${$t("settingsView.k1bt8b")}</label>\n      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}\n      <label>${$t("settingsView.k1vdkx")}</label>\n      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>\n      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>${$t("settingsView.k15ree")}</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}\n    </div>\n    <div class="card">\n      <label>${$t("settingsView.k1x51k")}</label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k11ml0")}</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k1wm6z")}</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>\n      <label>${$t("settingsView.k091cj")}</label>\n      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}\n    </div>\n    <button id="retest" class="ghost" style="width:100%">${$t("settingsView.k1nzwh")}</button>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = { ...(conf().qtypes || {}) }; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
-      if (!qtypeKeys().some(k => q[k] !== false)) { toast("请至少选择一种题型"); i.checked = true; return; }
+      if (!qtypeKeys().some(k => q[k] !== false)) { toast($t("onchange.k14awr")); i.checked = true; return; }
       setConf({ qtypes: q });
     });
     on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); aiReset(); if (e.target.checked) topUp(); });
@@ -3535,9 +3400,9 @@ async function settingsView(g, sub) {
   } else if (sub === "display") {
     // 共用「显示」页（#46）：主题（单词go 专有）→ 字号 → 字体 → 深色模式 → 亮度
     V().innerHTML = `<div class="card plan">${displayHTML({
-      sizes: FONT_SIZES, size: settings.fontScale || 1, fonts: [["sans", "无衬线"], ["serif", "衬线"]], font: settings.fontFamily || "sans",
+      sizes: FONT_SIZES, size: settings.fontScale || 1, fonts: [["sans", $t("settingsView.k0fnn8")], ["serif", $t("settingsView.k0i7pq")]], font: settings.fontFamily || "sans",
       dark: settings.theme || "auto", brightness: settings.brightness ?? 100,
-      extraTop: Object.keys(SKINS).length > 1 ? `<div class="ui-field"><div class="ui-field-label">主题</div>${segHTML("d-skin", skin(), Object.entries(SKINS), "主题")}</div>` : "",
+      extraTop: Object.keys(SKINS).length > 1 ? `<div class="ui-field"><div class="ui-field-label">${$t("settingsView.k0wfnn")}</div>${segHTML("d-skin", skin(), Object.entries(SKINS), $t("settingsView.k0wfnn"))}</div>` : "",
     })}</div>`;
     const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
     if ($("#d-skin")) bindSeg($("#d-skin"), v => set({ skin: v }));
@@ -3549,17 +3414,13 @@ async function settingsView(g, sub) {
     });
   } else if (sub === "sound") {
     // 「声音」页（#46）：☰ 里的音效音量、自动朗读、语速在这里也能改
-    V().innerHTML = `<div class="card plan">
-      ${sliderHTML({ id: "s-vol", label: "音效音量", min: 0, max: 100, step: 5, value: settings.soundVolume })}
-      <label class="chk" data-press="switch"><span>自动朗读</span><input type="checkbox" role="switch" id="s-say" ${settings.autoSay ? "checked" : ""}></label>
-      ${sliderHTML({ id: "s-rate", label: "语速", min: 50, max: 130, step: 10, value: Math.round(settings.rate * 100) })}
-    </div>`;
+    V().innerHTML = `<div class="card plan">\n      ${sliderHTML({ id: "s-vol", label: $t("settingsView.k11p82"), min: 0, max: 100, step: 5, value: settings.soundVolume })}\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k0315e")}</span><input type="checkbox" role="switch" id="s-say" ${settings.autoSay ? "checked" : ""}></label>\n      ${sliderHTML({ id: "s-rate", label: $t("settingsView.k0r3x2"), min: 50, max: 130, step: 10, value: Math.round(settings.rate * 100) })}\n    </div>`;
     bindSlider(V(), "s-vol", v => { settings.soundVolume = v; saveSettings(); });
     on("#s-vol", "onchange", () => sfx("correct"));
     on("#s-say", "onchange", e => { settings.autoSay = e.target.checked; saveSettings(); });
     bindSlider(V(), "s-rate", v => { settings.rate = v / 100; saveSettings(); });
   } else if (sub === "about") {
-    V().innerHTML = `<div class="card setlist"><a class="list-item" href="#/settings/sources"><span class="grow">数据来源</span><span class="chev">›</span></a></div>`;
+    V().innerHTML = `<div class="card setlist"><a class="list-item" href="#/settings/sources"><span class="grow">${$t("settingsView.k16hya")}</span><span class="chev">›</span></a></div>`;
   } else if (sub === "account") {
     V().innerHTML = `<div class="card" id="acc"></div>`;
     renderAccount($("#acc"), store, {
@@ -3569,9 +3430,9 @@ async function settingsView(g, sub) {
       onSync: () => syncNow(true),
       onLogout: async () => {
         // 退出前先尽量上传；没传完的记录由共享模块按账号保管，不删除
-        toast("正在同步…", 3000);
+        toast($t("onLogout.k1ay4z"), 3000);
         const kept = await store.logout(); sbUser = store.user;
-        toast(kept ? `已退出登录，${kept} 条未同步记录已保存在此设备` : "已退出登录", 4000);
+        toast(kept ? $t("onLogout.k0ftpk", { kept }) : $t("onLogout.k0pdyp"), 4000);
         settingsView(view.gen, "account");
       },
     });
@@ -3619,7 +3480,7 @@ async function route() {
     }
   } catch (e) {
     console.error(e);
-    if (g === view.gen) V().innerHTML = `<div class="card empty">发生错误：${esc(e.message)}<br><button onclick="location.reload()" style="margin-top:12px">重新加载</button></div>`;
+    if (g === view.gen) V().innerHTML = `<div class="card empty">${$t("route.k1gdi2", { message: esc(e.message) })}<button onclick="location.reload()" style="margin-top:12px">${$t("route.k1ghz5")}</button></div>`;
   }
 }
 
@@ -3657,7 +3518,7 @@ async function route() {
   route(); // 先只显示「正在加载」
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
   armStall();
-  try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
+  try { await store.start(); } catch (e) { console.error(e); toast($t("boot.k1htak") + e.message, 5000); }
   clearTimeout(stallTimer);
   sb = store.sb; sbUser = store.user; curOwner = store.owner; locked = store.locked;
   refreshAI();

@@ -64,6 +64,7 @@ function skipReason(node, anc, text, cfg) {
     void child;
   }
   for (const [t, why] of Object.entries(cfg.skipTexts)) if (text === t || (t.endsWith("…") && text.startsWith(t.slice(0, -1)))) return "例外：" + why;
+  for (const [a, b, why] of cfg.skipRanges || []) if (node.start >= a && node.end <= b) return "例外：" + why;
   const p = anc.at(-2);
   if (p.type === "Property" && p.key === node && !p.computed) return "键名";
   if (p.type === "Property" && p.key === node) return "计算键名";
@@ -110,6 +111,14 @@ function splitHTML(flat) {
 
 export function extractFile(src, file, cfg, table, used) {
   const ast = parse(src, { ecmaVersion: "latest", sourceType: "module" });
+  // skipMarkers：{ 文件名: [[起始注释, 结束注释, 原因]] }，两行注释之间整段不换（例如被云函数原样拼进去的代码）
+  const ranges = [];
+  for (const [a, b, why] of (cfg.skipMarkers || {})[basename(file)] || []) {
+    const i = src.indexOf(a), j = i < 0 ? -1 : src.indexOf(b, i);
+    if (i < 0 || j < 0) throw new Error(`${basename(file)} 里找不到不换区段的标记：${a} … ${b}`);
+    ranges.push([i, j + b.length, why]);
+  }
+  cfg = { ...cfg, skipRanges: ranges };
   const cands = [], skipped = [];
   let hasFN = false;
   fullAncestor(ast, (node, _st, anc) => {

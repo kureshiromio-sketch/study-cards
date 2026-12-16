@@ -27,6 +27,7 @@ export default {
     skipTexts: { ...CODES },
   },
   wordgo: {
+    skipMarkers: { "core.js": [["// ---------- 词性缩写：", "// ---------- 词根词源指令结束 ----------", "云函数 word-notes 构建时原样拼进去（tools/build-word-notes.mjs），含 AI 指令"]] },
     skipScopes: {
       sentPrompt: "AI 指令（以后单独做）", sentPromptL: "AI 指令",
       HT_GLYPH: "各语言的代表字（あ、한），不随界面语言变", HELLO: "各语言自己的问候语（数据）", HELLO_PG: "同上",

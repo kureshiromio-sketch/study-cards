@@ -1,5 +1,6 @@
 // 单词go 的纯逻辑（不碰页面和数据库），浏览器和 node 测试共用：
 // 切词、词形还原、例句校验、词汇量测验的出题和估计、间隔复习
+import { $t } from "./t.js";
 export const VALIDATOR_VERSION = 2;
 
 // ---------- 随机数（测验可用固定种子复现）----------
@@ -314,7 +315,7 @@ export function sseText(buf, chunk) {
       if (j.choices?.[0]?.finish_reason) stop = j.choices[0].finish_reason; // OpenAI 兼容接口的结束原因（length = 被截断）
       if (j.type === "message_stop" || j.choices?.[0]?.finish_reason) end = true;
       // 流式中途的错误事件（Claude：type=error，如高峰时的 overloaded_error；OpenAI 兼容：error 字段）
-      if (j.type === "error" || (j.error && !j.choices)) error = j.error?.message || j.error?.type || "AI 服务出错";
+      if (j.type === "error" || (j.error && !j.choices)) error = j.error?.message || j.error?.type || $t("sseText.k1fcel");
     } catch {}
   }
   return { text, buf: rest, stop, error, end };
