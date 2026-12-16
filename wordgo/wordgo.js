@@ -1351,11 +1351,11 @@ function openMenu() {
   if (closeOpts) return closeOpts();
   const sw = (attr, label, on) => `<label class="chk" data-press="switch"><span class="grow">${label}</span><input type="checkbox" role="switch" ${attr} ${on ? "checked" : ""}></label>`;
   const html = `<div class="box">
-    <div class="lvkv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}%</b></div>
-    <div class="lvkv"><span>字号</span><div class="seg" id="o-fs">${FONT_SIZES.map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <div class="kv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}%</b></div>
+    <div class="kv"><span>字号</span><div class="seg" id="o-fs">${FONT_SIZES.map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
     <div class="grp">朗读</div>
     ${sw(`id="o-say"`, "自动朗读", settings.autoSay)}
-    <div class="lvkv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${pct(settings.rate)}</b></div>
+    <div class="kv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${pct(settings.rate)}</b></div>
     <div class="grp">显示</div>
     ${sw(`id="o-zh"`, "例句翻译", settings.showZh !== false)}
     ${sw(`id="o-gloss"`, "生词释义", settings.showGloss !== false)}
@@ -2954,13 +2954,13 @@ function finishSession() {
   const more = review ? dueWords().length > 0 : v.capLeft > 0;
   const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
   V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b id="dn-n">${words.length}</b><span class="muted">${review ? "本轮复习的单词" : "本轮学完的单词"}</span></div><div class="card"><h3 class="center">${head}</h3>
-      ${v.n ? `<div class="lvkv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
-      <div class="lvkv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
-      <div class="lvkv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
-      <div class="lvkv"><span>已记住</span><b>${cnt("ok")}</b></div>
-      <div class="lvkv"><span>待复习</span><b>${cnt("weak")}</b></div>
-      <div class="lvkv"><span>已跳过</span><b>${cnt("skip")}</b></div>
-      <div class="lvkv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
+      ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
+      <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
+      <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
+      <div class="kv"><span>已记住</span><b>${cnt("ok")}</b></div>
+      <div class="kv"><span>待复习</span><b>${cnt("weak")}</b></div>
+      <div class="kv"><span>已跳过</span><b>${cnt("skip")}</b></div>
+      <div class="kv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
     <div class="row">${more ? `<button id="more" class="secondary">${review ? "继续复习" : "继续学习"}</button>` : ""}<button id="home">返回首页</button></div>`;
   $("#more")?.addEventListener("click", () => { const ns = newSess(s.book); if (!ns.q.length) return toast(review ? "暂无待复习的单词" : "此词库已无新词"); sess = ns; saveSess(ns.book, ns); route(); });
   $("#home").onclick = () => goBack("#/");
