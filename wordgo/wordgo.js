@@ -3293,7 +3293,8 @@ function showBrush() {
   const w = B.q[B.i], e = entry(w), n = B.q.length;
   // 例句（#137）：一句，目标词加粗；还没有就先只显示单词，生成好了补上
   wantSentences(B.q.slice(B.i, B.i + 5)); topUp();
-  const brSent = () => { const st = studySents(w)[0] || validSentences(w)[0]; return st ? listSentHTML(st.en, w) : ""; };
+  const brSt = () => studySents(w)[0] || validSentences(w)[0];
+  const brSent = () => { const st = brSt(); return st ? listSentHTML(st.en, w) : ""; };
   const s0 = brSent();
   V().innerHTML = `<div class="meta-row"><button id="br-undo" class="br-undo" ${B.log.length ? "" : "disabled"}>撤销</button><span class="muted">${B.i + 1} / ${n}</span></div>
     <div class="progress"><div style="width:${(B.i / n * 100).toFixed(1)}%"></div></div>
@@ -3305,7 +3306,9 @@ function showBrush() {
     <div class="br-btns"><button id="br-yes" class="big">认识</button><button id="br-unsure" class="ghost">不确定</button><button id="br-no" class="ghost">不认识</button></div>`;
   slideIn = null;
   const c = $(".brush-card"), sw = $(".say-w", c);
-  if (!s0 && needsGen(w)) waitGen().then(() => { const el = $(".br-sent", c); if (!el || !c.isConnected || brush !== B || B.q[B.i] !== w) return; const h = brSent(); if (h) { el.innerHTML = h; el.hidden = false; } });
+  // 到下一个词自动念例句（创始人 2026-12-17，跟「自动朗读」开关）；例句后补上时，还在这张卡上就补念
+  if (s0 && settings.autoSay) say(brSt().en, true);
+  if (!s0 && needsGen(w)) waitGen().then(() => { const el = $(".br-sent", c); if (!el || !c.isConnected || brush !== B || B.q[B.i] !== w) return; const h = brSent(); if (h) { el.innerHTML = h; el.hidden = false; if (settings.autoSay) say(brSt().en, true); } });
   sw.onclick = ev => { ev.stopPropagation(); say(w, false, sw); };
   c.onclick = () => { const m = $(".br-mean", c); if (!m.hidden) return; m.hidden = false; c.classList.add("flipped"); };
   $("#br-yes").onclick = () => brushPick(1);
