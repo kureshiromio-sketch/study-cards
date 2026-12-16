@@ -195,11 +195,34 @@ export function overlaps(a, b) {
   return false;
 }
 // ---------- 词性缩写：词库（ECDICT）里的 a. / ad. 等改成通用写法，全 App 统一 ----------
+// （从这里到「词根词源指令结束」由 tools/build-word-notes.mjs 原样复制进云端函数 word-notes，两边用同一份）
 export const POS_MAP = { a: "adj", ad: "adv", interj: "int", vbl: "v", na: "n" };
 const POS_HEAD = /^((?:[a-z]+\.(?:\s+|$))+)/; // 词性后面必须有空格（释义里的 a.m. 之类不算）
 export function normPos(mean) {
   return String(mean || "").split("\n").map(l => l.replace(POS_HEAD, h => h.replace(/([a-z]+)\./g, (m, t) => (POS_MAP[t] || t) + "."))).join("\n");
 }
+// 词根与词源（wgn）的 AI 指令：App 自己生成和云端函数 word-notes 生成全站共用的那份，用的是同一段文字（#146）
+// items：[{ w: 词, mean: 词库释义（已经 normPos）}]；langName / learner：输出语言的英文全称、简称（shared/i18n.js 的 langName，现在是 Simplified Chinese、Chinese）
+export const noteSys = (learner = "Chinese") => `You write concise vocabulary notes for ${learner} learners of English. Reply with JSON only.`;
+export const noteMean = mean => String(mean || "").replace(/\.{3,}/g, "…").split("\n")[0];
+export const notesMaxTokens = n => 300 + 200 * n;
+export function notesPrompt(items, langName = "Simplified Chinese") {
+  return `For each English word below, write in ${langName}:
+- "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write how the word was formed instead, e.g. "拟声词", "外来词（法语）", "复合词 boom + town", "缩写词", "源自人名" — never leave it empty;
+- "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
+Do not invent etymology; if it is unknown, use "".
+Return {"items":[{"word":"...","root":"...","ety":"..."}]}
+
+Words:
+${items.map((it, i) => `${i + 1}. ${it.w}${it.mean ? ` — ${it.mean}` : ""}`).join("\n")}`;
+}
+// AI 返回的词根词源：按词取出，每项去空白、限 200 个字符。norm：词的归一写法（和 App 的 normWord 相同）
+export function parseNotes(j, norm) {
+  const got = new Map(), str = v => (typeof v === "string" ? Array.from(v.trim()).slice(0, 200).join("") : ""); // 按字符截（不切开 emoji、生僻字）；和表上「200 字」的限制同一种数法
+  for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(norm(it.word), { root: str(it.root), ety: str(it.ety) });
+  return got;
+}
+// ---------- 词根词源指令结束 ----------
 export const posTag = line => { const m = String(line || "").match(/^([a-z]+)\.(?:\s|$)/); return m ? m[1] : ""; };
 export const stripPos = line => String(line || "").replace(POS_HEAD, "").trim();
 // 词性归组：vt. vi. v. 都算动词
