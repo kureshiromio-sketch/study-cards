@@ -2023,7 +2023,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T91 在设置里打开「例句翻译」，☰ 同步', !(await p.evaluate(() => document.documentElement.classList.contains('no-zh'))) && (await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).showZh)) === true);
     await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-size');
     const dp = await p.evaluate(() => ({ labels: [...document.querySelectorAll('.ui-display .ui-field-label, .ui-display .ui-slider-label')].map(x => x.textContent), sizes: [...document.querySelectorAll('#ui-d-size button')].map(b => b.textContent), on: document.querySelector('#ui-d-size button.on')?.textContent, br: document.querySelector('#ui-d-br-v').textContent }));
-    ok('T91 「显示」页：主题 → 字号（四档）→ 字体 → 深色模式 → 亮度', JSON.stringify(dp.labels) === JSON.stringify(['主题', '字号', '字体', '深色模式', '亮度']) && dp.sizes.join() === '小,标准,大,特大' && dp.on === '标准' && dp.br === '100%', JSON.stringify(dp));
+    ok('T91 「显示」页：字号（四档）→ 字体 → 深色模式 → 亮度（#138 只剩海鸥，主题一行不显示）', JSON.stringify(dp.labels) === JSON.stringify(['字号', '字体', '深色模式', '亮度']) && dp.sizes.join() === '小,标准,大,特大' && dp.on === '标准' && dp.br === '100%', JSON.stringify(dp));
     await p.click('#ui-d-size button[data-v="1.2"]'); await p.waitForTimeout(100);
     const fs = await p.evaluate(() => ({ v: getComputedStyle(document.documentElement).getPropertyValue('--fs').trim(), s: JSON.parse(localStorage.getItem('wg_settings')).fontScale }));
     await p.click('#menu-btn'); await p.waitForSelector('.opts-box #o-fs');
@@ -2070,8 +2070,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // T92b 320 宽主页顶部（R116-2）
   for (const [skin, theme] of [['gull', 'dark'], ['gull', 'light']]) { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin, theme }, mobile: 320 });
     await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
-    const r = await p.evaluate(() => { const s = document.querySelector('.est-card .est span'), a = document.querySelector('.est-card .small-link'); const lh = x => parseFloat(getComputedStyle(x).fontSize) * 1.8; return { span: s.getBoundingClientRect().height < lh(s), link: a.getBoundingClientRect().height < lh(a) }; });
-    ok(`T92 320 宽 ${skin} ${theme} 主页：「词汇量」「重新测试」都在一行内`, r.span && r.link, JSON.stringify(r));
+    const r = await p.evaluate(() => { const s = document.querySelector('.est-card .est span'), a = document.querySelector('.est-card .ht-re'), bx = document.querySelector('.ht-box').getBoundingClientRect(), ar = a.getBoundingClientRect(), num = document.querySelector('.est-card .est b').getBoundingClientRect(); const lh = x => parseFloat(getComputedStyle(x).fontSize) * 1.8; return { span: s.getBoundingClientRect().height < lh(s), inBox: ar.right <= bx.right && ar.left >= bx.left, apart: num.right <= ar.left, w: Math.round(ar.width) }; });
+    ok(`T92 320 宽 ${skin} ${theme} 主页：「词汇量」一行；竖排「重新测试」在词汇量卡里、不压数字`, r.span && r.inBox && r.apart && r.w === 64, JSON.stringify(r));
     await c.close(); }
   // T93 词汇量测试介绍（#120）：英语第一次点「词汇量测试」直接打开 8 页介绍；按钮和真实触摸横滑翻页、只出翻页音；跳过；最后一页直接开始测试；之后直接进选择页、底部可再打开；系统返回只关介绍；日语不出
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' }, mobile: 390, vtIntro: true });
@@ -2466,7 +2466,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 完成后写一条 wgv_en_<id>（v:3，kind=basic，带作答记录，不存测验状态）', v3.length === 1 && /^wgv_en_/.test(v3[0].id) && v3[0].data.v === 3 && v3[0].data.kind === 'basic' && v3[0].data.obs.split('\n').length === n && !('T' in v3[0].data), JSON.stringify(v3.map(x => [x.id, x.data.kind])));
       ok('T60 本机没有测试草稿', await p.evaluate(() => !Object.keys(localStorage).some(k => /^wg_test/.test(k))));
       await p.goto(BASE); await p.waitForSelector('.est-card');
-      ok('T60 首页显示最近一次测试并标明「基础测试」，词汇量显示数字和估计范围', /基础测试/.test(await p.textContent('.est-card')) && /估计范围/.test(await p.textContent('.est-card')) && /^\s*[\d,]+\s*$/.test(await p.textContent('.est-card b')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
+      ok('T60 首页显示最近一次测试并标明「基础测试」，词汇量显示数字和估计范围', /基础测试/.test(await p.textContent('.est-card')) && /[\d,]+–[\d,]+/.test(await p.textContent('.est-card .ht-meta')) && /^\s*[\d,]+\s*$/.test(await p.textContent('.est-card b')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
       ok('T60 无脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
     // T61 可信度判定已关闭（创始人 2026-12-16）：一直点第一个选项（多半答错）也照常出结果、写记录
@@ -2505,7 +2505,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     // T62 进阶测试结果：学新词顺序（#75）、学新词难度、学习计划页的去除入口
     { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_adv1', advRec())] });
       await p.goto(BASE); await p.waitForSelector('.est-card');
-      ok('T62 首页标明「进阶测试」', /进阶测试 · 估计范围/.test(await p.textContent('.est-card')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
+      ok('T62 首页标明「进阶测试」（小标签 + 范围）', (await p.textContent('.est-card .ht-tag')) === '进阶测试' && /[\d,]+–[\d,]+/.test(await p.textContent('.est-card .ht-rng')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
       await p.waitForTimeout(1500); // 等题库下载（学新词顺序要用）
       await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card, #st-next', { timeout: 20000 });
       const q = await p.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith('wg_sess_'))[1]).words);
