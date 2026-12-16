@@ -44,6 +44,9 @@
 | `shared/kuromoji.js` | 日语分词库的加载入口 `loadKuromoji()`：调用时才从 `vendor/kuromoji/` 下载，同一页面只加载一次，失败可重试。下载前先等接管页面的 `sw.js` 认识共用缓存（最多 10 秒），见下面「共用的大文件」 |
 | `shared/press.js`、`shared/press.css` | 按钮按下反馈 `installPress({ sound })`：给元素加 `data-press="primary | secondary | icon | row | card"`，按下立刻有位移、缩放或变色，手指移出或页面滚动就取消；松开按类型出声，主按钮和开关在安卓上震动 10ms。开关整行可点 `switchRow()`（`role="switch"`，键盘空格、回车可切换）。系统开了「减少动态效果」时只变颜色。演示页 `tests/integration/press.html` |
 | `shared/ui.js`、`shared/layer.js`、`shared/ui.css` | 共用界面组件（#43）：☰ 按钮和菜单 `openMenu`（从 ☰ 展开的动效）、底部弹层 `openSheet`（滑入、下滑关闭）、二级页顶部 `subTopHTML`、设置首页 `settingsHomeHTML`（固定顺序）、显示页 `displayHTML`、分段按钮、滑块、亮度遮罩 `setBrightness`、深色模式 `applyDark`、同步失败提示 `syncNotice`。弹出层打开时往浏览记录里放一条同网址记录，系统返回（侧滑）只关弹层；返回按钮 `navBack` 回到来的地方。演示页 `tests/integration/ui.html` |
+| `shared/i18n.js`、`shared/t.js`、`shared/strings.zh.js` | 语言底层（#144、#145）：取字函数 `makeT`（各目录的 `t.js` 导出 `$t(键, 参数)`）、`index.html` 用的 `applyI18n`、界面语言 `uiLang()`（只有 Demo 版能切换）、AI 内容语言 `contentLang()`（固定 zh-CN）和记录里的语言标记 `hl`。`i18n.js` 会被云函数 word-notes 原样拼进去，不能引用别的文件 |
+
+**界面文字写进文字表**（#144）：界面上的文字（按钮、提示、设置、弹窗、说明页）不写死在代码里，放各目录的 `strings.zh.js`，代码里用 `$t("键")`；译文表 `strings.en.js`、`strings.ja.js`、`strings.ko.js` 同键。可以先写中文，再在仓库根目录跑 `node tools/i18n.mjs extract <learn|reader|wordgo|shared>` 自动换；`node tools/i18n.mjs check` 检查没有写死的中文。AI 指令、数据、拿来比较的内部代号等例外列在 `tools/i18n.config.mjs`。
 
 各 App 的 `sw.js` 离线清单要包含入口脚本直接或间接引用的全部共享模块，`tests/integration/sw-shell.test.mjs` 会检查。
 
