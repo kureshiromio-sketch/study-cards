@@ -2605,6 +2605,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await tAns(p, '.test-card button[data-o="3"]'); n++; }
     ok(`T64 ${L}：基础测试能做完，四个选项 +「不确定」「不认识」，题面不注读音`, !!(await p.$('.est-big')) && seen.ruby === 0 && n >= 20 && n <= 50, JSON.stringify({ n, ...seen }));
     ok(`T64 ${L}：${L === 'ja' ? '读音题和意思题都有' : '只有意思题'}`, L === 'ja' ? seen.read > 0 && seen.sense > 0 : seen.read === 0, JSON.stringify(seen));
+    { const kv = await p.$$eval('.lv .lvkv span', a => a.map(x => x.textContent)).catch(() => []);
+      ok(`T133 ${L}：结果页也有水平解读（${L === 'ja' ? '考试为日语能力考试' : '只有 TOPIK'}）`, !!(await p.$('.card.lv')) && (L === 'ja' ? /日语能力考试/.test(await p.textContent('.lv')) : kv.join() === '考试' && /TOPIK/.test(await p.textContent('.lv'))), kv.join());
+      await p.click('#lv-more'); await p.waitForSelector('.lvd .lvband.me');
+      const d = await p.evaluate(() => ({ n: document.querySelectorAll('.lvd .lvband').length, refs: document.querySelectorAll('.lvd .ref').length, note: document.querySelector('.lvd .note').textContent, dash: /—/.test(document.querySelector('.lvd').textContent) }));
+      ok(`T133 ${L}：详情页 7 档、参考资料 ${L === 'ja' ? 4 : 2} 条、按单词计、不显示「—」`, d.n === 7 && d.refs === (L === 'ja' ? 4 : 2) && /按单词计/.test(d.note) && !d.dash, JSON.stringify(d));
+      await p.goBack(); await p.waitForTimeout(400); }
     const v = (await idbAll(p)).filter(x => x.kind === 'wgv');
     ok(`T64 ${L}：记录写在 wgv_${L}_ 下`, v.length === 1 && v[0].id.startsWith(`wgv_${L}_`), JSON.stringify(v.map(x => x.id)));
     ok(`T64 ${L}：无脚本错误`, !p.errors.length, p.errors.join(' | '));
