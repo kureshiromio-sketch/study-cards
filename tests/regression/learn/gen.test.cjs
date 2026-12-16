@@ -49,7 +49,7 @@ function makePdf(text) {
 
   // 没登录：提示登录（登录前建的项目在登录时会按账号归属处理，所以正式的项目在登录后再建）
   await pg.goto(B + '#/'); await sleep(800);
-  await pg.click('#new-p'); await sleep(200); await pg.fill('.modal-card input', '临时'); await pg.click('.modal-card .o'); await sleep(500);
+  await pg.click('#new-p'); await sleep(200); await pg.fill('.ui-mask:not(.ui-out) .zw-ask .pi', '临时'); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(500);
   const tmp = (await pg.evaluate(() => location.hash)).replace('#/pm/', '');
   await pg.click('a[href="#/gen/' + tmp + '"]'); await sleep(500);
   ok((await text('a.login-need')).includes('未登录，无法生成学习项目') && !/请先登录/.test(await body()) && (await pg.evaluate(() => document.querySelector('a.login-need').dataset.press)) === 'row', '没登录：写明「未登录，无法生成学习项目」，整行可点（#122）');
@@ -68,7 +68,7 @@ function makePdf(text) {
   await pg.waitForFunction(h => location.hash === h, '#/gen/' + tmp, { timeout: 15000 }).catch(() => {}); await sleep(1500);
   ok((await pg.evaluate(() => location.hash)) === '#/gen/' + tmp && !(await pg.locator('a.login-need').count()), '登录成功后回到原来的 AI 生成页', await pg.evaluate(() => location.hash));
   await pg.goto(B + '#/'); await sleep(800);
-  await pg.click('#new-p'); await sleep(200); await pg.fill('.modal-card input', '税理士 簿記論'); await pg.click('.modal-card .o'); await sleep(800);
+  await pg.click('#new-p'); await sleep(200); await pg.fill('.ui-mask:not(.ui-out) .zw-ask .pi', '税理士 簿記論'); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(800);
   const pid = (await pg.evaluate(() => location.hash)).replace('#/pm/', '');
   ok(/^lp-/.test(pid), '新建项目 → 项目设置', pid);
   ok(await pg.locator('a[href="#/gen/' + pid + '"]').count() === 1, '项目设置里有「AI 生成」入口');
@@ -86,20 +86,20 @@ function makePdf(text) {
   const docx = srcs.find(s => s.name === '講義.docx'), pdf = srcs.find(s => s.name === 'past.pdf');
   ok(docx && docx.text === '第一章 簿記とは\n簿記は取引を記録する\t技術。\n\n第二章\n仕訳', 'docx 正文提取（段落、tab、换行）', JSON.stringify(docx?.text));
   ok(pdf && /Past exam question one/.test(pdf.text) && /Answer: a resource/.test(pdf.text), 'PDF 文字提取', JSON.stringify(pdf?.text));
-  ok(/预计用量/.test(bd) && /次请求/.test(bd) && !(await pg.locator('#gstart').isDisabled()), '有资料后显示预计用量，可以开始');
+  ok(/预计约 \d+ 次请求/.test(bd) && !(await pg.locator('#gstart').isDisabled()), '有资料后显示预计用量，可以开始');
   // 粘贴文本
   await pg.click('#gpaste'); await pg.fill('#gtxt', '补充说明：貸借対照表の等式。'); await pg.click('#gpaste-ok'); await sleep(800);
   ok(st.lg.db.st.sources.length === 4 && /粘贴的文本 1/.test(await body()) && !/粘贴的文本 4/.test(await body()), '粘贴文本按粘贴次数编号：粘贴的文本 1');
   // 再粘贴一次、删掉第一份粘贴、再粘贴：编号不重复
   await pg.click('#gpaste'); await pg.fill('#gtxt', '第二段补充。'); await pg.click('#gpaste-ok'); await sleep(800);
   const p1 = st.lg.db.st.sources.find(x => x.name === '粘贴的文本 1');
-  await pg.click('[data-del="' + p1.id + '"]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(600);
+  await pg.click('[data-del="' + p1.id + '"]'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(600);
   await pg.click('#gpaste'); await pg.fill('#gtxt', '第三段补充。'); await pg.click('#gpaste-ok'); await sleep(800);
   const pn = st.lg.db.st.sources.filter(x => /^粘贴的文本/.test(x.name)).map(x => x.name);
   ok(pn.length === 2 && new Set(pn).size === 2 && pn.includes('粘贴的文本 3'), '粘贴两次、删第一份、再粘贴：编号不重复', pn.join());
-  { const extra = st.lg.db.st.sources.find(x => x.name === '粘贴的文本 3'); await pg.click('[data-del="' + extra.id + '"]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(600); }
+  { const extra = st.lg.db.st.sources.find(x => x.name === '粘贴的文本 3'); await pg.click('[data-del="' + extra.id + '"]'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(600); }
   // 删除一份
-  await pg.click('[data-del="' + pdf.id + '"]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(600);
+  await pg.click('[data-del="' + pdf.id + '"]'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(600);
   ok(st.lg.db.st.sources.length === 3 && !/past\.pdf/.test(await body()), '删除资料');
   // 不支持的类型
   await pg.setInputFiles('#gfile', [{ name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('abc') }]); await sleep(800);
@@ -108,8 +108,8 @@ function makePdf(text) {
 
   // 开始生成 → 确认框显示预计用量 → 自动跑到「章节待确认」
   await pg.click('#gstart'); await sleep(300);
-  ok(/预计 \d+ 次请求/.test(await text('.modal-card')), '开始前确认框显示预计用量', await text('.modal-card'));
-  await pg.click('.modal-card .o'); await sleep(1500);
+  ok(/预计约 \d+ 次请求/.test(await text('.ui-mask:not(.ui-out) .zw-ask')), '开始前确认框显示预计用量', await text('.ui-mask:not(.ui-out) .zw-ask'));
+  await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1500);
   await st.lg.settle();
   ok(await waitText(/章节待确认/, 15000), '任务自动跑到「章节待确认」');
   bd = await body();
@@ -125,8 +125,8 @@ function makePdf(text) {
   ok(/AI 生成：章节待确认/.test(await body()), '首页项目卡片上有提示');
   // 用户改章节名、加一章，再确认
   await pg.goto(B + '#/pm/' + pid); await sleep(600);
-  await pg.click('[data-ren]'); await sleep(200); await pg.fill('.modal-card input', '第一章 基础（改）'); await pg.click('.modal-card .o'); await sleep(400);
-  await pg.click('#add-c'); await sleep(200); await pg.fill('.modal-card input', '用户加的章'); await pg.click('.modal-card .o'); await sleep(400);
+  await pg.click('[data-ren]'); await sleep(200); await pg.fill('.ui-mask:not(.ui-out) .zw-ask .pi', '第一章 基础（改）'); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(400);
+  await pg.click('#add-c'); await sleep(200); await pg.fill('.ui-mask:not(.ui-out) .zw-ask .pi', '用户加的章'); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(400);
   await pg.goto(B + '#/gen/' + pid); await sleep(1000);
   await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/知识点待确认/, 15000), '确认章节 → 自动生成知识点 → 「知识点待确认」');
@@ -152,13 +152,13 @@ function makePdf(text) {
   // 重新生成一个知识点
   await pg.click('#ed-on'); await sleep(400);
   const before = st.lg.ai.log.length;
-  await pg.click('[data-regen]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
+  await pg.click('[data-regen]'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已加入生成队列/, 3000) || true, '');
   await sleep(5000);
   ok(st.lg.ai.log.length - before === 1 && st.lg.ai.log.at(-1).kind === 'content' && st.lg.db.st.jobs.size === 1 && [...st.lg.db.st.jobs.values()][0].status === 'done', '重新生成：只调一次 AI，任务回到完成', String(st.lg.ai.log.length - before));
   // 出错 → 继续
   st.genAI = kind => (kind === 'content' ? { status: 500, body: { error: { message: 'boom' } } } : null);
-  await pg.click('[data-regen]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
+  await pg.click('[data-regen]'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1500); await st.lg.settle();
   await pg.goto(B + '#/gen/' + pid); await sleep(1200);
   ok(/出错/.test(await body()) && /AI 服务暂时不可用（500）/.test(await body()) && !/boom/.test(await body()) && (await pg.locator('#gretry').count()) === 1, '生成出错：正式提示（不带原始报错）和「继续」');
   await pg.screenshot({ path: '/tmp/t/gen-6-error.png', fullPage: true });
@@ -184,13 +184,13 @@ function makePdf(text) {
   // 停止
   st.genAI = kind => (kind === 'content' ? { status: 500, body: {} } : null);
   await pg.goto(B + '#/c/' + pid + '/' + c1.id); await sleep(800);
-  await pg.click('[data-regen]'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
+  await pg.click('[data-regen]'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1500); await st.lg.settle();
   await pg.goto(B + '#/gen/' + pid); await sleep(1200);
-  await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
+  await pg.click('#gcancel'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(800);
   ok(/已停止/.test(await body()) && (await pg.locator('#gstart').count()) === 1, '停止后可以重新开始');
   st.genAI = null;
   // 停止后重新开始生成（走完三阶段）→ 完成后的卡片
-  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  await pg.click('#gstart'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(2000); await st.lg.settle();
   await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle(); await pg.click('#gconfirm'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/已完成/, 15000), '停止后重新开始 → 完成');
   // 完成后：生成卡改为「重新生成」，可重选讲解语言和题型
@@ -199,7 +199,7 @@ function makePdf(text) {
   const jobsBefore = st.lg.db.st.jobs.size;
   // 有一场未交卷的模拟考
   await pg.goto(B + '#/exam/' + pid); await sleep(600); await pg.click('#start'); await sleep(600);
-  await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300); await pg.click('.modal-card .o').catch(() => {}); await sleep(300);
+  await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o').catch(() => {}); await sleep(300);
   // 上次学到错题本（首页「继续学习」会指向这里）
   await pg.goto(B + '#/wrong/' + pid); await sleep(500);
   await pg.goto(B + '#/'); await sleep(600);
@@ -210,15 +210,15 @@ function makePdf(text) {
   // 启动请求失败：什么都不删，状态仍是已完成
   st.lgFail = a => a === 'start';
   await pg.click('#gstart'); await sleep(200);
-  ok(/现有的全部章节、知识点和题目将被替换/.test(await text('.modal-card')) && /次请求/.test(await text('.modal-card')), '重新开始：确认框写明后果和用量');
-  await pg.click('.modal-card .o'); await sleep(1500);
+  ok(/现有的全部章节、知识点和题目将被替换/.test(await text('.ui-mask:not(.ui-out) .zw-ask')) && /次请求/.test(await text('.ui-mask:not(.ui-out) .zw-ask')), '重新开始：确认框写明后果和用量');
+  await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1500);
   const afterFail = st.rowsOf(UA).filter(r => ['lc', 'lk'].includes(r.kind) && !r.deleted).map(r => r.id).sort().join();
   ok(afterFail === contentBefore && st.lg.db.st.jobs.size === jobsBefore && /已完成/.test(await body()) && /服务器出错/.test(await text('#toast')), '启动失败：章节、知识点一条不少，仍显示已完成并提示错误');
   ok(await pg.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(!!g.result && !g.result.deleted); }; }), pid), '启动失败：未交卷的模拟考也不动');
   st.lgFail = null;
   // 启动成功：新章节出来之前旧内容仍在，出来时一次替换
   st.genAI = kind => (kind === 'chapters' ? { status: 500, body: {} } : null);
-  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  await pg.click('#gstart'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(2000); await st.lg.settle();
   const jl = [...st.lg.db.st.jobs.values()].at(-1);
   ok(jl.opts.replace === true && jl.opts.qtypes.join() === 'choice,tf', '重新开始：用的是重选后的题型（不含填空）', jl.opts.qtypes.join());
   ok(st.rowsOf(UA).filter(r => ['lc', 'lk'].includes(r.kind) && !r.deleted).map(r => r.id).sort().join() === contentBefore, '新章节生成出错时：旧内容仍在');
@@ -251,18 +251,18 @@ function makePdf(text) {
     const local = await pg2.evaluate(pid => new Promise(r => { const q = indexedDB.open('study-cards'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').get('lex_' + pid); g.onsuccess = () => r(g.result ? { deleted: !!g.result.deleted } : null); }; }), pid);
     ok(local && !local.deleted && !lexOnServer().deleted, '设备 B 打开后：替换之后新开的模拟考在两边都保留', JSON.stringify(local));
     await ctx2.close(); }
-  await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300); await pg.click('.modal-card .o').catch(() => {}); await sleep(300);
+  await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o').catch(() => {}); await sleep(300);
   // R28-22：已有 AI 生成内容时，任务停止后再开始也按「重新生成」处理（带 replace）
   st.genAI = kind => (kind === 'chapters' ? { status: 500, body: {} } : null);
   await pg.goto(B + '#/gen/' + pid); await sleep(1200);
-  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  await pg.click('#gstart'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(2000); await st.lg.settle();
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
-  await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
+  await pg.click('#gcancel'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(800);
   ok(/已停止/.test(await body()) && /重新开始生成/.test(await text('#gstart')), '有生成内容时任务停止后：按钮仍是「重新开始生成」');
   st.genAI = null;
   await pg.click('#gstart'); await sleep(200);
-  ok(/将被替换/.test(await text('.modal-card')), '停止后重新开始：确认框写明替换');
-  await pg.click('.modal-card .o'); await sleep(2000); await st.lg.settle();
+  ok(/将被替换/.test(await text('.ui-mask:not(.ui-out) .zw-ask')), '停止后重新开始：确认框写明替换');
+  await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(2000); await st.lg.settle();
   const jr = [...st.lg.db.st.jobs.values()].at(-1);
   ok(jr.opts.replace === true && jr.phase === 'chapters_review' && jr.plan?.replaced === true, '停止后重新开始：带 replace，生成了新章节', `${jr.phase} ${jr.opts.replace}`);
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1200);
@@ -274,21 +274,21 @@ function makePdf(text) {
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
   ok(!(await pg.locator('#gstart').isDisabled()) && !/暂不支持自定义接口/.test(await body()) && /m1/.test(await text('.kv a')), '自定义接口：可以开始，显示所选模型', await text('.kv a'));
   const up0 = st.ai.upstream.length;
-  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
+  await pg.click('#gstart'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1500); await st.lg.settle();
   await pg.goto(B + '#/'); await sleep(300); await pg.goto(B + '#/gen/' + pid); await sleep(1500);
   ok(/接口地址须为公网地址/.test(await body()) && st.ai.upstream.length === up0, '自定义接口解析到内网：任务出错并提示「接口地址须为公网地址」，不发请求', (await body()).slice(0, 60).replace(/\n/g, ' '));
   ok(await pg.locator('#gai').getAttribute('href') === '#/settings/ai' && await pg.locator('#gretry').count() === 1, '任务出错时：有去「AI 服务」的入口（R52-1），仍可继续');
-  await pg.click('#gcancel'); await sleep(200); await pg.click('.modal-card .o'); await sleep(800);
+  await pg.click('#gcancel'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(800);
   st.aiKey('a@test', 'custom', 'sk-custom-1234', 'https://llm.example.com/v1');
-  await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(1500); await st.lg.settle();
+  await pg.click('#gstart'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1500); await st.lg.settle();
   ok(await waitText(/章节待确认/, 15000) && st.ai.upstream.length > up0 && st.ai.upstream.slice(up0).every(u => u.url.startsWith('https://llm.example.com/v1/')), '自定义接口公网地址：正常生成到「章节待确认」，请求发到该接口');
   st.ai.prefs[UA].provider = 'openai';
   // R28-25：开始生成后离开生成页（页面内跳转，不重新加载），云端写好章节后再回来：首页、章节、确认后的状态都要是新的
   { const hnav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(1000); };
-    await hnav('#/'); await pg.click('#new-p'); await sleep(300); await pg.fill('.modal-card input', '离开再回来'); await pg.click('.modal-card .o'); await sleep(800);
+    await hnav('#/'); await pg.click('#new-p'); await sleep(300); await pg.fill('.ui-mask:not(.ui-out) .zw-ask .pi', '离开再回来'); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(800);
     const p2 = (await pg.evaluate(() => location.hash)).replace('#/pm/', '');
     await hnav('#/gen/' + p2); await pg.click('#gpaste'); await sleep(200); await pg.fill('#gtxt', '第一節 簿記の基礎。資産・負債・純資産の関係を説明する。'.repeat(20)); await pg.click('#gpaste-ok'); await sleep(800);
-    await pg.click('#gstart'); await sleep(200); await pg.click('.modal-card .o'); await sleep(300);
+    await pg.click('#gstart'); await sleep(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(300);
     await hnav('#/'); await st.lg.settle(); await sleep(300);
     const jr2 = [...st.lg.db.st.jobs.values()].at(-1);
     await hnav('#/p/' + p2); await hnav('#/');

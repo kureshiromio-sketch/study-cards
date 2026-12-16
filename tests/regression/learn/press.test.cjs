@@ -22,9 +22,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const type = sel => pg.evaluate(s => document.querySelector(s)?.dataset.press || '', sel);
   const tones = () => pg.evaluate(() => window.__tones);
   // 换页；考试没交卷时离开会弹确认框，点「离开」
-  const nav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(500); if (await pg.locator('.modal-card .o').count() && !h.includes('/exam/')) { await pg.click('.modal-card .o'); await sleep(500); } };
+  const nav = async h => { await pg.evaluate(x => { location.hash = x; }, h); await sleep(500); if (await pg.locator('.ui-mask:not(.ui-out) .zw-ask .o').count() && !h.includes('/exam/')) { await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(500); } };
   // 当前页面上可点但没标类型的元素（底部标签栏不在规格里）
-  const untagged = () => pg.evaluate(() => [...document.querySelectorAll('#view button, #view a[href], #view .opt, #view label.chk, #view label.btn, #view summary, #view .ui-subtop button, #view .ui-subtop a, .ui-menu button, #menu, #tabs a, .modal-card button')]
+  const untagged = () => pg.evaluate(() => [...document.querySelectorAll('#view button, #view a[href], #view .opt, #view label.chk, #view label.btn, #view summary, #view .ui-subtop button, #view .ui-subtop a, .ui-menu button, #menu, #tabs a, .zw-ask button')]
     .filter(el => (el.offsetParent !== null || el.closest('#tabs')) && !el.dataset.press).map(el => el.tagName + (el.id ? '#' + el.id : '') + '.' + el.className + '「' + el.textContent.trim().slice(0, 8) + '」'));
 
   await pg.goto(B + '#/'); await sleep(800);
@@ -83,15 +83,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(!(await pg.$('#menu-pop')), '点菜单外关闭菜单');
   await nav('#/pm/' + pid);
   un = await untagged(); ok(!un.length, '项目设置页：可点的元素都有类型', un.join(' '));
-  ok(await type('a.list-item') === 'row' && await type('#save') === 'secondary' && await type('#del') === 'secondary', '项目设置：入口是列表行，小按钮、删除是次按钮');
+  ok(await type('a.list-item') === 'row' && await type('#del') === 'secondary', '项目设置：入口是列表行，删除是次按钮');
   const up0 = pg.locator('button[data-mv="0"][data-d="-1"]');
   { await up0.scrollIntoViewIfNeeded(); await pg.evaluate(() => window.scrollBy(0, 200)); const rb = await up0.boundingBox(); await pg.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2); await pg.mouse.down(); const pr = await up0.evaluate(el => el.classList.contains('is-pressed')); await pg.mouse.up();
     ok(await up0.isDisabled() && !pr && await up0.evaluate(el => getComputedStyle(el).opacity) === '0.45', '不能点的按钮（第一章「上移」）：按下没有反馈，透明度 45%'); }
   ok(await pg.evaluate(() => location.hash) === '#/pm/' + pid, '按不能点的按钮后仍在项目设置页');
   await pg.click('#add-c'); await sleep(300);
-  ok(await type('.modal-card .o') === 'primary' && await type('.modal-card .c') === 'secondary', '弹窗：确定是主按钮，取消是次按钮');
+  ok(await type('.ui-mask:not(.ui-out) .zw-ask .o') === 'primary' && await type('.ui-mask:not(.ui-out) .zw-ask .c') === 'secondary', '弹窗：确定是主按钮，取消是次按钮');
   un = await untagged(); ok(!un.length, '弹窗：按钮都有类型', un.join(' '));
-  await pg.click('.modal-card .c'); await sleep(300);
+  await pg.click('.ui-mask:not(.ui-out) .zw-ask .c'); await sleep(300);
   // 模拟考：题号格、选项、主按钮
   await nav('#/exam/' + pid);
   const start = pg.locator('#start'); if (await start.count()) { await start.click(); await sleep(800); }

@@ -126,8 +126,6 @@ export default {
   // learn.js:602
   "confirmBox.k1589w": "取消",
   // learn.js:619
-  "promptBox.k1589w": "取消",
-  // learn.js:619
   "promptBox.k0r7xf": "确定",
   // learn.js:650
   "posLabel.k1e2n2": "模拟考试",
@@ -157,12 +155,8 @@ export default {
   "pg.k1e2n2": "模拟考试",
   // learn.js:667
   "pg.k1evkk": "错题本{p}",
-  // learn.js:667
-  "pg.k1vmub": "设置",
   // learn.js:676
   "pg.k1it6w": "暂无学习项目",
-  // learn.js:664
-  "pg.k159os": "＋ 新建学习项目",
   // learn.js:664
   "pg.k163le": "导入项目",
   // learn.js:678
@@ -323,10 +317,6 @@ export default {
   "pg.k0melu": "回到第 {p} 题",
   // learn.js:887
   "pg.k1lfxu": "交卷",
-  // learn.js:898
-  "pg.k0lzba": "★ 待检查",
-  // learn.js:898
-  "pg.k0vn57": "☆ 待检查",
   // learn.js:896
   "pg.k1rogt": "清除答案",
   // learn.js:896
@@ -442,15 +432,9 @@ export default {
   // learn.js:1057
   "pg.k0xuxp": "还没有章节",
   // learn.js:1041
-  "pg.k162m0": "＋ 添加章节",
-  // learn.js:1041
   "pg.k1bt8b": "题型",
   // learn.js:1061
   "pg.k0hzx9": "名称",
-  // learn.js:1061
-  "pg.k0lrr7": "代号",
-  // learn.js:1041
-  "pg.k1g3gb": "＋ 题型",
   // learn.js:1041
   "pg.k0a5ul": "保存题型",
   // learn.js:1041
@@ -463,8 +447,6 @@ export default {
   "pg.k0q2jg": "清空学习记录",
   // learn.js:1041
   "pg.k0lkok": "删除项目",
-  // learn.js:1069
-  "onclick.k1m4hv": "未命名项目",
   // learn.js:1069
   "onclick.k1lziv": "已保存",
   // learn.js:1072
@@ -869,8 +851,6 @@ export default {
   "label.k1abbm": "出错",
   // learn.js:1584
   "jobCard.k0y7lj": "已用",
-  // learn.js:1584
-  "jobCard.k0r2km": "{p} 次请求 · {p2} tokens",
   // learn.js:1599
   "draw.k04xy2": "资料",
   // learn.js:1602
@@ -897,10 +877,6 @@ export default {
   "draw.k1ort1": "项目里没有可自动出题的题型",
   // learn.js:1606
   "draw.k01ow6": "模型",
-  // learn.js:1606
-  "draw.k1dpcr": "预计用量",
-  // learn.js:1606
-  "draw.k12cur": "<b>{calls} 次请求 · 约 {tokens} tokens</b>",
   // learn.js:1612
   "draw.k192nd": "重新开始生成",
   // learn.js:1612
@@ -915,8 +891,6 @@ export default {
   "onclick.k0fv8l": "确定删除「{name}」？",
   // learn.js:1642
   "draw.k14awr": "请至少选择一种题型",
-  // learn.js:1643
-  "use.k1gb5j": "预计 {calls} 次请求、约 {tokens} tokens（按实际用量计费）。",
   // learn.js:1644
   "draw.k1iik5": "按当前资料重新生成。新章节生成后，本项目现有的全部章节、知识点和题目将被替换，未交卷的模拟考作废。{use}",
   // learn.js:1645
@@ -1115,4 +1089,30 @@ export default {
   "index.k1vmub": "设置",
   // index.html
   "index.k1yyx3": "菜单",
+  // learn.js:629
+  "L.k1589w": "取消",
+  // learn.js:690
+  "pg.k1wr00": "继续学习",
+  // learn.js:684
+  "pg.k155wd": "项目设置",
+  // learn.js:693
+  "pg.k1gh4i": "{plus}新建学习项目",
+  // learn.js:697
+  "name.k10094": "新建学习项目",
+  // learn.js:890
+  "pg.k0uw5k": "{p}待检查",
+  // learn.js:1016
+  "pg.k1xx5i": "{plus}添加章节",
+  // learn.js:1016
+  "pg.k10kwl": "{plus}题型",
+  // learn.js:1043
+  "autoSave.k1lziv": "已保存",
+  // learn.js:1044
+  "projectMenuView.k1m4hv": "未命名项目",
+  // learn.js:1517
+  "jobCard.k1emqi": "{p} 次请求",
+  // learn.js:1539
+  "draw.k1np5i": "预计约 {calls} 次请求",
+  // learn.js:1576
+  "use.k0tfo2": "预计约 {calls} 次请求（按实际用量计费）。",
 };

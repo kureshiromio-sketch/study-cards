@@ -224,3 +224,30 @@ html[data-theme="dark"] {
 @keyframes fx-pulse { 0% { box-shadow: 0 0 0 0 rgba(31,169,113,.45); } 100% { box-shadow: 0 0 0 10px rgba(31,169,113,0); } }
 .fx-star { position: fixed; width: 8px; height: 8px; border-radius: 50%; z-index: var(--ui-z-toast); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .opt.fx-pulse { animation: none; } }
+
+/* ---- 设计走查 1：确认框、输入框改成共用底部弹层（openSheet，cls zw-ask） ---- */
+.zw-ask .ui-sheet-title { font-size: 18px; }
+.zw-ask .zw-ask-msg { margin: 0 0 18px; color: var(--muted); line-height: 1.6; }
+.zw-ask .pi { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.zw-ask button { display: block; width: 100%; margin-top: 10px; }
+.zw-ask button.o.red { background: #E5484D; color: #fff; --press-edge: #b5383c; }
+/* ---- 设计走查 4：长公式先缩字号（fitMath），还放不下就横滑，右侧渐隐 ---- */
+.math-block { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.math-block.math-scroll:not(.math-end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+/* ---- 设计走查 7：深色模式主按钮亮青底配黑字（对比度约 9.1） ---- */
+html[data-theme="dark"] :is(button:not([class]), button[class=""], button.o:not(.red), button.big, button.q-submit, button.small:not(.ghost):not(.secondary):not(.danger), a.btn:not(.secondary):not(.ghost):not(.small)) { color: #1c1c1e; }
+/* ---- 设计走查 8：线条图标 ---- */
+svg.ic { vertical-align: -3px; flex: none; }
+button > svg.ic:first-child:not(:only-child), a > svg.ic:first-child:not(:only-child) { margin-right: 4px; }
+.sub-more { display: flex; align-items: center; padding: 0 8px; }
+.ch-btns button svg.ic { vertical-align: -4px; }
+/* ---- 设计走查 9：没有学习项目时的首页 ---- */
+.empty-home { display: flex; flex-direction: column; align-items: center; padding: 72px 24px 0; color: var(--accent); }
+.empty-home h2 { margin: 18px 0 26px; font-size: 18px; font-weight: 600; color: var(--text); }
+.empty-home > button, .empty-home .row { width: 100%; max-width: 320px; }
+.empty-home .row { margin-top: 10px; }
+/* ---- 设计走查 12：「删除密钥」用红色危险样式（和「删除项目」一样） ---- */
+#ai-box #ai-del { background: var(--bad-soft); color: var(--bad); }
+/* ---- 设计走查 13：题型行不显示代号 ---- */
+.qt-row { grid-template-columns: 1fr 1.3fr auto; }
+.page > .empty-home:first-child { margin-right: 0; }
