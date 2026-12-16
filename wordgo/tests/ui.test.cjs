@@ -1662,9 +1662,13 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页音一次、震动 18ms', s1.on === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
     const chrome = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.backgroundColor]);
     ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /rgb\(4, 20, 58\)/.test(chrome[1]), JSON.stringify(chrome));
-    await drag(320, 100); await p.waitForTimeout(800); await drag(320, 100); await p.waitForTimeout(800);
+    // 逐帧检查：英语→日语、循环（韩语→英语）、往回翻时，除当前页和正在翻进来 / 退后的页以外，没有别的页露出来
+    const frames = async run => { await p.evaluate(() => { window.__fr = []; const f = () => { const vis = [...document.querySelectorAll('.hl-pg')].filter(x => x.style.visibility !== 'hidden'); window.__fr.push(vis.length); if (window.__fr.length < 120) requestAnimationFrame(f); }; requestAnimationFrame(f); }); await run(); await p.waitForTimeout(900); return p.evaluate(() => Math.max(...window.__fr)); };
+    const fA = await frames(() => drag(320, 100)), fB = await frames(() => drag(320, 100)), fC = await frames(() => drag(100, 320));
+    ok('T94 翻页时同一时刻最多两页可见（不会闪出第三页）', fA <= 2 && fB <= 2 && fC <= 2, JSON.stringify([fA, fB, fC]));
+    await drag(320, 100); await p.waitForTimeout(800);
     const s2 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
-    ok('T94 三页循环：韩语页再左滑回到英语页（创始人 2026-12-16）', s2.on === 0 && s2.sfx === 3 && await p.evaluate(() => document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent) === 'Hello, English', JSON.stringify(s2));
+    ok('T94 三页循环：韩语页再左滑回到英语页（创始人 2026-12-16）', s2.on === 0 && s2.sfx === 5 && await p.evaluate(() => document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent) === 'Hello, English', JSON.stringify(s2));
     await drag(80, 300); await p.waitForTimeout(800);
     ok('T94 英语页右滑到韩语页', await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))) === 2);
     await drag(80, 300); await p.waitForTimeout(800);
