@@ -19,6 +19,7 @@ import { renderAccount } from "../shared/account.js";
 import { createAI, renderAISettings, PROVIDERS } from "../shared/ai.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { scheduleSound } from "./sounds.js";
+import { answerFx, slideIn, starBurst } from "./fx.js";
 import { openMenu as openUIMenu, closeAllLayers, subTopHTML, settingsHomeHTML, SETTINGS_LABELS, segHTML, bindSeg, sliderHTML, bindSlider, displayHTML, bindDisplay, setBrightness, applyDark, syncNotice } from "../shared/ui.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
@@ -116,7 +117,10 @@ const settings = (() => { try { return JSON.parse(localStorage.getItem("sc_setti
 let audioCtx;
 const soundVolume = () => { try { const v = JSON.parse(localStorage.getItem("sc_settings") || "{}").soundVolume; return v ?? 30; } catch { return 30; } };
 // fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
+// #128：只在有结果时出声（答对、答错、完成、要等待的操作的结果、音量试听）；按钮、翻页、选中、勾选等一律不出声
+const SILENT = new Set(["click", "tap", "on", "off", "navigate", "select"]);
 function playSound(kind, fromPress = false) {
+  if (SILENT.has(kind)) return;
   try {
     if (!fromPress && (kind === "click" || kind === "navigate") && pressedRecently()) return; // 上一题 / 下一题按钮的翻页音也算同一次点击
     const vol = soundVolume(); if (!vol) return;
@@ -465,13 +469,13 @@ function addJournalRow(box) {
 }
 // 当场判分：每个页面容器各自绑定一次（页面重绘时整个容器换掉，不会累积监听）
 function bindInstant(root, p, find, onAnswer) {
-  const finish = (box, q, pick) => {
+  const finish = (box, q, pick, pt) => {
     const tmp = document.createElement("div");
     tmp.innerHTML = qHTML(p, q, { pick, mode: "instant", locked: true, num: box.dataset.num, compact: box.classList.contains("compact") });
     const nb = tmp.firstElementChild; box.replaceWith(nb); renderMath(nb);
     const sc = grade(p, q, pick);
     if (sc == null) { nb.dataset.pending = JSON.stringify(pick ?? { text: "", self: null }); playSound("click"); }
-    else { scoreSound(sc); onAnswer(q, pick, sc); }
+    else { scoreSound(sc); onAnswer(q, pick, sc); if (typeof pick === "number" && nb.querySelector("[data-pick]")) answerFx(nb, pick, sc >= 1, pt); }
   };
   root.addEventListener("click", e => {
     const box = e.target.closest(".qbox[data-mode=instant]"); if (!box) return;
@@ -480,7 +484,7 @@ function bindInstant(root, p, find, onAnswer) {
     if (t.closest(".j-add")) { playSound("click"); return addJournalRow(box); }
     const mb = t.closest("[data-multi]"); if (mb && !mb.disabled) { playSound("click"); return mb.classList.toggle("picked"); }
     const pb = t.closest("[data-pick]");
-    if (pb && !pb.disabled) return finish(box, q, +pb.dataset.pick);
+    if (pb && !pb.disabled) return finish(box, q, +pb.dataset.pick, { x: e.clientX, y: e.clientY });
     if (t.closest(".q-submit")) { const pick = readPick(box, p, q); if (pick === undefined) return toast("请先作答"); return finish(box, q, pick); }
     if (t.closest(".self-show")) return finish(box, q, { text: "", self: null });
     if (t.closest(".self-ok, .self-ng, .rubric-go")) {
@@ -528,7 +532,16 @@ const view = () => $("#view");
 // 每次渲染换一个新的页面容器：旧容器上的监听器随之丢弃
 function render(html) {
   const pg = document.createElement("div"); pg.className = "page"; fill(pg, html); view().replaceChildren(pg);
-  renderMath(pg); return pg;
+  renderMath(pg); runFx(pg); return pg;
+}
+// 下一次 render 后要做的动效：换题淡入（#qwrap）、完成星点（#128）
+let fxNext = null;
+const fxSlide = dir => { fxNext = { slide: dir }; };
+const fxBurst = sel => { fxNext = { burst: sel }; };
+function runFx(pg) {
+  const f = fxNext; fxNext = null; if (!f) return;
+  if (f.slide) slideIn(pg.querySelector("#qwrap"), f.slide);
+  if (f.burst) requestAnimationFrame(() => starBurst(pg.querySelector(f.burst)));
 }
 // 整页重画（不换容器）时也要带上二级页顶部
 function fill(pg, html) { pg.innerHTML = barTop() + html; const bk = pg.querySelector("#back"); if (bk) bk.onclick = () => { location.hash = pageBar.back; }; }
@@ -727,11 +740,11 @@ function chapterView(pid, cid, focus) {
       ${qHTML(p, q, { compact: true, pick: s.mini[q.id], locked: s.mini[q.id] !== undefined })}`;
     renderMath(box);
   };
-  const miniGo = (box, d) => { const k = get(box.dataset.mk), n = (k?.data.quiz || []).length; const i = (miniIdx.get(k.id) || 0) + d; if (i < 0 || i >= n) return; miniIdx.set(k.id, i); playSound("navigate"); drawMini(box); };
+  const miniGo = (box, d) => { const k = get(box.dataset.mk), n = (k?.data.quiz || []).length; const i = (miniIdx.get(k.id) || 0) + d; if (i < 0 || i >= n) return; miniIdx.set(k.id, i); playSound("navigate"); drawMini(box); slideIn(box.querySelector(".qbox"), d); };
   pg.querySelectorAll(".mini-quiz").forEach(box => { drawMini(box); swipeOn(box, d => miniGo(box, d)); box.addEventListener("click", e => { const b = e.target.closest("[data-mn]"); if (b) miniGo(box, +b.dataset.mn); }); });
   bindInstant(pg, p, id => qmap.get(id), (q, pick, sc) => { const s = statOf(pid); s.mini[q.id] = pick; saveStat(pid, s, 8000); recordQ(pid, q, sc); });
   $("#redo-mini", pg)?.addEventListener("click", () => { const s = statOf(pid); for (const id of qmap.keys()) delete s.mini[id]; saveStat(pid, s); chapterView(pid, cid, cur); });
-  $("#mark-done", pg).onclick = () => { const s = statOf(pid); if (s.done[cid]) { delete s.done[cid]; playSound("click"); } else { s.done[cid] = Date.now(); playSound("done"); } saveStat(pid, s); chapterView(pid, cid, cur); };
+  $("#mark-done", pg).onclick = () => { const s = statOf(pid); if (s.done[cid]) { delete s.done[cid]; playSound("click"); } else { s.done[cid] = Date.now(); playSound("done"); fxBurst("#mark-done"); } saveStat(pid, s); chapterView(pid, cid, cur); };
   $("#go-prac", pg)?.addEventListener("click", () => { location.hash = `#/prac/${pid}/${cid}`; });
   $("#ed-on", pg)?.addEventListener("click", () => { sessionStorage.setItem("zw_edit", "1"); chapterView(pid, cid, cur); });
   $("#ed-off", pg)?.addEventListener("click", () => { sessionStorage.removeItem("zw_edit"); chapterView(pid, cid, cur); });
@@ -801,8 +814,8 @@ function practiceView(pid, key, restart) {
     recordQ(pid, q, sc);
     $("#next", pg).disabled = false;
   });
-  $("#prev", pg).onclick = () => { playSound("navigate"); P.idx--; saveP(); practiceView(pid, key); };
-  $("#next", pg).onclick = () => { playSound("navigate"); P.idx++; saveP(); window.scrollTo(0, 0); practiceView(pid, key); };
+  $("#prev", pg).onclick = () => { playSound("navigate"); P.idx--; saveP(); fxSlide(-1); practiceView(pid, key); };
+  $("#next", pg).onclick = () => { playSound("navigate"); P.idx++; saveP(); window.scrollTo(0, 0); fxSlide(1); practiceView(pid, key); };
   swipeOn(pg, d => { if (d < 0) { if (P.idx) $("#prev", pg).click(); } else if ($("#next", pg).disabled) toast("请先作答"); else $("#next", pg).click(); });
 }
 function practiceDone(p, key, qm, back) {
@@ -810,7 +823,7 @@ function practiceDone(p, key, qm, back) {
   const res = P.qids.map(id => ({ q: qm.get(id), pick: P.ans[id] })).filter(r => r.q);
   const score = res.reduce((s, r) => s + (grade(p, r.q, r.pick) || 0), 0);
   if (!P.recorded) {
-    P.recorded = true; playSound("done"); try { localStorage.setItem(practiceKey(pid, key), JSON.stringify(P)); } catch {}
+    P.recorded = true; playSound("done"); fxBurst(".done-big"); try { localStorage.setItem(practiceKey(pid, key), JSON.stringify(P)); } catch {}
     if (key !== "wrong") {
       const s = statOf(pid); const old = s.prac[key];
       s.prac[key] = { last: score, total: res.length, best: Math.max(score, old?.best || 0), at: Date.now() };
@@ -899,8 +912,8 @@ function examView(pid, sub, hid) {
   box.addEventListener("input", () => setPick(readPick(box, p, q)));
   $("#mark", pg).onclick = () => { playSound("click"); ex.marks ||= {}; if (ex.marks[q.id]) delete ex.marks[q.id]; else ex.marks[q.id] = 1; saveEx(); examView(pid); };
   $("#clear", pg).onclick = () => { setPick(undefined); examView(pid); };
-  $("#prev", pg).onclick = () => { playSound("navigate"); ex.idx--; saveEx(); window.scrollTo(0, 0); examView(pid); };
-  $("#next", pg).onclick = () => { playSound("navigate"); if (ex.idx + 1 < ex.qs.length) { ex.idx++; saveEx(); window.scrollTo(0, 0); examView(pid); } else location.hash = `#/exam/${pid}/sheet`; };
+  $("#prev", pg).onclick = () => { playSound("navigate"); ex.idx--; saveEx(); window.scrollTo(0, 0); fxSlide(-1); examView(pid); };
+  $("#next", pg).onclick = () => { playSound("navigate"); if (ex.idx + 1 < ex.qs.length) { ex.idx++; saveEx(); window.scrollTo(0, 0); fxSlide(1); examView(pid); } else location.hash = `#/exam/${pid}/sheet`; };
   swipeOn(pg, d => { if (d < 0) { if (ex.idx) $("#prev", pg).click(); } else $("#next", pg).click(); });
 }
 async function askSubmit(p, pid) {
@@ -924,7 +937,7 @@ function submitExam(pid, reason) {
   // 试卷快照：最多保留 20 份
   const old = s.exams.slice(0, -20).map(e => `lexh_${pid}_${e.id}`); s.exams = s.exams.slice(-20);
   writeBatch([{ kind: "lex", id: "lex_" + pid, data: ex }, { kind: "lexh", id: `lexh_${pid}_${ex.id}`, data: ex }, { kind: "lst", id: "lst_" + pid, data: s }, ...progs], old);
-  document.body.classList.remove("busy"); playSound("done");
+  document.body.classList.remove("busy"); playSound("done"); fxBurst(".done-big");
   if (reason === "timeout") toast("时间到，已自动交卷", 3500);
   if (location.hash.startsWith(`#/exam/${pid}`) || reason === "manual") { guard = null; const target = `#/exam/${pid}/result`; if (location.hash === target) route(); else location.hash = target; }
 }
