@@ -26,7 +26,7 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
 { const T = run("basic", 1, 5000); ok("V01 基础测试：诚实作答 20～50 题结束（估计稳定就停，题数是 5 的倍数）、状态 ok", T.used >= 20 && T.used <= 50 && T.used % 5 === 0 && E.status(T) === "ok", `${T.used} ${E.status(T)}`); }
 { const T = run("adv", 2, 8000); ok("V02 进阶测试：诚实作答 100 题结束", T.used === 100 && E.status(T) === "ok", `${T.used}`); }
 { const T = run("adv", 3, 8000, "guess"); ok("V03 进阶测试：不认识也猜（从不选「不认识」）→ 不再因此判不可靠（创始人 2026-12-16 关掉 pickAll 规则）", E.status(T) !== "retry", `${T.used} ${E.status(T)} g=${E.guessRate(T).toFixed(2)}`); }
-{ const T = run("basic", 4, 8000, "fast"); ok("V04 乱点（每题 1 秒）→ 到上限 50 题后要求重测", T.used === 50 && E.status(T) === "retry", `${T.used}`); }
+{ const T = run("basic", 4, 8000, "fast"); ok("V04 乱点（每题 1 秒）→ 也照常出结果（创始人 2026-12-16 关掉全部可信度判定）", E.status(T) === "ok", `${T.used}`); }
 // 估计
 { const res = E.result(bank, run("adv", 5, 6000)); const truth = bank.list.filter(x => x.r <= 6000).length;
   ok("V05 进阶测试估计接近真值（±20%）", Math.abs(res.est / truth - 1) < 0.2 && res.lo <= res.est && res.est <= res.hi, `${res.est} vs ${truth}`); }
