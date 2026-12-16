@@ -2471,7 +2471,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 没测过：首页有「开始测试」和「跳过」', /开始测试/.test(await p.textContent('#view')) && /跳过/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/test'); await p.waitForSelector('#t-basic');
       const v = await p.textContent('#view');
-      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /需先完成基础测试\s*通常不超过 80 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
+      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /需先完成基础测试\s*约 4～7 分钟，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
       await p.click('#t-adv'); await p.waitForSelector('#t-need-basic');
       ok('T60 没做过基础测试点「开始进阶测试」：不出题，提示「请先完成基础测试」（创始人 2026-12-17）', /请先完成基础测试/.test(await p.textContent('#view')) && !(await p.$('.test-card')));
       await p.click('#t-need-basic'); await p.waitForSelector('.test-card .opt');
@@ -2570,7 +2570,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     // T63 词库测试：接着进阶测试，题数 = 词库 4%（100～300），完成后去除不再提示
     { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_adv1', advRec())] }); await slow(p);
       await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4') + '/remove'); await p.waitForSelector('#rm-book');
-      ok('T63 去除页有「词库测试」和「按教育体系分段」开关，写明约多少题', /约 \d+ 题，结果更准确/.test(await p.textContent('#view')) && !!(await p.$('#rm-edu')));
+      ok('T63 去除页有「词库测试」和「按教育体系分段」开关，写明约多少分钟', /约 \d+ 分钟，结果更准确/.test(await p.textContent('#view')) && !!(await p.$('#rm-edu')));
       await p.click('#rm-book'); await p.waitForSelector('.test-card');
       // 和进阶测试一样作答：前 6000 个词族选对的意思，其余选「不认识」
       let n = 0; const byW = new Map(items.map(x => [x.w, x]));
