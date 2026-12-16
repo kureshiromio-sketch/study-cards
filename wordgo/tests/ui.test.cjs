@@ -1640,6 +1640,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.addInitScript(() => { window.__vib = []; navigator.vibrate = a => { window.__vib.push(a); return true; }; });
     await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
     const st0 = await p.evaluate(() => ({ n: document.querySelectorAll('.hl-pg').length, on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent, names: [...document.querySelectorAll('.hl-name')].map(x => x.textContent).join(), startTop: document.elementFromPoint(195, document.querySelector('#hello-start').getBoundingClientRect().top + 20)?.id }));
+    const one = await p.evaluate(() => { const box = document.querySelector('.hl-pg[data-l="en"] .hello-txt'); const sp = box.querySelector('.h-l'); const r = sp.getBoundingClientRect(); return { fs: getComputedStyle(box).fontSize, h: r.height, w: r.width, vw: innerWidth }; });
+    ok('T94 欢迎词单行、统一字号（最宽的「こんにちは、日本語」也放得下）', parseFloat(one.fs) <= 38 && one.h < parseFloat(one.fs) * 1.6 && one.w <= one.vw - 40, JSON.stringify(one));
     ok('T94 三页 英语/日语/韩语，打开停在当前语言（英语）页，Start 在页面层上方能点到', st0.n === 3 && st0.on === 0 && st0.txt === 'Hello, English' && st0.names === 'ENGLISH,日本語,한국어' && st0.startTop === 'hello-start', JSON.stringify(st0));
     const bgs = await p.$$eval('.hl-bg', a => a.map(x => x.style.background));
     ok('T94 三页背景配色各不相同', new Set(bgs).size === 3, bgs.join(' | '));
@@ -1649,6 +1651,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 300, id: 1 }] });
     for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 300 - i * 8, y: 300, id: 1 }] }); await p.waitForTimeout(40); }
     const mid = await p.$eval('.hl-pg[data-l="ja"]', e => e.style.transform);
+    const midBar = await p.evaluate(() => [document.querySelector('.hl-pill').style.transform, document.querySelector('meta[name="theme-color"]').content]);
+    ok('T94 拖动中页码长条跟着连续移动，状态栏颜色按比例过渡', /translateX\((?!2px)[\d.]+px\)/.test(midBar[0]) && !['#1e90ff', '#0b2a6b'].includes(midBar[1].toLowerCase()), JSON.stringify(midBar));
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(500);
     const back = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
     ok('T94 跟手：拖动时下一页跟着移进来；拖得不够松手回弹，不翻页、不响翻页音', /translateX\((3[0-4]\d|2\d\d)/.test(mid) && back.on === 0 && back.sfx === 0, JSON.stringify({ mid, back }));
@@ -1656,8 +1660,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const s1 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="ja"] .h-l.on')?.textContent, en: document.querySelector('.hl-pg[data-l="en"] .hello-txt').textContent, en2: document.querySelector('.hl-pg[data-l="en"]').style.filter, sfx: (window.__sfx || []).filter(x => x === 'hello-page').length, vib: window.__vib }));
     await p.screenshot({ path: '/tmp/wordgo-hello-ja.png' });
     ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页音一次、震动 18ms', s1.on === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
-    const chrome = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.background]);
-    ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /gradient/.test(chrome[1]), JSON.stringify(chrome));
+    const chrome = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.backgroundColor]);
+    ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /rgb\(4, 20, 58\)/.test(chrome[1]), JSON.stringify(chrome));
     await drag(320, 100); await p.waitForTimeout(800); await drag(320, 100); await p.waitForTimeout(800);
     const s2 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
     ok('T94 三页循环：韩语页再左滑回到英语页（创始人 2026-12-16）', s2.on === 0 && s2.sfx === 3 && await p.evaluate(() => document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent) === 'Hello, English', JSON.stringify(s2));
@@ -1674,7 +1678,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click('.onb-opt[data-i="2"]'); await p.waitForSelector('.onb h2:has-text("学习阶段")');
     ok('T94 「以后再说」不回答这一题，直接到下一题（多选题也有，在「下一步」上面）', /以后再说/.test(q2.later) && q2.next);
     await p.click('.onb-back'); await p.waitForSelector('.onb h2:has-text("时间")'); await p.click('.onb-skip'); await p.waitForSelector('.est-card', { timeout: 20000 });
-    const chrome2 = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.background]);
+    const chrome2 = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.backgroundColor]);
     ok('T94 离开欢迎页：状态栏颜色恢复、页面底色不再是欢迎页的', chrome2[0].toUpperCase() !== '#0B2A6B' && !chrome2[1], JSON.stringify(chrome2));
     const cj = (await idbAll(p)).find(x => x.id === 'wgconf_ja')?.data;
     ok('T94 右上「跳过」：跳过全部问题，直接进主页；已答的照用（每轮 20），没答的按默认（N5），「以后再说」的题不记答案', cj?.book === 'tag:n5' && cj.round === 20 && cj.onb.level === null && cj.onb.goals.length === 0 && cj.onb.stage === null, JSON.stringify(cj));

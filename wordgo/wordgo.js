@@ -167,7 +167,7 @@ const mascot = (cls = "") => `<img class="mascot ${cls}" src="icons/${skin()}/ic
 let helloBg = null; // 欢迎页当前页的 [背景上, 下]：状态栏、页面底色跟着换，上下不露别的颜色（#121）
 function applyChrome() { // 浏览器状态栏颜色：跟当前页面顶部的颜色一致
   const m = document.querySelector('meta[name="theme-color"]'), hb = document.body.dataset.page === "hello" && helloBg;
-  document.documentElement.style.background = hb ? `linear-gradient(165deg,${hb[0]},${hb[1]}) fixed` : "";
+  document.documentElement.style.backgroundColor = hb ? hb[1] : ""; // 纯色：渐变会在画布上重复，底部露出顶部颜色
   if (!m) return;
   if (hb) { m.content = hb[0]; return; }
   m.content = isDark() ? "#001A4A" : skin() === "dog" ? "#EAF4FF" : document.body.dataset.page === "home" ? "#0F52BA" : "#F4F9FF";
@@ -1556,13 +1556,13 @@ function helloView(g) {
   const keys = HELLO_PG.map(x => x.k); let idx = Math.max(0, keys.indexOf(curLang)), cur = idx, anim = 0, ht = [];
   const pal = () => HELLO_PAL[skin()][isDark() ? "dark" : "light"];
   V().innerHTML = `<div class="hello"><div class="hl-vp">${HELLO_PG.map((l, i) => `<section class="hl-pg" data-l="${l.k}"><div class="hl-bg"></div><div class="hl-pat">${HELLO_PAT[l.pat]("hlp" + i)}</div><div class="hl-glyph" style="font-family:${esc(l.font)};${l.gp}" aria-hidden="true">${l.glyph}</div><div class="hello-txt"></div><div class="hl-name" lang="${l.k}">${esc(l.name)}</div></section>`).join("")}</div>
-    <button id="hello-start" class="hello-btn">Start</button><div class="hello-dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="hl-hint">左右滑动选择语言</div></div>`;
-  const root = $(".hello"), vp = $(".hl-vp"), pgs = $$(".hl-pg"), dots = $$(".hello-dots i"), sb = $("#hello-start");
+    <button id="hello-start" class="hello-btn">Start</button><div class="hello-dots" aria-hidden="true"><div class="hl-dtrack"><i></i><i></i><i></i><b class="hl-pill"></b><b class="hl-pill"></b></div></div><div class="hl-hint">左右滑动选择语言</div></div>`;
+  const root = $(".hello"), vp = $(".hl-vp"), pgs = $$(".hl-pg"), dots = $$(".hello-dots i"), pills = $$(".hl-pill"), sb = $("#hello-start");
   const W = () => vp.clientWidth || innerWidth;
   const paint = () => {
     const P = pal();
     pgs.forEach((p, i) => { const c = P[keys[i]]; p.querySelector(".hl-bg").style.background = `linear-gradient(165deg,${c[0]},${c[1]})`; p.style.color = c[2]; p.querySelector(".hl-glyph").style.color = c[3]; });
-    sb.style.color = P[keys[idx]][4]; helloBg = P[keys[idx]]; applyChrome();
+    sb.style.color = P[keys[idx]][4]; chrome(cur);
     root.classList.toggle("lightpg", skin() === "dog" && !isDark());
   };
   // 三页循环（创始人 2026-12-16）：韩语页再往左回到英语页；位置连续不设边界，页距取 (-1.5, 1.5] 内最近的值
@@ -1579,6 +1579,16 @@ function helloView(g) {
       p.querySelector(".hello-txt").style.opacity = 1 - Math.min(Math.abs(d) * 1.6, 1);
     });
     dots.forEach((x, i) => x.classList.toggle("on", i === M(Math.round(pos))));
+    // 页码长条跟手连续移动；循环到头时从右边滑出、同时从左边滑入（两根长条相差 3 格）
+    const q = M(pos); pills[0].style.transform = `translateX(${q * 32 + 2}px)`; pills[1].style.transform = `translateX(${(q - 3) * 32 + 2}px)`;
+    chrome(pos);
+  };
+  // 状态栏、页面底色随滑动连续过渡：当前页和下一页颜色按滑动比例混合（#121 09:17 补充）
+  const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, f) => "#" + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * f).toString(16).padStart(2, "0")).join("");
+  const chrome = pos => {
+    if (!root.isConnected) return;
+    const P = pal(), f0 = Math.floor(pos), f = pos - f0, a = P[keys[M(f0)]], b = P[keys[M(f0 + 1)]];
+    helloBg = [mix(a[0], b[0], f), mix(a[1], b[1], f)]; applyChrome();
   };
   // 欢迎词：该语言 ↔ 中文 每 2.6 秒轮换，只播当前页
   const startHello = () => {
@@ -1634,6 +1644,14 @@ function helloView(g) {
     };
     root.classList.add("out"); setTimeout(go, reduce ? 0 : 320);
   };
+  // 欢迎词一律单行：六句按最宽的一句统一算字号（默认 38px，可用宽 = 屏宽 − 48px），所有语言同一字号（#121）
+  const fit = () => {
+    const probe = document.createElement("span"); probe.className = "h-l-probe"; root.append(probe);
+    let mw = 0; for (const k of keys) for (const t of HELLO[k]) { probe.lang = k; probe.textContent = t; mw = Math.max(mw, probe.getBoundingClientRect().width); }
+    probe.remove(); const fs = mw ? Math.min(38, Math.floor(38 * (W() - 48) / mw)) : 38;
+    root.style.setProperty("--hello-fs", fs + "px");
+  };
+  fit(); addEventListener("resize", () => { if (root.isConnected) { fit(); layout(cur); } });
   paint(); layout(cur); startHello();
 }
 function onbView(g) {
