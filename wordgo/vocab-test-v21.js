@@ -134,7 +134,7 @@ const units = T => T.units || T.segs;
 export const guessRate = T => T.th.b[0] + T.th.b[1];
 // 答错的题 ≥ wrongMax：诚实作答的人认识的词很少答错、不认识的多选「不认识」，答错这么多只能是在猜。
 // 第三条：几乎从不选「不认识」「不确定」（< pickAll）却又答错不少（≥ wrongMin）= 不认识也在猜（认识的词多时 EM 估不准去猜比例，靠这条补）
-export const isLow = T => { const n = Math.max(1, T.n); return guessRate(T) >= T.opt.lowGuess || (T.nopick / n < T.opt.pickAll && T.wrong / n >= T.opt.wrongMin) || T.wrong / n >= T.opt.wrongMax; };
+export const isLow = T => { const n = Math.max(1, T.n); return guessRate(T) >= T.opt.lowGuess || T.wrong / n >= T.opt.wrongMax; };
 const kindMin = T => (T.kind === "book" ? T.budget : KINDS[T.kind].min);
 const kindCap = T => (T.kind === "book" ? T.budget : KINDS[T.kind].cap);
 // 本次测验自己出的题数（词库测试不算沿用的进阶题）

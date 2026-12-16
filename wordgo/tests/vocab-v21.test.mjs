@@ -25,7 +25,7 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
 // 题量和停止
 { const T = run("basic", 1, 5000); ok("V01 基础测试：诚实作答 20～50 题结束（估计稳定就停，题数是 5 的倍数）、状态 ok", T.used >= 20 && T.used <= 50 && T.used % 5 === 0 && E.status(T) === "ok", `${T.used} ${E.status(T)}`); }
 { const T = run("adv", 2, 8000); ok("V02 进阶测试：诚实作答 100 题结束", T.used === 100 && E.status(T) === "ok", `${T.used}`); }
-{ const T = run("adv", 3, 8000, "guess"); ok("V03 进阶测试：不认识也猜（从不选「不认识」）→ 加题到 150 后要求重测", T.used === 150 && E.status(T) === "retry", `${T.used} ${E.status(T)} g=${E.guessRate(T).toFixed(2)}`); }
+{ const T = run("adv", 3, 8000, "guess"); ok("V03 进阶测试：不认识也猜（从不选「不认识」）→ 不再因此判不可靠（创始人 2026-12-16 关掉 pickAll 规则）", E.status(T) !== "retry", `${T.used} ${E.status(T)} g=${E.guessRate(T).toFixed(2)}`); }
 { const T = run("basic", 4, 8000, "fast"); ok("V04 乱点（每题 1 秒）→ 到上限 50 题后要求重测", T.used === 50 && E.status(T) === "retry", `${T.used}`); }
 // 估计
 { const res = E.result(bank, run("adv", 5, 6000)); const truth = bank.list.filter(x => x.r <= 6000).length;
