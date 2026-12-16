@@ -1351,11 +1351,11 @@ function openMenu() {
   if (closeOpts) return closeOpts();
   const sw = (attr, label, on) => `<label class="chk" data-press="switch"><span class="grow">${label}</span><input type="checkbox" role="switch" ${attr} ${on ? "checked" : ""}></label>`;
   const html = `<div class="box">
-    <div class="kv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}%</b></div>
-    <div class="kv"><span>字号</span><div class="seg" id="o-fs">${FONT_SIZES.map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <div class="lvkv"><span>音效音量</span><input type="range" id="o-vol" min="0" max="100" step="5" value="${settings.soundVolume}"><b id="o-vol-v">${settings.soundVolume}%</b></div>
+    <div class="lvkv"><span>字号</span><div class="seg" id="o-fs">${FONT_SIZES.map(([v, t]) => `<button data-v="${v}" class="${String(settings.fontScale || 1) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>
     <div class="grp">朗读</div>
     ${sw(`id="o-say"`, "自动朗读", settings.autoSay)}
-    <div class="kv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${pct(settings.rate)}</b></div>
+    <div class="lvkv"><span>语速</span><input type="range" id="o-rate" min="0.5" max="1.3" step="0.1" value="${settings.rate}"><b id="o-rate-v">${pct(settings.rate)}</b></div>
     <div class="grp">显示</div>
     ${sw(`id="o-zh"`, "例句翻译", settings.showZh !== false)}
     ${sw(`id="o-gloss"`, "生词释义", settings.showGloss !== false)}
@@ -2150,13 +2150,110 @@ const lowQ = t => (t.v === 3 ? false : t.v === 2 ? t.quality === "low" : !!t.qua
 // 只显示范围、不显示单个数字：可信度低的旧版记录；V2.1 基础测试（题少，教研 2026-12-16）
 const rangeOnly = t => !!t && lowQ(t);
 function testLabel(r) { return r ? (r.v === 3 ? TEST_KINDS[r.kind] : r.v === 2 ? "旧版测试" : "旧版测试") : ""; }
+// ---------- 词汇量水平解读（#133，英语）：8 档对照 + 参考资料；数据照设计师试玩页（设计规格/133-词汇量水平解读/）----------
+// r 为参考序号；四六级、考研、专八的出处还在核，暂无序号
+const LV_BANDS = [
+  { lo: 0, hi: 1000, rg: "1,000 以下", say: "能打招呼、看懂简单的标识和菜单", sayR: [3], cefr: "A1", cefrR: [3], ielts: "低于 4", ieltsR: [3], toefl: "1～1.5", toeflR: [2], nat: "比母语幼儿园孩子少很多", natR: [5], cn: "小学（课标约 500 词）", cnR: [8] },
+  { lo: 1000, hi: 2000, rg: "1,000～2,000", say: "能用简单的句子买东西、问路、介绍自己", sayR: [3], cefr: "A2", cefrR: [3], ielts: "4 左右", ieltsR: [3], toefl: "1.5～2", toeflR: [2], nat: "比母语幼儿园孩子少", natR: [5], cn: "初中（课标约 1,600 词）", cnR: [8] },
+  { lo: 2000, hi: 4000, rg: "2,000～4,000", say: "能就熟悉的话题和人交流，看懂简单读物", sayR: [3], cefr: "B1", cefrR: [3], ielts: "4.5～5", ieltsR: [3], toefl: "2～3", toeflR: [2], nat: "不到母语 5 岁孩子", natR: [5], cn: "高中、高考（约 3,000～3,200 词）", cnR: [9] },
+  { lo: 4000, hi: 6000, rg: "4,000～6,000", say: "日常交流基本没有障碍，能表达自己的想法；读一般文章还会遇到不少生词", sayR: [3], cefr: "B2", cefrR: [3], ielts: "5～5.5", ieltsR: [1], toefl: "2.5～3.5", toeflR: [2], nat: "母语 5～6 岁", natR: [5], cn: "四级（约 4,500 词）、六级和考研（约 5,500 词）", cnR: [] },
+  { lo: 6000, hi: 8000, rg: "6,000～8,000", say: "能看懂大部分影视对白和新闻，能用英语上课、工作", sayR: [7], cefr: "B2～C1", cefrR: [1], ielts: "5.5～6.5", ieltsR: [1], toefl: "3.5～4.5", toeflR: [2], nat: "母语 6～8 岁", natR: [5], cn: "六级以上", cnR: [] },
+  { lo: 8000, hi: 10000, rg: "8,000～10,000", say: "能比较流畅地读原版小说和专业文章", sayR: [7], cefr: "C1", cefrR: [1], ielts: "7～7.5", ieltsR: [1], toefl: "5～5.5", toeflR: [2], nat: "母语 9～12 岁", natR: [5], cn: "英语专业八级左右", cnR: [] },
+  { lo: 10000, hi: 14000, rg: "10,000～14,000", say: "读写接近英语母语中学生，很少遇到生词", sayR: [4], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflR: [2], nat: "母语 13～17 岁", natR: [4], cn: "专八以上", cnR: [] },
+  { lo: 14000, hi: 1e9, rg: "14,000 以上", say: "接近英语母语大学生", sayR: [6], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflR: [2], nat: "母语大学生约 17,000", natRes: "接近英语母语大学生（约 17,000）", natR: [6], cn: "—", cnR: [] },
+];
+// 参考资料：只写原出处；点开显示依据和注意
+const LV_REFS = [
+ {t:'Drummond, A. (2018). Investigating the relationship between IELTS scores and receptive vocabulary size. <i>Journal of the Foundation Year Network</i>, 1, 113–125.',
+  b:'伦敦国王学院 205 名预科生做同类四选一词汇量测试（按词族计），雅思 5.5 平均约 6,000，6.0 约 6,600，6.5 约 6,900，7.0 约 8,200，7.5 约 9,500，8.0 约 10,500。',
+  n:'同一个雅思分数的人词汇量差得很多（6.5 分的人从约 3,700 到 10,000 都有）。雅思还考听说写，词汇量只能说明「通常」。5.5 分以下没有数据，表里这几档是按欧标推的。'},
+ {t:'ETS. (2026). <i>TOEFL iBT score scale update</i>. Educational Testing Service.',
+  b:'新 1～6 分和旧 120 分、欧标、雅思的对照。',
+  n:'托福没有直接和词汇量对照的研究，是经雅思间接换算的。'},
+ {t:'Nation, I. S. P. <i>Vocabulary, the CEFR levels, and word family size</i>. Victoria University of Wellington.',
+  b:'A2 约 1,000 词族，B1 约 2,000～3,000，B2 约 4,000，C1 约 5,000～6,000，C2 约 7,000～9,000。',
+  n:'这份比雅思研究低大约一档（雅思研究里 B2 的人有 6,000 多）。表里 6,000 以上按雅思研究写，以下按这份写。'},
+ {t:'Coxhead, A., Nation, P., &amp; Sim, D. (2015). Measuring the vocabulary size of native speakers of English in New Zealand secondary schools. <i>New Zealand Journal of Educational Studies</i>, 50(1), 121–135.',
+  b:'新西兰母语中学生：13 岁约 10,800、15 岁约 11,800、17 岁约 13,400 词族。',
+  n:'母语孩子的词多是听说来的，学习者的多是读来的，只能比数量。'},
+ {t:'Biemiller, A., &amp; Slonim, N. (2001). Estimating root word vocabulary growth in normative and advantaged populations. <i>Journal of Educational Psychology</i>, 93(3), 498–520.',
+  b:'母语儿童：6 岁约 5,200、9 岁约 8,400 词根（Coxhead 等文中转引）。',
+  n:'5 岁以下没有可靠数据，所以 4,000 以下只写「不到母语 5 岁孩子」。'},
+ {t:'Goulden, R., Nation, P., &amp; Read, J. (1990). How large can a receptive vocabulary be? <i>Applied Linguistics</i>, 11(4), 341–363.',
+  b:'英语母语大学生约 17,000 词族。',
+  n:'母语者的数据和学习者测法不同，只能作大概参照。'},
+ {t:'Nation, I. S. P. (2006). How large a vocabulary is needed for reading and listening? <i>Canadian Modern Language Review</i>, 63(1), 59–82.',
+  b:'看懂约 98% 的影视对白要 6,000～7,000 词族，看懂约 98% 的书面文章要 8,000～9,000 词族。',
+  n:'「能做到什么」的说明是按这个和欧标等级描述写的。'},
+ {t:'中华人民共和国教育部. (2022). 《义务教育英语课程标准（2022 年版）》.',
+  b:'小学毕业约 500 词，初中毕业约 1,600 词。',
+  n:'国内大纲按「单词」数，一个词族通常包含好几个单词，所以同样的数字，词族数其实更难达到。'},
+ {t:'中华人民共和国教育部. (2020). 《普通高中英语课程标准（2017 年版 2020 年修订）》.',
+  b:'高中毕业约 3,000～3,200 词。',
+  n:'国内大纲按「单词」数，和词族数不能直接比。国内本科生实测大多在 4,000～5,000 词族（Zhao &amp; Ji 2018，转引）。'},
+];
+const lvBandOf = v => LV_BANDS.findIndex(b => v >= b.lo && v < b.hi);
+const lvVal = r => r.lo != null && r.hi != null && rangeOnly(r) ? (r.lo + r.hi) / 2 : r.est; // 只显示范围时用中间值落档
+function lvCardHTML(r) {
+  const b = LV_BANDS[lvBandOf(lvVal(r))]; if (!b) return "";
+  return `<div class="card lv"><div class="say">${b.say}</div>
+    <div class="lvkv"><span>国内学段</span><b>${b.cn}</b></div>
+    <div class="lvkv"><span>考试</span><b>雅思 ${b.ielts} · 托福 ${b.toefl} · 欧标 ${b.cefr}</b></div>
+    <div class="lvkv"><span>相当于</span><b>${b.natRes || b.nat.replace("母语", "英语母语")}</b></div>
+    <button class="lv-more" id="lv-more">了解更多<i>›</i></button></div>`;
+}
+// 详情页：从右推入（加一条浏览记录，返回键回结果页），自己那一档高亮并滚到；[n] 跳到参考资料并展开
+let closeLvd = null;
+function openLevels(v) {
+  if (closeLvd) return;
+  const me = lvBandOf(v), rm = reduceMotion();
+  const rf = a => a.map(n => `<sup class="rf" data-r="${n}">[${n}]</sup>`).join("");
+  const el = document.createElement("div"); el.className = "lvd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "词汇量水平对照");
+  el.innerHTML = `<div class="lvd-top"><button class="lvd-back" aria-label="返回">‹</button><h1>词汇量水平对照</h1></div>
+    <div class="lvd-in"><div class="note">按词族计，和测试一致。考试分数、母语年龄、国内学段都是大约的对照。</div>
+    ${LV_BANDS.map((b, i) => `<div class="card lvband${i === me ? " me" : ""}" id="lvb${i}"><div class="h"><span class="rg">${b.rg}</span>${i === me ? `<span class="lvtag">你的水平</span>` : ""}</div>
+      <div class="say">${b.say}${rf(b.sayR)}</div>
+      <dl><dt>国内学段</dt><dd>${b.cn}${rf(b.cnR)}</dd><dt>欧标</dt><dd>${b.cefr}${rf(b.cefrR)}</dd><dt>雅思</dt><dd>${b.ielts}${rf(b.ieltsR)}</dd><dt>托福</dt><dd>${b.toefl}${rf(b.toeflR)}</dd><dt>母语对照</dt><dd>${b.nat}${rf(b.natR)}</dd></dl></div>`).join("")}
+    <h3 class="sec">参考资料</h3>
+    <div class="card refs">${LV_REFS.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p><b>依据：</b>${r.b}</p><p><b>注意：</b>${r.n}</p></div></div></div>`).join("")}</div></div>`;
+  document.body.append(el);
+  const main = $("main"), anim = (n, k, o) => rm ? null : n.animate(k, o);
+  anim(el, [{ transform: "translateX(100%)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" });
+  anim(main, [{ transform: "none", opacity: 1 }, { transform: "translateX(-25%)", opacity: .6 }], { duration: 320, easing: "ease-out", fill: "forwards" });
+  const meEl = $("#lvb" + me, el);
+  setTimeout(() => { if (meEl && meEl.offsetTop > 120) el.scrollTo({ top: meEl.offsetTop - 64, behavior: rm ? "auto" : "smooth" }); }, rm ? 0 : 340);
+  const toggle = (r, force) => {
+    const body = $(".body", r), open = force ?? !r.classList.contains("open"), h = body.firstElementChild.offsetHeight;
+    if (open) { r.classList.add("open"); body.style.height = h + "px"; }
+    else { body.style.height = h + "px"; body.offsetHeight; r.classList.remove("open"); body.style.height = "0px"; }
+  };
+  el.onclick = ev => {
+    const sup = ev.target.closest("sup.rf"), rb = ev.target.closest(".ref > button");
+    if (sup) { const r = $("#lvr" + sup.dataset.r, el); el.scrollTo({ top: r.offsetTop - 64, behavior: rm ? "auto" : "smooth" }); if (!r.classList.contains("open")) setTimeout(() => toggle(r, true), rm ? 0 : 300); r.classList.remove("flash"); void r.offsetWidth; r.classList.add("flash"); }
+    else if (rb) toggle(rb.parentElement);
+    else if (ev.target.closest(".lvd-back")) goBackLv();
+  };
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true; closeLvd = null;
+    if (rm) { el.remove(); main.getAnimations().forEach(a => a.cancel()); return; }
+    el.animate([{ transform: "none" }, { transform: "translateX(100%)" }], { duration: 260, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" }).onfinish = () => el.remove();
+    main.getAnimations().forEach(a => a.cancel());
+    main.animate([{ transform: "translateX(-25%)", opacity: .6 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "ease-out" });
+  };
+  const untrack = trackSheet(close);
+  const goBackLv = () => { close(); untrack(); };
+  closeLvd = close;
+}
 function showTestResult(r) {
   const b = bookById(conf().book);
   V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${rangeOnly(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
       ${rangeOnly(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}</div>
+    ${curLang === "en" ? lvCardHTML(r) : ""}
     ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">按测验结果去除</button>` : ""}
     <button id="to-books" class="${r.kind !== "basic" && b && curLang !== "ja" ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
     ${r.kind === "basic" ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}`;
+  $("#lv-more")?.addEventListener("click", () => openLevels(lvVal(r)));
   $("#to-books").onclick = () => { location.hash = "#/lex"; };
   $("#to-adv")?.addEventListener("click", () => { location.hash = "#/test/adv"; });
   $("#to-remove")?.addEventListener("click", () => { location.hash = `#/book/${encodeURIComponent(r.book || b.id)}/remove`; });
@@ -2842,13 +2939,13 @@ function finishSession() {
   const more = review ? dueWords().length > 0 : v.capLeft > 0;
   const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
   V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b id="dn-n">${words.length}</b><span class="muted">${review ? "本轮复习的单词" : "本轮学完的单词"}</span></div><div class="card"><h3 class="center">${head}</h3>
-      ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
-      <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
-      <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
-      <div class="kv"><span>已记住</span><b>${cnt("ok")}</b></div>
-      <div class="kv"><span>待复习</span><b>${cnt("weak")}</b></div>
-      <div class="kv"><span>已跳过</span><b>${cnt("skip")}</b></div>
-      <div class="kv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
+      ${v.n ? `<div class="lvkv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
+      <div class="lvkv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
+      <div class="lvkv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
+      <div class="lvkv"><span>已记住</span><b>${cnt("ok")}</b></div>
+      <div class="lvkv"><span>待复习</span><b>${cnt("weak")}</b></div>
+      <div class="lvkv"><span>已跳过</span><b>${cnt("skip")}</b></div>
+      <div class="lvkv"><span>已标记为已掌握</span><b>${cnt("known")}</b></div></div>
     <div class="row">${more ? `<button id="more" class="secondary">${review ? "继续复习" : "继续学习"}</button>` : ""}<button id="home">返回首页</button></div>`;
   $("#more")?.addEventListener("click", () => { const ns = newSess(s.book); if (!ns.q.length) return toast(review ? "暂无待复习的单词" : "此词库已无新词"); sess = ns; saveSess(ns.book, ns); route(); });
   $("#home").onclick = () => goBack("#/");
@@ -3072,7 +3169,7 @@ async function route() {
   view.name = study ? "learn" : name || "home";
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
   applyChrome();
-  closeOpts?.(); closeSheet?.(); closeVtIntro?.(); // 查词弹层、测试介绍开着时按返回或跳转：一起关掉
+  closeOpts?.(); closeSheet?.(); closeVtIntro?.(); closeLvd?.(); // 查词弹层、测试介绍开着时按返回或跳转：一起关掉
   V().onclick = V().onchange = null;
   window.scrollTo(0, 0);
   const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };
