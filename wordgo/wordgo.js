@@ -2678,6 +2678,17 @@ async function bookView(g, id) {
 function saveRemoved(bookId, words, L = curLang) { put("wgk", idOf("wgk", L, bookId), VP.removeRecord(words)); }
 function restoreWords(bookId, ws) { const drop = new Set(ws); saveRemoved(bookId, [...removedFor(bookId)].filter(w => !drop.has(w))); }
 const TIER_DESC = { 保守: "只去除估计认识率 90% 以上的词", 均衡: "去除估计认识率 75% 以上的词", 激进: "去除估计认识率 60% 以上的词" };
+// 仅在英语去除页有题库外的词时加载。首次离线缺表时仍可使用原题库，下次进来重试。
+async function loadRemovalLookup(bank, members) {
+  if (!bank.removalLookup) {
+    const r = await fetch("data/en-families-oos.json");
+    if (!r.ok) throw new Error("词族排名下载失败");
+    const { oos } = await r.json();
+    if (!Array.isArray(oos)) throw new Error("词族排名格式错误");
+    bank.removalLookup = V21.removalLookup(bank, oos, members);
+  }
+  return bank.removalLookup;
+}
 async function removeView(g, id) {
   if (!(await needDict(g))) return;
   const b = bookById(id); setTop("#/plan", "按测验结果去除"); setTab("home");
@@ -2692,11 +2703,17 @@ async function removeView(g, id) {
     V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`;
     return;
   }
+  let lookup = bank.itemOf, rankNotice = "";
+  if (curLang === "en" && cover < bookN) {
+    try { lookup = await loadRemovalLookup(bank, dict.fam?.members); }
+    catch { rankNotice = '<p class="muted small">暂时无法加载补充词频排名，题库外的词将保留。联网后可重新打开此页。</p>'; }
+    if (g !== view.gen) return;
+  }
   const removed = removedFor(b.id); const prog = knownInfo().prog;
   const cands = bookWords(b.id).filter(w => !removed.has(w) && !prog.get(w));
-  const rows = Object.keys(V21.TIERS).map(k => ({ k, ...V21.removeStats(rec, cands, bank.itemOf, k) }));
+  const rows = Object.keys(V21.TIERS).map(k => ({ k, ...V21.removeStats(rec, cands, lookup, k) }));
   const when = new Date(rec.completedAt).toLocaleDateString("zh-CN");
-  V().innerHTML = `<div class="card"><div class="muted small">依据：${TEST_KINDS[rec.kind]}（${esc(when)}）</div>
+  V().innerHTML = `<div class="card"><div class="muted small">依据：${TEST_KINDS[rec.kind]}（${esc(when)}）</div>${rankNotice}
       ${rows.map(x => `<div class="list-item tier-row"><div class="grow"><b>${x.k}</b><div class="muted small">${TIER_DESC[x.k]}</div>
         <div class="small">去除 ${x.n.toLocaleString()} 个，其中约 ${x.unknown.toLocaleString()} 个可能不认识；剩余 ${(x.left + (bookN - cands.length - removed.size)).toLocaleString()} 个</div></div>
         <button class="ghost small" data-tier="${x.k}" ${x.n ? "" : "disabled"}>去除</button></div>`).join("")}</div>
@@ -2711,7 +2728,7 @@ async function removeView(g, id) {
       if (go === null || g !== view.gen) return;
       if (go) { location.hash = `#/test/book/${encodeURIComponent(b.id)}`; return; }
     }
-    const ws = V21.removable(rec, cands, bank.itemOf, k);
+    const ws = V21.removable(rec, cands, lookup, k);
     inCtx(c0, () => saveRemoved(b.id, [...removedFor(b.id), ...ws]));
     toast(`已去除 ${ws.length} 个`); goBack("#/plan");
   };

@@ -23,7 +23,7 @@ export const KINDS = {
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
-// 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
+// 只按能出题的词数算词库测试题量。筛除另用 removalLookup，不扩大题库。
 export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
 // basic：只用在基础测试上的模型参数（2026-12-16 改老偏差，进阶、词库测试不变）：
 //   mfloor 0.002（原 0.02 给 20 多个没测的高级别各保底 2%，合计凭空多出几百词）；mcap 0.97（跳过的低级别按「会」推算，不再压到 90%）；
@@ -304,12 +304,28 @@ export function result(bank, T) {
 }
 
 // ---------- 用结果给词打分（记录里只存结果，不存测验状态）----------
+// 英语筛除专用。题库外的词头沿用同一份 BNC/COCA 排名，不混用学习词典的 rank。
+// 只把补充查询交给 removeStats / removable，不改变题库、测验记录指纹或词库测试的分组。
+export function removalLookup(bank, rows, members) {
+  const extra = new Map();
+  for (const [w, r, lv] of rows) {
+    const seg = bank.segs[lv - 1];
+    if (!seg || !Number.isInteger(r) || r < seg.a || r > seg.b || r >= seg.a + seg.full) continue;
+    extra.set(w, { w, r });
+  }
+  for (const [head, words] of members || []) {
+    const it = extra.get(head);
+    if (it) for (const w of words) if (!extra.has(w)) extra.set(w, it);
+  }
+  return w => bank.itemOf(w) || extra.get(w) || null;
+}
+
 // rec = result(...) 再加 log（[[项, 结果, 秒]]）；itemOf(词) → 题库项（{w, r}）或 null
 // 返回 { neg:Set(答错/不确定/不认识的项), unitP(词) → 单位估计认识率（筛除用）, wordP(词) → 这个词的 p（#75 选词用，按曲线在单位内微调）}
 export function scorer(rec, itemOf) {
   const neg = new Set(), pos = new Set(); for (const [w, o] of rec.log || []) { if (o !== 0) neg.add(w); else if (!itemOf(w)?.leak) pos.add(w); } // 易猜题答对不算「确认认识」
   // 词库测试的记录：项在哪个单位就用哪个单位；词库测试没考到的项（不在词库里）退回按段。进阶/基础：按段
-  const unitOf = it => { if (rec.units && rec.unitOfItem && it.w in rec.unitOfItem) { const i = rec.unitOfItem[it.w]; return { p: rec.units[i].p, i, kind: "u" }; }
+  const unitOf = it => { if (rec.units && rec.unitOfItem && Object.hasOwn(rec.unitOfItem, it.w)) { const i = rec.unitOfItem[it.w]; return { p: rec.units[i].p, i, kind: "u" }; }
     const s = rec.segs[segOf(it.r)]; return s && s.N ? { p: s.p, i: segOf(it.r), kind: "s" } : null; };
   const unitP0 = w => { const it = itemOf(w); if (!it) return null; const u = unitOf(it); return u ? u.p : null; };
   const wordP = w => {

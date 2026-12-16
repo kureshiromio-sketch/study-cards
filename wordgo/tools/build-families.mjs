@@ -86,7 +86,7 @@ for (let lv = 1; lv <= 25; lv++) {
 const excluded = [...row.keys()].filter(w => names.has(w) && !where.has(w));
 const out = { v: 1, src: "Nation (2017) BNC/COCA Level 6 word family lists 1.0.0，按 wordgo/tools/build-families.mjs 对照题源 en-test.json（ECDICT，MIT）和 en.json 改出", license: "CC-BY-SA-4.0", rep, der, excluded, dup: [...dup.entries()], fam: fams, levelN, untestable, scope: cScope >= 0 ? "scope 列" : scopeSet ? "范围文件" : "不限" };
 writeFileSync(new URL("data/en-families.json", root), JSON.stringify(out));
-// 出不了题的可测词族（词头、排名、级别）：App 不用，只给模拟器算按级外推的真值
+// 题库外的词族（词头、排名、级别）：供英语熟词筛除和模拟器使用，不加入出题池。
 writeFileSync(new URL("data/en-families-oos.json", root), JSON.stringify({ v: 1, src: out.src, license: out.license, oos }));
 const matched = new Set([...fams.map(f => f[0]), ...Object.keys(rep)].filter(w => row.has(w)));
 console.log(`en.json ${row.size} 词，对上词族的 ${matched.size} 词；可测词族 ${fams.length}（不可测 ${untestable}，其中范围外 ${noScope}）；重复出现的词 ${dup.size}；派生成员 ${der.length}`);
