@@ -812,3 +812,14 @@ body[data-page="home"] .go-card { margin-bottom: 0; }
 body[data-page="home"] .go-card button.big { min-height: 44px; }
 body[data-page="home"] main, body[data-page="home"] #view { padding-bottom: 0; }
 body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+
+/* #135 推荐词库、分册「学习」、主页词库名旁「更换」「学推荐」 */
+.band-row.band-fam, .band-table:has(.band-fam) .band-th { grid-template-columns: minmax(0, 2fr) minmax(0, .65fr) minmax(0, .85fr) auto; }
+.band-fam .b-go { min-height: 30px; padding: 2px 10px; font-size: 13px; margin: 0; white-space: nowrap; }
+.rec-box h3 { margin: 4px 0 2px; }
+.rec-box .rec-n { margin: 8px 0 4px; font-size: 15px; }
+.book-head .bk-acts { display: flex; gap: 6px; align-self: center; flex: none; }
+.book-head .bk-acts button { min-height: 32px; padding: 2px 10px; font-size: 13px; margin: 0; white-space: nowrap; }
+.book-head .grow .book-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.band-row.band-fam, .band-table:has(.band-fam) .band-th { grid-template-columns: minmax(0, 1.75fr) minmax(0, .6fr) minmax(0, 1fr) auto; gap: 6px; }
+.band-fam .b-rng small { font-size: 11.5px; }

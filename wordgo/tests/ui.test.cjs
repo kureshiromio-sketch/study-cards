@@ -2591,6 +2591,25 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const rec = advRec(); const lvSum = rec.segs.reduce((a, [N, pp, , F]) => a + (N ? (F ?? N) * (pp || 0) : 0), 0);
       ok('T132 词汇量明细按 13 册分：基础阶段 1～超高手阶段 2 + 14,000 以上，范围同选择词库页', fam.length === 14 && fam[0][0] === '基础阶段 1' && fam[0][1] === '词频第 1–1,500 个词族' && fam[2][0] === '进阶阶段 1' && fam[2][1] === '词频第 3,001–3,750 个词族' && fam[12][0] === '超高手阶段 2' && fam[13][0] === '14,000 以上', JSON.stringify(fam.map(x => x[0] + ' ' + x[1])));
       ok('T132 各册个数加起来和按级加起来一致（只改显示）', Math.abs(fam.reduce((a, x) => a + x[2], 0) - lvSum) <= 14, `${fam.reduce((a, x) => a + x[2], 0)} vs ${Math.round(lvSum)}`);
+      // T135 推荐词库、分册「学习」、主页「更换」「学推荐」
+      { const rowsP = await p.$$eval('.lsheet .band-fam', a => a.map(r => [r.querySelector('b').textContent, +r.querySelector('.b-p').textContent.replace(/[^\d]/g, ''), !!r.querySelector('.b-go')]));
+        const exp = rowsP.slice(0, 13).find(r => r[1] < 60) || rowsP[12];
+        ok('T135 明细每册有「学习」，14,000 以上没有', rowsP.slice(0, 13).every(r => r[2]) && !rowsP[13][2], JSON.stringify(rowsP.map(r => r[2])));
+        await p.tap('.lsheet .band-fam .b-go[data-book="fam:2"]'); await p.waitForURL(/#\/learn/); await p.waitForSelector('.study-card, .card.empty');
+        const cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+        ok('T135 点「学习」：换成这一册并直接开始学习', cf?.book === 'fam:2' && !!(await p.$('.study-card')), JSON.stringify(cf?.book));
+        await p.evaluate(() => { location.hash = '#/plan'; }); await p.waitForSelector('#pl-rec');
+        ok('T135 学习计划页有「按测验结果推荐」', (await p.textContent('#pl-rec')) === '按测验结果推荐');
+        await p.tap('#pl-rec'); await p.waitForSelector('.rec-box');
+        const box = (await p.textContent('.rec-box')).replace(/\s+/g, ' ');
+        ok('T135 推荐：第一个估计认识 <60% 的册，写范围、认识率、约多少个不认识的词', new RegExp('推荐：' + exp[0]).test(box) && /估计认识 \d+%/.test(box) && /约有 [\d,]+ 个你可能不认识的词/.test(box), box + ' 期望 ' + exp[0]);
+        await p.tap('.rec-box button[data-v="1"]'); await p.waitForSelector('#bk-rec');
+        ok('T135 使用这个词库：换成推荐的册并回主页', (await p.textContent('.book-card .book-name')).trim() === exp[0], await p.textContent('.book-card .book-name'));
+        await p.tap('#bk-rec'); await p.waitForURL(/#\/learn/);
+        ok('T135 主页「学推荐」：当前就是推荐的册，直接开始学习', /#\/learn/.test(p.url()));
+        await p.goto(BASE); await p.waitForSelector('#bk-change'); await p.tap('#bk-change'); await p.waitForSelector('.lex-tabs');
+        ok('T135 主页「更换」打开选择词库页', /#\/lex/.test(p.url()));
+        ok('T135 无脚本错误', !p.errors.length, p.errors.join(' | ')); }
       await c.close(); }
   }
 

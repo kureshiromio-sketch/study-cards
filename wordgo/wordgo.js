@@ -1443,7 +1443,7 @@ async function homeView(g) {
       ${t?.lo != null ? `<div class="muted small">${testLabel(t)}${lowQ(t) ? " · 可信度低" : rangeOnly(t) ? "" : ` · 估计范围 ${t.lo.toLocaleString()}–${t.hi.toLocaleString()}`}</div>` : ""}</div>
     <div class="card book-card">
       <div class="book-head"><div class="grow"><div class="muted">当前词库${c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">按你的回答推荐</span>` : ""}</div>
-      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
+      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">更换</button>${curLang === "en" ? `<button class="ghost small" id="bk-rec">学推荐</button>` : ""}</div><button class="icon-btn" id="book-more" aria-label="更多">⋯</button></div>
       <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>
       <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">总数 <b>${st.total}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="learning">学习中 <b>${st.learning}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">已掌握 <b>${st.mastered}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="left">未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div>
     </div>
@@ -1458,7 +1458,9 @@ async function homeView(g) {
   bindLangBtn();
   $("#go-review").onclick = () => { location.hash = "#/review"; };
   $("#go-brush").onclick = () => { location.hash = "#/brush"; };
-  $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; }; // #73：直接打开学习计划页
+  $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; };
+  $("#bk-change").onclick = () => { location.hash = "#/lex"; };
+  $("#bk-rec")?.addEventListener("click", () => { const r = famRec(); if (!r) { location.hash = "#/test"; return; } startBook(r.id); }); // #73：直接打开学习计划页
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
   const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b.id); };
   $(".book-name a", V()).onclick = e => { e.preventDefault(); openListSheet("book", b.id); };
@@ -1541,21 +1543,49 @@ function famBandSum(segs, a, b) {
 }
 function famBandRows(segs) {
   const rows = FAM_BOOKS.map(bk => { const { a, b, n, i } = bk.fam, per = (b - a + 1) * 1000 / n, lo = (a - 1) * 1000 + i * per + 1;
-    return { name: bk.name, range: bk.range, ...famBandSum(segs, lo, lo + per - 1) }; });
+    return { id: bk.id, name: bk.name, range: bk.range, ...famBandSum(segs, lo, lo + per - 1) }; });
   const top = FAM_STAGES[FAM_STAGES.length - 1][2] * 1000, rest = famBandSum(segs, top + 1, segs.length * 1000);
   if (rest.tot) rows.push({ name: `${top.toLocaleString()} 以上`, range: `词频第 ${(top + 1).toLocaleString()} 个词族以后`, ...rest });
   return rows.filter(r => r.tot);
 }
+// 按测验结果推荐词库（#135，英语）：最近一次进阶测试（没有就用基础），按 13 册顺序第一个估计认识率 < 60% 的册；都 ≥60% 推超高手阶段 2
+const REC_P = 0.6;
+function famRec() {
+  if (curLang !== "en") return null;
+  const ts = v3Tests("en"), t = ts.find(r => r.kind === "adv") || ts.find(r => r.kind === "basic"); if (!t?.segs) return null;
+  const rows = famBandRows(t.segs).filter(r => r.id);
+  const r = rows.find(x => x.p < REC_P) || rows[rows.length - 1]; if (!r) return null;
+  return { ...r, unknown: Math.round(r.tot * (1 - r.p) / 10) * 10, cur: conf().book === r.id };
+}
+// 换成这一册并直接开始学习；今日新词已到上限（又没有没学完的这一轮）就回主页
+function startBook(id, nav = h => { location.hash = h; }) {
+  if (conf().book !== id) { setConf({ book: id }); toast("已切换"); topUp(); }
+  const c = conf(), canNew = Math.max(0, dayCap(c) - todayCounts().fresh) > 0 && bookStats(id).left > 0;
+  if (loadSess(id) || canNew) nav("#/learn"); else { toast("今日新词已达每日上限"); goHome(); }
+}
+function openRecBox() {
+  const r = famRec(); if (!r) { location.hash = "#/test"; return; }
+  const m = document.createElement("div"); m.className = "menu";
+  m.innerHTML = `<div class="box rec-box"><div class="muted">按测验结果推荐</div><h3>${r.cur ? "当前词库就是推荐的" : `推荐：${esc(r.name)}`}</h3>
+    <div class="muted">${esc(r.range)} · 估计认识 ${Math.round(r.p * 100)}%</div><div class="rec-n">这一册约有 ${r.unknown.toLocaleString()} 个你可能不认识的词</div>
+    ${r.cur ? `<button class="ghost" data-v="0">关闭</button>` : `<button data-v="1">使用这个词库</button><button class="ghost" data-v="0">取消</button>`}</div>`;
+  let rel = null, shut = false;
+  const done = (v, popped) => { if (shut) return; shut = true; fadeOutMenu(m); (popped || !rel ? Promise.resolve() : rel()).then(() => { if (v) { setConf({ book: r.id }); toast("已切换"); topUp(); goHome(); } }); };
+  m.onclick = e => { const b = e.target.closest("button[data-v]"); if (b) done(b.dataset.v === "1"); else if (e.target === m) done(false); };
+  document.body.appendChild(m);
+  rel = trackSheet(() => done(false, true)); swipeClose($(".box", m), null, () => done(false));
+}
+document.addEventListener("click", ev => { const g = ev.target.closest?.(".b-go"); if (!g) return; ev.stopPropagation(); startBook(g.dataset.book, h => sheetNav(h)); }, true);
 // 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
 function vocabBandsHTML() {
   const K = knownInfo(); const t = K.last || K.t; const pct = p => Math.round((p || 0) * 100);
   if (t && lowQ(t)) return `<div class="empty muted">测试结果可信度低，请重新测试</div>`; // 可信度低只给范围，不列分段（R100-5）
   const famT = t?.v === 3 && curLang === "en"; // 英语：按「词频背单词」的分册分组（#132），名称和范围用 FAM_BOOKS
-  const rows = famT ? famBandRows(t.segs).map(r => `<div class="band-row band-fam"><span class="b-rng"><b>${esc(r.name)}</b><small class="muted">${esc(r.range)}</small></span><span class="b-p">${pct(r.p)}%${r.est ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round(r.k).toLocaleString()} 个</span></div>`).join("") : t?.v === 3 ? t.segs.map(([N, p, , F, n], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? `第 ${i + 1} 级` : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%${n === 0 ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round((F ?? N) * (p || 0)).toLocaleString()} 个</span></div>` : "").join("") : (t?.bands || []).map(x => {
+  const rows = famT ? famBandRows(t.segs).map(r => `<div class="band-row band-fam"><span class="b-rng"><b>${esc(r.name)}</b><small class="muted">${esc(r.range)}</small></span><span class="b-p">${pct(r.p)}%${r.est ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round(r.k).toLocaleString()} 个</span>${r.id ? `<button class="ghost small b-go" data-book="${r.id}">${conf().book === r.id ? "学习中" : "学习"}</button>` : "<span></span>"}</div>`).join("") : t?.v === 3 ? t.segs.map(([N, p, , F, n], i) => N ? `<div class="band-row"><span class="b-rng">${curLang === "en" ? `第 ${i + 1} 级` : `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`}</span><span class="b-p">${pct(p)}%${n === 0 ? ` <span class="muted">推算</span>` : ""}</span><span class="b-n muted">约 ${Math.round((F ?? N) * (p || 0)).toLocaleString()} 个</span></div>` : "").join("") : (t?.bands || []).map(x => {
     const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
     return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">未测试</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(n * (p || 0)).toLocaleString()} 个</span>`}</div>`;
   }).join("");
-  return rows ? `<div class="band-table"><div class="band-row band-th muted"><span>${famT ? "分册" : "词频名次"}</span><span>估计认识</span><span></span></div>${rows}</div>` : "";
+  return rows ? `<div class="band-table"><div class="band-row band-th muted"><span>${famT ? "分册" : "词频名次"}</span><span>估计认识</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller, rowFn = listRowHTML) {
@@ -3141,7 +3171,8 @@ async function planView(g) {
   const adaptive = c.mode !== "fixed";
   const b = bookById(c.book);
   V().innerHTML = `<div class="card plan-book"><div class="book-head"><div class="grow"><div class="muted">当前词库</div><h3 class="book-name">${b ? esc(b.name) : "暂无词库"}</h3></div><a class="ghost small btn" id="pl-book" href="#/lex">更换</a></div>
-      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">按测验结果去除</button>` : ""}${b?.custom ? `<button id="pl-del" class="ghost small danger-t">删除词库</button>` : ""}</div>
+      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">按测验结果去除</button>` : ""}
+      ${curLang === "en" ? `<button id="pl-rec" class="ghost" style="width:100%;margin-top:10px">${famRec() ? "按测验结果推荐" : "做完词汇量测试后推荐"}</button>` : ""}${b?.custom ? `<button id="pl-del" class="ghost small danger-t">删除词库</button>` : ""}</div>
     <div class="card plan">
       <label>每轮新词数</label>
       <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">自定义</button></div>
@@ -3156,6 +3187,7 @@ async function planView(g) {
     </div>`;
   const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
   $("#pl-remove")?.addEventListener("click", () => { sfx("click"); location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
+  $("#pl-rec")?.addEventListener("click", openRecBox);
   $("#pl-tier")?.addEventListener("click", e => { const x = e.target.closest("button[data-v]"); if (!x) return; pick($("#pl-tier"), x); sfx("click"); setConf({ learnTier: x.dataset.v }); });
   $("#pl-del")?.addEventListener("click", async () => { // 删除自建词库（#126：原在词库详情页）
     const c0 = store.ctx();
