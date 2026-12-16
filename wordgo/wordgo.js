@@ -2066,7 +2066,9 @@ async function testView(g, arg) {
       base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full, bank), groupOf: base.grouped ? eduGroup : null });
     } else { // 进阶：OPT.advFromBasic 开着且最近做过基础测试时，从「基础估计 ÷ 1000 − 3」级开始细测（更低的级每级只抽 1 题）
       const bs = kind === "adv" && V21.OPT.advFromBasic ? v3Tests().find(r => r.kind === "basic" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null;
-      base.T = V21.newTest(bank, kind, { seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null }); }
+      // 基础测试从上次结果开始（创始人 2026-12-16 晚，照百词斩）：这门语言最近一次基础或进阶测试的估计
+      const last = kind === "basic" ? v3Tests().find(r => (r.kind === "basic" || r.kind === "adv") && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null;
+      base.T = V21.newTest(bank, kind, { seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, priorEst: last ? last.est : null }); }
     test = base;
   }
   showTestItem();
@@ -2083,7 +2085,7 @@ function testPct(cur) {
   let E;
   if (cur.kind === "book") E = T.budget;
   else if (low) E = K.cap;
-  else if (cur.kind === "basic") E = Math.max(K.target ?? K.min, used + (K.step || 5));
+  else if (cur.kind === "basic") return Math.min(100, Math.round(used / K.min * 100)); // 基础测试：第 min 题进度条走满，之后可以交卷（照百词斩）
   else if (T.vst) E = used + V21.vstLeft(T); // 进阶逐级测：已答 + 这一级剩下的 + 再一级
   else E = K.min;
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
@@ -2105,12 +2107,15 @@ function showTestItem() {
   cur.pend = it; cur.pq = q;
   const pct = testPct(cur);
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
-  V().innerHTML = `<div class="progress"><div style="width:${pct}%"></div></div>
+  const lr = cur.kind === "basic" ? V21.liveRange(bank, cur.T) : null; // 基础测试：顶栏实时显示预计词汇量（照百词斩）
+  V().innerHTML = `${lr ? `<div class="test-est">预计词汇量：${lr.lo} ~ ${lr.hi}</div>` : cur.kind === "basic" ? `<div class="test-est">预计词汇量：—</div>` : ""}<div class="progress"><div style="width:${pct}%"></div></div>
     <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
       <div class="ask">${q.field === "read" ? "请选择读音" : "请选择意思"}</div>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
-      <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>`;
+      <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>
+    ${V21.canFinish(cur.T) ? `<button id="t-fin" class="link-btn test-fin">查看当前结果</button>` : ""}`;
   cur.t0 = performance.now();
+  const fin = $("#t-fin"); if (fin) fin.onclick = () => { if (test !== cur || $(".test-card")?.dataset.done) return; sfx("click"); finishTest(); };
   const card = $(".test-card");
   card.onclick = ev => {
     const b = ev.target.closest("button[data-i],button[data-o]"); if (!b || test !== cur || cur.pend !== it || card.dataset.done) return;
