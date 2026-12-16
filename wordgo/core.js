@@ -201,7 +201,7 @@ export function normPos(mean) {
   return String(mean || "").split("\n").map(l => l.replace(POS_HEAD, h => h.replace(/([a-z]+)\./g, (m, t) => (POS_MAP[t] || t) + "."))).join("\n");
 }
 export const posTag = line => { const m = String(line || "").match(/^([a-z]+)\.(?:\s|$)/); return m ? m[1] : ""; };
-const stripPos = line => String(line || "").replace(POS_HEAD, "").trim();
+export const stripPos = line => String(line || "").replace(POS_HEAD, "").trim();
 // 词性归组：vt. vi. v. 都算动词
 export const posGroup = t => { t = String(t || "").toLowerCase().replace(/\.$/, ""); t = POS_MAP[t] || t; return /^v/.test(t) ? "v" : t; };
 // 四选一的正确项：词典释义里和例句用法一致的一行（带词性）。

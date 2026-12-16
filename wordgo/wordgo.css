@@ -321,8 +321,9 @@ html.no-zh .s-more .zh.zh-force { display: block; }
 .wgrp .gen-wait, .wgrp .gen-why { margin: 0; font-size: 14px; color: var(--c-sub); }
 /* ---------- #71 学习段：翻页按钮固定悬浮、跳过学习、跟手滑动；顶部按钮不和返回 / ☰ 重叠；提示条不盖按钮 ---------- */
 .study-card { touch-action: pan-y; will-change: transform; }
-.study-card.in-next { animation: wg-in-next .16s ease-out; }
-.study-card.in-prev { animation: wg-in-prev .16s ease-out; }
+/* #128 ④ 下一张从下面浮上来（当前卡由 flyCard 飞出） */
+.study-card.in-next, .study-card.in-prev { animation: wg-float 420ms cubic-bezier(.2,.8,.3,1) 60ms backwards; }
+@keyframes wg-float { from { transform: translateY(10px) scale(.94); opacity: .7; filter: brightness(.97); } 75% { transform: translateY(-3px) scale(1.01); opacity: 1; filter: none; } to { transform: none; opacity: 1; filter: none; } }
 @keyframes wg-in-next { from { transform: translateX(40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes wg-in-prev { from { transform: translateX(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .study-card.in-next, .study-card.in-prev { animation: none; } }
@@ -411,13 +412,13 @@ body.studying #view { overflow-x: clip; }
 @keyframes tk-pop { from { transform: scale(.88); } to { transform: scale(1); } }
 html[data-theme="light"] .tk.sel, :root .tk.sel { background: #BFDDFF; }
 html[data-theme="dark"] .tk.sel { background: #2A5299; }
-.wsheet-mask { animation: ws-fade 200ms ease-out; }
-.wsheet { animation: ws-in 320ms cubic-bezier(.2,.9,.3,1.12); }
+.wsheet-mask { animation: ws-fade 250ms ease-out; }
+.wsheet { animation: ws-in 440ms cubic-bezier(.2,.9,.3,1); }
 .wsheet-mask-out { position: fixed; inset: 0; z-index: 30; background: rgba(0,35,102,.28); display: flex; align-items: flex-end; justify-content: center; animation: ws-fade 200ms ease-in reverse forwards; pointer-events: none; }
-.wsheet-out { width: 100%; max-width: 640px; max-height: 80vh; overflow: hidden; background: var(--c-card); border-radius: 22px 22px 0 0; padding: 10px 16px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 8px; animation: ws-out 200ms ease-in forwards; }
+.wsheet-out { width: 100%; max-width: 640px; max-height: 80vh; overflow: hidden; background: var(--c-card); border-radius: 22px 22px 0 0; padding: 10px 16px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 8px; animation: ws-out 260ms cubic-bezier(.5,0,.75,0) forwards; }
 @keyframes ws-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ws-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@keyframes ws-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes ws-in { from { transform: translateY(105%); } 70% { transform: translateY(-6px); } to { transform: translateY(0); } } /* #128 ② 弹层带弹性滑上来 */
+@keyframes ws-out { from { transform: translateY(0); } to { transform: translateY(105%); } }
 @media (prefers-reduced-motion: reduce) {
   .s-txt .tk, .s-txt .tk.pressing { transform: none; transition: background-color 0s; }
   .s-txt .tk.sel, .wsheet-mask, .wsheet { animation: none; }
@@ -509,10 +510,10 @@ html[data-skin="dog"] .hello-btn { border-radius: 16px; }
 .rec-tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--pop-soft); color: var(--pop-text); margin-left: 4px; vertical-align: 1px; }
 @media (prefers-reduced-motion: reduce) { .hello, .hello-txt .h-l, .onb-bar div { transition: none; } }
 /* 底部弹层统一动效（#105，T-37）：每轮新词数、确认框等 .menu 也和查词卡、清单一样滑入滑出 */
-.menu:not(.opts-sheet) { animation: ws-fade 200ms ease-out; }
-.menu:not(.opts-sheet) > .box { animation: ws-in 320ms cubic-bezier(.2,.9,.3,1.12); }
+.menu:not(.opts-sheet) { animation: ws-fade 250ms ease-out; }
+.menu:not(.opts-sheet) > .box { animation: ws-in 440ms cubic-bezier(.2,.9,.3,1); }
 .menu.menu-out { animation: ws-fade 200ms ease-in reverse forwards; pointer-events: none; }
-.menu.menu-out > .box { animation: ws-out 200ms ease-in forwards; }
+.menu.menu-out > .box { animation: ws-out 260ms cubic-bezier(.5,0,.75,0) forwards; }
 @media (prefers-reduced-motion: reduce) { .menu:not(.opts-sheet), .menu:not(.opts-sheet) > .box, .menu.menu-out, .menu.menu-out > .box { animation: none; } }
 /* 词库清单（T-34）：筛选和去除入口在标题下面，不随列表滚动 */
 .ls-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -520,16 +521,18 @@ html[data-skin="dog"] .hello-btn { border-radius: 16px; }
 .ls-remove { margin-left: auto; }
 /* 答对反馈（#111，方案 2）：选项变绿色填充、白色勾号弹出、轻轻放大回弹 + 绿色光圈；选错轻轻摇一下；减少动态效果时只变色 */
 #qbox .opt { position: relative; }
-#qbox .opt.ok-pick { background: #1FA971; border-color: #1FA971; color: #fff; animation: ok-bump 500ms cubic-bezier(.2,.9,.3,1.5); }
-#qbox .opt.ok-pick .n { color: #fff; }
-#qbox .opt.ok-pick .mk { position: absolute; right: 14px; top: 50%; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%; background: #fff; color: #1FA971; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; animation: ok-pop 420ms cubic-bezier(.2,.9,.3,1.45) 60ms both; }
-#qbox .opt.ok-pick::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; box-shadow: 0 0 0 0 rgba(31,169,113,.55); animation: ok-ring 700ms ease-out forwards; pointer-events: none; }
-#qbox .opt.wrong { animation: bad-shake 320ms; }
-@keyframes ok-bump { 0% { transform: scale(.97); } 45% { transform: scale(1.045); } 100% { transform: scale(1); } }
-@keyframes ok-pop { 0% { opacity: 0; transform: scale(0) rotate(-30deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
-@keyframes ok-ring { to { box-shadow: 0 0 0 14px rgba(31,169,113,0); } }
-@keyframes bad-shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
-@media (prefers-reduced-motion: reduce) { #qbox .opt.ok-pick, #qbox .opt.ok-pick .mk, #qbox .opt.wrong { animation: none; } #qbox .opt.ok-pick::after { display: none; } }
+/* #128 ⑤ 作答反馈：颜色从手指处铺开（.fill），文字变白，其他选项变淡，答对描勾号，答错正确项闪光圈 */
+:is(#qbox, .test-card) .opt { overflow: hidden; transition: opacity .25s; }
+:is(#qbox, .test-card) .opt > span, :is(#qbox, .test-card) .opt .n { position: relative; z-index: 1; }
+:is(#qbox, .test-card) .opt .fill { position: absolute; border-radius: 50%; transform: scale(0); pointer-events: none; }
+:is(#qbox, .test-card) .opt.dim2 { opacity: .4; }
+:is(#qbox, .test-card) .opt.okw { color: #fff; border-color: #1FA971; } :is(#qbox, .test-card) .opt.okw .n { color: #fff; }
+:is(#qbox, .test-card) .opt.badw { color: #fff; border-color: #C2333D; } :is(#qbox, .test-card) .opt.badw .n { color: #fff; }
+:is(#qbox, .test-card) .opt.hint { border-color: #1FA971; box-shadow: 0 0 0 0 rgba(31,169,113,.5); animation: opt-pulse 1s 2; }
+@keyframes opt-pulse { 0% { box-shadow: 0 0 0 0 rgba(31,169,113,.45); } 50% { box-shadow: 0 0 0 6px rgba(31,169,113,0); border-width: 2px; } }
+:is(#qbox, .test-card) .opt .ck { position: absolute; right: 14px; top: 50%; width: 24px; height: 24px; margin-top: -12px; z-index: 2; }
+:is(#qbox, .test-card) .opt .ck path { stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; stroke-dashoffset: 30; }
+@media (prefers-reduced-motion: reduce) { :is(#qbox, .test-card) .opt.hint { animation: none; box-shadow: 0 0 0 2px #1FA971; } }
 /* 答题后底部结果：圆形图标 + 回答正确 / 回答错误，后面是下次复习或正确答案 */
 .next-info .res { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; white-space: nowrap; }
 .next-info .res::before { content: ""; flex: 0 0 22px; height: 22px; border-radius: 50%; background: currentColor center / 14px no-repeat; }
@@ -684,3 +687,42 @@ body[data-page="onb"], html[data-skin] body[data-page="onb"]:not(.studying) { pa
 .plan-book #pl-del { margin-top: 10px; color: var(--bad, #D64545); }
 /* 清单弹层（z-index 30）里点「⋯」弹出的菜单、确认框要盖在弹层上面（#126） */
 .wsheet-mask ~ .menu { z-index: 35; }
+
+/* #128 词汇量测试每题：点的那项闪浅蓝，下一题从右 30px 淡入（220ms） */
+#test-ask .t-pk, #test-ask .t-pk:active { background: #D6E7FB !important; color: #002366 !important; transition: background .15s; }
+.t-in { animation: t-in 220ms ease-out; }
+@keyframes t-in { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .t-in { animation: none; } }
+
+/* #128 ⑦ 一轮完成：大数字 + 星点 */
+.done-num { position: relative; text-align: center; margin: 4px 0 10px; }
+.done-num b { display: block; font-size: 52px; font-weight: 800; line-height: 1.1; color: var(--accent); }
+.done-num span { font-size: 14px; }
+.done-num .spark { position: absolute; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; }
+.q-float { animation: wg-float 420ms cubic-bezier(.2,.8,.3,1) 60ms backwards; }
+
+/* #128 ② 弹层里各行依次浮现：第 i 行 delay 120+45×i ms */
+.menu:not(.opts-sheet) > .box > *, .wsheet > * { animation: row-in 260ms ease-out backwards; }
+.menu:not(.opts-sheet) > .box > :nth-child(1), .wsheet > :nth-child(1) { animation-delay: 120ms; }
+.menu:not(.opts-sheet) > .box > :nth-child(2), .wsheet > :nth-child(2) { animation-delay: 165ms; }
+.menu:not(.opts-sheet) > .box > :nth-child(3), .wsheet > :nth-child(3) { animation-delay: 210ms; }
+.menu:not(.opts-sheet) > .box > :nth-child(4), .wsheet > :nth-child(4) { animation-delay: 255ms; }
+.menu:not(.opts-sheet) > .box > :nth-child(5), .wsheet > :nth-child(5) { animation-delay: 300ms; }
+.menu:not(.opts-sheet) > .box > :nth-child(6), .wsheet > :nth-child(6) { animation-delay: 345ms; }
+.menu:not(.opts-sheet) > .box > :nth-child(7), .wsheet > :nth-child(7) { animation-delay: 390ms; }
+.menu:not(.opts-sheet) > .box > :nth-child(8), .wsheet > :nth-child(8) { animation-delay: 435ms; }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .menu > .box > *, .wsheet > * { animation: none !important; } }
+/* #128 ③ 开关：切换时圆钮带过冲回弹滑过去（340ms），按住拉长 140ms，底色 .25s（共用样式的时长在本 App 覆盖） */
+label[data-press="switch"] > input[type="checkbox"], .press-switch .press-sw { transition: background-color .25s ease-out; }
+label[data-press="switch"] > input[type="checkbox"]::after, .press-switch .press-sw::after { transition: left 340ms cubic-bezier(.3,1.6,.5,1), width 140ms ease-out; }
+label[data-press="switch"].is-pressed > input[type="checkbox"]::after, .press-switch.is-pressed .press-sw::after { transition-duration: 340ms, 140ms; }
+@media (prefers-reduced-motion: reduce) { label[data-press="switch"] > input[type="checkbox"]::after, .press-switch .press-sw::after { transition: none; } }
+
+/* #130 选择词库页：考试背单词 / 词频背单词 */
+.lex-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 0 12px; background: var(--card); border-radius: 14px; box-shadow: 0 2px 10px rgba(0,35,102,.06); }
+.lex-tabs button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--muted); font-weight: 700; }
+.lex-tabs button[aria-selected="true"] { background: var(--btn); color: #fff; }
+.bookrow .bk-range { font-size: 12.5px; margin-top: 2px; }
+.lex-src { font-size: 12px; text-align: center; margin: 12px 0 4px; }
+.ws-fam { font-size: 13.5px; line-height: 1.5; }
