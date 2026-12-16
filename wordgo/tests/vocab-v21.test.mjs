@@ -68,7 +68,9 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   const r0 = E.result(bank, T);
   ok("V19 按级外推：总数 = 每级可测词族数之和，估计不小于只算范围内的", r0.ext && r0.ext.total === F.levelN.reduce((a, b) => a + b, 0) && r0.ext.est >= r0.est && r0.ext.lo <= r0.ext.est && r0.ext.hi >= r0.ext.est, JSON.stringify(r0.ext)); }
 { const it0 = bank.list.find(x => x.d); const r = C.rng(5); const o = E.options(bank, it0, r);
-  ok("V20 出题用题库的固定干扰项（d1 或 d2 整组）", o && (it0.d[0].every(x => o.opts.includes(x)) || it0.d[1].every(x => o.opts.includes(x))) && o.opts.includes(it0.sense));
+  ok("V20 出题用题库的固定干扰项（d1 或 d2 整组）", o && (it0.d[0].every(x => o.opts.includes(E.noPos(x))) || it0.d[1].every(x => o.opts.includes(E.noPos(x)))) && o.opts.includes(E.noPos(it0.sense)));
+  { let pos = 0; for (let i = 0; i < 300; i++) { const it = bank.list[i * 7 % bank.list.length]; const q = E.options(bank, it, r); if (q && q.opts.concat(q.right).some(x => /^[a-z]+\./.test(x))) pos++; }
+    ok("V25 选项和正确项都不带词性缩写（adj. n. v. …），四个选项仍互不相同", pos === 0 && new Set(o.opts).size === 4 && E.noPos("adj. 包容的") === "包容的", `带词性 ${pos}`); }
   const bad = { ...it0, d: [[it0.sense, "a", "b"], it0.d[1]] }; let all2 = true; for (let i = 0; i < 20; i++) { const q = E.options(bank, bad, r); if (!q || q.group !== 2) all2 = false; }
   ok("V21 一组不合格（含正确项）时总用另一组；两组都不合格就跳过", all2 && E.options(bank, { ...it0, d: [[it0.sense, "a", "b"], ["x", "x", "y"]] }, r) === null); }
 { const Ta = run("adv", 31, 5000), Tb = run("basic", 32, 5000); const ra = E.result(bank, Ta), rb = E.result(bank, Tb);
@@ -78,7 +80,7 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;
-    if (new Set(o.opts).size !== 4 || !o.opts.includes(it.sense)) same++; }
+    if (new Set(o.opts).size !== 4 || !o.opts.includes(E.noPos(it.sense)) || o.right !== E.noPos(it.sense)) same++; }
   ok("V12 出题：四个不同的选项，含正确项；凑不齐的很少", same === 0 && bad <= 8, `凑不齐 ${bad}/400，重复 ${same}`); }
 
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);

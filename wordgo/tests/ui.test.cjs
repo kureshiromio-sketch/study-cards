@@ -1567,13 +1567,13 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400); return p.evaluate(() => window.__f.slice()); };
     await p.goto(BASE + '#/learn'); await p.waitForSelector('#st-next');
     const f1 = await tap('#st-next');
-    ok('T81 点「下一个」只响翻页音', f1.length >= 1 && !f1.includes(880), JSON.stringify(f1));
+    ok('T81 点「下一个」不出声（#128 起翻页不出声）', f1.length === 0, JSON.stringify(f1));
     while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(30); }
     await p.waitForSelector('#qbox button[data-g="3"]');
     const f2 = await tap('#qbox button[data-g="3"]');
     ok('T81 点「认识」只响答对音', f2.length >= 1 && !f2.includes(880), JSON.stringify(f2));
     await p.waitForSelector('#next'); const f3 = await tap('#next');
-    ok('T81 点「下一题」只响翻页音', f3.length >= 1 && !f3.includes(880), JSON.stringify(f3));
+    ok('T81 点「下一题」不出声（#128 起翻页不出声）', f3.length === 0, JSON.stringify(f3));
     ok('T81 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
 
@@ -2098,8 +2098,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     for (const [skin, theme] of [['gull', 'light'], ['dog', 'light'], ['gull', 'dark'], ['dog', 'dark']]) {
       const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin, theme } });
       await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
-      const v = await p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { card: cs('.bookrow').backgroundColor, h3: cs('.bookrow h3').color, muted: cs('.bookrow .stats').color, tag: cs('.bookrow .tag').color, tagBg: cs('.bookrow .tag').backgroundColor, bg: cs('body').backgroundColor, title: cs('.section-title').color }; });
-      const rs = { h3: ratio(v.h3, v.card), muted: ratio(v.muted, v.card), tag: ratio(v.tag, v.tagBg), title: ratio(v.title, v.bg) };
+      const v = await p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { card: cs('.bookrow').backgroundColor, h3: cs('.bookrow h3').color, muted: cs('.bookrow .stats').color, tag: document.querySelector('.bookrow .tag') ? cs('.bookrow .tag').color : null, tagBg: document.querySelector('.bookrow .tag') ? cs('.bookrow .tag').backgroundColor : null, bg: cs('body').backgroundColor, title: cs('.section-title').color }; });
+      const rs = { h3: ratio(v.h3, v.card), muted: ratio(v.muted, v.card), ...(v.tag ? { tag: ratio(v.tag, v.tagBg) } : {}), title: ratio(v.title, v.bg) }; // #126 起选择词库页没有标签
       for (const [k, r] of Object.entries(rs)) if (r < 4.5) bad.push(`${skin}/${theme} ${k} ${r.toFixed(2)}`);
       await c.close();
     }
@@ -2354,7 +2354,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 完成后写一条 wgv_en_<id>（v:3，kind=basic，带作答记录，不存测验状态）', v3.length === 1 && /^wgv_en_/.test(v3[0].id) && v3[0].data.v === 3 && v3[0].data.kind === 'basic' && v3[0].data.obs.split('\n').length === n && !('T' in v3[0].data), JSON.stringify(v3.map(x => [x.id, x.data.kind])));
       ok('T60 本机没有测试草稿', await p.evaluate(() => !Object.keys(localStorage).some(k => /^wg_test/.test(k))));
       await p.goto(BASE); await p.waitForSelector('.est-card');
-      ok('T60 首页显示最近一次测试并标明「基础测试」，词汇量只给范围', /基础测试/.test(await p.textContent('.est-card')) && !/估计范围/.test(await p.textContent('.est-card')) && /\d[\d,]*–\d[\d,]*/.test(await p.textContent('.est-card b')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
+      ok('T60 首页显示最近一次测试并标明「基础测试」，词汇量显示数字和估计范围', /基础测试/.test(await p.textContent('.est-card')) && /估计范围/.test(await p.textContent('.est-card')) && /^\s*[\d,]+\s*$/.test(await p.textContent('.est-card b')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
       ok('T60 无脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
     // T61 可信度低（T-31）：一直点第一个选项（多半答错）→ 加题到上限后不出结果，请用户重测
@@ -2362,7 +2362,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
       const n = await clickUntil(p, '.test-card .opt', '#t-again');
       const v = await p.textContent('#view');
-      ok('T61 可信度低：不显示数字，题数加到上限（60），提示「拿不准的词请选「不认识」或「不确定」」并可重测', n === 60 && /拿不准的词请选「不认识」或「不确定」/.test(v) && !(await p.$('.est-big')) && !!(await p.$('#t-again')), `题数=${n}`);
+      ok('T61 可信度低：不显示数字，题数加到上限（50），提示「拿不准的词请选「不认识」或「不确定」」并可重测', n === 50 && /拿不准的词请选「不认识」或「不确定」/.test(v) && !(await p.$('.est-big')) && !!(await p.$('#t-again')), `题数=${n}`);
       ok('T61 没有写测试记录', !(await idbAll(p)).some(x => x.kind === 'wgv'));
       await p.click('#t-again'); await p.waitForSelector('.test-card .opt');
       ok('T61 重新测试：从头开始', await p.evaluate(() => document.querySelector('.progress div').style.width) === '0%');
@@ -2402,7 +2402,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       let n = 0; const byW = new Map(items.map(x => [x.w, x]));
       while (n < 400 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card, .est-big'); if (await p.$('.est-big')) break;
         const w = (await p.textContent('.test-word')).trim(); const x = byW.get(w); const opts = await p.$$eval('.test-card .opt', bs => bs.map(b => b.textContent));
-        const i = x && x.r <= 6000 ? opts.indexOf(x.sense) : -1;
+        const i = x && x.r <= 6000 ? opts.indexOf(E.noPos(x.sense)) : -1;
         await p.click(i >= 0 ? `.test-card .opt[data-i="${i}"]` : '.test-card button[data-o="3"]'); n++; }
       const v = (await idbAll(p)).filter(x => x.kind === 'wgv' && x.data.kind === 'book');
       const budget = E.bookBudget(E.bookCover(cet4, itemOf));
@@ -2518,7 +2518,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     while (n < 80 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card, .est-big'); if (await p.$('.est-big')) break;
       const ask = await p.textContent('.test-card .ask'); if (/读音/.test(ask)) seen.read++; else seen.sense++; if (await p.$('.test-word ruby')) seen.ruby++;
       await p.click('.test-card button[data-o="3"]'); n++; }
-    ok(`T64 ${L}：基础测试能做完，四个选项 +「不确定」「不认识」，题面不注读音`, !!(await p.$('.est-big')) && seen.ruby === 0 && n >= 30, JSON.stringify({ n, ...seen }));
+    ok(`T64 ${L}：基础测试能做完，四个选项 +「不确定」「不认识」，题面不注读音`, !!(await p.$('.est-big')) && seen.ruby === 0 && n >= 20 && n <= 50, JSON.stringify({ n, ...seen }));
     ok(`T64 ${L}：${L === 'ja' ? '读音题和意思题都有' : '只有意思题'}`, L === 'ja' ? seen.read > 0 && seen.sense > 0 : seen.read === 0, JSON.stringify(seen));
     const v = (await idbAll(p)).filter(x => x.kind === 'wgv');
     ok(`T64 ${L}：记录写在 wgv_${L}_ 下`, v.length === 1 && v[0].id.startsWith(`wgv_${L}_`), JSON.stringify(v.map(x => x.id)));

@@ -246,23 +246,27 @@ export function learnOrder(rec, words, itemOf, tier = "适中") {
 // 干扰项（教研 2026-12-13）：同一句式（frame）、同词性、上下 3 级（段）以内的其他项的 sense；不够 6 个候选放宽到 5 级；再凑不齐用同词性、上下 5 级的
 // 都要和正确项、彼此之间不重叠（core.overlaps：义项有包含关系算重叠），和正确项完全相同的不要
 // field = "sense"（意思题）或 "read"（日语读音题）。返回 { opts:[4 个], right } 或 null（凑不齐）
+// 选项只显示中文释义，去掉开头的词性缩写（adj. n. v. …；创始人 2026-12-16）。题库 en-test.json 不改，出题时去
+export const noPos = x => (typeof x === "string" ? x.replace(/^[a-z]+\.(\s*&\s*[a-z]+\.)?\s*/, "") : x);
 export function options(bank, item, r, field = "sense") {
-  const right = item[field]; if (!right) return null;
+  const right0 = item[field]; if (!right0) return null; const right = field === "sense" ? noPos(right0) : right0;
   // 题库给了固定的两组干扰项（d1/d2，教研复核过）：每次随机用一组，这组不合格（不满 3 个、重复、和正确项相同或重叠）用另一组，两组都不行这题跳过
   if (field === "sense" && item.d) {
     const gs = r() < 0.5 ? [item.d[0], item.d[1]] : [item.d[1], item.d[0]];
-    for (const g of gs) { if (!Array.isArray(g) || g.length !== 3 || new Set(g).size !== 3 || g.some(x => !x || x === right || overlaps(right, x))) continue; return { opts: shuffle([right, ...g], r), right, group: g === item.d[0] ? 1 : 2 }; }
+    for (const g0 of gs) { if (!Array.isArray(g0) || g0.length !== 3) continue; const g = g0.map(noPos); // 去掉词性后再查：彼此不同、和正确项不同也不重叠
+      if (new Set(g).size !== 3 || g.some(x => !x || x === right || overlaps(right, x))) continue; return { opts: shuffle([right, ...g], r), right, group: g0 === item.d[0] ? 1 : 2 }; }
     return null;
   }
   const s0 = segOf(item.r); const ds = [];
-  const ok = x => x.w !== item.w && x[field] && x[field] !== right && (field === "read" || x.pos === item.pos)
-    && !(field === "sense" ? overlaps(right, x[field]) : false) && !ds.some(d => d === x[field] || (field === "sense" && overlaps(d, x[field])));
+  const val = x => (field === "sense" ? noPos(x[field]) : x[field]);
+  const ok = x => x.w !== item.w && val(x) && val(x) !== right && (field === "read" || x.pos === item.pos)
+    && !(field === "sense" ? overlaps(right, val(x)) : false) && !ds.some(d => d === val(x) || (field === "sense" && overlaps(d, val(x))));
   const near = k => bank.list.filter(x => Math.abs(segOf(x.r) - s0) <= k);
   const same = k => near(k).filter(x => x.frame === item.frame && x.pos === item.pos && x.w !== item.w);
   const tries = field === "sense" && item.frame
     ? [same(3).length >= 6 ? same(3) : same(5), near(5)] // 教研 2026-12-13：同句式上下 3 级不够 6 个放宽到 5 级；虚词凑不出同句式的退回同词性上下 5 级
     : field === "read" ? [near(1).filter(x => Math.abs(x.read.length - right.length) <= 1), near(3)] : [near(3)];
-  for (const pool of tries) { for (const x of shuffle(pool.slice(), r)) { if (ds.length >= 3) break; if (ok(x)) ds.push(x[field]); } if (ds.length >= 3) break; }
+  for (const pool of tries) { for (const x of shuffle(pool.slice(), r)) { if (ds.length >= 3) break; if (ok(x)) ds.push(val(x)); } if (ds.length >= 3) break; }
   if (ds.length < 3) return null;
   return { opts: shuffle([right, ...ds], r), right };
 }
