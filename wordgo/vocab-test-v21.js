@@ -29,7 +29,7 @@ export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) 
 //   mfloor 0.002（原 0.02 给 20 多个没测的高级别各保底 2%，合计凭空多出几百词）；mcap 0.97（跳过的低级别按「会」推算，不再压到 90%）；
 //   guessFix 0.33（不认识时「选了」的题里约 1/3 蒙对，固定下来，蒙对的不算认识）；priorN 4（「不认识时怎么答」的先验放弱，会猜的人几题内就能看出来）；
 //   fixA 1（认识时怎么答固定用先验，不跟着数据走：否则「一级里一半点不认识」会被当成「全认识但谨慎」）
-export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basic: { mfloor: 0.002, mcap: 0.97, guessFix: 0.33, priorN: 4, fixA: 1 }, basicShrink: 1, basicStop: 0.08, basicRangeK: 1.14, basicFloor: null, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
+export const OPT = { advFromBasic: false, k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basic: { mfloor: 0.002, mcap: 0.97, guessFix: 0.33, priorN: 4, fixA: 1 }, basicShrink: 1, basicStop: 0.08, basicRangeK: 1.14, basicFloor: null, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
@@ -110,7 +110,7 @@ export function bookUnits(book, itemOf, groupOf = null) { const m = new Map(); b
 // T = { kind, seed, ans: Map(词 → 类别), log: [[词, 结果 0..3, 秒]], n, unsure, fast, ... }；
 // book：opts.book = 词库里的词（按顺序）→ 题库项的映射 opts.itemOf(词)；opts.prev = 进阶测试的 T（沿用作答）
 // groupOf(词) → 组号（「按教育体系分段」开：先按考试级别分组再按词频，组内每 100 词一个单位）
-export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null } = {}) {
+export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null, startLv = null } = {}) {
   if (kind === "basic") opt = { ...opt, ...(opt.basic || {}) };
   if (kind === "basic" && opt.basicFloor != null) opt = { ...opt, mfloor: opt.basicFloor };
   const T = { kind, seed: seed >>> 0, opt, ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0, th: th0(opt), cv: null, since: 0, r: rng(seed >>> 0 || 1), used: 0, skip: new Set() };
@@ -125,7 +125,7 @@ export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev
     for (const u of T.units) { u.sc = new Map(); u.sw = new Map(); for (const w of u.ws) { const sI = segOf(bank.by.get(w).r); u.sw.set(sI, (u.sw.get(sI) || 0) + 1 / u.ws.length); if (!u.sc.has(sI)) u.sc.set(sI, new Array(NC).fill(0)); const c = T.ans.get(w); if (c != null) { u.cnt[c]++; u.sc.get(sI)[c]++; } } }
     T.budget = bookBudget(bookCover(book, itemOf)); T.firstPass = 0;
   }
-  if (kind === "adv") T.vst = { l: 1, need: 3, low: 0, done: false, lv: [] }; // 进阶测试逐级测（创始人 2026-12-16 定，见 vstStep）
+  if (kind === "adv") { const s0 = Math.max(1, Math.min(bank.segs.length, Math.round(startLv || 1))); T.vst = { l: 1, s0, need: s0 > 1 ? 1 : 3, low: 0, done: false, lv: [] }; } // 进阶测试逐级测（创始人 2026-12-16 定，见 vstStep）
   if (kind === "basic") T.pr = { phase: "up", k: KINDS.basic.start, got: [], lo: 0, hi: null, c: null, tick: 0, want: null, path: [] };
   refit(bank, T);
   return T;
@@ -233,18 +233,20 @@ function basicStep(T, l, ok) {
 // 有对有错补到 5 题；5 题 5 对或 0～1 对算定了，2～4 对再补到 10 题。这一级认识率 = (答对 − 答错 ÷ 3) ÷ 题数（四选一蒙对 1/4：每蒙错 3 题约蒙对 1 题，扣掉）。
 // 连续两级认识率 ≤ 20% 就停，后面的级算 0。不出易猜题（pool 已去掉 leak）
 export const vstRate = c => { const n = c.reduce((x, y) => x + y, 0); if (!n) return 0; const ok = c[0] + c[3], bad = c[1] + c[4]; return Math.max(0, Math.min(1, (ok - bad / 3) / n)); };
+// startLv（可选，做过基础测试时 = 基础估计 ÷ 1000 − 3）：比它低的级每级只抽 1 题，答对算全会，答错才按 3→5→10 细测；「连续两级不会就停」从 startLv 起算
 function vstStep(T) {
   const V = T.vst, c = T.segs[V.l - 1].cnt, n = c.reduce((x, y) => x + y, 0), ok = c[0] + c[3];
   if (n < V.need) return;
+  if (V.need === 1) { if (ok) { vstEnd(T); return; } V.need = 3; return; }
   if (V.need === 3 && ok > 0 && ok < 3) { V.need = 5; return; }
   if (V.need === 5 && ok >= 2 && ok <= 4) { V.need = 10; return; }
   vstEnd(T);
 }
 function vstEnd(T) {
   const V = T.vst, r = vstRate(T.segs[V.l - 1].cnt); V.lv.push([V.l, +r.toFixed(3)]);
-  V.low = r <= 0.2 ? V.low + 1 : 0;
+  if (V.l >= V.s0) V.low = r <= 0.2 ? V.low + 1 : 0;
   if (V.low >= 2 || V.l >= T.segs.length) { V.done = true; return; }
-  V.l++; V.need = 3;
+  V.l++; V.need = V.l < V.s0 ? 1 : 3;
 }
 // 进度条用：估计还要几题（这一级剩下的 + 再测一级）
 export const vstLeft = T => { const V = T.vst; if (!V || V.done) return 0; const n = T.segs[V.l - 1].cnt.reduce((x, y) => x + y, 0); return Math.max(0, V.need - n) + 3 * (2 - V.low); };

@@ -2045,7 +2045,9 @@ async function testView(g, arg) {
       if (!V21.bookCover(bookWords(bid), bank.itemOf)) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>这个词库的词不在词汇量测试的题库范围内</p></div>`; return; }
       base.grouped = !!conf().eduSeg;
       base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full, bank), groupOf: base.grouped ? eduGroup : null });
-    } else base.T = V21.newTest(bank, kind, { seed });
+    } else { // 进阶：OPT.advFromBasic 开着且最近做过基础测试时，从「基础估计 ÷ 1000 − 3」级开始细测（更低的级每级只抽 1 题）
+      const bs = kind === "adv" && V21.OPT.advFromBasic ? v3Tests().find(r => r.kind === "basic" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null;
+      base.T = V21.newTest(bank, kind, { seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null }); }
     test = base;
   }
   showTestItem();
