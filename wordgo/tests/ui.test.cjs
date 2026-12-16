@@ -2386,15 +2386,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 首页显示最近一次测试并标明「基础测试」，词汇量显示数字和估计范围', /基础测试/.test(await p.textContent('.est-card')) && /估计范围/.test(await p.textContent('.est-card')) && /^\s*[\d,]+\s*$/.test(await p.textContent('.est-card b')), (await p.textContent('.est-card')).replace(/\s+/g, ' '));
       ok('T60 无脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
-    // T61 可信度低（T-31）：一直点第一个选项（多半答错）→ 加题到上限后不出结果，请用户重测
+    // T61 可信度判定已关闭（创始人 2026-12-16）：一直点第一个选项（多半答错）也照常出结果、写记录
     { const { c, p } = await ctx({ items: noTestBase }); await slow(p);
       await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
-      const n = await clickUntil(p, '.test-card .opt', '#t-again');
-      const v = await p.textContent('#view');
-      ok('T61 可信度低：不显示数字，题数加到上限（50），提示「拿不准的词请选「不认识」或「不确定」」并可重测', n === 50 && /拿不准的词请选「不认识」或「不确定」/.test(v) && !(await p.$('.est-big')) && !!(await p.$('#t-again')), `题数=${n}`);
-      ok('T61 没有写测试记录', !(await idbAll(p)).some(x => x.kind === 'wgv'));
-      await p.click('#t-again'); await p.waitForSelector('.test-card .opt');
-      ok('T61 重新测试：从头开始', await p.evaluate(() => document.querySelector('.progress div').style.width) === '0%');
+      const n = await clickUntil(p, '.test-card .opt', '.est-big, #t-again');
+      ok('T61 乱答也出结果：显示数字，不出「测试结果不够可靠」', !!(await p.$('.est-big')) && !(await p.$('#t-again')) && n <= 50, `题数=${n}`);
+      ok('T61 写了测试记录', (await idbAll(p)).some(x => x.kind === 'wgv'));
       ok('T61 无脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
     // T62 进阶测试结果：学新词顺序（#75）、学新词难度、学习计划页的去除入口
