@@ -1109,4 +1109,10 @@ export default {
   "msg.k0tz9n": "登录已过期，请重新登录",
   // gen.js:133
   "msg.k1lqd1": "请求失败（{status}）",
+  // index.html
+  "index.k1kdo4": "学习",
+  // index.html
+  "index.k1vmub": "设置",
+  // index.html
+  "index.k1yyx3": "菜单",
 };

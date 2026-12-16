@@ -23,6 +23,8 @@ import { answerFx, slideIn, starBurst } from "./fx.js";
 import { openMenu as openUIMenu, closeAllLayers, subTopHTML, settingsHomeHTML, SETTINGS_LABELS, segHTML, bindSeg, sliderHTML, bindSlider, displayHTML, bindDisplay, setBrightness, applyDark, syncNotice } from "../shared/ui.js";
 import { fileToText, estimate, fmtTokens, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
 import { $t } from "./t.js";
+import { applyI18n } from "../shared/i18n.js";
+applyI18n($t); // index.html 里写死的文字（底部标签、菜单按钮）换成文字表里的，和 HTML 原文相同（#144）
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "0.01";
 const SUPABASE_ESM = "../vendor/supabase.js";

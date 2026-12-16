@@ -11,4 +11,15 @@ export default {
     skipScopes: { TF_T: "判断题答案的写法（导入格式），程序按它识别", TF_F: "同上", LANG_NAMES: "讲解语言的选项用各语言自己的名字（中文 / 日本語 / English），不随界面语言变" },
     skipTexts: { ...CODES, "对": "判断题答案的写法（导入格式、编辑表单的值）", "错": "同上" },
   },
+  reader: {
+    skipScopes: {
+      SYS: "AI 指令（以后单独做）", READING_HINT: "AI 指令里的注音说明", aiGloss: "AI 指令", aiTranslate: "AI 指令",
+      COMMON_HAN: "判断文字语言用的常用汉字表（数据）",
+      LOGIN_WHY: "内部代号：和 shared/ai.js 的 ai.ready() 返回值比较（翻译时要分开）",
+    },
+    skipTexts: {
+      "今日はいい天気ですね。": "测试连接用的日语例句（数据，不随界面语言变）", "天気": "同上",
+      "こんにちは": "试听用的日语句子（数据）", "こんにちは。今日はいい天気ですね。": "同上",
+    },
+  },
 };

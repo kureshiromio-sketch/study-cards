@@ -223,6 +223,23 @@ export function writeTable(path, part, entries, notes) {
   writeFileSync(path, `${head}export default {\n${body}\n};\n`);
 }
 const keysIn = src => new Set([...src.matchAll(/\$t\("((?:[^"\\]|\\.)*)"/g)].map(m => JSON.parse(`"${m[1]}"`)));
+// index.html 里写死的文字：<span>文字</span> 加 data-i18n="键"；aria-label / title / placeholder 加 data-i18n-attr="属性:键"。
+// 中文原样留在 HTML 里（加载前显示），App 启动时 applyI18n($t) 换成表里的。<title> 和 <meta> 是 App 名字，不换
+const HTML_ATTRS = ["aria-label", "title", "placeholder"];
+export function extractHTML(src, table, used, added) {
+  const key = text => { let k = `index.k${hash(text).slice(0, 5)}`; for (let n = 6; table[k] != null && table[k] !== text; n++) k = `index.k${hash(text).slice(0, n)}`; if (table[k] == null) { table[k] = text; added.push({ key: k, text, where: "index.html" }); } used.add(k); return k; };
+  let out = src.replace(/<span>([^<]*)<\/span>/g, (m, txt) => (LETTER.test(txt) ? `<span data-i18n="${key(txt)}">${txt}</span>` : m));
+  out = out.replace(/<(?!title|meta)([a-z]+)\b([^>]*)>/g, (m, tag, attrs) => {
+    if (/data-i18n-attr=/.test(attrs)) return m;
+    const pairs = [];
+    for (const a of HTML_ATTRS) { const mm = attrs.match(new RegExp(`\\s${a}="([^"]*)"`)); if (mm && LETTER.test(mm[1])) pairs.push(`${a}:${key(mm[1])}`); }
+    return pairs.length ? `<${tag}${attrs} data-i18n-attr="${pairs.join(";")}">` : m;
+  });
+  return out;
+}
+const htmlKeys = src => new Set([...src.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]).concat([...src.matchAll(/data-i18n-attr="([^"]+)"/g)].flatMap(m => m[1].split(";").map(x => x.slice(x.indexOf(":") + 1)))));
+// index.html 里还没有标记的中文（<title>、<meta> 除外）
+const htmlLeft = src => { const t = {}, u = new Set(), a = []; extractHTML(src, t, u, a); return a; };
 
 function importLine(cfg) { return `import { ${FN} } from "./t.js";`; }
 function addImport(src, cfg) {
@@ -250,6 +267,13 @@ function runExtract(part, dry) {
     total += r.count;
     if (!dry && r.count) writeFileSync(p, addImport(r.outSrc, cfg));
   }
+  const hp = join(ROOT, cfg.dir, "index.html");
+  if (existsSync(hp)) {
+    const h = readFileSync(hp, "utf8"); for (const k of htmlKeys(h)) used.add(k);
+    const added = [], nh = extractHTML(h, table, used, added);
+    for (const a of added) { notes.set(a.key, a.where); if (dry) console.log(`+ index.html  ${a.key}  ${JSON.stringify(a.text)}`); }
+    if (!dry && nh !== h) writeFileSync(hp, nh);
+  }
   const out = new Map([...Object.entries(table)].filter(([k]) => used.has(k)));
   if (!dry) {
     writeTable(tpath, cfg.dir, out, notes);
@@ -271,6 +295,12 @@ function runCheck() {
       for (const k of keysIn(src)) { used.add(k); if (!entries.has(k)) { bad++; console.log(`FAIL ${part}/${f}：键 ${k} 不在文字表里`); } }
       const r = extractFile(src, p, cfg, { ...table }, new Set());
       for (const a of r.added) { bad++; console.log(`FAIL ${part}/${a.where}：写死的中文 ${JSON.stringify(a.text.slice(0, 60))}（放进文字表，或在 tools/i18n.config.mjs 列为例外）`); }
+    }
+    const hp = join(ROOT, cfg.dir, "index.html");
+    if (existsSync(hp)) {
+      const h = readFileSync(hp, "utf8");
+      for (const k of htmlKeys(h)) { used.add(k); if (!entries.has(k)) { bad++; console.log(`FAIL ${part}/index.html：键 ${k} 不在文字表里`); } }
+      for (const a of htmlLeft(h)) { bad++; console.log(`FAIL ${part}/index.html：写死的中文 ${JSON.stringify(a.text)}`); }
     }
     const unused = [...entries.keys()].filter(k => !used.has(k));
     console.log(`${unused.length ? "WARN" : "PASS"} ${part}：文字表 ${entries.size} 条${unused.length ? `，${unused.length} 条没用到：${unused.slice(0, 5).join(" ")}` : ""}`);
