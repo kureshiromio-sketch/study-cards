@@ -67,6 +67,8 @@ async function ctx(opts = {}) {
   return { c, p, st };
 }
 const idbAll = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result); }; }));
+// 词汇量测试作答一题（#131 起每题有对错反馈、点任意处进下一题、下一题头 300ms 不接受点击）：等到新题，点选项，再点一下屏幕进下一题
+const tAns = async (p, sel) => { await p.waitForSelector('.test-card:not([data-done]), .est-big, #t-again', { timeout: 20000 }); if (!(await p.$('.test-card:not([data-done])'))) return false; await p.waitForTimeout(320); await p.click(sel); await p.waitForTimeout(30); await p.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); return true; };
 const base = (extra = [], daily = 3, book = 'tag:cet4') => [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book, daily, qtypes: { choice: false, rate: true }, maxExtra: 0 }), ...extra];
 // 学习段（每词一张卡）：一直点「下一个 / 开始练习」到刷题段
 async function toQuiz(p) { await p.waitForSelector('#st-next, #qbox button, .done-big', { timeout: 20000 }); while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(20); } }
@@ -505,7 +507,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // T15 测试做到一半刷新：从头开始（T-30 不保留进度）；背单词做到一半刷新：能接着做
   { const { c, p } = await ctx({ items: [] });
     await p.goto(BASE + '#/test/adv'); await p.waitForSelector('.test-card .opt', { timeout: 20000 });
-    for (let i = 0; i < 6; i++) { await p.waitForSelector('.test-card button[data-o="3"]'); await p.click('.test-card button[data-o="3"]'); }
+    for (let i = 0; i < 6; i++) await tAns(p, '.test-card button[data-o="3"]');
     await p.reload(); await p.waitForSelector('.test-card .opt', { timeout: 20000 });
     ok('T15 测试刷新后从头开始：不问是否继续，进度为 0', !(await p.$('.menu')) && await p.evaluate(() => document.querySelector('.progress div').style.width) === '0%');
     await c.close(); }
@@ -2356,7 +2358,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const noTestBase = [item('wgconf', 'wgconf', conf0)];
     // 自动点击太快会被当成「作答过快」（可信度低）：让页面里的时钟每读一次走 3.5 秒
     const slow = p => p.addInitScript(() => { let t = 0; performance.now = () => (t += 3500); });
-    const clickUntil = async (p, sel, done, max = 400) => { for (let i = 0; i < max; i++) { const t = await Promise.race([p.waitForSelector('.test-card', { timeout: 15000 }).then(() => 'q'), p.waitForSelector(done, { timeout: 15000 }).then(() => 'd')]).catch(() => 'x'); if (t !== 'q' || await p.$(done)) return i; await p.click(sel); } return max; };
+    const clickUntil = async (p, sel, done, max = 400) => { for (let i = 0; i < max; i++) { await p.waitForSelector(`.test-card:not([data-done]), ${done}`, { timeout: 20000 }).catch(() => {}); if (await p.$(done) || !(await p.$('.test-card:not([data-done])'))) return i; await tAns(p, sel); } return max; };
     // T60 没测过：入口、基础测试、写记录
     { const { c, p } = await ctx({ items: noTestBase }); await slow(p);
       await p.goto(BASE); await p.waitForSelector('#no-test');
@@ -2367,7 +2369,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.click('#t-adv'); await p.waitForSelector('.test-card .opt');
       const q = await p.textContent('.test-card');
       ok('T60 每题：四个选项 +「不确定」「不认识」，英语有短句', (await p.$$('.test-card .opt')).length === 4 && /不确定/.test(q) && /不认识/.test(q) && !!(await p.$('.test-sent b')), q.replace(/\s+/g, ' ').slice(0, 120));
-      for (let i = 0; i < 5; i++) { await p.click('.test-card button[data-o="3"]'); await p.waitForSelector('.test-card'); }
+      for (let i = 0; i < 5; i++) await tAns(p, '.test-card button[data-o="3"]');
       const w5 = await p.textContent('.progress div').catch(() => '');
       await p.goto(BASE); await p.waitForSelector('#no-test');
       await p.goto(BASE + '#/test/adv'); await p.waitForSelector('.test-card');
@@ -2427,10 +2429,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.click('#rm-book'); await p.waitForSelector('.test-card');
       // 和进阶测试一样作答：前 6000 个词族选对的意思，其余选「不认识」
       let n = 0; const byW = new Map(items.map(x => [x.w, x]));
-      while (n < 400 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card, .est-big'); if (await p.$('.est-big')) break;
+      while (n < 400 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card:not([data-done]), .est-big'); if (await p.$('.est-big')) break;
         const w = (await p.textContent('.test-word')).trim(); const x = byW.get(w); const opts = await p.$$eval('.test-card .opt', bs => bs.map(b => b.textContent));
         const i = x && x.r <= 6000 ? opts.indexOf(E.noPos(x.sense)) : -1;
-        await p.click(i >= 0 ? `.test-card .opt[data-i="${i}"]` : '.test-card button[data-o="3"]'); n++; }
+        await tAns(p, i >= 0 ? `.test-card .opt[data-i="${i}"]` : '.test-card button[data-o="3"]'); n++; }
       const v = (await idbAll(p)).filter(x => x.kind === 'wgv' && x.data.kind === 'book');
       const budget = E.bookBudget(E.bookCover(cet4, itemOf));
       ok('T63 词库测试题数 = 题库范围内词数的 4%（100～300），完成写一条 kind=book 的记录（带词库 id）', n === budget && v.length === 1 && v[0].data.book === 'tag:cet4', `题数=${n} 应为 ${budget}`);
@@ -2542,9 +2544,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.addInitScript(() => { let t = 0; performance.now = () => (t += 3500); });
     await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card .opt', { timeout: 30000 });
     const seen = { read: 0, sense: 0, ruby: 0 }; let n = 0;
-    while (n < 80 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card, .est-big'); if (await p.$('.est-big')) break;
+    while (n < 80 && !(await p.$('.est-big'))) { await p.waitForSelector('.test-card:not([data-done]), .est-big'); if (await p.$('.est-big')) break;
       const ask = await p.textContent('.test-card .ask'); if (/读音/.test(ask)) seen.read++; else seen.sense++; if (await p.$('.test-word ruby')) seen.ruby++;
-      await p.click('.test-card button[data-o="3"]'); n++; }
+      await tAns(p, '.test-card button[data-o="3"]'); n++; }
     ok(`T64 ${L}：基础测试能做完，四个选项 +「不确定」「不认识」，题面不注读音`, !!(await p.$('.est-big')) && seen.ruby === 0 && n >= 20 && n <= 50, JSON.stringify({ n, ...seen }));
     ok(`T64 ${L}：${L === 'ja' ? '读音题和意思题都有' : '只有意思题'}`, L === 'ja' ? seen.read > 0 && seen.sense > 0 : seen.read === 0, JSON.stringify(seen));
     const v = (await idbAll(p)).filter(x => x.kind === 'wgv');

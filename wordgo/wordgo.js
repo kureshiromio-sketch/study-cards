@@ -2055,6 +2055,17 @@ function sentHTML(sent, w) {
   let done = false; const stem = w.length > 3 ? w.replace(/(e|y)$/, "") : w;
   return esc(sent).replace(/[A-Za-z][A-Za-z'-]*/g, t => { if (done) return t; const l = t.toLowerCase(); if (l === w || (l.startsWith(stem) && l.length - w.length <= 4)) { done = true; return `<b>${t}</b>`; } return t; });
 }
+// 测试进度条（#131）：已答 ÷（已答 + 预计剩余），随实际题量变：基础测试没稳定时按 30 题（过了 30 题按再 5 题）算，可信度低要加题时按上限 50 算；
+// 进阶测试按 100 题、可信度低按上限 150；词库测试按本词库的题数。没测完不到头，到头就出结果
+function testPct(cur) {
+  const T = cur.T, K = V21.KINDS[cur.kind], used = V21.ownItems(T), low = used > 0 && V21.isLow(T);
+  let E;
+  if (cur.kind === "book") E = T.budget;
+  else if (low) E = K.cap;
+  else if (cur.kind === "basic") E = Math.max(K.target ?? K.min, used + (K.step || 5));
+  else E = K.min;
+  return Math.min(98, Math.round(used / Math.max(1, E) * 100));
+}
 function showTestItem() {
   const cur = test; if (!cur || view.name !== "test") return;
   const bank = cur.bank;
@@ -2070,8 +2081,7 @@ function showTestItem() {
     V21.skip(cur.T, it);
   }
   cur.pend = it; cur.pq = q;
-  const min = cur.kind === "book" ? cur.T.budget : V21.KINDS[cur.kind].target ?? V21.KINDS[cur.kind].min;
-  const pct = Math.min(98, Math.round(V21.ownItems(cur.T) / min * 100));
+  const pct = testPct(cur);
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
   V().innerHTML = `<div class="progress"><div style="width:${pct}%"></div></div>
     <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
@@ -2079,12 +2089,22 @@ function showTestItem() {
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>
       <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>`;
   cur.t0 = performance.now();
-  $(".test-card").onclick = ev => {
-    const b = ev.target.closest("button[data-i],button[data-o]"); if (!b || test !== cur || cur.pend !== it) return;
+  const card = $(".test-card");
+  card.onclick = ev => {
+    const b = ev.target.closest("button[data-i],button[data-o]"); if (!b || test !== cur || cur.pend !== it || card.dataset.done) return;
     const o = b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1;
-    sfx("click");
     if (!V21.answer(bank, cur.T, it, o, (performance.now() - cur.t0) / 1000)) return;
-    cur.pend = null; cur.pq = null; showTestItem();
+    card.dataset.done = 1;
+    // 每题对错反馈（#131，和刷题一样）：答对变绿 + 答对音，0.8 秒后下一题；答错变红 + 答错音、标出正确选项，约 1.5 秒后下一题；
+    // 「不确定」「不认识」不算错、不出声，只标出正确选项。点任意处立即进下一题，下一题头 300ms 不接受点击
+    $$("button", card).forEach(x => { x.disabled = true; if (x.dataset.i != null && q.opts[+x.dataset.i] === q.right) x.classList.add("right"); });
+    if (o <= 1) { optFeedback(card, b, o === 0, ev); sfx(o === 0 ? "correct" : "wrong"); }
+    else { $$(".opt", card).forEach(x => { if (!x.classList.contains("right")) x.classList.add("dim2"); }); $(".opt.right", card)?.classList.add("hint"); }
+    let went = false;
+    const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (test === cur && view.name === "test") { cur.pend = null; cur.pq = null; showTestItem(); guardTaps(); } };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
+    setTimeout(adv, o === 0 ? 800 : 1500);
   };
 }
 function finishTest() {
@@ -2559,7 +2579,7 @@ async function removeView(g, id) {
     }
     const ws = V21.removable(rec, cands, bank.itemOf, k);
     inCtx(c0, () => saveRemoved(b.id, [...removedFor(b.id), ...ws]));
-    sfx("done"); toast(`已去除 ${ws.length} 个`); goBack("#/plan");
+    toast(`已去除 ${ws.length} 个`); goBack("#/plan");
   };
 }
 
