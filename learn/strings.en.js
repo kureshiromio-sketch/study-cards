@@ -125,8 +125,6 @@ export default {
   // learn.js:602
   "confirmBox.k1589w": "Cancel",
   // learn.js:619
-  "promptBox.k1589w": "Cancel",
-  // learn.js:619
   "promptBox.k0r7xf": "OK",
   // learn.js:650
   "posLabel.k1e2n2": "Mock exam",
@@ -156,12 +154,8 @@ export default {
   "pg.k1e2n2": "Mock exam",
   // learn.js:667
   "pg.k1evkk": "Mistakes{p}",
-  // learn.js:667
-  "pg.k1vmub": "Settings",
   // learn.js:676
   "pg.k1it6w": "No courses yet",
-  // learn.js:664
-  "pg.k159os": "＋ New course",
   // learn.js:664
   "pg.k163le": "Import course",
   // learn.js:678
@@ -322,10 +316,6 @@ export default {
   "pg.k0melu": "Back to question {p}",
   // learn.js:887
   "pg.k1lfxu": "Submit",
-  // learn.js:898
-  "pg.k0lzba": "★ Flagged",
-  // learn.js:898
-  "pg.k0vn57": "☆ Flag for review",
   // learn.js:896
   "pg.k1rogt": "Clear answer",
   // learn.js:896
@@ -441,15 +431,9 @@ export default {
   // learn.js:1057
   "pg.k0xuxp": "No chapters yet",
   // learn.js:1041
-  "pg.k162m0": "＋ Add chapter",
-  // learn.js:1041
   "pg.k1bt8b": "Question types",
   // learn.js:1061
   "pg.k0hzx9": "Name",
-  // learn.js:1061
-  "pg.k0lrr7": "Code",
-  // learn.js:1041
-  "pg.k1g3gb": "＋ Question type",
   // learn.js:1041
   "pg.k0a5ul": "Save question types",
   // learn.js:1041
@@ -462,8 +446,6 @@ export default {
   "pg.k0q2jg": "Clear study history",
   // learn.js:1041
   "pg.k0lkok": "Delete course",
-  // learn.js:1069
-  "onclick.k1m4hv": "Untitled course",
   // learn.js:1069
   "onclick.k1lziv": "Saved",
   // learn.js:1072
@@ -868,8 +850,6 @@ export default {
   "label.k1abbm": "Error",
   // learn.js:1584
   "jobCard.k0y7lj": "Used",
-  // learn.js:1584
-  "jobCard.k0r2km": {"one":"{p} request · {p2} tokens","other":"{p} requests · {p2} tokens","_n":"p"},
   // learn.js:1599
   "draw.k04xy2": "Materials",
   // learn.js:1602
@@ -896,10 +876,6 @@ export default {
   "draw.k1ort1": "This course has no question types that can be generated automatically",
   // learn.js:1606
   "draw.k01ow6": "Model",
-  // learn.js:1606
-  "draw.k1dpcr": "Estimated usage",
-  // learn.js:1606
-  "draw.k12cur": {"one":"<b>{calls} request · about {tokens} tokens</b>","other":"<b>{calls} requests · about {tokens} tokens</b>","_n":"calls"},
   // learn.js:1612
   "draw.k192nd": "Start generation again",
   // learn.js:1612
@@ -914,8 +890,6 @@ export default {
   "onclick.k0fv8l": "Delete \"{name}\"?",
   // learn.js:1642
   "draw.k14awr": "Select at least one question type",
-  // learn.js:1643
-  "use.k1gb5j": {"one":"Estimated {calls} request and about {tokens} tokens (billed by actual usage).","other":"Estimated {calls} requests and about {tokens} tokens (billed by actual usage).","_n":"calls"},
   // learn.js:1644
   "draw.k1iik5": "The course will be regenerated from the current materials. Once the new chapters are generated, all existing chapters, lessons and questions in this course will be replaced, and any unsubmitted mock exam will be discarded. {use}",
   // learn.js:1645
@@ -1114,4 +1088,30 @@ export default {
   "index.k1vmub": "Settings",
   // index.html
   "index.k1yyx3": "Menu",
+  // learn.js:629
+  "L.k1589w": "Cancel",
+  // learn.js:690
+  "pg.k1wr00": "Continue studying",
+  // learn.js:684
+  "pg.k155wd": "Course settings",
+  // learn.js:693
+  "pg.k1gh4i": "{plus}New course",
+  // learn.js:697
+  "name.k10094": "New course",
+  // learn.js:890
+  "pg.k0uw5k": "{p}Flag for review",
+  // learn.js:1016
+  "pg.k1xx5i": "{plus}Add chapter",
+  // learn.js:1016
+  "pg.k10kwl": "{plus}Question type",
+  // learn.js:1043
+  "autoSave.k1lziv": "Saved",
+  // learn.js:1044
+  "projectMenuView.k1m4hv": "Untitled course",
+  // learn.js:1517
+  "jobCard.k1emqi": {"one":"{p} request","other":"{p} requests","_n":"p"},
+  // learn.js:1539
+  "draw.k1np5i": {"one":"Estimated about {calls} request","other":"Estimated about {calls} requests","_n":"calls"},
+  // learn.js:1576
+  "use.k0tfo2": {"one":"Estimated about {calls} request (billed by actual usage).","other":"Estimated about {calls} requests (billed by actual usage).","_n":"calls"},
 };
