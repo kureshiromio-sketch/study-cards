@@ -1724,6 +1724,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T96 点按先确认，确认后调用 reset()', before === 0 && await p.evaluate(() => window.__resets) === 1);
     ok('T96 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T97 英语考试词库去掉更基础的考试已有的词（创始人 2026-12-16）：考研、托福、雅思、GRE 去掉中考、高考词；六级再去掉四级词；中考、高考、四级不变；学习进度不动
+  { const { c, p } = await ctx({ items: base([item('wgw', 'wgw_en_school', { n: 2, iv: 3, ef: 2.5, lap: 0, first: 1, due: 9e12 })]), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+    const n = await p.$$eval('.bookrow', a => Object.fromEntries(a.map(r => [r.dataset.id, +r.querySelector('.stats b').textContent])));
+    const ok1 = n['tag:zk'] === 1552 && n['tag:gk'] === 3576 && n['tag:cet4'] === 3810 && n['tag:cet6'] === 1743 && n['tag:ky'] === 2521 && n['tag:toefl'] === 5482 && n['tag:ielts'] === 3278 && n['tag:gre'] === 6908;
+    ok('T97 词库词数：六级 1743、考研 2521、托福 5482、雅思 3278、GRE 6908；中考、高考、四级不变', ok1, JSON.stringify(n));
+    const w = (await idbAll(p)).find(x => x.id === 'wgw_en_school');
+    ok('T97 学习进度不动', w?.data.n === 2 && w.data.iv === 3);
+    await c.close(); }
   // T84b 减少动态效果：欢迎页两句直接显示，不轮换
   { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
