@@ -51,26 +51,46 @@ let audioCtx = null;
 // 每个音：[波形, 开始秒, 起频, 终频, 时长秒, 峰值音量, 做法]；峰值音量是音量设置为默认 30 时的值，再乘设置比例，0 = 静音
 // 做法 b（按钮互动，#109，同按钮互动试玩页）：一开始就是峰值，频率在时长内指数滑到终频，音量指数降到 0.001（时长 + 0.04 秒），时长 + 0.05 秒停
 // 做法 a（答对音，同答对反馈试玩页）：8ms 升到峰值，频率在时长的 80% 处滑到终频，时长处降到 0.001，时长 + 0.02 秒停
-// 没写做法的是原来的提示音（答错、翻页、完成不变）：10ms 升到峰值，时长处降到 0.0001，时长 + 0.01 秒停
 const SFX = {
-  click: [["triangle", 0, 880, 520, 0.05, 0.22, "b"]],                    // 主按钮、次按钮
-  tap: [["sine", 0, 1200, 1000, 0.035, 0.12, "b"]],                       // 图标按钮、长按查词弹出
   on: [["sine", 0, 660, 990, 0.09, 0.16, "b"]],                           // 开关打开
   off: [["sine", 0, 880, 560, 0.09, 0.14, "b"]],                          // 开关关闭
   correct: [["triangle", 0, 784, 784, 0.09, 0.2, "a"], ["triangle", 0.08, 988, 988, 0.09, 0.2, "a"], ["triangle", 0.16, 1175, 1175, 0.09, 0.2, "a"], ["triangle", 0.24, 1568, 1568, 0.32, 0.22, "a"]], // 候选 A 欢快三连跳
-  wrong: [["sine", 0.05, 220, 220, 0.13, 0.11], ["sine", 0.2, 165, 165, 0.17, 0.11]],
-  navigate: [["sine", 0, 440, 440, 0.045, 0.045]],
-  done: [["sine", 0, 660, 660, 0.1, 0.08], ["sine", 0.12, 880, 880, 0.16, 0.08], ["sine", 0.32, 1040, 1040, 0.22, 0.08]],
+};
+// 音效改版（创始人 2026-12-16 选定，设计规格/音效改版/音效定稿.js）：click/tap = 纸感，navigate = 木质，wrong = 纸感，done = 水晶；on/off/correct 用上面的表不变
+// 每种：乘系数 SYN_GAIN → 乘设置音量 → 输出限幅（-6dB）→ 扬声器。主体都在 400Hz 以上（手机外放），click 的 220Hz 只是补充
+const SYN_GAIN = { click: 1.45, tap: 5.0, navigate: 1.3, wrong: 1.38, done: 0.84 };
+let sfxLim = null;
+function synOsc(c, out, type, f, at, dur, peak, att = 0.003) { const t = c.currentTime + 0.01 + at, v = c.createOscillator(), g = c.createGain(); v.type = type; v.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); v.connect(g); g.connect(out); v.start(t); v.stop(t + dur + 0.02); }
+function synNz(c, out, ft, f, q, at, dur, peak, f2) { const t = c.currentTime + 0.01 + at, len = Math.ceil(c.sampleRate * (dur + 0.02)), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const n = c.createBufferSource(); n.buffer = b; const fl = c.createBiquadFilter(); fl.type = ft; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); n.stop(t + dur + 0.02); }
+const synWood = (c, o, f, at, peak) => { synOsc(c, o, "sine", f, at, 0.05, peak, 0.001); synOsc(c, o, "sine", f * 1.58, at, 0.03, peak * 0.5, 0.001); synNz(c, o, "bandpass", f * 1.2, 4, at, 0.012, peak * 0.4); };
+const synBell = (c, o, f, at, dur, peak) => { synOsc(c, o, "sine", f, at, dur, peak, 0.002); synOsc(c, o, "sine", f * 2.76, at, dur * 0.45, peak * 0.4, 0.001); synOsc(c, o, "sine", f * 5.4, at, dur * 0.2, peak * 0.18, 0.001); };
+const SYN = {
+  click: (c, o) => { synNz(c, o, "bandpass", 900, 1, 0, 0.07, 0.5); synOsc(c, o, "triangle", 600, 0, 0.09, 0.22, 0.004); synOsc(c, o, "sine", 1200, 0, 0.04, 0.05, 0.002); synOsc(c, o, "sine", 220, 0, 0.08, 0.12, 0.004); }, // 主按钮、次按钮：纸感（合上厚书）
+  tap: (c, o) => { synNz(c, o, "bandpass", 4200, 1.4, 0, 0.022, 0.4); },                                                       // 图标按钮、长按查词弹出：纸感（轻点纸面）
+  navigate: (c, o) => { synWood(c, o, 1100, 0, 0.25); synNz(c, o, "bandpass", 2200, 1.4, 0, 0.08, 0.12, 3600); },           // 翻页、下一个：木质
+  wrong: (c, o) => { synOsc(c, o, "triangle", 622, 0, 0.18, 0.22, 0.004); synOsc(c, o, "triangle", 466, 0.14, 0.26, 0.22, 0.004); synNz(c, o, "bandpass", 900, 1.4, 0, 0.05, 0.2); }, // 答错：纸感
+  done: (c, o) => { [1568, 1976, 2349, 3136].forEach((f, i) => synBell(c, o, f, i * 0.1, i === 3 ? 1.2 : 0.5, 0.2)); },     // 一轮完成：水晶
 };
 // fromPress：按下反馈（shared/press.js）自己出的声；App 里其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
+// 只在学习结果处出声（创始人 2026-12-16，#128）：答对、答错、一轮完成（音量试听用答对音）；按钮、图标、开关、翻页不再出声，改用动效。欢迎页的声音另算（helloSnd）
+const SFX_ON = new Set(["correct", "wrong", "done"]);
 function sfx(kind, fromPress = false) {
   try {
+    if (!SFX_ON.has(kind)) return;
     if (!fromPress && kind === "click" && pressedRecently()) return;
     const vol = (settings.soundVolume ?? 30) / 30;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!vol || !AC || !SFX[kind]) return;
+    if (!vol || !AC || !(SFX[kind] || SYN[kind])) return;
     audioCtx ||= new AC();
     const run = () => {
+      if (SYN[kind]) {
+        if (!sfxLim) { sfxLim = audioCtx.createDynamicsCompressor(); sfxLim.threshold.value = -6; sfxLim.knee.value = 6; sfxLim.ratio.value = 12; sfxLim.attack.value = 0.002; sfxLim.release.value = 0.12; sfxLim.connect(audioCtx.destination); }
+        const out = audioCtx.createGain(); out.gain.value = SYN_GAIN[kind] * vol; out.connect(sfxLim); SYN[kind](audioCtx, out);
+        window.__sfx = (window.__sfx || []).concat(kind); window.__sfxLog = (window.__sfxLog || []).concat([{ kind, vol, gain: SYN_GAIN[kind] * vol }]);
+        return;
+      }
       const now = audioCtx.currentTime + 0.01;
       for (const [w, d, f1, f2, dur, v, mode] of SFX[kind]) {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = now + d, peak = v * vol;
@@ -1466,25 +1486,40 @@ function vocabBandsHTML() {
   return rows ? `<div class="band-table"><div class="band-row band-th muted"><span>${t?.v === 3 && curLang === "en" ? "词族级别" : "词频名次"}</span><span>估计认识</span><span></span></div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
-function fillRows(box, words, scroller) {
+function fillRows(box, words, scroller, rowFn = listRowHTML) {
   box.innerHTML = ""; if (scroller._more) scroller.removeEventListener("scroll", scroller._more);
-  let i = 0; const more = () => { if (i >= words.length) return; box.insertAdjacentHTML("beforeend", words.slice(i, i + 200).map(listRowHTML).join("")); i += 200; };
+  let i = 0; const more = () => { if (i >= words.length) return; box.insertAdjacentHTML("beforeend", words.slice(i, i + 200).map(rowFn).join("")); i += 200; };
   scroller._more = () => { if (scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 600) more(); };
   more(); scroller.addEventListener("scroll", scroller._more, { passive: true });
 }
 // 词库清单（主页点词库名，T-34）：全部 / 未学习 / 学习中 / 已掌握，和「按测验结果去除」入口
-const BOOK_GROUPS = ["all", "new", "learning", "mastered"];
+// 「已去除」「词库外」有词时才显示（#126：原来词库详情页的功能搬到这里）
+const BOOK_GROUPS = ["all", "new", "learning", "mastered", "removed", "outside"];
 function bookListData(bookId) {
-  const list = bookEntries(bookId).map(x => ({ ...x, st: wordStatus(x.w, bookId) })).filter(x => x.st !== "removed");
-  return { list, cnt: k => list.filter(x => inGroup(k, x)).length, words: k => list.filter(x => inGroup(k, x)).map(x => x.w) };
+  const list = bookEntries(bookId).map(x => ({ ...x, st: wordStatus(x.w, bookId) }));
+  const ing = (k, x) => (k === "all" ? x.st !== "removed" : inGroup(k, x));
+  return { list, cnt: k => list.filter(x => ing(k, x)).length, words: k => list.filter(x => ing(k, x)).map(x => x.w) };
+}
+// 单个词的操作（#126）：恢复 / 取消已掌握 / 重新学习 / 标记为已掌握 / 朗读
+function wordActs(w, bookId) {
+  const st = wordStatus(w, bookId), acts = [];
+  if (st === "removed") acts.push(["恢复", () => restoreWords(bookId, [w])]);
+  if (st === "mastered" && progOf(w)?.known) acts.push(["取消已掌握", () => unmarkKnown(w)]);
+  if (st === "mastered" || st === "known" || st === "inferred") acts.push(["重新学习", () => relearn(w)]);
+  if (st !== "mastered" && st !== "removed") acts.push(["标记为已掌握", () => markKnown(w)]);
+  acts.push(["朗读", () => say(w)]);
+  return acts;
 }
 function openListSheet(kind, bookId) {
   closeBoxes(); // 列表行类控件按规格不出声（#91）
   const isVocab = kind === "vocab", isBook = kind === "book";
-  const bd = isBook ? bookListData(bookId) : null; let filt = "all";
+  let bd = isBook ? bookListData(bookId) : null, filt = "all";
   const words = isVocab ? [] : isBook ? bd.words(filt) : homeListWords(kind, bookId);
   const title = isBook ? bookById(bookId)?.name || "" : LIST_TITLE[kind];
-  const chipsHTML = () => `<div class="chips ls-chips">${BOOK_GROUPS.map(k => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${GROUPS[k]} ${bd.cnt(k)}</button>`).join("")}</div>${knownInfo().last ? `<button id="ls-remove" class="ghost small ls-remove">按测验结果去除</button>` : ""}`;
+  // 已去除的词：按词频段整段恢复、全部恢复
+  const remBands = () => C.BANDS.map(([a, z], i) => ({ i, a, z, ws: bd.words("removed").filter(w => { const r = dict.byWord.get(w)?.rank; return r >= a && r <= z; }) })).filter(x => x.ws.length);
+  const restHTML = () => filt !== "removed" || !bd.cnt("removed") ? "" : `<div class="ls-rest"><button class="ghost small" id="ls-rest-all">全部恢复</button>${remBands().map(x => `<button class="chip" data-rb="${x.i}">恢复第 ${x.a.toLocaleString()}–${x.z.toLocaleString()} 名（${x.ws.length}）</button>`).join("")}</div>`;
+  const chipsHTML = () => `<div class="chips ls-chips">${BOOK_GROUPS.filter(k => !["removed", "outside"].includes(k) || bd.cnt(k) || filt === k).map(k => `<button class="chip ${k === filt ? "on" : ""}" data-f="${k}">${GROUPS[k]} ${bd.cnt(k)}</button>`).join("")}</div>${knownInfo().last ? `<button id="ls-remove" class="ghost small ls-remove">按测验结果去除</button>` : ""}`;
   const m = document.createElement("div"); m.className = "wsheet-mask list-mask";
   m.innerHTML = `<div class="wsheet lsheet" role="dialog" aria-label="${esc(title)}"><div class="wsheet-bar"></div>
     <div class="vb-head">${isVocab ? "" : `<button class="eye" id="ls-all" aria-label="显示全部释义" aria-pressed="false">${EYE}</button>`}<b>${esc(title)}</b><span class="muted" id="ls-n">${isVocab ? "" : `${words.length} 个单词`}</span></div>
@@ -1499,16 +1534,24 @@ function openListSheet(kind, bookId) {
   openBoxes.add(done); closeSheet = done;
   document.body.appendChild(m);
   rel = trackSheet(() => done(true));
-  const fill = ws => { const box = $(".ls-list", m); fillRows(box, ws, body); if (!ws.length) box.innerHTML = `<div class="empty muted">暂无单词</div>`; $("#ls-n", m).textContent = `${ws.length} 个单词`; };
+  const rowFn = w => listRowHTML(w).replace(/<\/div>$/, `<button class="icon-btn ls-act" aria-label="操作">⋯</button></div>`);
+  const fill = ws => { const box = $(".ls-list", m); fillRows(box, ws, body, isVocab ? listRowHTML : rowFn); if (!ws.length) box.innerHTML = `<div class="empty muted">暂无单词</div>`; $("#ls-n", m).textContent = `${ws.length} 个单词`; };
   if (!isVocab && (words.length || isBook)) fill(words);
   let all = false;
   const setOpen = (r, on) => { r.classList.toggle("open", on); const y = $(".eye", r); y.classList.toggle("on", on); y.setAttribute("aria-pressed", on); };
   m.onclick = e => {
     if (e.target === m) return done();
     const f = e.target.closest("[data-f]");
-    if (f) { filt = f.dataset.f; $(".ls-tools", m).innerHTML = chipsHTML(); fill(bd.words(filt)); body.scrollTop = 0; if (all) requestAnimationFrame(() => $$(".lrow", m).forEach(r => setOpen(r, true))); return; }
+    if (f) { filt = f.dataset.f; $(".ls-tools", m).innerHTML = chipsHTML() + restHTML(); fill(bd.words(filt)); body.scrollTop = 0; if (all) requestAnimationFrame(() => $$(".lrow", m).forEach(r => setOpen(r, true))); return; }
     if (e.target.closest("#ls-remove")) return sheetNav(`#/book/${encodeURIComponent(bookId)}/remove`);
     if (e.target.closest("#ls-all")) { all = !all; const b = $("#ls-all", m); b.classList.toggle("on", all); b.setAttribute("aria-pressed", all); sh.classList.toggle("all-open", all); $$(".lrow", m).forEach(r => setOpen(r, all)); return; }
+    const redraw = () => { if (isBook) { bd = bookListData(bookId); $(".ls-tools", m).innerHTML = chipsHTML() + restHTML(); fill(bd.words(filt)); } else fill(homeListWords(kind, bookId)); };
+    if (e.target.closest("#ls-rest-all")) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, bd.words("removed"))); toast("已恢复"); redraw(); return; }
+    const rb = e.target.closest("[data-rb]"); if (rb) { const x = remBands().find(y => y.i === +rb.dataset.rb); if (x) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, x.ws)); toast("已恢复"); redraw(); } return; }
+    const act = e.target.closest(".ls-act");
+    if (act) { const w = act.closest(".lrow").dataset.w, acts = wordActs(w, bookId), c0 = store.ctx();
+      menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0])).then(i => { if (i < 0 || !m.isConnected) return; inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== "朗读") { toast("已更新"); redraw(); } });
+      return; }
     const row = e.target.closest(".lrow"); if (row) setOpen(row, !row.classList.contains("open"));
   };
   m.onkeydown = e => { if (e.key === "Escape") done(); };
@@ -1572,14 +1615,13 @@ function helloSnd(kind, zh = false) {
     const run = () => {
       const a = audioCtx, t0 = a.currentTime + 0.005;
       if (!helloLim || helloLim.context !== a) { helloLim = a.createDynamicsCompressor(); helloLim.threshold.value = -6; helloLim.knee.value = 6; helloLim.ratio.value = 12; helloLim.attack.value = 0.002; helloLim.release.value = 0.12; helloLim.connect(a.destination); }
-      const out = a.createGain(); out.gain.value = vol * ({ page: 2.77, land: 3.14, chime: 1.19 }[kind]); out.connect(helloLim);
+      const out = a.createGain(); out.gain.value = vol * ({ page: 2.77, chime: 1.19 }[kind]); out.connect(helloLim);
       const tone = (type, f0, f1, at, dur, peak, att) => { const t = t0 + at, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02); };
       const noise = (type, f0, f1, q, att, dur, peak) => { const len = Math.ceil(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         const n = a.createBufferSource(); n.buffer = buf; const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
         const g = a.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); n.connect(f); f.connect(g); g.connect(out); n.start(t0); n.stop(t0 + dur + 0.02); };
       if (kind === "page") noise("lowpass", 1800, 260, 0.8, 0.08, 0.32, 0.16);
-      else if (kind === "land") { tone("triangle", 520, 380, 0, 0.07, 0.14, 0.004); noise("bandpass", 2200, 1800, 2, 0.003, 0.035, 0.05); }
       else { const [f1, f2] = zh ? [1760, 2637] : [1568, 2349]; tone("sine", f1, f1, 0, 0.7, 0.045, 0.012); tone("sine", f2, f2, 0.02, 0.55, 0.025, 0.012); }
     };
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
@@ -1641,10 +1683,10 @@ function helloView(g) {
     cancelAnimationFrame(anim);
     const ch = M(i) !== idx; if (ch) { idx = M(i); helloSnd("page"); startHello(); paint(); }
     if (reduce) { // 减少动态：只做 200ms 交叉淡入
-      cur = i; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); if (ch) helloSnd("land"); return;
+      cur = i; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
     }
     const from = cur, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 4);
-    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); if (ch) helloSnd("land"); settle(); } };
+    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); settle(); } };
     anim = requestAnimationFrame(step);
   };
   // 跟手：方向锁 8px；三页循环，没有尽头；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
@@ -1667,7 +1709,14 @@ function helloView(g) {
     goTo(to, to === b0 ? 300 : Math.max(380, 620 * Math.min(1, Math.abs(cur - to))));
   };
   vp.addEventListener("pointerup", end); vp.addEventListener("pointercancel", end);
-  sb.onclick = () => {
+  // 刚翻完页、动画还没停稳时点 Start，浏览器有时不发 click（第一下无效）→ 手指在按钮上按下又抬起就直接进入，click 只作补充（键盘等），只进一次
+  let started = false, sbDown = null;
+  sb.addEventListener("pointerdown", e => { sbDown = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  sb.addEventListener("pointerup", e => { const d = sbDown; sbDown = null; if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return; const r = sb.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; start(); });
+  sb.addEventListener("pointercancel", () => { sbDown = null; });
+  sb.onclick = () => start();
+  const start = () => {
+    if (started) return; started = true;
     onb.stop(); const L = keys[idx];
     const go = () => {
       if (g !== view.gen) return;
@@ -1764,9 +1813,10 @@ const VT_PAGES = [
 // 翻页音：先用 A「纸页轻刷」（带通噪声 0.14s，2400→900 Hz，Q 1.2，峰值 0.09，安卓震动 6ms），跟音效音量
 function pageSnd() {
   try {
+    if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
+    if (!SFX_ON.has("page")) return; // #128：只在学习结果处出声，翻页不响（只留震动）
     const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
     window.__sfx = (window.__sfx || []).concat("page");
-    if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
     if (!vol || !AC) return;
     audioCtx ||= new AC();
     const run = () => {
@@ -2575,6 +2625,10 @@ function showQuiz() {
   if (pending) again();
   window.scrollTo(0, 0);
 }
+// 自动进下一题后头 300ms 不接受点击，免得连点误选下一题的选项（#127）
+let tapGuardUntil = 0;
+function guardTaps() { tapGuardUntil = performance.now() + 300; }
+document.addEventListener("click", e => { if (performance.now() < tapGuardUntil && e.target.closest?.("#view")) { e.preventDefault(); e.stopPropagation(); } }, true);
 function skipWord(x, my) {
   if (my !== cardGen) return;
   sfx("navigate");
@@ -2601,8 +2655,17 @@ function answered(x, g, objective, s, my, pick) {
     const b = $("#qbox .opt.right"); if (b) { b.classList.add("ok-pick"); b.insertAdjacentHTML("beforeend", `<span class="mk" aria-hidden="true">✓</span>`); }
     try { navigator.vibrate?.([12, 40, 12]); } catch {}
   }
+  // 选对（选择释义 / 选择读音）不出单词卡：绿色反馈约 0.8 秒后直接进下一题，期间点任意处立即进（创始人 2026-12-16，#127）
+  if (okPick) {
+    let went = false;
+    const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (inLearn(my)) { showCard(); guardTaps(); } };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
+    setTimeout(adv, 800);
+    return;
+  }
   // 反馈放完再换成单词卡片（选错时让人看清选的和对的）
-  const wait = okPick ? (rm ? 250 : 650) : pick?.picked ? (rm ? 250 : 450) : 0;
+  const wait = pick?.picked ? (rm ? 250 : 450) : 0;
   const show = () => {
     if (!inLearn(my)) return;
     // 答题后只留单词卡片（题目句就是卡片里的第 1 句例句）；底部写结果（答错写出正确答案），「下一个」固定在底部
@@ -2682,7 +2745,7 @@ async function planView(g) {
   const adaptive = c.mode !== "fixed";
   const b = bookById(c.book);
   V().innerHTML = `<div class="card plan-book"><div class="book-head"><div class="grow"><div class="muted">当前词库</div><h3 class="book-name">${b ? esc(b.name) : "暂无词库"}</h3></div><a class="ghost small btn" id="pl-book" href="#/lex">更换</a></div>
-      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">按测验结果去除</button>` : ""}</div>
+      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">按测验结果去除</button>` : ""}${b?.custom ? `<button id="pl-del" class="ghost small danger-t">删除词库</button>` : ""}</div>
     <div class="card plan">
       <label>每轮新词数</label>
       <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">自定义</button></div>
@@ -2698,6 +2761,11 @@ async function planView(g) {
   const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
   $("#pl-remove")?.addEventListener("click", () => { sfx("click"); location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
   $("#pl-tier")?.addEventListener("click", e => { const x = e.target.closest("button[data-v]"); if (!x) return; pick($("#pl-tier"), x); sfx("click"); setConf({ learnTier: x.dataset.v }); });
+  $("#pl-del")?.addEventListener("click", async () => { // 删除自建词库（#126：原在词库详情页）
+    const c0 = store.ctx();
+    if (!(await confirmBox(`确定删除词库「${b.name}」？`, "删除"))) return;
+    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); setConf({ book: DEF_BOOK[curLang] }); }); toast("已删除"); planView(view.gen);
+  });
   $("#pl-round").onclick = e => {
     const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#pl-round"), b); sfx("click");
     if (b.dataset.v === "custom") { $("#pl-round-n").hidden = false; $("#pl-round-n").focus(); return; }
