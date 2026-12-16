@@ -180,7 +180,9 @@ if (!settings.autoSayV) { settings.autoSay = true; settings.autoSayV = 1; saveSe
 const CARD_PARTS = [["Ph", "音标"], ["Mean", "词性与释义"], ["Ety", "词根与词源"], ["Ex", "例句"]];
 // 显示设置：主题（海鸥 / 小狗）、深色模式、亮度、字号、字体、例句翻译和生词释义的显示
 // 主题切换时配色、样式、App 内图标、favicon、manifest 图标一起换（manifest 只影响下次添加到主屏幕）
-const SKINS = { gull: "海鸥", dog: "小狗" };
+// #138：小狗主题暂停维护，选项先去掉（代码和图片留着，恢复时把 dog: "小狗" 加回来）；用小狗的人打开后自动换成海鸥
+const SKINS = { gull: "海鸥" };
+if (settings.skin && !SKINS[settings.skin]) { settings.skin = "gull"; writeLS(SET_KEY, settings); }
 const skin = () => (SKINS[settings.skin] ? settings.skin : "gull");
 const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
 const isDark = () => settings.theme === "dark" || (settings.theme !== "light" && !!darkQuery?.matches);
@@ -260,7 +262,7 @@ installPress({
     primary: "button.big:not(#go-review):not(#go-brush), #st-next, #next, #cb-add, #home, #hello-start",
     secondary: "#go-review, #go-brush, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
     icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a",
-    row: ".list-item, .bookrow, .vb-row, .sheet-more",
+    row: ".list-item, .bookrow, .vb-row, .sheet-more, .rl-row",
     card: "button.opt, .stat-btn, .book-name a, .onb-opt",
   },
   // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
@@ -1452,13 +1454,11 @@ async function homeView(g) {
     <div class="card go-card">
       <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">待复习 <b>${tc.due}</b></span><span class="stat-btn" role="button" tabindex="0" data-list="fresh">今日新词 <b>${tc.fresh}</b></span></div>
       <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">每轮 <b>${c.round}</b></span></div>
-      <button id="go-learn" class="big" ${sL || canNew ? "" : "disabled"}>${sL ? `继续学习（剩余 ${sL.q.length}）` : canNew || !st.left ? "开始学习" : "今日新词已达每日上限"}</button>
-      <button id="go-review" class="big" ${sR || tc.due ? "" : "disabled"}>${sR ? `继续复习（剩余 ${sR.q.length}）` : "开始复习"}</button>
+      <button id="go-learn" class="big" ${sL || canNew || tc.due ? "" : "disabled"}>${sL ? `继续学习（剩余 ${sL.q.length}）` : canNew || tc.due || !st.left ? "开始学习" : "今日新词已达每日上限"}</button>
       ${(() => { const any = brushPool(b.id, 1).length > 0; return `<button id="go-brush" class="big" ${any ? "" : "disabled"}>${any ? "刷词" : "刷词（已全部过完）"}</button>`; })()}
     </div>`;
   $("#go-learn").onclick = () => { location.hash = "#/learn"; };
   bindLangBtn();
-  $("#go-review").onclick = () => { location.hash = "#/review"; };
   $("#go-brush").onclick = () => { location.hash = "#/brush"; };
   $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; };
   $("#bk-change").onclick = () => { location.hash = "#/lex"; };
@@ -2895,9 +2895,14 @@ function loadSess(book) {
 function saveSess(book, s) { writeLS(sessKey(book, s?.lang || curLang), s); }
 function newSess(book) {
   const review = book === REVIEW; const c = conf();
-  const ws = review ? dueWords().slice(0, 80) : freshWords(Math.min(c.round, Math.max(0, dayCap(c) - todayCounts().fresh)));
-  return { owner: ownerKey(), lang: curLang, book, kind: review ? "review" : "learn", day: dayKey(), created: Date.now(), q: ws.map(w => ({ w, isNew: !review })), words: [...ws], newWords: review ? [] : [...ws],
-    study: review ? [] : [...ws], phase: !review && ws.length ? "study" : "quiz", si: 0, tries: {}, first: {}, res: {} };
+  if (review) { const ws = dueWords().slice(0, 80);
+    return { owner: ownerKey(), lang: curLang, book, kind: "review", day: dayKey(), created: Date.now(), q: ws.map(w => ({ w, isNew: false })), words: [...ws], newWords: [], study: [], phase: "quiz", si: 0, tries: {}, first: {}, res: {} }; }
+  // 每一轮 = 本轮新词（每轮 N 个，受每日上限）+ 到期的复习词（最多 N 个，先到期先出）；先出「本轮清单」（#137）
+  const fresh = freshWords(Math.min(c.round, Math.max(0, dayCap(c) - todayCounts().fresh)));
+  const due = dueWords().filter(w => !fresh.includes(w)).slice(0, c.round);
+  const ws = [...fresh, ...due];
+  return { owner: ownerKey(), lang: curLang, book, kind: "learn", day: dayKey(), created: Date.now(), q: [...fresh.map(w => ({ w, isNew: true })), ...due.map(w => ({ w, isNew: false }))], words: ws, newWords: [...fresh],
+    study: [...fresh], phase: ws.length ? "list" : "quiz", si: 0, tries: {}, first: {}, res: {} };
 }
 let sess = null, cardGen = 0;
 async function learnView(g, review) {
@@ -2914,7 +2919,28 @@ async function learnView(g, review) {
 const inLearn = my => my === cardGen && view.name === "learn";
 function showCard() {
   if (view.name !== "learn" || !sess) return;
-  return sess.phase === "study" ? showStudy() : showQuiz();
+  return sess.phase === "list" ? showRoundList() : sess.phase === "study" ? showStudy() : showQuiz();
+}
+// 本轮清单（#137）：每词一行（一句例句，目标词加粗 + 单词；复习词标「复习」）；点一行看单词卡片；「逐个学习」看新词卡片再做题，「直接做题」跳过卡片
+function listSentHTML(en, w) {
+  if (curLang === "en") return sentHTML(en, w);
+  const h = headOf(w), k = [w, h].find(x => x && en.includes(x));
+  return k ? esc(en).replace(esc(k), `<b>${esc(k)}</b>`) : esc(en);
+}
+function showRoundList() {
+  const my = ++cardGen, s = sess;
+  const rows = s.q.filter((x, i, a) => a.findIndex(y => y.w === x.w) === i);
+  wantSentences(rows.map(x => x.w)); topUp();
+  V().innerHTML = `<div class="meta-row"><span class="tag">本轮清单</span><span class="muted">新词 ${s.newWords.length}${rows.length - s.newWords.length ? ` · 复习 ${rows.length - s.newWords.length}` : ""}</span></div>
+    <div class="card rl-card">${rows.map(x => { const st = studySents(x.w)[0] || validSentences(x.w)[0];
+      return `<button class="rl-row" data-k="${esc(x.w)}"><span class="rl-w"><b>${headHTML(x.w)}</b>${x.isNew ? "" : `<span class="tag okt">复习</span>`}</span>${st ? `<span class="rl-s">${listSentHTML(st.en, x.w)}</span>` : `<span class="rl-s muted">${esc(shortMean(entry(x.w)))}</span>`}</button>`; }).join("")}</div>
+    <div class="nav-space"></div>
+    <div class="study-nav rl-nav">${s.study.length ? `<button id="ls-study" class="big">逐个学习</button>` : ""}<button id="ls-quiz" class="${s.study.length ? "ghost" : "big"}">直接做题</button></div>`;
+  V().onclick = ev => { const r = ev.target.closest(".rl-row"); if (r) openWordSheet(r); };
+  $("#ls-study")?.addEventListener("click", () => { V().onclick = null; sess.phase = "study"; sess.si = 0; saveSess(sess.book, sess); showCard(); });
+  $("#ls-quiz").onclick = () => { V().onclick = null; sess.phase = "quiz"; saveSess(sess.book, sess); showCard(); };
+  // 例句生成好了再画一次（还在这一页时）
+  if (rows.some(x => needsGen(x.w))) waitGen().then(() => { if (inLearn(my) && sess === s && s.phase === "list") showRoundList(); });
 }
 // 学习段：每词一张卡
 function showStudy() {
@@ -3140,15 +3166,21 @@ function brushUndo() {
 function showBrush() {
   const B = brush; if (!B || view.name !== "brush") return;
   const w = B.q[B.i], e = entry(w), n = B.q.length;
+  // 例句（#137）：一句，目标词加粗；还没有就先只显示单词，生成好了补上
+  wantSentences(B.q.slice(B.i, B.i + 5)); topUp();
+  const brSent = () => { const st = studySents(w)[0] || validSentences(w)[0]; return st ? listSentHTML(st.en, w) : ""; };
+  const s0 = brSent();
   V().innerHTML = `<div class="meta-row"><button id="br-undo" class="br-undo" ${B.log.length ? "" : "disabled"}>撤销</button><span class="muted">${B.i + 1} / ${n}</span></div>
     <div class="progress"><div style="width:${(B.i / n * 100).toFixed(1)}%"></div></div>
     <div class="card word-card brush-card${slideIn ? " in-" + slideIn : ""}" role="button" tabindex="0" aria-label="点按显示释义">
       <div class="wline br-wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}</div>
+      <div class="br-sent"${s0 ? "" : " hidden"}>${s0}</div>
       <div class="br-mean mean" hidden>${meanHTML(e.mean)}</div>
     </div>
     <div class="br-btns"><button id="br-yes" class="big">认识</button><button id="br-unsure" class="ghost">不确定</button><button id="br-no" class="ghost">不认识</button></div>`;
   slideIn = null;
   const c = $(".brush-card"), sw = $(".say-w", c);
+  if (!s0 && needsGen(w)) waitGen().then(() => { const el = $(".br-sent", c); if (!el || !c.isConnected || brush !== B || B.q[B.i] !== w) return; const h = brSent(); if (h) { el.innerHTML = h; el.hidden = false; } });
   sw.onclick = ev => { ev.stopPropagation(); say(w, false, sw); };
   c.onclick = () => { const m = $(".br-mean", c); if (!m.hidden) return; m.hidden = false; c.classList.add("flipped"); };
   $("#br-yes").onclick = () => brushPick(1);
@@ -3197,7 +3229,7 @@ function finishSession() {
   const selfN = words.filter(w => first[w] && !first[w].obj).length;
   const cnt = v => words.filter(w => res[w] === v).length;
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
-  const more = review ? dueWords().length > 0 : v.capLeft > 0;
+  const more = review ? dueWords().length > 0 : v.capLeft > 0 || dueWords().length > 0;
   const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
   V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b id="dn-n">${words.length}</b><span class="muted">${review ? "本轮复习的单词" : "本轮学完的单词"}</span></div><div class="card"><h3 class="center">${head}</h3>
       ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
@@ -3372,10 +3404,10 @@ async function settingsView(g, sub) {
     V().innerHTML = `<div class="card plan">${displayHTML({
       sizes: FONT_SIZES, size: settings.fontScale || 1, fonts: [["sans", "无衬线"], ["serif", "衬线"]], font: settings.fontFamily || "sans",
       dark: settings.theme || "auto", brightness: settings.brightness ?? 100,
-      extraTop: `<div class="ui-field"><div class="ui-field-label">主题</div>${segHTML("d-skin", skin(), Object.entries(SKINS), "主题")}</div>`,
+      extraTop: Object.keys(SKINS).length > 1 ? `<div class="ui-field"><div class="ui-field-label">主题</div>${segHTML("d-skin", skin(), Object.entries(SKINS), "主题")}</div>` : "",
     })}</div>`;
     const set = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
-    bindSeg($("#d-skin"), v => set({ skin: v }));
+    if ($("#d-skin")) bindSeg($("#d-skin"), v => set({ skin: v }));
     bindDisplay(V(), ch => {
       if ("size" in ch) set({ fontScale: ch.size });
       else if ("font" in ch) set({ fontFamily: ch.font });

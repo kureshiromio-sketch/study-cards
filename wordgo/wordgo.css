@@ -882,3 +882,19 @@ body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; paddin
 /* 基础测试顶栏预计词汇量、20 题后「查看当前结果」（2026-12-16 晚，照百词斩） */
 .test-est { font-size: 14px; color: var(--muted); margin: 0 2px 6px; font-variant-numeric: tabular-nums; }
 .test-fin { display: block; margin: 14px auto 0; font-size: 16px; }
+
+/* #137 本轮清单 */
+.rl-card { padding-top: 4px; padding-bottom: 4px; }
+.rl-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; text-align: left; padding: 10px 0; margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; color: var(--text); font-weight: 400; min-height: 0; }
+.rl-row:last-child { border-bottom: 0; }
+.rl-w { display: flex; align-items: center; gap: 8px; }
+.rl-w b { font-size: 17px; }
+.rl-w .tag { font-size: 11px; padding: 1px 8px; border-radius: 99px; }
+.rl-s { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.rl-s b { color: var(--text); }
+.rl-nav { display: flex; flex-direction: column; gap: 8px; }
+.rl-nav button { width: 100%; margin: 0; }
+
+/* 刷词卡片例句（#137） */
+.br-sent { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--text); }
+.br-sent b { color: var(--accent, inherit); }

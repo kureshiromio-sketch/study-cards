@@ -56,6 +56,8 @@ async function ctx(opts = {}) {
     if (st.mode === 'normal' && st.calls > 1) items.forEach(x => x.s = x.s.map((s, i) => ({ ...s, en: s.en.replace(/\.$/, ` ${['again', 'here', 'there', 'soon', 'too'][(st.calls + i) % 5]}.`) })));
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } }) });
   };
+  // #137 本轮清单页：旧测试默认自动点「逐个学习」（没有新词时点「直接做题」），roundList: true 时不自动点
+  if (!opts.roundList) await c.addInitScript(() => { const seen = new WeakSet(); new MutationObserver(() => { const b = document.getElementById('ls-study') || document.getElementById('ls-quiz'); if (b && !seen.has(b)) { seen.add(b); setTimeout(() => b.isConnected && b.click(), 0); } }).observe(document, { childList: true, subtree: true }); });
   const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   await p.goto(BASE + 'tests/blank.html');
   await p.evaluate(({ items, meta, ls }) => new Promise(res => {
@@ -1010,27 +1012,21 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 3) });
     await p.goto(BASE); await p.waitForSelector('#go-learn');
     const h = await p.evaluate(() => { const q = s => document.querySelector(s); const lines = [...document.querySelectorAll('.big-stats')].map(x => x.innerText.replace(/\s+/g, ' ').trim());
-      return { lines, text: q('#view').innerText.replace(/\s+/g, ' '), sameCls: q('#go-learn').className === q('#go-review').className, sameH: q('#go-learn').offsetHeight === q('#go-review').offsetHeight, below: q('#go-review').getBoundingClientRect().top > q('#go-learn').getBoundingClientRect().bottom, more: q('#book-more').textContent, moreRight: q('#book-more').getBoundingClientRect().left > q('.book-name').getBoundingClientRect().right - 1 }; });
+      return { lines, text: q('#view').innerText.replace(/\s+/g, ' '), noReview: !q('#go-review'), more: q('#book-more').textContent, moreRight: q('#book-more').getBoundingClientRect().left > q('.book-name').getBoundingClientRect().right - 1 }; });
     ok('T31 第一行只有「待复习 N」「今日新词 N」（没有「/ 50」），「每轮 N」在下一行', h.lines[0] === '待复习 1 今日新词 0' && h.lines[1] === '每轮 3', JSON.stringify(h.lines));
     ok('T31 没有「固定数量」「已跳过」「放弃本轮」「编辑」', !/固定数量|已跳过|放弃本轮|编辑/.test(h.text) && !(await p.$('#new-sess')), h.text.slice(0, 200));
-    ok('T31 「开始学习」下面有同样样式的「开始复习」', h.sameCls && h.sameH && h.below && /开始复习/.test(h.text) && /开始学习/.test(h.text));
+    ok('T31 → #137 主页没有「开始复习」，只有「开始学习」', h.noReview && !/开始复习/.test(h.text) && /开始学习/.test(h.text));
     ok('T31 当前词库右侧是「⋯」图标', h.more === '⋯' && h.moreRight);
     const st0 = await p.evaluate(() => [...document.querySelectorAll('.card .stats')][0].innerText.replace(/\s+/g, ' '));
     const total = +st0.match(/总数 (\d+)/)[1], sum = ['学习中', '已掌握', '未学习'].reduce((a, k) => a + +st0.match(new RegExp(k + ' (\\d+)'))[1], 0);
     ok('T31 词库统计：学习中 + 已掌握 + 未学习 = 总数（原来「已跳过」的计入未学习）', total === sum && total > 0, st0);
-    // T32 学习与复习分开
-    await p.click('#go-review'); await p.waitForSelector('#qbox button[data-g]');
-    ok('T32 「开始复习」：直接进入刷题（没有学习段），是到期的旧词', !(await p.$('#st-next')) && /复习/.test(await p.textContent('.meta-row')) && /apple/.test(await p.textContent('.sent-card')), await p.textContent('.meta-row'));
-    await p.goto(BASE + '#/learn'); await p.waitForSelector('#st-next');
+    // T32 → #137：复习词并进「开始学习」这一轮（新词 3 + 到期 1），学习段只看新词
+    await p.click('#go-learn'); await p.waitForSelector('#st-next');
     const s = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_sess_')).map(k => JSON.parse(localStorage.getItem(k))));
-    const L = s.find(x => x.kind === 'learn'), R = s.find(x => x.kind === 'review');
-    ok('T32 「开始学习」：只有新词（3 个），从学习段开始；复习的一轮单独保存', L && R && L.words.length === 3 && !L.words.includes('apple') && L.phase === 'study' && JSON.stringify(R.words) === '["apple"]', JSON.stringify({ L: L?.words, R: R?.words }));
+    const L = s.find(x => x.kind === 'learn');
+    ok('T32 一轮 = 3 个新词 + 到期的 apple；学习卡片只有新词', L && L.words.length === 4 && L.words.includes('apple') && L.study.length === 3 && !L.study.includes('apple') && L.q.find(x => x.w === 'apple').isNew === false && !s.some(x => x.kind === 'review'), JSON.stringify(L && { w: L.words, st: L.study }));
     await p.goto(BASE); await p.waitForSelector('#go-learn');
-    ok('T32 首页两个按钮各自显示「继续学习」「继续复习」', /继续学习（剩余 3）/.test(await p.textContent('#go-learn')) && /继续复习（剩余 1）/.test(await p.textContent('#go-review')));
-    await p.goto(BASE + '#/review'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('.done-big');
-    ok('T32 复习完成页：显示「本轮复习完成」', /本轮复习完成（1 个单词）/.test(await p.textContent('#view')));
-    await p.goto(BASE); await p.waitForSelector('#go-review');
-    ok('T32 没有到期的词时「开始复习」禁用', await p.isDisabled('#go-review'));
+    ok('T32 首页显示「继续学习（剩余 4）」', /继续学习（剩余 4）/.test(await p.textContent('#go-learn')), await p.textContent('#go-learn'));
     await c.close(); }
 
   // T33 每轮分两段（第 2 项）：学习段逐词看卡片、左右滑；刷题段只用学习段没出现过的例句
@@ -1438,7 +1434,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close(); }
 
   // T77 小狗主页（#106）：结构和海鸥一样（顶区词汇量 → 当前词库白卡片 → 待复习 / 今日新词 + 开始学习 / 复习），只换配色和插画；小狗在菜单按钮左边
-  for (const [skin, theme] of [['dog', 'light'], ['dog', 'dark'], ['gull', 'light'], ['gull', 'dark']]) {
+  for (const [skin, theme] of [['gull', 'light'], ['gull', 'dark']]) { // #138 小狗暂停，只测海鸥
     const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', skin, theme } });
     for (const width of [390, 320]) {
       await p.setViewportSize({ width, height: 844 }); await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(400);
@@ -1706,7 +1702,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
     const d = await p.evaluate(() => ({ light: document.querySelector('.hello').classList.contains('lightpg'), bg: document.querySelector('.hl-pg[data-l="en"] .hl-bg').style.background, still: document.querySelectorAll('.hl-pg[data-l="en"] .h-l.on.still').length }));
-    ok('T94b 小狗浅色：柔和配色、页码和提示字用深色；减少动态时欢迎词直接显示', d.light && /220, 235, 255|DCEBFF/i.test(d.bg) && d.still === 2, JSON.stringify(d));
+    ok('T94b → #138 设置里是小狗也按海鸥显示（饱和配色）；减少动态时欢迎词直接显示', !d.light && d.still === 2, JSON.stringify(d));
     const cdp = await c.newCDPSession(p);
     for (let k = 0; k < 2; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 330, y: 300, id: 1 }] }); for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 330 - i * 40, y: 300, id: 1 }] }); await p.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400); }
     const r = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), tf: document.querySelector('.hl-pg[data-l="ko"]').style.transform }));
@@ -1804,10 +1800,38 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T99b 学习计划页（主页词库卡「⋯」）：删除自建词库，回到默认词库', !(await p.$('#pl-del')) && cf.book !== 'wgc_z1' && /四级|中考/.test(await p.textContent('.plan-book .book-name')), JSON.stringify({ left, book: cf.book }));
     ok('T99b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T137 本轮清单：一轮 = 新词 + 到期复习；先出清单（例句 + 单词，复习标「复习」），点行看单词卡片；「逐个学习」/「直接做题」；刷词卡片有例句
+  { const { c, p } = await ctx({ roundList: true, items: base([item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 3) });
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    ok('T137 主页没有「开始复习」', !(await p.$('#go-review')));
+    await p.click('#go-learn'); await p.waitForSelector('.rl-row');
+    await p.waitForFunction(() => document.querySelectorAll('.rl-row .rl-s b').length >= 4, null, { timeout: 15000 }).catch(() => {});
+    const L = await p.evaluate(() => ({ n: document.querySelectorAll('.rl-row').length, rev: [...document.querySelectorAll('.rl-row')].filter(r => /复习/.test(r.querySelector('.rl-w').textContent)).map(r => r.dataset.k), bold: document.querySelectorAll('.rl-row .rl-s b').length, meta: document.querySelector('.meta-row').innerText, btn: [...document.querySelectorAll('.rl-nav button')].map(b => b.textContent).join('|') }));
+    ok('T137 清单 4 行（新词 3 + 复习 apple），复习行标「复习」，例句里目标词加粗', L.n === 4 && JSON.stringify(L.rev) === '["apple"]' && L.bold >= 4 && /新词 3 · 复习 1/.test(L.meta), JSON.stringify(L));
+    ok('T137 底部「逐个学习」「直接做题」', L.btn === '逐个学习|直接做题', L.btn);
+    await p.click('.rl-row[data-k="apple"]'); await p.waitForSelector('.wsheet');
+    ok('T137 点一行打开该词卡片', /apple/.test(await p.textContent('.wsheet')));
+    await p.evaluate(() => history.back()); await p.waitForTimeout(600);
+    ok('T137 关掉卡片回到清单', !!(await p.$('.rl-row')) && !(await p.$('.wsheet')));
+    await p.goto(BASE); await p.waitForSelector('#go-learn');
+    ok('T137 回主页后显示「继续学习」', /继续学习/.test(await p.textContent('#go-learn')));
+    await p.click('#go-learn'); await p.waitForSelector('#ls-study');
+    await p.click('#ls-study'); await p.waitForSelector('.study-card');
+    ok('T137 「逐个学习」进新词卡片（1 / 3）', /1 \/ 3/.test(await p.textContent('.meta-row')));
+    await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_sess_')).forEach(k => { const s = JSON.parse(localStorage.getItem(k)); s.phase = 'list'; localStorage.setItem(k, JSON.stringify(s)); }));
+    await p.goto(BASE); await p.reload(); await p.click('#go-learn'); await p.waitForSelector('#ls-quiz');
+    await p.click('#ls-quiz'); await p.waitForSelector('#qbox button, #qbox .opt');
+    ok('T137 「直接做题」跳过卡片直接出题', !(await p.$('.study-card')) && !(await p.$('.rl-row')));
+    await p.goto(BASE + '#/brush'); await p.waitForSelector('.brush-card');
+    await p.waitForFunction(() => !document.querySelector('.br-sent').hidden, null, { timeout: 15000 }).catch(() => {});
+    const bs = await p.evaluate(() => { const e = document.querySelector('.br-sent'); return { h: e.hidden, b: e.querySelector('b')?.textContent, w: document.querySelector('.br-wline .w').textContent.trim() }; });
+    ok('T137 刷词卡片有一句例句，目标词加粗', !bs.h && bs.b && bs.w.includes(bs.b), JSON.stringify(bs));
+    ok('T137 没有报错', !p.errors.length, p.errors.join('; '));
+    await c.close(); }
   // T134 刷词：主页第三个按钮；只出没学过的词；点卡翻释义；认识 = 已掌握，不认识 = 排到学新词最前；撤销；右滑认识、左滑不认识；一组完成页
   { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' }, mobile: 390 });
     await p.goto(BASE); await p.waitForSelector('#go-brush');
-    ok('T134 主页有「刷词」，在开始学习、开始复习后面', await p.evaluate(() => [...document.querySelectorAll('.go-card button.big')].map(b => b.id).join() === 'go-learn,go-review,go-brush' && !document.querySelector('#go-brush').disabled));
+    ok('T134 主页有「刷词」，在开始学习后面', await p.evaluate(() => [...document.querySelectorAll('.go-card button.big')].map(b => b.id).join() === 'go-learn,go-brush' && !document.querySelector('#go-brush').disabled));
     await p.click('#go-brush'); await p.waitForSelector('.brush-card');
     const first = await p.textContent('.brush-card .say-w');
     const s0 = await p.evaluate(() => ({ n: document.querySelector('.meta-row .muted').textContent, mean: document.querySelector('.br-mean').hidden, undo: document.querySelector('#br-undo').disabled, ex: !!document.querySelector('.brush-card .all-sents') }));
@@ -2044,7 +2068,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T92 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T92b 320 宽主页顶部（R116-2）
-  for (const [skin, theme] of [['dog', 'dark'], ['gull', 'dark'], ['dog', 'light'], ['gull', 'light']]) { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin, theme }, mobile: 320 });
+  for (const [skin, theme] of [['gull', 'dark'], ['gull', 'light']]) { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin, theme }, mobile: 320 });
     await p.goto(BASE); await p.waitForSelector('.est-card'); await p.waitForTimeout(300);
     const r = await p.evaluate(() => { const s = document.querySelector('.est-card .est span'), a = document.querySelector('.est-card .small-link'); const lh = x => parseFloat(getComputedStyle(x).fontSize) * 1.8; return { span: s.getBoundingClientRect().height < lh(s), link: a.getBoundingClientRect().height < lh(a) }; });
     ok(`T92 320 宽 ${skin} ${theme} 主页：「词汇量」「重新测试」都在一行内`, r.span && r.link, JSON.stringify(r));
@@ -2140,25 +2164,16 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T40 海鸥：favicon、主屏幕图标、manifest 用海鸥图标', /gull\/icon-192/.test(g.icon) && /gull\/icon-180/.test(g.touch) && g.manifest === 'manifest.webmanifest' && g.tc === '#0F52BA', JSON.stringify(g));
     const hero = await p.evaluate(() => ({ est: getComputedStyle(document.querySelector('.est-card .est b')).color, before: getComputedStyle(document.body, '::before').backgroundImage.slice(0, 20), menu: getComputedStyle(document.querySelector('#menu-btn')).color }));
     ok('T40 海鸥首页：深蓝顶区（书页弧线），词汇量白字写在顶区上', hero.est === 'rgb(255, 255, 255)' && /^url\(/.test(hero.before) && hero.menu === 'rgb(255, 255, 255)', JSON.stringify(hero));
-    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#d-skin');
-    const segs = await p.$$eval('#d-skin button', b => b.map(x => x.textContent + (x.classList.contains('on') ? '*' : '')));
-    ok('T40 设置「显示」页有「主题」：海鸥（当前）、小狗', JSON.stringify(segs) === JSON.stringify(['海鸥*', '小狗']), JSON.stringify(segs));
-    await p.click('#d-skin button[data-v="dog"]'); await p.waitForTimeout(100);
+    await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-dark');
+    ok('T40 → #138 设置「显示」页不再有「主题」一行（只剩海鸥）', !(await p.$('#d-skin')) && !/小狗/.test(await p.textContent('#view')));
+    await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wg_settings') || '{}'); s.skin = 'dog'; localStorage.setItem('wg_settings', JSON.stringify(s)); });
+    await p.reload(); await p.waitForSelector('#ui-d-dark');
     const d = await look();
-    ok('T40 切换到小狗：浅蓝白底、普通白色底栏、当前页亮蓝', d.skin === 'dog' && d.bg === 'rgb(234, 244, 255)' && d.tabs === 'rgb(255, 255, 255)' && d.tabsR === '0px' && d.on === 'rgb(30, 144, 255)', JSON.stringify(d));
-    ok('T40 小狗：favicon、主屏幕图标、manifest 一起换成小狗', /dog\/icon-192/.test(d.icon) && /dog\/icon-180/.test(d.touch) && d.manifest === 'manifest-dog.webmanifest' && d.tc === '#EAF4FF', JSON.stringify(d));
-    const files = await p.evaluate(async () => { const out = {}; for (const m of ['manifest.webmanifest', 'manifest-dog.webmanifest']) { const j = await (await fetch(m)).json(); out[m] = { id: j.id, start: j.start_url, icons: [] }; for (const i of j.icons) out[m].icons.push((await fetch(i.src)).status + ' ' + i.src); } for (const f of ['icons/gull/icon.svg', 'icons/dog/icon.svg', 'icons/gull/icon-180.png', 'icons/dog/icon-180.png']) out[f] = (await fetch(f)).status; return out; });
-    ok('T40 两个 manifest 的 id 和入口相同（同一个 App），图标文件都存在', files['manifest.webmanifest'].id === files['manifest-dog.webmanifest'].id && files['manifest.webmanifest'].start === files['manifest-dog.webmanifest'].start && [...files['manifest.webmanifest'].icons, ...files['manifest-dog.webmanifest'].icons].every(x => x.startsWith('200')) && files['icons/gull/icon.svg'] === 200 && files['icons/dog/icon.svg'] === 200 && files['icons/dog/icon-180.png'] === 200, JSON.stringify(files));
-    await p.reload(); await p.waitForSelector('#d-skin');
-    ok('T40 重新打开后仍是小狗', (await look()).skin === 'dog' && (await p.$eval('#d-skin button.on', b => b.textContent)) === '小狗');
-    await p.goto(BASE + '#/learn'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('.done-big .mascot');
-    await p.waitForFunction(() => { const i = document.querySelector('.done-big .mascot'); return i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 }).catch(() => {});
-    ok('T40 App 内图标（本轮完成页）跟随主题', /icons\/dog\/icon\.svg$/.test(await p.getAttribute('.done-big .mascot', 'src')) && (await p.$eval('.done-big .mascot', i => i.complete && i.naturalWidth > 0)));
+    ok('T40 → #138 原来用小狗的：打开后自动换成海鸥（配色、图标、manifest），设置里也改成海鸥', d.skin === 'gull' && /gull\/icon-192/.test(d.icon) && d.manifest === 'manifest.webmanifest' && JSON.parse(await p.evaluate(() => localStorage.getItem('wg_settings'))).skin === 'gull', JSON.stringify(d));
     await p.goto(BASE + '#/settings/display'); await p.waitForSelector('#ui-d-dark'); await p.click('#ui-d-dark button[data-v="dark"]'); await p.waitForTimeout(100);
     const dk = await look();
-    await p.click('#d-skin button[data-v="gull"]'); await p.waitForTimeout(100);
-    const gk = await look();
-    ok('T40 深色模式：两套主题都以皇家蓝 #001A4A 为底，当前页黄色', dk.bg === 'rgb(0, 26, 74)' && gk.bg === 'rgb(0, 26, 74)' && gk.on === 'rgb(255, 197, 49)' && gk.tc === '#001A4A' && gk.skin === 'gull', JSON.stringify({ dk: dk.bg, gk: gk.bg, on: gk.on, tc: gk.tc }));
+    const gk = dk;
+    ok('T40 深色模式：以皇家蓝 #001A4A 为底，当前页黄色', dk.bg === 'rgb(0, 26, 74)' && gk.bg === 'rgb(0, 26, 74)' && gk.on === 'rgb(255, 197, 49)' && gk.tc === '#001A4A' && gk.skin === 'gull', JSON.stringify({ dk: dk.bg, gk: gk.bg, on: gk.on, tc: gk.tc }));
     await c.close(); }
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
     await c.close();
@@ -2171,7 +2186,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const lum = c => { const [r, g, b] = c.match(/\d+/g).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const bad = [];
-    for (const [skin, theme] of [['gull', 'light'], ['dog', 'light'], ['gull', 'dark'], ['dog', 'dark']]) {
+    for (const [skin, theme] of [['gull', 'light'], ['gull', 'dark']]) {
       const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin, theme } });
       await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
       const v = await p.evaluate(() => { const cs = e => getComputedStyle(document.querySelector(e)); return { card: cs('.bookrow').backgroundColor, h3: cs('.bookrow h3').color, muted: cs('.bookrow .stats').color, tag: document.querySelector('.bookrow .tag') ? cs('.bookrow .tag').color : null, tagBg: document.querySelector('.bookrow .tag') ? cs('.bookrow .tag').backgroundColor : null, bg: cs('body').backgroundColor, title: cs('.section-title').color }; });
@@ -2270,7 +2285,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin: 'dog' } });
     await p.goto(BASE); await p.waitForSelector('.est-card');
     const dog = await p.evaluate(() => ({ fav: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href') }));
-    ok('T49 小狗主题：favicon、apple-touch-icon 用小狗图标', dog.fav === 'icons/dog/icon-192.png' && dog.touch === 'icons/dog/icon-180.png', JSON.stringify(dog));
+    ok('T49 → #138 设置是小狗也用海鸥图标', dog.fav === 'icons/gull/icon-192.png' && dog.touch === 'icons/gull/icon-180.png', JSON.stringify(dog));
     const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest-dog.webmanifest'), 'utf8')); const mg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
     ok('T49 manifest 图标路径：海鸥 gull、小狗 dog', JSON.stringify(m).includes('icons/dog/icon-512.png') && JSON.stringify(mg).includes('icons/gull/icon-512.png'));
     await c.close(); }
@@ -2597,7 +2612,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await c.close(); }
     // T88 小问题（#101）：「详情」文字垂直居中；清单弹层小横条居中；估计范围一行不贴波浪边；可信度低的完整测试不列分段明细
     {
-      for (const skin of ['gull', 'dog']) {
+      for (const skin of ['gull']) {
         const { c, p } = await ctx({ items: [...roundBase, item('wgv', 'wgv_en_adv1', advRec({ completedAt: Date.now() - 3600000 }))], settings: { skin, theme: 'light' }, mobile: 390 });
         await p.goto(BASE); await p.waitForSelector('.est-card .small'); await p.waitForTimeout(300);
         const g = await p.evaluate(() => { const h = parseFloat(getComputedStyle(document.body, '::before').height); const sm = document.querySelector('.est-card .small').getBoundingClientRect(); return { h, smB: sm.bottom + scrollY, edge: h * 236 / 300, book: document.querySelector('.book-card').getBoundingClientRect().top + scrollY }; });
