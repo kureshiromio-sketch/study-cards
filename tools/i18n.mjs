@@ -22,7 +22,8 @@ export const CONFIG = {
   learn: { dir: "learn", files: ["learn.js", "gen.js", "fx.js", "sounds.js"], skipScopes: {}, skipTexts: {} },
   reader: { dir: "reader", files: ["reader.js"], skipScopes: {}, skipTexts: {} },
   wordgo: { dir: "wordgo", files: ["wordgo.js", "core.js", "vocab-test-v2.js", "vocab-test-v21.js", "vocab-profile.js"], skipScopes: {}, skipTexts: {} },
-  shared: { dir: "shared", files: ["account.js", "ai-call.js", "ai.js", "db-guard.js", "kuromoji.js", "layer.js", "press.js", "store.js", "ui.js"], skipScopes: {}, skipTexts: {} },
+  // shared/ai-call.js 不在内：云函数 learn-gen 构建时把它原样复制进去（tools/build-learn-gen.mjs），不能依赖浏览器的文字表；它的 3 条提示（AI_MESSAGES）留在代码里
+  shared: { dir: "shared", files: ["account.js", "ai.js", "db-guard.js", "kuromoji.js", "layer.js", "press.js", "store.js", "ui.js"], skipScopes: {}, skipTexts: {} },
 };
 // 只在本工具里设好的例外清单；CONFIG_EXTRA 由 tools/i18n.config.mjs 提供（各部分的例外放那里，免得本文件太长）
 try { const extra = (await import("./i18n.config.mjs")).default; for (const k of Object.keys(extra)) Object.assign(CONFIG[k], extra[k]); } catch (e) { if (e.code !== "ERR_MODULE_NOT_FOUND") throw e; }
@@ -246,7 +247,7 @@ function addImport(src, cfg) {
   if (src.includes(importLine(cfg))) return src;
   const ast = parse(src, { ecmaVersion: "latest", sourceType: "module" });
   const imps = ast.body.filter(n => n.type === "ImportDeclaration");
-  if (!imps.length) return importLine(cfg) + "\n" + src;
+  if (!imps.length) { const head = src.match(/^(?:\/\/[^\n]*\n)*/)[0]; return head + importLine(cfg) + "\n" + src.slice(head.length); } // 放在开头的说明注释后面
   const end = imps.at(-1).end;
   return src.slice(0, end) + "\n" + importLine(cfg) + src.slice(end);
 }

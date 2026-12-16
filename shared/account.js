@@ -7,6 +7,7 @@
 // 登录成功后的数据归属核对、锁定、暂存都在 store 里（onAuthStateChange → adopt），这里只调 store 的方法。
 
 import { renderAISettings } from "./ai.js";
+import { $t } from "./t.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -36,15 +37,15 @@ function ensureCss() {
 }
 
 const ERR = [
-  [/link is invalid or has expired|otp_expired|expired/i, "链接无效或已过期，请重新发送"],
-  [/Invalid login credentials/i, "邮箱或密码不正确"],
-  [/Email not confirmed/i, "邮箱尚未验证，请先点击验证邮件中的链接"],
-  [/User already registered/i, "该邮箱已注册"],
-  [/Password should be at least/i, "密码至少需要 6 位"],
-  [/rate limit|too many/i, "操作过于频繁，请稍后再试"],
-  [/provider is not enabled|Unsupported provider/i, "Google 登录尚未启用"],
-  [/New password should be different/i, "新密码不能与原密码相同"],
-  [/Failed to fetch|NetworkError|timeout/i, "网络连接失败"],
+  [/link is invalid or has expired|otp_expired|expired/i, $t("ERR.k1tdg2")],
+  [/Invalid login credentials/i, $t("ERR.k0lmsx")],
+  [/Email not confirmed/i, $t("ERR.k0cfhz")],
+  [/User already registered/i, $t("ERR.k1xahk")],
+  [/Password should be at least/i, $t("ERR.k1hh8w")],
+  [/rate limit|too many/i, $t("ERR.k1lk31")],
+  [/provider is not enabled|Unsupported provider/i, $t("ERR.k1m6e0")],
+  [/New password should be different/i, $t("ERR.k08jd8")],
+  [/Failed to fetch|NetworkError|timeout/i, $t("ERR.k1wh2e")],
 ];
 export const authMessage = e => { const m = e?.message || String(e || ""); for (const [r, t] of ERR) if (r.test(m)) return t; return m; };
 
@@ -60,27 +61,17 @@ export function renderAccount(el, store, opts = {}) {
 
   if (store.user) {
     const isGoogle = store.providers().includes("google"), hasPw = store.providers().includes("email");
-    el.innerHTML = `<div class="acc">
-      <div><div class="muted">${isGoogle && !hasPw ? "Google 账号" : "账号"}</div><div class="acc-email"><b>${esc(store.user.email)}</b></div></div>
-      <details ${store.recovery ? "open" : ""}><summary>${store.recovery ? "设置新密码" : hasPw ? "修改密码" : "设置密码"}</summary>
-        <div class="acc" style="margin-top:10px">
-          <div><label for="acc-npw">新密码</label><input id="acc-npw" type="password" autocomplete="new-password" minlength="6"></div>
-          <div><label for="acc-npw2">确认新密码</label><input id="acc-npw2" type="password" autocomplete="new-password" minlength="6"></div>
-          <button id="acc-setpw">保存</button>
-        </div>
-      </details>
-      <div class="acc-btns"><button id="sync" class="secondary">立即同步</button><button id="logout" class="ghost">退出登录</button></div>
-    </div>${opts.ai ? `<div class="acc-ai"><div class="acc-title">AI 服务</div><div id="ai-box"></div></div>` : ""}`;
+    el.innerHTML = `<div class="acc">\n      <div><div class="muted">${isGoogle && !hasPw ? $t("renderAccount.k08rg1") : $t("renderAccount.k0yuxv")}</div><div class="acc-email"><b>${esc(store.user.email)}</b></div></div>\n      <details ${store.recovery ? "open" : ""}><summary>${store.recovery ? $t("renderAccount.k1qcuz") : hasPw ? $t("renderAccount.k1pt7o") : $t("renderAccount.k0wc3s")}</summary>\n        <div class="acc" style="margin-top:10px">\n          <div><label for="acc-npw">${$t("renderAccount.k09sfq")}</label><input id="acc-npw" type="password" autocomplete="new-password" minlength="6"></div>\n          <div><label for="acc-npw2">${$t("renderAccount.k1b253")}</label><input id="acc-npw2" type="password" autocomplete="new-password" minlength="6"></div>\n          <button id="acc-setpw">${$t("renderAccount.k1c3ma")}</button>\n        </div>\n      </details>\n      <div class="acc-btns"><button id="sync" class="secondary">${$t("renderAccount.k03fq2")}</button><button id="logout" class="ghost">${$t("renderAccount.k12hok")}</button></div>\n    </div>${opts.ai ? `<div class="acc-ai"><div class="acc-title">${$t("renderAccount.k15eah")}</div><div id="ai-box"></div></div>` : ""}`;
     el.querySelector("#acc-setpw").onclick = async e => {
       snd("click");
       const a = el.querySelector("#acc-npw").value, b = el.querySelector("#acc-npw2").value;
-      if (a.length < 6) return fail("密码至少需要 6 位");
-      if (a !== b) return fail("两次输入的密码不一致");
+      if (a.length < 6) return fail($t("onclick.k1hh8w"));
+      if (a !== b) return fail($t("onclick.k10ai5"));
       e.target.disabled = true;
       const { error } = await store.updatePassword(a);
       e.target.disabled = false;
-      if (error) return fail("保存失败：" + authMessage(error), 5000);
-      ok("密码已更新"); done();
+      if (error) return fail($t("onclick.k0sjn4") + authMessage(error), 5000);
+      ok($t("onclick.k04hjl")); done();
     };
     el.querySelector("#sync").onclick = () => { snd("click"); opts.onSync?.(); };
     el.querySelector("#logout").onclick = () => { snd("click"); opts.onLogout?.(); };
@@ -105,41 +96,35 @@ export function renderAccount(el, store, opts = {}) {
   let mode = "login"; // login | signup | reset
   const paint = () => {
     const pw = mode !== "reset";
-    el.innerHTML = `<div class="acc">
-      ${mode === "login" ? `<button id="acc-google" class="acc-google">${GOOGLE_SVG}<span>使用 Google 账号登录</span></button><div class="acc-or">或</div>` : `<div class="acc-title">${mode === "signup" ? "注册" : "重设密码"}</div>`}
-      <div><label for="em">邮箱</label><input id="em" type="email" autocomplete="username" inputmode="email"></div>
-      ${pw ? `<div><label for="pw">密码</label><input id="pw" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" minlength="6"></div>` : ""}
-      ${mode === "login" ? `<button id="login">登录</button>
-        <div class="acc-links"><button id="acc-to-signup" class="acc-link" type="button">注册</button><button id="acc-to-reset" class="acc-link" type="button">忘记密码</button></div>`
-      : mode === "signup" ? `<button id="acc-signup">注册</button><button id="acc-back" class="acc-link" type="button">返回登录</button>`
-      : `<button id="acc-reset">发送重设密码邮件</button><button id="acc-back" class="acc-link" type="button">返回登录</button>`}
-    </div>`;
+    el.innerHTML = `<div class="acc">\n      ${mode === "login" ? `<button id="acc-google" class="acc-google">${GOOGLE_SVG}<span>${$t("paint.k17fy6")}</span></button><div class="acc-or">${$t("paint.k05gah")}</div>` : `<div class="acc-title">${mode === "signup" ? $t("paint.k1n008") : $t("paint.k14c6x")}</div>`}\n      <div><label for="em">${$t("paint.k185tv")}</label><input id="em" type="email" autocomplete="username" inputmode="email"></div>\n      ${pw ? `<div><label for="pw">${$t("paint.k1aph6")}</label><input id="pw" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" minlength="6"></div>` : ""}\n      ${mode === "login" ? `<button id="login">${$t("paint.k1yggx")}</button>\n        <div class="acc-links"><button id="acc-to-signup" class="acc-link" type="button">${$t("paint.k1n008")}</button><button id="acc-to-reset" class="acc-link" type="button">${$t("paint.k12saz")}</button></div>`
+      : mode === "signup" ? `<button id="acc-signup">${$t("paint.k1n008")}</button><button id="acc-back" class="acc-link" type="button">${$t("paint.k1mxt6")}</button>`
+      : `<button id="acc-reset">${$t("paint.k08eig")}</button><button id="acc-back" class="acc-link" type="button">${$t("paint.k1mxt6")}</button>`}\n    </div>`;
     const $ = s => el.querySelector(s);
     const email = () => $("#em").value.trim();
     const busy = async (btn, fn) => { snd("click"); btn.disabled = true; try { await fn(); } finally { if (btn.isConnected) btn.disabled = false; } };
     $("#acc-google")?.addEventListener("click", e => busy(e.currentTarget, async () => {
       const { error } = await store.loginWithGoogle();
-      if (error) fail("登录失败：" + authMessage(error), 5000);
+      if (error) fail($t("paint.k1gvq7") + authMessage(error), 5000);
     }));
     $("#login")?.addEventListener("click", e => busy(e.currentTarget, async () => {
-      if (!email() || !$("#pw").value) return fail("请输入邮箱和密码");
+      if (!email() || !$("#pw").value) return fail($t("paint.k01m9s"));
       const { error } = await store.login(email(), $("#pw").value);
-      if (error) return fail("登录失败：" + authMessage(error), 4000);
-      ok("已登录"); done();
+      if (error) return fail($t("paint.k1gvq7") + authMessage(error), 4000);
+      ok($t("paint.k0ene4")); done();
     }));
     $("#acc-signup")?.addEventListener("click", e => busy(e.currentTarget, async () => {
-      if (!email()) return fail("请输入邮箱");
-      if ($("#pw").value.length < 6) return fail("密码至少需要 6 位");
+      if (!email()) return fail($t("paint.k0u69m"));
+      if ($("#pw").value.length < 6) return fail($t("paint.k1hh8w"));
       const r = await store.signup(email(), $("#pw").value);
-      if (r.error) return fail("注册失败：" + authMessage(r.error), 5000);
-      if (r.confirm) { ok("验证邮件已发送，请点击邮件中的链接完成注册", 6000); mode = "login"; return paint(); }
-      ok("已注册并登录"); done();
+      if (r.error) return fail($t("paint.k1ncsj") + authMessage(r.error), 5000);
+      if (r.confirm) { ok($t("paint.k1iqlk"), 6000); mode = "login"; return paint(); }
+      ok($t("paint.k0plhb")); done();
     }));
     $("#acc-reset")?.addEventListener("click", e => busy(e.currentTarget, async () => {
-      if (!email()) return fail("请输入邮箱");
+      if (!email()) return fail($t("paint.k0u69m"));
       const { error } = await store.resetPassword(email());
-      if (error) return fail("发送失败：" + authMessage(error), 5000);
-      ok("重设密码邮件已发送，请点击邮件中的链接设置新密码", 7000); mode = "login"; paint();
+      if (error) return fail($t("paint.k10zma") + authMessage(error), 5000);
+      ok($t("paint.k1a681"), 7000); mode = "login"; paint();
     }));
     const go = m => () => { snd("click"); const v = email(); mode = m; paint(); $("#em").value = v; };
     $("#acc-to-signup")?.addEventListener("click", go("signup"));
