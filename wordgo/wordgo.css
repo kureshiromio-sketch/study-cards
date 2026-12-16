@@ -878,3 +878,7 @@ body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; paddin
 .ans-w .vb-mark { position: static; flex: none; }
 #ans-add { margin-top: 0; }
 .ans-link { width: 100%; margin: 0 0 8px; }
+
+/* 基础测试顶栏预计词汇量、20 题后「查看当前结果」（2026-12-16 晚，照百词斩） */
+.test-est { font-size: 14px; color: var(--muted); margin: 0 2px 6px; font-variant-numeric: tabular-nums; }
+.test-fin { display: block; margin: 14px auto 0; font-size: 16px; }
