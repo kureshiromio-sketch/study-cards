@@ -729,3 +729,44 @@ label[data-press="switch"].is-pressed > input[type="checkbox"]::after, .press-sw
 .bookrow .bk-range { font-size: 12.5px; margin-top: 2px; }
 .lex-src { font-size: 12px; text-align: center; margin: 12px 0 4px; }
 .ws-fam { font-size: 13.5px; line-height: 1.5; }
+
+/* #133 词汇量水平解读（结果页卡 .lv + 详情页 .lvd） */
+.lv .say { font-size: 17px; font-weight: 700; line-height: 1.5; margin: 2px 0 10px; }
+.lv .lvkv { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.lv .lvkv span { flex: 0 0 5.2em; color: var(--muted); font-size: 13.5px; }
+.lv .lvkv b { font-weight: 600; flex: 1; }
+.lv .lv-more { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 11px 0 1px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--accent); font-size: 15px; font-weight: 600; min-height: 0; box-shadow: none; }
+.lv .lv-more i { font-style: normal; font-size: 20px; line-height: 1; }
+.lvd { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); color: var(--text); }
+.lvd-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; max-width: 640px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) 12px 6px; background: var(--bg); }
+.lvd-top h1 { font-size: 17px; margin: 0; font-weight: 700; }
+.lvd-back { width: 40px; height: 40px; min-height: 0; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 2px 8px rgba(0,35,102,.12); font-size: 28px; display: flex; align-items: center; justify-content: center; }
+html[data-theme="dark"] .lvd-back { box-shadow: none; background: #143A80; color: #fff; }
+.lvd-in { max-width: 640px; margin: 0 auto; padding: 4px 16px calc(40px + env(safe-area-inset-bottom)); }
+.lvd .note { font-size: 12.5px; color: var(--muted); margin: 2px 2px 14px; line-height: 1.6; }
+.lvd .lvband .h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lvd .lvband .rg { font-size: 18px; font-weight: 800; color: var(--accent); letter-spacing: -.01em; }
+.lvd .lvband .lvtag { font-size: 12px; font-weight: 700; color: #fff; background: var(--btn); border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+.lvd .lvband .say { font-size: 14.5px; margin: 4px 0 8px; line-height: 1.5; }
+.lvd .lvband dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13.5px; }
+.lvd .lvband dt { color: var(--muted); }
+.lvd .lvband dd { margin: 0; }
+.lvd .lvband.me { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--btn) !important; }
+html[data-theme="dark"] .lvd .lvband.me { background: #123A84; }
+.lvd sup.rf { font-size: 10.5px; line-height: 0; margin-left: 1px; color: var(--accent); font-weight: 700; cursor: pointer; padding: 2px 1px; }
+.lvd h3.sec { font-size: 15px; margin: 22px 2px 8px; }
+.lvd .refs { padding: 2px 16px; }
+.lvd .ref { border-top: 1px solid var(--line); }
+.lvd .ref:first-child { border-top: 0; }
+.lvd .ref > button { display: flex; gap: 8px; width: 100%; text-align: left; padding: 11px 0; font-size: 13px; line-height: 1.55; border: 0; border-radius: 0; background: none; color: var(--text); min-height: 0; box-shadow: none; font-weight: 400; }
+.lvd .ref > button .n { flex: 0 0 1.9em; color: var(--accent); font-weight: 700; }
+.lvd .ref > button .t { flex: 1; }
+.lvd .ref > button .c { flex: 0 0 auto; color: var(--muted); font-size: 18px; line-height: 1.1; transition: transform .24s; }
+.lvd .ref.open > button .c { transform: rotate(90deg); }
+.lvd .ref .body { overflow: hidden; height: 0; transition: height .26s cubic-bezier(.2,.8,.3,1); }
+.lvd .ref .body > div { padding: 0 0 12px 2.4em; font-size: 13px; color: var(--muted); line-height: 1.65; }
+.lvd .ref .body p { margin: 0 0 6px; }
+.lvd .ref .body b { color: var(--text); font-weight: 600; }
+.lvd .ref.flash { animation: lv-fl 1.2s; }
+@keyframes lv-fl { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .lvd .ref .body, .lvd .ref > button .c { transition: none; } .lvd .ref.flash { animation: none; } }

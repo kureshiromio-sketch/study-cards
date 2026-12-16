@@ -2379,6 +2379,21 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const n = await clickUntil(p, '.test-card button[data-o="3"]', '.est-big');
       const r = await p.textContent('#view');
       ok('T60 基础测试：全选「不认识」也能出结果，15～50 题结束，结果页标明「基础测试」，显示词汇量数字和估计范围（创始人 2026-12-16）', n >= 15 && n <= 50 && /基础测试/.test(r) && /^\s*[\d,]+\s*$/.test(await p.textContent('.est-big')) && /估计范围/.test(r), `题数=${n} ${r.replace(/\s+/g, ' ').slice(0, 80)}`);
+      // T133 水平解读（#133）：数字下面一张卡，能做到什么 → 国内学段 → 考试 → 相当于 → 了解更多；详情页 8 档、自己那档高亮、[n] 展开参考资料、返回回结果页
+      { const lv = await p.$('.card.lv'); const kv = lv ? await p.$$eval('.lv .lvkv span', a => a.map(x => x.textContent)) : [];
+        ok('T133 结果页有水平解读卡：国内学段、考试、相当于，最后「了解更多」', !!lv && kv.join('|') === '国内学段|考试|相当于' && /雅思 .* · 托福 .* · 欧标/.test(await p.textContent('.lv')) && /了解更多/.test(await p.textContent('#lv-more')), kv.join('|'));
+        await p.click('#lv-more'); await p.waitForSelector('.lvd .lvband.me'); await p.waitForTimeout(700);
+        const d = await p.evaluate(() => ({ n: document.querySelectorAll('.lvd .lvband').length, me: document.querySelectorAll('.lvd .lvband.me').length, tag: document.querySelector('.lvd .lvband.me .lvtag')?.textContent, refs: document.querySelectorAll('.lvd .ref').length }));
+        ok('T133 详情页：8 档、自己那一档标「你的水平」、9 条参考资料', d.n === 8 && d.me === 1 && d.tag === '你的水平' && d.refs === 9, JSON.stringify(d));
+        await p.click('.lvd sup.rf[data-r="3"]'); await p.waitForTimeout(900);
+        ok('T133 点 [3] 跳到参考资料并展开', await p.evaluate(() => document.querySelector('#lvr3').classList.contains('open') && document.querySelector('#lvr3 .body').offsetHeight > 20));
+        await p.click('#lvr3 > button'); await p.waitForTimeout(450);
+        ok('T133 再点收起', await p.evaluate(() => !document.querySelector('#lvr3').classList.contains('open')));
+        await p.goBack(); await p.waitForTimeout(500);
+        ok('T133 返回键回到结果页', !(await p.$('.lvd')) && !!(await p.$('.est-big')) && /#\/test/.test(p.url()), p.url());
+        await p.click('#lv-more'); await p.waitForSelector('.lvd'); await p.click('.lvd-back'); await p.waitForTimeout(500);
+        ok('T133 左上返回也回到结果页', !(await p.$('.lvd')) && !!(await p.$('.est-big')));
+      }
       const all = await idbAll(p); const v3 = all.filter(x => x.kind === 'wgv');
       ok('T60 完成后写一条 wgv_en_<id>（v:3，kind=basic，带作答记录，不存测验状态）', v3.length === 1 && /^wgv_en_/.test(v3[0].id) && v3[0].data.v === 3 && v3[0].data.kind === 'basic' && v3[0].data.obs.split('\n').length === n && !('T' in v3[0].data), JSON.stringify(v3.map(x => [x.id, x.data.kind])));
       ok('T60 本机没有测试草稿', await p.evaluate(() => !Object.keys(localStorage).some(k => /^wg_test/.test(k))));
