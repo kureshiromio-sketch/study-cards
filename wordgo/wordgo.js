@@ -1572,9 +1572,10 @@ function helloView(g) {
     pgs.forEach((p, i) => {
       const d = WR(i - pos); let tx = 0, sc = 1, br = 1, z;
       if (reduce) { p.style.transform = "none"; p.style.filter = "none"; p.style.zIndex = i === idx ? 20 : 10; p.style.visibility = i === idx ? "visible" : "hidden"; return; }
-      if (d >= 0) { tx = Math.min(d, 1) * w; z = 20 + i; } else { sc = 1 - Math.min(-d, 1) * 0.1; br = 1 - Math.min(-d, 1) * 0.45; tx = Math.max(d, -1) * w * 0.25; z = 10 + i; }
+      // 层级只按与当前位置的距离算（翻进来的在最上，退后的越远越低）；完全退后或还没进来的页隐藏，循环时不会从当前页后面透出来（闪两下）
+      if (d >= 0) { tx = Math.min(d, 1) * w; z = 20 + Math.round(d * 9); } else { sc = 1 - Math.min(-d, 1) * 0.1; br = 1 - Math.min(-d, 1) * 0.45; tx = Math.max(d, -1) * w * 0.25; z = 10 - Math.round(-d * 9); }
       p.style.transform = `translateX(${tx}px) scale(${sc})`; p.style.filter = br < 1 ? `brightness(${br})` : "none"; p.style.zIndex = z;
-      p.style.visibility = Math.abs(d) > 1.01 ? "hidden" : "visible";
+      p.style.visibility = d <= -0.999 || d > 1.001 ? "hidden" : "visible";
       p.querySelector(".hl-glyph").style.transform = `translateX(${d * w * 0.35}px)`; p.querySelector(".hl-pat").style.transform = `translateX(${d * w * 0.12}px)`;
       p.querySelector(".hello-txt").style.opacity = 1 - Math.min(Math.abs(d) * 1.6, 1);
     });
@@ -1648,10 +1649,10 @@ function helloView(g) {
   const fit = () => {
     const probe = document.createElement("span"); probe.className = "h-l-probe"; root.append(probe);
     let mw = 0; for (const k of keys) for (const t of HELLO[k]) { probe.lang = k; probe.textContent = t; mw = Math.max(mw, probe.getBoundingClientRect().width); }
-    probe.remove(); const fs = mw ? Math.min(38, Math.floor(38 * (W() - 48) / mw)) : 38;
+    probe.remove(); const fs = mw ? Math.min(38, Math.floor(38 * (Math.min(W(), 480) - 48) / mw)) : 38;
     root.style.setProperty("--hello-fs", fs + "px");
   };
-  fit(); addEventListener("resize", () => { if (root.isConnected) { fit(); layout(cur); } });
+  fit(); document.fonts?.ready.then(() => { if (root.isConnected) fit(); }); addEventListener("resize", () => { if (root.isConnected) { fit(); layout(cur); } });
   paint(); layout(cur); startHello();
 }
 function onbView(g) {
