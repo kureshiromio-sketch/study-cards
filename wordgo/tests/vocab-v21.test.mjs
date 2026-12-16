@@ -90,12 +90,8 @@ const lvOf = T => T.log.map(([w]) => Math.ceil(bank.by.get(w).r / 1000));
   ok("V29 全点不认识：25 题内出结果，结果 < 500", T.used <= 25 && R.est < 500, `${T.used} ${R.est}`); }
 { const es = []; for (let s = 60; s < 80; s++) es.push(E.result(bank, run("basic", s, 3000, "guess")).est); es.sort((a, b) => a - b);
   ok("V30 前 3000 族会、其余全去蒙（30% 蒙对）：20 次中位 < 6000、最高 < 15000（原来会被估到 2 万）", es[10] < 6000 && es[19] < 15000, es.join()); }
-{ const Ta = run("adv", 1, 8000), Tb = E.newTest(bank, "basic", { seed: 1 }), Tk = E.newTest(bank, "book", { seed: 1, book: bank.list.slice(0, 500).map(x => x.w), itemOf: w => bank.by.get(w), prev: Ta });
-  ok("V31 改老偏差的参数用在基础和进阶测试（保底 0.2%、蒙对校正、跳级找边界），词库测试不变", Ta.opt.mfloor === 0.002 && Ta.opt.guessFix === 0.33 && !!Ta.pr && Tb.opt.mfloor === 0.002 && !!Tb.pr && Tk.opt.mfloor === 0.02 && !Tk.opt.guessFix && !Tk.pr); }
-{ const T = run("adv", 55, 30000); const lv = lvOf(T); const c = l => lv.filter(x => x === l).length;
-  ok("V33 进阶·全对：先跳级到最高级，1～23 级每级只抽 1～2 题，其余都在最高两级", lv.slice(0, 10).join() === "3,3,6,6,12,12,24,24,25,25" && [...Array(23).keys()].every(i => c(i + 1) >= 1 && c(i + 1) <= 2) && c(24) + c(25) >= 70, lv.join()); }
-{ const T = run("adv", 56, 8000); const R = E.result(bank, T); const lv = lvOf(T); const inWin = lv.filter(l => l >= 6 && l <= 10).length; const above = R.segs.slice(8).reduce((t, g) => t + g.p * g.F, 0);
-  ok("V34 进阶·前 8000 族会：100 题里 ≥ 60 题在 6～10 级；9 级以上合计推算 < 600；结果在真值 ±5%", T.used === 100 && inWin >= 60 && above < 600 && Math.abs(R.est - 7881) < 400, `${inWin} ${Math.round(above)} ${R.est}`); }
+{ const Ta = E.newTest(bank, "adv", { seed: 1 }), Tb = E.newTest(bank, "basic", { seed: 1 });
+  ok("V31 改老偏差的参数只用在基础测试：进阶测试保底仍 0.02、上限 0.9、不固定蒙对率", Ta.opt.mfloor === 0.02 && Ta.opt.mcap === 0.9 && !Ta.opt.guessFix && !Ta.opt.fixA && !Ta.pr && Tb.opt.mfloor === 0.002 && Tb.opt.guessFix === 0.33 && !!Tb.pr); }
 { const T = run("basic", 54, 8000); const R = E.result(bank, T);
   ok("V32 结果每级带出题数 n（0 = 推算），有直接测的级也有推算的级", R.segs.every(g => Number.isInteger(g.n)) && R.segs.some(g => g.n === 0) && R.segs.some(g => g.n > 0)); }
 // 出题
