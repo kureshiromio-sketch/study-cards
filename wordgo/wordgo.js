@@ -1454,7 +1454,7 @@ async function homeView(g) {
   const canNew = newLeft > 0 && st.left > 0;
   V().innerHTML = `
     <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">
-      <div class="ht-box"><div class="ht-l"><div class="est"><span>词汇量</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : "<b>"}${!t ? "还未测试" : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>
+      <div class="ht-box"><div class="ht-l"><div class="est"><span>词汇量</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? "还未测试" : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>
       ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? "可信度低" : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>
       <a href="#/test" class="small-link ht-re"><span class="ht-ic">${HT_RE}</span>${t ? "重新测试" : "开始测试"}</a></div></div>
     <div class="card book-card">

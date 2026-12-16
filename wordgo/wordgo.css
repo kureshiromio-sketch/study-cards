@@ -945,3 +945,6 @@ html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card.ht2)::b
 .test-card.t-out[data-done] .t-timer { opacity: 1; animation: tt-out 700ms ease-out 200ms forwards; }
 @keyframes tt-out { to { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .test-card.t-out[data-done] .t-timer { opacity: .35; animation: none; } }
+
+/* 主页「还未测试」：字号比数字小一号、不换行（创始人 2026-12-17 报两行很丑） */
+html body .est-card .est b.est-none { font-size: 40px !important; white-space: nowrap; }
