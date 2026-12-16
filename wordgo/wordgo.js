@@ -1924,7 +1924,7 @@ function testLabel(r) { return r ? (r.v === 2 ? TEST_MODES[r.mode] : "旧版测�
 function showTestResult(r) {
   const warn = r.quality === "low" ? `<p class="warn">结果可信度低，建议重新测试</p>` : "";
   const bands = r.mode === "full" && !lowQ(r) ? `<div class="card"><div class="muted">各词频段认识率</div>${r.bands.map(b => `<div class="band"><span>${b.a.toLocaleString()}–${b.b.toLocaleString()}</span><div class="bar"><div style="width:${b.p * 100}%"></div></div><b>${Math.round(b.p * 100)}%</b><i>(${b.yes}/${b.n})</i></div>`).join("")}</div>` : "";
-  V().innerHTML = `<div class="card hero center res-card"><div class="res-hd"><div class="muted">${testLabel(r)}</div><div class="est-big">${lowQ(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div></div>
+  V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${lowQ(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
       ${lowQ(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}${warn}</div>
     ${bands}
     <button id="to-books" class="big">选择词库</button>
@@ -2573,7 +2573,7 @@ function finishSession() {
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
   const more = review ? dueWords().length > 0 : v.capLeft > 0;
   const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
-  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="card res-card"><h3 class="center res-hd">${head}</h3>
+  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="card"><h3 class="center">${head}</h3>
       ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
       <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
       <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
@@ -2629,14 +2629,6 @@ async function planView(g) {
 // AI 服务（服务商、密钥、模型、上限）在「账号与同步」里，三个 App 共用（#30）；单词go 自己的「启用 AI 例句」在「学习」里
 const SETTING_PAGES = { study: "学习", display: SETTINGS_LABELS.display, sound: SETTINGS_LABELS.sound, account: SETTINGS_LABELS.account, about: "关于" };
 // 设置首页顺序（共用 settingsHomeHTML，#46）：本 App 专有分类 → 显示 → 声音 → 账号与同步；「关于」在最后
-const SVG_I = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const SET_ICON = {
-  study: SVG_I('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>'),
-  display: SVG_I('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>'),
-  sound: SVG_I('<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
-  account: SVG_I('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
-  about: SVG_I('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
-};
 const SETTING_KIND = { study: "app", display: "display", sound: "sound", account: "account" };
 // 数据来源（#67）：词库用到的开放数据，按许可要求在 App 内单独页面署名（文字按词库线程整理的署名文字）
 const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://creativecommons.org/licenses/by-sa/2.0/kr/";
@@ -2679,9 +2671,7 @@ async function settingsView(g, sub) {
     const about = `<a class="ui-setrow" data-press="row" href="#/settings/about"><span class="ui-grow">${SETTING_PAGES.about}</span><span class="ui-chev" aria-hidden="true">›</span></a>`;
     // Demo 版专用（#123）：从头开始，模拟刚安装；正式版没有 window.__DEMO_ENV__，不显示
     const demo = window.__DEMO_ENV__?.reset ? `<button type="button" class="ui-setrow" id="demo-reset" data-press="row"><span class="ui-grow">从头开始（模拟刚安装）</span><span class="ui-chev" aria-hidden="true">›</span></button>` : "";
-    // 设置首页每行左侧彩色圆角图标（#124）
-    const icoRow = h => h.replace(/<a class="ui-setrow"([^>]*) href="#\/settings\/(\w+)"><span class="ui-grow">/g, (m, a, k) => SET_ICON[k] ? `<a class="ui-setrow"${a} href="#/settings/${k}"><span class="set-ic set-ic-${k}" aria-hidden="true">${SET_ICON[k]}</span><span class="ui-grow">` : m);
-    V().innerHTML = `<div class="top-gap">${icoRow(home.replace(/<\/div>$/, about + "</div>")).replace(/<\/div>$/, demo + "</div>")}</div>`;
+    V().innerHTML = `<div class="top-gap">${home.replace(/<\/div>$/, about + demo + "</div>")}</div>`;
     { const el = $("#demo-reset"); if (el) el.onclick = async () => {
       const ok = await confirmBox("要从头开始吗？这台设备上 Demo 的本地数据会全部清空并退出登录，回到刚安装的样子。", "从头开始", "取消");
       if (ok && window.__DEMO_ENV__?.reset) window.__DEMO_ENV__.reset();
