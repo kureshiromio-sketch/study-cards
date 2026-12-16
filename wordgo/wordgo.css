@@ -788,3 +788,27 @@ html[data-theme="dark"] .lvd .lvband.me { background: #123A84; }
 @media (prefers-reduced-motion: reduce) { .brush-card.flipped .br-mean { animation: none; } }
 .brush-card.in-next, .brush-card.in-prev { animation: wg-float 420ms cubic-bezier(.2,.8,.3,1) 60ms backwards; }
 @media (prefers-reduced-motion: reduce) { .brush-card.in-next, .brush-card.in-prev { animation: none; } }
+/* 主页一屏放下、不上下滚动（创始人 2026-12-16）：加了「刷词」后压缩各区高度 */
+html[data-skin] body[data-page="home"] .est-card { padding-top: 6px; min-height: 0; }
+html[data-skin] body[data-page="home"] .est-card .est b { font-size: 46px; }
+html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card)::before { height: calc(var(--home-hero, 200px) + env(safe-area-inset-top)); }
+body[data-page="home"] .card { padding-top: 12px; padding-bottom: 12px; margin-bottom: 10px; }
+body[data-page="home"] .book-card .progress { margin: 8px 0; }
+body[data-page="home"] .book-card .stats:not(.big-stats) { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; font-size: 13px; }
+body[data-page="home"] .book-card .stats:not(.big-stats) b { font-size: 15px; }
+body[data-page="home"] .big-stats:not(.round-line) span { padding: 7px 12px; }
+body[data-page="home"] .big-stats:not(.round-line) b { font-size: 24px; }
+body[data-page="home"] .round-line { margin-top: 6px; }
+body[data-page="home"] .go-card button.big { min-height: 46px; font-size: 17px; margin-top: 8px; }
+body[data-page="home"] .big-stats:not(.round-line) span { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 12px; font-size: 14px; }
+body[data-page="home"] .big-stats:not(.round-line) b { display: inline; font-size: 24px; line-height: 1.2; }
+body[data-page="home"] .book-card #book-more { width: 40px; height: 40px; }
+body[data-page="home"] .book-card .book-name { margin-top: 0; margin-bottom: 0; }
+html[data-skin][data-theme] body[data-page="home"] .est-card { padding-bottom: 8px; }
+html[data-skin][data-theme] body[data-page="home"] .est-card .est b { font-size: 42px; }
+html[data-skin] body[data-page="home"]:not(.studying) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+html[data-skin="dog"] body[data-page="home"]:not(.studying), html[data-theme="dark"] body[data-page="home"]:not(.studying) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+body[data-page="home"] .go-card { margin-bottom: 0; }
+body[data-page="home"] .go-card button.big { min-height: 44px; }
+body[data-page="home"] main, body[data-page="home"] #view { padding-bottom: 0; }
+body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; padding-top: 0; padding-bottom: 0; }
