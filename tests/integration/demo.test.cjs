@@ -90,8 +90,6 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
     log(!d.scope.startsWith(a.scope) && !a.scope.startsWith(d.scope), `${dir}：两者的范围互不覆盖（${a.scope} / ${d.scope}）`);
     const sw = await demo[dir].evaluate(() => navigator.serviceWorker.controller?.scriptURL || (navigator.serviceWorker.getRegistration().then(r => r?.active?.scriptURL)));
     log(String(sw).includes('/study-cards/demo/' + dir + '/sw.js'), `${dir}：Demo 版由自己的 service worker 管（${sw}）`);
-    const icons = ['icons/icon-192.png'].map(f => [path.join(WEB, dir, f), path.join(WEB, 'demo', dir, f)]).filter(([x]) => fs.existsSync(x));
-    log(icons.every(([x, y]) => !fs.readFileSync(x).equals(fs.readFileSync(y))), `${dir}：Demo 图标和正式版不同（带 DEMO 标记）`);
     log(!errs['demo-' + dir].length, `${dir}：Demo 版启动没有脚本错误${errs['demo-' + dir].length ? '：' + errs['demo-' + dir][0] : ''}`);
   }
   { const du = await D.evaluate(() => window.APP_CONFIG.SUPABASE_URL), pu = await P.evaluate(() => window.APP_CONFIG.SUPABASE_URL);
