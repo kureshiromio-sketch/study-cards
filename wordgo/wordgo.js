@@ -2086,7 +2086,7 @@ function showTestItem() {
   V().innerHTML = `<div class="progress"><div style="width:${pct}%"></div></div>
     <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
       <div class="ask">${q.field === "read" ? "请选择读音" : "请选择意思"}</div>
-      <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>
+      <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>`;
   cur.t0 = performance.now();
   const card = $(".test-card");

@@ -520,7 +520,7 @@ html[data-skin="dog"] .hello-btn { border-radius: 16px; }
 .ls-tools .chips { margin: 0; flex: 1; }
 .ls-remove { margin-left: auto; }
 /* 答对反馈（#111，方案 2）：选项变绿色填充、白色勾号弹出、轻轻放大回弹 + 绿色光圈；选错轻轻摇一下；减少动态效果时只变色 */
-#qbox .opt { position: relative; }
+:is(#qbox, .test-card) .opt { position: relative; }
 /* #128 ⑤ 作答反馈：颜色从手指处铺开（.fill），文字变白，其他选项变淡，答对描勾号，答错正确项闪光圈 */
 :is(#qbox, .test-card) .opt { overflow: hidden; transition: opacity .25s; }
 :is(#qbox, .test-card) .opt > span, :is(#qbox, .test-card) .opt .n { position: relative; z-index: 1; }
