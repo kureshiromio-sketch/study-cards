@@ -1893,8 +1893,8 @@ function onbFinish(g) {
 // 中途离开不保留进度（T-30）：每次进来都从头开始。可信度低时不出结果、继续加题，到上限仍低就请用户重测（T-31）。
 // 完成时一次写入一条 wgv 记录（v:3，只写一次）；进阶测试和词库测试的结果用于按测验结果去除（三档）和学新词选词（#75）。
 const TEST_KINDS = { basic: "基础测试", adv: "进阶测试", book: "词库测试" };
-const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "约 100 题，结果更准确" };
-// ---------- 词汇量测试介绍（#120，先只英语）：第一次点「词汇量测试」直接打开 6 页介绍；右上「跳过」；最后一页直接选基础测试或进阶测试 ----------
+const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "逐级测试，最多 120 题，结果更准确" };
+// ---------- 词汇量测试介绍（#120，先只英语）：第一次点「词汇量测试」直接打开 8 页介绍（2026-12-16 第二版）；右上「跳过」；最后一页直接选基础测试或进阶测试 ----------
 // 照设计师试玩页（设计规格/词汇量测试介绍/）。看过介绍记在本机 wg_vt_intro（按语言）。卡片不设成滚动容器（会吃掉横滑），只有最后一页放不下时可以上下滚
 const VT_INTRO_KEY = "wg_vt_intro";
 const vtIntroOn = () => curLang === "en";
@@ -1902,15 +1902,19 @@ const vtIntroSeen = () => !!readLS(VT_INTRO_KEY)[curLang];
 const vtChar = (style = "") => `<div class="vti-char"${style ? ` style="${style}"` : ""}></div>`;
 const VT_PAGES = [
   { t: "测试方法", ill: `<div class="vti-ill"><div class="q1"><div class="w">reject</div><div class="s">She <b>rejected</b> the offer.</div><div class="os"><div class="o">接受</div><div class="o" data-ok>拒绝</div><div class="o">推迟</div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定</span></div></div><div class="finger"></div></div>`,
-    b: `<p>本测试参照国际通用的词汇量测试 VST（Vocabulary Size Test）设计。</p><p>每题给出一个单词和一句短句，请选出该词在句中的意思。</p>`, s: "Nation &amp; Beglar, 2007" },
+    b: `<p>本测试参照国际通用的词汇量测试 VST（Vocabulary Size Test）设计。</p><p>每题给出一个单词和一句短句，请从四个选项中选出该词在句中的意思。答完立即显示对错。</p>`, s: "Nation &amp; Beglar, 2007" },
   { t: "按词族计数", ill: `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">= 1 个词族</span></div></div>`,
     b: `<p>词汇量以词族为单位统计：认识 <b>reject</b>，即计入 rejected、rejection 等同族词。</p><p>词族与词频分级采用 BNC/COCA 词族表，共 25 级，每级 1,000 个词族。</p>`, s: "Nation, 2017" },
-  { t: "自适应出题", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>你的词汇边界</b></div><svg><polyline points=""/></svg></div></div>`,
-    b: `<p>题目根据作答情况自动调整难度，集中在你的词汇边界附近。</p><p>系统对四选一的猜测进行修正，猜对不会提高结果。</p>` },
+  { t: "基础测试", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>大致水平</b></div><svg><polyline points=""/></svg></div></div>`,
+    b: `<p>约 30 题，最多 50 题。</p><p>先跳级出题，找到大致水平；再在拿不准的级别反复确认，估算稳定后结束。</p>` },
+  { t: "进阶测试", ill: `<div class="vti-ill"><div class="lvs"><div class="lv sp"><span>1～3 级</span><b><i class="y">✓</i><i class="y">✓</i></b><em>抽查</em></div><div class="lv"><span>4 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>5 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>6 级</span><b><i class="y">✓</i><i class="n">✗</i><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>7 级</span><b><i class="n">✗</i><i class="y">✓</i><i class="n">✗</i><i class="n">✗</i><i class="y">✓</i></b></div><div class="lv"><span>8 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="lv"><span>9 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="end">结束</div></div></div>`,
+    b: `<p>照 VST 的做法逐级测试：每级先出 3 题，结果不明确时追加到 5 题、10 题。</p><p>做过基础测试的，从相应水平往下 3 级开始；更低的级别只抽查。连续几级基本不认识时结束，最多 120 题。</p>` },
+  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="16%"></i><em>约 30 题</em></div><div class="r"><span>进阶</span><i data-w="38%"></i><em>最多 120 题</em></div></div></div>`,
+    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>题量</span><div>约 30 题</div><div>最多 120 题</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>建议先做基础测试，再做进阶测试。</p>` },
   { t: "如实作答", ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">没有把握……</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">接受</div><div class="o">拒绝</div><div class="o">推迟<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
-    b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p>` },
-  { t: "测试类型", ill: `<div class="vti-ill"><div class="ty"><div class="r"><span>基础</span><i data-w="22%"></i><em>约 30 题</em></div><div class="r"><span>进阶</span><i data-w="58%"></i><em>约 100 题</em></div><div class="r"><span>词库</span><i data-w="40%" class="dash"></i><em>按所选词库</em></div></div></div>`,
-    b: `<div class="types"><div><b>基础测试</b><span>约 30 题，快速估算大致词汇量</span></div><div><b>进阶测试</b><span>约 100 题，结果更准确</span></div><div><b>词库测试</b><span>针对所选词库，用于筛除熟词</span></div></div>` },
+    b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>答错的题会扣除猜对的可能，猜测不会提高结果。</p>` },
+  { t: "测试结果", ill: `<div class="vti-ill"><div class="res"><div class="bars"><i data-h="92%"></i><i data-h="88%"></i><i data-h="80%"></i><i data-h="64%"></i><i data-h="40%"></i><i data-h="18%"></i><i data-h="6%"></i></div><div class="sum"><div class="num">5,200</div><div class="lvl">日常交流基本没有障碍</div><div class="add">＋ 加入单词本</div></div></div></div>`,
+    b: `<p>作答情况：各词频段的题数和正确率，可查看每个词，答错和没有把握的词可一键加入单词本。</p><p>词汇量：附水平解读，包括能做到什么、对应的学段和考试、相当于母语者的水平。</p><p>之后可按测验结果推荐词库、去除词库中的熟词。</p>` },
   { t: "开始测试", ill: `<div class="vti-ill ill6">${vtChar()}</div>`,
     b: `<div class="vti-pick"><b>基础测试</b><p>${TEST_DESC.basic}</p><button class="big" data-m="basic">开始基础测试</button></div><div class="vti-pick"><b>进阶测试</b><p>${TEST_DESC.adv}</p><button class="big" data-m="adv">开始进阶测试</button></div>` },
 ];
@@ -1957,12 +1961,17 @@ function openVtIntro() {
       const seq = [[0.88, 1], [0.72, 1], [0.55, 1], [0.38, 0], [0.47, 1], [0.42, 0], [0.48, 1], [0.45, 0]], W = ad.clientWidth, H = ad.clientHeight, pts = [];
       seq.forEach(([y, ok], k) => T(() => { const x = (k + 0.5) / seq.length * W, yy = y * H; const p = document.createElement("span"); p.className = "pt " + (ok ? "y" : "n") + (rm ? " on" : ""); p.textContent = ok ? "✓" : "✗"; p.style.left = x + "px"; p.style.top = yy + "px"; ad.append(p); if (!rm) requestAnimationFrame(() => p.classList.add("on")); pts.push(x + "," + yy); pl.setAttribute("points", pts.join(" ")); }, 300 + k * 420));
       T(() => { band.style.opacity = 1; }, 300 + seq.length * 420); loop(() => anims[2](s), 300 + seq.length * 420 + 2600); },
+    s => { const rs = $$(".lv", s), e = $(".end", s); $$(".lv i", s).forEach(i => i.classList.remove("on")); rs.forEach(r => r.classList.remove("on")); e.classList.remove("on");
+      let t = 300; rs.forEach(r => { T(() => r.classList.add("on"), t); $$("i", r).forEach((i, k) => T(() => i.classList.add("on"), t + 120 + k * 110)); t += 260 + $$("i", r).length * 110; });
+      T(() => e.classList.add("on"), t + 100); loop(() => anims[3](s), t + 2600); },
+    s => { const bars = $$(".ty i", s); bars.forEach(b => { b.style.width = 0; }); $$(".ty .r", s).forEach((r, k) => { r.style.transitionDelay = (rm ? 0 : k * 0.15) + "s"; }); T(() => s.classList.add("go"), 150);
+      T(() => bars.forEach(b => { b.style.width = b.dataset.w; }), 500); if (!rm) { T(() => { s.classList.remove("go"); bars.forEach(b => { b.style.width = 0; }); }, 4600); loop(() => anims[4](s), 5200); } },
     s => { const th = $(".think", s), dots = $$(".td i", s), x = $(".x path", s), c = $(".c path", s);
       [x, c].forEach(p => { p.style.transition = "none"; p.style.strokeDashoffset = 260; }); th.style.opacity = 0; th.style.transform = "scale(.6)"; dots.forEach(d => { d.style.opacity = 0; });
       dots.forEach((d, k) => T(() => { d.style.opacity = 1; }, 400 + k * 220)); T(() => { th.style.opacity = 1; th.style.transform = "none"; }, 1100);
-      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; }, 2000); T(() => { c.style.strokeDashoffset = 0; }, 2800); loop(() => anims[3](s), 6000); },
-    s => { const bars = $$(".ty i", s); bars.forEach(b => { b.style.width = 0; }); $$(".ty .r", s).forEach((r, k) => { r.style.transitionDelay = (rm ? 0 : k * 0.15) + "s"; }); T(() => s.classList.add("go"), 150);
-      T(() => bars.forEach(b => { b.style.width = b.dataset.w; }), 500); if (!rm) { T(() => { s.classList.remove("go"); bars.forEach(b => { b.style.width = 0; }); }, 4600); loop(() => anims[4](s), 5200); } },
+      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; }, 2000); T(() => { c.style.strokeDashoffset = 0; }, 2800); loop(() => anims[5](s), 6000); },
+    s => { const bs = $$(".res .bars i", s), sm = $(".res .sum", s); bs.forEach(b => { b.style.height = 0; }); sm.classList.remove("on");
+      bs.forEach((b, k) => T(() => { b.style.height = b.dataset.h; }, 300 + k * 120)); T(() => sm.classList.add("on"), 300 + bs.length * 120 + 200); loop(() => anims[6](s), 300 + bs.length * 120 + 3800); },
   ];
   const go = (i, anim = true) => {
     idx = Math.max(0, Math.min(N - 1, i)); const W = vp.clientWidth;

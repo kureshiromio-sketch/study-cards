@@ -666,6 +666,38 @@ html[data-skin="dog"] .vti-char { background-image: url(icons/dog/mascot.svg); a
 .login-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 0; color: var(--accent); text-decoration: none; font-size: 14px; font-weight: 600; border-radius: 10px; }
 .login-row span { font-size: 18px; line-height: 1; }
 /* 测试选择页：照介绍最后一页的卡片（创始人 2026-12-16） */
+/* 介绍第二版（2026-12-16）：进阶测试逐级、两种测试对比、测试结果 */
+.vti-ill.sm { height: 96px; }
+.vti .vti-ill.sm .ty { inset: 0 16px; display: flex; flex-direction: column; justify-content: center; gap: 10px; } .vti .vti-ill.sm .ty .r { margin: 0; }
+.vti .vti-ill.sm .ty { inset: 18px 16px; }
+.vti .lvs { position: absolute; inset: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.vti .lvs .lv { display: flex; align-items: center; gap: 8px; height: 18px; opacity: 0; transform: translateX(-10px); transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.3,1.2); }
+.vti .lvs .lv.on { opacity: 1; transform: none; }
+.vti .lvs .lv span { flex: 0 0 44px; font-size: 11px; color: var(--muted); text-align: right; }
+.vti .lvs .lv b { display: flex; gap: 4px; }
+.vti .lvs .lv i { width: 16px; height: 16px; border-radius: 50%; font-style: normal; font-size: 10px; font-weight: 900; color: #fff; display: flex; align-items: center; justify-content: center; transform: scale(0); transition: transform .28s cubic-bezier(.2,.9,.3,1.5); }
+.vti .lvs .lv i.on { transform: scale(1); }
+.vti .lvs .lv i.y { background: #1FA971; } .vti .lvs .lv i.n { background: #E0573C; }
+.vti .lvs .lv i:nth-child(4) { margin-left: 6px; }
+.vti .lvs .lv.sp { opacity: 0; } .vti .lvs .lv.sp.on { opacity: .6; }
+.vti .lvs .lv em { font-style: normal; font-size: 11px; color: var(--muted); }
+.vti .lvs .end { position: absolute; right: 0; bottom: 0; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--card); border-radius: 10px; padding: 3px 10px; opacity: 0; transform: scale(.7); transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.3,1.5); }
+.vti .lvs .end.on { opacity: 1; transform: none; }
+.vti .cmp { display: grid; grid-template-columns: 2.6em 1fr 1fr; gap: 0 10px; margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
+.vti .cmp > * { padding: 7px 0; border-top: 1px solid var(--line); }
+.vti .cmp > :nth-child(-n+3) { border-top: 0; padding-top: 0; }
+.vti .cmp b { font-size: 15px; color: var(--accent); }
+.vti .cmp span { color: var(--muted); font-size: 13px; }
+.vti .res { position: absolute; inset: 14px 16px; display: flex; gap: 14px; }
+.vti .res .bars { flex: 0 0 44%; display: flex; align-items: flex-end; gap: 5px; border-bottom: 1.5px solid var(--line); }
+.vti .res .bars i { flex: 1; height: 0; border-radius: 5px 5px 0 0; background: var(--btn); transition: height .5s cubic-bezier(.2,.8,.3,1); }
+.vti .res .bars i:nth-child(n+5) { background: #7CBCFF; }
+.vti .res .sum { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; opacity: 0; transform: translateY(8px); transition: opacity .4s, transform .45s cubic-bezier(.2,.9,.3,1.2); }
+.vti .res .sum.on { opacity: 1; transform: none; }
+.vti .res .num { font-size: 30px; font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -.02em; }
+.vti .res .lvl { font-size: 12px; line-height: 1.4; }
+.vti .res .add { align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--card); border-radius: 10px; padding: 3px 10px; }
+@media (max-height: 700px) { .vti-ill.sm { height: 72px; } .vti .cmp { font-size: 13px; } .vti .cmp > * { padding: 5px 0; } }
 .vti-sc.vt-sel { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .vt-sel .vti-char { animation: none; transform: scaleX(-1); } html[data-skin="dog"] .vt-sel .vti-char { transform: none; } }
 /* Demo 版「从头开始」行（#123）：按钮做成和其他设置行一样 */
