@@ -160,7 +160,8 @@ function refit(bank, T) {
   T.th = emTheta(T.segs, T.opt);
   if (T.units) for (const u of T.units) { if (!u.ws.length) continue; let m = 0; for (const [sI, wt] of u.sw) { const own = u.sc.get(sI); m += wt * moments(postW(T.segs[sI].m0, T.segs[sI].cnt.map((x, k) => x - own[k]), T.th, T.opt)).mean; } u.m0 = m; }
   T.since = 0;
-  if (T.kind === "basic" && T.used >= KINDS.basic.first) { T.prevEx = T.curEx; T.curEx = widthNow(T).ex; T.fitAt = T.used; } // 停止条件：相邻两次拟合的估计
+  // 停止条件：只在第 10、15、20… 题（每 step 题）记一次估计，和 step 题前的那次比。顶栏实时范围、「查看当前结果」也会重新拟合，那些不算（否则变成和 1 题前比）
+  if (T.kind === "basic" && T.used >= KINDS.basic.first && (T.used - KINDS.basic.first) % KINDS.basic.step === 0 && T.fitAt !== T.used) { T.prevEx = T.curEx; T.curEx = widthNow(T).ex; T.fitAt = T.used; }
 }
 const units = T => T.units || T.segs;
 export const guessRate = T => T.th.b[0] + T.th.b[1];

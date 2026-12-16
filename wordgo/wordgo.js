@@ -2146,6 +2146,11 @@ function testPct(cur) {
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
 }
 const TEST_LIMIT = 5; // 基础、进阶测试每题限时（秒，#141，创始人 2026-12-16「先五秒钟上线试一下」）
+// 倒计时圈的颜色（#141，创始人 2026-12-17）：按已过时间从绿到黄再到红连续变化（RGB 线性），浅色、深色各一组
+const TT_COL = { light: ["#1FA971", "#FFC531", "#E5484D"], dark: ["#5EE0A8", "#FFC531", "#FF7A85"] };
+const ttRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const ttMix = (a, b, t) => { const x = ttRgb(a), y = ttRgb(b); return "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",") + ")"; };
+const ttColAt = f => { const c = TT_COL[document.documentElement.dataset.theme === "dark" ? "dark" : "light"]; return f < 0.5 ? ttMix(c[0], c[1], f / 0.5) : ttMix(c[1], c[2], (f - 0.5) / 0.5); };
 function showTestItem() {
   const cur = test; if (!cur || view.name !== "test") return;
   const bank = cur.bank;
@@ -2166,7 +2171,7 @@ function showTestItem() {
   const timed = cur.kind === "basic" || cur.kind === "adv"; // 每题限时 TEST_LIMIT 秒（#141）：时间到记「不认识」（另记超时），自动下一题
   const lr = cur.kind === "basic" ? V21.liveRange(bank, cur.T) : null; // 基础测试：顶栏实时显示预计词汇量（照百词斩）
   V().innerHTML = `${lr ? `<div class="test-est">预计词汇量：${lr.lo} ~ ${lr.hi}</div>` : cur.kind === "basic" ? `<div class="test-est">预计词汇量：—</div>` : ""}<div class="progress"><div style="width:${pct}%"></div></div>
-    <div class="card test-card"><div class="test-word">${head}</div>${timed ? `<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>` : ""}${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
+    <div class="card test-card"><div class="test-word">${head}</div>${timed ? `<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-rip" cx="18" cy="18" r="15"/><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>` : ""}${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
       <div class="ask">${q.field === "read" ? "请选择读音" : "请选择意思"}</div>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>
@@ -2176,17 +2181,23 @@ function showTestItem() {
   const card = $(".test-card");
   // 倒计时（#141）：只在这一题显示、没作答、页面在前台时走；切到后台暂停，回来接着走
   const tm = timed ? { left: TEST_LIMIT * 1000, last: performance.now(), raf: 0 } : null;
-  const fg = tm && $(".tt-fg", card);
+  const fg = tm && $(".tt-fg", card), rip = tm && $(".tt-rip", card);
+  if (fg) fg.style.stroke = ttColAt(0);
+  // 光晕：从圈边向外散开就消失，只是提示，圈本身大小不变；减少动态时不出
+  const ripple = (dr, op, ms, f) => { if (!rip || !rip.animate || reduceMotion()) return; rip.style.stroke = ttColAt(f); rip.animate([{ r: 15, opacity: op, strokeWidth: 2.5 }, { r: 15 + dr, opacity: 0, strokeWidth: 1 }], { duration: ms, easing: "cubic-bezier(.2,.8,.2,1)" }); };
   const tick = () => {
     if (!tm || test !== cur || cur.pend !== it || card.dataset.done || !card.isConnected) return;
     const now = performance.now(), d = now - tm.last; tm.last = now; if (!document.hidden && d < 250) tm.left -= d; // 隔太久才跑到（切后台、锁屏）这段不算
-    if (fg) fg.style.strokeDashoffset = String(100 * Math.max(0, tm.left) / (TEST_LIMIT * 1000));
+    const f = 1 - Math.max(0, tm.left) / (TEST_LIMIT * 1000); // 已过时间的比例
+    if (fg) { fg.style.strokeDashoffset = String(100 * (1 - f)); fg.style.stroke = ttColAt(f); }
+    if (!tm.warned && tm.left <= 1500 && tm.left > 0) { tm.warned = true; ripple(4, 0.45, 600, f); } // 剩 1.5 秒：一次很淡的光晕
     if (tm.left <= 0) return answerIt(3, null, null, true);
     tm.raf = requestAnimationFrame(tick);
   };
   const answerIt = (o, b, ev, timeout = false) => {
     if (!V21.answer(bank, cur.T, it, o, timeout ? TEST_LIMIT : (performance.now() - cur.t0) / 1000)) return;
     card.dataset.done = 1; if (tm) cancelAnimationFrame(tm.raf); card.classList.toggle("t-out", timeout);
+    if (timeout && fg) { fg.style.strokeDashoffset = "0"; fg.style.stroke = ttColAt(1); ripple(6, 0.6, 700, 1); } // 时间到：走满变红，再泛一圈稍明显的光晕
     // 作答情况（#136）：记下正确意思和答错时选的那一项，写进测试记录的作答日志；to = 超时（#141）
     (cur.ansX ||= {})[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r, to: timeout ? 1 : 0 };
     // 每题对错反馈（#131，和刷题一样）：答对变绿 + 答对音，0.8 秒后下一题；答错变红 + 答错音、标出正确选项，约 1.5 秒后下一题；
