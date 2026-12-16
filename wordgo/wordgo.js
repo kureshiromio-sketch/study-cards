@@ -2194,30 +2194,81 @@ const LV_REFS = [
   b:'考生应掌握 5,500 个左右的单词。',
   n:'国内大纲按「单词」数，一个词族通常包含好几个单词，和词族数不能直接比。四级、六级、专八的现行官方文件里没有找到词汇数字，所以只写学段名。'},
 ];
-const lvBandOf = v => LV_BANDS.findIndex(b => v >= b.lo && v < b.hi);
+// 日语、韩语（按单词计；没有的格子不放进数据，整行不显示）
+const LV_JA_BANDS = [
+ {lo:0,hi:800,rg:'800 以下',say:'能打招呼，认识最基础的词',jlpt:'不到 N5',cefr:'不到 A1'},
+ {lo:800,hi:1500,rg:'800～1,500',say:'能看懂简单的句子，应付买东西、问路',cn:'高中日语入门',jlpt:'N5～N4',cefr:'A1～A2'},
+ {lo:1500,hi:3500,rg:'1,500～3,500',say:'能就熟悉的日常话题和人交流',cn:'高中日语',jlpt:'N4～N3',cefr:'A2～B1'},
+ {lo:3500,hi:6000,rg:'3,500～6,000',say:'日常交流基本没有障碍，能表达自己的想法',jlpt:'N3～N2',cefr:'B1～B2'},
+ {lo:6000,hi:10000,rg:'6,000～10,000',say:'能看懂大部分新闻和日剧，能在日本上学、工作',jlpt:'N2～N1',cefr:'B2～C1'},
+ {lo:10000,hi:15000,rg:'10,000～15,000',say:'能比较流畅地读小说和专业文章',jlpt:'N1',cefr:'C1'},
+ {lo:15000,hi:1e9,rg:'15,000 以上',say:'读写接近日本小学高年级学生',jlpt:'N1 以上',cefr:'C1 以上',nat:'接近日本小学六年级学生（约 1.8 万～1.9 万词）',natRes:'接近日本小学六年级学生'},
+];
+const LV_JA_REFS = [
+ {t:'国際交流基金・日本国際教育支援協会. (2009). 『新しい「日本語能力試験」ガイドブック』.',
+  b:'旧考试出题标准：4 级约 800 词、3 级约 1,500 词、2 级约 6,000 词、1 级约 10,000 词。新考试 N5≈旧 4 级、N4≈旧 3 级、N3 在旧 2 级和 3 级之间、N2≈旧 2 级、N1 略高于旧 1 级（另见官网新旧对照表）。',
+  n:'新考试官方不再公布词汇数，表里是按新旧对照推的。'},
+ {t:'日本語能力試験 公式サイト. 「CEFR レベル参考表示」（2024 年起印在成绩单上）.',
+  b:'N5 80 分以上为 A1，N4 90 分以上为 A2，N2 112 分以上为 B2，N1 142 分以上为 C1。',
+  n:'没有 C2。表里是按「考过这一级」粗略对应的。'},
+ {t:'藤田早苗ほか. (2020). 「小・中・高校生の語彙数調査および単語親密度との関係分析」. 『言語処理学会第 26 回年次大会発表論文集』, 355–358.',
+  b:'日本小学六年级词汇量中位数约 1.8 万～1.9 万词，高二约 3.6 万～3.8 万词。',
+  n:'这项研究的数词方法和我们不一样（它的词表收了很多复合词），所以只在 1.5 万以上给一个参照，更低的没有可靠数据，不显示。'},
+ {t:'中华人民共和国教育部.《普通高级中学日语课程标准（实验）》.',
+  b:'在义务教育基础上「再学习 1500 个常用词，掌握其中 1000 个」。',
+  n:'这是旧的实验版。现行版和高考日语、大学日语四六级、日语专业四八级的词汇数还没找到官方原文，所以其他档不显示国内学段。'},
+];
+const LV_KO_BANDS = [
+ {lo:0,hi:700,rg:'700 以下',say:'能打招呼，认识最基础的词',topik:'不到 1 级'},
+ {lo:700,hi:1800,rg:'700～1,800',say:'能做自我介绍、点餐购物，谈家人、爱好、天气',topik:'1～2 级'},
+ {lo:1800,hi:3500,rg:'1,800～3,500',say:'能打电话、提请求、使用公共设施',topik:'2～3 级'},
+ {lo:3500,hi:5700,rg:'3,500～5,700',say:'日常生活和社交基本没有障碍，能谈熟悉的社会话题',topik:'3～4 级'},
+ {lo:5700,hi:8000,rg:'5,700～8,000',say:'能看懂新闻里较容易的部分，能应付一般工作',topik:'4～5 级'},
+ {lo:8000,hi:10600,rg:'8,000～10,600',say:'能在一定程度上用韩语做研究和专业工作',topik:'5～6 级'},
+ {lo:10600,hi:1e9,rg:'10,600 以上',say:'能比较准确流畅地做专业工作，接近受过大学教育的母语者',topik:'6 级'},
+];
+const LV_KO_REFS = [
+ {t:'국립국어원. (2017–2018). 『국제 통용 한국어 표준 교육과정』（김정숙·이정희, 『새국어생활』 2018 年第 2 期）.',
+  b:'各级词汇 1 级 735、2 级 1,100、3 级 1,655、4 级 2,200、5 级 2,365、6 级 2,580；累计 1 级 735、2 级 1,835、3 级 3,490、4 级 5,690、5 级 8,055、6 级 10,635。',
+  n:'这套课程分 1～6 级，和 TOPIK 的 1～6 级大致平行，但官方没有写一一对应，所以是「大约」。TOPIK 和欧标没有官方对照，韩国母语者按年龄的词汇量也没有可靠的公开数据，所以韩语只列 TOPIK。'},
+ {t:'국립국제교육원. 한국어능력시험（TOPIK）등급별 평가 기준.',
+  b:'1 级约 800 个基础词，2 级约 1,500～2,000 词；各级能做到什么按官方评价标准写。',
+  n:'目前转引自维基百科 TOPIK 条目，还要到 TOPIK 官网核对原文。'},
+];
+// 每种语言：结果页各行、详情页各行（[名称, 内容, 参考序号]），缺的整行不显示
+const LV_LANGS = {
+  en: { bands: LV_BANDS, refs: LV_REFS, note: "按词族计，和测试一致。考试分数、母语年龄、国内学段都是大约的对照。",
+    res: b => [["国内学段", b.cn], ["考试", `雅思 ${b.ielts} · 托福 ${b.toefl} · 欧标 ${b.cefr}`], ["相当于", b.natRes || b.nat.replace("母语", "英语母语")]],
+    det: b => [["国内学段", b.cn, b.cnR], ["欧标", b.cefr, b.cefrR], ["雅思", b.ielts, b.ieltsR], ["托福", b.toefl + (b.toeflOld ? `（旧版${b.toeflOld}）` : ""), b.toeflR], ["母语对照", b.nat, b.natR]], sayR: b => b.sayR },
+  ja: { bands: LV_JA_BANDS, refs: LV_JA_REFS, note: "按单词计，和测试一致。考试等级、母语对照都是大约的对照。",
+    res: b => [["国内学段", b.cn], ["考试", `日语能力考试 ${b.jlpt} · 欧标 ${b.cefr}`], ["相当于", b.natRes]],
+    det: b => [["国内学段", b.cn, [4]], ["日语能力考试", b.jlpt, [1]], ["欧标", b.cefr, [2]], ["母语对照", b.nat, [3]]], sayR: () => [] },
+  ko: { bands: LV_KO_BANDS, refs: LV_KO_REFS, note: "按单词计，和测试一致。考试等级是大约的对照。",
+    res: b => [["考试", `韩国语能力考试（TOPIK）${b.topik}`]], det: b => [["TOPIK", b.topik, [1]]], sayR: () => [2] },
+};
+const lvL = () => LV_LANGS[curLang] || LV_LANGS.en;
+const lvBandOf = v => lvL().bands.findIndex(b => v >= b.lo && v < b.hi);
 const lvVal = r => r.lo != null && r.hi != null && rangeOnly(r) ? (r.lo + r.hi) / 2 : r.est; // 只显示范围时用中间值落档
 function lvCardHTML(r) {
-  const b = LV_BANDS[lvBandOf(lvVal(r))]; if (!b) return "";
+  const L = lvL(), b = L.bands[lvBandOf(lvVal(r))]; if (!b) return "";
   return `<div class="card lv"><div class="say">${b.say}</div>
-    <div class="lvkv"><span>国内学段</span><b>${b.cn}</b></div>
-    <div class="lvkv"><span>考试</span><b>雅思 ${b.ielts} · 托福 ${b.toefl} · 欧标 ${b.cefr}</b></div>
-    <div class="lvkv"><span>相当于</span><b>${b.natRes || b.nat.replace("母语", "英语母语")}</b></div>
+    ${L.res(b).filter(x => x[1]).map(x => `<div class="lvkv"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}
     <button class="lv-more" id="lv-more">了解更多<i>›</i></button></div>`;
 }
 // 详情页：从右推入（加一条浏览记录，返回键回结果页），自己那一档高亮并滚到；[n] 跳到参考资料并展开
 let closeLvd = null;
 function openLevels(v) {
   if (closeLvd) return;
-  const me = lvBandOf(v), rm = reduceMotion();
+  const me = lvBandOf(v), rm = reduceMotion(), L = lvL();
   const rf = a => a.map(n => `<sup class="rf" data-r="${n}">[${n}]</sup>`).join("");
   const el = document.createElement("div"); el.className = "lvd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "词汇量水平对照");
   el.innerHTML = `<div class="lvd-top"><button class="lvd-back" aria-label="返回">‹</button><h1>词汇量水平对照</h1></div>
-    <div class="lvd-in"><div class="note">按词族计，和测试一致。考试分数、母语年龄、国内学段都是大约的对照。</div>
-    ${LV_BANDS.map((b, i) => `<div class="card lvband${i === me ? " me" : ""}" id="lvb${i}"><div class="h"><span class="rg">${b.rg}</span>${i === me ? `<span class="lvtag">你的水平</span>` : ""}</div>
-      <div class="say">${b.say}${rf(b.sayR)}</div>
-      <dl><dt>国内学段</dt><dd>${b.cn}${rf(b.cnR)}</dd><dt>欧标</dt><dd>${b.cefr}${rf(b.cefrR)}</dd><dt>雅思</dt><dd>${b.ielts}${rf(b.ieltsR)}</dd><dt>托福</dt><dd>${b.toefl}${b.toeflOld ? `（旧版${b.toeflOld}）` : ""}${rf(b.toeflR)}</dd><dt>母语对照</dt><dd>${b.nat}${rf(b.natR)}</dd></dl></div>`).join("")}
+    <div class="lvd-in"><div class="note">${L.note}</div>
+    ${L.bands.map((b, i) => `<div class="card lvband${i === me ? " me" : ""}" id="lvb${i}"><div class="h"><span class="rg">${b.rg}</span>${i === me ? `<span class="lvtag">你的水平</span>` : ""}</div>
+      <div class="say">${b.say}${rf(L.sayR(b) || [])}</div>
+      <dl>${L.det(b).filter(x => x[1]).map(x => `<dt>${x[0]}</dt><dd>${x[1]}${rf(x[2] || [])}</dd>`).join("")}</dl></div>`).join("")}
     <h3 class="sec">参考资料</h3>
-    <div class="card refs">${LV_REFS.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p><b>依据：</b>${r.b}</p><p><b>注意：</b>${r.n}</p></div></div></div>`).join("")}</div></div>`;
+    <div class="card refs">${L.refs.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p><b>依据：</b>${r.b}</p><p><b>注意：</b>${r.n}</p></div></div></div>`).join("")}</div></div>`;
   document.body.append(el);
   const main = $("main"), anim = (n, k, o) => rm ? null : n.animate(k, o);
   anim(el, [{ transform: "translateX(100%)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" });
@@ -2251,7 +2302,7 @@ function showTestResult(r) {
   const b = bookById(conf().book);
   V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${rangeOnly(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
       ${rangeOnly(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}</div>
-    ${curLang === "en" ? lvCardHTML(r) : ""}
+    ${lvCardHTML(r)}
     ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">按测验结果去除</button>` : ""}
     <button id="to-books" class="${r.kind !== "basic" && b && curLang !== "ja" ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
     ${r.kind === "basic" ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}${repeatsHTML(r)}`;
