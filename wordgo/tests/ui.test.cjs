@@ -1673,6 +1673,13 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T94 英语页右滑到韩语页', await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))) === 2);
     await drag(80, 300); await p.waitForTimeout(800);
     ok('T94 右滑回到日语页', await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))) === 1);
+    // 转过一圈后方向不反（创始人 09:27）：往前连翻 4 次页码 1→2→0→1→2，每次新页都从右边盖上来；往后连翻 4 次反过来
+    const seq = []; for (const [a, b2] of [[320, 100], [320, 100], [320, 100], [320, 100], [100, 320], [100, 320], [100, 320], [100, 320]]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a, y: 300, id: 1 }] }); for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a + (b2 - a) * i / 8, y: 300, id: 1 }] }); await p.waitForTimeout(16); }
+      const inc = await p.evaluate(() => [...document.querySelectorAll('.hl-pg')].filter(x => x.style.visibility !== 'hidden').map(x => +(/translateX\((-?[\d.]+)px/.exec(x.style.transform) || [0, 0])[1]));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(800);
+      seq.push([await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))), Math.max(...inc) > 100]); }
+    ok('T94 转过一圈后再翻方向不反：往前 2→0→1→2→0、往后 2→1→0→2', seq.map(x => x[0]).join() === '2,0,1,2,1,0,2,1' && seq.slice(0, 4).every(x => x[1]), JSON.stringify(seq));
     await p.click('#hello-start'); await p.waitForSelector('.onb h2', { timeout: 20000 });
     const q1 = await p.evaluate(() => ({ h: document.querySelector('.onb h2').textContent, lang: localStorage.getItem('wg_lang'), n: document.querySelectorAll('.onb-opt').length, last: document.querySelector('.onb-opt:last-of-type')?.textContent }));
     ok('T94 在日语页点 Start：换成日语，直接进日语的问题（不再出一次欢迎页）；每题最后一项「以后再说」', /日语基础/.test(q1.h) && q1.lang === 'ja' && q1.n === 6 && /以后再说/.test(q1.last), JSON.stringify(q1));

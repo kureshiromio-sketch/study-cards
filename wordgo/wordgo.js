@@ -1528,7 +1528,8 @@ const HELLO_PAT = {
   lines: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><line x1="0" y1="0" x2="0" y2="28" stroke="currentColor" stroke-width="2"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
   waves: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 24a24 24 0 0 1 48 0M8 24a16 16 0 0 1 32 0M16 24a8 8 0 0 1 16 0M-24 12a24 24 0 0 1 48 0M24 12a24 24 0 0 1 48 0" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
   grid: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="36" height="36" patternUnits="userSpaceOnUse"><rect x="6" y="6" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="18" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>` };
-// 翻页音「呼——咚」+ 18ms 震动（只在翻页成功时）
+// 翻页音「呼」+ 18ms 震动（只在翻页成功时）。音量按手机外放能听到的响度统一：系数 2.72，输出经限幅（阈值 −6dB、比 12）（#121 09:25）；落定音创始人还在选，暂不加
+let helloLim = null;
 function helloThud() {
   try {
     window.__sfx = (window.__sfx || []).concat("hello-page");
@@ -1538,15 +1539,12 @@ function helloThud() {
     audioCtx ||= new AC();
     const run = () => {
       const a = audioCtx, t = a.currentTime + 0.005, len = Math.ceil(a.sampleRate * 0.32);
+      if (!helloLim || helloLim.context !== a) { helloLim = a.createDynamicsCompressor(); helloLim.threshold.value = -6; helloLim.knee.value = 6; helloLim.ratio.value = 12; helloLim.attack.value = 0.002; helloLim.release.value = 0.12; helloLim.connect(a.destination); }
       const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       const n = a.createBufferSource(); n.buffer = buf; const f = a.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.8;
       f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.32);
-      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-      n.connect(f); f.connect(g); g.connect(a.destination); n.start(t); n.stop(t + 0.34);
-      const o = a.createOscillator(), og = a.createGain(); o.type = "sine";
-      o.frequency.setValueAtTime(140, t + 0.22); o.frequency.exponentialRampToValueAtTime(70, t + 0.42);
-      og.gain.setValueAtTime(0.0001, t + 0.22); og.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.235); og.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-      o.connect(og); og.connect(a.destination); o.start(t + 0.22); o.stop(t + 0.47);
+      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * 2.72 * vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      n.connect(f); f.connect(g); g.connect(helloLim); n.start(t); n.stop(t + 0.34);
     };
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}
