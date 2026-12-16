@@ -2252,11 +2252,26 @@ function showTestResult(r) {
     ${curLang === "en" ? lvCardHTML(r) : ""}
     ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">按测验结果去除</button>` : ""}
     <button id="to-books" class="${r.kind !== "basic" && b && curLang !== "ja" ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
-    ${r.kind === "basic" ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}`;
+    ${r.kind === "basic" ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}${repeatsHTML(r)}`;
+  $("#rep-more")?.addEventListener("click", () => { const d = $("#rep-list"); d.hidden = !d.hidden; });
   $("#lv-more")?.addEventListener("click", () => openLevels(lvVal(r)));
   $("#to-books").onclick = () => { location.hash = "#/lex"; };
   $("#to-adv")?.addEventListener("click", () => { location.hash = "#/test/adv"; });
   $("#to-remove")?.addEventListener("click", () => { location.hash = `#/book/${encodeURIComponent(r.book || b.id)}/remove`; });
+}
+
+// Demo 版临时排查（2026-12-16，创始人报「这次进阶有近 20 个词以前测过」）：结果页列出本次和以前测试（同一题库）重复的词、各在哪几次出现过；查清后去掉
+function repeatsHTML(r) {
+  if (!window.__DEMO_ENV__ || !r?.obs || (r.kind !== "basic" && r.kind !== "adv")) return "";
+  const wordsOf = x => String(x.obs || "").split("\n").filter(Boolean).map(l => l.split("\t")[0]);
+  const mine = wordsOf(r), dupIn = mine.length - new Set(mine).size;
+  const others = v3Tests().filter(x => x.bank === r.bank && x.testId !== r.testId && x.obs);
+  const sameId = v3Tests().filter(x => x.testId === r.testId).length; // 同一次测试存了几份（应为 1）
+  const seen = new Map(); for (const x of others) for (const w of new Set(wordsOf(x))) { if (!seen.has(w)) seen.set(w, []); seen.get(w).push(x); }
+  const hit = [...new Set(mine)].filter(w => seen.has(w));
+  const when = x => `${TEST_KINDS[x.kind] || x.kind} ${new Date(x.completedAt || 0).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+  return `<div class="card" style="margin-top:10px"><button id="rep-more" class="ghost" style="width:100%">本次 ${mine.length} 题里有 ${hit.length} 个词在以前的 ${others.length} 次测试里出现过${dupIn ? `；本次内部重复 ${dupIn} 个` : ""}${sameId !== 1 ? `；这次测试存了 ${sameId} 份` : ""}</button>
+    <div id="rep-list" hidden>${hit.map(w => `<div class="muted" style="margin-top:6px"><b>${esc(w)}</b>：${seen.get(w).map(when).join("、")}</div>`).join("") || `<div class="muted">没有</div>`}</div></div>`;
 }
 
 // ---------- 单词本（底部 tab）：只放用户自己的生词 ----------
