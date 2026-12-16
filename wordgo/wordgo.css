@@ -389,6 +389,9 @@ body.studying #view { overflow-x: clip; }
 #toast { z-index: 40; }
 /* 学习卡片 v3：第 1 栏首行释义 + 眼睛，展开后虚线下面是词典释义 */
 .mean-first { flex: 1; min-width: 0; font-size: calc(15px * var(--fs, 1)); font-weight: 600; color: var(--c-ink); }
+/* 英语浓缩释义（#143）：整行正常字重，核心字加粗 */
+.mean-brief { font-weight: 400; line-height: 1.6; }
+.mean-brief b { font-weight: 700; }
 .mean-eye { color: var(--c-sub); }
 .mean-eye[aria-expanded="true"] { color: var(--c-pri); }
 .wgrp .mean-more { border-top: 1px dashed var(--c-line); margin-top: 6px; padding-top: 6px; }
