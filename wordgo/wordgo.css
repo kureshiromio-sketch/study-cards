@@ -666,6 +666,38 @@ html[data-skin="dog"] .vti-char { background-image: url(icons/dog/mascot.svg); a
 .login-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 0; color: var(--accent); text-decoration: none; font-size: 14px; font-weight: 600; border-radius: 10px; }
 .login-row span { font-size: 18px; line-height: 1; }
 /* 测试选择页：照介绍最后一页的卡片（创始人 2026-12-16） */
+/* 介绍第二版（2026-12-16）：进阶测试逐级、两种测试对比、测试结果 */
+.vti-ill.sm { height: 96px; }
+.vti .vti-ill.sm .ty { inset: 0 16px; display: flex; flex-direction: column; justify-content: center; gap: 10px; } .vti .vti-ill.sm .ty .r { margin: 0; }
+.vti .vti-ill.sm .ty { inset: 18px 16px; }
+.vti .lvs { position: absolute; inset: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.vti .lvs .lv { display: flex; align-items: center; gap: 8px; height: 18px; opacity: 0; transform: translateX(-10px); transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.3,1.2); }
+.vti .lvs .lv.on { opacity: 1; transform: none; }
+.vti .lvs .lv span { flex: 0 0 44px; font-size: 11px; color: var(--muted); text-align: right; }
+.vti .lvs .lv b { display: flex; gap: 4px; }
+.vti .lvs .lv i { width: 16px; height: 16px; border-radius: 50%; font-style: normal; font-size: 10px; font-weight: 900; color: #fff; display: flex; align-items: center; justify-content: center; transform: scale(0); transition: transform .28s cubic-bezier(.2,.9,.3,1.5); }
+.vti .lvs .lv i.on { transform: scale(1); }
+.vti .lvs .lv i.y { background: #1FA971; } .vti .lvs .lv i.n { background: #E0573C; }
+.vti .lvs .lv i:nth-child(4) { margin-left: 6px; }
+.vti .lvs .lv.sp { opacity: 0; } .vti .lvs .lv.sp.on { opacity: .6; }
+.vti .lvs .lv em { font-style: normal; font-size: 11px; color: var(--muted); }
+.vti .lvs .end { position: absolute; right: 0; bottom: 0; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--card); border-radius: 10px; padding: 3px 10px; opacity: 0; transform: scale(.7); transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.3,1.5); }
+.vti .lvs .end.on { opacity: 1; transform: none; }
+.vti .cmp { display: grid; grid-template-columns: 2.6em 1fr 1fr; gap: 0 10px; margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
+.vti .cmp > * { padding: 7px 0; border-top: 1px solid var(--line); }
+.vti .cmp > :nth-child(-n+3) { border-top: 0; padding-top: 0; }
+.vti .cmp b { font-size: 15px; color: var(--accent); }
+.vti .cmp span { color: var(--muted); font-size: 13px; }
+.vti .res { position: absolute; inset: 14px 16px; display: flex; gap: 14px; }
+.vti .res .bars { flex: 0 0 44%; display: flex; align-items: flex-end; gap: 5px; border-bottom: 1.5px solid var(--line); }
+.vti .res .bars i { flex: 1; height: 0; border-radius: 5px 5px 0 0; background: var(--btn); transition: height .5s cubic-bezier(.2,.8,.3,1); }
+.vti .res .bars i:nth-child(n+5) { background: #7CBCFF; }
+.vti .res .sum { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; opacity: 0; transform: translateY(8px); transition: opacity .4s, transform .45s cubic-bezier(.2,.9,.3,1.2); }
+.vti .res .sum.on { opacity: 1; transform: none; }
+.vti .res .num { font-size: 30px; font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -.02em; }
+.vti .res .lvl { font-size: 12px; line-height: 1.4; }
+.vti .res .add { align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--card); border-radius: 10px; padding: 3px 10px; }
+@media (max-height: 700px) { .vti-ill.sm { height: 72px; } .vti .cmp { font-size: 13px; } .vti .cmp > * { padding: 5px 0; } }
 .vti-sc.vt-sel { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .vt-sel .vti-char { animation: none; transform: scaleX(-1); } html[data-skin="dog"] .vt-sel .vti-char { transform: none; } }
 /* Demo 版「从头开始」行（#123）：按钮做成和其他设置行一样 */
@@ -783,12 +815,86 @@ html[data-theme="dark"] .lvd .lvband.me { background: #123A84; }
 @keyframes br-flip { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .brush-card.lean-yes { box-shadow: inset 0 0 0 2px var(--ok); }
 .brush-card.lean-no { box-shadow: inset 0 0 0 2px var(--bad); }
-.br-btns { display: flex; gap: 10px; margin-top: 4px; }
-.br-btns button { flex: 1; margin: 0; }
+.br-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.br-btns button { width: 100%; margin: 0; min-height: 48px; }
 @media (prefers-reduced-motion: reduce) { .brush-card.flipped .br-mean { animation: none; } }
 .brush-card.in-next, .brush-card.in-prev { animation: wg-float 420ms cubic-bezier(.2,.8,.3,1) 60ms backwards; }
 @media (prefers-reduced-motion: reduce) { .brush-card.in-next, .brush-card.in-prev { animation: none; } }
+/* 主页一屏放下、不上下滚动（创始人 2026-12-16）：加了「刷词」后压缩各区高度 */
+html[data-skin] body[data-page="home"] .est-card { padding-top: 6px; min-height: 0; }
+html[data-skin] body[data-page="home"] .est-card .est b { font-size: 46px; }
+html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card)::before { height: calc(var(--home-hero, 200px) + env(safe-area-inset-top)); }
+body[data-page="home"] .card { padding-top: 12px; padding-bottom: 12px; margin-bottom: 10px; }
+body[data-page="home"] .book-card .progress { margin: 8px 0; }
+body[data-page="home"] .book-card .stats:not(.big-stats) { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; font-size: 13px; }
+body[data-page="home"] .book-card .stats:not(.big-stats) b { font-size: 15px; }
+body[data-page="home"] .big-stats:not(.round-line) span { padding: 7px 12px; }
+body[data-page="home"] .big-stats:not(.round-line) b { font-size: 24px; }
+body[data-page="home"] .round-line { margin-top: 6px; }
+body[data-page="home"] .go-card button.big { min-height: 46px; font-size: 17px; margin-top: 8px; }
+body[data-page="home"] .big-stats:not(.round-line) span { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 12px; font-size: 14px; }
+body[data-page="home"] .big-stats:not(.round-line) b { display: inline; font-size: 24px; line-height: 1.2; }
+body[data-page="home"] .book-card #book-more { width: 40px; height: 40px; }
+body[data-page="home"] .book-card .book-name { margin-top: 0; margin-bottom: 0; }
+html[data-skin][data-theme] body[data-page="home"] .est-card { padding-bottom: 8px; }
+html[data-skin][data-theme] body[data-page="home"] .est-card .est b { font-size: 42px; }
+html[data-skin] body[data-page="home"]:not(.studying) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+html[data-skin="dog"] body[data-page="home"]:not(.studying), html[data-theme="dark"] body[data-page="home"]:not(.studying) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+body[data-page="home"] .go-card { margin-bottom: 0; }
+body[data-page="home"] .go-card button.big { min-height: 44px; }
+body[data-page="home"] main, body[data-page="home"] #view { padding-bottom: 0; }
+body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+
+/* #135 推荐词库、分册「学习」、主页词库名旁「更换」「学推荐」 */
+.band-row.band-fam, .band-table:has(.band-fam) .band-th { grid-template-columns: minmax(0, 2fr) minmax(0, .65fr) minmax(0, .85fr) auto; }
+.band-fam .b-go { min-height: 30px; padding: 2px 10px; font-size: 13px; margin: 0; white-space: nowrap; }
+.rec-box h3 { margin: 4px 0 2px; }
+.rec-box .rec-n { margin: 8px 0 4px; font-size: 15px; }
+.book-head .bk-acts { display: flex; gap: 6px; align-self: center; flex: none; }
+.book-head .bk-acts button { min-height: 32px; padding: 2px 10px; font-size: 13px; margin: 0; white-space: nowrap; }
+.book-head .grow .book-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.band-row.band-fam, .band-table:has(.band-fam) .band-th { grid-template-columns: minmax(0, 1.75fr) minmax(0, .6fr) minmax(0, 1fr) auto; gap: 6px; }
+.band-fam .b-rng small { font-size: 11.5px; }
+
+/* #136 作答情况 */
+.ans-card { padding-top: 4px; padding-bottom: 4px; }
+.ans-grp { border-bottom: 1px solid var(--line); }
+.ans-grp:last-child { border-bottom: 0; }
+.ans-h { display: grid; grid-template-columns: minmax(0, 1fr) auto 3.2em 1em; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); text-align: left; font-weight: 400; margin: 0; }
+.ans-h .b-rng { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.ans-h .b-rng b { font-size: 15px; }
+.ans-h .b-rng small { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ans-h .ans-n { font-size: 13px; white-space: nowrap; }
+.ans-h .b-p { font-weight: 700; color: var(--accent); text-align: right; }
+.ans-h .c { color: var(--muted); font-size: 18px; transition: transform .24s; }
+.ans-h.open .c { transform: rotate(90deg); }
+.ans-list { padding: 0 0 8px; }
+.ans-w { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+.ans-w .grow { flex: 1; min-width: 0; }
+.ans-w .grow .muted { font-size: 13px; }
+.ans-o { flex: none; text-align: right; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; max-width: 40%; }
+.ans-o small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.ans-o.o0 { color: var(--ok); } .ans-o.o1 { color: var(--bad); } .ans-o.o2, .ans-o.o3 { color: var(--muted); }
+.ans-w .vb-mark { position: static; flex: none; }
+#ans-add { margin-top: 0; }
+.ans-link { width: 100%; margin: 0 0 8px; }
 
 /* 基础测试顶栏预计词汇量、20 题后「查看当前结果」（2026-12-16 晚，照百词斩） */
 .test-est { font-size: 14px; color: var(--muted); margin: 0 2px 6px; font-variant-numeric: tabular-nums; }
 .test-fin { display: block; margin: 14px auto 0; font-size: 16px; }
+
+/* #137 本轮清单 */
+.rl-card { padding-top: 4px; padding-bottom: 4px; }
+.rl-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; text-align: left; padding: 10px 0; margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; color: var(--text); font-weight: 400; min-height: 0; }
+.rl-row:last-child { border-bottom: 0; }
+.rl-w { display: flex; align-items: center; gap: 8px; }
+.rl-w b { font-size: 17px; }
+.rl-w .tag { font-size: 11px; padding: 1px 8px; border-radius: 99px; }
+.rl-s { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.rl-s b { color: var(--text); }
+.rl-nav { display: flex; flex-direction: column; gap: 8px; }
+.rl-nav button { width: 100%; margin: 0; }
+
+/* 刷词卡片例句（#137） */
+.br-sent { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--text); }
+.br-sent b { color: var(--accent, inherit); }
