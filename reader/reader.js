@@ -27,7 +27,7 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 let audioCtx;
 const SOUNDS = {
   success: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
-  error: [[520, 0.05, 0.13, 0.11], [415, 0.20, 0.17, 0.11]], // 主体在 400Hz 以上（#128）
+  error: [[220, 0.05, 0.13, 0.11], [165, 0.20, 0.17, 0.11]],
   done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
 };
 // fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
