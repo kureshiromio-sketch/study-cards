@@ -2431,7 +2431,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 没测过：首页有「开始测试」和「跳过」', /开始测试/.test(await p.textContent('#view')) && /跳过/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/test'); await p.waitForSelector('#t-basic');
       const v = await p.textContent('#view');
-      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /逐级测试，最多 120 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
+      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /需先完成基础测试\s*通常不超过 80 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
       await p.click('#t-adv'); await p.waitForSelector('#t-need-basic');
       ok('T60 没做过基础测试点「开始进阶测试」：不出题，提示「请先完成基础测试」（创始人 2026-12-17）', /请先完成基础测试/.test(await p.textContent('#view')) && !(await p.$('.test-card')));
       await p.click('#t-need-basic'); await p.waitForSelector('.test-card .opt');
@@ -2473,7 +2473,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     { const { c, p } = await ctx({ items: noTestBase }); await slow(p);
       await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
       const n = await clickUntil(p, '.test-card .opt', '.est-big, #t-again');
-      const capB = E.KINDS.basic.fresh.on ? E.KINDS.basic.fresh.cap : E.KINDS.basic.cap; // 第一次测的新规则（最多 80 题）等创始人定，开关关着时照原来最多 50 题
+      const capB = E.KINDS.basic.fresh.on ? E.KINDS.basic.fresh.cap : E.KINDS.basic.cap; // 第一次测最多 80 题（创始人 2026-12-17 定）；开关关掉时照原来最多 50 题
       ok(`T61 乱答也出结果：显示数字，不出「测试结果不够可靠」（不超过基础测试的题数上限 ${capB}）`, !!(await p.$('.est-big')) && !(await p.$('#t-again')) && n <= capB, `题数=${n}`);
       ok('T61 写了测试记录', (await idbAll(p)).some(x => x.kind === 'wgv'));
       ok('T61 无脚本错误', !p.errors.length, p.errors.join(' | '));

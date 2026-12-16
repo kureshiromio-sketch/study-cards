@@ -22,8 +22,8 @@ export const KINDS = {
   // fresh（创始人 2026-12-17）：第一次测（30 天内没有基础或进阶结果、没有上次结果可接）时，最少 min 题、估计稳定就停、最多 cap 题；
   // 前 deepAt 题照常每级最多 perLv 题找边界，之后每级放宽到 deepLv 题，让题留在边界附近的几级来回加密（每级只许 4 题时，50 题以后多出的题只能跑到更高、完全不认识的级，结果不再变稳）
   // 不到 fresh.min 题时，只有作答一清二楚（有对有错的级不超过 clearLv 个：全点不认识、全对、边界很整齐）才照原来的规则 25 题起稳定就停，不用陪着做满 50 题
-  // fresh.on = false（2026-12-17）：「基础第一次测做多少题」创始人还没定，第一次测先照原来的规则（25 题起稳定就停、最多 50 题、答题模型不变）；她定了再打开
-  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, finishAt: 20, start: 3, perLv: 4, confEvery: 3, label: "基础测试", fresh: { on: false, min: 50, target: 55, cap: 80, deepAt: 30, deepLv: 10, clearLv: 1 } },
+  // fresh.on（创始人 2026-12-17 05:00 定「最少 50 题，稳定就停」）= true；关掉时第一次测照原来的规则（25 题起稳定就停、最多 50 题、答题模型不变）
+  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, finishAt: 20, start: 3, perLv: 4, confEvery: 3, label: "基础测试", fresh: { on: true, min: 50, target: 55, cap: 80, deepAt: 30, deepLv: 10, clearLv: 1 } },
   adv: { min: 100, cap: 150, label: "进阶测试" },
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
@@ -140,7 +140,7 @@ export function bookUnits(book, itemOf, groupOf = null) { const m = new Map(); b
 // groupOf(词) → 组号（「按教育体系分段」开：先按考试级别分组再按词频，组内每 100 词一个单位）
 export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null, startLv = null, priorEst = null, midEst = null } = {}) {
   if (kind === "basic") opt = { ...opt, ...(opt.basic || {}) };
-  if (kind === "basic" && !KINDS.basic.fresh.on && !(priorEst > 0)) opt = { ...opt, pk: null }; // 第一次测的规则还没定（fresh.on 关着）：答题模型也先照原来的，「答错照实扣分」只用在有上次结果的基础测试
+  if (kind === "basic" && !KINDS.basic.fresh.on && !(priorEst > 0)) opt = { ...opt, pk: null }; // fresh.on 关着时：第一次测的答题模型也照原来的，「答错照实扣分」只用在有上次结果的基础测试
   if (kind === "adv") opt = { ...opt, ...(opt.adv || {}) };
   if (kind === "basic" && opt.basicFloor != null) opt = { ...opt, mfloor: opt.basicFloor };
   if (kind === "adv" && !(midEst > 0)) prev = null; // 进阶沿用基础测试的作答只和「中间密、两边疏」一起用

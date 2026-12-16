@@ -99,17 +99,17 @@ const runBy = (kind, seed, f, opts = {}) => { const T = E.newTest(bank, kind, { 
   for (;;) { if (kind === "basic") E.liveRange(bank, T); if (!(it = E.next(bank, T)) || n++ > 500) break; E.answer(bank, T, it, f(Math.ceil(it.r / 1000), r), 3); } return T; };
 const half = (L, r) => (L <= 3 ? 0 : L <= 9 ? (r() < 0.5 ? 0 : 3) : 3); // 4～9 级半会
 const guess8 = (L, r) => (L <= 8 ? 0 : r() < 0.25 ? 0 : 1); // 前 8,000 会，其余全蒙
-// 第一次测的新规则（最少 50 题等）创始人还没定，引擎里开关 KINDS.basic.fresh.on 关着；V33、V34 和 V35 的后半把开关打开测这套规则，测完关回去
-const freshOn = f => { const F = E.KINDS.basic.fresh, was = F.on; F.on = true; try { return f(); } finally { F.on = was; } };
+// 第一次测的新规则（最少 50 题、稳定就停、最多 80 题；创始人 2026-12-17 05:00 定）由开关 KINDS.basic.fresh.on 管，现在开着；V33～V35 在开着的状态测，V48 把它关掉测原来的规则
+const freshSet = (on, f) => { const F = E.KINDS.basic.fresh, was = F.on; F.on = on; try { return f(); } finally { F.on = was; } }, freshOn = f => freshSet(true, f);
 { const ns = freshOn(() => { const ns = []; for (let s = 1; s <= 12; s++) ns.push(runBy("basic", 300 + s, half).used); return ns; });
-  ok("V33 基础第一次测的新规则（开关打开时）：没有上次结果、答得有对有错，最少 50 题、最多 80 题、题数是 5 的倍数", ns.every(n => n >= 50 && n <= 80 && n % 5 === 0), ns.join()); }
+  ok("V33 基础第一次测（没有上次结果）、答得有对有错：最少 50 题、最多 80 题、题数是 5 的倍数", ns.every(n => n >= 50 && n <= 80 && n % 5 === 0), ns.join()); }
 { const Ts = freshOn(() => [runBy("basic", 311, () => 3), runBy("basic", 312, () => 0), runBy("basic", 313, L => (L <= 8 ? 0 : 3))]);
-  ok("V34 基础第一次测的新规则（开关打开时）：全点不认识、全对、边界整齐的不用做满 50 题，30 题内出结果", Ts.every(T => T.used <= 30 && E.status(T) === "ok"), Ts.map(T => T.used).join()); }
+  ok("V34 基础第一次测：全点不认识、全对、边界整齐的不用做满 50 题，30 题内出结果", Ts.every(T => T.used <= 30 && E.status(T) === "ok"), Ts.map(T => T.used).join()); }
 { const b = E.newTest(bank, "basic", { seed: 1, priorEst: 6000 }); const ns = []; for (let s = 1; s <= 6; s++) ns.push(runBy("basic", 320 + s, half, { priorEst: 6000 }).used);
   const on = freshOn(() => { const a = E.newTest(bank, "basic", { seed: 1 }); return a.opt.pk?.[0] === 9.7 && E.basicFresh(a) && E.basicTarget(a) === 55; });
-  ok("V35 有上次结果的基础测试：题数规则不变（25～50 题、进度条按 30 题），答错照实扣分（认识的词 97% 答对）；第一次测的新规则打开时也照实扣分、进度条按 55 题", b.opt.pk?.[0] === 9.7 && !E.basicFresh(b) && E.basicTarget(b) === 30 && ns.every(n => n >= 25 && n <= 50) && on, ns.join()); }
-{ const a = E.newTest(bank, "basic", { seed: 1 }); const ns = []; for (let s = 1; s <= 12; s++) ns.push(runBy("basic", 300 + s, half).used);
-  ok("V48 第一次测的规则没定之前（开关关着）：照原来的规则，25～50 题、进度条按 30 题、答题模型不变（认识的词按 85% 答对算）", E.KINDS.basic.fresh.on === false && !a.opt.pk && a.opt.fixA === 1 && !E.basicFresh(a) && E.basicTarget(a) === 30 && Math.abs(a.th.a[0] - 0.85) < 1e-9 && ns.every(n => n >= 25 && n <= 50), ns.join()); }
+  ok("V35 有上次结果的基础测试：题数规则不变（25～50 题、进度条按 30 题），答错照实扣分（认识的词 97% 答对）；第一次测也照实扣分、进度条按 55 题", b.opt.pk?.[0] === 9.7 && !E.basicFresh(b) && E.basicTarget(b) === 30 && ns.every(n => n >= 25 && n <= 50) && on, ns.join()); }
+{ const [a, ns] = freshSet(false, () => { const a = E.newTest(bank, "basic", { seed: 1 }), ns = []; for (let s = 1; s <= 12; s++) ns.push(runBy("basic", 300 + s, half).used); return [{ pk: a.opt.pk, fixA: a.opt.fixA, fr: E.basicFresh(a), tg: E.basicTarget(a), a0: a.th.a[0] }, ns]; });
+  ok("V48 开关现在开着；关掉时第一次测照原来的规则：25～50 题、进度条按 30 题、答题模型不变（认识的词按 85% 答对算）", E.KINDS.basic.fresh.on === true && !a.pk && a.fixA === 1 && !a.fr && a.tg === 30 && Math.abs(a.a0 - 0.85) < 1e-9 && ns.every(n => n >= 25 && n <= 50), ns.join()); }
 { const T = runBy("adv", 330, half, { midEst: 6400, startLv: 3 }); const lv = lvOf(T);
   ok("V36 进阶（基础结果 6,400）：先出中间 4 级（5～8 级）各 10 题，再往两边每级固定 5 题（4 级、9 级…）；不超过 120 题", lv.slice(0, 40).join() === [5, 6, 7, 8].flatMap(l => Array(10).fill(l)).join() && lv.slice(40, 45).every(l => l === 4) && lv.slice(45, 50).every(l => l === 9) && T.used <= 120 && E.status(T) === "ok", `${T.used} 题 ${lv.slice(40, 60).join()}`); }
 { const es = [], ns = []; for (let s = 0; s < 8; s++) { const T = runBy("adv", 345 + s, guess8, s % 2 ? { midEst: 8100, startLv: 5 } : {}); es.push(E.result(bank, T).est); ns.push(T.used); }
