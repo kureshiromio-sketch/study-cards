@@ -17,13 +17,13 @@ import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError, stopKind } from "../shared/ai-call.js";
-import * as C from "./core.js?v=0.00";
-import * as V2 from "./vocab-test-v2.js?v=0.00";
-import * as VP from "./vocab-profile.js?v=0.00";
+import * as C from "./core.js?v=0.01";
+import * as V2 from "./vocab-test-v2.js?v=0.01";
+import * as VP from "./vocab-profile.js?v=0.01";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
-const VERSION = "0.00";
+const VERSION = "0.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
 const LANGS = { en: "英语", ja: "日语", ko: "韩语" };
