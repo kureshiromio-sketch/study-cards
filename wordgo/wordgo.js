@@ -73,8 +73,11 @@ const SYN = {
   done: (c, o) => { [1568, 1976, 2349, 3136].forEach((f, i) => synBell(c, o, f, i * 0.1, i === 3 ? 1.2 : 0.5, 0.2)); },     // 一轮完成：水晶
 };
 // fromPress：按下反馈（shared/press.js）自己出的声；App 里其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
+// 只在学习结果处出声（创始人 2026-12-16，#128）：答对、答错、一轮完成（音量试听用答对音）；按钮、图标、开关、翻页不再出声，改用动效。欢迎页的声音另算（helloSnd）
+const SFX_ON = new Set(["correct", "wrong", "done"]);
 function sfx(kind, fromPress = false) {
   try {
+    if (!SFX_ON.has(kind)) return;
     if (!fromPress && kind === "click" && pressedRecently()) return;
     const vol = (settings.soundVolume ?? 30) / 30;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1777,9 +1780,10 @@ const VT_PAGES = [
 // 翻页音：先用 A「纸页轻刷」（带通噪声 0.14s，2400→900 Hz，Q 1.2，峰值 0.09，安卓震动 6ms），跟音效音量
 function pageSnd() {
   try {
+    if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
+    if (!SFX_ON.has("page")) return; // #128：只在学习结果处出声，翻页不响（只留震动）
     const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
     window.__sfx = (window.__sfx || []).concat("page");
-    if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
     if (!vol || !AC) return;
     audioCtx ||= new AC();
     const run = () => {
