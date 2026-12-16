@@ -955,8 +955,10 @@ const TAGS_KO = [["beg", "初级"], ["mid", "中级"], ["adv", "高级"]];
 const tagsOf = L => (L === "en" ? TAGS : L === "ja" ? TAGS_JA : L === "ko" ? TAGS_KO : []);
 const FREQ_BOOKS = [1000, 3000, 5000, 10000];
 const NO_RANK = 100000; // 日韩词库里 rank ≥ 100000 = 没有词频数据
+// 英语考试词库去掉更基础的考试已有的词（创始人 2026-12-16）：考研、托福、雅思、GRE 去掉中考、高考词；六级再去掉四级词。中考、高考、四级不变。只改词库里有哪些词，学习进度不动
+const EN_EXCL = { cet6: 0b111, ky: 0b11, toefl: 0b11, ielts: 0b11, gre: 0b11 };
 function books() {
-  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i }));
+  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i, excl: curLang === "en" ? EN_EXCL[t] || 0 : 0 }));
   if (curLang !== "en") for (const n of FREQ_BOOKS) out.push({ id: "freq:" + n, name: `常用 ${n.toLocaleString()} 词`, top: n });
   if (vbOn() && vocabCards().length) out.unshift({ id: "my", name: "我的单词本" });
   for (const c of wgcList().sort((a, b) => (b.data.at || 0) - (a.data.at || 0))) out.push({ id: c.id, name: c.data.name, custom: true });
@@ -971,7 +973,7 @@ function bookEntries(id) {
   if (!b) return [];
   if (wordsCache.has(b.id)) return wordsCache.get(b.id);
   let out;
-  if (b.bit) out = dict.list.filter(e => e.tags & b.bit).map(e => ({ w: e.w, raw: e.w, inDict: true }));
+  if (b.bit) out = dict.list.filter(e => (e.tags & b.bit) && !(e.tags & b.excl)).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else if (b.top) out = dict.list.filter(e => e.rank <= b.top && e.rank < NO_RANK).sort((x, y) => x.rank - y.rank).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else {
     const raw = b.id === "my" ? vocabCards().map(c => [String(c.data.q || ""), cardWord(c)]) : (get(b.id)?.data.words || []).map(r => [r, toWord(r)]);
