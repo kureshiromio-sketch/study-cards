@@ -216,9 +216,9 @@ Return {"items":[{"word":"...","root":"...","ety":"..."}]}
 Words:
 ${items.map((it, i) => `${i + 1}. ${it.w}${it.mean ? ` — ${it.mean}` : ""}`).join("\n")}`;
 }
-// AI 返回的词根词源：按词取出，每项去空白、限 200 字。norm：词的归一写法（和 App 的 normWord 相同）
+// AI 返回的词根词源：按词取出，每项去空白、限 200 个字符。norm：词的归一写法（和 App 的 normWord 相同）
 export function parseNotes(j, norm) {
-  const got = new Map(), str = v => (typeof v === "string" ? v.trim().slice(0, 200) : "");
+  const got = new Map(), str = v => (typeof v === "string" ? Array.from(v.trim()).slice(0, 200).join("") : ""); // 按字符截（不切开 emoji、生僻字）；和表上「200 字」的限制同一种数法
   for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(norm(it.word), { root: str(it.root), ety: str(it.ety) });
   return got;
 }
