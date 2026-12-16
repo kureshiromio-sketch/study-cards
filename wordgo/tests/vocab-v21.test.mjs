@@ -77,6 +77,8 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   ok("V22 进阶给用户看的是按级外推（B），另存只算范围内的（A）", ra.est === ra.ext.est && ra.a.est <= ra.est && ra.total === ra.ext.total, JSON.stringify({ e: ra.est, a: ra.a.est }));
   ok("V24 进阶的范围 = B 的半宽 × rangeK（0.668）", E.OPT.rangeK === 0.668 && (ra.ext.lo === 0 || Math.abs((ra.est - ra.lo) - (ra.ext.est - ra.ext.lo) * 0.668) <= 2) && Math.abs((ra.hi - ra.est) - (ra.ext.hi - ra.ext.est) * 0.668) <= 2, JSON.stringify({ lo: ra.lo, hi: ra.hi, x: ra.ext }));
   ok("V23 基础测试 = 按级外推（不收缩），范围 = 半宽 × basicRangeK（1.14）", rb.est === rb.ext.est && E.OPT.basicShrink === 1 && E.OPT.basicRangeK === 1.14 && (Math.abs((rb.est - rb.lo) - (rb.ext.est - rb.ext.lo) * 1.14) <= 2 || rb.lo === 0), JSON.stringify({ e: rb.est, lo: rb.lo, hi: rb.hi, x: rb.ext })); }
+{ const T = run("basic", 41, 9000); const R = E.result(bank, T); // 2026-12-16：前面全答对时不能稳定在上限停下
+  ok("V26 基础测试：认识前 9000 族、其余都选「不认识」→ 估计不贴上限（< 16000），没有 20 题就停在约 2 万", R.est < 16000 && R.est > 5000, `${T.used} 题 ${R.est}`); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;
