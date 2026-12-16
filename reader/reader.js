@@ -14,6 +14,7 @@ import { openMenu as openUIMenu, closeAllLayers, subTopHTML, bindSubTop, setting
 import { renderAccount } from "../shared/account.js";
 import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError } from "../shared/ai-call.js";
+import { contentLang, langName } from "../shared/i18n.js";
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
 const VERSION = "0.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -465,7 +466,8 @@ async function callOnce(p, opts, signal, timeout) {
   let j; try { j = await res.json(); } catch { const e = new Error("AI 返回内容无法解析"); e.retry = true; throw e; }
   return aiResult(p, j);
 }
-const SYS = "你是外语阅读助手，用户是中文母语者，正在逐句精读外语文章。严格按要求只输出 JSON，不要任何其他文字。";
+// 用户母语取「内容语言」（#145，现在固定简体中文，文字和以前一样）；译文、释义用的语言是设置里的目标语言（译文记录按目标语言分开存）
+const SYS = `你是外语阅读助手，用户是${langName(contentLang(), "zhShort")}母语者，正在逐句精读外语文章。严格按要求只输出 JSON，不要任何其他文字。`;
 const READING_HINT = { ja: "平假名", zh: "汉语拼音（带声调）", en: "IPA 音标", ko: "罗马字" };
 async function aiGloss(lang, sentence, tok, tgt, signal) {
   const user = `语言：${LANGS[lang] || lang}\n句子：${sentence}\n要查的词：「${tok.t}」${tok.base && tok.base !== tok.t ? `（词典形：${tok.base}）` : ""}\n\n` +
