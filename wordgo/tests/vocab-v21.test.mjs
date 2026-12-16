@@ -78,7 +78,22 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   ok("V24 进阶的范围 = B 的半宽 × rangeK（0.668）", E.OPT.rangeK === 0.668 && (ra.ext.lo === 0 || Math.abs((ra.est - ra.lo) - (ra.ext.est - ra.ext.lo) * 0.668) <= 2) && Math.abs((ra.hi - ra.est) - (ra.ext.hi - ra.ext.est) * 0.668) <= 2, JSON.stringify({ lo: ra.lo, hi: ra.hi, x: ra.ext }));
   ok("V23 基础测试 = 按级外推（不收缩），范围 = 半宽 × basicRangeK（1.14）", rb.est === rb.ext.est && E.OPT.basicShrink === 1 && E.OPT.basicRangeK === 1.14 && (Math.abs((rb.est - rb.lo) - (rb.ext.est - rb.ext.lo) * 1.14) <= 2 || rb.lo === 0), JSON.stringify({ e: rb.est, lo: rb.lo, hi: rb.hi, x: rb.ext })); }
 { const T = run("basic", 41, 9000); const R = E.result(bank, T); // 2026-12-16：前面全答对时不能稳定在上限停下
-  ok("V26 基础测试：认识前 9000 族、其余都选「不认识」→ 估计不贴上限（< 16000），没有 20 题就停在约 2 万", R.est < 16000 && R.est > 5000, `${T.used} 题 ${R.est}`); }
+  ok("V26 基础测试：认识前 9000 族、其余都选「不认识」→ 估计不贴上限，结果在 8000～10000", R.est < 10000 && R.est > 8000, `${T.used} 题 ${R.est}`); }
+// 2026-12-16 基础测试按任务书 4.3 重做：先跳级找边界，再只在交界几级出题；改老偏差（高级别凭空加词、会猜偏高）
+const lvOf = T => T.log.map(([w]) => Math.ceil(bank.by.get(w).r / 1000));
+{ const T = run("basic", 51, 30000); const R = E.result(bank, T); const lv = lvOf(T);
+  ok("V27 全对：跳级到最高级（3→6→12→24→25），不在 1～2 级出题，结果接近题库上限", lv.slice(0, 8).join() === "3,3,6,6,12,12,24,24" && !lv.includes(1) && !lv.includes(2) && R.est > 0.95 * R.total, `${lv.join()} ${R.est}/${R.total}`); }
+{ const T = run("basic", 52, 8000); const R = E.result(bank, T); const lv = lvOf(T); const above = R.segs.slice(8).reduce((t, g) => t + g.p * g.F, 0);
+  const mid = lv.slice(T.pr.path.length * 2);
+  ok("V28 前 8000 族会、其余点不认识：第二步只在交界几级出题；9 级以上合计推算 < 600 词；结果在真值 ±5%", mid.every(l => l >= 6 && l <= 10) && above < 600 && Math.abs(R.est - 7881) < 400, `${lv.join()} 9级以上 ${Math.round(above)} 结果 ${R.est}`); }
+{ const T = run("basic", 53, 0); const R = E.result(bank, T);
+  ok("V29 全点不认识：25 题内出结果，结果 < 500", T.used <= 25 && R.est < 500, `${T.used} ${R.est}`); }
+{ const es = []; for (let s = 60; s < 80; s++) es.push(E.result(bank, run("basic", s, 3000, "guess")).est); es.sort((a, b) => a - b);
+  ok("V30 前 3000 族会、其余全去蒙（30% 蒙对）：20 次中位 < 6000、最高 < 15000（原来会被估到 2 万）", es[10] < 6000 && es[19] < 15000, es.join()); }
+{ const Ta = E.newTest(bank, "adv", { seed: 1 }), Tb = E.newTest(bank, "basic", { seed: 1 });
+  ok("V31 改老偏差的参数只用在基础测试：进阶测试保底仍 0.02、上限 0.9、不固定蒙对率", Ta.opt.mfloor === 0.02 && Ta.opt.mcap === 0.9 && !Ta.opt.guessFix && !Ta.opt.fixA && !Ta.pr && Tb.opt.mfloor === 0.002 && Tb.opt.guessFix === 0.33 && !!Tb.pr); }
+{ const T = run("basic", 54, 8000); const R = E.result(bank, T);
+  ok("V32 结果每级带出题数 n（0 = 推算），有直接测的级也有推算的级", R.segs.every(g => Number.isInteger(g.n)) && R.segs.some(g => g.n === 0) && R.segs.some(g => g.n > 0)); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;
