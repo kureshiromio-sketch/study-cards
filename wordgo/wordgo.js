@@ -1857,7 +1857,7 @@ const VT_PAGES = [
   { t: "自适应出题", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>你的词汇边界</b></div><svg><polyline points=""/></svg></div></div>`,
     b: `<p>题目根据作答情况自动调整难度，集中在你的词汇边界附近。</p><p>系统对四选一的猜测进行修正，猜对不会提高结果。</p>` },
   { t: "如实作答", ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">没有把握……</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">接受</div><div class="o">拒绝</div><div class="o">推迟<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
-    b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>作答过快或错误过多时，将无法给出结果。</p>` },
+    b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>乱选或错误过多时，将无法给出结果。</p>` },
   { t: "测试类型", ill: `<div class="vti-ill"><div class="ty"><div class="r"><span>基础</span><i data-w="22%"></i><em>约 30 题</em></div><div class="r"><span>进阶</span><i data-w="58%"></i><em>约 100 题</em></div><div class="r"><span>词库</span><i data-w="40%" class="dash"></i><em>按所选词库</em></div></div></div>`,
     b: `<div class="types"><div><b>基础测试</b><span>约 30 题，快速估算大致词汇量</span></div><div><b>进阶测试</b><span>约 100 题，结果更准确</span></div><div><b>词库测试</b><span>针对所选词库，用于筛除熟词</span></div></div>` },
   { t: "开始测试", ill: `<div class="vti-ill ill6">${vtChar()}</div>`,
