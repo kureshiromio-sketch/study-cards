@@ -2281,13 +2281,17 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const md5 = f => crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex');
     const NEW = '/mnt/project-files/单词go/主题图标/定稿-无文字版/';
     const pairs = [['gull', '海鸥'], ['dog', '小狗']];
-    if (fs.existsSync(NEW)) ok('T49 仓库图标与定稿无字版素材一致（svg、180、192、512）', pairs.every(([a, b]) => ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'].every(f => md5(path.join(__dirname, '..', 'icons', a, f)) === md5(path.join(NEW, b, f)))));
+    // 2026-12-16 海鸥桌面图标换成「Go 单词卡」（icons/gull/icon.svg 仍是 App 内海鸥插图，不换）；小狗仍是无字版
+    const GO = '/mnt/project-files/单词go/主题图标/新图标-Go卡片/';
+    if (fs.existsSync(NEW)) ok('T49 小狗图标与定稿无字版一致；海鸥 App 内插图 icon.svg 仍是无字版', ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'].every(f => md5(path.join(__dirname, '..', 'icons', 'dog', f)) === md5(path.join(NEW, '小狗', f))) && md5(path.join(__dirname, '..', 'icons', 'gull', 'icon.svg')) === md5(path.join(NEW, '海鸥', 'icon.svg')));
+    if (fs.existsSync(GO)) ok('T49 海鸥桌面图标（180、192、512、512-maskable）和根目录 192、512 都是新「Go 单词卡」', ['icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'].every(f => md5(path.join(__dirname, '..', 'icons', 'gull', f)) === md5(path.join(GO, f))) && ['icon-192.png', 'icon-512.png'].every(f => md5(path.join(__dirname, '..', 'icons', f)) === md5(path.join(GO, f))));
     const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off', skin: 'dog' } });
     await p.goto(BASE); await p.waitForSelector('.est-card');
     const dog = await p.evaluate(() => ({ fav: document.querySelector('link[rel="icon"]').getAttribute('href'), touch: document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href') }));
     ok('T49 → #138 设置是小狗也用海鸥图标', dog.fav === 'icons/gull/icon-192.png' && dog.touch === 'icons/gull/icon-180.png', JSON.stringify(dog));
     const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest-dog.webmanifest'), 'utf8')); const mg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
     ok('T49 manifest 图标路径：海鸥 gull、小狗 dog', JSON.stringify(m).includes('icons/dog/icon-512.png') && JSON.stringify(mg).includes('icons/gull/icon-512.png'));
+    ok('T49 海鸥 manifest：192 any、512 any、512-maskable maskable 三项', JSON.stringify(mg.icons.map(i => [i.src, i.purpose])) === JSON.stringify([['icons/gull/icon-192.png', 'any'], ['icons/gull/icon-512.png', 'any'], ['icons/gull/icon-512-maskable.png', 'maskable']]) && fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').includes('"icons/gull/icon-512-maskable.png"'));
     await c.close(); }
 
   // ---------- T50 语言切换和按语言分开存储（#60）----------
