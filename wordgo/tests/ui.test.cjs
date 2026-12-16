@@ -1797,6 +1797,18 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T99b 学习计划页（主页词库卡「⋯」）：删除自建词库，回到默认词库', !(await p.$('#pl-del')) && cf.book !== 'wgc_z1' && /四级|中考/.test(await p.textContent('.plan-book .book-name')), JSON.stringify({ left, book: cf.book }));
     ok('T99b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T94c 欢迎页刚翻完页、动画没停稳时点 Start（100ms 内），第一下就进入目标页语言（创始人 2026-12-16 报 bug）
+  { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 }); await p.waitForTimeout(600);
+    const cdp = await c.newCDPSession(p); const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    await T('touchStart', 300, 300); for (let i = 1; i <= 6; i++) { await T('touchMove', 300 - i * 30, 302); await p.waitForTimeout(16); } await T('touchEnd');
+    await p.waitForTimeout(100);
+    const b = await p.$eval('#hello-start', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await T('touchStart', b[0], b[1]); await p.waitForTimeout(70); await T('touchEnd'); await p.waitForTimeout(700);
+    const txt = await p.evaluate(() => document.querySelector('.hello') ? 'still hello' : document.querySelector('#view')?.textContent.slice(0, 40));
+    ok('T94c 翻页动画中点 Start 第一下就生效，进入日语的问题页', /日语/.test(txt), txt);
+    ok('T94c 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T84b 减少动态效果：欢迎页两句直接显示，不轮换
   { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });

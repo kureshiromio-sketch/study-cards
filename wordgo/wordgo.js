@@ -1675,7 +1675,14 @@ function helloView(g) {
     goTo(to, to === b0 ? 300 : Math.max(380, 620 * Math.min(1, Math.abs(cur - to))));
   };
   vp.addEventListener("pointerup", end); vp.addEventListener("pointercancel", end);
-  sb.onclick = () => {
+  // 刚翻完页、动画还没停稳时点 Start，浏览器有时不发 click（第一下无效）→ 手指在按钮上按下又抬起就直接进入，click 只作补充（键盘等），只进一次
+  let started = false, sbDown = null;
+  sb.addEventListener("pointerdown", e => { sbDown = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  sb.addEventListener("pointerup", e => { const d = sbDown; sbDown = null; if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return; const r = sb.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; start(); });
+  sb.addEventListener("pointercancel", () => { sbDown = null; });
+  sb.onclick = () => start();
+  const start = () => {
+    if (started) return; started = true;
     onb.stop(); const L = keys[idx];
     const go = () => {
       if (g !== view.gen) return;
