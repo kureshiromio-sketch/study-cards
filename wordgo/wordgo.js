@@ -1962,7 +1962,8 @@ function onbFinish(g) {
 // 中途离开不保留进度（T-30）：每次进来都从头开始。可信度低时不出结果、继续加题，到上限仍低就请用户重测（T-31）。
 // 完成时一次写入一条 wgv 记录（v:3，只写一次）；进阶测试和词库测试的结果用于按测验结果去除（三档）和学新词选词（#75）。
 const TEST_KINDS = { basic: "基础测试", adv: "进阶测试", book: "词库测试" };
-const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "需先完成基础测试<br>通常不超过 80 题，结果更准确" };
+const TEST_SEC = 4.7; // 说明里的预计用时：每题平均约 4.7 秒（创始人 Demo 作答：答题平均约 3.5 秒，限时 6.5 秒内，加对错反馈 0.8～1.5 秒）
+const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "需先完成基础测试<br>约 4～7 分钟，结果更准确" };
 // ---------- 词汇量测试介绍（#120，先只英语）：第一次点「词汇量测试」直接打开 8 页介绍（2026-12-16 第二版）；右上「跳过」；最后一页直接选基础测试或进阶测试 ----------
 // 照设计师试玩页（设计规格/词汇量测试介绍/）。看过介绍记在本机 wg_vt_intro（按语言）。卡片不设成滚动容器（会吃掉横滑），只有最后一页放不下时可以上下滚
 const VT_INTRO_KEY = "wg_vt_intro";
@@ -1975,11 +1976,11 @@ const VT_PAGES = [
   { t: "按词族计数", ill: `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">= 1 个词族</span></div></div>`,
     b: `<p>词汇量以词族为单位统计：认识 <b>reject</b>，即计入 rejected、rejection 等同族词。</p><p>词族与词频分级采用 BNC/COCA 词族表，共 25 级，每级 1,000 个词族。</p>`, s: "Nation, 2017" },
   { t: "基础测试", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>大致水平</b></div><svg><polyline points=""/></svg></div></div>`,
-    b: `<p>20 题后可随时交卷，最多 80 题。答题时显示预计词汇量。</p><p>做过测试的，从上次的结果开始出题；第一次测试先跳级出题，找到大致水平。之后题目集中在拿不准的几级。</p>` },
+    b: `<p>20 题后可随时交卷，约 2～6 分钟。答题时显示预计词汇量。</p><p>做过测试的，从上次的结果开始出题；第一次测试先跳级出题，找到大致水平。之后题目集中在拿不准的几级。</p>` },
   { t: "进阶测试", ill: `<div class="vti-ill"><div class="lvs"><div class="lv sp"><span>1～3 级</span><b><i class="y">✓</i><i class="y">✓</i></b><em>抽查</em></div><div class="lv"><span>4 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>5 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>6 级</span><b><i class="y">✓</i><i class="n">✗</i><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>7 级</span><b><i class="n">✗</i><i class="y">✓</i><i class="n">✗</i><i class="n">✗</i><i class="y">✓</i></b></div><div class="lv"><span>8 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="lv"><span>9 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="end">结束</div></div></div>`,
-    b: `<p>需在 30 天内做过基础测试。照 VST 的做法按级测试：基础测试结果附近的 4 级每级至少 10 题，再往两边每级 5 题，更远的级别只抽查。</p><p>最近一次基础测试答过的题计入结果，不重复出题。通常不超过 80 题，最多 120 题。</p>` },
-  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="16%"></i><em>20～80 题</em></div><div class="r"><span>进阶</span><i data-w="26%"></i><em>通常不超过 80 题</em></div></div></div>`,
-    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>题量</span><div>20～80 题</div><div>通常不超过 80 题</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>进阶测试需先完成基础测试。</p>` },
+    b: `<p>需在 30 天内做过基础测试。照 VST 的做法按级测试：基础测试结果附近的 4 级每级至少 10 题，再往两边每级 5 题，更远的级别只抽查。</p><p>最近一次基础测试答过的题计入结果，不重复出题。通常 7 分钟以内，最长约 10 分钟。</p>` },
+  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="19%"></i><em>约 2～6 分钟</em></div><div class="r"><span>进阶</span><i data-w="26%"></i><em>约 4～7 分钟</em></div></div></div>`,
+    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>用时</span><div>约 2～6 分钟</div><div>约 4～7 分钟</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>进阶测试需先完成基础测试。</p>` },
   { t: "如实作答", ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">没有把握……</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">接受</div><div class="o">拒绝</div><div class="o">推迟<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
     b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>答错的题会扣除猜对的可能，猜测不会提高结果。</p>` },
   { t: "测试结果", ill: `<div class="vti-ill"><div class="res"><div class="bars"><i data-h="92%"></i><i data-h="88%"></i><i data-h="80%"></i><i data-h="64%"></i><i data-h="40%"></i><i data-h="18%"></i><i data-h="6%"></i></div><div class="sum"><div class="num">5,200</div><div class="lvl">日常交流基本没有障碍</div><div class="add">＋ 加入单词本</div></div></div></div>`,
@@ -2967,7 +2968,7 @@ async function removeView(g, id) {
   const bank = bankNow(); const rec = basisFor(b.id);
   const bookN = bookWords(b.id).length; const cover = V21.bookCover(bookWords(b.id), bank.itemOf); const nBook = Math.min(cover, V21.bookBudget(cover));
   const eduRow = `<label class="row-switch"><span class="grow">按教育体系分段</span><input type="checkbox" id="rm-edu" ${conf().eduSeg ? "checked" : ""}></label>`;
-  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">词库测试</button><p class="muted small test-desc">约 ${nBook} 题，结果更准确</p>`;
+  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">词库测试</button><p class="muted small test-desc">约 ${Math.max(1, Math.round(nBook * TEST_SEC / 60))} 分钟，结果更准确</p>`;
   if (!rec) {
     V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`;
     return;
