@@ -1156,7 +1156,9 @@ function likelyKnown(w) {
 function freshWords(n) {
   if (n <= 0) return [];
   const K = knownInfo(); const fresh = [], later = [];
-  for (const [w, p] of K.prog) if (p.want) fresh.push(w);
+  const unsure = []; // 刷词「不确定」的词（#134）：排在「不认识」的词之后、其他新词之前
+  for (const [w, p] of K.prog) if (p.want) (p.unsure ? unsure : fresh).push(w);
+  fresh.push(...unsure);
   // V2.1（#75）：答错、不确定、不认识的词最先，然后是所选难度档里的词，估计多半认识（≥85%）的最后；同组按词频。不删词、不标已掌握
   const S = K.v3 && v3Scorer();
   if (S) {
@@ -3120,12 +3122,13 @@ async function brushView(g) {
   document.body.classList.add("studying");
   showBrush();
 }
+// known：1 认识 / 0 不认识 / 0.5 不确定（不标掌握，排进学新词，在不认识的词后面）
 function brushPick(known, fromX = 0) {
   const B = brush; if (!B || view.name !== "brush" || B.i >= B.q.length) return;
   const w = B.q[B.i], old = progOf(w);
   B.log.push({ w, known, old: old ? JSON.parse(JSON.stringify(old)) : null });
-  if (known) markKnown(w); else relearn(w);
-  B.i++; flyCard($(".brush-card"), known ? -1 : 1, fromX); slideIn = "next";
+  if (known === 1) markKnown(w); else { relearn(w); if (known) put("wgw", idOf("wgw", curLang, w), { ...progOf(w), unsure: true }); }
+  B.i++; flyCard($(".brush-card"), known === 1 ? -1 : 1, fromX); slideIn = "next";
   if (B.i >= B.q.length) brushDone(); else showBrush();
 }
 function brushUndo() {
@@ -3143,13 +3146,14 @@ function showBrush() {
       <div class="wline br-wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}</div>
       <div class="br-mean mean" hidden>${meanHTML(e.mean)}</div>
     </div>
-    <div class="br-btns"><button id="br-no" class="ghost">不认识</button><button id="br-yes" class="big">认识</button></div>`;
+    <div class="br-btns"><button id="br-yes" class="big">认识</button><button id="br-unsure" class="ghost">不确定</button><button id="br-no" class="ghost">不认识</button></div>`;
   slideIn = null;
   const c = $(".brush-card"), sw = $(".say-w", c);
   sw.onclick = ev => { ev.stopPropagation(); say(w, false, sw); };
   c.onclick = () => { const m = $(".br-mean", c); if (!m.hidden) return; m.hidden = false; c.classList.add("flipped"); };
-  $("#br-yes").onclick = () => brushPick(true);
-  $("#br-no").onclick = () => brushPick(false);
+  $("#br-yes").onclick = () => brushPick(1);
+  $("#br-unsure").onclick = () => brushPick(0.5);
+  $("#br-no").onclick = () => brushPick(0);
   $("#br-undo").onclick = brushUndo;
   // 右滑认识、左滑不认识：卡片跟手，拖过卡宽 25%（至少 60px）就飞出，否则弹回
   let t0 = null;
@@ -3162,17 +3166,17 @@ function showBrush() {
   }, { passive: true });
   c.addEventListener("touchend", () => {
     if (!t0) return; const { h, dx } = t0; t0 = null; if (!h) return;
-    if (Math.abs(dx) >= Math.max(60, c.offsetWidth * 0.25)) { c.style.visibility = "hidden"; brushPick(dx > 0, dx); }
+    if (Math.abs(dx) >= Math.max(60, c.offsetWidth * 0.25)) { c.style.visibility = "hidden"; brushPick(dx > 0 ? 1 : 0, dx); }
     else { c.classList.remove("lean-yes", "lean-no"); c.style.transition = "transform 320ms cubic-bezier(.3,1.5,.5,1)"; c.style.transform = ""; }
   }, { passive: true });
 }
 function brushDone() {
   const B = brush; brush = null; document.body.classList.remove("studying");
-  const yes = B.log.filter(x => x.known).length, no = B.log.length - yes;
+  const yes = B.log.filter(x => x.known === 1).length, mid = B.log.filter(x => x.known === 0.5).length, no = B.log.length - yes - mid;
   sfx("done");
   const more = brushPool(B.book, 1).length > 0;
   V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b>${B.log.length}</b><span class="muted">本组刷过的单词</span></div>
-    <div class="card"><h3 class="center">认识 ${yes} 个 · 不认识 ${no} 个</h3></div>
+    <div class="card"><h3 class="center">认识 ${yes} · 不确定 ${mid} · 不认识 ${no}</h3></div>
     <div class="row">${more ? `<button id="br-more" class="secondary">再刷一组</button>` : ""}<button id="home">返回</button></div>`;
   $("#br-more")?.addEventListener("click", () => route());
   $("#home").onclick = () => goBack("#/");
