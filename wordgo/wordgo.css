@@ -899,9 +899,14 @@ body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; paddin
 .br-sent { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--text); }
 .br-sent b { color: var(--accent, inherit); }
 
-/* 每题 5 秒倒计时（#141）：单词下方一个圆圈，顺时针走完 */
-.t-timer { display: block; width: 34px; height: 34px; margin: -14px auto 16px; transform: rotate(-90deg); }
+/* 每题 5 秒倒计时（#141）：单词下方一个圆圈，顺时针走完；颜色随时间从绿到黄再到红（wordgo.js 的 TT_COL），大小全程不变 */
+.t-timer { display: block; width: 34px; height: 34px; margin: -14px auto 16px; transform: rotate(-90deg); overflow: visible; }
 .t-timer circle { fill: none; stroke-width: 3; }
 .t-timer .tt-bg { stroke: var(--track); }
 .t-timer .tt-fg { stroke: var(--accent); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; }
+.t-timer .tt-rip { stroke-width: 2; opacity: 0; } /* 光晕：剩 1.5 秒和时间到时各泛一次，平时看不见 */
 .test-card[data-done] .t-timer { opacity: .35; }
+/* 时间到：先让光晕看得见，200ms 后圈再慢慢变淡到和作答后一样 */
+.test-card.t-out[data-done] .t-timer { opacity: 1; animation: tt-out 700ms ease-out 200ms forwards; }
+@keyframes tt-out { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .test-card.t-out[data-done] .t-timer { opacity: .35; animation: none; } }
