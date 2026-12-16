@@ -50,28 +50,22 @@ function logic(s, op) { // or=(a,b) and(a,b)
   return op === 'or' ? r => parts.some(f => f(r)) : r => parts.every(f => f(r));
 }
 
-// ai-proxy：用真实的 supabase/functions/ai-proxy/handler.js，登录核对、密钥、额度用上面的模拟数据，上游交给 st.aiRoute
-let handlerMod = null;
-async function aiProxy(st, req, url, sub) {
-  handlerMod ||= await import(require('path').join(__dirname, '../../supabase/functions/ai-proxy/handler.js'));
-  const handle = handlerMod.createHandler({
-    allowedOrigins: [],
-    getUser: async () => (sub ? { id: sub } : null),
-    rpc: async (fn, a) => {
-      if (fn === 'ai_key_get') { const k = st.ai.keys[a.p_user]?.[a.p_provider]; return { data: k ? [{ key: k.key, base: k.base }] : [], error: null }; }
-      if (fn === 'ai_rate_hit') return { data: true, error: null };
-      const p = st.ai.prefs[a.p_user] || {}; const lim = p.daily_requests ?? 2000, limH = p.hourly_requests ?? 400;
-      const u = (st.ai.usage[a.p_user] ||= { requests: 0, tokens: 0, hour: 0, chars: 0 }); st.ai.inflight ||= {};
-      if (fn === 'ai_usage_begin') {
-        const base = { requests: u.requests, tokens: u.tokens, daily_requests: lim, daily_tokens: 0, hour_requests: u.hour, hourly_requests: limH };
-        if (u.requests >= lim) return { data: [{ ok: false, reason: 'daily', ...base }] };
-        if (u.hour >= limH) return { data: [{ ok: false, reason: 'hourly', ...base }] };
-        u.requests++; u.hour++; const res = 'res-' + Math.random().toString(36).slice(2); st.ai.inflight[res] = 1; return { data: [{ ok: true, res }] };
-      }
-      if (fn === 'ai_usage_end') { if (st.ai.inflight[a.p_res]) { delete st.ai.inflight[a.p_res]; if (!a.p_ok) { u.requests--; u.hour--; } u.tokens += a.p_tokens || 0; } return { data: true, error: null }; }
-      if (fn === 'ai_translate_use') { u.chars += a.p_chars; return { data: [{ ok: true, chars: u.chars, daily_chars: 200000 }], error: null }; }
-    },
-    fetch: (u, o) => new Promise(resolve => {
+// ai-proxy 和 word-notes 共用：额度、密钥的模拟数据库函数；上游 AI 交给 st.aiRoute
+const aiRpc = st => async (fn, a) => {
+    if (fn === 'ai_key_get') { const k = st.ai.keys[a.p_user]?.[a.p_provider]; return { data: k ? [{ key: k.key, base: k.base }] : [], error: null }; }
+    if (fn === 'ai_rate_hit') return { data: true, error: null };
+    const p = st.ai.prefs[a.p_user] || {}; const lim = p.daily_requests ?? 2000, limH = p.hourly_requests ?? 400;
+    const u = (st.ai.usage[a.p_user] ||= { requests: 0, tokens: 0, hour: 0, chars: 0 }); st.ai.inflight ||= {};
+    if (fn === 'ai_usage_begin') {
+      const base = { requests: u.requests, tokens: u.tokens, daily_requests: lim, daily_tokens: 0, hour_requests: u.hour, hourly_requests: limH };
+      if (u.requests >= lim) return { data: [{ ok: false, reason: 'daily', ...base }] };
+      if (u.hour >= limH) return { data: [{ ok: false, reason: 'hourly', ...base }] };
+      u.requests++; u.hour++; const res = 'res-' + Math.random().toString(36).slice(2); st.ai.inflight[res] = 1; return { data: [{ ok: true, res }] };
+    }
+    if (fn === 'ai_usage_end') { if (st.ai.inflight[a.p_res]) { delete st.ai.inflight[a.p_res]; if (!a.p_ok) { u.requests--; u.hour--; } u.tokens += a.p_tokens || 0; } return { data: true, error: null }; }
+    if (fn === 'ai_translate_use') { u.chars += a.p_chars; return { data: [{ ok: true, chars: u.chars, daily_chars: 200000 }], error: null }; }
+  };
+const aiFetch = st => (u, o) => new Promise(resolve => {
       st.ai.upstream.push({ url: u, headers: o.headers, body: o.body });
       const fakeRoute = {
         request: () => ({ url: () => u, method: () => o.method, postData: () => o.body, postDataJSON: () => JSON.parse(o.body || 'null'), headers: () => o.headers }),
@@ -81,7 +75,17 @@ async function aiProxy(st, req, url, sub) {
       if (st.aiRoute) return st.aiRoute(fakeRoute);
       const claude = /anthropic/.test(u);
       fakeRoute.fulfill({ json: claude ? { content: [{ type: 'text', text: '{}' }], usage: { input_tokens: 1, output_tokens: 1 } } : { choices: [{ message: { content: '{}' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } } });
-    }),
+    });
+
+// ai-proxy：用真实的 supabase/functions/ai-proxy/handler.js，登录核对、密钥、额度用上面的模拟数据，上游交给 st.aiRoute
+let handlerMod = null;
+async function aiProxy(st, req, url, sub) {
+  handlerMod ||= await import(require('path').join(__dirname, '../../supabase/functions/ai-proxy/handler.js'));
+  const handle = handlerMod.createHandler({
+    allowedOrigins: [],
+    getUser: async () => (sub ? { id: sub } : null),
+    rpc: aiRpc(st),
+    fetch: aiFetch(st),
   });
   const headers = req.headers();
   const r = await handle(new Request(url.href, { method: req.method(), headers, body: ['GET', 'HEAD'].includes(req.method()) ? undefined : req.postData() || '' }));
@@ -116,6 +120,32 @@ async function learnGen(st) {
   handle = hm.createHandler({ getUser: async tok => { const c = decode(tok); return c?.sub ? { id: c.sub } : null; }, rpc: db.rpc, fetch: fetchImpl, internalKey: 'service-test', selfUrl: SELF, allowedOrigins: [], log: () => {}, checkBase });
   st.lg = { db, ai, handle, track, kicks: 0, settle: async () => { for (let i = 0; i < 200 && pending.size; i++) await Promise.allSettled([...pending]); } };
   return st.lg;
+}
+
+// word-notes（#146 词根词源全站共用）：用真实的 supabase/functions/word-notes/handler.js；共用表 st.wordNotes（Map，测试设了才有，
+// 没设时表和函数都按「没部署」返回 404）；词库读本地 wordgo/data/ 下的文件（测试可用 st.wordNotesDict 换掉）
+let wnMod = null;
+async function wordNotes(st, req, url, sub) {
+  wnMod ||= await import(require('path').join(__dirname, '../../supabase/functions/word-notes/handler.js'));
+  const { PROVIDERS } = await import(require('path').join(__dirname, '../../shared/ai.js'));
+  const known = Object.fromEntries(Object.entries(PROVIDERS).filter(([p]) => p !== 'custom').map(([p, v]) => [p, { models: v.models.map(m => m[0]), json: !!v.json }]));
+  const base = aiRpc(st), up = aiFetch(st);
+  st.wordNotesLog ||= [];
+  const handle = wnMod.createHandler({
+    allowedOrigins: [], known, dictBase: 'https://dict.test/data/',
+    getUser: async () => (sub ? { id: sub } : null),
+    rpc: async (fn, a) => {
+      if (fn === 'word_notes_get') return { data: a.p_words.slice(0, 8).map(w => st.wordNotes.get(`${a.p_lang}|${w}|${a.p_hl}`)).filter(Boolean).map(r => ({ ...r })), error: null };
+      if (fn === 'word_notes_put') { const k = `${a.p_lang}|${a.p_word}|${a.p_hl}`; if (!st.wordNotes.has(k)) st.wordNotes.set(k, { lang: a.p_lang, word: a.p_word, hl: a.p_hl, root: a.p_root, ety: a.p_ety, model: a.p_model }); st.wordNotesLog.push(k); return { data: [{ ...st.wordNotes.get(k) }], error: null }; }
+      return base(fn, a);
+    },
+    fetch: async (u, o) => {
+      if (u.startsWith('https://dict.test/data/')) { const L = u.slice('https://dict.test/data/'.length); const j = st.wordNotesDict?.[L.replace('.json', '')]; return new Response(j ? JSON.stringify(j) : require('fs').readFileSync(require('path').join(__dirname, '../../wordgo/data/', L)), { status: 200 }); }
+      return up(u, o);
+    },
+  });
+  const r = await handle(new Request(url.href, { method: req.method(), headers: req.headers(), body: req.method() === 'POST' ? req.postData() || '' : undefined }));
+  return { status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) };
 }
 
 async function install(context, st) {
@@ -167,6 +197,20 @@ async function install(context, st) {
       const prov = st.users[email]?.pw ? ['email'] : ['google']; return json(200, { id: sub, email, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: prov[0], providers: prov }, user_metadata: {} });
     }
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    if (url.pathname.startsWith('/functions/v1/word-notes')) {
+      if (!st.wordNotes) return json(404, { code: 'NOT_FOUND', message: 'Requested function was not found' });
+      st.wordNotesCalls = (st.wordNotesCalls || 0) + 1;
+      const r = await wordNotes(st, req, url, sub);
+      return route.fulfill({ status: r.status, headers: { ...r.headers, 'access-control-allow-origin': '*' }, body: r.body });
+    }
+    if (url.pathname === '/rest/v1/word_notes') { // 共用表：登录用户只读（模拟 005 的 RLS）
+      if (!st.wordNotes) return json(404, { code: '42P01', message: 'relation "public.word_notes" does not exist' });
+      if (!sub) return json(401, { code: '42501', message: 'permission denied for table word_notes' });
+      if (method !== 'GET') return json(403, { code: '42501', message: 'permission denied for table word_notes' });
+      st.wordNotesReads = (st.wordNotesReads || 0) + 1;
+      const fs = [...url.searchParams].filter(([k]) => !['select', 'order', 'limit'].includes(k)).map(([k, v]) => cond(k + '.' + v));
+      return json(200, [...st.wordNotes.values()].filter(r => fs.every(f => f(r))).map(r => ({ word: r.word, root: r.root, ety: r.ety, model: r.model })));
+    }
     if (url.pathname.startsWith('/functions/v1/ai-proxy')) {
       st.ai.proxyCalls = (st.ai.proxyCalls || 0) + 1;
       const r = await aiProxy(st, req, url, sub);

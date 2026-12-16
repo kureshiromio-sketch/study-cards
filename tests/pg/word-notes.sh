@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# 在真实 PostgreSQL 上验证 supabase/migrations/005-word-notes.sql（单词go 词根词源全站共用，#146）。
+# 用法：PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test" bash tests/pg/word-notes.sh
+# 需要先执行过 tests/pg/supabase-shim.sql；本脚本会执行 vault-shim（建 service_role）、005、005 回滚、再执行 005。
+# 用 authenticated / anon / service_role 角色模拟 PostgREST 调用。不能代替真实 Supabase（网关、Edge Function）。
+set -uo pipefail
+P=${PSQL:-psql}
+DIR=$(cd "$(dirname "$0")/../.." && pwd)
+A=00000000-0000-0000-0000-00000000000a
+pass=0; fail=0
+ok() { echo "PASS  $1  $2"; pass=$((pass+1)); }
+no() { echo "FAIL  $1  $2"; fail=$((fail+1)); }
+as() {
+  local who=$1; shift
+  local pre
+  case $who in
+    anon) pre="set role anon;" ;;
+    svc) pre="set role service_role;" ;;
+    *) pre="set role authenticated; select set_config('request.jwt.claims', '{\"sub\":\"$who\",\"role\":\"authenticated\"}', false) \\g /dev/null" ;;
+  esac
+  local out
+  out=$($P -qAt -v ON_ERROR_STOP=1 2>&1 <<SQL
+$pre
+$1
+SQL
+) && echo "$out" || echo "ERR:$(echo "$out" | grep -o 'ERROR: .*' | head -1)"
+}
+expect() { local id=$1 want=$2 got=$3 what=$4; if [[ "$got" == $want ]]; then ok "$id" "$what"; else no "$id" "$what（实际：$got）"; fi; }
+mig() { $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/supabase/migrations/$1" >/dev/null; }
+$P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/tests/pg/vault-shim.sql" >/dev/null || { echo "Vault 模拟执行失败"; exit 1; }
+mig 005-word-notes.sql || { echo "迁移 005 执行失败"; exit 1; }
+mig 005-word-notes.sql || { echo "迁移 005 重复执行失败"; exit 1; }
+$P -q -c "delete from public.word_notes" >/dev/null
+
+put() { as svc "select root || '|' || ety || '|' || model from public.word_notes_put($1);"; }
+expect W1 "satisfy-root|satisfy-ety|gpt-6-luna" "$(put "'en', 'satisfy', 'zh-CN', 'satisfy-root', 'satisfy-ety', 'gpt-6-luna'")" "云端函数（service_role）能写入，返回存下的那行"
+expect W2 "satisfy-root|satisfy-ety|gpt-6-luna" "$(put "'en', 'satisfy', 'zh-CN', 'BAD', 'BAD', 'other-model'")" "同一个词再写：不覆盖，返回第一份"
+expect W3 "1" "$($P -qAt -c "select count(*) from public.word_notes where word = 'satisfy'")" "表里只有一行"
+expect W4 "ERR:*" "$(put "'fr', 'chat', 'zh-CN', 'r', 'e', 'm'")" "只收 en/ja/ko"
+expect W5 "ERR:*" "$(put "'en', 'satisfy', 'en', 'r', 'e', 'm'")" "内容语言只收已知值（zh-CN）"
+expect W6 "ERR:*" "$(put "'en', 'long', 'zh-CN', repeat('x', 201), 'e', 'm'")" "词根超过 200 字被拒绝"
+expect W7 "ERR:*" "$(put "'en', 'long2', 'zh-CN', 'r', repeat('x', 201), 'm'")" "词源超过 200 字被拒绝"
+expect W8 "ERR:*" "$(put "'ja', U&'\\30AB\\3099', 'zh-CN', 'r', 'e', 'm'")" "没做 NFC 归一的词被拒绝"
+expect W9 "ERR:*" "$(put "'en', '', 'zh-CN', 'r', 'e', 'm'")" "空词被拒绝"
+expect W10 "ERR:*" "$(put "'en', ' padded', 'zh-CN', 'r', 'e', 'm'")" "前后带空格的词被拒绝"
+expect W11 "ERR:*" "$(put "'en', 'nomodel', 'zh-CN', 'r', 'e', ''")" "没有型号被拒绝"
+expect W12 "*" "$(put "'ja', 'カ', 'zh-CN', '', '', 'claude-haiku-5-5'")" "NFC 的日语词能写入（词根词源可以为空）"
+
+# 读：登录用户能读，未登录不能读
+expect R1 "satisfy-root" "$(as $A "select root from public.word_notes where lang = 'en' and word = 'satisfy';")" "登录用户能读共用表"
+expect R2 "ERR:*" "$(as anon "select count(*) from public.word_notes;")" "未登录不能读共用表"
+# 写：登录用户和未登录都写不进、改不了、删不掉
+expect U1 "ERR:*" "$(as $A "insert into public.word_notes(lang, word, root, ety, model) values ('en', 'hack', 'x', 'x', 'm');")" "登录用户直接插入被拒绝"
+expect U2 "ERR:*" "$(as $A "update public.word_notes set root = 'hacked' where word = 'satisfy';")" "登录用户直接改被拒绝"
+expect U3 "ERR:*" "$(as $A "delete from public.word_notes where word = 'satisfy';")" "登录用户直接删被拒绝"
+expect U4 "ERR:*" "$(as anon "insert into public.word_notes(lang, word, root, ety, model) values ('en', 'hack', 'x', 'x', 'm');")" "未登录插入被拒绝"
+expect U5 "ERR:*" "$(as $A "select * from public.word_notes_put('en', 'hack', 'zh-CN', 'x', 'x', 'm');")" "登录用户调用写入函数被拒绝"
+expect U6 "ERR:*" "$(as anon "select * from public.word_notes_put('en', 'hack', 'zh-CN', 'x', 'x', 'm');")" "未登录调用写入函数被拒绝"
+expect U7 "ERR:*" "$(as $A "select * from public.word_notes_get('zh-CN', 'en', array['satisfy']);")" "登录用户调用服务器端查表函数被拒绝"
+expect U8 "satisfy-root" "$(as $A "select root from public.word_notes where word = 'satisfy';")" "以上尝试之后内容没变"
+expect U9 "0" "$($P -qAt -c "select count(*) from public.word_notes where word = 'hack'")" "以上尝试之后没有多出行"
+
+# 服务器端查表：按语言、内容语言过滤，一次最多 8 个词
+for w in a1 a2 a3 a4 a5 a6 a7 a8 a9; do put "'en', '$w', 'zh-CN', 'r', 'e', 'm'" >/dev/null; done
+expect G1 "satisfy" "$(as svc "select word from public.word_notes_get('en', 'zh-CN', array['satisfy', 'nothere']);")" "查表只返回有的词"
+expect G2 "8" "$(as svc "select count(*) from public.word_notes_get('en', 'zh-CN', array['a1','a2','a3','a4','a5','a6','a7','a8','a9']);")" "一次最多查 8 个词"
+expect G3 "0" "$(as svc "select count(*) from public.word_notes_get('ja', 'zh-CN', array['satisfy']);")" "不同语言的词互不相通"
+
+# 回滚：表和函数都删掉；items 不受影响；再执行一次 005 能恢复
+before=$($P -qAt -c "select count(*) from public.items")
+mig 005-word-notes.rollback.sql && expect B1 "0" "$($P -qAt -c "select count(*) from pg_class where relname = 'word_notes'")" "回滚后共用表已删除" || no B1 "回滚执行失败"
+expect B2 "0" "$($P -qAt -c "select count(*) from pg_proc where proname like 'word_notes_%'")" "回滚后函数已删除"
+expect B3 "$before" "$($P -qAt -c "select count(*) from public.items")" "回滚不影响 items"
+mig 005-word-notes.sql && expect B4 "0" "$($P -qAt -c "select count(*) from public.word_notes")" "回滚后重新执行 005 正常" || no B4 "重新执行失败"
+
+echo "word-notes: $pass passed, $fail failed"
+[ $fail -eq 0 ]
