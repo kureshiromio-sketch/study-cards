@@ -164,8 +164,12 @@ const skin = () => (SKINS[settings.skin] ? settings.skin : "gull");
 const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
 const isDark = () => settings.theme === "dark" || (settings.theme !== "light" && !!darkQuery?.matches);
 const mascot = (cls = "") => `<img class="mascot ${cls}" src="icons/${skin()}/icon.svg" alt="">`;
+let helloBg = null; // 欢迎页当前页的 [背景上, 下]：状态栏、页面底色跟着换，上下不露别的颜色（#121）
 function applyChrome() { // 浏览器状态栏颜色：跟当前页面顶部的颜色一致
-  const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
+  const m = document.querySelector('meta[name="theme-color"]'), hb = document.body.dataset.page === "hello" && helloBg;
+  document.documentElement.style.background = hb ? `linear-gradient(165deg,${hb[0]},${hb[1]}) fixed` : "";
+  if (!m) return;
+  if (hb) { m.content = hb[0]; return; }
   m.content = isDark() ? "#001A4A" : skin() === "dog" ? "#EAF4FF" : document.body.dataset.page === "home" ? "#0F52BA" : "#F4F9FF";
 }
 function applyDisplay() {
@@ -1300,12 +1304,7 @@ function lockedView() {
 const langBtn = () => `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
 function bindLangBtn() {
   const el = $("#lang-btn"); if (!el) return;
-  el.onclick = async () => {
-    sfx("click");
-    const keys = Object.keys(LANGS);
-    const i = await menuPick("语言", keys.map(k => (k === curLang ? "✓ " : "") + LANGS[k]));
-    if (i >= 0 && keys[i] !== curLang) switchLang(keys[i]);
-  };
+  el.onclick = () => { sfx("click"); location.hash = "#/hello/pick"; }; // 回到三页欢迎页，左右滑选语言（#121）
 }
 // 切换语言：先作废这一语言所有的后台请求和会话（bumpEpoch），再同步地换语言（中间不能有 await，否则晚到的结果可能在代次已变、语言未变的空档里通过检查），最后载入新语言的词库
 function switchLang(L) {
@@ -1498,7 +1497,7 @@ const ONB_LEVEL_BOOK = { en: ["zk", "zk", "gk", "cet4", "cet6"], ja: ["n5", "n5"
 const ONB_EXAMS = { en: [["zk", "中考"], ["gk", "高考"], ["cet4", "四级"], ["cet6", "六级"], ["ky", "考研"], ["ielts", "雅思"], ["toefl", "托福"]],
   ja: [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"], ["n3", "J.TEST", "jtest"], ["n3", "高考日语", "gkja"]],
   ko: [["beg", "TOPIK I（1–2 级）"], ["mid", "TOPIK II（3–4 级）"], ["adv", "TOPIK II（5–6 级）"]] };
-const ONB_GOALS = [["exam", "考试"], ["travel", "旅行"], ["work", "工作"], ["fun", "兴趣", "影视、音乐、游戏、阅读"], ["abroad", "留学或移居"], ["other", "其他"]];
+const ONB_GOALS = [["exam", "考试"], ["travel", "旅行"], ["work", "工作"], ["fun", "兴趣", "影视、音乐、游戏、阅读"], ["abroad", "留学或移居"]]; // 「其他」由「以后再说」取代（创始人 2026-12-16）
 const ONB_TIME = [[5, "5 分钟", "每轮 5 个词"], [10, "10 分钟", "每轮 10 个词"], [20, "20 分钟", "每轮 20 个词"], [30, "30 分钟以上", "每轮 30 个词"]];
 const ONB_STAGE = ["初中及以下", "高中", "大学在读", "已工作", "其他"];
 const ONB_DEFAULT_BOOK = { en: "zk", ja: "n5", ko: "beg" };
@@ -1561,7 +1560,7 @@ function helloView(g) {
   const paint = () => {
     const P = pal();
     pgs.forEach((p, i) => { const c = P[keys[i]]; p.querySelector(".hl-bg").style.background = `linear-gradient(165deg,${c[0]},${c[1]})`; p.style.color = c[2]; p.querySelector(".hl-glyph").style.color = c[3]; });
-    sb.style.color = P[keys[idx]][4];
+    sb.style.color = P[keys[idx]][4]; helloBg = P[keys[idx]]; applyChrome();
     root.classList.toggle("lightpg", skin() === "dog" && !isDark());
   };
   const layout = pos => {
@@ -1600,18 +1599,19 @@ function helloView(g) {
     anim = requestAnimationFrame(step);
   };
   // 跟手：方向锁 8px；首页左拉、末页右拉阻尼 1/3；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
-  let sx = null, sy = 0, lock = null, st = 0, base = 0, pid = null;
-  vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); base = cur; cancelAnimationFrame(anim); try { vp.setPointerCapture(pid); } catch {} });
+  let sx = null, sy = 0, lx = 0, lock = null, st = 0, base = 0, pid = null;
+  vp.addEventListener("dragstart", e => e.preventDefault());
+  vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = lx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); base = cur; cancelAnimationFrame(anim); try { vp.setPointerCapture(pid); } catch {} });
   vp.addEventListener("pointermove", e => {
-    if (sx == null || e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
+    if (sx == null || e.pointerId !== pid) return; lx = e.clientX; const x = e.clientX - sx, y = e.clientY - sy;
     if (lock == null && (Math.abs(x) > 8 || Math.abs(y) > 8)) lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
     if (lock !== "x" || reduce) return;
     let p = base - x / W(); if (p < 0) p /= 3; if (p > 2) p = 2 + (p - 2) / 3; cur = p; layout(cur);
   });
   const end = e => {
     if (sx == null || e.pointerId !== pid) return; pid = null;
-    const x = e.clientX - sx, dt = Math.max(1, performance.now() - st); sx = null;
-    if (lock !== "x") { if (!reduce && cur !== idx) goTo(idx, 300); return; }
+    const x = (e.type === "pointercancel" ? lx : e.clientX) - sx, dt = Math.max(1, performance.now() - st); sx = null;
+    if (lock !== "x" || e.type === "pointercancel") { if (!reduce && cur !== idx) goTo(idx, 300); return; } // 被浏览器接管（取消）：回到原页，不翻页
     const v = Math.abs(x) / dt, w = W(); let to = idx;
     if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = idx + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = idx - 1;
     to = Math.max(0, Math.min(2, to));
@@ -1622,10 +1622,11 @@ function helloView(g) {
     onb.stop(); const L = keys[idx];
     const go = () => {
       if (g !== view.gen) return;
-      if (L === curLang) { onb.step = 1; onbView(g); return; }
+      const pick = onb.pick; onb.pick = false;
+      if (L === curLang) { if (!pick || needOnboard()) { onb.step = 1; onbView(g); } else goBack("#/"); return; }
       // 别的语言：先换语言；还没设置过 → 直接进它的问题，已设置过 → 它的主页
       onb.a = { lang: L, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 1;
-      switchLang(L);
+      if (pick) goBack("#/").then(() => switchLang(L)); else switchLang(L);
     };
     root.classList.add("out"); setTimeout(go, reduce ? 0 : 320);
   };
@@ -1635,7 +1636,7 @@ function onbView(g) {
   setTop(null); setTab("home"); onb.stop?.();
   if (!onb.a || onb.a.lang !== curLang) { onb.a = { lang: curLang, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 0; }
   const A = onb.a, L = curLang, Lz = LANG_ZH[L];
-  document.body.dataset.page = onb.step === 0 ? "hello" : "onb";
+  document.body.dataset.page = onb.step === 0 ? "hello" : "onb"; applyChrome();
   if (onb.step === 0) { helloView(g); return; }
   const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEFG"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
   const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="上一题">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">跳过</button></div>`;
@@ -2765,7 +2766,7 @@ async function route() {
       case "plan": await planView(g); break;
       case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
       case "learn": await learnView(g, name === "review"); break;
-      case "hello": if (await needDict(g)) { if (needOnboard()) onbView(g); else replaceHash("#/"); } break;
+      case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);
     }

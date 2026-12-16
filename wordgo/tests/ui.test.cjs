@@ -1656,6 +1656,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const s1 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="ja"] .h-l.on')?.textContent, en: document.querySelector('.hl-pg[data-l="en"] .hello-txt').textContent, en2: document.querySelector('.hl-pg[data-l="en"]').style.filter, sfx: (window.__sfx || []).filter(x => x === 'hello-page').length, vib: window.__vib }));
     await p.screenshot({ path: '/tmp/wordgo-hello-ja.png' });
     ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页音一次、震动 18ms', s1.on === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
+    const chrome = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.background]);
+    ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /gradient/.test(chrome[1]), JSON.stringify(chrome));
     await drag(320, 100); await p.waitForTimeout(800); await drag(320, 100); await p.waitForTimeout(800);
     const s2 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
     ok('T94 末页（韩语）再左滑不翻页', s2.on === 2 && s2.sfx === 2, JSON.stringify(s2));
@@ -1670,6 +1672,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click('.onb-opt[data-i="2"]'); await p.waitForSelector('.onb h2:has-text("学习阶段")');
     ok('T94 「以后再说」不回答这一题，直接到下一题（多选题也有，在「下一步」上面）', /以后再说/.test(q2.later) && q2.next);
     await p.click('.onb-back'); await p.waitForSelector('.onb h2:has-text("时间")'); await p.click('.onb-skip'); await p.waitForSelector('.est-card', { timeout: 20000 });
+    const chrome2 = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.background]);
+    ok('T94 离开欢迎页：状态栏颜色恢复、页面底色不再是欢迎页的', chrome2[0].toUpperCase() !== '#0B2A6B' && !chrome2[1], JSON.stringify(chrome2));
     const cj = (await idbAll(p)).find(x => x.id === 'wgconf_ja')?.data;
     ok('T94 右上「跳过」：跳过全部问题，直接进主页；已答的照用（每轮 20），没答的按默认（N5），「以后再说」的题不记答案', cj?.book === 'tag:n5' && cj.round === 20 && cj.onb.level === null && cj.onb.goals.length === 0 && cj.onb.stage === null, JSON.stringify(cj));
     ok('T94 没有脚本错误', !p.errors.length, p.errors.join(' | '));
@@ -2100,8 +2104,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const JA = { rows: Array.from({ length: 40 }, (_, i) => [['ねこ', 'いぬ', 'みず', 'やま', 'かわ', 'そら', 'はな', 'くるま', 'ほん', 'いえ'][i % 10] + (i >= 10 ? i : ''), '', 'n. 词' + i, 0, i + 1, 'n', '']) };
     const jaRoute = async c => { await c.route(/\/wordgo\/data\/ja\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(JA) })); await c.route(/\/wordgo\/data\/ja-fake\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' })); await c.route(/\/wordgo\/data\/ko(-fake)?\.json/, r => r.fulfill({ status: 404, body: '' })); };
     // #104：新语言第一次进入先出欢迎页和 4 个问题，没有语言按钮；先全部跳过回主页
-    const skipOnb = async p => { if (await p.waitForSelector('.hello, #lang-btn', { timeout: 15000 }).then(() => p.$('.hello')).catch(() => null)) { await p.click('#hello-start'); await p.waitForSelector('.onb-skip'); await p.click('.onb-skip'); } };
-    const pickLang = async (p, name) => { await skipOnb(p); await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.menu'); await p.click(`.menu button:has-text("${name}")`); await p.waitForTimeout(600); };
+    const skipOnb = async p => { const el = await p.waitForSelector('.hello, .onb-skip, #lang-btn', { timeout: 15000 }).catch(() => null); if (!el) return;
+      if (await p.$('.hello')) { await p.click('#hello-start'); await p.waitForSelector('.onb-skip'); } if (await p.$('.onb-skip')) await p.click('.onb-skip'); };
+    // 左上角语言按钮 → 三页欢迎页（#121）：拖到目标语言页，点 Start
+    const helloTo = async (p, name) => { const want = ['英语', '日语', '韩语'].indexOf(name);
+      for (let k = 0; k < 4; k++) { const cur = await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))); if (cur === want) break;
+        const vw = await p.evaluate(() => innerWidth), [a, b] = cur < want ? [vw * 0.8, vw * 0.1] : [vw * 0.1, vw * 0.8];
+        await p.mouse.move(a, 300); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(a + (b - a) * i / 8, 300); await p.mouse.up(); await p.waitForTimeout(800); }
+      await p.click('#hello-start'); };
+    const pickLang = async (p, name) => { await skipOnb(p); await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.hello'); await helloTo(p, name); await p.waitForTimeout(900); };
     const lsGet = (p, k) => p.evaluate(k => localStorage.getItem(k), k);
     const wgcJ = item('wgc', 'wgc_j1', { name: '日语自建', lang: 'ja', words: ['ねこ', 'いぬ', 'みず'], m: {}, at: 2 });
     const wgcE = item('wgc', 'wgc_e1', { name: '英语自建', lang: 'en', words: ['apple', 'book'], m: {}, at: 1 });
@@ -2118,7 +2129,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       // #104 起新语言第一次进入先出欢迎页和 4 个问题：全部跳过后回主页
       await skipOnb(p); await p.waitForSelector('#lang-btn');
       ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试|还未测试/.test(await p.textContent('#view')));
-      ok('T50 切换菜单里当前语言打勾', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.menu'); const t = await p.$$eval('.menu button', b => b.map(x => x.textContent)); await p.click('.menu button:has-text("取消")'); return t.includes('✓ 日语') && t.includes('英语') && t.includes('韩语'); })());
+      ok('T50 左上角语言按钮：回到欢迎页、停在当前语言（日语）页；返回回到主页、语言不变（#121）', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.hello'); const on = await p.evaluate(() => [location.hash, [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))]); await p.goBack(); await p.waitForSelector('#lang-btn'); return on[0] === '#/hello/pick' && on[1] === 1 && (await lsGet(p, 'wg_lang')) === 'ja' && !(await p.$('.hello')); })());
       await pickLang(p, '韩语');
       ok('T50 还没有词库的语言（韩语）：显示「暂无词库」，不报错', /暂无词库/.test(await p.textContent('#view')) && !p.errors.length, p.errors.join('|'));
       await pickLang(p, '英语'); await p.waitForSelector('.est-card');
