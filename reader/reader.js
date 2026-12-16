@@ -10,7 +10,7 @@
 import { createStore } from "../shared/store.js";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
-import { openMenu as openUIMenu, closeAllLayers, subTopHTML, bindSubTop, settingsHomeHTML, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, setBrightness, applyDark, syncNotice, replaceNav } from "../shared/ui.js";
+import { openMenu as openUIMenu, closeAllLayers, subTopHTML, bindSubTop, settingsHomeHTML, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, setBrightness, applyDark, syncNotice, replaceNav, trackNav } from "../shared/ui.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError } from "../shared/ai-call.js";
@@ -431,6 +431,10 @@ function extractJSON(s) {
 }
 // AI 关着时去「翻译」打开；没有密钥等去「账号与同步」的 AI 服务区（#30）
 const noKeyHref = () => (settings.aiOn ? "#/settings/account" : "#/settings/translate");
+// 没登录时显示不了的地方写明缺的是什么，整行点了打开账号页登录，返回回到原页（#122）
+const LOGIN_WHY = "请先登录";
+const loggedOut = m => m === LOGIN_WHY;
+const loginText = what => `未登录，无法${what}`;
 function aiReady() {
   if (!settings.aiOn) return "AI 功能已关闭";
   return ai.ready();
@@ -946,7 +950,7 @@ function trPlaceholder(sid) {
   const b = get("rb_" + reader.id); if (!b || !needTr(b)) return "";
   const mode = trModeOf(b);
   if (tr.inflight.has(sid)) return tr.state === "retry" ? "重试中…" : "翻译中…";
-  if (tr.state === "nokey") return (tr.err || "未设置 API 密钥");
+  if (tr.state === "nokey") return loggedOut(tr.err) ? loginText("显示译文") : (tr.err || "未设置 API 密钥");
   if (tr.state === "offline") return "离线";
   if (tr.state === "budget") return "已达用量上限";
   if (tr.state === "error") return "翻译失败，点按重试";
@@ -957,8 +961,8 @@ function trPlaceholder(sid) {
 function paintTr(sid) {
   const el = rowEl(sid); if (!el) return;
   const box = $(".tr", el); const v = trOf(reader.id, sid);
-  if (v != null) { box.textContent = v; box.classList.remove("wait"); }
-  else { box.textContent = trPlaceholder(sid); box.classList.add("wait"); }
+  if (v != null) { box.textContent = v; box.classList.remove("wait", "login-link"); delete box.dataset.press; }
+  else { box.textContent = trPlaceholder(sid); box.classList.add("wait"); const lg = tr.state === "nokey" && loggedOut(tr.err); box.classList.toggle("login-link", lg); if (lg) box.dataset.press = "row"; else delete box.dataset.press; }
 }
 function paintAllTr() { if (view.name !== "read") return; $$(".sent").forEach(el => paintTr(Number(el.dataset.sid))); paintStatus(); }
 function paintStatus() {
@@ -968,12 +972,15 @@ function paintStatus() {
   // 翻译入口放在最前面，窄屏截断时只截掉后面的句数
   let s = `${fmtN(Math.max(pos, 1))}/${fmtN(n)} 句`;
   if (needTr(b)) {
-    const st = { running: "翻译中", retry: "重试中", paused: "已暂停", error: "失败", offline: "离线", nokey: "未设置密钥", budget: "已达上限" }[tr.state] || TR_MODES[trModeOf(b)];
+    const st = { running: "翻译中", retry: "重试中", paused: "已暂停", error: "失败", offline: "离线", nokey: loggedOut(tr.err) ? loginText("翻译") : "未设置密钥", budget: "已达上限" }[tr.state] || TR_MODES[trModeOf(b)];
     s = `<a href="#" id="trctl">${st}</a><span class="cnt">&nbsp;· ${s} · 译文 ${fmtN(trCount(reader.id))}</span>`;
   }
   el.innerHTML = s; el.title = tr.err || "";
   const c = $("#trctl");
-  if (c) c.onclick = e => { e.preventDefault(); trControl(); };
+  if (c) {
+    c.classList.toggle("login-link", tr.state === "nokey" && loggedOut(tr.err));
+    c.onclick = e => { e.preventDefault(); if (tr.state === "nokey" && loggedOut(tr.err)) { location.hash = "#/settings/account"; return; } trControl(); };
+  }
 }
 function trControl() {
   const b = get("rb_" + reader.id); if (!b) return;
@@ -1116,7 +1123,7 @@ async function showGloss(sid, tok) {
   } catch (err) {
     if (!stillHere()) return;
     const r2 = rowEl(sid); if (!r2) return;
-    $(".gl", r2).innerHTML = `<span class="w">${esc(tok.t)}</span> <span class="muted">${err.noKey ? `<a href="${noKeyHref()}">${esc(err.message)}</a>` : esc(err.message) + "，点按重试"}</span>`;
+    $(".gl", r2).innerHTML = `<span class="w">${esc(tok.t)}</span> ${loggedOut(err.message) ? `<a class="login-link" href="#/settings/account">${loginText("显示释义")}</a>` : `<span class="muted">${err.noKey ? `<a href="${noKeyHref()}">${esc(err.message)}</a>` : esc(err.message) + "，点按重试"}</span>`}`;
   }
 }
 // 句子菜单：朗读 / 翻译 / 合并 / 拆开
@@ -1202,6 +1209,11 @@ function settingsView(sub) {
     { href: "#/settings/sound", label: "朗读与声音", kind: "sound" },
     { href: "#/settings/account", label: "账号与同步", kind: "account" },
   ]);
+  // Demo 版才有：清掉 Demo 的本地数据、缓存、登录，回到刚安装的样子（#123）。正式版没有 window.__DEMO_ENV__，不显示
+  if (window.__DEMO_ENV__?.reset) {
+    $("#view").insertAdjacentHTML("beforeend", `<div class="ui-setlist" style="margin-top:12px"><a class="ui-setrow" data-press="row" href="#" id="demo-reset"><span class="ui-grow">从头开始（模拟刚安装）</span></a></div>`);
+    $("#demo-reset").onclick = e => { e.preventDefault(); if (confirm("清除 Demo 的本地数据和登录，回到刚安装的样子？")) window.__DEMO_ENV__.reset(); };
+  }
 }
 function aiSettingsView() {
   setTab("settings");
@@ -1227,7 +1239,7 @@ function aiSettingsView() {
   $("#ai-test").onclick = async () => {
     if (!save()) return; toast("正在测试…", 10000);
     try { await aiGloss("ja", "今日はいい天気ですね。", { t: "天気", base: "天気" }, settings.target); playSound("success"); toast("连接成功"); }
-    catch (e) { playSound("error"); toast("连接失败：" + e.message, 4000); }
+    catch (e) { playSound("error"); if (loggedOut(e.message)) toast(loginText("测试连接"), 5000, () => { location.hash = "#/settings/account"; }); else toast("连接失败：" + e.message, 4000); }
   };
 }
 function readingSettingsView() {
@@ -1308,6 +1320,7 @@ function refreshAI() {
 }
 
 (async function boot() {
+  trackNav(); // 记下 App 内的跳转：二级页左上角返回回到来的页面（如从阅读页点「未登录」去登录，返回回到阅读页，#122）
   // 先确认这台设备上的数据属于谁（会话 + 本机归属），再读进内存、显示出来
   try { await store.start(); } catch (e) { console.error(e); toast("无法打开本地数据库：" + e.message, 5000); }
   sb = store.sb; sbUser = store.user; booted = true;
@@ -1322,7 +1335,7 @@ function refreshAI() {
       primary: 'button:not([class]), button[class=""]',
       secondary: "button.secondary, button.ghost, button.danger, a.btn, label.btn, .addv",
       icon: ".icon-btn, .more-btn, .say, .smore, #qbtn",
-      row: "#tabs a, details > summary", // 设置分类、底部标签、账号页「修改密码」展开（T-48）
+      row: "#tabs a, details > summary, .login-link", // 设置分类、底部标签、账号页「修改密码」展开（T-48）
       card: "a.book",
     },
     quiet: ".addv, #rd-save, .ui-back, #close", // 这些按钮 App 自己放成功音或翻页音，按下时不再放点击音（免得响两声，R100-1）

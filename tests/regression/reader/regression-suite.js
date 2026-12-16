@@ -435,6 +435,39 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const cards = (await items(pg)).filter(i => i.kind === 'card' && !i.deleted).map(i => i.id);
     ok('T25 查询中加入按钮不可点，回答后可点；韩语「배01」存为「배」，只有一张卡', during && early === 0 && afterOk && cards.join() === 'vocab_ko_' + encodeURIComponent('배') && errs.length === 0, JSON.stringify({ during, early, afterOk, cards }));
     await ctx.close(); }
+  // ---- T26 #122：没登录时写明缺什么（译文、释义、翻译状态、测试连接），点了打开账号页，返回回到原页 ----
+  { const { ctx, pg, errs, ai } = await fresh({ anon: true });
+    const id = await importText(pg, '今日はいい天気ですね。明日は雨です。'); await pg.waitForSelector('.sent .t'); await pg.waitForTimeout(800);
+    const tr = await pg.evaluate(() => { const b = document.querySelector('.sent .tr'); return { text: b.textContent, link: b.classList.contains('login-link'), press: b.dataset.press || '', color: getComputedStyle(b).textDecorationLine }; });
+    const stat = await pg.textContent('#trctl');
+    await pg.locator('.sent .t').nth(1).click(); await pg.waitForTimeout(600);
+    const gl = await pg.evaluate(() => { const a = document.querySelector('.gl a.login-link'); return a ? { text: a.textContent, href: a.getAttribute('href') } : null; });
+    await pg.locator('.sent .tr').first().click(); await pg.waitForTimeout(400);
+    const toAcc = pg.url().endsWith('#/settings/account'); const form = !!(await pg.$('#acc #em'));
+    await pg.click('.ui-back'); await pg.waitForTimeout(500);
+    const backUrl = pg.url();
+    await pg.click('#trctl'); await pg.waitForTimeout(300); const statGo = pg.url().endsWith('#/settings/account');
+    await pg.goto(BASE + '#/settings/translate'); await pg.waitForTimeout(300); await pg.click('#ai-test'); await pg.waitForTimeout(800);
+    const toast = await pg.textContent('#toast');
+    const res = { tr, stat, gl, toAcc, form, backUrl, statGo, toast, calls: ai.calls.length };
+    ok('T26 未登录：译文写「未登录，无法显示译文」像链接可点、有按下反馈；状态写「未登录，无法翻译」；释义写「未登录，无法显示释义」', tr.text === '未登录，无法显示译文' && tr.link && tr.press === 'row' && /underline/.test(tr.color) && stat === '未登录，无法翻译' && gl?.text === '未登录，无法显示释义' && gl.href === '#/settings/account' && errs.length === 0, JSON.stringify(res));
+    ok('T26 点了打开账号登录页，返回回到原来的阅读页；测试连接提示「未登录，无法测试连接」；不发 AI 请求', toAcc && form && backUrl.endsWith('#/read/' + id) && statGo && /未登录，无法测试连接/.test(toast) && res.calls === 0, JSON.stringify(res));
+    await ctx.close(); }
+  // ---- T26b 已登录时显示不变 ----
+  { const { ctx, pg, errs } = await fresh();
+    await importText(pg, '今日はいい天気ですね。'); await pg.waitForSelector('.sent .t'); await pg.waitForTimeout(1500);
+    const r = await pg.evaluate(() => ({ tr: document.querySelector('.sent .tr').textContent, link: !!document.querySelector('.login-link') }));
+    ok('T26 已登录：译文照常显示，没有未登录提示', /^\[/.test(r.tr) && !r.link && errs.length === 0, JSON.stringify(r));
+    await ctx.close(); }
+  // ---- T27 #123：设置首页「从头开始（模拟刚安装）」只在 Demo 显示，确认后调用 reset ----
+  { const { ctx, pg, errs } = await fresh();
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300); const prod = !!(await pg.$('#demo-reset'));
+    await pg.evaluate(() => { window.__DEMO_ENV__ = { reset: () => { window.__resetN = (window.__resetN || 0) + 1; } }; location.hash = '#/settings/display'; });
+    await pg.waitForTimeout(200); await pg.evaluate(() => { location.hash = '#/settings'; }); await pg.waitForTimeout(300);
+    const text = await pg.textContent('#demo-reset').catch(() => ''); await pg.click('#demo-reset'); await pg.waitForTimeout(200);
+    const n = await pg.evaluate(() => window.__resetN || 0);
+    ok('T27 正式版没有「从头开始」；Demo 有，点按确认后调用 reset 一次', !prod && text === '从头开始（模拟刚安装）' && n === 1 && errs.length === 0, JSON.stringify({ prod, text, n }));
+    await ctx.close(); }
   // ---- T24 #91 按钮按下反馈：类型标注、开关整行可点、按下变化 ----
   { const { ctx, pg, errs } = await fresh();
     await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300);
