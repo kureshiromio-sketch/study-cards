@@ -18,14 +18,14 @@ export const SEG = 1000;
 export const KINDS = {
   // 基础测试题数自适应（创始人 2026-12-16）：第 first 题起每 step 题重新拟合一次；从 min 题起，这次估计和上次相差 ≤ opt.basicStop（相对）就停；
   // 开发种子上诚实作答中位数 30 题，最多 cap 题（含可信度低时加的题）。target = 进度条按它算
-  basic: { first: 10, step: 5, min: 20, target: 30, cap: 50, start: 3, probeN: 2, label: "基础测试" },
-  adv: { min: 100, cap: 150, label: "进阶测试" },
+  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, start: 3, probeN: 2, label: "基础测试" },
+  adv: { min: 100, cap: 150, conf: 1, label: "进阶测试" }, // conf：跳级找边界之后，明显会 / 明显不会的级每级至少抽几题确认（探过的级已有 2 题）
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
 // 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
 export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
-// basic：只用在基础测试上的模型参数（2026-12-16 改老偏差，进阶、词库测试不变）：
+// basic：基础测试和进阶测试用的模型参数（2026-12-16 改老偏差，创始人定基础、进阶都改；词库测试不变）：
 //   mfloor 0.002（原 0.02 给 20 多个没测的高级别各保底 2%，合计凭空多出几百词）；mcap 0.97（跳过的低级别按「会」推算，不再压到 90%）；
 //   guessFix 0.33（不认识时「选了」的题里约 1/3 蒙对，固定下来，蒙对的不算认识）；priorN 4（「不认识时怎么答」的先验放弱，会猜的人几题内就能看出来）；
 //   fixA 1（认识时怎么答固定用先验，不跟着数据走：否则「一级里一半点不认识」会被当成「全认识但谨慎」）
@@ -111,7 +111,7 @@ export function bookUnits(book, itemOf, groupOf = null) { const m = new Map(); b
 // book：opts.book = 词库里的词（按顺序）→ 题库项的映射 opts.itemOf(词)；opts.prev = 进阶测试的 T（沿用作答）
 // groupOf(词) → 组号（「按教育体系分段」开：先按考试级别分组再按词频，组内每 100 词一个单位）
 export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null } = {}) {
-  if (kind === "basic") opt = { ...opt, ...(opt.basic || {}) };
+  if (kind === "basic" || kind === "adv") opt = { ...opt, ...(opt.basic || {}) };
   if (kind === "basic" && opt.basicFloor != null) opt = { ...opt, mfloor: opt.basicFloor };
   const T = { kind, seed: seed >>> 0, opt, ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0, th: th0(opt), cv: null, since: 0, r: rng(seed >>> 0 || 1), used: 0, skip: new Set() };
   // pool = 可以出的题：基础、进阶测试不出易猜题（教研 2026-12-16，每级范围内非易猜项 ≥ 149）；ws / wt 仍是整段（估计按整段算）
@@ -125,12 +125,12 @@ export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev
     for (const u of T.units) { u.sc = new Map(); u.sw = new Map(); for (const w of u.ws) { const sI = segOf(bank.by.get(w).r); u.sw.set(sI, (u.sw.get(sI) || 0) + 1 / u.ws.length); if (!u.sc.has(sI)) u.sc.set(sI, new Array(NC).fill(0)); const c = T.ans.get(w); if (c != null) { u.cnt[c]++; u.sc.get(sI)[c]++; } } }
     T.budget = bookBudget(bookCover(book, itemOf)); T.firstPass = 0;
   }
-  if (kind === "basic") T.pr = { k: KINDS.basic.start, got: [], lo: 0, hi: null, done: new Set(), on: true, path: [] };
+  if (kind === "basic" || kind === "adv") T.pr = { k: KINDS.basic.start, got: [], lo: 0, hi: null, done: new Set(), on: true, path: [] };
   refit(bank, T);
   return T;
 }
 function refit(bank, T) {
-  T.th = emTheta(T.segs, T.opt); T.cv = fitCurve(bank, T.ans, T.th, T.kind === "basic");
+  T.th = emTheta(T.segs, T.opt); T.cv = fitCurve(bank, T.ans, T.th, !!T.pr);
   T.segs.forEach((u, i) => { u.m0 = curveAt(T.cv, bank.mid[i]); });
   T.th = emTheta(T.segs, T.opt);
   if (T.units) for (const u of T.units) { if (!u.ws.length) continue; let m = 0; for (const [sI, wt] of u.sw) { const own = u.sc.get(sI); m += wt * moments(postW(T.segs[sI].m0, T.segs[sI].cnt.map((x, k) => x - own[k]), T.th, T.opt)).mean; } u.m0 = m; }
@@ -169,7 +169,13 @@ export function next(bank, T) {
   const P = T.pr; const L = U.length;
   if (P?.on) { const u = U[P.k - 1]; const left = u.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); P.on = false; }
   if (P && !P.on && !P.fit) { P.fit = true; refit(bank, T); }
-  let win = null; if (P) { const hi = P.hi ?? L + 1; let a = P.lo + 1, b = hi - 1; if (a > b) { a = Math.max(1, P.lo); b = Math.min(L, P.lo + 1); } win = [a, b]; }
+  // 进阶测试：边界以外（明显会 / 明显不会）的级每级抽 conf 题确认，其余的题都出在交界几级
+  if (P && T.kind === "adv") { const hi = P.hi ?? L + 1;
+    for (let i = 0; i < L; i++) { const l = i + 1; if (l > P.lo && l < hi) continue; const u = U[i]; if (u.cnt.reduce((x, y) => x + y, 0) >= KINDS.adv.conf) continue;
+      const left = u.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); } }
+  let win = null; if (P) { const hi = P.hi ?? L + 1; let a = P.lo + 1, b = hi - 1; if (a > b) { a = Math.max(1, P.lo); b = Math.min(L, P.lo + 1); }
+    if (T.kind === "adv") { a = Math.max(1, Math.min(a, P.lo)); b = Math.min(L, Math.max(b, hi)); } // 进阶题多：交界两边各多算一级
+    win = [a, b]; }
   let best = -1, bs = -1;
   for (let i = 0; i < U.length; i++) { const u = U[i]; if (win && (i + 1 < win[0] || i + 1 > win[1])) continue; if (!u.pool.some(w => !T.ans.has(w) && !T.skip.has(w))) continue; const sc = u.wt * moments(postW(u.m0, u.cnt, T.th, T.opt)).var; if (sc > bs) { bs = sc; best = i; } }
   if (best < 0) return null;
