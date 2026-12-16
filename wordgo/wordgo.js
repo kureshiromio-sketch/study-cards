@@ -2538,6 +2538,10 @@ function showQuiz() {
   if (pending) again();
   window.scrollTo(0, 0);
 }
+// 自动进下一题后头 300ms 不接受点击，免得连点误选下一题的选项（#127）
+let tapGuardUntil = 0;
+function guardTaps() { tapGuardUntil = performance.now() + 300; }
+document.addEventListener("click", e => { if (performance.now() < tapGuardUntil && e.target.closest?.("#view")) { e.preventDefault(); e.stopPropagation(); } }, true);
 function skipWord(x, my) {
   if (my !== cardGen) return;
   sfx("navigate");
@@ -2564,8 +2568,17 @@ function answered(x, g, objective, s, my, pick) {
     const b = $("#qbox .opt.right"); if (b) { b.classList.add("ok-pick"); b.insertAdjacentHTML("beforeend", `<span class="mk" aria-hidden="true">✓</span>`); }
     try { navigator.vibrate?.([12, 40, 12]); } catch {}
   }
+  // 选对（选择释义 / 选择读音）不出单词卡：绿色反馈约 0.8 秒后直接进下一题，期间点任意处立即进（创始人 2026-12-16，#127）
+  if (okPick) {
+    let went = false;
+    const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (inLearn(my)) { showCard(); guardTaps(); } };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
+    setTimeout(adv, 800);
+    return;
+  }
   // 反馈放完再换成单词卡片（选错时让人看清选的和对的）
-  const wait = okPick ? (rm ? 250 : 650) : pick?.picked ? (rm ? 250 : 450) : 0;
+  const wait = pick?.picked ? (rm ? 250 : 450) : 0;
   const show = () => {
     if (!inLearn(my)) return;
     // 答题后只留单词卡片（题目句就是卡片里的第 1 句例句）；底部写结果（答错写出正确答案），「下一个」固定在底部

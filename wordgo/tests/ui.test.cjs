@@ -1519,11 +1519,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForFunction(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && getComputedStyle(b).backgroundColor === 'rgb(31, 169, 113)'; }, null, { timeout: 400, polling: 20 }).catch(() => {}); // 底色过渡走完再取
     const fb = await p.evaluate(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && { txt: b.textContent, anim: getComputedStyle(b).animationName, mk: !!b.querySelector('.mk'), bg: getComputedStyle(b).backgroundColor, sent: !!document.querySelector('.sent-card') }; });
     ok('T87 选对（读音题）：选项变绿、勾号弹出、回弹动效；先放完反馈再换页（#111）', fb && /おもう/.test(fb.txt) && fb.anim === 'ok-bump' && fb.mk && fb.bg === 'rgb(31, 169, 113)' && fb.sent, JSON.stringify(fb));
-    await p.waitForSelector('#next');
-    const after = await p.evaluate(() => { const rts = [...document.querySelectorAll('#reveal .all-sents .s.cur b rt')]; return { res: document.querySelector('.res')?.textContent, rt: rts.length > 0 && rts.every(r => getComputedStyle(r).visibility === 'visible'), sent: !!document.querySelector('.sent-card'), info: document.querySelector('.next-info').textContent }; });
-    ok('T87 答对后只留单词卡片，底部「回答正确 下次复习」', !after.sent && /回答正确\s*下次复习：\d+ 天后/.test(after.info), JSON.stringify(after));
+    await p.waitForTimeout(1100);
+    const after = await p.evaluate(() => ({ card: !!document.querySelector('#reveal .word-card'), next: !!document.querySelector('#next'), done: !!document.querySelector('.done-big') }));
     const prog = (await idbAll(p)).find(x => x.id === 'wgw_ja_' + W)?.data;
-    ok('T79 答对：显示回答正确、注音重新显示、复习间隔照常推进', after.res === '回答正确' && after.rt && prog.iv > 1, JSON.stringify({ after, prog }));
+    ok('T79 答对（读音题）：不出单词卡，直接进下一题（这里只有一题 → 本轮完成），复习间隔照常推进（#127）', !after.card && !after.next && after.done && prog.iv > 1, JSON.stringify({ after, prog }));
     const said1 = await p.evaluate(() => window.__said.slice());
     ok('T79 作答后按设置自动朗读题目句', said1.length === 1 && /思/.test(said1[0]), JSON.stringify(said1));
     // 纯假名词、写法和读音相同的词不出这种题
@@ -1834,10 +1833,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const fb = await p.evaluate(() => { const b = document.querySelector('#qbox .opt.ok-pick'); return b && { anim: getComputedStyle(b).animationName, ring: getComputedStyle(b, '::after').animationName, ringShown: getComputedStyle(b, '::after').display !== 'none', bg: getComputedStyle(b).backgroundColor, mk: !!b.querySelector('.mk'), vib: window.__vib }; });
       if (!reduce) ok('T87 选对（选择释义）：绿色填充、勾号、回弹和光圈，安卓轻震两下', fb && fb.anim === 'ok-bump' && fb.ring === 'ok-ring' && fb.bg === 'rgb(31, 169, 113)' && fb.mk && JSON.stringify(fb.vib) === '[[12,40,12]]', JSON.stringify(fb));
       else ok('T87 减少动态效果：选对只变色（没有回弹和光圈）', fb && fb.anim === 'none' && !fb.ringShown && fb.bg === 'rgb(31, 169, 113)', JSON.stringify(fb));
-      await p.waitForSelector('#next');
-      const r = await p.evaluate(() => ({ sent: !!document.querySelector('.sent-card'), q: document.querySelector('#qbox')?.hidden, info: document.querySelector('.next-info').textContent.replace(/\s+/g, ' '), fit: document.querySelector('#next').getBoundingClientRect().bottom <= innerHeight && document.querySelector('#reveal .word-card').getBoundingClientRect().top >= 0, icon: getComputedStyle(document.querySelector('.res.ok'), '::before').backgroundColor }));
-      ok(`T87 ${reduce ? '减少动态效果：' : ''}答对后只留单词卡片、底部「回答正确 下次复习」带绿色圆勾`, !r.sent && r.q && /回答正确\s*下次复习：\d+ 天后/.test(r.info) && r.icon === 'rgb(31, 169, 113)', JSON.stringify(r));
-      if (!reduce) await p.screenshot({ path: '/tmp/wordgo-ok-after.png' });
+      await p.waitForTimeout(1100);
+      const r = await p.evaluate(() => ({ card: !!document.querySelector('#reveal .word-card'), next: !!document.querySelector('#next'), done: !!document.querySelector('.done-big') }));
+      ok(`T87 ${reduce ? '减少动态效果：' : ''}答对后不出单词卡，约 0.8 秒后直接进下一题（只有一题 → 本轮完成）（#127）`, !r.card && !r.next && r.done, JSON.stringify(r));
       ok('T87 没有脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close();
     }
@@ -1857,6 +1855,25 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T87 选错没有脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
   }
+  // T87c 答对后点任意处立即进下一题；下一题出现头 300ms 点选项无效（防连点误选，#127）
+  { const mk = (w, s) => [item('wgw', 'wgw_en_' + w, { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 }), item('wgs', 'wgs_en_' + w, { s: [s], at: 1 })];
+    const items = [item('wgt', 'wgt_en', wgt(30000)), item('wgconf', 'wgconf', { book: 'tag:cet4', round: 0, qtypes: { choice: true, rate: false }, maxExtra: 2 }),
+      ...mk('pile', { en: 'I want to pile it now.', m: '义1', p: 'v', v: 2 }), ...mk('state', { en: 'They state it now.', m: '义2', p: 'v', v: 2 })];
+    const { c, p } = await ctx({ items, settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE + '#/review'); await p.waitForSelector('#qbox .opt');
+    const rows = await p.evaluate(async () => (await (await fetch('data/en.json')).json()).rows.filter(x => x[0] === 'pile' || x[0] === 'state').map(x => [x[0], x[2]]));
+    const goodOf = async () => { const w = await p.evaluate(() => document.querySelector('.sent-en b')?.textContent.trim().toLowerCase()); const m = rows.find(x => w.startsWith(x[0]))[1]; const lines = m.split('\n').filter(l => /^v[ti]?\.\s/.test(l)).map(l => l.replace(/\s+/g, '')); const opts = await p.$$eval('#qbox .opt span:last-child', a => a.map(x => x.textContent)); return { w, good: opts.find(o => lines.includes(o.replace(/\s+/g, ''))) }; };
+    const q1 = await goodOf(); const t0 = Date.now();
+    await p.tap(`#qbox .opt:has-text("${q1.good.slice(0, 12)}")`); await p.waitForTimeout(120);
+    await p.mouse.click(195, 300); await p.waitForSelector('#qbox:not([data-done]) .opt'); const dt = Date.now() - t0;
+    const q2w = await p.evaluate(() => document.querySelector('.sent-en b')?.textContent.trim().toLowerCase());
+    ok('T87c 答对后点任意处立即进下一题（不等 0.8 秒、不出单词卡）', q2w && q2w !== q1.w && dt < 700 && !(await p.$('#reveal .word-card')), JSON.stringify({ q1: q1.w, q2w, dt }));
+    await p.click('#qbox .opt'); await p.waitForTimeout(100);
+    ok('T87c 下一题出现头 300ms 点选项无效（防连点误选）', !(await p.$('#qbox[data-done]')));
+    await p.waitForTimeout(350); const q2 = await goodOf(); await p.click('#qbox [data-x="dunno"]'); await p.waitForSelector('#next');
+    ok('T87c 答错 / 不认识照旧出单词卡和「下一个」', !!(await p.$('#reveal .word-card')), q2.w);
+    ok('T87c 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T89 音效（#109 + 2026-12-16 音效改版）：on / off / 答对音不变；click、tap 换纸感，翻页换木质（按 音效定稿.js），经过限幅，音量 = 系数 × 设置比例
   { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', soundVolume: 60 }, mobile: 390 });
     await p.addInitScript(() => { window.__osc = []; const O = (window.AudioContext || window.webkitAudioContext).prototype; const co = O.createOscillator, cg = O.createGain;
