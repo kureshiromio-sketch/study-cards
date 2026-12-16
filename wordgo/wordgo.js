@@ -2236,17 +2236,21 @@ async function lexView(g) {
   setTop("#/plan", "选择词库"); setTab("home");
   if (!(await needDict(g))) return;
   const cur = bookById(conf().book)?.id;
-  V().innerHTML = `${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
-      <div class="grow"><h3>${esc(b.name)} ${b.id === cur ? `<span class="tag">当前</span>` : ""}</h3>
+  // 最上面单独一块「当前词库」（使用中），下面「其他词库」（选择）；不再有「详情」页（创始人 2026-12-16，#126）
+  const row = b => { const st = bookStats(b.id), on = b.id === cur; return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}">
+      <div class="grow"><h3>${esc(b.name)}</h3>
       <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div></div>
-      <a class="ghost small btn" href="#/book/${encodeURIComponent(b.id)}">详情</a></div>`; }).join("")}
+      ${on ? `<button class="small bk-pick" disabled>使用中</button>` : `<button class="ghost small bk-pick">选择</button>`}</div>`; };
+  const bs = books(), curB = bs.find(b => b.id === cur);
+  V().innerHTML = `${curB ? `<div class="section-title">当前词库</div>${row(curB)}` : ""}
+    <div class="section-title">其他词库</div>${bs.filter(b => b.id !== cur).map(row).join("")}
     <div class="section-title">新建词库</div>
     <div class="card"><label>名称</label><input id="cb-name">
       <label>单词</label><textarea id="cb-words" rows="5" placeholder="abandon&#10;give up = 放弃&#10;photosynthesis = 光合作用"></textarea>
       <button id="cb-add" style="width:100%;margin-top:10px">创建</button><p class="muted" id="cb-msg"></p></div>`;
   V().onclick = ev => {
     if (ev.target.closest("a")) return;
-    const row = ev.target.closest(".bookrow"); if (!row) return;
+    const row = ev.target.closest(".bookrow"); if (!row || row.classList.contains("cur")) return;
     if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换"); topUp(); } // 换词库：立即为新词库接下来的词准备例句
     goBack("#/plan"); // 选完回到来的页面（学习计划页的「更换」或主页的「跳过」）
   };
@@ -2259,7 +2263,7 @@ async function lexView(g) {
     setConf({ book: id });
     toast(`已创建（${words.length} 条）`);
     topUp();
-    location.hash = "#/book/" + encodeURIComponent(id);
+    goBack("#/plan"); // 新建后直接作为当前词库，回到来的页面
   };
 }
 

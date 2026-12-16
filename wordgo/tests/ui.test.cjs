@@ -174,7 +174,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE + '#/lex'); await p.waitForSelector('#cb-words');
     await p.fill('#cb-name', '测试本'); await p.fill('#cb-words', "abandon\ngive up = 放弃\nzorblaxian = 测试释义\nrock'n'roll\nabandon");
-    await p.click('#cb-add'); await p.waitForSelector('.chips');
+    await p.click('#cb-add'); await p.waitForSelector('#pl-book, .est-card'); // 新建后直接设为当前词库、回到来的页面（#126 取消详情页入口）
+    const cid = (await idbAll(p)).find(x => x.kind === 'wgc').id; await p.goto(BASE + '#/book/' + encodeURIComponent(cid)); await p.waitForSelector('.chips');
     const t = (await p.textContent('#view')).replace(/\s+/g, ' ');
     ok('T11 4 条不同的词都保留（重复的 abandon 合并）', /全部 4/.test(t), t.slice(0, 80));
     ok('T11 词库外条目原样保留并显示自己写的释义', t.includes('zorblaxian') && t.includes('测试释义') && t.includes("rock'n'roll") && /词库外 3/.test(t));
@@ -368,7 +369,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // T54 词键：自建词库录入时去掉反斜杠和双引号；拼进 id 前统一成 NFC（架构统合 #59 词键核对）
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
     await p.goto(BASE + '#/lex'); await p.waitForSelector('#cb-words');
-    await p.fill('#cb-name', '键测试'); await p.fill('#cb-words', 'qu"ux\nfo\\obar = 测试'); await p.click('#cb-add'); await p.waitForSelector('.chips');
+    await p.fill('#cb-name', '键测试'); await p.fill('#cb-words', 'qu"ux\nfo\\obar = 测试'); await p.click('#cb-add'); await p.waitForSelector('#pl-book, .est-card');
     const wgc = (await idbAll(p)).filter(x => x.kind === 'wgc').map(x => JSON.stringify(x.data)).join('');
     ok('T54 自建词库录入时去掉反斜杠和双引号', /quux/.test(wgc) && /foobar/.test(wgc), wgc.slice(0, 200));
     const nfc = await p.evaluate(() => { const d = '가'; return d.normalize('NFC') === '가'; });
@@ -1753,6 +1754,17 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const w = (await idbAll(p)).find(x => x.id === 'wgw_en_school');
     ok('T97 学习进度不动', w?.data.n === 2 && w.data.iv === 3);
     await c.close(); }
+  // T99 选择词库（#126）：最上面「当前词库」（使用中、不能点），下面「其他词库」（选择）；没有「详情」；点「选择」换词库并回到来的页面
+  { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.est-card'); await p.evaluate(() => { location.hash = '#/lex'; }); await p.waitForSelector('.bookrow');
+    const v = await p.evaluate(() => ({ heads: [...document.querySelectorAll('.section-title')].map(x => x.textContent), cur: [...document.querySelectorAll('.bookrow.cur')].map(x => [x.querySelector('h3').textContent.trim(), x.querySelector('.bk-pick').textContent, x.querySelector('.bk-pick').disabled]), first: document.querySelector('.bookrow').dataset.id, dup: document.querySelectorAll('.bookrow[data-id="tag:cet4"]').length, detail: /详情/.test(document.querySelector('#view').textContent), pick: document.querySelector('.bookrow:not(.cur) .bk-pick').textContent }));
+    await p.screenshot({ path: '/tmp/wordgo-lex.png' });
+    ok('T99 「当前词库」单独一块在最上面（使用中、不能点），下面「其他词库」不重复；没有「详情」', v.heads.slice(0, 2).join() === '当前词库,其他词库' && v.cur.length === 1 && v.cur[0][0] === '四级词汇' && v.cur[0][1] === '使用中' && v.cur[0][2] && v.first === 'tag:cet4' && v.dup === 1 && !v.detail && v.pick === '选择', JSON.stringify(v));
+    await p.click('.bookrow[data-id="tag:cet6"] .bk-pick'); await p.waitForSelector('.est-card');
+    const cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T99 点「选择」：换成该词库，回到主页', cf.book === 'tag:cet6' && /六级/.test(await p.textContent('.book-name')) && ['', '#/'].includes(await p.evaluate(() => location.hash)), JSON.stringify({ book: cf.book, name: await p.textContent('.book-name'), h: await p.evaluate(() => location.hash) }));
+    ok('T99 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T84b 减少动态效果：欢迎页两句直接显示，不轮换
   { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
@@ -2397,9 +2409,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
           await p.tap('[data-list="total"]'); await p.waitForSelector('.lsheet .wsheet-bar'); await p.waitForTimeout(400);
           const bar = await p.evaluate(() => { const b = document.querySelector('.lsheet .wsheet-bar').getBoundingClientRect(), s = document.querySelector('.lsheet').getBoundingClientRect(); return { mid: b.left + b.width / 2, smid: s.left + s.width / 2 }; });
           ok('T88 清单弹层顶部小横条居中（R100-3）', Math.abs(bar.mid - bar.smid) < 2, JSON.stringify(bar));
-          await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow a.btn');
-          const d = await p.$eval('.bookrow a.btn', a => { const r = a.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(a); const t = rg.getBoundingClientRect(); return { b: r.top + r.height / 2, t: t.top + t.height / 2 }; });
-          ok('T88 词库列表「详情」文字垂直居中（R100-2）', Math.abs(d.b - d.t) < 2, JSON.stringify(d));
+          await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow .bk-pick:not(:disabled)');
+          const d = await p.$eval('.bookrow .bk-pick:not(:disabled)', a => { const r = a.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(a); const t = rg.getBoundingClientRect(); return { b: r.top + r.height / 2, t: t.top + t.height / 2 }; });
+          ok('T88 词库列表「选择」文字垂直居中（R100-2）', Math.abs(d.b - d.t) < 2, JSON.stringify(d));
         }
         await c.close();
       }
