@@ -12,10 +12,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // 让位：页面第一行文字加 class="ui-avoid-menu"，只让这一行避开 ☰，卡片保持整宽。
 // openMenu({ anchor, content, label })：从 ☰ 展开菜单（#108 动效）；再点 ☰ 或点遮罩收起；系统返回只关菜单。
 //   content 是菜单里的选项（HTML 或节点），由 App 传入；菜单的外框、圆角、阴影、宽度由共用样式给。
-export const menuButtonHTML = (label = "菜单") => `<button id="ui-menu-btn" class="ui-menu-btn" data-press="icon" aria-label="${esc(label)}" aria-haspopup="dialog" aria-expanded="false"><span aria-hidden="true">☰</span></button>`;
+export const menuButtonHTML = (label = $t("menuButtonHTML.k1yyx3")) => `<button id="ui-menu-btn" class="ui-menu-btn" data-press="icon" aria-label="${esc(label)}" aria-haspopup="dialog" aria-expanded="false"><span aria-hidden="true">☰</span></button>`;
 let curMenu = null;
 // history: false 时不往浏览记录里放记录（App 自己管系统返回时用），系统返回就不会关它，要 App 自己关。
-export function openMenu({ anchor = document.getElementById("ui-menu-btn"), content = "", label = "菜单", onClose = null, history = true } = {}) {
+export function openMenu({ anchor = document.getElementById("ui-menu-btn"), content = "", label = $t("openMenu.k1yyx3"), onClose = null, history = true } = {}) {
   if (curMenu) { const m = curMenu; curMenu = null; m.close(); return null; } // 菜单开着时再点 ☰ = 收起
   anchor?.setAttribute("aria-expanded", "true");
   const L = openLayer({ kind: "menu", anchor, content, label, history, onClose: r => { anchor?.setAttribute("aria-expanded", "false"); if (curMenu === L) curMenu = null; onClose?.(r); } });
@@ -37,7 +37,8 @@ export function openSheet({ content = "", label = "", title = "", cls = "", onCl
 // subTopHTML(title)：左上角返回图标（有底色，内容滚动时不和文字叠在一起）+ 同一行页名；右上角留给 ☰。不用整条标题栏。
 // bindSubTop(root, fallback)：返回按钮回到来的地方，没有来源时去 fallback（见 layer.js navBack）。
 import { navBack } from "./layer.js";
-export const subTopHTML = title => `<div class="ui-subtop"><button type="button" class="ui-back" data-press="icon" aria-label="返回"><span aria-hidden="true">‹</span></button><h1 class="ui-subtitle">${esc(title)}</h1></div>`;
+import { $t } from "./t.js";
+export const subTopHTML = title => `<div class="ui-subtop"><button type="button" class="ui-back" data-press="icon" aria-label="${$t("subTopHTML.k0omyt")}"><span aria-hidden="true">‹</span></button><h1 class="ui-subtitle">${esc(title)}</h1></div>`;
 export function bindSubTop(root, fallback = "#/") { root.querySelector(".ui-back")?.addEventListener("click", () => navBack(fallback)); }
 
 // ---------- 设置首页 ----------
@@ -48,7 +49,7 @@ export function settingsHomeHTML(entries) {
   const list = entries.map((e, i) => ({ ...e, i })).sort((a, b) => (ORDER[a.kind] ?? 0) - (ORDER[b.kind] ?? 0) || a.i - b.i);
   return `<div class="ui-setlist">${list.map(e => `<a class="ui-setrow" data-press="row" href="${esc(e.href)}"><span class="ui-grow">${esc(e.label)}</span><span class="ui-chev" aria-hidden="true">›</span></a>`).join("")}</div>`;
 }
-export const SETTINGS_LABELS = { display: "显示", sound: "声音", account: "账号与同步" };
+export const SETTINGS_LABELS = { display: $t("SETTINGS_LABELS.k1x51k"), sound: $t("SETTINGS_LABELS.k0i0b4"), account: $t("SETTINGS_LABELS.k1f14y") };
 
 // ---------- 分段按钮（并排按钮）和滑块 ----------
 export const segHTML = (id, cur, list, label = "") => `<div class="ui-seg" id="${esc(id)}" role="radiogroup"${label ? ` aria-label="${esc(label)}"` : ""}>${list.map(([v, t]) => `<button type="button" role="radio" data-press="secondary" data-v="${esc(v)}" aria-checked="${String(cur) === String(v)}" class="${String(cur) === String(v) ? "on" : ""}">${esc(t)}</button>`).join("")}</div>`;
@@ -75,11 +76,7 @@ export function bindSlider(root, id, onInput, unit = "%") {
 //   dark："auto" | "light" | "dark"（跟随系统、浅色、深色）。brightness：60～100。
 //   extraTop / extra：App 自己的项（如单词go 的「主题」）放在最前 / 最后，HTML。
 export function displayHTML({ sizes, size, fonts, font, dark = "auto", brightness = 100, extraTop = "", extra = "" }) {
-  return `<div class="ui-display">${extraTop}
-    <div class="ui-field"><div class="ui-field-label">字号</div>${segHTML("ui-d-size", size, sizes, "字号")}</div>
-    <div class="ui-field"><div class="ui-field-label">字体</div>${segHTML("ui-d-font", font, fonts, "字体")}</div>
-    <div class="ui-field"><div class="ui-field-label">深色模式</div>${segHTML("ui-d-dark", dark, [["auto", "跟随系统"], ["light", "浅色"], ["dark", "深色"]], "深色模式")}</div>
-    <div class="ui-field">${sliderHTML({ id: "ui-d-br", label: "亮度", min: 60, max: 100, step: 5, value: brightness })}</div>${extra}</div>`;
+  return `<div class="ui-display">${extraTop}\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k0d9xd")}</div>${segHTML("ui-d-size", size, sizes, $t("displayHTML.k0d9xd"))}</div>\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k1521v")}</div>${segHTML("ui-d-font", font, fonts, $t("displayHTML.k1521v"))}</div>\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k1ghvd")}</div>${segHTML("ui-d-dark", dark, [["auto", $t("displayHTML.k1e3rp")], ["light", $t("displayHTML.k04wwq")], ["dark", $t("displayHTML.k0bsz4")]], $t("displayHTML.k1ghvd"))}</div>\n    <div class="ui-field">${sliderHTML({ id: "ui-d-br", label: $t("displayHTML.k18eag"), min: 60, max: 100, step: 5, value: brightness })}</div>${extra}</div>`;
 }
 // bindDisplay(root, onChange)：onChange({ size } | { font } | { dark } | { brightness })，值按 App 传入的类型还原（数字的还原成数字）。
 export function bindDisplay(root, onChange) {
@@ -111,7 +108,7 @@ export function applyDark(mode = "auto") {
 // syncNotice({ toast, retry })：返回 report(state)。state 为 "err" 时提示「同步失败，点按重试」，点按立即重试；
 //   同一次失败只提示一次：直到同步成功（state 为 "ok" 或 "idle"）之前，再报 "err" 不重复提示。
 //   toast(text, ms, onTap) 用 App 现有的提示条（书读、单词go、知万物的 toast 都支持点按回调）。
-export const SYNC_FAIL_TEXT = "同步失败，点按重试";
+export const SYNC_FAIL_TEXT = $t("SYNC_FAIL_TEXT.k0t386");
 export function syncNotice({ toast, retry, ms = 5000 }) {
   let shown = false;
   return state => {

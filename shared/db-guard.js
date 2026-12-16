@@ -10,6 +10,7 @@
 //    在写入时由这里自动打上 local（看同一事务里父记录 rb_<书>），父记录删除后也保留；找不到父记录的书读子记录按本机专属处理（宁可不传）。
 // 4. 同步（syncItems）：固定账号和代次；拉取的合并、写入、游标推进在同一个事务；上传前在事务里重新核对归属并排除本机专属。
 // 5. 同步锁：优先 Web Locks；没有时用 IndexedDB 里的租约（事务内比较并写入，跨标签原子），同步期间续租，丢锁就停止上传。
+import { $t } from "./t.js";
 const CH = "BroadcastChannel" in self ? new BroadcastChannel("study-cards-db") : null;
 const TAB = Math.random().toString(36).slice(2);
 export const GUARD_VERSION = 3;
@@ -48,7 +49,7 @@ export function txRun(idb, names, mode, fn) {
     try { tx = idb.transaction(names, mode); } catch (e) { rej(e); return; }
     const stores = Object.fromEntries([].concat(names).map(n => [n, tx.objectStore(n)]));
     try { fn(stores, v => (out = v), tx); } catch (e) { try { tx.abort(); } catch {} rej(e); return; }
-    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("事务被中止"));
+    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error($t("onabort.k1clg2")));
   });
 }
 const req = (r, cb) => { r.onsuccess = () => cb(r.result); };
@@ -236,7 +237,7 @@ export function switchOwner(idb, newOwner, opts = {}) {
       });
     }));
     }));
-  }).then(r => { if (r.pending) throw Object.assign(new Error("本地数据升级（迁移）还没完成，为了保护旧数据，暂不切换账号"), { migrationPending: true }); if (r.changed || r.restored) broadcast({ type: "wipe", owner: r.owner, epoch: r.epoch }); return r; });
+  }).then(r => { if (r.pending) throw Object.assign(new Error($t("switchOwner.k0n2fo")), { migrationPending: true }); if (r.changed || r.restored) broadcast({ type: "wipe", owner: r.owner, epoch: r.epoch }); return r; });
 }
 
 export async function unclaimedCount(idb) { return ((await metaGet(idb, STASH + "unclaimed")) || []).length; }
@@ -268,7 +269,7 @@ export async function ensureOwner(idb, userId, opts = {}) {
   let changed = r.changed || r.restored > 0;
   const n = await unclaimedCount(idb);
   if (n) {
-    const ask = opts.confirmClaim || (k => Promise.resolve(confirm(`这台设备上有 ${k} 条登录前（或旧版本）产生、还没上传的记录。\n要把它们归入现在登录的账号吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。`)));
+    const ask = opts.confirmClaim || (k => Promise.resolve(confirm($t("ask.k1d521", { k }))));
     if (await ask(n)) { const s = await getState(idb); if (await claimUnclaimed(idb, s)) changed = true; }
   }
   return changed;
@@ -356,10 +357,10 @@ const noRevCol = e => e && (e.code === "PGRST204" || e.code === "42703") && /\br
 // ctx = { owner, epoch }：开始同步时的归属；isCurrent() 为 false（换账号、页面代次变了）就停；held() 为 false（丢锁）就停止上传。
 // onSaved(list)：本地数据库已提交的记录（拉到的、被确认的、取回的权威版本），调用方自己核对代次后再放进内存。
 export async function syncItems({ sb, idb, userId, ctx, isCurrent = () => true, held = () => true, memory, onSaved, onPulled, pageSize = 1000, pushSize = 200, overlapMs = OVERLAP_MS }) {
-  if (await migrationPending(idb)) throw Object.assign(new Error("本地数据升级（迁移）还没完成，暂不同步"), { migrationPending: true });
+  if (await migrationPending(idb)) throw Object.assign(new Error($t("syncItems.k0iq9h")), { migrationPending: true });
   const s = await getState(idb);
   ctx = ctx || { owner: userId, epoch: s.epoch };
-  if (s.owner !== userId || ctx.owner !== userId || s.epoch !== ctx.epoch) throw new Error("本机数据不属于当前账号，已停止同步");
+  if (s.owner !== userId || ctx.owner !== userId || s.epoch !== ctx.epoch) throw new Error($t("syncItems.k04gzw"));
   const stale = () => !isCurrent();
   // 服务端有没有 rev 列（迁移 001 是否已执行）：第一次遇到「没有 rev 列」的错误就记在客户端对象上，之后不再带 rev
   let hasRev = sb.__scNoRev !== true;
