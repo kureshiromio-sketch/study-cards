@@ -16,14 +16,16 @@ import { rng, shuffle, overlaps, terms } from "./core.js?v=0.01";
 export const ALGORITHM = "v2.1";
 export const SEG = 1000;
 export const KINDS = {
-  basic: { min: 30, cap: 60, label: "基础测试" },
+  // 基础测试题数自适应（创始人 2026-12-16）：第 first 题起每 step 题重新拟合一次；从 min 题起，这次估计和上次相差 ≤ opt.basicStop（相对）就停；
+  // 开发种子上诚实作答中位数 30 题，最多 cap 题（含可信度低时加的题）。target = 进度条按它算
+  basic: { first: 15, step: 5, min: 20, target: 30, cap: 50, label: "基础测试" },
   adv: { min: 100, cap: 150, label: "进阶测试" },
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
 // 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
 export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
-export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basicShrink: 0.91, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
+export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basicShrink: 1, basicStop: 0.08, basicRangeK: 1.14, basicFloor: null, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
@@ -104,9 +106,10 @@ export function bookUnits(book, itemOf, groupOf = null) { const m = new Map(); b
 // book：opts.book = 词库里的词（按顺序）→ 题库项的映射 opts.itemOf(词)；opts.prev = 进阶测试的 T（沿用作答）
 // groupOf(词) → 组号（「按教育体系分段」开：先按考试级别分组再按词频，组内每 100 词一个单位）
 export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null } = {}) {
+  if (kind === "basic" && opt.basicFloor != null) opt = { ...opt, mfloor: opt.basicFloor };
   const T = { kind, seed: seed >>> 0, opt, ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0, th: th0(opt), cv: null, since: 0, r: rng(seed >>> 0 || 1), used: 0, skip: new Set() };
   // pool = 可以出的题：基础、进阶测试不出易猜题（教研 2026-12-16，每级范围内非易猜项 ≥ 149）；ws / wt 仍是整段（估计按整段算）
-  T.segs = bank.segs.map(s => ({ ws: s.ws, wt: s.ws.length, pool: kind === "book" ? [] : s.ws.filter(w => !bank.by.get(w).leak), m0: 0.5, cnt: new Array(NC).fill(0) }));
+  T.segs = bank.segs.map(s => ({ ws: s.ws, wt: kind === "basic" ? s.full ?? s.ws.length : s.ws.length, F: s.full ?? s.ws.length, pool: kind === "book" ? [] : s.ws.filter(w => !bank.by.get(w).leak), m0: 0.5, cnt: new Array(NC).fill(0) }));
   if (prev) { for (const [w, c] of prev.ans) T.ans.set(w, c); T.log = prev.log.slice(); T.n = prev.n; T.unsure = prev.unsure; T.fast = prev.fast; T.sec = prev.sec; T.wrong = prev.wrong; T.nopick = prev.nopick; }
   for (const [w, c] of T.ans) T.segs[segOf(bank.by.get(w).r)].cnt[c]++;
   if (kind === "book") {
@@ -125,6 +128,7 @@ function refit(bank, T) {
   T.th = emTheta(T.segs, T.opt);
   if (T.units) for (const u of T.units) { if (!u.ws.length) continue; let m = 0; for (const [sI, wt] of u.sw) { const own = u.sc.get(sI); m += wt * moments(postW(T.segs[sI].m0, T.segs[sI].cnt.map((x, k) => x - own[k]), T.th, T.opt)).mean; } u.m0 = m; }
   T.since = 0;
+  if (T.kind === "basic" && T.used >= KINDS.basic.first) { T.prevEx = T.curEx; T.curEx = widthNow(T).ex; T.fitAt = T.used; } // 停止条件：相邻两次拟合的估计
 }
 const units = T => T.units || T.segs;
 export const guessRate = T => T.th.b[0] + T.th.b[1];
@@ -136,9 +140,14 @@ const kindCap = T => (T.kind === "book" ? T.budget : KINDS[T.kind].cap);
 // 本次测验自己出的题数（词库测试不算沿用的进阶题）
 export const ownItems = T => T.used;
 // 状态：null = 继续出题；"ok" = 可以出结果；"retry" = 到上限仍可信度低，要重测
+// 当前按级外推的估计 ex 和半宽 / 1.645（各级误差完全相关，未乘范围系数）
+export function widthNow(T) { let ex = 0, vx = 0; for (const u of T.segs) { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); ex += u.F * m.mean; vx += u.F * Math.sqrt(m.var); } return { ex, vx }; }
+// 基础测试的估计已稳定：刚拟合过，且和上一次拟合（5 题前）的估计相差 ≤ basicStop（相对）
+export const basicSteady = T => T.fitAt === T.used && T.prevEx != null && Math.abs(T.curEx - T.prevEx) <= (T.opt.basicStop ?? OPT.basicStop) * Math.max(1, T.curEx);
 export function status(T) {
   if (T.used < kindMin(T)) return null;
   if (T.kind === "book") return isLow(T) ? "retry" : "ok";
+  if (T.kind === "basic") { if (isLow(T)) return T.used >= kindCap(T) ? "retry" : null; return T.used >= kindCap(T) || basicSteady(T) ? "ok" : null; }
   if (!isLow(T)) return "ok";
   return T.used >= kindCap(T) ? "retry" : null;
 }
@@ -165,7 +174,8 @@ export function answer(bank, T, item, o, sec) {
   T.n++; T.used++; T.sec += sec; if (o === 2) T.unsure++; if (o === 1) T.wrong++; if (o >= 2) T.nopick++; if (sec < T.opt.fastSec) T.fast++;
   const sI = segOf(item.r); T.segs[sI].cnt[c]++;
   if (T.units) { for (const u of T.units) if (u.sc.has(sI) && u.ws.includes(item.w)) { u.cnt[c]++; u.sc.get(sI)[c]++; break; } }
-  if (++T.since >= 10 || T.used === kindMin(T)) refit(bank, T); // 每 10 题重新拟合
+  ++T.since;
+  if (T.kind === "basic" ? T.used >= KINDS.basic.first && (T.used - KINDS.basic.first) % KINDS.basic.step === 0 : T.since >= 10 || T.used === kindMin(T)) refit(bank, T); // 每 10 题重新拟合；基础测试从第 15 题起每 5 题
   return true;
 }
 
@@ -176,11 +186,11 @@ export function result(bank, T) {
   // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
   let est = 0, v = 0, ex = 0, vx = 0; segs.forEach(s => { est += s.N * s.p; v += s.N * s.sd; ex += s.F * s.p; vx += s.F * s.sd; });
   // 两种口径（教研 2026-12-16，开发种子定）：A = 只算题库范围内的词族；B = 每级估计认识率 × 这一级可测词族总数（含范围外，按级外推）。
-  // 给用户看的 est/lo/hi：进阶、词库测试用 B；基础测试用 B × basicShrink（题少，外推偏高，开发种子拟合的全局收缩；界面只给范围）。没有每级总数（日语韩语）时 A = B
+  // 给用户看的 est/lo/hi：进阶、词库测试用 B；基础测试用 B × basicShrink（现为 1，不收缩），范围系数 basicRangeK 按开发种子拟合（诚实型覆盖约 90%）。没有每级总数（日语韩语）时 A = B
   const A = { est: Math.round(est), lo: Math.max(0, Math.round(est - 1.645 * v)), hi: Math.min(bank.total, Math.round(est + 1.645 * v)), total: bank.total };
   const B = { est: Math.round(ex), lo: Math.max(0, Math.round(ex - 1.645 * vx)), hi: Math.min(bank.totalFull ?? bank.total, Math.round(ex + 1.645 * vx)), total: bank.totalFull ?? bank.total };
   // 范围：各级误差按完全相关算太宽（进阶覆盖约 98%），进阶和词库测试的半宽乘 rangeK（开发种子拟合到诚实型覆盖约 90%）；基础测试不缩
-  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1, hw = 1.645 * vx * (T.kind === "basic" ? 1 : (T.opt.rangeK ?? OPT.rangeK));
+  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1, hw = 1.645 * vx * (T.kind === "basic" ? (T.opt.basicRangeK ?? OPT.basicRangeK) : (T.opt.rangeK ?? OPT.rangeK));
   const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(ex * k), lo: Math.max(0, Math.round((ex - hw) * k)), hi: Math.min(B.total, Math.round((ex + hw) * k)), total: B.total, a: A, ext: B,
     segs, th: { a: T.th.a.map(x => +x.toFixed(4)), b: T.th.b.map(x => +x.toFixed(4)) }, cv: T.cv.map(x => +x.toFixed(4)), guess: +guessRate(T).toFixed(3), fastShare: +(T.fast / Math.max(1, T.n)).toFixed(3),
     low: isLow(T), n: T.n, used: T.used, unsure: T.unsure, sec: Math.round(T.sec) };

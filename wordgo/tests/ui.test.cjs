@@ -2288,7 +2288,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
       const n = await clickUntil(p, '.test-card button[data-o="3"]', '.est-big');
       const r = await p.textContent('#view');
-      ok('T60 基础测试：全选「不认识」也能出结果，30 题左右结束，结果页标明「基础测试」，只显示范围（教研 2026-12-16）', n >= 30 && n <= 60 && /基础测试/.test(r) && /\d[\d,]*–\d[\d,]*/.test(await p.textContent('.est-big')) && !/估计范围/.test(r), `题数=${n} ${r.replace(/\s+/g, ' ').slice(0, 80)}`);
+      ok('T60 基础测试：全选「不认识」也能出结果，15～50 题结束，结果页标明「基础测试」，显示词汇量数字和估计范围（创始人 2026-12-16）', n >= 15 && n <= 50 && /基础测试/.test(r) && /^\s*[\d,]+\s*$/.test(await p.textContent('.est-big')) && /估计范围/.test(r), `题数=${n} ${r.replace(/\s+/g, ' ').slice(0, 80)}`);
       const all = await idbAll(p); const v3 = all.filter(x => x.kind === 'wgv');
       ok('T60 完成后写一条 wgv_en_<id>（v:3，kind=basic，带作答记录，不存测验状态）', v3.length === 1 && /^wgv_en_/.test(v3[0].id) && v3[0].data.v === 3 && v3[0].data.kind === 'basic' && v3[0].data.obs.split('\n').length === n && !('T' in v3[0].data), JSON.stringify(v3.map(x => [x.id, x.data.kind])));
       ok('T60 本机没有测试草稿', await p.evaluate(() => !Object.keys(localStorage).some(k => /^wg_test/.test(k))));

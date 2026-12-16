@@ -23,10 +23,10 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
 }
 
 // 题量和停止
-{ const T = run("basic", 1, 5000); ok("V01 基础测试：诚实作答 30 题结束、状态 ok", T.used === 30 && E.status(T) === "ok", `${T.used} ${E.status(T)}`); }
+{ const T = run("basic", 1, 5000); ok("V01 基础测试：诚实作答 20～50 题结束（估计稳定就停，题数是 5 的倍数）、状态 ok", T.used >= 20 && T.used <= 50 && T.used % 5 === 0 && E.status(T) === "ok", `${T.used} ${E.status(T)}`); }
 { const T = run("adv", 2, 8000); ok("V02 进阶测试：诚实作答 100 题结束", T.used === 100 && E.status(T) === "ok", `${T.used}`); }
 { const T = run("adv", 3, 8000, "guess"); ok("V03 进阶测试：不认识也猜（从不选「不认识」）→ 加题到 150 后要求重测", T.used === 150 && E.status(T) === "retry", `${T.used} ${E.status(T)} g=${E.guessRate(T).toFixed(2)}`); }
-{ const T = run("basic", 4, 8000, "fast"); ok("V04 乱点（每题 1 秒）→ 到上限 60 题后要求重测", T.used === 60 && E.status(T) === "retry", `${T.used}`); }
+{ const T = run("basic", 4, 8000, "fast"); ok("V04 乱点（每题 1 秒）→ 到上限 50 题后要求重测", T.used === 50 && E.status(T) === "retry", `${T.used}`); }
 // 估计
 { const res = E.result(bank, run("adv", 5, 6000)); const truth = bank.list.filter(x => x.r <= 6000).length;
   ok("V05 进阶测试估计接近真值（±20%）", Math.abs(res.est / truth - 1) < 0.2 && res.lo <= res.est && res.est <= res.hi, `${res.est} vs ${truth}`); }
@@ -74,7 +74,7 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
 { const Ta = run("adv", 31, 5000), Tb = run("basic", 32, 5000); const ra = E.result(bank, Ta), rb = E.result(bank, Tb);
   ok("V22 进阶给用户看的是按级外推（B），另存只算范围内的（A）", ra.est === ra.ext.est && ra.a.est <= ra.est && ra.total === ra.ext.total, JSON.stringify({ e: ra.est, a: ra.a.est }));
   ok("V24 进阶的范围 = B 的半宽 × rangeK（0.668）", E.OPT.rangeK === 0.668 && (ra.ext.lo === 0 || Math.abs((ra.est - ra.lo) - (ra.ext.est - ra.ext.lo) * 0.668) <= 2) && Math.abs((ra.hi - ra.est) - (ra.ext.hi - ra.ext.est) * 0.668) <= 2, JSON.stringify({ lo: ra.lo, hi: ra.hi, x: ra.ext }));
-  ok("V23 基础测试 = 按级外推 × basicShrink（0.91），范围一起缩", Math.abs(rb.est - rb.ext.est * E.OPT.basicShrink) <= 1 && rb.hi <= rb.ext.hi && rb.lo <= rb.ext.lo && E.OPT.basicShrink === 0.91, JSON.stringify({ e: rb.est, x: rb.ext.est })); }
+  ok("V23 基础测试 = 按级外推（不收缩），范围 = 半宽 × basicRangeK（1.14）", rb.est === rb.ext.est && E.OPT.basicShrink === 1 && E.OPT.basicRangeK === 1.14 && (Math.abs((rb.est - rb.lo) - (rb.ext.est - rb.ext.lo) * 1.14) <= 2 || rb.lo === 0), JSON.stringify({ e: rb.est, lo: rb.lo, hi: rb.hi, x: rb.ext })); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;

@@ -101,7 +101,7 @@ export const OPT = {
   advCap: +(process.env.V21_ADV_CAP ?? 150), sentSec: +(process.env.V21_SENT_SEC ?? 1.5), // T-31：可信度低时进阶测试一直加题，到这个题数还不行就提示重测
   selN: [50, 200],
 };
-const EOPT = { ...E.OPT, k0: OPT.k0, mcap: OPT.mcap, lowGuess: OPT.lowAdv, fastSec: OPT.fastSec, fastShare: OPT.fastShare, pickAll: +(process.env.V21_PICK_ALL ?? E.OPT.pickAll), wrongMin: +(process.env.V21_WRONG_MIN ?? E.OPT.wrongMin), wrongMax: +(process.env.V21_WRONG_MAX ?? E.OPT.wrongMax), basicShrink: +(process.env.V21_BASIC_SHRINK ?? E.OPT.basicShrink) };
+const EOPT = { ...E.OPT, k0: OPT.k0, mcap: OPT.mcap, lowGuess: OPT.lowAdv, fastSec: OPT.fastSec, fastShare: OPT.fastShare, pickAll: +(process.env.V21_PICK_ALL ?? E.OPT.pickAll), wrongMin: +(process.env.V21_WRONG_MIN ?? E.OPT.wrongMin), wrongMax: +(process.env.V21_WRONG_MAX ?? E.OPT.wrongMax), basicShrink: +(process.env.V21_BASIC_SHRINK ?? E.OPT.basicShrink), basicStop: +(process.env.V21_BASIC_STOP ?? E.OPT.basicStop), basicRangeK: +(process.env.V21_BASIC_RANGE_K ?? E.OPT.basicRangeK), basicFloor: process.env.V21_BASIC_FLOOR != null ? +process.env.V21_BASIC_FLOOR : E.OPT.basicFloor };
 
 function makeUser(gen, V50, s, seed) {
   const ur = C.rng(Math.imul(seed, 2654435761) >>> 0 || 7);
@@ -159,7 +159,11 @@ export function oneRep(gen, resp, bookName, V50, s, seed) {
     out.sel[label] = o;
   };
   // --- 基础测试（单独做，不接后面的测试）---
-  const Tb = E.newTest(BANK, "basic", { seed, opt: EOPT }); const sb = run(Tb); const rb = E.result(BANK, Tb);
+  // V21_BASIC_TRACE：基础测试不提前停，做满上限，从最少题数起每题记一次（题数、按级外推估计、半宽、可信度低），给停止条件拟合用
+  const TRACE = !!process.env.V21_BASIC_TRACE;
+  const Tb = E.newTest(BANK, "basic", { seed, opt: TRACE ? { ...EOPT, basicStop: -1 } : EOPT }); const tr = [];
+  const sb = run(Tb, TRACE ? T => { if (T.used >= E.KINDS.basic.min) { const { ex, vx } = E.widthNow(T); tr.push([T.used, Math.round(ex), Math.round(1.645 * vx), E.isLow(T) ? 1 : 0]); } } : null); const rb = E.result(BANK, Tb);
+  if (TRACE) return { known, n: book.length, trueFam: user.know.size, trueAll: user.know.size + user.oosKnown, tr, basic: { est: rb.est, lo: rb.lo, hi: rb.hi, status: sb, items: Tb.used } };
   out.basic = { est: rb.est, lo: rb.lo, hi: rb.hi, a: rb.a, ext: rb.ext, items: Tb.used, sec: Math.round(Tb.sec), status: sb };
   out.ph = { 1: { items: Tb.used, sec: Tb.sec, unsure: Tb.unsure } };
   // --- 旧版 V1 + 旧规则（参照；自评「认识」= 会选选项；假词按「不认识的词去猜」）---

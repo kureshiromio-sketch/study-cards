@@ -1968,7 +1968,7 @@ function showTestItem() {
     V21.skip(cur.T, it);
   }
   cur.pend = it; cur.pq = q;
-  const min = cur.kind === "book" ? cur.T.budget : V21.KINDS[cur.kind].min;
+  const min = cur.kind === "book" ? cur.T.budget : V21.KINDS[cur.kind].target ?? V21.KINDS[cur.kind].min;
   const pct = Math.min(98, Math.round(V21.ownItems(cur.T) / min * 100));
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
   V().innerHTML = `<div class="progress"><div style="width:${pct}%"></div></div>
@@ -2006,7 +2006,7 @@ function finishTest() {
 }
 const lowQ = t => (t.v === 3 ? false : t.v === 2 ? t.quality === "low" : !!t.quality && t.quality !== "ok"); // 旧版：可信度低只显示范围
 // 只显示范围、不显示单个数字：可信度低的旧版记录；V2.1 基础测试（题少，教研 2026-12-16）
-const rangeOnly = t => !!t && (lowQ(t) || (t.v === 3 && t.kind === "basic"));
+const rangeOnly = t => !!t && lowQ(t);
 function testLabel(r) { return r ? (r.v === 3 ? TEST_KINDS[r.kind] : r.v === 2 ? "旧版测试" : "旧版测试") : ""; }
 function showTestResult(r) {
   const b = bookById(conf().book);
