@@ -10,6 +10,7 @@ const TMP = fs.mkdtempSync('/tmp/demo-test-');
 const SITE = path.join(TMP, 'www'), WEB = path.join(SITE, 'study-cards'), SRC = path.join(TMP, 'src');
 const PORT = 8771, BASE = `http://localhost:${PORT}/study-cards/`;
 const APPS = [['wordgo', 'wordgo'], ['learn', 'zhiwanwu'], ['reader', 'shudu']];
+const REL = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).release; // 正式版现在的版本号（正式版缓存名用它，不写死）
 let fail = 0; const log = (ok, msg) => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); };
 const sh = (cwd, cmd, ...args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const build = (...args) => sh(ROOT, 'node', 'tools/demo/build-site.mjs', '--main', ROOT, ...args);
@@ -121,7 +122,7 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
   await lockHeld;
   // 缓存
   const keys = await P.evaluate(() => caches.keys());
-  for (const [dir, c] of APPS) log(keys.includes(`${c}-0.00`) && keys.includes(`demo-${c}-${vv[dir]}`), `${dir}：正式版缓存 ${c}-0.00、Demo 版缓存 demo-${c}-${vv[dir]} 同时存在`);
+  for (const [dir, c] of APPS) log(keys.includes(`${c}-${REL}`) && keys.includes(`demo-${c}-${vv[dir]}`), `${dir}：正式版缓存 ${c}-${REL}、Demo 版缓存 demo-${c}-${vv[dir]} 同时存在`);
   log(keys.filter(k => k.startsWith('demo-')).every(k => /^demo-(zhiwanwu|shudu|wordgo|vendor-kuromoji)-/.test(k)), `Demo 版的缓存名都带 demo- 前缀（${keys.join(', ')}）`);
 
   // ---------- 4. Demo 更新：不用正式发布，不覆盖正式版 ----------
@@ -131,16 +132,16 @@ const commit = (file, text, msg) => { fs.appendFileSync(path.join(SRC, file), te
   await D.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
   let k2 = []; for (let i = 0; i < 40; i++) { k2 = await P.evaluate(() => caches.keys()); if (k2.includes('demo-wordgo-0.00b') && !k2.includes('demo-wordgo-0.00a')) break; await P.waitForTimeout(250); }
   log(k2.includes('demo-wordgo-0.00b') && !k2.includes('demo-wordgo-0.00a'), 'Demo 版更新后换成新缓存，旧的 Demo 缓存删掉');
-  log(k2.includes('wordgo-0.00') && k2.includes('zhiwanwu-0.00') && k2.includes('shudu-0.00'), '正式版三个 App 的缓存都还在（Demo 更新不覆盖正式版）');
+  log(k2.includes(`wordgo-${REL}`) && k2.includes(`zhiwanwu-${REL}`) && k2.includes(`shudu-${REL}`), '正式版三个 App 的缓存都还在（Demo 更新不覆盖正式版）');
   const prodCss = await P.evaluate(() => fetch('wordgo.css').then(r => r.text()));
   log(!prodCss.includes('/* t2 */') && !prodCss.includes('/* t1 */'), '正式版的文件没有变');
   // 正式版的缓存清理不会删 Demo 的缓存：再让正式版 sw 升级一次
   fs.appendFileSync(path.join(WEB, 'wordgo/sw.js'), '\n// bump\n');
-  fs.writeFileSync(path.join(WEB, 'wordgo/sw.js'), fs.readFileSync(path.join(WEB, 'wordgo/sw.js'), 'utf8').replace('"wordgo-0.00"', '"wordgo-0.00-test"'));
+  fs.writeFileSync(path.join(WEB, 'wordgo/sw.js'), fs.readFileSync(path.join(WEB, 'wordgo/sw.js'), 'utf8').replace(`"wordgo-${REL}"`, `"wordgo-${REL}-test"`));
   await P.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
-  let k3 = []; for (let i = 0; i < 40; i++) { k3 = await P.evaluate(() => caches.keys()); if (k3.includes('wordgo-0.00-test')) break; await P.waitForTimeout(250); }
+  let k3 = []; for (let i = 0; i < 40; i++) { k3 = await P.evaluate(() => caches.keys()); if (k3.includes(`wordgo-${REL}-test`)) break; await P.waitForTimeout(250); }
   await P.waitForTimeout(500); k3 = await P.evaluate(() => caches.keys());
-  log(k3.includes('wordgo-0.00-test') && k3.includes('demo-wordgo-0.00b') && k3.includes('demo-wordgo-data-v1') === k2.includes('demo-wordgo-data-v1'), '正式版升级清理旧缓存时，Demo 版的缓存不受影响');
+  log(k3.includes(`wordgo-${REL}-test`) && k3.includes('demo-wordgo-0.00b') && k3.includes('demo-wordgo-data-v1') === k2.includes('demo-wordgo-data-v1'), '正式版升级清理旧缓存时，Demo 版的缓存不受影响');
   log(await P.evaluate(() => localStorage.getItem('probe') === 'prod'), '全部操作之后，正式版的数据还在');
 
   await b.close(); srv.kill(); fs.rmSync(TMP, { recursive: true, force: true });
