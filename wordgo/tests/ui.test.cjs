@@ -508,7 +508,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close(); }
   // T15 测试做到一半刷新：从头开始（T-30 不保留进度）；背单词做到一半刷新：能接着做
   { const { c, p } = await ctx({ items: [] });
-    await p.goto(BASE + '#/test/adv'); await p.waitForSelector('.test-card .opt', { timeout: 20000 });
+    await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card .opt', { timeout: 20000 }); // 没做过基础测试时进阶先出提示页（2026-12-17），这里用基础测试
     for (let i = 0; i < 6; i++) await tAns(p, '.test-card button[data-o="3"]');
     await p.reload(); await p.waitForSelector('.test-card .opt', { timeout: 20000 });
     ok('T15 测试刷新后从头开始：不问是否继续，进度为 0', !(await p.$('.menu')) && await p.evaluate(() => document.querySelector('.progress div').style.width) === '0%');
@@ -2431,14 +2431,16 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 没测过：首页有「开始测试」和「跳过」', /开始测试/.test(await p.textContent('#view')) && /跳过/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/test'); await p.waitForSelector('#t-basic');
       const v = await p.textContent('#view');
-      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /逐级测试，最多 120 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
-      await p.click('#t-adv'); await p.waitForSelector('.test-card .opt');
+      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /需先完成基础测试\s*通常不超过 80 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
+      await p.click('#t-adv'); await p.waitForSelector('#t-need-basic');
+      ok('T60 没做过基础测试点「开始进阶测试」：不出题，提示「请先完成基础测试」（创始人 2026-12-17）', /请先完成基础测试/.test(await p.textContent('#view')) && !(await p.$('.test-card')));
+      await p.click('#t-need-basic'); await p.waitForSelector('.test-card .opt');
       const q = await p.textContent('.test-card');
       ok('T60 每题：四个选项 +「不确定」「不认识」，英语有短句', (await p.$$('.test-card .opt')).length === 4 && /不确定/.test(q) && /不认识/.test(q) && !!(await p.$('.test-sent b')), q.replace(/\s+/g, ' ').slice(0, 120));
       for (let i = 0; i < 5; i++) await tAns(p, '.test-card button[data-o="3"]');
       const w5 = await p.textContent('.progress div').catch(() => '');
       await p.goto(BASE); await p.waitForSelector('#no-test');
-      await p.goto(BASE + '#/test/adv'); await p.waitForSelector('.test-card');
+      await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
       const pct = await p.evaluate(() => document.querySelector('.progress div').style.width);
       ok('T60 中途离开不保留进度（T-30）：再进来从头开始、不问是否继续', pct === '0%' && !(await p.$('.menu')), pct + ' ' + w5);
       await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
@@ -2471,14 +2473,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     { const { c, p } = await ctx({ items: noTestBase }); await slow(p);
       await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
       const n = await clickUntil(p, '.test-card .opt', '.est-big, #t-again');
-      ok('T61 乱答也出结果：显示数字，不出「测试结果不够可靠」', !!(await p.$('.est-big')) && !(await p.$('#t-again')) && n <= 50, `题数=${n}`);
+      const capB = E.KINDS.basic.fresh.on ? E.KINDS.basic.fresh.cap : E.KINDS.basic.cap; // 第一次测最多 80 题（创始人 2026-12-17 定）；开关关掉时照原来最多 50 题
+      ok(`T61 乱答也出结果：显示数字，不出「测试结果不够可靠」（不超过基础测试的题数上限 ${capB}）`, !!(await p.$('.est-big')) && !(await p.$('#t-again')) && n <= capB, `题数=${n}`);
       ok('T61 写了测试记录', (await idbAll(p)).some(x => x.kind === 'wgv'));
       ok('T61 无脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
     // T136 作答情况：测完先看每段几题、答对几题，点开看每个词，一键加入单词本；「下一步」进结果页，返回回到作答情况；主页明细能再看
     { const { c, p } = await ctx({ items: noTestBase, mobile: 390 }); await slow(p);
       await p.goto(BASE + '#/test/basic'); await p.waitForSelector('.test-card');
-      let n = 0; while (n < 60) { await p.waitForSelector('.test-card:not([data-done]), #ans-next'); if (await p.$('#ans-next')) break;
+      let n = 0; while (n < 90) { await p.waitForSelector('.test-card:not([data-done]), #ans-next'); if (await p.$('#ans-next')) break;
         await p.waitForTimeout(320); await p.click(n % 3 === 2 ? '.test-card button[data-o="3"]' : '.test-card .opt'); await p.waitForTimeout(30); await p.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); n++; }
       const g = await p.$$eval('.ans-h', a => a.map(h => [h.querySelector('b').textContent, h.querySelector('.ans-n').textContent]));
       const tot = g.reduce((t, x) => t + +x[1].match(/^(\d+) 题/)[1], 0);
@@ -2543,6 +2546,32 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.click('[data-tier="保守"]'); await p.waitForTimeout(400);
       ok('T63 有词库测试：直接去除，不再提示', !(await p.$('.menu')) && (await idbAll(p)).some(x => x.kind === 'wgk'));
       ok('T63 无脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T150 没做过基础测试的人点进阶 → 提示先做基础 → 基础结果页主按钮「继续进阶测试」→ 进阶把这次基础测试的题算进来（创始人 2026-12-17）
+    { const { c, p } = await ctx({ items: noTestBase }); await slow(p);
+      const byW = new Map(items.map(x => [x.w, x])), truth = F.levelN.slice(0, 6).reduce((a, b) => a + b, 0), rows = t => String(t || '').split('\n').filter(Boolean);
+      // 前 6000 个词族选对的意思，其余选「不认识」，一直答到作答情况页；返回出过的词
+      const play = async () => { const ws = []; while (ws.length < 200) { await p.waitForSelector('.test-card:not([data-done]), #ans-next'); if (await p.$('#ans-next')) break;
+        const w = (await p.textContent('.test-word')).trim(), x = byW.get(w), opts = await p.$$eval('.test-card .opt', bs => bs.map(b => b.textContent)), i = x && x.r <= 6000 ? opts.indexOf(E.noPos(x.sense)) : -1;
+        ws.push(w); await tAns(p, i >= 0 ? `.test-card .opt[data-i="${i}"]` : '.test-card button[data-o="3"]'); } return ws; };
+      const btns = () => p.$$eval('#to-adv, #to-books, #to-remove', bs => bs.map(x => `${x.id}:${x.className}:${x.textContent.trim()}`).join('|'));
+      await p.goto(BASE + '#/test'); await p.waitForSelector('#t-adv'); await p.click('#t-adv'); await p.waitForSelector('#t-need-basic');
+      ok('T150 没有基础测试结果：点「开始进阶测试」不出题，只有「请先完成基础测试」和「开始基础测试」按钮', (await p.evaluate(() => document.querySelector('#view').innerText)).replace(/\s+/g, ' ').trim() === '请先完成基础测试 开始基础测试' && !(await p.$('.test-card')));
+      await p.click('#t-need-basic'); await p.waitForSelector('.test-card .opt');
+      const wb = await play(); await p.waitForTimeout(450); await p.click('#ans-next'); await p.waitForSelector('.est-big');
+      const b1 = await btns();
+      ok('T150 这样做完基础测试：结果页主按钮是「继续进阶测试」，「选择词库」是次要按钮', b1 === 'to-adv:big:继续进阶测试|to-books:ghost:选择词库', b1);
+      await p.click('#to-adv'); await p.waitForSelector('.test-card .opt');
+      const wa = await play(); const ansN = await p.$$eval('.ans-n', xs => xs.map(x => parseInt(x.textContent)).reduce((a, b) => a + b, 0));
+      await p.waitForTimeout(450); await p.click('#ans-next'); await p.waitForSelector('.est-big');
+      const recs = (await idbAll(p)).filter(x => x.kind === 'wgv').map(x => x.data), rb = recs.find(x => x.kind === 'basic'), ra = recs.find(x => x.kind === 'adv');
+      ok('T150 进阶算进基础测试的题：基础答过的词不再出，最多 80 题，结果和前 6,000 个词族的实数相差 300 以内', wa.length <= 80 && wa.every(w => !wb.includes(w)) && Math.abs(ra.est - truth) <= 300, `基础 ${wb.length} 题，进阶 ${wa.length} 题，${ra.est}（实数 ${truth}）`);
+      ok('T150 进阶的记录：作答只存进阶自己的题，算进来的基础作答另存；作答情况页只列进阶的题', rows(ra.obs).length === wa.length && rows(ra.pre).length === wb.length && ra.pv[0] === 1 && ra.base === rb.testId && ansN === wa.length && ra.used === wa.length, `obs ${rows(ra.obs).length} pre ${rows(ra.pre).length} 页面 ${ansN} pv ${JSON.stringify(ra.pv)}`);
+      const b2 = await btns();
+      await p.goto(BASE + '#/test/done/' + encodeURIComponent(rb.testId)); await p.waitForSelector('#ans-next'); await p.waitForTimeout(450); await p.click('#ans-next'); await p.waitForSelector('.est-big');
+      const b3 = await btns();
+      ok('T150 进阶结果页按钮照旧；做过进阶后再看那次基础结果，「进阶测试」回到次要按钮', b2 === 'to-remove:big:按测验结果去除|to-books:ghost:选择词库' && b3 === 'to-books:big:选择词库|to-adv:ghost:进阶测试', b2 + ' / ' + b3);
+      ok('T150 无脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
     const roundBase = [item('wgconf', 'wgconf', { ...conf0, daily: 10, round: 10 })];
     // T85 返回和浏览记录（#105）：点词库名拉出清单（筛选、去除入口）；返回 = 回到来的地方，一次就回；弹层开着时系统返回只关弹层；App 返回和系统返回交替不打转；底部弹层有滑入动效

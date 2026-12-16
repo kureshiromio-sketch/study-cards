@@ -18,8 +18,12 @@ export const SEG = 1000;
 export const KINDS = {
   // 基础测试题数自适应（创始人 2026-12-16）：第 first 题起每 step 题重新拟合一次；从 min 题起，这次估计和上次相差 ≤ opt.basicStop（相对）就停；
   // 开发种子上诚实作答中位数 30 题，最多 cap 题（含可信度低时加的题）。target = 进度条按它算
-  // 2026-12-16 晚（创始人定，照百词斩录屏）：min 题后可以随时交卷（界面「查看当前结果」），不交就一直出到 cap；不再自动停
-  basic: { first: 10, step: 5, min: 20, target: 20, cap: 50, start: 3, perLv: 4, confEvery: 3, label: "基础测试" },
+  // 2026-12-16 晚加：finishAt 题后可以提前交卷（界面「查看当前结果」，照百词斩）；自动结束照旧（min 题起估计稳定就停）
+  // fresh（创始人 2026-12-17）：第一次测（30 天内没有基础或进阶结果、没有上次结果可接）时，最少 min 题、估计稳定就停、最多 cap 题；
+  // 前 deepAt 题照常每级最多 perLv 题找边界，之后每级放宽到 deepLv 题，让题留在边界附近的几级来回加密（每级只许 4 题时，50 题以后多出的题只能跑到更高、完全不认识的级，结果不再变稳）
+  // 不到 fresh.min 题时，只有作答一清二楚（有对有错的级不超过 clearLv 个：全点不认识、全对、边界很整齐）才照原来的规则 25 题起稳定就停，不用陪着做满 50 题
+  // fresh.on（创始人 2026-12-17 05:00 定「最少 50 题，稳定就停」）= true；关掉时第一次测照原来的规则（25 题起稳定就停、最多 50 题、答题模型不变）
+  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, finishAt: 20, start: 3, perLv: 4, confEvery: 3, label: "基础测试", fresh: { on: true, min: 50, target: 55, cap: 80, deepAt: 30, deepLv: 10, clearLv: 1 } },
   adv: { min: 100, cap: 150, label: "进阶测试" },
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
@@ -30,9 +34,13 @@ export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) 
 //   mfloor 0.002（原 0.02 给 20 多个没测的高级别各保底 2%，合计凭空多出几百词）；mcap 0.97（跳过的低级别按「会」推算，不再压到 90%）；
 //   guessFix 0.33（不认识时「选了」的题里约 1/3 蒙对，固定下来，蒙对的不算认识）；priorN 4（「不认识时怎么答」的先验放弱，会猜的人几题内就能看出来）；
 //   fixA 1（认识时怎么答固定用先验，不跟着数据走：否则「一级里一半点不认识」会被当成「全认识但谨慎」）
-// BAND（基础测试，2026-12-16 晚）：prior = 上次结果的强度（对数尺度的标准差，0.25 ≈ ±25%）；spread = 每级出多少题后分数减半（题在边界几级之间散开）
-export const BAND = { prior: 0.25, spread: 4 };
-export const OPT = { advFromBasic: true, k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basic: { mfloor: 0.002, mcap: 0.97, guessFix: 0.33, priorN: 4, fixA: 1 }, basicShrink: 1, basicStop: 0.08, basicRangeK: 1.14, basicFloor: null, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
+//   pk [9.7, 0.2, 0.1]（创始人 2026-12-17「答错照实扣分」，第一次测和有上次结果的基础测试都用）：认识的词 97% 答对、2% 答错、1% 不选。
+//     原来用通用的 85% / 5% / 10%，等于默认认识的词也有 15% 会答错或不选，答错和不认识几乎不扣分（一级 4 题只对 2 题也算成 97%），她的真实作答重放平均偏高一千多
+// adv（2026-12-17）：进阶拟合曲线时也固定「认识时怎么答」（对 97% / 错 2% / 不选 1%）。原来跟着数据走，不认识就蒙的人（总是选、经常错）会被解释成「都认识但常答错」，
+//   曲线变成全认识、没出题的高级别全按认识算：前 8,000 会其余全蒙被估成 16,000～19,000。进阶每级的认识率仍只按这一级自己的题直接算，曲线只用来估没出题的级、排补题顺序和算范围
+// BAND（基础测试，2026-12-16 晚）：prior = 上次结果的强度（对数尺度的标准差，0.25 ≈ ±25%）
+export const BAND = { prior: 0.25 };
+export const OPT = { advFromBasic: true, k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basic: { mfloor: 0.002, mcap: 0.97, guessFix: 0.33, priorN: 4, fixA: 1, pk: [9.7, 0.2, 0.1] }, adv: { fixA: 1, pk: [9.7, 0.2, 0.1] }, basicShrink: 1, basicStop: 0.08, basicRangeK: 1.14, basicFloor: null, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
@@ -73,7 +81,7 @@ function postW(m0, cnt, th, opt = OPT) {
   for (let i = 0; i < lw.length; i++) lw[i] /= t; return lw;
 }
 function moments(w) { let m = 0; for (let i = 0; i < w.length; i++) m += w[i] * GRID[i]; let v = 0; for (let i = 0; i < w.length; i++) v += w[i] * (GRID[i] - m) ** 2; return { mean: m, var: v }; }
-const th0 = (opt = OPT) => ext(PK.map(x => x / 10), PU.map(x => x / 10), opt.leakGuess ?? OPT.leakGuess);
+const th0 = (opt = OPT) => ext((opt.pk || PK).map(x => x / 10), PU.map(x => x / 10), opt.leakGuess ?? OPT.leakGuess);
 function emTheta(units, opt) {
   let th = th0(opt);
   for (let it = 0; it < 4; it++) {
@@ -83,7 +91,7 @@ function emTheta(units, opt) {
         K[k] += u.cnt[k] * rk; U[k] += u.cnt[k] * (1 - rk); } }
     const sk = K[0] + K[1] + K[2], su = U[0] + U[1] + U[2];
     const b = U.map(x => x / su); if (opt.guessFix) { const pk = b[0] + b[1]; b[0] = pk * opt.guessFix; b[1] = pk * (1 - opt.guessFix); }
-    th = ext(opt.fixA ? PK.map(x => x / 10) : K.map(x => x / sk), b, opt.leakGuess ?? OPT.leakGuess);
+    th = ext(opt.fixA ? (opt.pk || PK).map(x => x / 10) : K.map(x => x / sk), b, opt.leakGuess ?? OPT.leakGuess);
   }
   return th;
 }
@@ -128,15 +136,20 @@ export function bookUnits(book, itemOf, groupOf = null) { const m = new Map(); b
 // ---------- 测验状态 ----------
 // T = { kind, seed, ans: Map(词 → 类别), log: [[词, 结果 0..3, 秒]], n, unsure, fast, ... }；
 // book：opts.book = 词库里的词（按顺序）→ 题库项的映射 opts.itemOf(词)；opts.prev = 进阶测试的 T（沿用作答）
+// adv：opts.midEst = 基础测试的结果（第一轮按「中间密、两边疏」出，见 midInit）；opts.prev = 刚做的基础测试的作答（算进来、不再出这些词，见 ADV.reuse）
 // groupOf(词) → 组号（「按教育体系分段」开：先按考试级别分组再按词频，组内每 100 词一个单位）
-export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null, startLv = null, priorEst = null } = {}) {
+export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev = null, opt = OPT, groupOf = null, startLv = null, priorEst = null, midEst = null } = {}) {
   if (kind === "basic") opt = { ...opt, ...(opt.basic || {}) };
+  if (kind === "basic" && !KINDS.basic.fresh.on && !(priorEst > 0)) opt = { ...opt, pk: null }; // fresh.on 关着时：第一次测的答题模型也照原来的，「答错照实扣分」只用在有上次结果的基础测试
+  if (kind === "adv") opt = { ...opt, ...(opt.adv || {}) };
   if (kind === "basic" && opt.basicFloor != null) opt = { ...opt, mfloor: opt.basicFloor };
+  if (kind === "adv" && !(midEst > 0)) prev = null; // 进阶沿用基础测试的作答只和「中间密、两边疏」一起用
   const T = { kind, seed: seed >>> 0, opt, ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0, th: th0(opt), cv: null, since: 0, r: rng(seed >>> 0 || 1), used: 0, skip: new Set() };
   // pool = 可以出的题：基础、进阶测试不出易猜题（教研 2026-12-16，每级范围内非易猜项 ≥ 149）；ws / wt 仍是整段（估计按整段算）
   T.segs = bank.segs.map(s => ({ ws: s.ws, wt: kind === "basic" ? s.full ?? s.ws.length : s.ws.length, F: s.full ?? s.ws.length, pool: kind === "book" ? [] : s.ws.filter(w => !bank.by.get(w).leak), m0: 0.5, cnt: new Array(NC).fill(0) }));
   if (prev) { for (const [w, c] of prev.ans) T.ans.set(w, c); T.log = prev.log.slice(); T.n = prev.n; T.unsure = prev.unsure; T.fast = prev.fast; T.sec = prev.sec; T.wrong = prev.wrong; T.nopick = prev.nopick; }
   for (const [w, c] of T.ans) T.segs[segOf(bank.by.get(w).r)].cnt[c]++;
+  if (kind === "adv" && prev) T.pv = { on: true, cnt: T.segs.map(u => u.cnt.slice()), n: T.log.length, ws: [...T.ans.keys()], tot: { n: T.n, unsure: T.unsure, fast: T.fast, sec: T.sec, wrong: T.wrong, nopick: T.nopick }, z: null };
   if (kind === "book") {
     // 单位 = 词库里按词频排好的每 100 个词；可测的是这些词的不同题库项（一项只归第一个出现它的单位）
     T.units = bookChunks(book, itemOf, groupOf).map(({ bws, ws }) => ({ ws, pool: ws, wt: bws.length, m0: 0.5, cnt: new Array(NC).fill(0), last: itemOf(bws.at(-1)).r }));
@@ -144,10 +157,11 @@ export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev
     for (const u of T.units) { u.sc = new Map(); u.sw = new Map(); for (const w of u.ws) { const sI = segOf(bank.by.get(w).r); u.sw.set(sI, (u.sw.get(sI) || 0) + 1 / u.ws.length); if (!u.sc.has(sI)) u.sc.set(sI, new Array(NC).fill(0)); const c = T.ans.get(w); if (c != null) { u.cnt[c]++; u.sc.get(sI)[c]++; } } }
     T.budget = bookBudget(bookCover(book, itemOf)); T.firstPass = 0;
   }
-  if (kind === "adv") { const s0 = Math.max(1, Math.min(bank.segs.length, Math.round(startLv || 1))); T.vst = { l: 1, s0, need: s0 > 1 ? 1 : 3, low: 0, done: false, lv: [] }; } // 进阶测试逐级测（创始人 2026-12-16 定，见 vstStep）
+  if (kind === "adv") { const s0 = Math.max(1, Math.min(bank.segs.length, Math.round(startLv || 1))); T.vst = { l: 1, s0, need: s0 > 1 ? 1 : 3, low: 0, done: false, lv: [] }; if (midEst > 0) midInit(T, midEst); } // 进阶测试逐级测（创始人 2026-12-16 定，见 vstStep）；有基础结果时第一轮按「中间密、两边疏」出（2026-12-17，见 midInit）
   if (kind === "basic") {
     // 从上次结果开始（创始人 2026-12-16 晚，照百词斩）：有上次的英语词汇量就不跳级找边界，直接在上次结果附近出题，上次结果当作一个可被作答推翻的起点
-    T.pr = { phase: priorEst > 0 ? "band" : "up", k: KINDS.basic.start, got: [], want: null, path: [] };
+    T.pr = { phase: "up", k: KINDS.basic.start, got: [], lo: 0, hi: null, c: null, tick: 0, want: null, path: [] };
+    if (priorEst > 0) { const c = Math.max(1, Math.min(bank.segs.length, Math.round(priorEst / SEG))); Object.assign(T.pr, { phase: "stair", c, stairMin: c }); }
     if (priorEst > 0) T.prior = { est: priorEst, l: Math.log(priorEst), sd: BAND.prior };
   }
   refit(bank, T);
@@ -159,27 +173,35 @@ function refit(bank, T) {
   T.th = emTheta(T.segs, T.opt);
   if (T.units) for (const u of T.units) { if (!u.ws.length) continue; let m = 0; for (const [sI, wt] of u.sw) { const own = u.sc.get(sI); m += wt * moments(postW(T.segs[sI].m0, T.segs[sI].cnt.map((x, k) => x - own[k]), T.th, T.opt)).mean; } u.m0 = m; }
   T.since = 0;
+  // 停止条件：只在第 10、15、20… 题（每 step 题）记一次估计，和 step 题前的那次比。顶栏实时范围、「查看当前结果」也会重新拟合，那些不算（否则变成和 1 题前比）
+  if (T.kind === "basic" && T.used >= KINDS.basic.first && (T.used - KINDS.basic.first) % KINDS.basic.step === 0 && T.fitAt !== T.used) { T.prevEx = T.curEx; T.curEx = widthNow(T).ex; T.fitAt = T.used; }
 }
 const units = T => T.units || T.segs;
 export const guessRate = T => T.th.b[0] + T.th.b[1];
 // 答错的题 ≥ wrongMax：诚实作答的人认识的词很少答错、不认识的多选「不认识」，答错这么多只能是在猜。
 // 第三条：几乎从不选「不认识」「不确定」（< pickAll）却又答错不少（≥ wrongMin）= 不认识也在猜（认识的词多时 EM 估不准去猜比例，靠这条补）
 export const isLow = () => false; // 创始人 2026-12-16：可信度判定全部关掉，任何作答都出结果
+const fresh = T => KINDS.basic.fresh.on && T.kind === "basic" && !T.prior; // 基础测试没有上次结果可接（第一次测，或 30 天内没测过）；fresh.on 关着时第一次测不走新规则
 const kindMin = T => (T.kind === "book" ? T.budget : KINDS[T.kind].min);
-const kindCap = T => (T.kind === "book" ? T.budget : KINDS[T.kind].cap);
+const kindCap = T => (T.kind === "book" ? T.budget : fresh(T) ? KINDS.basic.fresh.cap : KINDS[T.kind].cap);
+const perLvOf = T => (fresh(T) && T.used >= KINDS.basic.fresh.deepAt ? KINDS.basic.fresh.deepLv : KINDS.basic.perLv);
+// 进度条用：基础测试预计的题数。第一次测按 fresh.target 题算；做了 20 题作答仍一清二楚（会在 25 题左右停）的按原来的 target 算
+export const basicFresh = T => fresh(T);
+export const basicTarget = T => (fresh(T) && !(T.used >= KINDS.basic.finishAt && mixedLv(T) <= KINDS.basic.fresh.clearLv) ? KINDS.basic.fresh.target : KINDS.basic.target ?? KINDS.basic.min);
 // 本次测验自己出的题数（词库测试不算沿用的进阶题）
 export const ownItems = T => T.used;
 // 状态：null = 继续出题；"ok" = 可以出结果；"retry" = 到上限仍可信度低，要重测
 // 当前按级外推的估计 ex 和半宽 / 1.645（各级误差完全相关，未乘范围系数）
 export function widthNow(T) { let ex = 0, vx = 0; for (const u of T.segs) { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); ex += u.F * m.mean; vx += u.F * Math.sqrt(m.var); } return { ex, vx }; }
 // 基础测试的估计已稳定：刚拟合过，且和上一次拟合（5 题前）的估计相差 ≤ basicStop（相对）
-export const canFinish = T => T.kind === "basic" && T.used >= KINDS.basic.min;
-export const basicSteady = T => T.fitAt === T.used && T.prevEx != null && Math.abs(T.curEx - T.prevEx) <= (T.opt.basicStop ?? OPT.basicStop) * Math.max(1, T.curEx);
+export const canFinish = T => T.kind === "basic" && T.used >= KINDS.basic.finishAt;
+const mixedLv = T => T.segs.filter(u => { const n = u.cnt.reduce((x, y) => x + y, 0), ok = u.cnt[0] + u.cnt[3]; return ok > 0 && ok < n; }).length; // 有对有错的级数
+export const basicSteady = T => T.fitAt === T.used && T.prevEx != null && Math.abs(T.curEx - T.prevEx) <= (T.opt.basicStop ?? OPT.basicStop) * Math.max(1, T.curEx) && !(fresh(T) && T.used < KINDS.basic.fresh.min && mixedLv(T) > KINDS.basic.fresh.clearLv);
 export function status(T) {
   if (T.vst) return T.vst.done ? "ok" : null;
   if (T.used < kindMin(T)) return null;
   if (T.kind === "book") return isLow(T) ? "retry" : "ok";
-  if (T.kind === "basic") return T.used >= kindCap(T) ? "ok" : null; // 到 min 题后由用户自己交卷（canFinish），不交就出到 cap
+  if (T.kind === "basic") { if (isLow(T)) return T.used >= kindCap(T) ? "retry" : null; return T.used >= kindCap(T) || basicSteady(T) ? "ok" : null; }
   if (!isLow(T)) return "ok";
   return T.used >= kindCap(T) ? "retry" : null;
 }
@@ -192,7 +214,9 @@ export function next(bank, T) {
       if (done >= 2 || !left.length || (u.fp || 0) >= 2) { T.firstPass++; continue; } u.fp = (u.fp || 0) + 1; return bank.by.get(left[Math.floor(T.r() * left.length)]); }
   }
   if (T.vst) {
-    while (!T.vst.done && !T.vst.alloc) { const left = leftOf(T, T.vst.l); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); vstEnd(T); }
+    while (!T.vst.done && !T.vst.alloc) { if (ADV.hard && T.used >= advCap(T)) { T.vst.alloc = true; break; }
+      if (T.vst.m && lvN(T.segs[T.vst.l - 1]) >= T.vst.need) { vstEnd(T); continue; } // 这一级的题已经够了（沿用了基础测试的作答）：不再出
+      const left = leftOf(T, T.vst.l); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); vstEnd(T); }
     if (T.vst.alloc) { const l = vstPick(bank, T); if (l) { const left = leftOf(T, l); return bank.by.get(left[Math.floor(T.r() * left.length)]); } }
     return null;
   }
@@ -216,35 +240,47 @@ export function answer(bank, T, item, o, sec) {
   ++T.since;
   if (T.pr) basicStep(T, sI + 1, o === 0);
   if (T.vst && !T.vst.alloc && sI + 1 === T.vst.l) vstStep(T);
-  if (T.kind === "basic" ? T.pr.phase !== "up" : T.since >= 10 || T.used === kindMin(T)) refit(bank, T); // 每 10 题重新拟合；基础测试从第 15 题起每 5 题
+  if (T.kind === "basic" ? T.used >= KINDS.basic.first && (T.used - KINDS.basic.first) % KINDS.basic.step === 0 : T.since >= 10 || T.used === kindMin(T)) refit(bank, T); // 每 10 题重新拟合；基础测试从第 10 题起每 5 题 // 每 10 题重新拟合；基础测试从第 15 题起每 5 题
   return true;
 }
 
-// 基础测试出题（创始人 2026-12-16 晚改，照百词斩录屏）：
-// ① 有上次的英语词汇量：直接从上次结果开始，在边界附近出题（上次结果当作起点，作答和它对不上时会被推翻）
-// ② 没有上次结果：从第 3 级起跳级找边界（每级 1 题，答对补 1 题确认，两题都对往上跳 3→6→12→24→25；一答错或点不认识就停）
-// ③ 之后每题都重新拟合曲线，出在「答对把握约一半」的级，明显会、明显不会的级不再出题
-// ④ 第 min 题后可以随时交卷，不交就出到 cap
+// 基础测试出题（创始人 2026-12-16 定，按任务书 4.3；2026-12-16 晚加：有上次的英语词汇量就跳过 ①，从上次结果所在的级直接走阶梯）：
+// ① 跳级找边界：从第 3 级起每级先出 1 题；答对再补 1 题确认，两题都对就往上跳（3→6→12→24→25）；一答错或点不认识就停止往上
+// ② 阶梯贴近：从停下的地方（和最后确认会的级取中间）开始，这一级大多答对就上移一级、大多不会就下移一级，跟着作答来回贴近边界；
+//    每级最多 perLv 题，满了就按这一级的对错换相邻的级
+// ③ 跳过的级回抽：阶梯阶段每 confEvery 题插 1 题，给边界以下跳过没测的级各抽 1 题确认（从靠近边界的开始），不直接按「会」推算
 const cntOf = (T, l) => T.segs[l - 1].cnt.reduce((x, y) => x + y, 0);
 const okOf = (T, l) => { const c = T.segs[l - 1].cnt; return c[0] + c[3]; };
 const leftOf = (T, l) => T.segs[l - 1]?.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)) || [];
 function basicPick(bank, T) {
-  const P = T.pr, pick = l => { const left = leftOf(T, l); if (!left.length) return null; P.want = { l, role: P.phase }; return bank.by.get(left[Math.floor(T.r() * left.length)]); };
-  if (P.phase === "up") { const it = pick(P.k); if (it) return it; P.phase = "band"; refit(bank, T); }
-  // 边界带（创始人 2026-12-16 晚，照百词斩）：每题按当前曲线挑「答对把握约一半」的级（分数 = 词族数 × c(1−c)），这一级出得越多分数越低，题在边界几级之间散开
-  // 曲线在所有级都接近 0 或 1（几乎全不会 / 全会）时 c(1−c) 都很小，改挑认识率最接近一半的级（每出一题加一点距离，不老出同一级）
-  let best = 0, bs = -1, near = 0, nd = Infinity, top = 0;
-  T.segs.forEach((u, i) => { if (!leftOf(T, i + 1).length) return; const c = curveAt(T.cv, bank.mid[i]), n = lvN(u), sc = u.F * c * (1 - c) / (1 + n / BAND.spread), d = Math.abs(c - 0.5) + 0.02 * n;
-    top = Math.max(top, c * (1 - c)); if (sc > bs) { bs = sc; best = i + 1; } if (d < nd) { nd = d; near = i + 1; } });
-  return best ? pick(top < 0.05 ? near : best) : null;
+  const P = T.pr, L = T.segs.length, pick = (l, role) => { const left = leftOf(T, l); if (!left.length) return null; P.want = { l, role }; return bank.by.get(left[Math.floor(T.r() * left.length)]); };
+  if (P.phase === "up") { const it = pick(P.k, "up"); if (it) return it; startStair(T, P.k); }
+  if (!P.fit) { P.fit = true; refit(bank, T); }
+  P.tick++;
+  if (P.tick % KINDS.basic.confEvery === 0) { // 回抽：边界以下没出过题的级，从靠近边界的开始
+    for (let l = Math.min(P.c, P.stairMin) - 1; l >= 1; l--) if (!cntOf(T, l)) { const it = pick(l, "conf"); if (it) return it; } }
+  for (let t = 0; t < L; t++) { const it = pick(P.c, "stair"); if (it) return it; P.c = P.c < L ? P.c + 1 : P.c - 1; }
+  return null;
 }
+function startStair(T, k) { const P = T.pr; P.phase = "stair"; P.c = Math.max(1, Math.min(T.segs.length, P.lo > 0 ? Math.max(P.lo, Math.floor((P.lo + k) / 2)) : k - 1)); P.stairMin = P.c; }
 function basicStep(T, l, ok) {
-  const P = T.pr, L = T.segs.length, w = P.want; P.want = null; if (!w || w.l !== l || w.role !== "up") return;
-  P.got.push(ok);
-  if (!ok) { P.path.push([l, P.got.length - 1, P.got.length]); P.got = []; P.phase = "band"; return; } // 一答错就停止往上，改出边界带
-  if (P.got.length < 2) return;
-  P.path.push([l, 2, 2]); P.got = []; if (l >= L) { P.phase = "band"; return; } P.k = Math.min(L, l * 2);
+  const P = T.pr, L = T.segs.length, w = P.want; P.want = null; if (!w || w.l !== l) return;
+  if (w.role === "up") { P.got.push(ok);
+    if (!ok) { const tried = P.got.length; P.path.push([l, tried - 1, tried]); P.got = []; P.hi = l; // 停止往上
+      if (tried === 2) { P.phase = "stair"; P.c = l; P.stairMin = l; } else startStair(T, l); return; } // 这一级对一错一：就从这一级开始阶梯
+    if (P.got.length < 2) return;
+    P.path.push([l, 2, 2]); P.got = []; P.lo = l; if (l >= L) { P.phase = "stair"; P.c = L; P.stairMin = L; return; } P.k = Math.min(L, l * 2); return; }
+  if (w.role !== "stair") return;
+  P.stairMin = Math.min(P.stairMin, l);
+  const n = cntOf(T, l), r = okOf(T, l) / Math.max(1, n); let d = 0;
+  if (n >= 2 && r >= 0.75) d = 1; else if (n >= 2 && r <= 0.25) d = -1; else if (n >= perLvOf(T)) d = r >= 0.5 ? 1 : -1;
+  if (!d) return;
+  const cap = perLvOf(T);
+  let c = l + d; while (c >= 1 && c <= L && cntOf(T, c) >= cap) c += d; // 满了的级跳过
+  if (c < 1 || c > L) { c = l; if (cntOf(T, l) >= cap) { c = l - d; while (c >= 1 && c <= L && cntOf(T, c) >= cap) c -= d; if (c < 1 || c > L) c = l; } }
+  P.c = c;
 }
+
 // 答题时顶栏的预计范围（基础测试，创始人 2026-12-16 晚）：和结果页同一个算法
 export function liveRange(bank, T) { if (!T.used && !T.prior) return null; const r = result(bank, T); return { est: r.est, lo: r.lo, hi: r.hi }; }
 
@@ -256,13 +292,16 @@ export const vstRate = c => { const n = c.reduce((x, y) => x + y, 0); if (!n) re
 function vstStep(T) {
   const V = T.vst, c = T.segs[V.l - 1].cnt, n = c.reduce((x, y) => x + y, 0), ok = c[0] + c[3];
   if (n < V.need) return;
+  if (V.m) { vstEnd(T); return; } // 「中间密、两边疏」：每级题数事先定死，做够就算
   if (V.need === 1) { if (ok) { vstEnd(T); return; } V.need = 3; return; }
   if (V.need === 3 && ok > 0 && ok < 3) { V.need = 5; return; }
   if (V.need === 5 && ok >= 2 && ok <= 4) { V.need = 10; return; }
   vstEnd(T);
 }
 function vstEnd(T) {
-  const V = T.vst, r = vstRate(T.segs[V.l - 1].cnt); V.lv.push([V.l, +r.toFixed(3)]);
+  const V = T.vst, r = vstRate(T.segs[V.l - 1].cnt);
+  if (V.m) { const c = T.segs[V.l - 1].cnt; if (V.job !== "wide") V.lv.push([V.l, +r.toFixed(3)]); midNext(T, c.reduce((x, y) => x + y, 0), c[0] + c[3], r); return; }
+  V.lv.push([V.l, +r.toFixed(3)]);
   if (V.l >= V.s0) {
     if (r > 0.2) { V.low = 0; V.extra = null; } // 往上复核时这一级还有认识的：接着正常往上测
     else { V.low++; if (V.extra != null) V.extra--; else if (V.low >= 2) V.extra = 2; }
@@ -270,34 +309,157 @@ function vstEnd(T) {
   if (V.extra === 0 || V.l >= T.segs.length) { V.alloc = true; return; } // 第一轮结束，进入补题
   V.l++; V.need = V.l < V.s0 ? 1 : 3;
 }
+// 进阶第一轮「中间密、两边疏」（创始人 2026-12-17 定；30 天内做过基础测试、有 midEst 时用，没有就照上面从第 1 级往上逐级测）：
+// ① 中间：基础结果上下各 2,000 词的 4 级（ADV.mid.span），每级固定 ADV.mid.n 题，不走「3 题就过」的捷径
+//    （用她的真实作答重放：约 117 题，平均只比直接数高 40～130、九成落在上下约 580～740，和 14 级每级 10 题的标准 VST（140 题）相当；原来约 112 题、高约 650、上下约 600～870）
+// ② 两边轮流逐级往外：每级固定 ADV.side 题。往下连续两级全对就停；往上连续两级认识率 ≤ 20%（扣掉蒙对后，和原来停止往上的标准一样）就停。
+//    每级出几题只看它离中间多远、不看这一级答得怎样（和 VST 一样事先定死）：原来「3 题全对就过」时，认识八成的级有一半机会 3 题全对、被记成全会，她 2,000～4,000 两级各多算约 150 词。
+// ③ 最外面才用宽段、少出题：下面剩下的级合成一段，每级 ADV.wide.lowPer 题、最多 ADV.wide.low 题；上面每 ADV.wide.w 级一段，依次出 ADV.wide.up 题。
+//    宽段里的级合在一起算一个认识率（一道题代表一千多个词，所以宽段只放在连续全对 / 连续不认识之外）；再往上没出题的级仍用认识率曲线估
+// 之后进第二轮（vstPick）只补题；补题时宽段整段当一个单位
+//
+// 算进刚做的基础测试的题（创始人 2026-12-17 定，opts.prev，ADV.reuse）：基础测试答过的词不再出，进阶只补每级还缺的题，最多 ADV.reuse.cap 题。
+// ・只在进阶自己逐级测的级（中间和两边）里算数，那里会补够事先定死的题数：中间每级 = max(ADV.mid.n, 基础已有的题 + ADV.reuse.per 道新题)，两边每级补到 ADV.side 题（已经够了就不出）。
+//   宽段和更外面的级只按进阶新出的题算：基础测试在那里只有零星一两题，集中在个别级，混进去等于拿一两题代表上千个词
+// ・保护：中间几级出完后，分级比较基础的题和进阶新出的题（pvClash）。「答对」或「答错」的比例差得超出题数能解释的范围（|z| > ADV.reuse.z），或者没有一级两边都有题可比，
+//   就不用基础的题（pvDrop）：那些词这次也不再出，进阶按自己的题从中间重新补够，上限回到 ADV.cap。基础测试整场乱点、全点不认识、全对这类都会被挡住
+//   门槛 2.5、每级 5 道新题是用她的真实作答定的：认真答的 150 场里误判 1～3 场（误判只是多做题，不影响结果）；基础一半的题乱点，40 场能发现 21～37 场（门槛 3、每级 4 题时只有 11～17 场）。
+//   基础只有两三成的题乱点、或者两次测试之间背了几百个词，这个办法发现不了，结果会被基础的旧题带偏几百（已告诉创始人）
+const pvN = (T, i) => (T.pv?.on ? T.pv.cnt[i].reduce((x, y) => x + y, 0) : 0); // 这一级沿用了几道基础测试的题
+const advCap = T => (T.pv?.on ? ADV.reuse.cap : ADV.cap);
+const midNeed = (T, l) => Math.max(ADV.mid.n, T.pv?.on ? pvN(T, l - 1) + ADV.reuse.per : 0);
+// 进阶算分用的这一级作答：沿用基础测试的题时，没有逐级测的级只算进阶自己出的题
+const advCnt = (T, i) => (T.pv?.on && !T.vst.m.solo.has(i) ? T.segs[i].cnt.map((x, k) => x - T.pv.cnt[i][k]) : T.segs[i].cnt);
+// 沿用的基础作答和进阶新出的题在 lo～hi 级上对不对得上：每级内部比（新题里「答对」的题数 − 按两边合起来的比例该有的题数），各级加起来除以标准差；「答错」同样算一遍。返回两个 z
+function pvClash(T, lo, hi) {
+  const out = [];
+  for (const ks of [[0, 3], [1, 4]]) { let d = 0, v = 0, pairs = 0;
+    for (let l = lo; l <= hi; l++) { const a = T.pv.cnt[l - 1], t = T.segs[l - 1].cnt, na = a.reduce((x, y) => x + y, 0), N = t.reduce((x, y) => x + y, 0), nb = N - na; if (!na || !nb) continue;
+      const m = ks.reduce((x, k) => x + t[k], 0), b = m - ks.reduce((x, k) => x + a[k], 0); pairs++; d += b - nb * m / N; v += na * nb * m * (N - m) / (N * N * (N - 1)); }
+    out.push(!pairs ? NaN : v > 0 ? d / Math.sqrt(v) : 0); }
+  return out;
+}
+function pvDrop(T) {
+  const P = T.pv;
+  T.segs.forEach((u, i) => { u.cnt = u.cnt.map((x, k) => x - P.cnt[i][k]); }); for (const w of P.ws) { T.ans.delete(w); T.skip.add(w); }
+  T.log = T.log.slice(P.n); for (const k in P.tot) T[k] -= P.tot[k];
+  P.on = false; P.dropped = true;
+}
+// 记录用：沿用的基础作答 / 进阶自己的作答；沿用的情况 [还在用 1 / 没用上 0, 沿用了几题, 答对的 z, 答错的 z]
+export const preLog = T => (T.pv?.on ? T.log.slice(0, T.pv.n) : []);
+export const ownLog = T => (T.pv?.on ? T.log.slice(T.pv.n) : T.log);
+export const reuseInfo = T => (T.pv ? [T.pv.on ? 1 : 0, T.pv.n, ...(T.pv.z || []).map(z => (Number.isFinite(z) ? +z.toFixed(2) : null))] : null);
+const shuf = (T, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(T.r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function midInit(T, est) {
+  const V = T.vst, NL = T.segs.length, [a, b] = ADV.mid.span, c = Math.max(1, Math.min(NL, Math.round(est / SEG)));
+  const lo = Math.max(1, Math.min(c + a, NL - (b - a))), hi = Math.min(NL, lo + b - a);
+  V.m = { lo, hi, dn: { l: lo - 1, run: 0, done: lo <= 1 }, up: { l: hi + 1, run: 0, done: hi >= NL }, turn: "dn", wq: null, groups: [], solo: new Set() }; // solo = 逐级测的级（下标）
+  for (let l = lo; l <= hi; l++) V.m.solo.add(l - 1);
+  V.job = "mid"; V.l = lo; V.need = midNeed(T, lo);
+}
+// 一个级（或宽段里的一题）做完：决定下一个出题的级
+function midNext(T, n, ok, r) {
+  const V = T.vst, M = V.m, NL = T.segs.length;
+  if (V.job === "mid" && V.l < M.hi) { V.l++; V.need = midNeed(T, V.l); return; }
+  if (V.job === "mid" && T.pv?.on && !T.pv.z) { // 中间几级出完：核对沿用的基础作答
+    T.pv.z = pvClash(T, M.lo, M.hi);
+    if (T.pv.z.some(z => !(Math.abs(z) <= ADV.reuse.z))) { pvDrop(T); V.lv = []; V.l = M.lo; V.need = midNeed(T, V.l); return; } // 对不上：从中间第一级起按自己的题补够
+  }
+  if (V.job === "dn") { const s = M.dn; s.end = V.l; s.run = n >= ADV.side && ok === n ? s.run + 1 : 0; s.l = V.l - 1; s.done = s.run >= 2 || s.l < 1; }
+  if (V.job === "up") { const s = M.up; s.end = V.l; s.run = r <= 0.2 ? s.run + 1 : 0; s.l = V.l + 1; s.done = s.run >= 2 || s.l > NL; }
+  if (V.job !== "wide") {
+    const side = !M.dn.done && (M.turn === "dn" || M.up.done) ? "dn" : !M.up.done ? "up" : null;
+    if (side) { V.job = side; V.l = M[side].l; V.need = ADV.side; M.solo.add(V.l - 1); M.turn = side === "dn" ? "up" : "dn"; return; }
+    M.wq = wideQueue(T);
+  }
+  const l = M.wq.shift();
+  if (l == null) { V.alloc = true; return; } // 第一轮结束，进入补题
+  V.job = "wide"; V.l = l; V.need = T.segs[l - 1].cnt.reduce((x, y) => x + y, 0) + 1;
+}
+// 宽段：段里的题平摊到各级（每级轮一遍再轮第二遍），几段的题打乱着出
+function wideQueue(T) {
+  const M = T.vst.m, NL = T.segs.length, W = ADV.wide, q = [];
+  const add = (a, b, per, max) => { const ls = []; for (let l = Math.max(1, a); l <= Math.min(NL, b); l++) ls.push(l); const can = ls.filter(l => leftOf(T, l).length); if (!can.length) return;
+    const n = Math.min(max, Math.round(per * ls.length)); if (n <= 0) return; M.groups.push(ls); const ord = shuf(T, can); for (let i = 0; i < n; i++) q.push(ord[i % ord.length]); };
+  add(1, (M.dn.end ?? M.lo) - 1, W.lowPer, W.low);
+  W.up.forEach((n, k) => { const a = (M.up.end ?? M.hi) + 1 + k * W.w; add(a, a + W.w - 1, n / W.w, n); });
+  return shuf(T, q);
+}
+// 进阶的计分单位：一个级，或合在一起算的一个宽段。v = 这个单位认识率的方差（分配题目和范围用，认识率往曲线靠 ADV.k 题的分量）
+function advUnits(bank, T) {
+  const G = T.vst?.m?.groups || [], gOf = new Map(); G.forEach((ls, g) => ls.forEach(l => gOf.set(l - 1, g)));
+  const out = [], byG = new Map();
+  T.segs.forEach((u, i) => { let x = gOf.has(i) ? byG.get(gOf.get(i)) : null; if (!x) { x = { ix: [], cnt: new Array(NC).fill(0), F: 0, cF: 0, g: gOf.has(i) }; out.push(x); if (x.g) byG.set(gOf.get(i), x); }
+    x.ix.push(i); advCnt(T, i).forEach((v, k) => { x.cnt[k] += v; }); x.F += u.F; x.cF += u.F * curveAt(T.cv, bank.mid[i]); });
+  for (const x of out) { x.n = x.cnt.reduce((a, b) => a + b, 0); const ok = x.cnt[0] + x.cnt[3] - (x.cnt[1] + x.cnt[4]) / 3, p = Math.max(0, Math.min(1, (ok + ADV.k * (x.F ? x.cF / x.F : 0)) / (x.n + ADV.k))); x.v = x.n ? p * (1 - p) / x.n : 0; }
+  return out;
+}
 // 第二轮：补题（创始人 2026-12-16 定）。第一轮逐级测完后：
-// ① 拿全部作答拟合认识率曲线；某一级的比例和曲线差得超出它题数能解释的范围（> 2.5 倍标准误）= 可疑：这一级之前的题作废，重出 10 道新词（最多重测 2 次）
+// ① 拿全部作答拟合认识率曲线；某一级的比例和曲线差得超出它题数能解释的范围（> 2.5 倍标准误）= 可疑：这一级之前的题作废，重出 10 道新词（最多重测 ADV.reMax 次）。
+//    2026-12-17 起取消（ADV.reMax = 0）：作废旧题、只用最后 10 题，等于「哪次和曲线对得上就留哪次」，把结果往曲线上拉。
+//    她 5,000～6,000 两级真实只有五六成、比曲线低，平均被重测 1.5 次，每级多算约 100 词；改成新旧合并也还偏高（和曲线对上了才停），干脆不重测、只做 ②
 // ② 其余的题出在「最拿不准」的级：每级的不确定度按 (答对 + 2×曲线值) ÷ (题数 + 2) 算（只用于分配题目和范围，结果仍只用这一级自己的题）
-// ③ 整体误差（90%）≤ ADV.target 个词族就停，最多 ADV.cap 题
-export const ADV = { target: 500, cap: 120, reN: 10, reMax: 2, flagZ: 2.5, k: 2 };
+// ③ 整体误差（90%）≤ ADV.target 个词族就停，最多 ADV.cap 题（ADV.hard：第一轮和补题都严格不超过；原来重测不受上限管，蒙的人能出到近 200 题）
+// reuse：算进刚做的基础测试的题时（见上面 midInit 前的说明）最多 cap 题、中间每级至少 per 道新题、新旧对不上的门槛 z
+export const ADV = { target: 500, cap: 120, hard: true, reN: 10, reMax: 0, flagZ: 2.5, k: 2, side: 5, mid: { n: 10, span: [-1, 2] }, wide: { low: 8, lowPer: 2, up: [4, 3], w: 4 }, reuse: { cap: 80, per: 5, z: 2.5 } };
 const lvN = u => u.cnt.reduce((x, y) => x + y, 0);
-function lvVar(bank, T, i) { const u = T.segs[i], n = lvN(u); if (!n) return 0; const c = curveAt(T.cv, bank.mid[i]), ok = u.cnt[0] + u.cnt[3] - (u.cnt[1] + u.cnt[4]) / 3, p = Math.max(0, Math.min(1, (ok + ADV.k * c) / (n + ADV.k))); return p * (1 - p) / n; }
-export function vstHw(bank, T) { let v = 0; T.segs.forEach((u, i) => { v += (u.F ** 2) * lvVar(bank, T, i); }); return 1.645 * Math.sqrt(v); }
+function lvVar(bank, T, i) { const cnt = advCnt(T, i), n = lvN({ cnt }); if (!n) return 0; const c = curveAt(T.cv, bank.mid[i]), ok = cnt[0] + cnt[3] - (cnt[1] + cnt[4]) / 3, p = Math.max(0, Math.min(1, (ok + ADV.k * c) / (n + ADV.k))); return p * (1 - p) / n; }
+export function vstHw(bank, T) { return 1.645 * Math.sqrt(advUnits(bank, T).reduce((t, x) => t + (x.F ** 2) * x.v, 0)); }
 function vstPick(bank, T) {
   const V = T.vst; refit(bank, T);
+  if (ADV.hard && T.used >= advCap(T)) { V.done = true; return null; }
   for (const [i, u] of T.segs.entries()) if (u.reNeed && lvN(u) < u.reNeed && leftOf(T, i + 1).length) return i + 1; // 重测中的级先补满
-  for (const [i, u] of T.segs.entries()) { const n = lvN(u); if (n < 3 || (u.re || 0) >= ADV.reMax || leftOf(T, i + 1).length < ADV.reN) continue;
+  const US = advUnits(bank, T), wide = new Set(US.filter(x => x.g).flatMap(x => x.ix));
+  for (const [i, u] of T.segs.entries()) { const n = lvN(u); if (wide.has(i) || n < 3 || (u.re || 0) >= ADV.reMax || leftOf(T, i + 1).length < ADV.reN) continue;
     const c = curveAt(T.cv, bank.mid[i]), p = vstRate(u.cnt), se = Math.sqrt(Math.max(c * (1 - c), 0.05) / n);
     if (Math.abs(p - c) > ADV.flagZ * se) { u.old = (u.old || new Array(NC).fill(0)).map((x, k) => x + u.cnt[k]); u.cnt = new Array(NC).fill(0); u.re = (u.re || 0) + 1; u.reNeed = ADV.reN; return i + 1; } }
-  if (T.used >= ADV.cap || vstHw(bank, T) <= ADV.target) { V.done = true; return null; }
-  let best = 0, bs = -1;
-  T.segs.forEach((u, i) => { const n = lvN(u); if (!n || !leftOf(T, i + 1).length) return; const g = (u.F ** 2) * lvVar(bank, T, i) / (n + 1); if (g > bs) { bs = g; best = i + 1; } });
+  if (T.used >= advCap(T) || vstHw(bank, T) <= ADV.target) { V.done = true; return null; }
+  let best = 0, bs = -1; const own = i => lvN({ cnt: advCnt(T, i) });
+  for (const x of US) { if (!x.n) continue; const ls = x.ix.filter(i => leftOf(T, i + 1).length); if (!ls.length) continue; const g = (x.F ** 2) * x.v / (x.n + 1);
+    if (g > bs) { bs = g; best = ls.reduce((a, b) => (own(a) <= own(b) ? a : b)) + 1; } } // 宽段：补在段里题最少的级
   if (!best) V.done = true;
   return best || null;
 }
 // 进度条用：估计还要几题（这一级剩下的 + 再测一级）
-export const vstLeft = T => { const V = T.vst; if (!V || V.done) return 0; if (V.alloc) return Math.max(1, Math.min(ADV.cap - T.used, Math.round(T.used * 0.3))); const n = T.segs[V.l - 1].cnt.reduce((x, y) => x + y, 0); return Math.max(0, V.need - n) + 3 * (2 - V.low) + 20; };
+export const vstSmooth = T => !!T.vst?.m; // 用新出法（预计题数随作答变，进度条按 smoothPct 走）
+export const vstLeft = (T, bank = null) => { const V = T.vst; if (!V || V.done) return 0;
+  if (V.m) return midLeft(T, bank);
+  if (V.alloc) return Math.max(1, Math.min(ADV.cap - T.used, Math.round(T.used * 0.3))); const n = T.segs[V.l - 1].cnt.reduce((x, y) => x + y, 0);
+  return Math.max(0, V.need - n) + 3 * (2 - V.low) + 20; };
+// 「中间密、两边疏」时预计还要几题（含正在出的这一题）= 第一轮剩下的 + 预计的补题。
+// 第一轮剩下的：这一级没出完的 + 中间没出的级 + 两边预计还要测的级（每边到连续两级全对 / 不认识为止）+ 宽段；沿用了基础作答的级只算还缺的题。
+// 预计的补题：照补题的挑法往前推（allocMore）。还没测完的级先当成和中间已测完的级一样拿不准（一级都没测完时按半会算）
+function midLeft(T, bank) {
+  const V = T.vst, M = V.m, NL = T.segs.length, room = Math.max(1, advCap(T) - T.used);
+  if (!bank) return Math.max(1, Math.min(room, V.alloc ? Math.round(T.used * 0.3) : room));
+  const unit = x => ({ F2: x.F ** 2, n: x.n, pq: x.v * x.n, open: x.n > 0 && x.ix.some(i => leftOf(T, i + 1).length) }); // pq = 认识率 ×（1 − 认识率）
+  if (V.alloc) return Math.max(1, allocMore(advUnits(bank, T).map(unit), room));
+  const midTodo = V.job === "mid" ? M.hi - V.l : 0, wide = V.job === "wide", lack = (l, need) => Math.max(0, need - lvN(T.segs[l - 1]));
+  const sideLv = (s, cur) => (s.done ? 0 : Math.max(cur ? 0 : 1, (cur ? 1 : 2) - s.run)); // 这一边预计还要测几级（不算正在测的这一级）
+  const todo = new Map(); if (!wide) todo.set(V.l, V.need); for (let l = V.l + 1; l <= V.l + midTodo; l++) todo.set(l, midNeed(T, l)); // 正在测和预计还要测的级 → 测完时的题数
+  if (!M.wq) for (const [s, cur, d] of [[M.dn, V.job === "dn", -1], [M.up, V.job === "up", 1]]) for (let k = sideLv(s, cur), l = cur ? V.l + d : s.l; k > 0 && l >= 1 && l <= NL; k--, l += d) todo.set(l, Math.max(ADV.side, lvN(T.segs[l - 1])));
+  let r1 = (wide ? lack(V.l, V.need) : 0) + (M.wq ? M.wq.length : 12); for (const [l, need] of todo) r1 += lack(l, need);
+  const mids = []; for (let l = M.lo; l <= M.hi; l++) if (!todo.has(l)) mids.push(l - 1);
+  const pqMid = mids.length ? mids.reduce((t, i) => t + lvVar(bank, T, i) * lvN({ cnt: advCnt(T, i) }), 0) / mids.length : 0.125;
+  const us = advUnits(bank, T).filter(x => !x.ix.some(i => todo.has(i + 1))).map(unit); // 已经测完的单位照实算
+  for (const [l, need] of todo) us.push({ F2: T.segs[l - 1].F ** 2, n: need, pq: pqMid, open: true });
+  return Math.max(1, Math.min(room, r1 + allocMore(us, Math.max(0, room - r1))));
+}
+// 照补题的挑法往前推：每次把一题给「多一题能让范围缩得最多」的单位（假设它的认识率不变），直到范围 ≤ 目标或用完 room 题。返回要补几题
+function allocMore(us, room) {
+  const lim = (ADV.target / 1.645) ** 2; let v = us.reduce((t, u) => t + u.F2 * u.pq / Math.max(1, u.n), 0), k = 0;
+  while (k < room && v > lim) { let b = null, bg = 0; for (const u of us) { if (!u.open) continue; const g = u.F2 * u.pq / (u.n * (u.n + 1)); if (g > bg) { bg = g; b = u; } } if (!b) break; v -= bg; b.n++; k++; }
+  return k;
+}
 
 // ---------- 结果 ----------
 export function result(bank, T) {
   refit(bank, T);
   const segs = T.segs.map((u, i) => { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); const s = bank.segs[i]; return { a: s.a, b: s.b, N: u.ws.length, F: s.full ?? u.ws.length, n: u.cnt.reduce((x, y) => x + y, 0), p: +m.mean.toFixed(4), sd: +Math.sqrt(m.var).toFixed(4) }; });
-  if (T.vst) segs.forEach((g, i) => { const c = T.segs[i].cnt; if (g.n) { g.p = +vstRate(c).toFixed(4); g.sd = +Math.sqrt(lvVar(bank, T, i)).toFixed(4); } else { g.p = +curveAt(T.cv, bank.mid[i]).toFixed(4); g.sd = 0; } }); // 进阶：测到的级只用这一级自己的题（作废的不算）；没测到的高级别用认识率曲线估
+  const wideU = T.vst?.m?.groups.length ? advUnits(bank, T).filter(x => x.g && x.n) : [];
+  if (T.vst) segs.forEach((g, i) => { const c = advCnt(T, i), x = wideU.find(y => y.ix.includes(i)); g.n = c.reduce((a, b) => a + b, 0); // 沿用基础作答时，没有逐级测的级只算进阶自己出的题
+    if (x) { g.p = +vstRate(x.cnt).toFixed(4); g.sd = +Math.sqrt(x.v).toFixed(4); g.n = x.n; } // 宽段里的级：整段合起来的认识率，n = 这一段出过几题
+    else if (g.n) { g.p = +vstRate(c).toFixed(4); g.sd = +Math.sqrt(lvVar(bank, T, i)).toFixed(4); } else { g.p = +curveAt(T.cv, bank.mid[i]).toFixed(4); g.sd = 0; } }); // 进阶：测到的级只用这一级自己的题（作废的不算）；没测到的高级别用认识率曲线估
   // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
   let est = 0, v = 0, ex = 0, vx = 0; segs.forEach(s => { est += s.N * s.p; v += s.N * s.sd; ex += s.F * s.p; vx += s.F * s.sd; });
   // 两种口径（教研 2026-12-16，开发种子定）：A = 只算题库范围内的词族；B = 每级估计认识率 × 这一级可测词族总数（含范围外，按级外推）。
@@ -305,7 +467,7 @@ export function result(bank, T) {
   const A = { est: Math.round(est), lo: Math.max(0, Math.round(est - 1.645 * v)), hi: Math.min(bank.total, Math.round(est + 1.645 * v)), total: bank.total };
   const B = { est: Math.round(ex), lo: Math.max(0, Math.round(ex - 1.645 * vx)), hi: Math.min(bank.totalFull ?? bank.total, Math.round(ex + 1.645 * vx)), total: bank.totalFull ?? bank.total };
   // 范围：各级误差按完全相关算太宽（进阶覆盖约 98%），进阶和词库测试的半宽乘 rangeK（开发种子拟合到诚实型覆盖约 90%）；基础测试不缩
-  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1, hw = T.vst ? 1.645 * Math.sqrt(segs.reduce((t, g) => t + (g.F * g.sd) ** 2, 0)) : 1.645 * vx * (T.kind === "basic" ? (T.opt.basicRangeK ?? OPT.basicRangeK) : (T.opt.rangeK ?? OPT.rangeK)); // 进阶逐级测：各级独立
+  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1, hw = wideU.length ? vstHw(bank, T) : T.vst ? 1.645 * Math.sqrt(segs.reduce((t, g) => t + (g.F * g.sd) ** 2, 0)) : 1.645 * vx * (T.kind === "basic" ? (T.opt.basicRangeK ?? OPT.basicRangeK) : (T.opt.rangeK ?? OPT.rangeK)); // 进阶逐级测：各级独立
   let lo = (ex - hw) * k, hi = (ex + hw) * k;
   if (T.kind === "basic") { const q = curveSpread(bank, T); const m = 0.04 * ex * k; lo = ex * k - Math.max(m, q.q50 - q.q05); hi = ex * k + Math.max(m, q.q95 - q.q50); } // 至少 ±4% // 基础测试：范围按「哪些曲线和作答（及上次结果）对得上」算，不再把各级误差硬加起来
   const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(ex * k), lo: Math.max(0, Math.round(lo)), hi: Math.min(B.total, Math.round(hi)), prior: T.prior ? Math.round(T.prior.est) : null, total: B.total, a: A, ext: B,

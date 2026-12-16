@@ -1914,7 +1914,7 @@ function onbFinish(g) {
 // 中途离开不保留进度（T-30）：每次进来都从头开始。可信度低时不出结果、继续加题，到上限仍低就请用户重测（T-31）。
 // 完成时一次写入一条 wgv 记录（v:3，只写一次）；进阶测试和词库测试的结果用于按测验结果去除（三档）和学新词选词（#75）。
 const TEST_KINDS = { basic: "基础测试", adv: "进阶测试", book: "词库测试" };
-const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "逐级测试，最多 120 题，结果更准确" };
+const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "需先完成基础测试<br>通常不超过 80 题，结果更准确" };
 // ---------- 词汇量测试介绍（#120，先只英语）：第一次点「词汇量测试」直接打开 8 页介绍（2026-12-16 第二版）；右上「跳过」；最后一页直接选基础测试或进阶测试 ----------
 // 照设计师试玩页（设计规格/词汇量测试介绍/）。看过介绍记在本机 wg_vt_intro（按语言）。卡片不设成滚动容器（会吃掉横滑），只有最后一页放不下时可以上下滚
 const VT_INTRO_KEY = "wg_vt_intro";
@@ -1927,11 +1927,11 @@ const VT_PAGES = [
   { t: "按词族计数", ill: `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">= 1 个词族</span></div></div>`,
     b: `<p>词汇量以词族为单位统计：认识 <b>reject</b>，即计入 rejected、rejection 等同族词。</p><p>词族与词频分级采用 BNC/COCA 词族表，共 25 级，每级 1,000 个词族。</p>`, s: "Nation, 2017" },
   { t: "基础测试", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>大致水平</b></div><svg><polyline points=""/></svg></div></div>`,
-    b: `<p>20 题后可随时交卷，最多 50 题；答题时显示预计词汇量。</p><p>做过测试的，从上次的结果开始出题；第一次测试先跳级出题，找到大致水平。之后题目集中在拿不准的几级。</p>` },
+    b: `<p>20 题后可随时交卷；第一次测试最多 80 题，之后最多 50 题。答题时显示预计词汇量。</p><p>做过测试的，从上次的结果开始出题；第一次测试先跳级出题，找到大致水平。之后题目集中在拿不准的几级。</p>` },
   { t: "进阶测试", ill: `<div class="vti-ill"><div class="lvs"><div class="lv sp"><span>1～3 级</span><b><i class="y">✓</i><i class="y">✓</i></b><em>抽查</em></div><div class="lv"><span>4 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>5 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>6 级</span><b><i class="y">✓</i><i class="n">✗</i><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>7 级</span><b><i class="n">✗</i><i class="y">✓</i><i class="n">✗</i><i class="n">✗</i><i class="y">✓</i></b></div><div class="lv"><span>8 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="lv"><span>9 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="end">结束</div></div></div>`,
-    b: `<p>照 VST 的做法逐级测试：每级先出 3 题，结果不明确时追加到 5 题、10 题。</p><p>做过基础测试的，从相应水平往下 3 级开始；更低的级别只抽查。连续几级基本不认识时结束，最多 120 题。</p>` },
-  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="16%"></i><em>20～50 题</em></div><div class="r"><span>进阶</span><i data-w="38%"></i><em>最多 120 题</em></div></div></div>`,
-    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>题量</span><div>20～50 题</div><div>最多 120 题</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>建议先做基础测试，再做进阶测试。</p>` },
+    b: `<p>需在 30 天内做过基础测试。照 VST 的做法按级测试：基础测试结果附近的 4 级每级至少 10 题，再往两边每级 5 题，更远的级别只抽查。</p><p>最近一次基础测试答过的题计入结果，不重复出题。通常不超过 80 题，最多 120 题。</p>` },
+  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="16%"></i><em>20～80 题</em></div><div class="r"><span>进阶</span><i data-w="26%"></i><em>通常不超过 80 题</em></div></div></div>`,
+    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>题量</span><div>20～80 题</div><div>通常不超过 80 题</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>进阶测试需先完成基础测试。</p>` },
   { t: "如实作答", ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">没有把握……</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">接受</div><div class="o">拒绝</div><div class="o">推迟<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
     b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>答错的题会扣除猜对的可能，猜测不会提高结果。</p>` },
   { t: "测试结果", ill: `<div class="vti-ill"><div class="res"><div class="bars"><i data-h="92%"></i><i data-h="88%"></i><i data-h="80%"></i><i data-h="64%"></i><i data-h="40%"></i><i data-h="18%"></i><i data-h="6%"></i></div><div class="sum"><div class="num">5,200</div><div class="lvl">日常交流基本没有障碍</div><div class="add">＋ 加入单词本</div></div></div></div>`,
@@ -2031,6 +2031,8 @@ function openVtIntro() {
 const noTestKey = () => lsKey("wg_notest", curLang, ownerKey()); // 选了「跳过」：不测直接学习
 const testReady = () => hasTest() || !!readLS(noTestKey()).at || !!conf().onb; // 走过新语言引导（#104）：不要求先测试
 let test = null;
+// 没做过基础测试的人点进阶 → 先做基础（创始人 2026-12-17）：advWant = 刚在提示页点了「开始基础测试」；advNext = 这样做完的那次基础测试，它的结果页主按钮是「继续进阶测试」
+let advWant = false, advNext = null;
 // 题库（每种语言一份）：英语 = BNC/COCA 词族的词头（data/en-families.json，做测试或排学新词顺序时才下载）；日语韩语 = 测评总体里的词
 const banks = {}; const bankPromises = {};
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
@@ -2063,7 +2065,8 @@ const bookHash = id => fnv(bookWords(id).join("\n"));
 // 记录 → scorer 用的完整结果（段的范围、词库测试的单位归属按当前词库重算；词库变了就不能用）
 function recFull(rec) {
   const bank = bankNow(); if (!bank || rec.bank !== bank.hash) return null;
-  const out = { ...rec, segs: rec.segs.map(([N, p, sd], i) => ({ a: i * V21.SEG + 1, b: (i + 1) * V21.SEG, N, p, sd })), log: String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, t] = l.split("\t"); return [w, +o, +t]; }) };
+  const rows = t => String(t || "").split("\n").filter(Boolean).map(l => { const [w, o, t] = l.split("\t"); return [w, +o, +t]; });
+  const out = { ...rec, segs: rec.segs.map(([N, p, sd], i) => ({ a: i * V21.SEG + 1, b: (i + 1) * V21.SEG, N, p, sd })), log: [...rows(rec.pre), ...rows(rec.obs)] }; // pre = 进阶算进来的基础测试作答（结果是连它们一起算的）
   if (rec.kind === "book") {
     if (!bookById(rec.book) || bookHash(rec.book) !== rec.bh) return null;
     out.units = rec.units.map(([last, N, p]) => ({ last, N, p }));
@@ -2072,6 +2075,7 @@ function recFull(rec) {
   return out;
 }
 const RECENT = 30 * 86400000;
+const REUSE = RECENT; // 进阶把这段时间内做完的基础测试的题算进来（创始人 2026-12-17 定 30 天内，和基础结果的有效期一样）
 // 一本词库能用的结果：这本词库最近的词库测试；没有就用最近的进阶测试（都要 30 天内、题库没变）
 function basisFor(bookId) {
   const bank = bankNow(); if (!bank) return null; const now = Date.now();
@@ -2083,11 +2087,12 @@ function basisFor(bookId) {
   return null;
 }
 function testRec(cur, res) {
-  return { v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
+  const ri = V21.reuseInfo(cur.T), line = ([w, o, t]) => w + "\t" + o + "\t" + t; // 进阶算进了基础测试的题：obs 只存进阶自己出的题，基础的那些另存 pre（不在作答情况里显示）
+  return { ...(ri ? { pv: ri, base: cur.baseId || null, pre: V21.preLog(cur.T).map(line).join("\n") } : {}), v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
     startedAt: cur.startedAt, completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total,
     segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]) /* 第 5 项 = 这一级出过几题（0 = 推算；旧记录没有这一项） */, units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
     guess: res.guess, fast: res.fastShare, n: res.n, used: res.used, unsure: res.unsure, sec: res.sec,
-    obs: cur.T.log.map(([w, o, t]) => { const x = cur.ansX?.[w], cl = v => String(v ?? "").replace(/[\t\n]/g, " "); return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") : ""); }).join("\n") }; // 第 4～6 列（#136）：正确意思、答错时选的、词频名次
+    obs: V21.ownLog(cur.T).map(([w, o, t]) => { const x = cur.ansX?.[w], cl = v => String(v ?? "").replace(/[\t\n]/g, " "); return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") + (x.to ? "\t1" : "") : ""); }).join("\n") }; // 第 4～6 列（#136）：正确意思、答错时选的、词频名次
 }
 // 词库测试接着进阶测试：把进阶测试的作答还原成测验状态
 function prevFrom(rec, bank) {
@@ -2133,12 +2138,21 @@ async function testView(g, arg) {
       base.grouped = !!conf().eduSeg;
       base.T = V21.newTest(bank, "book", { seed, book: bookWords(bid), itemOf: bank.itemOf, prev: prevFrom(full, bank), groupOf: base.grouped ? eduGroup : null });
     } else { // 进阶：OPT.advFromBasic 开着且最近做过基础测试时，从「基础估计 ÷ 1000 − 3」级开始细测（更低的级每级只抽 1 题）
-      const bs = kind === "adv" && V21.OPT.advFromBasic ? v3Tests().find(r => r.kind === "basic" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null;
+      const bsRec = kind === "adv" ? v3Tests().find(r => r.kind === "basic" && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null, bs = V21.OPT.advFromBasic ? bsRec : null;
+      // 没做过基础测试（30 天内没有基础测试结果）：先做基础测试（创始人 2026-12-17；和词库测试提示「请先完成进阶测试」同一个样子）
+      if (kind === "adv" && !bsRec) { document.body.classList.remove("studying"); V().innerHTML = `<div class="card center"><p>请先完成基础测试</p><button id="t-need-basic" class="big">开始基础测试</button></div>`;
+        $("#t-need-basic").onclick = () => { sfx("click"); advWant = true; replaceHash("#/test/basic"); }; return; }
+      if (kind === "adv") advNext = null;
       // 基础测试从上次结果开始（创始人 2026-12-16 晚，照百词斩）：这门语言最近一次基础或进阶测试的估计
       const last = kind === "basic" ? v3Tests().find(r => (r.kind === "basic" || r.kind === "adv") && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) : null;
-      base.T = V21.newTest(bank, kind, { seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, priorEst: last ? last.est : null }); }
+      // 进阶算进刚做的基础测试的题（创始人 2026-12-17）：REUSE 时间内做完的那次基础测试，作答还原后交给引擎（答过的词不再出、每级只补还缺的题、最多 80 题）
+      const pre = bs && Date.now() - (bs.completedAt || 0) <= REUSE ? recFull(bs) : null;
+      if (pre?.log.length) base.baseId = bs.testId;
+      base.T = V21.newTest(bank, kind, { seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, midEst: bs ? bs.est : null, prev: pre?.log.length ? prevFrom(pre, bank) : null, priorEst: last ? last.est : null }); } // midEst：进阶第一轮「中间密、两边疏」的中间位置 = 基础结果（创始人 2026-12-17）
     test = base;
   }
+  if (kind === "basic" && advWant) test.thenAdv = true;
+  advWant = false;
   showTestItem();
 }
 // 英语短句里把目标词加粗（原形或变形：从词头开始的那个词）
@@ -2153,11 +2167,24 @@ function testPct(cur) {
   let E;
   if (cur.kind === "book") E = T.budget;
   else if (low) E = K.cap;
-  else if (cur.kind === "basic") return Math.min(100, Math.round(used / K.min * 100)); // 基础测试：第 min 题进度条走满，之后可以交卷（照百词斩）
-  else if (T.vst) E = used + V21.vstLeft(T); // 进阶逐级测：已答 + 这一级剩下的 + 再一级
+  else if (cur.kind === "basic") { E = Math.max(V21.basicTarget(T), used + (K.step || 5)); if (V21.basicFresh(T)) return smoothPct(cur, used, E - used); } // 第一次测（没有上次结果）按 55 题算，其余按 30 题
+  else if (T.vst) { const left = V21.vstLeft(T, cur.bank); if (V21.vstSmooth(T)) return smoothPct(cur, used, left); E = used + left; } // 进阶逐级测：已答 + 这一级剩下的 + 再一级
   else E = K.min;
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
 }
+// 预计题数会随作答变的两种测试（第一次测的基础测试、进阶「中间密、两边疏」，2026-12-17）：每答一题，把进度条剩下的那一段走掉「1 ÷ 预计还剩几题」。
+// 预计准的时候就是匀速走到头；预计变了只改快慢，不往回退、也不会一下跳一大截
+function smoothPct(cur, used, left) {
+  const d = used - (cur.pu || 0);
+  if (d > 0) { cur.pp = (cur.pp || 0) + (100 - (cur.pp || 0)) * d / (d + Math.max(1, left)); cur.pu = used; }
+  return Math.min(98, Math.round(cur.pp || 0));
+}
+const TEST_LIMIT = 6.5; // 基础、进阶测试每题限时（秒，#141；创始人 2026-12-16 先定 5 秒，2026-12-17 改成 6.5 秒）
+// 倒计时圈的颜色（#141，创始人 2026-12-17）：按已过时间从绿到黄再到红连续变化（RGB 线性），浅色、深色各一组
+const TT_COL = { light: ["#1FA971", "#FFC531", "#E5484D"], dark: ["#5EE0A8", "#FFC531", "#FF7A85"] };
+const ttRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const ttMix = (a, b, t) => { const x = ttRgb(a), y = ttRgb(b); return "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",") + ")"; };
+const ttColAt = f => { const c = TT_COL[document.documentElement.dataset.theme === "dark" ? "dark" : "light"]; return f < 0.5 ? ttMix(c[0], c[1], f / 0.5) : ttMix(c[1], c[2], (f - 0.5) / 0.5); };
 function showTestItem() {
   const cur = test; if (!cur || view.name !== "test") return;
   const bank = cur.bank;
@@ -2175,23 +2202,38 @@ function showTestItem() {
   cur.pend = it; cur.pq = q;
   const pct = testPct(cur);
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
+  const timed = cur.kind === "basic" || cur.kind === "adv"; // 每题限时 TEST_LIMIT 秒（#141）：时间到记「不认识」（另记超时），自动下一题
   const lr = cur.kind === "basic" ? V21.liveRange(bank, cur.T) : null; // 基础测试：顶栏实时显示预计词汇量（照百词斩）
   V().innerHTML = `${lr ? `<div class="test-est">预计词汇量：${lr.lo} ~ ${lr.hi}</div>` : cur.kind === "basic" ? `<div class="test-est">预计词汇量：—</div>` : ""}<div class="progress"><div style="width:${pct}%"></div></div>
-    <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
+    <div class="card test-card"><div class="test-word">${head}</div>${timed ? `<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-rip" cx="18" cy="18" r="15"/><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>` : ""}${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
       <div class="ask">${q.field === "read" ? "请选择读音" : "请选择意思"}</div>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>
     ${V21.canFinish(cur.T) ? `<button id="t-fin" class="link-btn test-fin">查看当前结果</button>` : ""}`;
   cur.t0 = performance.now();
-  const fin = $("#t-fin"); if (fin) fin.onclick = () => { if (test !== cur || $(".test-card")?.dataset.done) return; sfx("click"); finishTest(); };
+  const fin = $("#t-fin"); if (fin) fin.onclick = () => { if (test !== cur) return; sfx("click"); finishTest(); };
   const card = $(".test-card");
-  card.onclick = ev => {
-    const b = ev.target.closest("button[data-i],button[data-o]"); if (!b || test !== cur || cur.pend !== it || card.dataset.done) return;
-    const o = b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1;
-    if (!V21.answer(bank, cur.T, it, o, (performance.now() - cur.t0) / 1000)) return;
-    card.dataset.done = 1;
-    // 作答情况（#136）：记下正确意思和答错时选的那一项，写进测试记录的作答日志
-    (cur.ansX ||= {})[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r };
+  // 倒计时（#141）：只在这一题显示、没作答、页面在前台时走；切到后台暂停，回来接着走
+  const tm = timed ? { left: TEST_LIMIT * 1000, last: performance.now(), raf: 0 } : null;
+  const fg = tm && $(".tt-fg", card), rip = tm && $(".tt-rip", card);
+  if (fg) fg.style.stroke = ttColAt(0);
+  // 光晕：从圈边向外散开就消失，只是提示，圈本身大小不变；减少动态时不出
+  const ripple = (dr, op, ms, f) => { if (!rip || !rip.animate || reduceMotion()) return; rip.style.stroke = ttColAt(f); rip.animate([{ r: 15, opacity: op, strokeWidth: 2.5 }, { r: 15 + dr, opacity: 0, strokeWidth: 1 }], { duration: ms, easing: "cubic-bezier(.2,.8,.2,1)" }); };
+  const tick = () => {
+    if (!tm || test !== cur || cur.pend !== it || card.dataset.done || !card.isConnected) return;
+    const now = performance.now(), d = now - tm.last; tm.last = now; if (!document.hidden && d < 250) tm.left -= d; // 隔太久才跑到（切后台、锁屏）这段不算
+    const f = 1 - Math.max(0, tm.left) / (TEST_LIMIT * 1000); // 已过时间的比例
+    if (fg) { fg.style.strokeDashoffset = String(100 * (1 - f)); fg.style.stroke = ttColAt(f); }
+    if (!tm.warned && tm.left <= 1500 && tm.left > 0) { tm.warned = true; ripple(4, 0.45, 600, f); } // 剩 1.5 秒：一次很淡的光晕
+    if (tm.left <= 0) return answerIt(3, null, null, true);
+    tm.raf = requestAnimationFrame(tick);
+  };
+  const answerIt = (o, b, ev, timeout = false) => {
+    if (!V21.answer(bank, cur.T, it, o, timeout ? TEST_LIMIT : (performance.now() - cur.t0) / 1000)) return;
+    card.dataset.done = 1; if (tm) cancelAnimationFrame(tm.raf); card.classList.toggle("t-out", timeout);
+    if (timeout && fg) { fg.style.strokeDashoffset = "0"; fg.style.stroke = ttColAt(1); ripple(6, 0.6, 700, 1); } // 时间到：走满变红，再泛一圈稍明显的光晕
+    // 作答情况（#136）：记下正确意思和答错时选的那一项，写进测试记录的作答日志；to = 超时（#141）
+    (cur.ansX ||= {})[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r, to: timeout ? 1 : 0 };
     // 每题对错反馈（#131，和刷题一样）：答对变绿 + 答对音，0.8 秒后下一题；答错变红 + 答错音、标出正确选项，约 1.5 秒后下一题；
     // 「不确定」「不认识」不算错、不出声，只标出正确选项。点任意处立即进下一题，下一题头 300ms 不接受点击
     $$("button", card).forEach(x => { x.disabled = true; if (x.dataset.i != null && q.opts[+x.dataset.i] === q.right) x.classList.add("right"); });
@@ -2199,10 +2241,15 @@ function showTestItem() {
     else { $$(".opt", card).forEach(x => { if (!x.classList.contains("right")) x.classList.add("dim2"); }); $(".opt.right", card)?.classList.add("hint"); }
     let went = false;
     const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (test === cur && view.name === "test") { cur.pend = null; cur.pq = null; showTestItem(); guardTaps(); } };
-    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu, #t-fin")) return; e.preventDefault(); e.stopPropagation(); adv(); };
     setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
     setTimeout(adv, o === 0 ? 800 : 1500);
   };
+  card.onclick = ev => {
+    const b = ev.target.closest("button[data-i],button[data-o]"); if (!b || test !== cur || cur.pend !== it || card.dataset.done) return;
+    answerIt(b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1, b, ev);
+  };
+  if (tm) tm.raf = requestAnimationFrame(tick);
 }
 function finishTest() {
   const cur = test; if (!cur || cur.owner !== ownerKey() || cur.lang !== curLang) return;
@@ -2218,6 +2265,7 @@ function finishTest() {
   const res = V21.result(cur.bank, cur.T);
   const rec = testRec(cur, res); const L = cur.lang;
   put("wgv", idOf("wgv", L, cur.testId), rec);
+  if (cur.thenAdv) advNext = rec.testId;
   // 旧测验每种只留最近 20 次；词库测试按词库分开算（每个词库各留最近 20 次）
   const old = v3Tests(L).filter(r => r.kind === cur.kind && (cur.kind !== "book" || r.book === cur.book) && r.testId !== rec.testId).slice(19).map(r => idOf("wgv", L, r.testId)); if (old.length) remove(old);
   test = null; sfx("done");
@@ -2227,8 +2275,8 @@ function finishTest() {
 const ANS_TXT = ["答对", "答错", "不确定", "不认识"];
 function ansRows(rec) {
   const bank = bankNow();
-  return String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, , m, c, r] = l.split("\t"); const it = bank?.by?.get(w);
-    return { w, o: +o, m: m || C.stripPos(it?.sense || ""), c: c || "", r: +r || it?.r || 0 }; });
+  return String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, , m, c, r, to] = l.split("\t"); const it = bank?.by?.get(w);
+    return { w, o: +o, m: m || C.stripPos(it?.sense || ""), c: c || "", r: +r || it?.r || 0, to: to === "1" }; });
 }
 function ansGroups(rec) {
   const rows = ansRows(rec), G = [];
@@ -2249,7 +2297,7 @@ async function answersView(g, rec) {
   let k = 0;
   V().innerHTML = `<div class="card ans-card">${G.map(x => { const ok = x.ws.filter(y => y.o === 0).length;
       return `<div class="ans-grp"><button class="ans-h"><span class="b-rng"><b>${esc(x.name)}</b><small class="muted">${esc(x.range)}</small></span><span class="muted ans-n">${x.ws.length} 题 · 答对 ${ok}</span><span class="b-p">${Math.round(ok / x.ws.length * 100)}%</span><span class="c">›</span></button>
-        <div class="ans-list" hidden>${x.ws.map(y => `<div class="ans-w"><div class="grow"><b>${head(y.w)}</b><div class="muted">${esc(y.m) || "（无释义）"}</div></div><span class="ans-o o${y.o}">${ANS_TXT[y.o] || ""}${y.o === 1 && y.c ? `<small>你选：${esc(y.c)}</small>` : ""}</span>${vbBtn(y.w, "ab-" + k++)}</div>`).join("")}</div></div>`; }).join("") || `<div class="empty muted">这次测试没有作答记录</div>`}</div>
+        <div class="ans-list" hidden>${x.ws.map(y => `<div class="ans-w"><div class="grow"><b>${head(y.w)}</b><div class="muted">${esc(y.m) || "（无释义）"}</div></div><span class="ans-o o${y.o}">${y.to ? "超时" : ANS_TXT[y.o] || ""}${y.o === 1 && y.c ? `<small>你选：${esc(y.c)}</small>` : ""}</span>${vbBtn(y.w, "ab-" + k++)}</div>`).join("")}</div></div>`; }).join("") || `<div class="empty muted">这次测试没有作答记录</div>`}</div>
     ${bad.length && vbOn() ? `<button id="ans-add" class="ghost" style="width:100%">把答错和不认识的词加入单词本（${bad.length} 个）</button>` : ""}
     <button id="ans-next" class="big">下一步</button>`;
   k = 0; for (const x of G) for (const y of x.ws) bindVbBtn(y.w, "ab-" + k++);
@@ -2412,13 +2460,14 @@ function openLevels(v) {
   closeLvd = close;
 }
 function showTestResult(r) {
-  const b = bookById(conf().book);
+  const b = bookById(conf().book), chain = r.kind === "basic" && advNext === r.testId; // chain：从「请先完成基础测试」过来做的基础测试，主按钮是「继续进阶测试」
   V().innerHTML = `<div class="card hero center"><div class="muted">${testLabel(r)}</div><div class="est-big">${rangeOnly(r) ? `${r.lo.toLocaleString()}–${r.hi.toLocaleString()}` : r.est.toLocaleString()}</div>
       ${rangeOnly(r) ? "" : `<div class="muted">估计范围 ${r.lo.toLocaleString()}–${r.hi.toLocaleString()}</div>`}</div>
     ${lvCardHTML(r)}
+    ${chain ? `<button id="to-adv" class="big">继续进阶测试</button>` : ""}
     ${r.kind !== "basic" && b && curLang !== "ja" ? `<button id="to-remove" class="big">按测验结果去除</button>` : ""}
-    <button id="to-books" class="${r.kind !== "basic" && b && curLang !== "ja" ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
-    ${r.kind === "basic" ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}${repeatsHTML(r)}`;
+    <button id="to-books" class="${chain || (r.kind !== "basic" && b && curLang !== "ja") ? "ghost" : "big"}" style="width:100%;margin-top:10px">选择词库</button>
+    ${r.kind === "basic" && !chain ? `<button id="to-adv" class="ghost" style="width:100%;margin-top:10px">进阶测试</button>` : ""}${repeatsHTML(r)}`;
   $("#rep-more")?.addEventListener("click", () => { const d = $("#rep-list"); d.hidden = !d.hidden; });
   $("#lv-more")?.addEventListener("click", () => openLevels(lvVal(r)));
   $("#to-books").onclick = () => { location.hash = "#/lex"; };
@@ -3098,7 +3147,7 @@ function answered(x, g, objective, s, my, pick) {
   if (okPick) {
     let went = false;
     const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (inLearn(my)) { quizIn = true; showCard(); guardTaps(); } };
-    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu, #t-fin")) return; e.preventDefault(); e.stopPropagation(); adv(); };
     setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
     setTimeout(adv, 800);
     return;
