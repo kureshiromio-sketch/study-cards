@@ -2041,7 +2041,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const r = await p.evaluate(() => { const s = document.querySelector('.est-card .est span'), a = document.querySelector('.est-card .small-link'); const lh = x => parseFloat(getComputedStyle(x).fontSize) * 1.8; return { span: s.getBoundingClientRect().height < lh(s), link: a.getBoundingClientRect().height < lh(a) }; });
     ok(`T92 320 宽 ${skin} ${theme} 主页：「词汇量」「重新测试」都在一行内`, r.span && r.link, JSON.stringify(r));
     await c.close(); }
-  // T93 词汇量测试介绍（#120）：英语第一次点「词汇量测试」直接打开 6 页介绍；按钮和真实触摸横滑翻页、只出翻页音；跳过；最后一页直接开始测试；之后直接进选择页、底部可再打开；系统返回只关介绍；日语不出
+  // T93 词汇量测试介绍（#120）：英语第一次点「词汇量测试」直接打开 8 页介绍；按钮和真实触摸横滑翻页、只出翻页音；跳过；最后一页直接开始测试；之后直接进选择页、底部可再打开；系统返回只关介绍；日语不出
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' }, mobile: 390, vtIntro: true });
     const cdp = await c.newCDPSession(p);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
@@ -2049,7 +2049,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE); await p.waitForSelector('.est-card'); await p.click('.est-card a[href="#/test"]');
     await p.waitForSelector('#vt-intro.on'); await p.waitForTimeout(450);
     const c0 = await cur();
-    ok('T93 第一次点「词汇量测试」：直接打开测试介绍第 1 页「测试方法」，共 6 页，右上有「跳过」', c0.i === 0 && c0.h === '测试方法' && c0.n === 6 && c0.dots === 6 && (await p.textContent('#vi-skip')) === '跳过' && (await p.isDisabled('#vi-prev')), JSON.stringify(c0));
+    ok('T93 第一次点「词汇量测试」：直接打开测试介绍第 1 页「测试方法」，共 8 页，右上有「跳过」', c0.i === 0 && c0.h === '测试方法' && c0.n === 8 && c0.dots === 8 && (await p.textContent('#vi-skip')) === '跳过' && (await p.isDisabled('#vi-prev')), JSON.stringify(c0));
     await p.screenshot({ path: '/tmp/wordgo-vti-1.png' });
     await p.evaluate(() => { window.__sfx = []; });
     await p.tap('#vi-next'); await p.waitForTimeout(500);
@@ -2058,14 +2058,14 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const vb = await (await p.$('#vi-vp')).boundingBox(); const y = vb.y + vb.height / 2;
     await touch('touchStart', vb.x + vb.width * 0.8, y); for (let k = 1; k <= 8; k++) { await touch('touchMove', vb.x + vb.width * (0.8 - k * 0.06), y); await p.waitForTimeout(16); } await touch('touchEnd'); await p.waitForTimeout(500);
     const c2 = await cur();
-    ok('T93 手指向左滑：翻到第 3 页「自适应出题」', c2.i === 2 && c2.h === '自适应出题', JSON.stringify(c2));
+    ok('T93 手指向左滑：翻到第 3 页「基础测试」', c2.i === 2 && c2.h === '基础测试', JSON.stringify(c2));
     await touch('touchStart', vb.x + vb.width * 0.5, y); for (let k = 1; k <= 4; k++) { await touch('touchMove', vb.x + vb.width * (0.5 - k * 0.03), y); await p.waitForTimeout(16); } await touch('touchEnd'); await p.waitForTimeout(500);
     ok('T93 滑得不够远（12%）：弹回原页', (await cur()).i === 2);
-    for (let k = 0; k < 3; k++) { await p.tap('#vi-next'); await p.waitForTimeout(450); }
+    for (let k = 0; k < 5; k++) { await p.tap('#vi-next'); await p.waitForTimeout(450); }
     const c5 = await cur();
     const last = await p.evaluate(() => ({ next: getComputedStyle(document.querySelector('#vi-next')).visibility, picks: [...document.querySelectorAll('#vt-intro .vti-slide.cur [data-m]')].map(b => b.textContent) }));
     await p.screenshot({ path: '/tmp/wordgo-vti-6.png' });
-    ok('T93 最后一页「开始测试」：「下一页」隐藏，直接给「开始基础测试」「开始进阶测试」', c5.i === 5 && c5.h === '开始测试' && last.next === 'hidden' && last.picks.join() === '开始基础测试,开始进阶测试', JSON.stringify({ c5, last }));
+    ok('T93 最后一页「开始测试」：「下一页」隐藏，直接给「开始基础测试」「开始进阶测试」', c5.i === 7 && c5.h === '开始测试' && last.next === 'hidden' && last.picks.join() === '开始基础测试,开始进阶测试', JSON.stringify({ c5, last }));
     await p.goBack(); await p.waitForTimeout(500);
     ok('T93 介绍开着按系统返回：只关介绍，留在测试选择页', !(await p.$('#vt-intro')) && (await p.evaluate(() => location.hash)) === '#/test' && !!(await p.$('#t-basic')));
     await p.goto(BASE); await p.waitForSelector('.est-card'); await p.click('.est-card a[href="#/test"]'); await p.waitForSelector('#t-basic'); await p.waitForTimeout(500);
@@ -2075,7 +2075,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.tap('#vi-skip'); await p.waitForTimeout(500);
     ok('T93 「查看测试介绍」可再打开；「跳过」关掉后回到选择页', !(await p.$('#vt-intro')) && !!(await p.$('#t-basic')));
     await p.tap('#vt-reintro'); await p.waitForSelector('#vt-intro.on'); await p.waitForTimeout(450);
-    for (let k = 0; k < 5; k++) { await p.tap('#vi-next'); await p.waitForTimeout(420); }
+    for (let k = 0; k < 7; k++) { await p.tap('#vi-next'); await p.waitForTimeout(420); }
     await p.tap('#vt-intro .vti-slide.cur [data-m="basic"]'); await p.waitForTimeout(800);
     ok('T93 最后一页点「开始基础测试」：关掉介绍，直接进基础测试第 1 题', !(await p.$('#vt-intro')) && (await p.evaluate(() => location.hash)) === '#/test/basic' && !!(await p.$('.test-word')));
     ok('T93 没有脚本错误', !p.errors.length, p.errors.join(' | '));
@@ -2404,7 +2404,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 没测过：首页有「开始测试」和「跳过」', /开始测试/.test(await p.textContent('#view')) && /跳过/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/test'); await p.waitForSelector('#t-basic');
       const v = await p.textContent('#view');
-      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /约 100 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
+      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /逐级测试，最多 120 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
       await p.click('#t-adv'); await p.waitForSelector('.test-card .opt');
       const q = await p.textContent('.test-card');
       ok('T60 每题：四个选项 +「不确定」「不认识」，英语有短句', (await p.$$('.test-card .opt')).length === 4 && /不确定/.test(q) && /不认识/.test(q) && !!(await p.$('.test-sent b')), q.replace(/\s+/g, ' ').slice(0, 120));
