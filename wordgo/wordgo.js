@@ -2004,7 +2004,7 @@ function basisFor(bookId) {
 function testRec(cur, res) {
   return { v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
     startedAt: cur.startedAt, completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total,
-    segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]), // 第 5 项 = 这一级出过几题（0 = 推算；旧记录没有这一项） units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
+    segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]) /* 第 5 项 = 这一级出过几题（0 = 推算；旧记录没有这一项） */, units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
     guess: res.guess, fast: res.fastShare, n: res.n, used: res.used, unsure: res.unsure, sec: res.sec,
     obs: cur.T.log.map(([w, o, t]) => String(w).replace(/[\t\n]/g, " ") + "\t" + o + "\t" + t).join("\n") };
 }
