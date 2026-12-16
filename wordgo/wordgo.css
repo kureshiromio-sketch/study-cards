@@ -674,6 +674,13 @@ body[data-page="onb"], html[data-skin] body[data-page="onb"]:not(.studying) { pa
 .bookrow.cur { border: 2px solid var(--btn); background: var(--accent-soft); }
 .bookrow .bk-pick { flex: none; min-width: 72px; }
 .bookrow .bk-pick:disabled { opacity: 1; background: var(--btn); color: #fff; border: 0; box-shadow: none; }
+/* V2.1 词汇量测试（#94） */
+.test-sent { font-size: calc(18px * var(--fs, 1)); margin: -14px 0 18px; color: var(--muted, #555); }
+.test-sent b { color: var(--text, inherit); }
+.test-card .ask { margin-bottom: 10px; }
+.test-card .rate2 { margin-top: 12px; }
+.test-desc { margin: 4px 0 14px; }
+.tier-row { align-items: center; gap: 10px; }
 /* 词库清单里的单词操作、恢复（#126） */
 .lrow .ls-act { flex: none; width: 34px; height: 34px; min-height: 34px; padding: 0; font-size: 18px; line-height: 1; color: var(--muted); background: none; box-shadow: none; }
 .ls-rest { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }

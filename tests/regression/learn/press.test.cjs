@@ -61,7 +61,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const d = await tones() - t1, right = await pg.locator('.qbox .verdict.ok').count() > 0;
   ok(d === (right ? 4 : 2), '当场判分的选项：只响判分音（答对 4 个音调、答错 2 个），不叠加点击音', `${d} 个音调，${right ? '答对' : '答错'}`);
   // 判分后选项不能点：没有按下反馈
-  const dis = pg.locator('.qbox .opt[disabled]').first();
+  // #128 答题反馈：颜色从点的位置铺开，答对有勾号；其他选项变淡（答错时正确项不变淡），答错后正确项闪绿框
+  await sleep(500);
+  const fx = await pg.evaluate(() => { const q = document.querySelector('.qbox'); const host = q.querySelector('.opt.fx-host'); const others = [...q.querySelectorAll('.opt[data-pick]')].filter(o => o !== host);
+    return { ripple: !!host?.querySelector('.fx-ripple'), on: host?.classList.contains('fx-on'), check: !!host?.querySelector('.fx-check'), dim: others.filter(o => o.classList.contains('fx-dim')).length, others: others.length, rightDim: !!q.querySelector('.opt.right.fx-dim:not(.fx-host)'), pulse: !!q.querySelector('.opt.right.fx-pulse'), color: host && getComputedStyle(host.querySelector('.fx-ripple')).backgroundColor }; });
+  ok(fx.ripple && fx.on && (right ? fx.check && fx.dim === fx.others && fx.color === 'rgb(31, 169, 113)' : !fx.check && !fx.rightDim && fx.pulse && fx.color === 'rgb(194, 51, 61)'), '答题反馈：颜色铺开、文字变白；答对有勾号其他变淡，答错正确项不变淡并闪绿框（#128）', JSON.stringify(fx));
+  const dis = pg.locator('.qbox .opt[disabled]:not(.fx-dim)').first();
   if (await dis.count()) {
     const rb = await dis.boundingBox(); await pg.mouse.move(rb.x + 10, rb.y + 10); await pg.mouse.down();
     const pr = await dis.evaluate(el => el.classList.contains('is-pressed')); await pg.mouse.up();
@@ -71,7 +76,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.click('#menu'); await sleep(200);
   ok(await type('#m-size button[data-v="19"]') === 'secondary', '☰ 菜单的字号按钮：次按钮');
   t1 = await tones(); await pg.click('#m-size button[data-v="19"]'); await sleep(300);
-  ok(await tones() - t1 === 1, '字号按钮：一次点击只响一声（App 的点击音不重复）', `${await tones() - t1}`);
+  ok(await tones() - t1 === 0, '字号按钮：不出声（#128）', `${await tones() - t1}`);
   await pg.mouse.click(10, 700); await sleep(250); // 点菜单外的遮罩（#43 共用 ☰ 外壳）
   // 项目设置页、弹窗
   const pid = 'lp-demo-boki3';
@@ -94,10 +99,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 15 && !(await pg.locator('.opt').count()); i++) { await pg.click('#next'); await sleep(400); }
   ok(await type('.opt') === 'secondary' && await type('#next') === 'primary', '模拟考：选项是次按钮，下一题是主按钮');
   t1 = await tones(); await pg.click('#next'); await sleep(400);
-  ok(await tones() - t1 === 1, '模拟考「下一题」：一次点击只响一声（翻页音不叠加）', `${await tones() - t1}`);
+  ok(await tones() - t1 === 0, '模拟考「下一题」：不出声（#128）', `${await tones() - t1}`);
   await pg.click('#prev'); await sleep(400);
   t1 = await tones(); await pg.locator('.opt').first().click(); await sleep(300);
-  ok(await tones() - t1 === 1, '模拟考选项：响一声点击音', `${await tones() - t1}`);
+  ok(await tones() - t1 === 0, '模拟考选项：选中不出声（#128）', `${await tones() - t1}`);
   await nav('#/exam/' + pid + '/sheet');
   un = await untagged(); ok(!un.length && await type('.sheet a') === 'secondary', '答题卡：题号格是次按钮，可点的元素都有类型', un.join(' '));
   await nav('#/exam/' + pid);

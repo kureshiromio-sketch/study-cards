@@ -26,37 +26,22 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 // 音效：与刷题卡片相同的合成音，音量用 settings.soundVolume（0–100，默认 30）
 let audioCtx;
 const SOUNDS = {
-  select: [[520, 0, 0.06, 0.07]],
-  navigate: [[440, 0, 0.045, 0.045]],
   success: [[660, 0.05, 0.11, 0.12], [880, 0.18, 0.15, 0.12]],
-  error: [[220, 0.05, 0.13, 0.11], [165, 0.20, 0.17, 0.11]],
+  error: [[520, 0.05, 0.13, 0.11], [415, 0.20, 0.17, 0.11]], // 主体在 400Hz 以上（#128）
   done: [[660, 0, 0.1, 0.08], [880, 0.12, 0.16, 0.08], [1040, 0.32, 0.22, 0.08]],
 };
-// 按钮互动的四个音（#109，和按钮互动试玩页完全相同，参数见按钮互动规格第 5 节）：
-// 一个振荡器，频率在时长内指数滑到终点；音量从峰值指数降到 0.001（时长 + 0.04 秒）；时长 + 0.05 秒停。峰值是默认音量 30 时的值
-const PRESS_SOUNDS = {
-  click: { w: "triangle", f0: 880, f1: 520, dur: 0.05, v: 0.22 },  // 主按钮、次按钮
-  tap: { w: "sine", f0: 1200, f1: 1000, dur: 0.035, v: 0.12 },     // 图标按钮
-  on: { w: "sine", f0: 660, f1: 990, dur: 0.09, v: 0.16 },         // 开关打开
-  off: { w: "sine", f0: 880, f1: 560, dur: 0.09, v: 0.14 },        // 开关关闭
-};
 // fromPress：按下反馈（shared/press.js）自己出的声；其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
+// 只在有结果时出声（#128）：按钮、开关、导航、选中这些不响，用动效代替
+const SILENT = new Set(["click", "tap", "on", "off", "navigate", "select"]);
 function playSound(kind, fromPress = false) {
+  if (SILENT.has(kind)) return;
   try {
     if (!fromPress && kind === "click" && pressedRecently()) return;
-    const vol = (settings.soundVolume ?? 30) / 30; if (!vol || !(SOUNDS[kind] || PRESS_SOUNDS[kind])) return;
+    const vol = (settings.soundVolume ?? 30) / 30; if (!vol || !SOUNDS[kind]) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     audioCtx ||= new AC();
     const run = () => {
       const now = audioCtx.currentTime;
-      const P = PRESS_SOUNDS[kind];
-      if (P) {
-        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = P.w; o.frequency.setValueAtTime(P.f0, now); o.frequency.exponentialRampToValueAtTime(P.f1, now + P.dur);
-        g.gain.setValueAtTime(P.v * vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + P.dur + 0.04);
-        o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + P.dur + 0.05);
-        return;
-      }
       for (const [f, d, dur, v] of SOUNDS[kind]) {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain();
         o.type = "sine"; o.frequency.setValueAtTime(f, now + d);
@@ -115,7 +100,7 @@ let syncState = "";
 // 点按重试：重新允许提示，再次失败时同样显示可点按的提示（不用共享层的手动同步提示）
 // 同步失败提示用共用的 syncNotice（#45）：同一次失败只提示一次；点按重试是新的一次，再失败会再提示
 const retrySync = () => { syncState = ""; syncReport("idle"); store.syncNow(false).then(r => { if (r?.ok) toast("同步完成"); }).catch(() => {}); };
-const syncReport = syncNotice({ toast: (t, ms, onTap) => { playSound("error"); toast(t, ms, onTap); }, retry: () => retrySync() });
+const syncReport = syncNotice({ toast: (t, ms, onTap) => toast(t, ms, onTap), retry: () => retrySync() });
 const setDot = s => { syncReport(s); if (s !== "busy") syncState = s || ""; };
 const store = createStore({
   app: "reader", supabaseEsm: SUPABASE_ESM, sbUrl, sbKey, toast, settingsHash: "#/settings", accountHash: "#/settings/account",
@@ -680,7 +665,7 @@ function openQuick() {
   bindSeg($("#q-size"), v => { settings.size = +v; applySize(); saveSettings(); mirrorSeg("ui-d-size", settings.size); });
   bindSlider(L.el, "q-rate", v => { settings.rate = v / 100; saveSettings(); mirror("rate", v, v + "%"); });
   bindSlider(L.el, "q-snd", v => { settings.soundVolume = v; saveSettings(); mirror("sndvol", v, v + "%"); });
-  $("#q-snd").onchange = () => playSound("click");
+  $("#q-snd").onchange = () => playSound("success"); // 试听
   $("#q-tr").onchange = e => { settings.showTr = e.target.checked; saveSettings(); $("#sents")?.classList.toggle("hide-tr", !settings.showTr); };
   $("#q-follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); mirror("follow", settings.follow); };
 }
@@ -697,19 +682,24 @@ function setTab(t) { $$("#tabs a").forEach(a => a.classList.toggle("on", a.datas
 //   确认框弹出期间换了账号，写入在数据库事务里核对归属被拒绝。
 const openMenus = new Set();
 function closeMenus() { for (const m of openMenus) m.remove(); openMenus.clear(); }
+// 底部弹层收起动画（#128 ②）：遮罩淡出、弹层滑下，结束后移除；减少动态时直接移除
+function closeMenuAnim(m) {
+  if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return m.remove();
+  m.classList.add("out"); m.style.pointerEvents = "none"; setTimeout(() => m.remove(), 270);
+}
 function menu(title, buttons) {
   const c0 = opCtx || store.ctx();
   const m = document.createElement("div"); m.className = "menu";
   m.innerHTML = `<div class="box">${title ? `<div class="muted">${esc(title)}</div>` : ""}${buttons.map((b, i) => `<button class="${b.cls || "secondary"}" data-i="${i}">${esc(b.label)}</button>`).join("")}<button class="ghost" data-i="-1">取消</button></div>`;
   m.onclick = e => {
     const i = e.target.closest("button")?.dataset.i; if (e.target !== m && i == null) return;
-    m.remove(); openMenus.delete(m);
+    openMenus.delete(m); closeMenuAnim(m);
     if (i == null || i < 0) return;
-    playSound("click");
     if (!sameCtx(c0)) { toast("账号已切换，操作已取消"); return; }
     inCtx(c0, () => buttons[i].fn());
   };
-  openMenus.add(m); playSound("click");
+  [...m.querySelectorAll(".box > *")].forEach((el, k) => el.style.setProperty("--i", k));
+  openMenus.add(m);
   document.body.appendChild(m);
 }
 
@@ -1044,7 +1034,7 @@ function onSentClick(e) {
   const tEl = e.target.closest(".t");
   if (!tEl) { if (e.target.closest(".src,.tr,.rd")) speakOne(sid); return; }
   const i = Number(tEl.dataset.i); const tok = reader.toks.get(sid)?.[i]; if (!tok) return;
-  reader.sel = { sid, i }; markSel(); playSound("select");
+  reader.sel = { sid, i }; markSel();
   showGloss(sid, tok);
 }
 // 点了还没有译文的译文栏
@@ -1070,9 +1060,9 @@ function vocabTerm(tok, g, lang = reader.lang) {
 const vocabId = (tok, g, lang = reader.lang) => vocabBook(lang).pre + encodeURIComponent(vocabTerm(tok, g, lang));
 function addVocab(tok, g, sentence, btn) {
   const term = vocabTerm(tok, g), B = vocabBook(reader.lang);
-  if (!term || term.length > 120) { playSound("error"); return toast("无法加入该词"); }
+  if (!term || term.length > 120) return toast("无法加入该词");
   const id = B.pre + encodeURIComponent(term);
-  if (get(id)) { playSound("error"); toast("已在单词本中"); return; }
+  if (get(id)) { toast("已在单词本中"); return; }
   const list = [];
   if (!get(B.deck)) list.push({ kind: "deck", id: B.deck, data: { name: B.name, subject: "词汇", newPerDay: 20, sessionSize: 20 } });
   const r = g?.r || tok.r || "";
@@ -1081,7 +1071,7 @@ function addVocab(tok, g, sentence, btn) {
   list.push({ kind: "card", id, data: { type: "flash", q: term, a: [r, g?.pos ? `【${g.pos}】` : "", g?.def || ""].filter(Boolean).join(" "), ...(priv ? {} : { note: sentence }), deckId: B.deck, order: Date.now(), from: "书读" } });
   putMany(list);
   if (btn) { btn.textContent = "已加入"; btn.disabled = true; }
-  playSound("success"); toast("已加入单词本");
+  toast("已加入单词本");
 }
 function glossHTML(tok, g, loading) {
   const inBook = !!get(vocabId(tok, g));
@@ -1235,7 +1225,7 @@ function aiSettingsView() {
     else if (["nokey", "error"].includes(tr.state)) tr.state = "idle";
     return true;
   };
-  $("#rd-save").onclick = () => { if (save()) { playSound("success"); toast("已保存"); } };
+  $("#rd-save").onclick = () => { if (save()) toast("已保存"); };
   $("#ai-test").onclick = async () => {
     if (!save()) return; toast("正在测试…", 10000);
     try { await aiGloss("ja", "今日はいい天気ですね。", { t: "天気", base: "天気" }, settings.target); playSound("success"); toast("连接成功"); }
@@ -1253,7 +1243,7 @@ function readingSettingsView() {
   bindSlider($("#view"), "rate", v => { settings.rate = v / 100; saveSettings(); });
   $("#follow").onchange = e => { settings.follow = e.target.checked; saveSettings(); };
   bindSlider($("#view"), "sndvol", v => { settings.soundVolume = v; saveSettings(); });
-  $("#sndvol").onchange = () => playSound("click");
+  $("#sndvol").onchange = () => playSound("success"); // 试听
   const paintVoices = () => {
     if (!("speechSynthesis" in window)) { $("#voices").innerHTML = `<p class="muted">当前浏览器不支持朗读</p>`; return; }
     const vs = speechSynthesis.getVoices();
@@ -1304,6 +1294,7 @@ function route() {
     savePos(view.id); stopSpeech(); trCancel("idle"); reader.io?.disconnect(); reader.sio?.disconnect(); document.body.classList.remove("reading");
   }
   view.name = name || "home"; view.id = id || null; closeQuick();
+  const v = $("#view"); v.classList.remove("view-in"); void v.offsetWidth; v.classList.add("view-in"); // 新页面从右 30px 淡入（#128 ⑥）
   window.scrollTo(0, 0);
   switch (view.name) {
     case "read": readView(id); break;
@@ -1327,7 +1318,8 @@ function refreshAI() {
   refreshAI();
   window.addEventListener("hashchange", route);
   $("#qbtn").onclick = e => { e.stopPropagation(); openQuick(); };
-  document.addEventListener("click", e => { if (e.target.closest("[data-tab], .ui-setrow, .ui-back, a.book, #close")) playSound("navigate"); }, true);
+  // 开关切换轻震（#128 ③；iOS 不支持就只有动效）
+  document.addEventListener("change", e => { if (e.target.matches?.('input[role="switch"]')) try { navigator.vibrate?.(6); } catch {} }, true);
   // 按钮按下反馈（#91，规格 D）：按选择器给现有按钮加类型，不改各处模板；开关整行在 chk() 里
   installPress({
     sound: k => playSound(k, true),
