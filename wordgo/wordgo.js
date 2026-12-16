@@ -2169,7 +2169,7 @@ function testPct(cur) {
   let E;
   if (cur.kind === "book") E = T.budget;
   else if (low) E = K.cap;
-  else if (cur.kind === "basic") { E = Math.max(V21.basicTarget(T), used + (K.step || 5)); if (V21.basicFresh(T)) return smoothPct(cur, used, E - used); } // 第一次测（没有上次结果）按 55 题算，其余按 30 题
+  else if (cur.kind === "basic") { E = Math.max(V21.basicTarget(T), used + (K.step || 5)); if (V21.basicFresh(T)) return smoothPct(cur, used, E - used); } // 预计题数由引擎给（V21.basicTarget）：第一次测先按 55 题、有上次结果先按 45 题，算出范围后按它离 2,000 还差多少往前推（2026-12-17「范围缩到 2,000 以内才停」）
   else if (T.vst) { const left = V21.vstLeft(T, cur.bank); if (V21.vstSmooth(T)) return smoothPct(cur, used, left); E = used + left; } // 进阶逐级测：已答 + 这一级剩下的 + 再一级
   else E = K.min;
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
