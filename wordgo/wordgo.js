@@ -857,35 +857,81 @@ function fillZh() {
 }
 
 // 单词解析（词根与词源）：AI 生成，按词缓存为 wgn；打开「词根与词源」时才请求
-const NOTE_SYS = () => `You write concise vocabulary notes for ${langName(contentLang(), "enShort")} learners of English. Reply with JSON only.`;
+// 全站共用（#146）：登录后先读共用表 word_notes（一个词全站只生成一次）；没有的词交给云端函数 word-notes 生成并写进共用表。
+// 共用表里读到的只存在本机（local，不上传成个人记录）。自定义接口、设置里没有的型号、词库外的词：照旧自己请 AI，存成个人记录。
+// 个人记录优先：已经有 wgn 记录的词不再读共用表。云端函数没部署、出错、网络不通时退回自己请 AI（额度用完、没密钥、没登录照常报错）
 const notesOf = (w, L = curLang) => get(idOf("wgn", L, w))?.data;
 const notesWanted = () => settings.showEty !== false;
-const notes = { busy: new Set(), failed: new Map() };
+const notes = { busy: new Set(), failed: new Map(), miss: new Set() }; // miss：共用表里查过没有、自己又不能请 AI 的词（「语言:词」），不反复查
+const nfc = w => String(w).normalize("NFC");
+const notesShareable = A => A.p !== "custom" && (AI_PROVIDERS[A.p]?.models || []).some(m => m[0] === A.model);
+function saveSharedNote(L, r) {
+  if (locked) return;
+  store.put("wgn", idOf("wgn", L, r.word), { ety: String(r.ety || ""), root: String(r.root || ""), src: String(r.model || ""), at: Date.now(), v: 3, hl: contentLang(), shared: true }, { local: true, ctx: opCtx || undefined });
+  dirtyCaches("wgn");
+}
+// 云端函数 word-notes：返回 { items, personal, failed }；没部署（404）、服务器出错、网络不通时返回 null（调用方退回自己请 AI）
+async function notesFn(L, words, A) {
+  const auth = await ai.headers();
+  const ac = new AbortController(); aborters.add(ac);
+  const timer = setTimeout(() => { ac.timedOut = true; ac.abort(); }, 90000);
+  let res;
+  try { res = await fetch(sbUrl().replace(/\/+$/, "") + "/functions/v1/word-notes", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ lang: L, hl: contentLang(), provider: A.p, model: A.model, words }) }); }
+  catch (e) { if (ac.signal.aborted && !ac.timedOut) throw Object.assign(new Error("已取消"), { cancelled: true }); return null; }
+  finally { clearTimeout(timer); aborters.delete(ac); }
+  if (res.status === 400 || res.status === 401 || res.status === 429) throw await aiError(res);
+  if (!res.ok) return null;
+  try { const j = await res.json(); return Array.isArray(j?.items) ? j : null; } catch { return null; }
+}
 async function genNotes(words) {
   words = words.filter(w => notesStale(w) && !notes.busy.has(w) && !notes.failed.has(w)).slice(0, 4);
-  if (!words.length || !notesWanted() || aiConf().off || aiConf().why) return;
+  if (!words.length || !notesWanted()) return;
   const ep = epoch, L = curLang;
+  let A = aiConf();
+  const canAI = () => !A.off && !A.why;
+  if (!canAI()) words = words.filter(w => !notes.miss.has(L + ":" + w));
+  if (!words.length || (!sbUser && !canAI())) return;
   words.forEach(w => notes.busy.add(w));
   try {
-    const { text, model } = await callAI(NOTE_SYS(), `For each English word below, write in ${langName(contentLang())}:
-- "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write how the word was formed instead, e.g. "拟声词", "外来词（法语）", "复合词 boom + town", "缩写词", "源自人名" — never leave it empty;
-- "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
-Do not invent etymology; if it is unknown, use "".
-Return {"items":[{"word":"...","root":"...","ety":"..."}]}
-
-Words:
-${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(entry(w))}` : ""}`).join("\n")}`, 300 + 200 * words.length);
-    if (ep !== epoch) return;
-    const j = extractJSON(text); const got = new Map();
-    for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(normWord(it.word), it);
-    const str = v => typeof v === "string" ? v.trim().slice(0, 200) : "";
-    for (const w of words) {
-      const it = got.get(w);
-      if (it) put("wgn", idOf("wgn", L, w), { ety: str(it.ety), root: str(it.root), src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
-      else notes.failed.set(w, "AI 未返回内容");
+    let rest = words;
+    // 1. 共用表（登录用户可读）
+    if (sb && sbUser) {
+      try {
+        const { data, error } = await sb.from("word_notes").select("word,root,ety,model").eq("lang", L).eq("hl", contentLang()).in("word", rest.map(nfc));
+        if (ep !== epoch) return;
+        if (!error && Array.isArray(data)) { const got = new Set(); for (const r of data) { saveSharedNote(L, r); got.add(r.word); } rest = rest.filter(w => !got.has(nfc(w))); }
+      } catch (e) { console.error(e); }
     }
-  } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => notes.failed.set(w, errText(e))); } }
+    A = aiConf();
+    if (!rest.length) return;
+    if (!canAI()) { rest.forEach(w => notes.miss.add(L + ":" + w)); return; }
+    // 2. 云端函数生成并写进共用表（只收词库里的词、设置里列出的服务商和型号）
+    const inDict = w => !!dicts[L]?.byWord.has(w);
+    if (sbUser && notesShareable(A) && rest.some(inDict)) {
+      const r = await notesFn(L, rest.filter(inDict).map(nfc), A);
+      if (ep !== epoch) return;
+      if (r) {
+        const got = new Set();
+        for (const it of r.items) if (it && typeof it.word === "string") { saveSharedNote(L, it); got.add(it.word); }
+        for (const f of Array.isArray(r.failed) ? r.failed : []) if (f && typeof f.word === "string") { notes.failed.set(f.word, String(f.msg || "AI 未返回内容")); got.add(f.word); }
+        const personal = new Set(Array.isArray(r.personal) ? r.personal : []);
+        rest = rest.filter(w => !got.has(nfc(w)) && (!inDict(w) || personal.has(nfc(w))));
+      }
+    }
+    if (rest.length) await genPersonalNotes(rest, L, ep);
+  } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => { if (!notesOf(w, L)) notes.failed.set(w, errText(e)); }); } }
   finally { words.forEach(w => notes.busy.delete(w)); if (ep === epoch) refreshNotes(); }
+}
+// 自己请 AI，存成个人记录（和共用以前的做法相同）
+async function genPersonalNotes(words, L, ep) {
+  const { text, model } = await callAI(C.noteSys(langName(contentLang(), "enShort")), C.notesPrompt(words.map(w => ({ w, mean: shortMean(entry(w)) })), langName(contentLang())), C.notesMaxTokens(words.length));
+  if (ep !== epoch) return;
+  const got = C.parseNotes(extractJSON(text), normWord);
+  for (const w of words) {
+    const it = got.get(w);
+    if (it) put("wgn", idOf("wgn", L, w), { ety: it.ety, root: it.root, src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
+    else notes.failed.set(w, "AI 未返回内容");
+  }
 }
 // 词根词源一栏：首行词根拆分（加粗），下面是词源；没有词根可拆时只写词源；两样都没有时整栏不显示
 const NO_ROOT = /^(?:单一词根|无法拆分|不可拆分|无词根|—|-)?$/;

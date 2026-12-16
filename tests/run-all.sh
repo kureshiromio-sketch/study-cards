@@ -22,6 +22,8 @@ run 6f-learn-press node tests/regression/learn/press.test.cjs
 run 6g-learn-sounds node tests/regression/learn/sounds.test.mjs
 run 6c-learn-gen-handler node tests/learn-gen/handler.test.mjs
 run 6d-learn-gen-build node tools/build-learn-gen.mjs --check
+run 6h-word-notes-handler node tests/word-notes/handler.test.mjs
+run 6i-word-notes-build node tools/build-word-notes.mjs --check
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/
 run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regression/reader/regression-suite.js
 run 7b-reader-layout node tests/regression/reader/qbtn-overlap.cjs
@@ -51,5 +53,5 @@ run 9f-ai-call node tests/ai/ai-call.test.mjs
 run 9g-ai-proxy-build node tools/build-ai-proxy.mjs --check
 run 9h-ai-deno bash tests/ai/deno-run.sh
 # 真实 PostgreSQL（设置了 PSQL 才运行，例如 PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test"）
-if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 11b-pg-learn-gen bash tests/pg/learn-gen.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; run 14-pg-ai-keys bash tests/pg/ai-keys.sh; run 15-pg-ai-hardening bash tests/pg/ai-hardening.sh; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
+if [ -n "${PSQL:-}" ]; then run 10-pg-r06 bash tests/pg/r06-late-commit.sh; run 11-pg-version-guard bash tests/pg/version-guard.sh; run 11b-pg-learn-gen bash tests/pg/learn-gen.sh; run 12-pg-verify-rls $PSQL -v ON_ERROR_STOP=1 -f supabase/verify-rls.sql; run 14-pg-ai-keys bash tests/pg/ai-keys.sh; run 15-pg-ai-hardening bash tests/pg/ai-hardening.sh; run 16-pg-word-notes bash tests/pg/word-notes.sh; [ -n "${PGHOST_ARGS:-}" ] && run 13-pg-ci-propagation bash tests/pg/ci-propagation.sh .; else echo "== PostgreSQL 测试 NOT RUN（没有设置 PSQL）"; fi
 exit $rc
