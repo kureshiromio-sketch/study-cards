@@ -2611,10 +2611,18 @@ function kanjiHTML(w) {
 const phHTML = e => !e.ph || curLang === "ja" ? "" : curLang === "ko" ? `<span class="ph ws-ph">[${esc(e.ph)}]</span>` : `<span class="ph ws-ph">/${esc(e.ph)}/</span>`;
 // 第 1 栏（卡片 v3）：首行本句释义（学习段没有本句时用最常用释义），右侧眼睛展开词典释义；眼睛全局记住（settings.meanOpen）
 const firstSense = mean => String(mean || "").split("\n")[0].replace(/^(?:[a-z]+\.\s*)+/, "").split(/[，；,;]/)[0].trim();
+// 英语浓缩释义（#143）：data/en-brief.json，{rows: {词: 文字}}；**…** 是加粗的核心字。没有本句释义时首行显示它，没有这个词或还没下载完时照旧显示最常用释义
+let enBrief = null, enBriefP = null;
+function loadEnBrief() { return (enBriefP ||= fetch("data/en-brief.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { enBrief = j.rows || {}; refreshBrief(); }).catch(() => { enBriefP = null; })); }
+const refreshBrief = () => $$(".ws-mean[data-brief]").forEach(el => { const t = enBrief?.[el.dataset.brief], f = $(".mean-first", el); if (t && f) { f.classList.add("mean-brief"); f.innerHTML = briefHTML(t); } el.removeAttribute("data-brief"); });
+const briefHTML = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 function meanSecHTML(e, o = {}) {
+  const useBrief = !o.cur && curLang === "en" && !e.virtual;
+  if (useBrief && !enBrief) loadEnBrief();
+  const brief = useBrief ? enBrief?.[e.w] : "";
   const first = o.cur || firstSense(e.mean), open = !!settings.meanOpen;
-  if (!first) return `<div class="wsec ws-mean"><div class="mean-first muted">（无释义）</div></div>`;
-  return `<div class="wsec ws-mean"><div class="ety-row"><div class="mean-first">${esc(first)}</div><button class="icon-btn s-btn mean-eye" aria-label="${open ? "隐藏词典释义" : "显示词典释义"}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button></div>
+  if (!first && !brief) return `<div class="wsec ws-mean"><div class="mean-first muted">（无释义）</div></div>`;
+  return `<div class="wsec ws-mean"${useBrief && !enBrief ? ` data-brief="${esc(e.w)}"` : ""}><div class="ety-row"><div class="mean-first${brief ? " mean-brief" : ""}">${brief ? briefHTML(brief) : esc(first)}</div><button class="icon-btn s-btn mean-eye" aria-label="${open ? "隐藏词典释义" : "显示词典释义"}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button></div>
     <div class="wbody mean mean-more"${open ? "" : " hidden"}>${meanHTML(e.mean, o.right)}</div></div>`;
 }
 document.addEventListener("click", ev => {
