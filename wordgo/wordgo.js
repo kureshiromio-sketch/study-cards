@@ -22,6 +22,7 @@ import * as V2 from "./vocab-test-v2.js?v=0.01";
 import * as VP from "./vocab-profile.js?v=0.01";
 import * as V21 from "./vocab-test-v21.js?v=0.01";
 import { loadKuromoji } from "../shared/kuromoji.js";
+import { contentLang, langName, hlOf } from "../shared/i18n.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
 const VERSION = "0.01";
@@ -637,11 +638,11 @@ async function callAI(system, user, maxTokens = 2500, onText) {
 }
 
 // ---------- 例句：AI 只写英文 → 逐词检查 → 只补不合格的句数（最多 3 轮），始终不超过设置的生词数 ----------
-const SENT_SYS = "You write example sentences for an English vocabulary app. The learner's native language is Chinese. Reply with JSON only.";
+// 指令里的语言（学习者母语、释义和译文用的语言）都取「内容语言」（#145，现在固定简体中文，文字和以前一样）
+const SENT_SYS = () => `You write example sentences for an English vocabulary app. The learner's native language is ${langName(contentLang(), "enShort")}. Reply with JSON only.`;
 const levelWords = () => { const e = estimate(); return e < 1500 ? 1000 : Math.round(e / 500) * 500; };
 // 日语、韩语（#62/#63）：句子字段 t；目标词用词键标出，回答里的 word 照抄词键
-const SENT_SYS_L = { ja: "You write example sentences for a Japanese vocabulary app. The learner's native language is Chinese. Reply with JSON only.",
-  ko: "You write example sentences for a Korean vocabulary app. The learner's native language is Chinese. Reply with JSON only." };
+const SENT_SYS_L = L => `You write example sentences for a ${L === "ja" ? "Japanese" : "Korean"} vocabulary app. The learner's native language is ${langName(contentLang(), "enShort")}. Reply with JSON only.`;
 function sentPromptL(list, L) {
   const lang = L === "ja" ? "Japanese" : "Korean";
   const style = L === "ja"
@@ -653,7 +654,7 @@ function sentPromptL(list, L) {
 For each target, write the number of different example sentences given in brackets:
 - use the target (any conjugated form is fine); cover its common meanings across the sentences, one clear meaning per sentence; each sentence in a different context;
 ${style}
-- "t": the ${lang} sentence; "m": the short Chinese meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
+- "t": the ${lang} sentence; "m": the short ${langName(contentLang(), "enShort")} meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
 - "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
 - "word": copy the target's id exactly as given in [id: …].${L === "ko" ? `
 - "w": the dictionary (base) forms of EVERY content word in the sentence, in order (nouns, verbs and adjectives ending in 다, adverbs, determiners, pronouns, numbers); leave out particles and endings. Example: "저는 어제 친구를 만났어요." → ["저", "어제", "친구", "만나다"].` : ""}
@@ -668,7 +669,7 @@ For each target, write the number of different example sentences given in bracke
 - use the target (any inflected form is fine); cover its common meanings across the sentences, one clear meaning per sentence;
 - 6 to 14 words, natural and everyday, concrete situations, each sentence in a different context;
 - every other word must be a very common word the learner surely knows; avoid rare words, idioms, slang and names of people or places;
-- "m": the short Chinese meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
+- "m": the short ${langName(contentLang(), "enShort")} meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
 - "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
 Return {"items":[{"word":"...","s":[{"en":"...","m":"...","p":"..."}]}]}
 
@@ -678,7 +679,7 @@ ${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMea
 // 日语句子收下时就分好词（分词库在 genFor 开始前已载入）
 let jaTok = null, jaTokWait = false;
 const refreshWaits = () => $$(".gen-wait").forEach(el => { el.textContent = genWaitText(); });
-const cleanSent = (s, model) => ({ en: String(s.en ?? s.t).trim().slice(0, 300), ...(curLang === "ja" && jaTok ? { k: C.jaPack(jaTok.tokenize(String(s.en ?? s.t).trim().slice(0, 300))) } : {}), ...(curLang === "ko" && Array.isArray(s.w) ? { b: s.w.filter(x => typeof x === "string").map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 30) } : {}), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model });
+const cleanSent = (s, model) => ({ en: String(s.en ?? s.t).trim().slice(0, 300), ...(curLang === "ja" && jaTok ? { k: C.jaPack(jaTok.tokenize(String(s.en ?? s.t).trim().slice(0, 300))) } : {}), ...(curLang === "ko" && Array.isArray(s.w) ? { b: s.w.filter(x => typeof x === "string").map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 30) } : {}), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model, hl: contentLang() }); // hl：m（和以后补的译文）用的语言，#145
 // 回答里的 word → 请求里的词键：英语原样；日韩照抄了词键就用它，只写了词头（或读音）就按词头找回
 function sentWord(raw, list) {
   const w = normWord(raw); if (curLang === "en" || list.some(x => x.w === w)) return w;
@@ -698,7 +699,7 @@ async function aiSentences(list, onSentence) {
     }
   } : undefined;
   const L = curLang;
-  const { text, model } = await callAI(L === "en" ? SENT_SYS : SENT_SYS_L[L], L === "en" ? sentPrompt(list) : sentPromptL(list, L), (L === "en" ? 400 : 600) + (L === "en" ? 90 : 140) * list.reduce((a, x) => a + x.n, 0), onText);
+  const { text, model } = await callAI(L === "en" ? SENT_SYS() : SENT_SYS_L(L), L === "en" ? sentPrompt(list) : sentPromptL(list, L), (L === "en" ? 400 : 600) + (L === "en" ? 90 : 140) * list.reduce((a, x) => a + x.n, 0), onText);
   const j = extractJSON(text);
   const out = new Map();
   for (const it of Array.isArray(j?.items) ? j.items : []) {
@@ -711,7 +712,7 @@ async function aiSentences(list, onSentence) {
   return out;
 }
 // 存储：英语句子字段 en；日韩是 t（日语另存分词结果 k，韩语另存 AI 给的原形 b）。读出来一律换成 en，程序里只用 en
-const toStored = (s, L = curLang) => ({ ...(L === "en" ? { en: s.en } : { t: s.en, ...(s.k ? { k: s.k } : {}), ...(s.b ? { b: s.b } : {}) }), ...(s.zh ? { zh: s.zh } : {}), ...(s.m ? { m: s.m } : {}), ...(s.p ? { p: s.p } : {}), v: C.VALIDATOR_VERSION, src: s.src });
+const toStored = (s, L = curLang) => ({ ...(L === "en" ? { en: s.en } : { t: s.en, ...(s.k ? { k: s.k } : {}), ...(s.b ? { b: s.b } : {}) }), ...(s.zh ? { zh: s.zh } : {}), ...(s.m ? { m: s.m } : {}), ...(s.p ? { p: s.p } : {}), ...(s.hl ? { hl: s.hl } : {}), v: C.VALIDATOR_VERSION, src: s.src });
 const fromStored = s => (s && s.en == null && typeof s.t === "string" ? (({ t, ...r }) => ({ ...r, en: t }))(s) : s);
 const wgsOf = (w, L = curLang) => { const d = get(idOf("wgs", L, w))?.data; return !d ? {} : L === "en" || !d.s ? d : { ...d, s: d.s.map(fromStored) }; };
 // 写回例句记录：日韩把句子换回存储格式
@@ -783,7 +784,7 @@ async function genFor(words) {
 
 // ---------- 例句译文：和生成分开，显示时才翻译（开着「例句翻译」时自动，关着时不请求）；结果写回 wgs 并同步 ----------
 // 云端代理提供机器翻译接口（ai.translate）时用它；还没有时退回用 AI 翻译
-const TR_SYS = "You translate sentences into natural Simplified Chinese. Reply with JSON only.";
+const TR_SYS = () => `You translate sentences into natural ${langName(contentLang())}. Reply with JSON only.`;
 const zh = { queue: new Map(), busy: new Set(), failed: new Map(), mem: new Map(), timer: 0 }; // queue: 句子 → 词
 // 云端机器翻译不可用（云端函数没有 /translate，或服务器没配翻译密钥）时是否改用 AI 翻译。创始人已定（R25-7）：先上线，译文用 AI 翻译
 const TR_AI_FALLBACK = true;
@@ -794,7 +795,7 @@ async function machineTranslate(texts) {
     let j = i, chars = 0;
     while (j < texts.length && j - i < 100 && chars + texts[j].length <= 5000) chars += texts[j++].length;
     if (j === i) j++;
-    out.push(...await ai.translate(texts.slice(i, j), "zh-CN")); i = j;
+    out.push(...await ai.translate(texts.slice(i, j), contentLang())); i = j;
   }
   return out;
 }
@@ -806,7 +807,7 @@ async function translateTexts(texts) {
       trUnavailable = true; // 其他错误（额度、登录、网络）照常显示，不改用 AI
     }
   }
-  const { text } = await callAI(TR_SYS, `Translate each sentence below. Return {"t":["..."]} with one translation per sentence, in the same order.\n\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`, 200 + 80 * texts.length);
+  const { text } = await callAI(TR_SYS(), `Translate each sentence below. Return {"t":["..."]} with one translation per sentence, in the same order.\n\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`, 200 + 80 * texts.length);
   const j = extractJSON(text);
   return Array.isArray(j?.t) ? j.t : [];
 }
@@ -856,7 +857,7 @@ function fillZh() {
 }
 
 // 单词解析（词根与词源）：AI 生成，按词缓存为 wgn；打开「词根与词源」时才请求
-const NOTE_SYS = "You write concise vocabulary notes for Chinese learners of English. Reply with JSON only.";
+const NOTE_SYS = () => `You write concise vocabulary notes for ${langName(contentLang(), "enShort")} learners of English. Reply with JSON only.`;
 const notesOf = (w, L = curLang) => get(idOf("wgn", L, w))?.data;
 const notesWanted = () => settings.showEty !== false;
 const notes = { busy: new Set(), failed: new Map() };
@@ -866,7 +867,7 @@ async function genNotes(words) {
   const ep = epoch, L = curLang;
   words.forEach(w => notes.busy.add(w));
   try {
-    const { text, model } = await callAI(NOTE_SYS, `For each English word below, write in Simplified Chinese:
+    const { text, model } = await callAI(NOTE_SYS(), `For each English word below, write in ${langName(contentLang())}:
 - "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write how the word was formed instead, e.g. "拟声词", "外来词（法语）", "复合词 boom + town", "缩写词", "源自人名" — never leave it empty;
 - "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
 Do not invent etymology; if it is unknown, use "".
@@ -880,7 +881,7 @@ ${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(e
     const str = v => typeof v === "string" ? v.trim().slice(0, 200) : "";
     for (const w of words) {
       const it = got.get(w);
-      if (it) put("wgn", idOf("wgn", L, w), { ety: str(it.ety), root: str(it.root), src: model, at: Date.now(), v: 3 }, 8000);
+      if (it) put("wgn", idOf("wgn", L, w), { ety: str(it.ety), root: str(it.root), src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
       else notes.failed.set(w, "AI 未返回内容");
     }
   } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => notes.failed.set(w, errText(e))); } }
@@ -889,7 +890,8 @@ ${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(e
 // 词根词源一栏：首行词根拆分（加粗），下面是词源；没有词根可拆时只写词源；两样都没有时整栏不显示
 const NO_ROOT = /^(?:单一词根|无法拆分|不可拆分|无词根|—|-)?$/;
 // 1.05 以前生成的解析里，拆不出词根时 root 是空的；卡片 v3 首行要写构词类型，这样的记录重新生成一次（v: 3 之后不再重来）
-const notesStale = w => { const n = notesOf(w); return !n || (n.v !== 3 && NO_ROOT.test((n.root || "").trim()) && !!(n.ety || "").trim()); };
+// 内容语言变了（记录的 hl 和现在的不同；旧记录没有 hl，按简体中文）也重新生成
+const notesStale = w => { const n = notesOf(w); return !n || (n.v !== 3 && NO_ROOT.test((n.root || "").trim()) && !!(n.ety || "").trim()) || hlOf(n) !== contentLang(); };
 function notesHTML(w) {
   const n = notesOf(w);
   if (n) {
