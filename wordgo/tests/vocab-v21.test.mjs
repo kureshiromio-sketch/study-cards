@@ -101,15 +101,37 @@ const half = (L, r) => (L <= 3 ? 0 : L <= 9 ? (r() < 0.5 ? 0 : 3) : 3); // 4～9
 const guess8 = (L, r) => (L <= 8 ? 0 : r() < 0.25 ? 0 : 1); // 前 8,000 会，其余全蒙
 // 第一次测的新规则（最少 50 题、稳定就停、最多 80 题；创始人 2026-12-17 05:00 定）由开关 KINDS.basic.fresh.on 管，现在开着；V33～V35 在开着的状态测，V48 把它关掉测原来的规则
 const freshSet = (on, f) => { const F = E.KINDS.basic.fresh, was = F.on; F.on = on; try { return f(); } finally { F.on = was; } }, freshOn = f => freshSet(true, f);
-{ const ns = freshOn(() => { const ns = []; for (let s = 1; s <= 12; s++) ns.push(runBy("basic", 300 + s, half).used); return ns; });
-  ok("V33 基础第一次测（没有上次结果）、答得有对有错：最少 50 题、最多 80 题、题数是 5 的倍数", ns.every(n => n >= 50 && n <= 80 && n % 5 === 0), ns.join()); }
+const widthOf = T => { const R = E.result(bank, T); return R.hi - R.lo; }; // 显示的范围有多宽
+{ const rs = freshOn(() => { const rs = []; for (let s = 1; s <= 12; s++) { const T = runBy("basic", 300 + s, half); rs.push([T.used, widthOf(T)]); } return rs; });
+  ok("V33 基础第一次测（没有上次结果）、答得有对有错：最少 50 题、最多 80 题；不到 80 题就停的，停下时显示的范围不超过 2,000（创始人 2026-12-17 定，原来是估计稳定就停）", rs.every(([n, w]) => n >= 50 && n <= 80 && (n === 80 || w <= 2000)) && rs.some(([n]) => n < 80), rs.map(x => x.join("题/宽")).join(" ")); }
 { const Ts = freshOn(() => [runBy("basic", 311, () => 3), runBy("basic", 312, () => 0), runBy("basic", 313, L => (L <= 8 ? 0 : 3))]);
   ok("V34 基础第一次测：全点不认识、全对、边界整齐的不用做满 50 题，30 题内出结果", Ts.every(T => T.used <= 30 && E.status(T) === "ok"), Ts.map(T => T.used).join()); }
-{ const b = E.newTest(bank, "basic", { seed: 1, priorEst: 6000 }); const ns = []; for (let s = 1; s <= 6; s++) ns.push(runBy("basic", 320 + s, half, { priorEst: 6000 }).used);
+{ const b = E.newTest(bank, "basic", { seed: 1, priorEst: 6000 }); const rs = []; for (let s = 1; s <= 6; s++) { const T = runBy("basic", 320 + s, half, { priorEst: 6000 }); rs.push([T.used, widthOf(T)]); }
   const on = freshOn(() => { const a = E.newTest(bank, "basic", { seed: 1 }); return a.opt.pk?.[0] === 9.7 && E.basicFresh(a) && E.basicTarget(a) === 55; });
-  ok("V35 有上次结果的基础测试：题数规则不变（25～50 题、进度条按 30 题），答错照实扣分（认识的词 97% 答对）；第一次测也照实扣分、进度条按 55 题", b.opt.pk?.[0] === 9.7 && !E.basicFresh(b) && E.basicTarget(b) === 30 && ns.every(n => n >= 25 && n <= 50) && on, ns.join()); }
+  ok("V35 有上次结果的基础测试：最少 25 题、最多 80 题，显示的范围不超过 2,000 才停（创始人 2026-12-17 定，原来 25～50 题、稳定就停），进度条先按 45 题算；答错照实扣分（认识的词 97% 答对）；第一次测也照实扣分、进度条按 55 题", b.opt.pk?.[0] === 9.7 && E.basicFresh(b) && E.basicTarget(b) === 45 && rs.every(([n, w]) => n >= 25 && n <= 80 && (n === 80 || w <= 2000)) && on, rs.map(x => x.join("题/宽")).join(" ")); }
 { const [a, ns] = freshSet(false, () => { const a = E.newTest(bank, "basic", { seed: 1 }), ns = []; for (let s = 1; s <= 12; s++) ns.push(runBy("basic", 300 + s, half).used); return [{ pk: a.opt.pk, fixA: a.opt.fixA, fr: E.basicFresh(a), tg: E.basicTarget(a), a0: a.th.a[0] }, ns]; });
   ok("V48 开关现在开着；关掉时第一次测照原来的规则：25～50 题、进度条按 30 题、答题模型不变（认识的词按 85% 答对算）", E.KINDS.basic.fresh.on === true && !a.pk && a.fixA === 1 && !a.fr && a.tg === 30 && Math.abs(a.a0 - 0.85) < 1e-9 && ns.every(n => n >= 25 && n <= 50), ns.join()); }
+// 2026-12-17 范围缩到 2,000 以内才停（创始人定，KINDS.basic.narrow）：停止规则、边界以上回抽、曲线两段陡度。开关 narrow.on 关掉 = 原来的停止和出题规则；OPT.basic.two 设 0 = 原来的曲线
+const narrowSet = (on, f) => { const Nw = E.KINDS.basic.narrow, was = Nw.on; Nw.on = on; try { return f(); } finally { Nw.on = was; } };
+{ const [ns, b] = narrowSet(false, () => { const ns = []; for (let s = 1; s <= 6; s++) ns.push(runBy("basic", 300 + s, half).used, runBy("basic", 320 + s, half, { priorEst: 6000 }).used); const b = E.newTest(bank, "basic", { seed: 1, priorEst: 6000 }); return [ns, { fr: E.basicFresh(b), tg: E.basicTarget(b) }]; });
+  ok("V49 narrow.on 现在开着；关掉时回到原来的规则：估计稳定就停（题数是 5 的倍数），第一次测 50～80 题，有上次结果 25～50 题、进度条按 30 题", E.KINDS.basic.narrow.on === true && E.KINDS.basic.narrow.width === 2000 && ns.every((n, i) => n % 5 === 0 && (i % 2 ? n >= 25 && n <= 50 : n >= 50 && n <= 80)) && !b.fr && b.tg === 30, ns.join()); }
+// 边界以上回抽：每 3 题 1 题的回抽，边界以下没有要抽的级时，去阶梯到过的最高级以上，逐级抽到每级 3 题；连续 3 级一题都不认识就不再往上；第 15 题起
+const upProbe = (seed, f, opts = {}) => { const T = E.newTest(bank, "basic", { seed, ...opts }); const r = C.rng(seed + 9); let it, n = 0, ups = 0; const bad = [], cnt = l => T.segs[l - 1].cnt.reduce((x, y) => x + y, 0), okc = l => T.segs[l - 1].cnt[0] + T.segs[l - 1].cnt[3];
+  for (;;) { E.liveRange(bank, T); if (!(it = E.next(bank, T)) || n++ > 500) break; const w = T.pr.want, l = Math.ceil(it.r / 1000), top = Math.max(T.pr.stairMax || 0, T.pr.c || 0);
+    if (w?.role === "conf" && l > top) { ups++; let zero = 0; for (let k = top + 1; k < l; k++) { if (cnt(k) < 3) bad.push(`第 ${T.used + 1} 题：${k} 级还没抽满就抽 ${l} 级`); zero = okc(k) === 0 ? zero + 1 : 0; }
+      if (zero >= 3) bad.push(`第 ${T.used + 1} 题：连续 3 级都不认识还往上抽`); if (cnt(l) >= 3) bad.push(`第 ${T.used + 1} 题：${l} 级已有 3 题还抽`); if (T.used < 15) bad.push(`第 ${T.used + 1} 题：15 题前就往上抽`); }
+    E.answer(bank, T, it, f(l, r), 3); }
+  return { T, ups, bad }; };
+{ const a = upProbe(501, half), b = upProbe(502, half, { priorEst: 6000 }), off = narrowSet(false, () => upProbe(501, half));
+  ok("V50 边界以上回抽：阶梯到过的最高级以上逐级抽、每级最多 3 题、连续 3 级一题都不认识就不再往上、第 15 题起；第一次测和有上次结果的都有；narrow.on 关掉时不抽", a.ups >= 3 && b.ups >= 3 && !a.bad.length && !b.bad.length && off.ups === 0, `${a.ups} ${b.ups} ${off.ups} ${a.bad.concat(b.bad).slice(0, 3).join("；")}`); }
+{ const T = runBy("basic", 520, half), R = E.result(bank, T), Ta = runBy("adv", 521, half, { midEst: 6400, startLv: 3 }); const was = E.OPT.basic.two; E.OPT.basic.two = 0; let cv0; try { cv0 = runBy("basic", 520, half).cv; } finally { E.OPT.basic.two = was; }
+  const s = x => 1 / (1 + Math.exp(-x)), cv = [Math.log(5000), 2, 8];
+  ok("V51 基础测试的曲线：边界以上另有一个陡度（不比以下的缓），结果里的 cv 是三个数；进阶仍是两个数；two 设 0 时基础也是两个数；旧记录的两个数照常能算", T.cv.length === 3 && T.cv[2] >= T.cv[1] && R.cv.length === 3 && Ta.cv.length === 2 && cv0.length === 2
+    && Math.abs(E.curveAt(cv, 4000) - (0.002 + 0.996 * s(2 * Math.log(5000 / 4000)))) < 1e-12 && Math.abs(E.curveAt(cv, 6000) - (0.002 + 0.996 * s(8 * Math.log(5000 / 6000)))) < 1e-12 && E.curveAt([cv[0], 2], 6000) === E.curveAt([cv[0], 2, 2], 6000), JSON.stringify({ cv: T.cv, cv0 })); }
+{ const T = E.newTest(bank, "basic", { seed: 531 }); const r = C.rng(540); let it, n = 0, late = 0, badT = 0, pp = 0, back = 0; // 进度条：界面每题走掉「剩下的 ÷ 预计还剩几题」
+  for (;;) { const lr = E.liveRange(bank, T); if (!(it = E.next(bank, T)) || n++ > 500) break; if (T.used >= 50 && lr.hi - lr.lo <= 2000) late++;
+    const tg = E.basicTarget(T), left = Math.max(tg, T.used + 5) - T.used; if (!(tg >= 25 && tg <= 80)) badT++; const p2 = pp + (100 - pp) / (1 + left); if (p2 < pp) back++; pp = p2; E.answer(bank, T, it, half(Math.ceil(it.r / 1000), r), 3); }
+  ok("V52 停在范围刚缩到 2,000 以内的那一题（到了就不再多出题），没缩到就做到 80 题；进度条预计的题数一直在 25～80 之间、不回退", !late && E.status(T) === "ok" && T.used >= 50 && (T.used === 80 || widthOf(T) <= 2000) && !badT && !back && pp > 80, `${T.used} 题 宽 ${widthOf(T)} 进度 ${pp.toFixed(1)}% late=${late} badT=${badT}`); }
 { const T = runBy("adv", 330, half, { midEst: 6400, startLv: 3 }); const lv = lvOf(T);
   ok("V36 进阶（基础结果 6,400）：先出中间 4 级（5～8 级）各 10 题，再往两边每级固定 5 题（4 级、9 级…）；不超过 120 题", lv.slice(0, 40).join() === [5, 6, 7, 8].flatMap(l => Array(10).fill(l)).join() && lv.slice(40, 45).every(l => l === 4) && lv.slice(45, 50).every(l => l === 9) && T.used <= 120 && E.status(T) === "ok", `${T.used} 题 ${lv.slice(40, 60).join()}`); }
 { const es = [], ns = []; for (let s = 0; s < 8; s++) { const T = runBy("adv", 345 + s, guess8, s % 2 ? { midEst: 8100, startLv: 5 } : {}); es.push(E.result(bank, T).est); ns.push(T.used); }
