@@ -1663,7 +1663,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.screenshot({ path: '/tmp/wordgo-hello-ja.png' });
     await p.waitForTimeout(2800); const chime1 = await p.evaluate(() => (window.__sfx || []).filter(x => x === 'hello-chime').length);
     ok('T94 翻页后第一句欢迎词不响风铃，第二句淡入时响', chime1 === chime0 + 1, JSON.stringify({ chime0, chime1 }));
-    ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页「呼」一次、震动 18ms、落定「轻敲」一次', s1.on === 1 && s1.land === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
+    ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页「呼」一次、震动 18ms、不响落定音（创始人去掉）', s1.on === 1 && s1.land === 0 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
     const chrome = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.backgroundColor]);
     ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /rgb\(4, 20, 58\)/.test(chrome[1]), JSON.stringify(chrome));
     // 逐帧检查：英语→日语、循环（韩语→英语）、往回翻时，除当前页和正在翻进来 / 退后的页以外，没有别的页露出来
@@ -1765,6 +1765,38 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T99 点「选择」：换成该词库，回到主页', cf.book === 'tag:cet6' && /六级/.test(await p.textContent('.book-name')) && ['', '#/'].includes(await p.evaluate(() => location.hash)), JSON.stringify({ book: cf.book, name: await p.textContent('.book-name'), h: await p.evaluate(() => location.hash) }));
     ok('T99 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T99b 原来词库详情页的功能搬到主页词库清单（#126）：每个词「⋯」改掌握状态；「已去除」可单个、按词频段、全部恢复；自建词库「词库外」可看；学习计划页可删除自建词库
+  { const items = base([item('wgk', 'wgk_en_tag:cet4', { v: 1, words: ['abandon', 'ability'], at: 1 }), item('wgc', 'wgc_z1', { name: '自建本', lang: 'en', words: ['apple', 'zorblaxian'], m: { zorblaxian: '测试释义' }, at: 1 })], 3);
+    const { c, p } = await ctx({ items, settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.est-card');
+    await p.click('.book-name a'); await p.waitForSelector('.lsheet .lrow');
+    const chips = await p.$$eval('.ls-chips .chip', a => a.map(x => x.textContent.trim()));
+    ok('T99b 词库清单有「已去除 2」分组', chips.some(x => /已去除 2/.test(x)) && !chips.some(x => /词库外/.test(x)), chips.join());
+    await p.click('.lrow .ls-act'); await p.waitForSelector('.menu .confirm-text, .menu button:has-text("朗读")');
+    const acts = await p.$$eval('.menu button', a => a.map(x => x.textContent));
+    await p.click('.menu button:has-text("标记为已掌握")'); await p.waitForTimeout(500);
+    const w1 = (await idbAll(p)).filter(x => x.kind === 'wgw' && x.data.known).map(x => x.id);
+    ok('T99b 单词「⋯」：标记为已掌握', acts.includes('标记为已掌握') && acts.includes('朗读') && w1.length === 1, JSON.stringify({ acts, w1 }));
+    await p.click('.ls-chips .chip:has-text("已去除")'); await p.waitForSelector('#ls-rest-all');
+    const rest = await p.$$eval('.ls-rest [data-rb]', a => a.map(x => x.textContent));
+    await p.click('.lrow[data-w="abandon"] .ls-act'); await p.waitForSelector('.menu'); await p.click('.menu button:has-text("恢复")'); await p.waitForTimeout(400);
+    const k1 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4')?.data.words;
+    await p.click('#ls-rest-all'); await p.waitForTimeout(400);
+    const k2 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4')?.data.words;
+    ok('T99b 已去除：单个恢复、按词频段恢复入口、全部恢复', rest.length >= 1 && k1.join() === 'ability' && k2.length === 0, JSON.stringify({ rest, k1, k2 }));
+    await p.goBack(); await p.waitForTimeout(400);
+    // 自建词库：词库外条目在清单里能看；学习计划页删除
+    await p.evaluate(() => { location.hash = '#/lex'; }); await p.waitForSelector('.bookrow[data-id="wgc_z1"] .bk-pick'); await p.click('.bookrow[data-id="wgc_z1"] .bk-pick'); await p.waitForSelector('.est-card');
+    await p.click('.book-name a'); await p.waitForSelector('.lsheet .lrow');
+    await p.click('.ls-chips .chip:has-text("词库外")'); await p.waitForTimeout(300);
+    const out = await p.$$eval('.lsheet .lrow', a => a.map(x => x.textContent));
+    ok('T99b 自建词库：「词库外」条目能看到（含自己写的释义）', out.length === 1 && /zorblaxian/.test(out[0]) && /测试释义/.test(out[0]), JSON.stringify(out));
+    await p.goBack(); await p.waitForTimeout(400);
+    await p.click('#book-more'); await p.waitForSelector('#pl-del'); await p.click('#pl-del'); await p.waitForSelector('.menu .confirm-text'); await p.click('.menu button[data-v="1"]'); await p.waitForTimeout(500);
+    const left = (await idbAll(p)).filter(x => x.kind === 'wgc' && !x.deleted && !x.data?.deleted).length, cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T99b 学习计划页（主页词库卡「⋯」）：删除自建词库，回到默认词库', !(await p.$('#pl-del')) && cf.book !== 'wgc_z1' && /四级|中考/.test(await p.textContent('.plan-book .book-name')), JSON.stringify({ left, book: cf.book }));
+    ok('T99b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T84b 减少动态效果：欢迎页两句直接显示，不轮换
   { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
     await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
@@ -1813,7 +1845,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T87 选错没有脚本错误', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
   }
-  // T89 按钮互动音和答对音（#109）：click / tap / on / off 和试玩页参数一致（波形、起止频率、时长、峰值），答对音换成「欢快三连跳」；音量按设置比例；答错、翻页音不变
+  // T89 音效（#109 + 2026-12-16 音效改版）：on / off / 答对音不变；click、tap 换纸感，翻页换木质（按 音效定稿.js），经过限幅，音量 = 系数 × 设置比例
   { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', soundVolume: 60 }, mobile: 390 });
     await p.addInitScript(() => { window.__osc = []; const O = (window.AudioContext || window.webkitAudioContext).prototype; const co = O.createOscillator, cg = O.createGain;
       O.createOscillator = function () { const o = co.call(this); const rec = { f: [], r: [] }; window.__osc.push(rec); const sv = o.frequency.setValueAtTime.bind(o.frequency), er = o.frequency.exponentialRampToValueAtTime.bind(o.frequency);
@@ -1824,22 +1856,22 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const cdp = await c.newCDPSession(p);
     const hit = async sel => { const b = await p.$eval(sel, e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await p.evaluate(() => { window.__sfxLog = []; window.__osc = []; window.__gain = []; });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1], id: 1 }] }); await p.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400);
-      return p.evaluate(() => ({ log: window.__sfxLog.map(x => x.kind), osc: window.__osc, gain: window.__gain })); };
+      return p.evaluate(() => ({ log: window.__sfxLog.map(x => x.kind), lg: window.__sfxLog.map(x => x.gain && +x.gain.toFixed(2)), osc: window.__osc, gain: window.__gain })); };
     await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(300);
     const tapS = await hit('#menu-btn'); await p.waitForSelector('.opts-sheet');
-    ok('T89 图标按钮（☰）：tap = 正弦 1200→1000Hz，峰值 0.12 × 音量比例 2', tapS.log.includes('tap') && tapS.osc.some(o => o.type === 'sine' && o.f[0] === 1200 && o.r[0] === 1000) && tapS.gain.some(g => g.s[0] === 0.24 && g.r[0] === 0.001), JSON.stringify(tapS));
+    ok('T89 图标按钮（☰）：tap = 纸感（只有 4200Hz 带通噪声，没有振荡器），音量 5.0 × 音量比例 2', tapS.log.includes('tap') && !tapS.osc.length && tapS.lg.includes(10), JSON.stringify(tapS));
     const st0 = await p.isChecked('#o-say'); const sw1 = await hit('label:has(#o-say)'); const sw2 = await hit('label:has(#o-say)');
     const onS = st0 ? sw2 : sw1, offS = st0 ? sw1 : sw2;
     ok('T89 开关：打开 on = 正弦 660→990Hz 峰值 0.16；关闭 off = 正弦 880→560Hz 峰值 0.14（× 2）', onS.osc.some(o => o.type === 'sine' && o.f[0] === 660 && o.r[0] === 990) && onS.gain.some(g => g.s[0] === 0.32) && offS.osc.some(o => o.type === 'sine' && o.f[0] === 880 && o.r[0] === 560) && offS.gain.some(g => g.s[0] === 0.28), JSON.stringify({ onS, offS }));
     await p.mouse.click(20, 600); await p.waitForTimeout(300);
     const clk = await hit('#go-learn'); await p.waitForSelector('#st-next');
-    ok('T89 主按钮：click = 三角波 880→520Hz，峰值 0.22 × 2', clk.osc.some(o => o.type === 'triangle' && o.f[0] === 880 && o.r[0] === 520) && clk.gain.some(g => g.s[0] === 0.44 && g.r[0] === 0.001), JSON.stringify(clk));
+    ok('T89 主按钮：click = 纸感（三角波 600Hz + 正弦 1200Hz + 补充 220Hz + 噪声），音量 1.45 × 2', clk.osc.some(o => o.type === 'triangle' && o.f[0] === 600) && clk.osc.some(o => o.type === 'sine' && o.f[0] === 1200) && clk.lg.includes(2.9), JSON.stringify(clk));
     while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(30); }
     await p.waitForSelector('#qbox button[data-g="3"]');
     const ok3 = await hit('#qbox button[data-g="3"]');
     ok('T89 答对音：三角波 784 / 988 / 1175 / 1568Hz 往上跳（欢快三连跳），峰值 0.2、0.2、0.2、0.22 × 2', JSON.stringify(ok3.osc.filter(o => o.type === 'triangle').map(o => o.f[0])) === '[784,988,1175,1568]' && JSON.stringify(ok3.gain.map(g => g.r[0])) === '[0.4,0.4,0.4,0.44]', JSON.stringify(ok3));
     await p.waitForSelector('#next'); const nav = await hit('#next');
-    ok('T89 翻页音不变（正弦 440Hz）', nav.log.join() === 'navigate' && nav.osc.length === 1 && nav.osc[0].type === 'sine' && nav.osc[0].f[0] === 440, JSON.stringify(nav));
+    ok('T89 翻页音：木质（正弦 1100Hz + 1738Hz，主体都在 400Hz 以上），音量 1.3 × 2', nav.log.join() === 'navigate' && nav.osc.some(o => o.f[0] === 1100) && nav.osc.some(o => Math.round(o.f[0]) === 1738) && nav.osc.every(o => o.f[0] >= 400) && nav.lg.includes(2.6), JSON.stringify(nav));
     ok('T89 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T91 共用界面组件（#46）：设置首页顺序、「声音」页、「显示」页、数值带 %、☰ 和设置两处同步、二级页页名、返回图标底色、同步失败点按重试
