@@ -17,14 +17,14 @@ import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError, stopKind } from "../shared/ai-call.js";
-import * as C from "./core.js?v=0.00";
-import * as V2 from "./vocab-test-v2.js?v=0.00";
-import * as VP from "./vocab-profile.js?v=0.00";
-import * as V21 from "./vocab-test-v21.js?v=0.00";
+import * as C from "./core.js?v=0.01";
+import * as V2 from "./vocab-test-v2.js?v=0.01";
+import * as VP from "./vocab-profile.js?v=0.01";
+import * as V21 from "./vocab-test-v21.js?v=0.01";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
-const VERSION = "0.00";
+const VERSION = "0.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
 const LANGS = { en: "英语", ja: "日语", ko: "韩语" };
@@ -165,8 +165,12 @@ const skin = () => (SKINS[settings.skin] ? settings.skin : "gull");
 const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
 const isDark = () => settings.theme === "dark" || (settings.theme !== "light" && !!darkQuery?.matches);
 const mascot = (cls = "") => `<img class="mascot ${cls}" src="icons/${skin()}/icon.svg" alt="">`;
+let helloBg = null; // 欢迎页当前页的 [背景上, 下]：状态栏、页面底色跟着换，上下不露别的颜色（#121）
 function applyChrome() { // 浏览器状态栏颜色：跟当前页面顶部的颜色一致
-  const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
+  const m = document.querySelector('meta[name="theme-color"]'), hb = document.body.dataset.page === "hello" && helloBg;
+  document.documentElement.style.backgroundColor = hb ? hb[1] : ""; // 纯色：渐变会在画布上重复，底部露出顶部颜色
+  if (!m) return;
+  if (hb) { m.content = hb[0]; return; }
   m.content = isDark() ? "#001A4A" : skin() === "dog" ? "#EAF4FF" : document.body.dataset.page === "home" ? "#0F52BA" : "#F4F9FF";
 }
 function applyDisplay() {
@@ -973,8 +977,10 @@ const TAGS_KO = [["beg", "初级"], ["mid", "中级"], ["adv", "高级"]];
 const tagsOf = L => (L === "en" ? TAGS : L === "ja" ? TAGS_JA : L === "ko" ? TAGS_KO : []);
 const FREQ_BOOKS = [1000, 3000, 5000, 10000];
 const NO_RANK = 100000; // 日韩词库里 rank ≥ 100000 = 没有词频数据
+// 英语考试词库去掉更基础的考试已有的词（创始人 2026-12-16）：考研、托福、雅思、GRE 去掉中考、高考词；六级再去掉四级词。中考、高考、四级不变。只改词库里有哪些词，学习进度不动
+const EN_EXCL = { cet6: 0b111, ky: 0b11, toefl: 0b11, ielts: 0b11, gre: 0b11 };
 function books() {
-  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i }));
+  const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i, excl: curLang === "en" ? EN_EXCL[t] || 0 : 0 }));
   if (curLang !== "en") for (const n of FREQ_BOOKS) out.push({ id: "freq:" + n, name: `常用 ${n.toLocaleString()} 词`, top: n });
   if (vbOn() && vocabCards().length) out.unshift({ id: "my", name: "我的单词本" });
   for (const c of wgcList().sort((a, b) => (b.data.at || 0) - (a.data.at || 0))) out.push({ id: c.id, name: c.data.name, custom: true });
@@ -989,7 +995,7 @@ function bookEntries(id) {
   if (!b) return [];
   if (wordsCache.has(b.id)) return wordsCache.get(b.id);
   let out;
-  if (b.bit) out = dict.list.filter(e => e.tags & b.bit).map(e => ({ w: e.w, raw: e.w, inDict: true }));
+  if (b.bit) out = dict.list.filter(e => (e.tags & b.bit) && !(e.tags & b.excl)).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else if (b.top) out = dict.list.filter(e => e.rank <= b.top && e.rank < NO_RANK).sort((x, y) => x.rank - y.rank).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else {
     const raw = b.id === "my" ? vocabCards().map(c => [String(c.data.q || ""), cardWord(c)]) : (get(b.id)?.data.words || []).map(r => [r, toWord(r)]);
@@ -1330,12 +1336,7 @@ function lockedView() {
 const langBtn = () => `<button id="lang-btn" class="lang-btn" aria-haspopup="true">${LANGS[curLang]}<span aria-hidden="true">▾</span></button>`;
 function bindLangBtn() {
   const el = $("#lang-btn"); if (!el) return;
-  el.onclick = async () => {
-    sfx("click");
-    const keys = Object.keys(LANGS);
-    const i = await menuPick("语言", keys.map(k => (k === curLang ? "✓ " : "") + LANGS[k]));
-    if (i >= 0 && keys[i] !== curLang) switchLang(keys[i]);
-  };
+  el.onclick = () => { sfx("click"); location.hash = "#/hello/pick"; }; // 回到三页欢迎页，左右滑选语言（#121）
 }
 // 切换语言：先作废这一语言所有的后台请求和会话（bumpEpoch），再同步地换语言（中间不能有 await，否则晚到的结果可能在代次已变、语言未变的空档里通过检查），最后载入新语言的词库
 function switchLang(L) {
@@ -1529,7 +1530,7 @@ const ONB_LEVEL_BOOK = { en: ["zk", "zk", "gk", "cet4", "cet6"], ja: ["n5", "n5"
 const ONB_EXAMS = { en: [["zk", "中考"], ["gk", "高考"], ["cet4", "四级"], ["cet6", "六级"], ["ky", "考研"], ["ielts", "雅思"], ["toefl", "托福"]],
   ja: [["n5", "JLPT N5"], ["n4", "JLPT N4"], ["n3", "JLPT N3"], ["n2", "JLPT N2"], ["n1", "JLPT N1"], ["n3", "J.TEST", "jtest"], ["n3", "高考日语", "gkja"]],
   ko: [["beg", "TOPIK I（1–2 级）"], ["mid", "TOPIK II（3–4 级）"], ["adv", "TOPIK II（5–6 级）"]] };
-const ONB_GOALS = [["exam", "考试"], ["travel", "旅行"], ["work", "工作"], ["fun", "兴趣", "影视、音乐、游戏、阅读"], ["abroad", "留学或移居"], ["other", "其他"]];
+const ONB_GOALS = [["exam", "考试"], ["travel", "旅行"], ["work", "工作"], ["fun", "兴趣", "影视、音乐、游戏、阅读"], ["abroad", "留学或移居"]]; // 「其他」由「以后再说」取代（创始人 2026-12-16）
 const ONB_TIME = [[5, "5 分钟", "每轮 5 个词"], [10, "10 分钟", "每轮 10 个词"], [20, "20 分钟", "每轮 20 个词"], [30, "30 分钟以上", "每轮 30 个词"]];
 const ONB_STAGE = ["初中及以下", "高中", "大学在读", "已工作", "其他"];
 const ONB_DEFAULT_BOOK = { en: "zk", ja: "n5", ko: "beg" };
@@ -1558,25 +1559,28 @@ const HELLO_PAT = {
   lines: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><line x1="0" y1="0" x2="0" y2="28" stroke="currentColor" stroke-width="2"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
   waves: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 24a24 24 0 0 1 48 0M8 24a16 16 0 0 1 32 0M16 24a8 8 0 0 1 16 0M-24 12a24 24 0 0 1 48 0M24 12a24 24 0 0 1 48 0" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
   grid: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="36" height="36" patternUnits="userSpaceOnUse"><rect x="6" y="6" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="18" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>` };
-// 翻页音「呼——咚」+ 18ms 震动（只在翻页成功时）
-function helloThud() {
+// 欢迎页音效（#121 定稿，创始人 2026-12-16 09:30）：开始翻页「呼」+ 震动 18ms；落定（真的换了页）「轻敲」；欢迎词从第二句起每次淡入「风铃」
+// 音量按手机外放响度统一：每个音效整段乘系数（呼 2.77、轻敲 3.14、风铃 1.19），输出经限幅（阈值 −6dB、knee 6、比 12），再乘 App 音效音量
+let helloLim = null;
+function helloSnd(kind, zh = false) {
   try {
-    window.__sfx = (window.__sfx || []).concat("hello-page");
-    if (navigator.vibrate) try { navigator.vibrate(18); } catch {}
+    window.__sfx = (window.__sfx || []).concat("hello-" + kind);
+    if (kind === "page" && navigator.vibrate) try { navigator.vibrate(18); } catch {}
     const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
     if (!vol || !AC) return;
     audioCtx ||= new AC();
     const run = () => {
-      const a = audioCtx, t = a.currentTime + 0.005, len = Math.ceil(a.sampleRate * 0.32);
-      const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      const n = a.createBufferSource(); n.buffer = buf; const f = a.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.8;
-      f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.32);
-      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-      n.connect(f); f.connect(g); g.connect(a.destination); n.start(t); n.stop(t + 0.34);
-      const o = a.createOscillator(), og = a.createGain(); o.type = "sine";
-      o.frequency.setValueAtTime(140, t + 0.22); o.frequency.exponentialRampToValueAtTime(70, t + 0.42);
-      og.gain.setValueAtTime(0.0001, t + 0.22); og.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.235); og.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-      o.connect(og); og.connect(a.destination); o.start(t + 0.22); o.stop(t + 0.47);
+      const a = audioCtx, t0 = a.currentTime + 0.005;
+      if (!helloLim || helloLim.context !== a) { helloLim = a.createDynamicsCompressor(); helloLim.threshold.value = -6; helloLim.knee.value = 6; helloLim.ratio.value = 12; helloLim.attack.value = 0.002; helloLim.release.value = 0.12; helloLim.connect(a.destination); }
+      const out = a.createGain(); out.gain.value = vol * ({ page: 2.77, land: 3.14, chime: 1.19 }[kind]); out.connect(helloLim);
+      const tone = (type, f0, f1, at, dur, peak, att) => { const t = t0 + at, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02); };
+      const noise = (type, f0, f1, q, att, dur, peak) => { const len = Math.ceil(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const n = a.createBufferSource(); n.buffer = buf; const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+        const g = a.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); n.connect(f); f.connect(g); g.connect(out); n.start(t0); n.stop(t0 + dur + 0.02); };
+      if (kind === "page") noise("lowpass", 1800, 260, 0.8, 0.08, 0.32, 0.16);
+      else if (kind === "land") { tone("triangle", 520, 380, 0, 0.07, 0.14, 0.004); noise("bandpass", 2200, 1800, 2, 0.003, 0.035, 0.05); }
+      else { const [f1, f2] = zh ? [1760, 2637] : [1568, 2349]; tone("sine", f1, f1, 0, 0.7, 0.045, 0.012); tone("sine", f2, f2, 0.02, 0.55, 0.025, 0.012); }
     };
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}
@@ -1586,27 +1590,40 @@ function helloView(g) {
   const keys = HELLO_PG.map(x => x.k); let idx = Math.max(0, keys.indexOf(curLang)), cur = idx, anim = 0, ht = [];
   const pal = () => HELLO_PAL[skin()][isDark() ? "dark" : "light"];
   V().innerHTML = `<div class="hello"><div class="hl-vp">${HELLO_PG.map((l, i) => `<section class="hl-pg" data-l="${l.k}"><div class="hl-bg"></div><div class="hl-pat">${HELLO_PAT[l.pat]("hlp" + i)}</div><div class="hl-glyph" style="font-family:${esc(l.font)};${l.gp}" aria-hidden="true">${l.glyph}</div><div class="hello-txt"></div><div class="hl-name" lang="${l.k}">${esc(l.name)}</div></section>`).join("")}</div>
-    <button id="hello-start" class="hello-btn">Start</button><div class="hello-dots" aria-hidden="true"><i></i><i></i><i></i></div><div class="hl-hint">左右滑动选择语言</div></div>`;
-  const root = $(".hello"), vp = $(".hl-vp"), pgs = $$(".hl-pg"), dots = $$(".hello-dots i"), sb = $("#hello-start");
+    <button id="hello-start" class="hello-btn">Start</button><div class="hello-dots" aria-hidden="true"><div class="hl-dtrack"><i></i><i></i><i></i><b class="hl-pill"></b><b class="hl-pill"></b></div></div><div class="hl-hint">左右滑动选择语言</div></div>`;
+  const root = $(".hello"), vp = $(".hl-vp"), pgs = $$(".hl-pg"), dots = $$(".hello-dots i"), pills = $$(".hl-pill"), sb = $("#hello-start");
   const W = () => vp.clientWidth || innerWidth;
   const paint = () => {
     const P = pal();
     pgs.forEach((p, i) => { const c = P[keys[i]]; p.querySelector(".hl-bg").style.background = `linear-gradient(165deg,${c[0]},${c[1]})`; p.style.color = c[2]; p.querySelector(".hl-glyph").style.color = c[3]; });
-    sb.style.color = P[keys[idx]][4];
+    sb.style.color = P[keys[idx]][4]; chrome(cur);
     root.classList.toggle("lightpg", skin() === "dog" && !isDark());
   };
+  // 三页循环（创始人 2026-12-16）：韩语页再往左回到英语页；位置连续不设边界，页距取 (-1.5, 1.5] 内最近的值
+  const M = n => ((n % 3) + 3) % 3, WR = x => M(x + 1.5) - 1.5;
   const layout = pos => {
     const w = W();
     pgs.forEach((p, i) => {
-      const d = i - pos; let tx = 0, sc = 1, br = 1, z;
+      const d = WR(i - pos); let tx = 0, sc = 1, br = 1, z;
       if (reduce) { p.style.transform = "none"; p.style.filter = "none"; p.style.zIndex = i === idx ? 20 : 10; p.style.visibility = i === idx ? "visible" : "hidden"; return; }
-      if (d >= 0) { tx = Math.min(d, 1) * w; z = 20 + i; } else { sc = 1 - Math.min(-d, 1) * 0.1; br = 1 - Math.min(-d, 1) * 0.45; tx = Math.max(d, -1) * w * 0.25; z = 10 + i; }
+      // 层级只按与当前位置的距离算（翻进来的在最上，退后的越远越低）；完全退后或还没进来的页隐藏，循环时不会从当前页后面透出来（闪两下）
+      if (d >= 0) { tx = Math.min(d, 1) * w; z = 20 + Math.round(d * 9); } else { sc = 1 - Math.min(-d, 1) * 0.1; br = 1 - Math.min(-d, 1) * 0.45; tx = Math.max(d, -1) * w * 0.25; z = 10 - Math.round(-d * 9); }
       p.style.transform = `translateX(${tx}px) scale(${sc})`; p.style.filter = br < 1 ? `brightness(${br})` : "none"; p.style.zIndex = z;
-      p.style.visibility = Math.abs(d) > 1.01 ? "hidden" : "visible";
+      p.style.visibility = d <= -0.999 || d > 1.001 ? "hidden" : "visible";
       p.querySelector(".hl-glyph").style.transform = `translateX(${d * w * 0.35}px)`; p.querySelector(".hl-pat").style.transform = `translateX(${d * w * 0.12}px)`;
       p.querySelector(".hello-txt").style.opacity = 1 - Math.min(Math.abs(d) * 1.6, 1);
     });
-    dots.forEach((x, i) => x.classList.toggle("on", i === Math.round(Math.max(0, Math.min(2, pos)))));
+    dots.forEach((x, i) => x.classList.toggle("on", i === M(Math.round(pos))));
+    // 页码长条跟手连续移动；循环到头时从右边滑出、同时从左边滑入（两根长条相差 3 格）
+    const q = M(pos); pills[0].style.transform = `translateX(${q * 32 + 2}px)`; pills[1].style.transform = `translateX(${(q - 3) * 32 + 2}px)`;
+    chrome(pos);
+  };
+  // 状态栏、页面底色随滑动连续过渡：当前页和下一页颜色按滑动比例混合（#121 09:17 补充）
+  const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, f) => "#" + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * f).toString(16).padStart(2, "0")).join("");
+  const chrome = pos => {
+    if (!root.isConnected) return;
+    const P = pal(), f0 = Math.floor(pos), f = pos - f0, a = P[keys[M(f0)]], b = P[keys[M(f0 + 1)]];
+    helloBg = [mix(a[0], b[0], f), mix(a[1], b[1], f)]; applyChrome();
   };
   // 欢迎词：该语言 ↔ 中文 每 2.6 秒轮换，只播当前页
   const startHello = () => {
@@ -1615,58 +1632,68 @@ function helloView(g) {
     box.innerHTML = `<span class="h-l on" lang="${keys[idx]}">${esc(l1)}</span><span class="h-l" lang="zh">${esc(l2)}</span>`;
     const ls = box.querySelectorAll(".h-l");
     if (reduce) { ls.forEach(x => x.classList.add("on", "still")); return; }
-    let i = 0; const stp = () => { if (!root.isConnected) return; ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); ht.push(setTimeout(stp, 2600)); };
+    let i = 0; const stp = () => { if (!root.isConnected) return; ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); helloSnd("chime", i === 1); ht.push(setTimeout(stp, 2600)); }; // 第一句不响（和翻页音重叠），第二句起每次淡入响风铃
     ht.push(setTimeout(stp, 2600));
   };
   onb.stop = () => { ht.forEach(clearTimeout); cancelAnimationFrame(anim); };
   const settle = () => { if (reduce) return; const p = pgs[idx]; p.animate?.([{ transform: p.style.transform + " scale(1.015)" }, { transform: p.style.transform }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1.4)" }); };
   const goTo = (i, dur = 620) => {
-    i = Math.max(0, Math.min(2, i)); cancelAnimationFrame(anim);
-    if (i !== idx) { idx = i; helloThud(); startHello(); paint(); }
+    cancelAnimationFrame(anim);
+    const ch = M(i) !== idx; if (ch) { idx = M(i); helloSnd("page"); startHello(); paint(); }
     if (reduce) { // 减少动态：只做 200ms 交叉淡入
-      cur = i; const p = pgs[i]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
+      cur = i; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); if (ch) helloSnd("land"); return;
     }
     const from = cur, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 4);
-    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); settle(); } };
+    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); if (ch) helloSnd("land"); settle(); } };
     anim = requestAnimationFrame(step);
   };
-  // 跟手：方向锁 8px；首页左拉、末页右拉阻尼 1/3；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
-  let sx = null, sy = 0, lock = null, st = 0, base = 0, pid = null;
-  vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); base = cur; cancelAnimationFrame(anim); try { vp.setPointerCapture(pid); } catch {} });
+  // 跟手：方向锁 8px；三页循环，没有尽头；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
+  let sx = null, sy = 0, lx = 0, lock = null, st = 0, base = 0, pid = null;
+  vp.addEventListener("dragstart", e => e.preventDefault());
+  vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = lx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); base = cur; cancelAnimationFrame(anim); try { vp.setPointerCapture(pid); } catch {} });
   vp.addEventListener("pointermove", e => {
-    if (sx == null || e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
+    if (sx == null || e.pointerId !== pid) return; lx = e.clientX; const x = e.clientX - sx, y = e.clientY - sy;
     if (lock == null && (Math.abs(x) > 8 || Math.abs(y) > 8)) lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
     if (lock !== "x" || reduce) return;
-    let p = base - x / W(); if (p < 0) p /= 3; if (p > 2) p = 2 + (p - 2) / 3; cur = p; layout(cur);
+    cur = base - x / W(); layout(cur);
   });
   const end = e => {
     if (sx == null || e.pointerId !== pid) return; pid = null;
-    const x = e.clientX - sx, dt = Math.max(1, performance.now() - st); sx = null;
-    if (lock !== "x") { if (!reduce && cur !== idx) goTo(idx, 300); return; }
-    const v = Math.abs(x) / dt, w = W(); let to = idx;
-    if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = idx + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = idx - 1;
-    to = Math.max(0, Math.min(2, to));
-    goTo(to, to === idx ? 300 : Math.max(380, 620 * (1 - Math.abs(cur - to) / 2)));
+    const x = (e.type === "pointercancel" ? lx : e.clientX) - sx, dt = Math.max(1, performance.now() - st); sx = null;
+    const b0 = Math.round(base);
+    if (lock !== "x" || e.type === "pointercancel") { if (!reduce && cur !== b0) goTo(b0, 300); return; } // 被浏览器接管（取消）：回到原页，不翻页
+    const v = Math.abs(x) / dt, w = W(); let to = b0;
+    if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = b0 + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = b0 - 1;
+    goTo(to, to === b0 ? 300 : Math.max(380, 620 * Math.min(1, Math.abs(cur - to))));
   };
   vp.addEventListener("pointerup", end); vp.addEventListener("pointercancel", end);
   sb.onclick = () => {
     onb.stop(); const L = keys[idx];
     const go = () => {
       if (g !== view.gen) return;
-      if (L === curLang) { onb.step = 1; onbView(g); return; }
+      const pick = onb.pick; onb.pick = false;
+      if (L === curLang) { if (!pick || needOnboard()) { onb.step = 1; onbView(g); } else goBack("#/"); return; }
       // 别的语言：先换语言；还没设置过 → 直接进它的问题，已设置过 → 它的主页
       onb.a = { lang: L, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 1;
-      switchLang(L);
+      if (pick) goBack("#/").then(() => switchLang(L)); else switchLang(L);
     };
     root.classList.add("out"); setTimeout(go, reduce ? 0 : 320);
   };
+  // 欢迎词一律单行：六句按最宽的一句统一算字号（默认 38px，可用宽 = 屏宽 − 48px），所有语言同一字号（#121）
+  const fit = () => {
+    const probe = document.createElement("span"); probe.className = "h-l-probe"; root.append(probe);
+    let mw = 0; for (const k of keys) for (const t of HELLO[k]) { probe.lang = k; probe.textContent = t; mw = Math.max(mw, probe.getBoundingClientRect().width); }
+    probe.remove(); const fs = mw ? Math.min(38, Math.floor(38 * (Math.min(W(), 480) - 48) / mw)) : 38;
+    root.style.setProperty("--hello-fs", fs + "px");
+  };
+  fit(); document.fonts?.ready.then(() => { if (root.isConnected) fit(); }); addEventListener("resize", () => { if (root.isConnected) { fit(); layout(cur); } });
   paint(); layout(cur); startHello();
 }
 function onbView(g) {
   setTop(null); setTab("home"); onb.stop?.();
   if (!onb.a || onb.a.lang !== curLang) { onb.a = { lang: curLang, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 0; }
   const A = onb.a, L = curLang, Lz = LANG_ZH[L];
-  document.body.dataset.page = onb.step === 0 ? "hello" : "onb";
+  document.body.dataset.page = onb.step === 0 ? "hello" : "onb"; applyChrome();
   if (onb.step === 0) { helloView(g); return; }
   const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEFG"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
   const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="上一题">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">跳过</button></div>`;
@@ -2296,17 +2323,21 @@ async function lexView(g) {
   setTop("#/plan", "选择词库"); setTab("home");
   if (!(await needDict(g))) return;
   const cur = bookById(conf().book)?.id;
-  V().innerHTML = `${books().map(b => { const st = bookStats(b.id); return `<div class="card bookrow ${b.id === cur ? "cur" : ""}" data-id="${esc(b.id)}">
-      <div class="grow"><h3>${esc(b.name)} ${b.id === cur ? `<span class="tag">当前</span>` : ""}</h3>
+  // 最上面单独一块「当前词库」（使用中），下面「其他词库」（选择）；不再有「详情」页（创始人 2026-12-16，#126）
+  const row = b => { const st = bookStats(b.id), on = b.id === cur; return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}">
+      <div class="grow"><h3>${esc(b.name)}</h3>
       <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div></div>
-      <a class="ghost small btn" href="#/book/${encodeURIComponent(b.id)}">详情</a></div>`; }).join("")}
+      ${on ? `<button class="small bk-pick" disabled>使用中</button>` : `<button class="ghost small bk-pick">选择</button>`}</div>`; };
+  const bs = books(), curB = bs.find(b => b.id === cur);
+  V().innerHTML = `${curB ? `<div class="section-title">当前词库</div>${row(curB)}` : ""}
+    <div class="section-title">其他词库</div>${bs.filter(b => b.id !== cur).map(row).join("")}
     <div class="section-title">新建词库</div>
     <div class="card"><label>名称</label><input id="cb-name">
       <label>单词</label><textarea id="cb-words" rows="5" placeholder="abandon&#10;give up = 放弃&#10;photosynthesis = 光合作用"></textarea>
       <button id="cb-add" style="width:100%;margin-top:10px">创建</button><p class="muted" id="cb-msg"></p></div>`;
   V().onclick = ev => {
     if (ev.target.closest("a")) return;
-    const row = ev.target.closest(".bookrow"); if (!row) return;
+    const row = ev.target.closest(".bookrow"); if (!row || row.classList.contains("cur")) return;
     if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换"); topUp(); } // 换词库：立即为新词库接下来的词准备例句
     goBack("#/plan"); // 选完回到来的页面（学习计划页的「更换」或主页的「跳过」）
   };
@@ -2319,7 +2350,7 @@ async function lexView(g) {
     setConf({ book: id });
     toast(`已创建（${words.length} 条）`);
     topUp();
-    location.hash = "#/book/" + encodeURIComponent(id);
+    goBack("#/plan"); // 新建后直接作为当前词库，回到来的页面
   };
 }
 
@@ -2854,7 +2885,7 @@ async function route() {
       case "plan": await planView(g); break;
       case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
       case "learn": await learnView(g, name === "review"); break;
-      case "hello": if (await needDict(g)) { if (needOnboard()) onbView(g); else replaceHash("#/"); } break;
+      case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);
     }

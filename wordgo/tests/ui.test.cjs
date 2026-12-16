@@ -174,7 +174,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const { c, p } = await ctx({ items: base([], 3) });
     await p.goto(BASE + '#/lex'); await p.waitForSelector('#cb-words');
     await p.fill('#cb-name', '测试本'); await p.fill('#cb-words', "abandon\ngive up = 放弃\nzorblaxian = 测试释义\nrock'n'roll\nabandon");
-    await p.click('#cb-add'); await p.waitForSelector('.chips');
+    await p.click('#cb-add'); await p.waitForSelector('#pl-book, .est-card'); // 新建后直接设为当前词库、回到来的页面（#126 取消详情页入口）
+    const cid = (await idbAll(p)).find(x => x.kind === 'wgc').id; await p.goto(BASE + '#/book/' + encodeURIComponent(cid)); await p.waitForSelector('.chips');
     const t = (await p.textContent('#view')).replace(/\s+/g, ' ');
     ok('T11 4 条不同的词都保留（重复的 abandon 合并）', /全部 4/.test(t), t.slice(0, 80));
     ok('T11 词库外条目原样保留并显示自己写的释义', t.includes('zorblaxian') && t.includes('测试释义') && t.includes("rock'n'roll") && /词库外 3/.test(t));
@@ -368,7 +369,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // T54 词键：自建词库录入时去掉反斜杠和双引号；拼进 id 前统一成 NFC（架构统合 #59 词键核对）
   { const { c, p } = await ctx({ items: base([], 1), settings: { keyMode: 'off' } });
     await p.goto(BASE + '#/lex'); await p.waitForSelector('#cb-words');
-    await p.fill('#cb-name', '键测试'); await p.fill('#cb-words', 'qu"ux\nfo\\obar = 测试'); await p.click('#cb-add'); await p.waitForSelector('.chips');
+    await p.fill('#cb-name', '键测试'); await p.fill('#cb-words', 'qu"ux\nfo\\obar = 测试'); await p.click('#cb-add'); await p.waitForSelector('#pl-book, .est-card');
     const wgc = (await idbAll(p)).filter(x => x.kind === 'wgc').map(x => JSON.stringify(x.data)).join('');
     ok('T54 自建词库录入时去掉反斜杠和双引号', /quux/.test(wgc) && /foobar/.test(wgc), wgc.slice(0, 200));
     const nfc = await p.evaluate(() => { const d = '가'; return d.normalize('NFC') === '가'; });
@@ -1637,6 +1638,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.addInitScript(() => { window.__vib = []; navigator.vibrate = a => { window.__vib.push(a); return true; }; });
     await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
     const st0 = await p.evaluate(() => ({ n: document.querySelectorAll('.hl-pg').length, on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent, names: [...document.querySelectorAll('.hl-name')].map(x => x.textContent).join(), startTop: document.elementFromPoint(195, document.querySelector('#hello-start').getBoundingClientRect().top + 20)?.id }));
+    const one = await p.evaluate(() => { const box = document.querySelector('.hl-pg[data-l="en"] .hello-txt'); const sp = box.querySelector('.h-l'); const r = sp.getBoundingClientRect(); return { fs: getComputedStyle(box).fontSize, h: r.height, w: r.width, vw: innerWidth }; });
+    ok('T94 欢迎词单行、统一字号（最宽的「こんにちは、日本語」也放得下）', parseFloat(one.fs) <= 38 && one.h < parseFloat(one.fs) * 1.6 && one.w <= one.vw - 40, JSON.stringify(one));
     ok('T94 三页 英语/日语/韩语，打开停在当前语言（英语）页，Start 在页面层上方能点到', st0.n === 3 && st0.on === 0 && st0.txt === 'Hello, English' && st0.names === 'ENGLISH,日本語,한국어' && st0.startTop === 'hello-start', JSON.stringify(st0));
     const bgs = await p.$$eval('.hl-bg', a => a.map(x => x.style.background));
     ok('T94 三页背景配色各不相同', new Set(bgs).size === 3, bgs.join(' | '));
@@ -1646,18 +1649,38 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 300, id: 1 }] });
     for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 300 - i * 8, y: 300, id: 1 }] }); await p.waitForTimeout(40); }
     const mid = await p.$eval('.hl-pg[data-l="ja"]', e => e.style.transform);
+    const midBar = await p.evaluate(() => [document.querySelector('.hl-pill').style.transform, document.querySelector('meta[name="theme-color"]').content]);
+    ok('T94 拖动中页码长条跟着连续移动，状态栏颜色按比例过渡', /translateX\((?!2px)[\d.]+px\)/.test(midBar[0]) && !['#1e90ff', '#0b2a6b'].includes(midBar[1].toLowerCase()), JSON.stringify(midBar));
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(500);
     const back = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
     ok('T94 跟手：拖动时下一页跟着移进来；拖得不够松手回弹，不翻页、不响翻页音', /translateX\((3[0-4]\d|2\d\d)/.test(mid) && back.on === 0 && back.sfx === 0, JSON.stringify({ mid, back }));
     await drag(320, 120); await p.waitForTimeout(800);
-    const s1 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="ja"] .h-l.on')?.textContent, en: document.querySelector('.hl-pg[data-l="en"] .hello-txt').textContent, en2: document.querySelector('.hl-pg[data-l="en"]').style.filter, sfx: (window.__sfx || []).filter(x => x === 'hello-page').length, vib: window.__vib }));
+    const chime0 = await p.evaluate(() => (window.__sfx || []).filter(x => x === 'hello-chime').length);
+    const s1 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="ja"] .h-l.on')?.textContent, en: document.querySelector('.hl-pg[data-l="en"] .hello-txt').textContent, en2: document.querySelector('.hl-pg[data-l="en"]').style.filter, sfx: (window.__sfx || []).filter(x => x === 'hello-page').length, land: (window.__sfx || []).filter(x => x === 'hello-land').length, vib: window.__vib }));
     await p.screenshot({ path: '/tmp/wordgo-hello-ja.png' });
-    ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页音一次、震动 18ms', s1.on === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
-    await drag(320, 100); await p.waitForTimeout(800); await drag(320, 100); await p.waitForTimeout(800);
+    await p.waitForTimeout(2800); const chime1 = await p.evaluate(() => (window.__sfx || []).filter(x => x === 'hello-chime').length);
+    ok('T94 翻页后第一句欢迎词不响风铃，第二句淡入时响', chime1 === chime0 + 1, JSON.stringify({ chime0, chime1 }));
+    ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页「呼」一次、震动 18ms、落定「轻敲」一次', s1.on === 1 && s1.land === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
+    const chrome = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.backgroundColor]);
+    ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /rgb\(4, 20, 58\)/.test(chrome[1]), JSON.stringify(chrome));
+    // 逐帧检查：英语→日语、循环（韩语→英语）、往回翻时，除当前页和正在翻进来 / 退后的页以外，没有别的页露出来
+    const frames = async run => { await p.evaluate(() => { window.__fr = []; const f = () => { const vis = [...document.querySelectorAll('.hl-pg')].filter(x => x.style.visibility !== 'hidden'); window.__fr.push(vis.length); if (window.__fr.length < 120) requestAnimationFrame(f); }; requestAnimationFrame(f); }); await run(); await p.waitForTimeout(900); return p.evaluate(() => Math.max(...window.__fr)); };
+    const fA = await frames(() => drag(320, 100)), fB = await frames(() => drag(320, 100)), fC = await frames(() => drag(100, 320));
+    ok('T94 翻页时同一时刻最多两页可见（不会闪出第三页）', fA <= 2 && fB <= 2 && fC <= 2, JSON.stringify([fA, fB, fC]));
+    await drag(320, 100); await p.waitForTimeout(800);
     const s2 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
-    ok('T94 末页（韩语）再左滑不翻页', s2.on === 2 && s2.sfx === 2, JSON.stringify(s2));
+    ok('T94 三页循环：韩语页再左滑回到英语页（创始人 2026-12-16）', s2.on === 0 && s2.sfx === 5 && await p.evaluate(() => document.querySelector('.hl-pg[data-l="en"] .h-l.on')?.textContent) === 'Hello, English', JSON.stringify(s2));
+    await drag(80, 300); await p.waitForTimeout(800);
+    ok('T94 英语页右滑到韩语页', await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))) === 2);
     await drag(80, 300); await p.waitForTimeout(800);
     ok('T94 右滑回到日语页', await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))) === 1);
+    // 转过一圈后方向不反（创始人 09:27）：往前连翻 4 次页码 1→2→0→1→2，每次新页都从右边盖上来；往后连翻 4 次反过来
+    const seq = []; for (const [a, b2] of [[320, 100], [320, 100], [320, 100], [320, 100], [100, 320], [100, 320], [100, 320], [100, 320]]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a, y: 300, id: 1 }] }); for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a + (b2 - a) * i / 8, y: 300, id: 1 }] }); await p.waitForTimeout(16); }
+      const inc = await p.evaluate(() => [...document.querySelectorAll('.hl-pg')].filter(x => x.style.visibility !== 'hidden').map(x => +(/translateX\((-?[\d.]+)px/.exec(x.style.transform) || [0, 0])[1]));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(800);
+      seq.push([await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))), Math.max(...inc) > 100]); }
+    ok('T94 转过一圈后再翻方向不反：往前 2→0→1→2→0、往后 2→1→0→2', seq.map(x => x[0]).join() === '2,0,1,2,1,0,2,1' && seq.slice(0, 4).every(x => x[1]), JSON.stringify(seq));
     await p.click('#hello-start'); await p.waitForSelector('.onb h2', { timeout: 20000 });
     const q1 = await p.evaluate(() => ({ h: document.querySelector('.onb h2').textContent, lang: localStorage.getItem('wg_lang'), n: document.querySelectorAll('.onb-opt').length, last: document.querySelector('.onb-opt:last-of-type')?.textContent }));
     ok('T94 在日语页点 Start：换成日语，直接进日语的问题（不再出一次欢迎页）；每题最后一项「以后再说」', /日语基础/.test(q1.h) && q1.lang === 'ja' && q1.n === 6 && /以后再说/.test(q1.last), JSON.stringify(q1));
@@ -1667,6 +1690,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click('.onb-opt[data-i="2"]'); await p.waitForSelector('.onb h2:has-text("学习阶段")');
     ok('T94 「以后再说」不回答这一题，直接到下一题（多选题也有，在「下一步」上面）', /以后再说/.test(q2.later) && q2.next);
     await p.click('.onb-back'); await p.waitForSelector('.onb h2:has-text("时间")'); await p.click('.onb-skip'); await p.waitForSelector('.est-card', { timeout: 20000 });
+    const chrome2 = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.backgroundColor]);
+    ok('T94 离开欢迎页：状态栏颜色恢复、页面底色不再是欢迎页的', chrome2[0].toUpperCase() !== '#0B2A6B' && !chrome2[1], JSON.stringify(chrome2));
     const cj = (await idbAll(p)).find(x => x.id === 'wgconf_ja')?.data;
     ok('T94 右上「跳过」：跳过全部问题，直接进主页；已答的照用（每轮 20），没答的按默认（N5），「以后再说」的题不记答案', cj?.book === 'tag:n5' && cj.round === 20 && cj.onb.level === null && cj.onb.goals.length === 0 && cj.onb.stage === null, JSON.stringify(cj));
     ok('T94 没有脚本错误', !p.errors.length, p.errors.join(' | '));
@@ -1716,6 +1741,26 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click('.menu button[data-v="1"]'); await p.waitForTimeout(600);
     ok('T96 点按先确认，确认后调用 reset()', before === 0 && await p.evaluate(() => window.__resets) === 1);
     ok('T96 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  // T97 英语考试词库去掉更基础的考试已有的词（创始人 2026-12-16）：考研、托福、雅思、GRE 去掉中考、高考词；六级再去掉四级词；中考、高考、四级不变；学习进度不动
+  { const { c, p } = await ctx({ items: base([item('wgw', 'wgw_en_school', { n: 2, iv: 3, ef: 2.5, lap: 0, first: 1, due: 9e12 })]), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+    const n = await p.$$eval('.bookrow', a => Object.fromEntries(a.map(r => [r.dataset.id, +r.querySelector('.stats b').textContent])));
+    const ok1 = n['tag:zk'] === 1552 && n['tag:gk'] === 3576 && n['tag:cet4'] === 3810 && n['tag:cet6'] === 1743 && n['tag:ky'] === 2521 && n['tag:toefl'] === 5482 && n['tag:ielts'] === 3278 && n['tag:gre'] === 6908;
+    ok('T97 词库词数：六级 1743、考研 2521、托福 5482、雅思 3278、GRE 6908；中考、高考、四级不变', ok1, JSON.stringify(n));
+    const w = (await idbAll(p)).find(x => x.id === 'wgw_en_school');
+    ok('T97 学习进度不动', w?.data.n === 2 && w.data.iv === 3);
+    await c.close(); }
+  // T99 选择词库（#126）：最上面「当前词库」（使用中、不能点），下面「其他词库」（选择）；没有「详情」；点「选择」换词库并回到来的页面
+  { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.est-card'); await p.evaluate(() => { location.hash = '#/lex'; }); await p.waitForSelector('.bookrow');
+    const v = await p.evaluate(() => ({ heads: [...document.querySelectorAll('.section-title')].map(x => x.textContent), cur: [...document.querySelectorAll('.bookrow.cur')].map(x => [x.querySelector('h3').textContent.trim(), x.querySelector('.bk-pick').textContent, x.querySelector('.bk-pick').disabled]), first: document.querySelector('.bookrow').dataset.id, dup: document.querySelectorAll('.bookrow[data-id="tag:cet4"]').length, detail: /详情/.test(document.querySelector('#view').textContent), pick: document.querySelector('.bookrow:not(.cur) .bk-pick').textContent }));
+    await p.screenshot({ path: '/tmp/wordgo-lex.png' });
+    ok('T99 「当前词库」单独一块在最上面（使用中、不能点），下面「其他词库」不重复；没有「详情」', v.heads.slice(0, 2).join() === '当前词库,其他词库' && v.cur.length === 1 && v.cur[0][0] === '四级词汇' && v.cur[0][1] === '使用中' && v.cur[0][2] && v.first === 'tag:cet4' && v.dup === 1 && !v.detail && v.pick === '选择', JSON.stringify(v));
+    await p.click('.bookrow[data-id="tag:cet6"] .bk-pick'); await p.waitForSelector('.est-card');
+    const cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T99 点「选择」：换成该词库，回到主页', cf.book === 'tag:cet6' && /六级/.test(await p.textContent('.book-name')) && ['', '#/'].includes(await p.evaluate(() => location.hash)), JSON.stringify({ book: cf.book, name: await p.textContent('.book-name'), h: await p.evaluate(() => location.hash) }));
+    ok('T99 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T84b 减少动态效果：欢迎页两句直接显示，不轮换
   { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' } });
@@ -2097,8 +2142,15 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   { const JA = { rows: Array.from({ length: 40 }, (_, i) => [['ねこ', 'いぬ', 'みず', 'やま', 'かわ', 'そら', 'はな', 'くるま', 'ほん', 'いえ'][i % 10] + (i >= 10 ? i : ''), '', 'n. 词' + i, 0, i + 1, 'n', '']) };
     const jaRoute = async c => { await c.route(/\/wordgo\/data\/ja\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(JA) })); await c.route(/\/wordgo\/data\/ja-fake\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' })); await c.route(/\/wordgo\/data\/ko(-fake)?\.json/, r => r.fulfill({ status: 404, body: '' })); };
     // #104：新语言第一次进入先出欢迎页和 4 个问题，没有语言按钮；先全部跳过回主页
-    const skipOnb = async p => { if (await p.waitForSelector('.hello, #lang-btn', { timeout: 15000 }).then(() => p.$('.hello')).catch(() => null)) { await p.click('#hello-start'); await p.waitForSelector('.onb-skip'); await p.click('.onb-skip'); } };
-    const pickLang = async (p, name) => { await skipOnb(p); await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.menu'); await p.click(`.menu button:has-text("${name}")`); await p.waitForTimeout(600); };
+    const skipOnb = async p => { const el = await p.waitForSelector('.hello, .onb-skip, #lang-btn', { timeout: 15000 }).catch(() => null); if (!el) return;
+      if (await p.$('.hello')) { await p.click('#hello-start'); await p.waitForSelector('.onb-skip'); } if (await p.$('.onb-skip')) await p.click('.onb-skip'); };
+    // 左上角语言按钮 → 三页欢迎页（#121）：拖到目标语言页，点 Start
+    const helloTo = async (p, name) => { const want = ['英语', '日语', '韩语'].indexOf(name);
+      for (let k = 0; k < 4; k++) { const cur = await p.evaluate(() => [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))); if (cur === want) break;
+        const vw = await p.evaluate(() => innerWidth), [a, b] = cur < want ? [vw * 0.8, vw * 0.1] : [vw * 0.1, vw * 0.8];
+        await p.mouse.move(a, 300); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(a + (b - a) * i / 8, 300); await p.mouse.up(); await p.waitForTimeout(800); }
+      await p.click('#hello-start'); };
+    const pickLang = async (p, name) => { await skipOnb(p); await p.waitForSelector('#lang-btn'); await p.click('#lang-btn'); await p.waitForSelector('.hello'); await helloTo(p, name); await p.waitForTimeout(900); };
     const lsGet = (p, k) => p.evaluate(k => localStorage.getItem(k), k);
     const wgcJ = item('wgc', 'wgc_j1', { name: '日语自建', lang: 'ja', words: ['ねこ', 'いぬ', 'みず'], m: {}, at: 2 });
     const wgcE = item('wgc', 'wgc_e1', { name: '英语自建', lang: 'en', words: ['apple', 'book'], m: {}, at: 1 });
@@ -2115,7 +2167,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       // #104 起新语言第一次进入先出欢迎页和 4 个问题：全部跳过后回主页
       await skipOnb(p); await p.waitForSelector('#lang-btn');
       ok('T50 切到日语：wg_lang=ja，按钮显示「日语」；没有日语测试结果时先提示词汇量测试', (await lsGet(p, 'wg_lang')) === 'ja' && (await p.textContent('#lang-btn')).includes('日语') && /词汇量测试|还未测试/.test(await p.textContent('#view')));
-      ok('T50 切换菜单里当前语言打勾', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.menu'); const t = await p.$$eval('.menu button', b => b.map(x => x.textContent)); await p.click('.menu button:has-text("取消")'); return t.includes('✓ 日语') && t.includes('英语') && t.includes('韩语'); })());
+      ok('T50 左上角语言按钮：回到欢迎页、停在当前语言（日语）页；返回回到主页、语言不变（#121）', await (async () => { await p.click('#lang-btn'); await p.waitForSelector('.hello'); const on = await p.evaluate(() => [location.hash, [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on'))]); await p.goBack(); await p.waitForSelector('#lang-btn'); return on[0] === '#/hello/pick' && on[1] === 1 && (await lsGet(p, 'wg_lang')) === 'ja' && !(await p.$('.hello')); })());
       await pickLang(p, '韩语');
       ok('T50 还没有词库的语言（韩语）：显示「暂无词库」，不报错', /暂无词库/.test(await p.textContent('#view')) && !p.errors.length, p.errors.join('|'));
       await pickLang(p, '英语'); await p.waitForSelector('.est-card');
@@ -2381,9 +2433,9 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
           await p.tap('[data-list="total"]'); await p.waitForSelector('.lsheet .wsheet-bar'); await p.waitForTimeout(400);
           const bar = await p.evaluate(() => { const b = document.querySelector('.lsheet .wsheet-bar').getBoundingClientRect(), s = document.querySelector('.lsheet').getBoundingClientRect(); return { mid: b.left + b.width / 2, smid: s.left + s.width / 2 }; });
           ok('T88 清单弹层顶部小横条居中（R100-3）', Math.abs(bar.mid - bar.smid) < 2, JSON.stringify(bar));
-          await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow a.btn');
-          const d = await p.$eval('.bookrow a.btn', a => { const r = a.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(a); const t = rg.getBoundingClientRect(); return { b: r.top + r.height / 2, t: t.top + t.height / 2 }; });
-          ok('T88 词库列表「详情」文字垂直居中（R100-2）', Math.abs(d.b - d.t) < 2, JSON.stringify(d));
+          await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow .bk-pick:not(:disabled)');
+          const d = await p.$eval('.bookrow .bk-pick:not(:disabled)', a => { const r = a.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(a); const t = rg.getBoundingClientRect(); return { b: r.top + r.height / 2, t: t.top + t.height / 2 }; });
+          ok('T88 词库列表「选择」文字垂直居中（R100-2）', Math.abs(d.b - d.t) < 2, JSON.stringify(d));
         }
         await c.close();
       }
