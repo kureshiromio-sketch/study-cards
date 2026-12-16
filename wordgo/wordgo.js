@@ -338,7 +338,7 @@ const IRREG = { am: "be", are: "be", is: "be", was: "be", were: "be", been: "be"
   an: "a", children: "child", men: "man", women: "woman", people: "person", feet: "foot", teeth: "tooth", mice: "mouse", better: "good", best: "good", worse: "bad", worst: "bad" };
 // 各语言的词库各下载一次，切换回来不重新下载；dict 指向当前语言的词库（只在 switchLang 里换）
 // 词库文件 data/<语言>.json 和 data/<语言>-fake.json；还没有词库的语言（服务器返回 404）记为 missing，首页显示「暂无词库」
-const newDict = () => ({ ready: false, missing: false, byWord: new Map(), list: [], forms: new Map(), fakes: [], pools: null, pop: null, byHead: new Map() });
+const newDict = () => ({ ready: false, missing: false, byWord: new Map(), list: [], forms: new Map(), fakes: [], pools: null, pop: null, byHead: new Map(), fam: null });
 const dicts = { [curLang]: newDict() };
 let dict = dicts[curLang];
 const lex = { has: w => dict.byWord.has(w), forms: w => dict.forms.get(w) || [] };
@@ -347,7 +347,7 @@ function loadDict(L = curLang) {
   const dict = dicts[L] ||= newDict();
   return dictPromises[L] ||= (async () => {
     const get404 = r => { if (r.status === 404) return null; if (!r.ok) throw new Error("词库下载失败（" + r.status + "）"); return r.json(); };
-    const [d, f] = await Promise.all([fetch(`data/${L}.json`).then(get404), fetch(`data/${L}-fake.json`).then(get404)]);
+    const [d, f, fm] = await Promise.all([fetch(`data/${L}.json`).then(get404), fetch(`data/${L}-fake.json`).then(get404), L === "en" ? fetch("data/en-fam.json").then(get404).catch(() => null) : null]);
     if (!d) { Object.assign(dict, { missing: true, ready: true, pools: C.BANDS.map(() => []), pop: V2.population(C.BANDS.map(() => [])) }); return; }
     for (const [w, ph, mean, tags, rank, pos, forms, hz] of d.rows) {
       const e = { w, ph, mean: C.normPos(mean).replace(/\.{3,}/g, "…"), tags, rank, pos, forms: forms ? forms.split(" ") : [], hz: hz || "" };
@@ -363,6 +363,7 @@ function loadDict(L = curLang) {
       if (L === "ja") for (const e of dict.list) add(e.ph, e.w);
     }
     dict.fakes = f || [];
+    if (fm) loadFam(dict, fm);
     // 测验抽样的总体：每个词频段里的普通词（和计算词汇量时用的 N_b 是同一批词）
     const pe = C.BANDS.map(([a, b]) => dict.list.filter(e => e.rank >= a && e.rank <= b && e.w.length > 2 && !e.w.includes("-") && !["abbr", "int", "art"].includes(e.pos)));
     dict.pools = pe.map(p => p.map(e => e.w));
@@ -977,9 +978,27 @@ const FREQ_BOOKS = [1000, 3000, 5000, 10000];
 const NO_RANK = 100000; // 日韩词库里 rank ≥ 100000 = 没有词频数据
 // 英语考试词库去掉更基础的考试已有的词（创始人 2026-12-16）：考研、托福、雅思、GRE 去掉中考、高考词；六级再去掉四级词。中考、高考、四级不变。只改词库里有哪些词，学习进度不动
 const EN_EXCL = { cet6: 0b111, ky: 0b11, toefl: 0b11, ielts: 0b11, gre: 0b11 };
+// 词频背单词（#130）：BNC/COCA 词族表 1～14 级（data/en-fam.json，wordgo/tools/build-fam-books.mjs 生成），一个词族一张卡（词头），按级别、词频排。
+// 四个阶段 13 册：基础 1～3 级 2 册、进阶 4～6 级 4 册、高阶 7～10 级 5 册、超高手 11～14 级 2 册；同一阶段里的词族平均分到各册。
+// 词头不在 en.json 的（friday、north 等）用题库的释义补进 byWord（不进 dict.list，不改变词汇量测试的总体）
+const FAM_STAGES = [["基础", 1, 3, 2], ["进阶", 4, 6, 4], ["高阶", 7, 10, 5], ["超高手", 11, 14, 2]];
+const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n; for (let i = 0; i < n; i++) FAM_BOOKS.push({ id: "fam:" + ++k, name: n > 1 ? `${st}阶段 ${i + 1}` : `${st}阶段`, fam: { a, b, n, i }, range: `词频第 ${((a - 1) * 1000 + i * per + 1).toLocaleString()}–${((a - 1) * 1000 + (i + 1) * per).toLocaleString()} 个词族` }); } }
+function loadFam(d, fm) {
+  const rows = [], members = new Map();
+  for (const [w, lv, fam, ph, mean, pos, rank] of fm.rows) {
+    rows.push({ w, lv });
+    if (fam) members.set(w, fam.split(" "));
+    if (!d.byWord.has(w) && mean) d.byWord.set(w, { w, ph: ph || "", mean: C.normPos(mean), tags: 0, rank: rank || 1e6, pos: pos || "other", forms: [], hz: "", fam: true });
+  }
+  d.fam = { rows, members };
+}
+const famRows = b => { const { a, b: z, n, i } = b.fam; const all = dict.fam?.rows.filter(r => r.lv >= a && r.lv <= z) || []; const per = Math.ceil(all.length / n); return all.slice(i * per, (i + 1) * per).map(r => r.w); };
+const famMembers = w => dict.fam?.members.get(w) || [];
+const isFamBook = id => String(id || "").startsWith("fam:");
 function books() {
   const out = tagsOf(curLang).map(([t, name], i) => ({ id: "tag:" + t, name: curLang === "ja" ? name : name + "词汇", bit: 1 << i, excl: curLang === "en" ? EN_EXCL[t] || 0 : 0 }));
   if (curLang !== "en") for (const n of FREQ_BOOKS) out.push({ id: "freq:" + n, name: `常用 ${n.toLocaleString()} 词`, top: n });
+  if (curLang === "en" && dict.fam) out.push(...FAM_BOOKS);
   if (vbOn() && vocabCards().length) out.unshift({ id: "my", name: "我的单词本" });
   for (const c of wgcList().sort((a, b) => (b.data.at || 0) - (a.data.at || 0))) out.push({ id: c.id, name: c.data.name, custom: true });
   return out;
@@ -994,6 +1013,7 @@ function bookEntries(id) {
   if (wordsCache.has(b.id)) return wordsCache.get(b.id);
   let out;
   if (b.bit) out = dict.list.filter(e => (e.tags & b.bit) && !(e.tags & b.excl)).map(e => ({ w: e.w, raw: e.w, inDict: true }));
+  else if (b.fam) out = famRows(b).map(w => ({ w, raw: w, inDict: true }));
   else if (b.top) out = dict.list.filter(e => e.rank <= b.top && e.rank < NO_RANK).sort((x, y) => x.rank - y.rank).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else {
     const raw = b.id === "my" ? vocabCards().map(c => [String(c.data.q || ""), cardWord(c)]) : (get(b.id)?.data.words || []).map(r => [r, toWord(r)]);
@@ -1149,6 +1169,28 @@ function jaReadingDistractors(w, right) {
   return out;
 }
 // render(ctx) 返回 false 表示这个词出不了这种题（比如找不到可靠的干扰项），会换别的题型
+// 选择题作答反馈（#128 ⑤，照试玩页）：从手指点的位置铺开颜色（答对 #1FA971 / 答错 #C2333D，340ms），120ms 后文字变白，其他选项变淡（答错时正确项不变淡）；
+// 答对：白色勾号描线（220ms 后 260ms）+ 轻轻放大回弹；答错：横晃一下，300ms 后正确项绿色边框 + 光圈闪两次。减少动态效果时只变色
+function optFeedback(box, btn, ok, ev) {
+  const rm = reduceMotion(), col = ok ? "#1FA971" : "#C2333D";
+  btn.classList.add(ok ? "ok-pick" : "wrong");
+  $$(".opt", box).forEach(o => { if (o !== btn && !(o.classList.contains("right") && !ok)) o.classList.add("dim2"); });
+  const r = btn.getBoundingClientRect();
+  const x = ev?.clientX ? ev.clientX - r.left : r.width / 2, y = ev?.clientY ? ev.clientY - r.top : r.height / 2;
+  const R = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+  const f = document.createElement("i"); f.className = "fill"; f.style.cssText = `left:${x - R}px;top:${y - R}px;width:${R * 2}px;height:${R * 2}px;background:${col}`; btn.prepend(f);
+  if (rm) { f.style.transform = "none"; btn.classList.add(ok ? "okw" : "badw"); }
+  else { f.animate?.([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 340, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }); setTimeout(() => btn.classList.add(ok ? "okw" : "badw"), 120); }
+  if (ok) {
+    btn.insertAdjacentHTML("beforeend", `<svg class="ck mk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`);
+    const pth = $(".ck path", btn);
+    if (rm) pth.style.strokeDashoffset = 0;
+    else { pth.animate?.([{ strokeDashoffset: 30 }, { strokeDashoffset: 0 }], { duration: 260, delay: 220, easing: "ease-out", fill: "forwards" }); btn.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.03)", offset: 0.5 }, { transform: "scale(1)" }], { duration: 360, delay: 80, easing: "ease-out" }); }
+  } else {
+    if (!rm) btn.animate?.([{ transform: "translateX(0)" }, { transform: "translateX(-4px)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" }], { duration: 260 });
+    setTimeout(() => $(".opt.right", box)?.classList.add("hint"), rm ? 0 : 300);
+  }
+}
 const QTYPES = {
   choice: {
     name: "选择释义",
@@ -1163,10 +1205,12 @@ const QTYPES = {
       const fits = x => x.w !== ctx.w && (!grp || x.mean.split("\n").some(l => C.posGroup(C.posTag(l)) === grp));
       const near = shuffle(bookWords(conf().book).map(w => dict.byWord.get(w)).filter(x => x && fits(x)).slice(0, 4000)).slice(0, 40).map(x => x.w);
       if (near.length < 20) near.push(...shuffle(dict.list.filter(x => fits(x) && Math.abs(x.rank - Math.min(e.rank, 30000)) < 4000).map(x => x.w)).slice(0, 40));
-      const ds = C.choiceDistractors(right, rights, near.map(w => entry(w).mean));
+      // 选项只显示中文意思、不带词性（创始人 2026-12-16）：去掉词性后和正确项或别的选项一样的干扰项不用，换下一个
+      const seen = new Set([C.stripPos(right)]), ds = [];
+      for (const d of C.choiceDistractors(right, rights, near.map(w => entry(w).mean), 8)) { const t = C.stripPos(d); if (!t || seen.has(t)) continue; seen.add(t); ds.push(d); if (ds.length === 3) break; }
       if (ds.length < 3) return false;
       const opts = shuffle([right, ...ds]);
-      ctx.el.innerHTML = `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="n">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+      ctx.el.innerHTML = `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}" data-pos="${esc(C.posTag(o))}"><span class="n">${"ABCD"[i]}</span><span>${esc(C.stripPos(o))}</span></button>`).join("")}</div>
         <div class="row qx"><button class="ghost small" data-x="dunno">不认识</button><button class="ghost small" data-x="skip">跳过</button></div>`;
       ctx.el.onclick = ev => {
         if (ctx.el.dataset.done) return;
@@ -1175,7 +1219,7 @@ const QTYPES = {
         const btn = ev.target.closest(".opt"); if (!btn) return; ctx.el.dataset.done = 1;
         const ok = opts[+btn.dataset.i] === right;
         $$("button", ctx.el).forEach(b2 => { b2.disabled = true; if (opts[+b2.dataset.i] === right) b2.classList.add("right"); });
-        if (!ok) btn.classList.add("wrong");
+        optFeedback(ctx.el, btn, ok, ev);
         ctx.done(ok ? 3 : 1, true, { right, ans: right, picked: ok ? "" : opts[+btn.dataset.i] });
       };
     },
@@ -1203,7 +1247,7 @@ const QTYPES = {
         const btn = ev.target.closest(".opt"); if (!btn) return; fin();
         const ok = opts[+btn.dataset.i] === right;
         $$("button", ctx.el).forEach(b2 => { b2.disabled = true; if (opts[+b2.dataset.i] === right) b2.classList.add("right"); });
-        if (!ok) btn.classList.add("wrong");
+        optFeedback(ctx.el, btn, ok, ev);
         ctx.done(ok ? 3 : 1, true, { ans: right, picked: ok ? "" : opts[+btn.dataset.i] });
       };
     },
@@ -1404,6 +1448,15 @@ function stampNav() {
 }
 // 换掉当前这一页（不新增记录）：跳转、纠正网址用
 function replaceHash(h) { return hq(() => { pendingIdx = navIdx; location.replace(h); }); }
+// 回到主页并退掉中间的记录（#126：选完词库直接回主页，返回键不再回到学习计划页、选择词库页）：后退到第一条记录，那条不是主页就换成主页
+function goHome() {
+  return hq(() => new Promise(res => {
+    const toHome = () => { if (!/^#?\/?$/.test(location.hash)) { pendingIdx = 0; location.replace("#/"); } res(); };
+    const i = history.state?.i ?? 0;
+    if (i > 0 && navIdx > 0) { const t = setTimeout(toHome, 500); addEventListener("popstate", () => { clearTimeout(t); setTimeout(toHome, 0); }, { once: true }); history.go(-i); }
+    else { pendingIdx = navIdx; location.replace("#/"); res(); }
+  }));
+}
 function goBack(fallback) { return hq(() => { if (navIdx > 0 && (history.state?.i ?? 0) > 0) history.back(); else { pendingIdx = navIdx; location.replace(fallback); } }); }
 // 从弹层里跳到别的页面：用新页面换掉弹层那条记录，返回时直接回到打开弹层的页面
 function sheetNav(h) { return hq(() => { pendingIdx = navIdx + 1; location.replace(h); }); }
@@ -1422,7 +1475,7 @@ function trackSheet(close) {
 }
 // 底部弹层统一动效：遮罩 200ms 淡入、弹层 320ms 滑入（轻微回弹，CSS）；关闭 200ms 滑出；减少动态效果时直接显示、直接去掉
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-function fadeOutMenu(m) { m.classList.add("menu-out"); m.onclick = null; if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 200); }
+function fadeOutMenu(m) { m.classList.add("menu-out"); m.onclick = null; if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 260); }
 // 下滑关闭：内容已在最顶上（或从把手处拉）时跟手下移，松手超过 80px 关闭，否则弹回
 function swipeClose(sh, scroller, done) {
   let sy = null, dy = 0;
@@ -1498,7 +1551,7 @@ function openListSheet(kind, bookId) {
   let rel = null;
   const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
     m.className = "wsheet-mask-out list-mask"; sh.className = "wsheet-out lsheet"; m.onclick = null;
-    if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 200);
+    if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 260);
     openBoxes.delete(done); if (closeSheet === done) closeSheet = null; if (popped !== true) rel?.(); };
   openBoxes.add(done); closeSheet = done;
   document.body.appendChild(m);
@@ -1777,11 +1830,10 @@ const VT_PAGES = [
   { t: "开始测试", ill: `<div class="vti-ill ill6">${vtChar()}</div>`,
     b: `<div class="vti-pick"><b>基础测试</b><p>${VT_DESC.quick}</p><button class="big" data-m="quick">开始基础测试</button></div><div class="vti-pick"><b>进阶测试</b><p>${VT_DESC.full}</p><button class="big" data-m="full">开始进阶测试</button></div>` },
 ];
-// 翻页音：先用 A「纸页轻刷」（带通噪声 0.14s，2400→900 Hz，Q 1.2，峰值 0.09，安卓震动 6ms），跟音效音量
+// 翻页音（#128 例外，创始人 2026-12-16 要留）：A「纸页轻刷」（带通噪声 0.14s，2400→900 Hz，Q 1.2，峰值 0.09，安卓震动 6ms），跟音效音量
 function pageSnd() {
   try {
     if (navigator.vibrate) try { navigator.vibrate(6); } catch {}
-    if (!SFX_ON.has("page")) return; // #128：只在学习结果处出声，翻页不响（只留震动）
     const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
     window.__sfx = (window.__sfx || []).concat("page");
     if (!vol || !AC) return;
@@ -1915,19 +1967,22 @@ function showTestItem() {
   if (!it) return finishTest();
   const pct = Math.min(98, Math.round(cur.T.ans.length / cur.T.max * 100));
   V().innerHTML = `<div class="progress"><div style="width:${pct}%"></div></div>
-    <div class="card test-card"><div class="test-word">${esc(it.w)}</div><div id="test-ask"></div></div>`;
+    <div class="card test-card t-in"><div class="test-word">${esc(it.w)}</div><div id="test-ask"></div></div>`;
   if (cur.stage && cur.stage.n === it.n) return showVerify(it);
   const ask = $("#test-ask");
   ask.innerHTML = `<div class="rate2"><button data-y="1" class="ok">认识</button><button data-y="0" class="danger">不认识</button></div>`;
   ask.onclick = ev => {
-    const b = ev.target.closest("button[data-y]"); if (!b || test !== cur || cur.T.pending !== it) return;
-    const yes = b.dataset.y === "1"; sfx("click");
-    if (yes && !it.fake && it.verify) {
-      const v = verifyOpts(it);
-      if (!v) return record(cur, it, true, "unavailable"); // 找不到可靠的干扰项：不抽查，如实记录
-      cur.stage = { n: it.n, ...v }; saveTest(); return showVerify(it);
-    }
-    record(cur, it, yes);
+    const b = ev.target.closest("button[data-y]"); if (!b || test !== cur || cur.T.pending !== it || ask.dataset.picked) return;
+    const yes = b.dataset.y === "1";
+    testPick(ask, b, () => {
+      if (test !== cur || cur.T.pending !== it) return;
+      if (yes && !it.fake && it.verify) {
+        const v = verifyOpts(it);
+        if (!v) return record(cur, it, true, "unavailable"); // 找不到可靠的干扰项：不抽查，如实记录
+        cur.stage = { n: it.n, ...v }; saveTest(); return showVerify(it);
+      }
+      record(cur, it, yes);
+    });
   };
 }
 // 抽查题：选项由测验种子和题号决定（刷新后选项和顺序都不变）
@@ -1945,11 +2000,18 @@ function showVerify(it) {
   const cur = test; const st = cur.stage;
   const opts = [...st.opts, "不确定"];
   $("#test-ask").innerHTML = `<div class="ask">请选择该单词的释义</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>`;
-  $("#test-ask").onclick = ev => {
-    const b = ev.target.closest(".opt"); if (!b || test !== cur || cur.T.pending !== it) return;
+  const ask = $("#test-ask"); delete ask.dataset.picked; ask.classList.remove("t-in"); void ask.offsetWidth; ask.classList.add("t-in");
+  ask.onclick = ev => {
+    const b = ev.target.closest(".opt"); if (!b || test !== cur || cur.T.pending !== it || ask.dataset.picked) return;
     const i = +b.dataset.i; const ver = i === st.opts.length ? "uncertain" : st.opts[i] === st.right ? "correct" : "wrong";
-    sfx(ver === "correct" ? "correct" : "wrong"); record(cur, it, true, ver);
+    testPick(ask, b, () => { if (test === cur && cur.T.pending === it) record(cur, it, true, ver); });
   };
+}
+// 词汇量测试每题（#128 ⑥）：静音、不提示对错；点的那项底色闪浅蓝、轻震 6ms，180ms 后换下一题（下一题从右 30px 淡入）
+function testPick(ask, b, go) {
+  ask.dataset.picked = 1; b.classList.add("t-pk");
+  try { navigator.vibrate?.(6); } catch {}
+  setTimeout(go, 180);
 }
 function record(cur, it, yes, ver) {
   if (!V2.answerV2(cur.T, it, yes, ver)) return; // 重复点击、过期的按钮：不计分
@@ -2028,7 +2090,7 @@ async function booksView(g) {
       // 同一个词可能有几张卡（刷题 App 加的写法不同）：都移出，否则这个词还会留在单词本里。只改单词本，不动学习进度和例句
       const ids = vocabCards().filter(c => words.has(cardWord(c))).map(c => c.id);
       inCtx(c0, () => remove(ids));
-      sfx("correct"); toast(`已移出 ${words.size} 个单词`);
+      toast(`已移出 ${words.size} 个单词`);
       vbExitEdit();
     };
     V().onclick = ev => {
@@ -2117,12 +2179,19 @@ document.addEventListener("click", ev => {
   const open = settings.meanOpen;
   for (const sec of $$(".ws-mean")) { const b = $(".mean-eye", sec), m = $(".mean-more", sec); if (!b || !m) continue; m.hidden = !open; b.innerHTML = open ? ICON.eyeOn : ICON.eyeOff; b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-label", open ? "隐藏词典释义" : "显示词典释义"); }
 });
+// 词频背单词（#130）：一个词族一张卡，卡上列出同族词（最多 8 个）
+function famHTML(w) {
+  if (!isFamBook(conf().book)) return "";
+  const m = famMembers(w); if (!m.length) return "";
+  return `<div class="wsec ws-fam muted">同族词：${m.slice(0, 8).map(esc).join("、")}${m.length > 8 ? ` 等 ${m.length} 个` : ""}</div>`;
+}
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
   return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>
     ${acts ? `<div class="word-acts">${acts}</div>` : ""}
     <div class="wgrp">
       ${meanSecHTML(e, o)}
+      ${famHTML(w)}
       ${kanjiHTML(w)}
       <div class="wnotes" data-w="${esc(w)}"></div>
       ${o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`}
@@ -2247,7 +2316,7 @@ function openWordSheet(tk, guard) {
   let rel = null;
   const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
     const sh = $(".wsheet", m); m.className = "wsheet-mask-out"; if (sh) sh.className = "wsheet-out"; m.onclick = null;
-    if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 200);
+    if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 260);
     openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); if (popped !== true) rel?.(); };
   openBoxes.add(done); closeSheet = done;
   m.onclick = e => { if (e.target === m && !guard?.blocks(e)) done(); }; // 松手带出的点击落在遮罩上，不算点遮罩关闭
@@ -2282,6 +2351,7 @@ async function wordView(g, raw) {
 }
 
 // ---------- 选择词库（首页当前词库的「⋯」）----------
+let lexTab = ""; // 选择词库页停在哪一类：exam / fam（#130），这次打开 App 期间记住
 async function lexView(g) {
   setTop("#/plan", "选择词库"); setTab("home");
   if (!(await needDict(g))) return;
@@ -2292,19 +2362,27 @@ async function lexView(g) {
       <div class="stats"><span>总数 <b>${st.total}</b></span><span>学习中 <b>${st.learning}</b></span><span>已掌握 <b>${st.mastered}</b></span><span>未学习 <b>${st.left + st.skip}</b></span>${st.removed ? `<span>已去除 <b>${st.removed}</b></span>` : ""}</div></div>
       ${on ? `<button class="small bk-pick" disabled>使用中</button>` : `<button class="ghost small bk-pick">选择</button>`}</div>`; };
   const bs = books(), curB = bs.find(b => b.id === cur);
-  V().innerHTML = `${curB ? `<div class="section-title">当前词库</div>${row(curB)}` : ""}
-    <div class="section-title">其他词库</div>${bs.filter(b => b.id !== cur).map(row).join("")}
+  // 英语：顶部切换「考试背单词 / 词频背单词」（#130）；默认停在当前词库所在的那一类
+  const hasFam = bs.some(b => b.fam);
+  if (!hasFam) lexTab = "exam"; else if (!lexTab) lexTab = isFamBook(cur) ? "fam" : "exam";
+  const others = bs.filter(b => b.id !== cur && (!hasFam || (lexTab === "fam") === !!b.fam));
+  const famRow = b => row(b).replace("</h3>", `</h3><div class="muted bk-range">${esc(b.range)}</div>`);
+  V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">考试背单词</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">词频背单词</button></div>` : ""}
+    ${curB ? `<div class="section-title">当前词库</div>${curB.fam ? famRow(curB) : row(curB)}` : ""}
+    ${lexTab === "fam" ? FAM_STAGES.map(([st]) => { const list = others.filter(b => b.name.startsWith(st + "阶段")); return list.length ? `<div class="section-title">${st}阶段</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">按 BNC/COCA 词族表（Nation, 2017）的词频排列，一个词族一张卡</p>`
+      : `<div class="section-title">其他词库</div>${others.map(row).join("")}
     <div class="section-title">新建词库</div>
     <div class="card"><label>名称</label><input id="cb-name">
       <label>单词</label><textarea id="cb-words" rows="5" placeholder="abandon&#10;give up = 放弃&#10;photosynthesis = 光合作用"></textarea>
-      <button id="cb-add" style="width:100%;margin-top:10px">创建</button><p class="muted" id="cb-msg"></p></div>`;
+      <button id="cb-add" style="width:100%;margin-top:10px">创建</button><p class="muted" id="cb-msg"></p></div>`}`;
+  $$(".lex-tabs button").forEach(t => t.onclick = () => { if (lexTab === t.dataset.t) return; lexTab = t.dataset.t; lexView(g); });
   V().onclick = ev => {
     if (ev.target.closest("a")) return;
     const row = ev.target.closest(".bookrow"); if (!row || row.classList.contains("cur")) return;
     if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast("已切换"); topUp(); } // 换词库：立即为新词库接下来的词准备例句
-    goBack("#/plan"); // 选完回到来的页面（学习计划页的「更换」或主页的「跳过」）
+    goHome(); // 选完直接回主页（创始人 2026-12-16），返回键不再回到学习计划页、选择词库页
   };
-  $("#cb-add").onclick = () => {
+  if ($("#cb-add")) $("#cb-add").onclick = () => {
     const name = $("#cb-name").value.trim() || "自定义词库";
     const { words, m } = parseWordList($("#cb-words").value);
     if (!words.length) { $("#cb-msg").textContent = "请输入单词"; return; }
@@ -2313,7 +2391,7 @@ async function lexView(g) {
     setConf({ book: id });
     toast(`已创建（${words.length} 条）`);
     topUp();
-    goBack("#/plan"); // 新建后直接作为当前词库，回到来的页面
+    goHome(); // 新建后直接作为当前词库，回主页
   };
 }
 
@@ -2402,7 +2480,7 @@ async function removeView(g, id) {
       if (!sel.size) return;
       const c0 = store.ctx(), n = sel.size;
       inCtx(c0, () => saveRemoved(b.id, [...removedFor(b.id), ...sel]));
-      sfx("done"); toast(`已去除 ${n} 个`); goBack("#/book/" + encodeURIComponent(b.id)); return;
+      toast(`已去除 ${n} 个`); goBack("#/book/" + encodeURIComponent(b.id)); return;
     }
   };
   V().onchange = ev => {
@@ -2487,18 +2565,29 @@ function showStudy() {
   window.scrollTo(0, 0);
 }
 let slideIn = ""; // 换卡后新卡从哪边滑入：next = 从右边，prev = 从左边
-function studyMove(d) {
+// 学习卡片翻页 / 下一个（#128 ④）：当前卡向左（上一张向右）飞出并微微倾斜，下一张从下面浮上来。减少动态效果时直接切换
+function flyCard(c, d, fromX = 0) {
+  if (!c || reduceMotion() || !c.animate) return;
+  const r = c.getBoundingClientRect(), k = c.cloneNode(true);
+  k.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); k.removeAttribute("id"); k.classList.remove("in-next", "in-prev"); k.classList.add("fly-out"); k.setAttribute("aria-hidden", "true");
+  k.style.cssText = `position:fixed;left:${r.left - fromX}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:6;pointer-events:none;transition:none;box-sizing:border-box`;
+  document.body.append(k);
+  const W = r.width, sg = d > 0 ? -1 : 1;
+  k.animate([{ transform: `translateX(${fromX}px) rotate(${fromX * 0.03}deg)`, opacity: 1 }, { transform: `translateX(${sg * W * 1.15}px) rotate(${sg * 6}deg)`, opacity: 0.6 }], { duration: 300, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" }).onfinish = () => k.remove();
+  setTimeout(() => k.remove(), 400);
+}
+function studyMove(d, fromX = 0) {
   if (!sess || sess.phase !== "study") return;
   const i = sess.si + d;
   if (i < 0) return;
-  sfx("navigate"); slideIn = d > 0 ? "next" : "prev";
+  flyCard($(".study-card"), d, fromX); slideIn = d > 0 ? "next" : "prev";
   if (i >= sess.study.length) sess.phase = "quiz"; else sess.si = i;
   saveSess(sess.book, sess); showCard();
 }
 // 左滑下一张、右滑上一张（与刷题 App 一致）；刷题段只有答题后左滑进入下一个
-function onSwipe(dir) {
+function onSwipe(dir, fromX = 0) {
   if (view.name !== "learn" || !sess || $(".menu")) return;
-  if (sess.phase === "study") studyMove(dir === "next" ? 1 : -1);
+  if (sess.phase === "study") studyMove(dir === "next" ? 1 : -1, fromX);
   else if (dir === "next") $("#next")?.click();
 }
 // 出题用的例句：优先学习段没展示过的，其中出现次数最少的（次数相同按原顺序）
@@ -2509,6 +2598,7 @@ function pickSentence(w) {
   return pool.reduce((b, t) => ((uses[t.en] || 0) < (uses[b.en] || 0) ? t : b));
 }
 // 刷题段
+let quizIn = false;
 function showQuiz() {
   const my = ++cardGen;
   if (curLang === "ja") loadJaKanji(); // 读音题的干扰项要用汉字读音表（#101）
@@ -2527,6 +2617,7 @@ function showQuiz() {
     </div>
     <div class="card" id="qbox"></div>
     <div id="reveal"></div>`;
+  if (quizIn) { quizIn = false; if (!reduceMotion()) $$(".sent-card, #qbox", V()).forEach(e => e.classList.add("q-float")); } // 下一题从下面浮上来（#128 ④）
   // 点题目句子朗读（不放喇叭，与学习卡片一致；R55-12）；读音题作答前不朗读
   { const se = $(".sent-card .sent-en"); se.onclick = () => { if (!$(".sent-card.hide-rt")) say(s ? s.en : x.w, false, se); }; }
   $("#retry-gen")?.addEventListener("click", () => { retryGen(x.w); showCard(); });
@@ -2568,21 +2659,18 @@ function answered(x, g, objective, s, my, pick) {
   const qb = $("#qbox"); if (qb) qb.dataset.done = 1;
   // 选对：选项变绿、勾号弹出、轻轻放大回弹 + 绿色光圈（方案 2），和答对音同时；安卓轻震两下。减少动态效果时只变色（#111）
   const okPick = objective && g === 3, rm = reduceMotion();
-  if (okPick) {
-    const b = $("#qbox .opt.right"); if (b) { b.classList.add("ok-pick"); b.insertAdjacentHTML("beforeend", `<span class="mk" aria-hidden="true">✓</span>`); }
-    try { navigator.vibrate?.([12, 40, 12]); } catch {}
-  }
+  if (okPick) { try { navigator.vibrate?.([12, 40, 12]); } catch {} } // 颜色铺开、勾号在作答时由 optFeedback 画（#128 ⑤）
   // 选对（选择释义 / 选择读音）不出单词卡：绿色反馈约 0.8 秒后直接进下一题，期间点任意处立即进（创始人 2026-12-16，#127）
   if (okPick) {
     let went = false;
-    const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (inLearn(my)) { showCard(); guardTaps(); } };
+    const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (inLearn(my)) { quizIn = true; showCard(); guardTaps(); } };
     const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
     setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
     setTimeout(adv, 800);
     return;
   }
   // 反馈放完再换成单词卡片（选错时让人看清选的和对的）
-  const wait = pick?.picked ? (rm ? 250 : 450) : 0;
+  const wait = pick?.picked ? (rm ? 400 : 900) : 0; // 选错：等正确项光圈闪过再出单词卡
   const show = () => {
     if (!inLearn(my)) return;
     // 答题后只留单词卡片（题目句就是卡片里的第 1 句例句）；底部写结果（答错写出正确答案），「下一个」固定在底部
@@ -2590,7 +2678,7 @@ function answered(x, g, objective, s, my, pick) {
     // 「标记为已掌握」「加入单词本」放在单词卡大单词正下方（和学习段同一位置），远离底部的「下一个」，避免误触（#71）
     const info = !objective ? `<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? "稍后重复" : "已加入待复习") : `下次复习：${p.iv} 天后`}</span>`
       : g === 3 ? `<span class="res ok">回答正确</span><span class="muted">下次复习：${p.iv} 天后</span>`
-      : `<span class="res bad">回答错误</span>${pick?.ans ? `<span class="muted ans-txt">正确答案：${esc(pick.ans)}</span>` : ""}`;
+      : `<span class="res bad">回答错误</span>${pick?.ans ? `<span class="muted ans-txt">正确答案：${esc(C.stripPos(pick.ans))}</span>` : ""}`;
     $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">✓ 标记为已掌握</button>`, { cur: s?.m, right: pick?.right })}</div>
     <div class="next-bar">
       <div class="next-info">${info}</div>
@@ -2604,7 +2692,7 @@ function answered(x, g, objective, s, my, pick) {
       toast("已标记为已掌握"); showCard();
     };
     bindVbBtn(x.w);
-    $("#next").onclick = () => { sfx("navigate"); showCard(); };
+    $("#next").onclick = () => { flyCard($("#reveal .word-card"), 1); quizIn = true; showCard(); };
     window.scrollTo(0, 0);
   };
   if (wait) setTimeout(show, wait); else show();
@@ -2640,7 +2728,7 @@ function finishSession() {
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
   const more = review ? dueWords().length > 0 : v.capLeft > 0;
   const head = review ? `本轮复习完成（${words.length} 个单词）` : v.capLeft <= 0 ? "今日新词已达每日上限" : v.stop ? "今日新词已达学习上限" : `本轮学习完成（${words.length} 个单词）`;
-  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="card"><h3 class="center">${head}</h3>
+  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b id="dn-n">${words.length}</b><span class="muted">${review ? "本轮复习的单词" : "本轮学完的单词"}</span></div><div class="card"><h3 class="center">${head}</h3>
       ${v.n ? `<div class="kv"><span>本轮新词不认识比例</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}
       <div class="kv"><span>首次选择正确</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>
       <div class="kv"><span>首次自评（认识 / 模糊 / 不认识）</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>
@@ -2651,6 +2739,22 @@ function finishSession() {
     <div class="row">${more ? `<button id="more" class="secondary">${review ? "继续复习" : "继续学习"}</button>` : ""}<button id="home">返回首页</button></div>`;
   $("#more")?.addEventListener("click", () => { const ns = newSess(s.book); if (!ns.q.length) return toast(review ? "暂无待复习的单词" : "此词库已无新词"); sess = ns; saveSess(ns.book, ns); route(); });
   $("#home").onclick = () => goBack("#/");
+  doneBurst($(".done-num"), words.length);
+}
+// 一轮完成（#128 ⑦）：数字从 0 数到 N（700ms，ease-out cubic），数字放大弹出，8 个小星点从数字中心散开。减少动态效果时直接显示
+function doneBurst(box, N) {
+  if (!box || reduceMotion()) return;
+  const n = $("b", box), t0 = performance.now();
+  const tick = t => { if (!n.isConnected) return; const q = Math.min(1, (t - t0) / 700); n.textContent = Math.round(N * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(tick); };
+  n.textContent = 0; requestAnimationFrame(tick);
+  n.animate?.([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1.08)", opacity: 1, offset: 0.6 }, { transform: "scale(1)", opacity: 1 }], { duration: 520, easing: "ease-out" });
+  const r = n.getBoundingClientRect(), br = box.getBoundingClientRect(), cx = r.left - br.left + r.width / 2, cy = r.top - br.top + r.height / 2;
+  ["#FFC531", "#1E90FF", "#1FA971", "#FFC531", "#7CBCFF", "#FF8A6B", "#1E90FF", "#FFC531"].forEach((c, i) => {
+    const sp = document.createElement("i"); sp.className = "spark"; sp.style.cssText = `background:${c};left:${cx}px;top:${cy}px`; box.append(sp);
+    const a = i / 8 * Math.PI * 2, d = 60 + Math.random() * 20;
+    const an = sp.animate?.([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d - 4}px,${Math.sin(a) * d - 4}px) scale(1)`, opacity: 0 }], { duration: 700, delay: 200, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+    if (an) an.onfinish = () => sp.remove(); else sp.remove();
+  });
 }
 
 // ---------- 学习计划（首页当前词库的「⋯」）：每轮新词数、学习强度、每日新词上限 ----------
@@ -2707,6 +2811,7 @@ const CC4 = "https://creativecommons.org/licenses/by-sa/4.0/", CCKR = "https://c
 const DATA_SOURCES = [
   { g: "英语", items: [
     { name: "ECDICT", by: "skywind3000（Linwei）", lic: "MIT", licUrl: "https://github.com/skywind3000/ECDICT/blob/master/LICENSE", urls: ["https://github.com/skywind3000/ECDICT"] },
+    { name: "BNC/COCA 词族表", by: "Nation, I. S. P. (2017). The BNC/COCA Level 6 word family lists (Version 1.0.0). Victoria University of Wellington. 词频背单词的词表据此改编（只取 1～14 级，同族词只留词库里有的）", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.wgtn.ac.nz/lals/resources/paul-nations-resources/vocabulary-lists"] },
   ] },
   { g: "日语", items: [
     { name: "JMdict / EDICT", by: "This application uses the JMdict/EDICT and KANJIDIC dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.", lic: "CC BY-SA 4.0", licUrl: CC4, urls: ["https://www.edrdg.org/edrdg/licence.html"] },
@@ -2887,19 +2992,20 @@ async function route() {
     if (!touch.h && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) touch.h = true;
     const c = touch.h && card(); if (!c) return;
     const edge = (dx > 0 && !sess.si); // 第一张往右拉：只给一点阻力
-    c.style.transition = "none"; c.style.transform = `translateX(${edge ? dx / 4 : dx}px)`;
+    const x = edge ? dx / 4 : dx; c.style.transition = "none"; c.style.transform = `translateX(${x}px) rotate(${x * 0.03}deg)`; touch.x1 = x;
   }, { passive: true });
   V().addEventListener("touchend", e => {
     if (!touch) return;
-    const t = e.changedTouches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y; const from = touch.el, h = touch.h; touch = null;
+    const t = e.changedTouches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y; const from = touch.el, h = touch.h, x1 = touch.x1 || 0; touch = null;
+    const touch0x = () => x1; // 松手时卡片已经跟手移到的位置：从这里接着飞出
     const c = h && card();
     const go = !(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || from.closest?.("input, textarea, select"));
     const dir = dx < 0 ? "next" : "prev";
     if (c) {
-      if (go && !(dir === "prev" && !sess.si)) {
-        c.style.transition = "transform .16s ease-out, opacity .16s ease-out"; c.style.transform = `translateX(${dx < 0 ? -110 : 110}%)`; c.style.opacity = "0";
-        setTimeout(() => { if (c.isConnected) onSwipe(dir); }, 160);
-      } else { c.style.transition = "transform .2s ease-out"; c.style.transform = ""; }
+      // 卡片：拖过卡宽 25%（至少 60px）就飞出，否则带弹性弹回（#128 ④）
+      const far = go && Math.abs(dx) >= Math.max(60, c.offsetWidth * 0.25);
+      if (far && !(dir === "prev" && !sess.si)) onSwipe(dir, touch0x(c));
+      else { c.style.transition = "transform 320ms cubic-bezier(.3,1.5,.5,1)"; c.style.transform = ""; }
       return;
     }
     if (go) onSwipe(dir);
