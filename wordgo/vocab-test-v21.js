@@ -25,7 +25,7 @@ export const KINDS = {
 export const bookBudget = n => Math.max(100, Math.min(300, Math.round(n * 0.04)));
 // 词库里在题库范围内（能出题）的词数：词库测试题数按它算，范围外的词不测、不去除
 export const bookCover = (book, itemOf) => book.reduce((t, w) => t + (itemOf(w) ? 1 : 0), 0);
-export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basicShrink: 1, basicStop: 0.08, basicRangeK: 1.14, basicFloor: null, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
+export const OPT = { k0: 6, mcap: 0.9, mfloor: 0.02, leakGuess: 0.65, basicShrink: 1, basicStop: 0.08, basicSat: 0.8, basicRangeK: 1.14, basicFloor: null, rangeK: 0.668, lowGuess: 0.65, fastSec: 2.5, fastShare: 0.3, pickAll: 0.08, wrongMin: 0.12, wrongMax: 0.28 };
 export const TIERS = { 保守: 0.9, 均衡: 0.75, 激进: 0.6 }; // 筛除档位：单位估计认识率 ≥ 这个值的词去掉
 export const LEARN_TIERS = { 巩固: [0.6, 0.85], 适中: [0.25, 0.6], 挑战: [0, 0.25] }; // #75 学新词档位（p 区间）
 export const LEARN_TOP = 0.85; // p ≥ 这个值的词排在最后
@@ -143,7 +143,8 @@ export const ownItems = T => T.used;
 // 当前按级外推的估计 ex 和半宽 / 1.645（各级误差完全相关，未乘范围系数）
 export function widthNow(T) { let ex = 0, vx = 0; for (const u of T.segs) { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); ex += u.F * m.mean; vx += u.F * Math.sqrt(m.var); } return { ex, vx }; }
 // 基础测试的估计已稳定：刚拟合过，且和上一次拟合（5 题前）的估计相差 ≤ basicStop（相对）
-export const basicSteady = T => T.fitAt === T.used && T.prevEx != null && Math.abs(T.curEx - T.prevEx) <= (T.opt.basicStop ?? OPT.basicStop) * Math.max(1, T.curEx);
+// 估计贴着上限（≥ basicSat × 题库总族数）时不算稳定：前面的题全答对时曲线外推到顶，会稳定在约 2 万停下（2026-12-16 发现），要继续出题到高级别
+export const basicSteady = T => T.fitAt === T.used && T.prevEx != null && T.curEx < (T.opt.basicSat ?? OPT.basicSat) * T.segs.reduce((t, u) => t + u.F, 0) && Math.abs(T.curEx - T.prevEx) <= (T.opt.basicStop ?? OPT.basicStop) * Math.max(1, T.curEx);
 export function status(T) {
   if (T.used < kindMin(T)) return null;
   if (T.kind === "book") return isLow(T) ? "retry" : "ok";
