@@ -17,13 +17,15 @@ const rec = { kind: "adv", segs, cv: [Math.log(7500), 2], log: [["intern", 1, 5]
 const words = ["nostalgia", "lavender", "intern", "north", "unranked phrase"];
 
 assert.equal(bank.itemOf("lavender"), null);
-assert.equal(lookup("lavender").r, 5261);
+assert.equal(lookup("lavender").r, 5260); // 2026-12-17 第三类挪级以后第 6 级重排，5261 → 5260
 assert.equal(lookup("northward"), lookup("north"));
 assert.equal(lookup("unranked phrase"), null);
 assert.equal(lookup("nostalgia"), bank.itemOf("nostalgia"));
 assert.equal(E.bookCover(words, bank.itemOf), 2);
 assert.equal(E.bookUnits(words, bank.itemOf).has("lavender"), false);
-for (const [w, lv] of rows) assert.equal(Math.ceil(lookup(w).r / E.SEG), lv, w);
+// 第三类归错级别的词（apply-mislevel.mjs）在题库里挪了级，词频背单词的词表没跟着挪，这些词不比
+const moved = new Set(readFileSync(new URL("../tools/en_mislevel.tsv", import.meta.url), "utf8").split("\n").filter(l => l.startsWith("3\t")).map(l => l.split("\t")[1]));
+for (const [w, lv] of rows) if (!moved.has(F.rep[w] || w)) assert.equal(Math.ceil(lookup(w).r / E.SEG), lv, w);
 for (const [w, r] of oos) assert.equal(lookup(w).r, r, w);
 
 for (const tier of Object.keys(E.TIERS)) {
