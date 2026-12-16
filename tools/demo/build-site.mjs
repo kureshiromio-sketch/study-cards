@@ -6,7 +6,7 @@
 //   - manifest：id 改成 /study-cards/demo/<App>/，名称加「 Demo」→ 和正式版是两个可以同时安装的应用
 //   - service worker：缓存名全部加 "demo-" 前缀 → 和正式版的缓存互不删除
 //   - config.js 换成 tools/demo/config.demo.js（测试用 Supabase 项目），不允许指向正式版的项目
-//   - 图标加「DEMO」标记（tools/demo/badge.py）
+//   - 图标不加标记（创始人 2026-12-16 定删掉 DEMO 条；桌面名字带「Demo」区分）
 //   - 版本号：0.NN 加字母，见 demoVersions()
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -76,7 +76,6 @@ export function buildDemo(mainDir, demoDir, outDemo) {
   for (const f of COMMON) if (existsSync(join(demoDir, f))) cpSync(join(demoDir, f), join(outDemo, f), { recursive: true });
   writeFileSync(join(outDemo, "config.js"), demoCfg);
   cpSync(join(mainDir, "tools/demo/demo-env.js"), join(outDemo, "demo-env.js"));
-  const icons = [];
   for (const app of APPS) {
     const src = join(demoDir, app.dir), dst = join(outDemo, app.dir), v = versions[app.dir];
     cpSync(src, dst, { recursive: true, filter: p => !SKIP_IN_DEMO.has(relative(src, p).split(/[\\/]/)[0]) });
@@ -105,9 +104,7 @@ export function buildDemo(mainDir, demoDir, outDemo) {
     const jp = join(dst, app.js);
     writeFileSync(jp, sub(read(jp), /^const VERSION = "[^"]+"/m, `const VERSION = "${v}"`, 1, `${app.dir}/${app.js} VERSION`));
     for (const f of readdirSync(dst).filter(f => f.endsWith(".js") && f !== "sw.js")) writeFileSync(join(dst, f), read(join(dst, f)).replace(/\.js\?v=[0-9.]+[a-z]*"/g, `.js?v=${v}"`));
-    walk(join(dst, "icons"), p => { if (/\.(png|svg)$/.test(p)) icons.push(p); });
   }
-  if (icons.length) execFileSync(process.env.PYTHON || "python3", [join(mainDir, "tools/demo/badge.py"), ...icons], { stdio: "inherit" });
   const landing = read(join(mainDir, "tools/demo/landing.html"))
     .replace("{{LIST}}", APPS.map(a => `<li><a href="${a.dir}/">${a.name} Demo</a><span>${versions[a.dir]}</span></li>`).join("\n"))
     .replace("{{RELEASE}}", release);
