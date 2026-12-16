@@ -1070,13 +1070,13 @@ const ownCard = w => { const c = get(vocabId(w)); return c && c.data.deckId === 
 const vocabCardOf = w => ownCard(w) || vocabCards().find(c => cardWord(c) === w);
 // 同一个词可能有几张卡（刷题 App 用不同写法加过）：移出时都移出，否则词还留在单词本里（R55-D2，与单词本多选移出一致）
 const vocabCardsOf = w => { const own = ownCard(w); return [...new Set([...(own ? [own] : []), ...vocabCards().filter(c => cardWord(c) === w)])]; };
-function addToVocabBook(w, auto) {
+function addToVocabBook(w, auto, quiet) {
   if (!vbOn()) return;
   if (vocabCardOf(w)) return auto ? undefined : toast("已在单词本");
   const B = vbOf();
   if (!get(B.deck)) put("deck", B.deck, { name: B.name, subject: "词汇", newPerDay: 20, sessionSize: 20 });
   put("card", vocabId(w), { type: "flash", q: curLang === "en" ? w : vbTerm(w), a: shortMean(entry(w)), deckId: B.deck, order: Date.now(), ...(curLang === "en" ? {} : { k: w }) });
-  toast(auto ? "已自动加入单词本" : "已加入单词本");
+  if (!quiet) toast(auto ? "已自动加入单词本" : "已加入单词本");
 }
 // 「加入单词本 / 移出单词本」书签按钮（单词行右上角）：按当前状态显示，点了就切换
 const vbBtn = (w, id = "to-vb") => { if (!vbOn()) return ""; const on = !!vocabCardOf(w); return `<button id="${id}" class="vb-mark${on ? " on" : ""}" aria-label="${on ? "移出单词本" : "加入单词本"}">${on ? ICON.bmOn : ICON.bmAdd}</button>`; };
@@ -1575,6 +1575,7 @@ function openRecBox() {
   document.body.appendChild(m);
   rel = trackSheet(() => done(false, true)); swipeClose($(".box", m), null, () => done(false));
 }
+document.addEventListener("click", ev => { const a = ev.target.closest?.(".ans-link"); if (!a) return; ev.stopPropagation(); sheetNav(`#/test/done/${encodeURIComponent(a.dataset.t)}`); }, true);
 document.addEventListener("click", ev => { const g = ev.target.closest?.(".b-go"); if (!g) return; ev.stopPropagation(); startBook(g.dataset.book, h => sheetNav(h)); }, true);
 // 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
 function vocabBandsHTML() {
@@ -1585,7 +1586,8 @@ function vocabBandsHTML() {
     const p = Number.isFinite(x.pm) ? x.pm : x.p; const n = x.N || (x.b - x.a + 1);
     return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">未测试</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">约 ${Math.round(n * (p || 0)).toLocaleString()} 个</span>`}</div>`;
   }).join("");
-  return rows ? `<div class="band-table"><div class="band-row band-th muted"><span>${famT ? "分册" : "词频名次"}</span><span>估计认识</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
+  const ansLink = t?.v === 3 && t.obs && t.testId ? `<button class="ghost ans-link" data-t="${esc(t.testId)}">查看作答情况</button>` : "";
+  return rows ? `${ansLink}<div class="band-table"><div class="band-row band-th muted"><span>${famT ? "分册" : "词频名次"}</span><span>估计认识</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller, rowFn = listRowHTML) {
@@ -2055,7 +2057,7 @@ function testRec(cur, res) {
     startedAt: cur.startedAt, completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total,
     segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]) /* 第 5 项 = 这一级出过几题（0 = 推算；旧记录没有这一项） */, units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
     guess: res.guess, fast: res.fastShare, n: res.n, used: res.used, unsure: res.unsure, sec: res.sec,
-    obs: cur.T.log.map(([w, o, t]) => String(w).replace(/[\t\n]/g, " ") + "\t" + o + "\t" + t).join("\n") };
+    obs: cur.T.log.map(([w, o, t]) => { const x = cur.ansX?.[w], cl = v => String(v ?? "").replace(/[\t\n]/g, " "); return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") : ""); }).join("\n") }; // 第 4～6 列（#136）：正确意思、答错时选的、词频名次
 }
 // 词库测试接着进阶测试：把进阶测试的作答还原成测验状态
 function prevFrom(rec, bank) {
@@ -2068,6 +2070,12 @@ async function testView(g, arg) {
   if (!(await needDict(g))) return;
   if (dict.missing) { V().innerHTML = `<div class="card hero center">${mascot()}<h2>暂无词库</h2></div>`; return; }
   const [kind, bid0] = String(arg || "").split("/"); const bid = bid0 ? decodeURIComponent(bid0) : null;
+  if (kind === "done" || kind === "result") { // 测完：作答情况 → 结果页（#136）；主页明细里也能看最近一次
+    document.body.classList.remove("studying"); test = null;
+    const rec = v3Tests().find(r => r.testId === bid); if (!rec) { replaceHash("#/"); return; }
+    if (kind === "result") { setTop("#/", "词汇量测试"); showTestResult(rec); return; }
+    setTop("#/", "作答情况"); await answersView(g, rec); return;
+  }
   if (!TEST_KINDS[kind]) {
     document.body.classList.remove("studying"); test = null;
     // 测试选择页（#120）：基础测试、进阶测试各一张卡；英语底部「查看测试介绍」，第一次进来直接打开介绍。不保留进度（T-30），没有「继续」
@@ -2147,6 +2155,8 @@ function showTestItem() {
     const o = b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1;
     if (!V21.answer(bank, cur.T, it, o, (performance.now() - cur.t0) / 1000)) return;
     card.dataset.done = 1;
+    // 作答情况（#136）：记下正确意思和答错时选的那一项，写进测试记录的作答日志
+    (cur.ansX ||= {})[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r };
     // 每题对错反馈（#131，和刷题一样）：答对变绿 + 答对音，0.8 秒后下一题；答错变红 + 答错音、标出正确选项，约 1.5 秒后下一题；
     // 「不确定」「不认识」不算错、不出声，只标出正确选项。点任意处立即进下一题，下一题头 300ms 不接受点击
     $$("button", card).forEach(x => { x.disabled = true; if (x.dataset.i != null && q.opts[+x.dataset.i] === q.right) x.classList.add("right"); });
@@ -2176,7 +2186,45 @@ function finishTest() {
   // 旧测验每种只留最近 20 次；词库测试按词库分开算（每个词库各留最近 20 次）
   const old = v3Tests(L).filter(r => r.kind === cur.kind && (cur.kind !== "book" || r.book === cur.book) && r.testId !== rec.testId).slice(19).map(r => idOf("wgv", L, r.testId)); if (old.length) remove(old);
   test = null; sfx("done");
-  showTestResult(rec);
+  replaceHash(`#/test/done/${encodeURIComponent(rec.testId)}`); // 先看作答情况（#136），「下一步」进结果页
+}
+// ---------- 作答情况（#136）：按词频段列出这次每段几题、答对几题；点开看每个词；一键把答错、不确定、不认识的词加入单词本 ----------
+const ANS_TXT = ["答对", "答错", "不确定", "不认识"];
+function ansRows(rec) {
+  const bank = bankNow();
+  return String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, , m, c, r] = l.split("\t"); const it = bank?.by?.get(w);
+    return { w, o: +o, m: m || C.stripPos(it?.sense || ""), c: c || "", r: +r || it?.r || 0 }; });
+}
+function ansGroups(rec) {
+  const rows = ansRows(rec), G = [];
+  const add = (key, name, range, x) => { let g = G.find(y => y.key === key); if (!g) G.push(g = { key, name, range, ws: [] }); g.ws.push(x); };
+  for (const x of rows) {
+    if (curLang === "en") {
+      const bk = FAM_BOOKS.find(b => { const { a, b: e, n, i } = b.fam, per = (e - a + 1) * 1000 / n, lo = (a - 1) * 1000 + i * per + 1; return x.r >= lo && x.r <= lo + per - 1; });
+      if (bk) add(bk.id, bk.name, bk.range, x); else add("top", "14,000 以上", "词频第 14,001 个词族以后", x);
+    } else { const i = Math.max(0, Math.ceil((x.r || 1) / V21.SEG) - 1); add("s" + i, `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`, "词频名次", x); }
+  }
+  const ord = k => (k === "top" ? 1e9 : k.startsWith("fam:") ? +k.slice(4) : +k.slice(1));
+  return G.sort((a, b) => ord(a.key) - ord(b.key));
+}
+async function answersView(g, rec) {
+  if (!bankNow() && !String(rec.obs || "").split("\n")[0]?.split("\t")[5]) { loading("正在下载题库…"); try { await loadBank(); } catch {} if (g !== view.gen) return; } // 旧记录没存名次和意思：用题库补
+  const G = ansGroups(rec), bad = [...new Set(G.flatMap(x => x.ws).filter(x => x.o > 0).map(x => x.w))];
+  const head = w => (curLang === "en" ? esc(w) : esc(headOf(w)));
+  let k = 0;
+  V().innerHTML = `<div class="card ans-card">${G.map(x => { const ok = x.ws.filter(y => y.o === 0).length;
+      return `<div class="ans-grp"><button class="ans-h"><span class="b-rng"><b>${esc(x.name)}</b><small class="muted">${esc(x.range)}</small></span><span class="muted ans-n">${x.ws.length} 题 · 答对 ${ok}</span><span class="b-p">${Math.round(ok / x.ws.length * 100)}%</span><span class="c">›</span></button>
+        <div class="ans-list" hidden>${x.ws.map(y => `<div class="ans-w"><div class="grow"><b>${head(y.w)}</b><div class="muted">${esc(y.m) || "（无释义）"}</div></div><span class="ans-o o${y.o}">${ANS_TXT[y.o] || ""}${y.o === 1 && y.c ? `<small>你选：${esc(y.c)}</small>` : ""}</span>${vbBtn(y.w, "ab-" + k++)}</div>`).join("")}</div></div>`; }).join("") || `<div class="empty muted">这次测试没有作答记录</div>`}</div>
+    ${bad.length && vbOn() ? `<button id="ans-add" class="ghost" style="width:100%">把答错和不认识的词加入单词本（${bad.length} 个）</button>` : ""}
+    <button id="ans-next" class="big">下一步</button>`;
+  k = 0; for (const x of G) for (const y of x.ws) bindVbBtn(y.w, "ab-" + k++);
+  $$(".ans-h").forEach(h => h.onclick = () => { const l = h.nextElementSibling; l.hidden = !l.hidden; h.classList.toggle("open", !l.hidden); });
+  $("#ans-add")?.addEventListener("click", e => {
+    let n = 0; for (const w of bad) if (!vocabCardOf(w)) { addToVocabBook(w, true, true); n++; }
+    e.currentTarget.textContent = `已加入 ${n} 个`; e.currentTarget.disabled = true;
+    k = 0; for (const x of G) for (const y of x.ws) { const b = document.getElementById("ab-" + k++); if (b && vocabCardOf(y.w)) { b.classList.add("on"); b.innerHTML = ICON.bmOn; b.setAttribute("aria-label", "移出单词本"); } }
+  });
+  $("#ans-next").onclick = () => { location.hash = `#/test/result/${encodeURIComponent(rec.testId)}`; };
 }
 const lowQ = t => (t.v === 3 ? false : t.v === 2 ? t.quality === "low" : !!t.quality && t.quality !== "ok"); // 旧版：可信度低只显示范围
 // 只显示范围、不显示单个数字：可信度低的旧版记录；V2.1 基础测试（题少，教研 2026-12-16）
