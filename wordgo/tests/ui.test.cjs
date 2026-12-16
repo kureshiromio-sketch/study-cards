@@ -1804,6 +1804,45 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T99b 学习计划页（主页词库卡「⋯」）：删除自建词库，回到默认词库', !(await p.$('#pl-del')) && cf.book !== 'wgc_z1' && /四级|中考/.test(await p.textContent('.plan-book .book-name')), JSON.stringify({ left, book: cf.book }));
     ok('T99b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T134 刷词：主页第三个按钮；只出没学过的词；点卡翻释义；认识 = 已掌握，不认识 = 排到学新词最前；撤销；右滑认识、左滑不认识；一组完成页
+  { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('#go-brush');
+    ok('T134 主页有「刷词」，在开始学习、开始复习后面', await p.evaluate(() => [...document.querySelectorAll('.go-card button.big')].map(b => b.id).join() === 'go-learn,go-review,go-brush' && !document.querySelector('#go-brush').disabled));
+    await p.click('#go-brush'); await p.waitForSelector('.brush-card');
+    const first = await p.textContent('.brush-card .say-w');
+    const s0 = await p.evaluate(() => ({ n: document.querySelector('.meta-row .muted').textContent, mean: document.querySelector('.br-mean').hidden, undo: document.querySelector('#br-undo').disabled, ex: !!document.querySelector('.brush-card .all-sents') }));
+    ok('T134 每组 50 个，只显示单词和音标，释义先收起，没有例句，撤销先不能点', s0.n === '1 / 50' && s0.mean && s0.undo && !s0.ex, JSON.stringify(s0));
+    await p.click('.brush-card .br-wline .ph'); await p.waitForTimeout(100);
+    ok('T134 点卡片翻出释义', await p.evaluate(() => !document.querySelector('.br-mean').hidden && document.querySelector('.br-mean').textContent.length > 0));
+    await p.click('#br-yes'); await p.waitForTimeout(150);
+    const k1 = (await idbAll(p)).find(x => x.kind === 'wgw' && x.id === 'wgw_en_' + first.trim());
+    ok('T134 认识：记为已掌握（同「标记为已掌握」），换下一个词', !!k1?.data.known && (await p.textContent('.meta-row .muted')) === '2 / 50' && (await p.textContent('.brush-card .say-w')) !== first, JSON.stringify(k1?.data));
+    await p.click('#br-undo'); await p.waitForTimeout(150);
+    ok('T134 撤销：回到上一个词，已掌握记录撤掉', (await p.textContent('.brush-card .say-w')) === first && !(await idbAll(p)).some(x => x.kind === 'wgw' && x.id === 'wgw_en_' + first.trim() && !x.deleted && x.data?.known));
+    await p.click('#br-no'); await p.waitForTimeout(150);
+    const k2 = (await idbAll(p)).find(x => x.kind === 'wgw' && x.id === 'wgw_en_' + first.trim());
+    ok('T134 不认识：排进学新词（want），不算今天的新词', !!k2?.data.want && !k2.data.known, JSON.stringify(k2?.data));
+    // 手机滑动：右滑认识、左滑不认识
+    const sw = async dx => { const b = await p.$eval('.brush-card', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const cdp = await p.context().newCDPSession(p); const pt = x => [{ x, y: b.y }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(b.x) });
+      for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(b.x + dx * i / 6) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(200); };
+    const w2 = (await p.textContent('.brush-card .say-w')).trim(); await sw(160);
+    const w3 = (await p.textContent('.brush-card .say-w')).trim(); await sw(-160);
+    const all = await idbAll(p); const g = w => all.find(x => x.kind === 'wgw' && x.id === 'wgw_en_' + w)?.data;
+    ok('T134 右滑认识、左滑不认识', !!g(w2)?.known && !!g(w3)?.want && (await p.textContent('.meta-row .muted')) === '4 / 50', `${w2}:${JSON.stringify(g(w2))} ${w3}:${JSON.stringify(g(w3))}`);
+    for (let i = 0; i < 47; i++) await p.click(i % 2 ? '#br-no' : '#br-yes');
+    await p.waitForSelector('.done-num');
+    const d = (await p.textContent('#view')).replace(/\s+/g, ' ');
+    ok('T134 一组完成：认识 N 个 · 不认识 M 个，「再刷一组」「返回」', /认识 25 个 · 不认识 25 个/.test(d) && !!(await p.$('#br-more')) && !!(await p.$('#home')), d.slice(0, 120));
+    await p.click('#br-more'); await p.waitForSelector('.brush-card');
+    const seen = new Set(all.filter(x => x.kind === 'wgw').map(x => x.id.slice(7)));
+    ok('T134 再刷一组：刷过的词不再出现', !seen.has((await p.textContent('.brush-card .say-w')).trim()) && (await p.textContent('.meta-row .muted')) === '1 / 50');
+    await p.click('#back'); await p.waitForSelector('#go-learn'); await p.click('#go-learn'); await p.waitForSelector('.study-card .say-w');
+    ok('T134 不认识的词下次「开始学习」先学', (await p.textContent('.study-card .say-w')).trim() === first.trim(), await p.textContent('.study-card .say-w'));
+    ok('T134 无脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T100 词频背单词（#130）：选择词库页顶部切换「考试背单词 / 词频背单词」；词频 13 册分四个阶段；选了以后一个词族一张卡、卡上列同族词
   { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off' }, mobile: 390 });
     await p.goto(BASE); await p.waitForSelector('.est-card'); await p.evaluate(() => { location.hash = '#/lex'; }); await p.waitForSelector('.lex-tabs');

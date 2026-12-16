@@ -196,9 +196,9 @@ button.big, #st-next, #next, #cb-add, #home { background: var(--btn); color: #ff
 button.ghost { color: var(--accent); }
 html[data-skin="gull"] button.big, html[data-skin="gull"] .next-bar button, html[data-skin="gull"] #more, html[data-skin="gull"] #home { border-radius: 26px; }
 /* 主按钮的厚度边和按下下沉在 shared/press.css（#91），两个主题都有 */
-html[data-skin="gull"][data-theme="light"] #go-review { background: #002366; }
-html[data-skin="dog"][data-theme="light"] #go-review { background: var(--card); color: var(--accent); border: 2px solid var(--btn); box-shadow: none; margin-bottom: 0; }
-html[data-theme="dark"] #go-review { background: transparent; color: #CFE3FB; border: 2px solid #3AA0FF; box-shadow: none; margin-bottom: 0; }
+html[data-skin="gull"][data-theme="light"] #go-review, html[data-skin="gull"][data-theme="light"] #go-brush { background: #002366; }
+html[data-skin="dog"][data-theme="light"] #go-review, html[data-skin="dog"][data-theme="light"] #go-brush { background: var(--card); color: var(--accent); border: 2px solid var(--btn); box-shadow: none; margin-bottom: 0; }
+html[data-theme="dark"] #go-review, html[data-theme="dark"] #go-brush { background: transparent; color: #CFE3FB; border: 2px solid #3AA0FF; box-shadow: none; margin-bottom: 0; }
 /* 首页的数字 */
 .card .stats:not(.big-stats) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .card .stats:not(.big-stats) b { display: block; font-size: 16px; }
@@ -770,3 +770,21 @@ html[data-theme="dark"] .lvd .lvband.me { background: #123A84; }
 .lvd .ref.flash { animation: lv-fl 1.2s; }
 @keyframes lv-fl { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .lvd .ref .body, .lvd .ref > button .c { transition: none; } .lvd .ref.flash { animation: none; } }
+
+/* #134 刷词 */
+.br-undo { min-height: 34px; padding: 4px 14px; font-size: 14px; border-radius: 99px; background: var(--card); color: var(--accent); border: 1px solid var(--line); box-shadow: none; }
+.br-undo:disabled { opacity: .45; }
+.brush-card { min-height: 46vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; cursor: pointer; touch-action: pan-y; }
+.brush-card .br-wline { flex-direction: column; align-items: center; gap: 6px; }
+.brush-card .br-wline .w { font-size: 38px; }
+.brush-card .br-mean { text-align: left; font-size: 16px; line-height: 1.6; max-width: 100%; }
+.brush-card .br-hint { font-size: 13px; }
+.brush-card.flipped .br-mean { animation: br-flip .26s ease-out; }
+@keyframes br-flip { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.brush-card.lean-yes { box-shadow: inset 0 0 0 2px var(--ok); }
+.brush-card.lean-no { box-shadow: inset 0 0 0 2px var(--bad); }
+.br-btns { display: flex; gap: 10px; margin-top: 4px; }
+.br-btns button { flex: 1; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .brush-card.flipped .br-mean { animation: none; } }
+.brush-card.in-next, .brush-card.in-prev { animation: wg-float 420ms cubic-bezier(.2,.8,.3,1) 60ms backwards; }
+@media (prefers-reduced-motion: reduce) { .brush-card.in-next, .brush-card.in-prev { animation: none; } }

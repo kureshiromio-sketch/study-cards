@@ -257,8 +257,8 @@ const store = createStore({
 installPress({
   sound: k => sfx(k, true),
   map: {
-    primary: "button.big:not(#go-review), #st-next, #next, #cb-add, #home, #hello-start",
-    secondary: "#go-review, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
+    primary: "button.big:not(#go-review):not(#go-brush), #st-next, #next, #cb-add, #home, #hello-start",
+    secondary: "#go-review, #go-brush, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
     icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a",
     row: ".list-item, .bookrow, .vb-row, .sheet-more",
     card: "button.opt, .stat-btn, .book-name a, .onb-opt",
@@ -1452,10 +1452,12 @@ async function homeView(g) {
       <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">每轮 <b>${c.round}</b></span></div>
       <button id="go-learn" class="big" ${sL || canNew ? "" : "disabled"}>${sL ? `继续学习（剩余 ${sL.q.length}）` : canNew || !st.left ? "开始学习" : "今日新词已达每日上限"}</button>
       <button id="go-review" class="big" ${sR || tc.due ? "" : "disabled"}>${sR ? `继续复习（剩余 ${sR.q.length}）` : "开始复习"}</button>
+      ${(() => { const any = brushPool(b.id, 1).length > 0; return `<button id="go-brush" class="big" ${any ? "" : "disabled"}>${any ? "刷词" : "刷词（已全部过完）"}</button>`; })()}
     </div>`;
   $("#go-learn").onclick = () => { location.hash = "#/learn"; };
   bindLangBtn();
   $("#go-review").onclick = () => { location.hash = "#/review"; };
+  $("#go-brush").onclick = () => { location.hash = "#/brush"; };
   $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; }; // #73：直接打开学习计划页
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
   const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b.id); };
@@ -2936,6 +2938,86 @@ function useSentence(w, en) {
   putWgs(curLang, w, data, 8000);
   if (ns.length !== d.s.length) wantSentences([w]);
 }
+// ---------- 刷词（#134）：快速过一遍当前词库里没学过的词，会的标已掌握，不会的排到学新词最前 ----------
+// 词：没学过（没有学习记录）、没掌握、没去除、不是推测已掌握；顺序同学新词（#75）。一组 50 个，不保留进度
+const BRUSH_N = 50;
+function brushPool(bookId, n = BRUSH_N) {
+  const K = knownInfo();
+  const ok = w => !K.prog.has(w) && ["new", "new-inferred"].includes(wordStatus(w, bookId));
+  const out = [], seen = new Set();
+  for (const w of freshWords(1e6)) { if (out.length >= n) break; if (!seen.has(w) && ok(w)) { seen.add(w); out.push(w); } }
+  if (out.length < n) for (const w of bookWords(bookId)) { if (out.length >= n) break; if (!seen.has(w) && ok(w)) { seen.add(w); out.push(w); } }
+  return out;
+}
+let brush = null;
+async function brushView(g) {
+  setTop("#/"); setTab("home");
+  if (!(await needDict(g))) return;
+  if (!testReady()) { replaceHash("#/"); return; }
+  const b = bookById(conf().book); if (!b) { replaceHash("#/"); return; }
+  if (!brush || brush.owner !== ownerKey() || brush.lang !== curLang || brush.book !== b.id) brush = { owner: ownerKey(), lang: curLang, book: b.id, q: brushPool(b.id), i: 0, log: [] };
+  if (!brush.q.length) { brush = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">此词库已没有未学过的单词</div>`; return; }
+  document.body.classList.add("studying");
+  showBrush();
+}
+function brushPick(known, fromX = 0) {
+  const B = brush; if (!B || view.name !== "brush" || B.i >= B.q.length) return;
+  const w = B.q[B.i], old = progOf(w);
+  B.log.push({ w, known, old: old ? JSON.parse(JSON.stringify(old)) : null });
+  if (known) markKnown(w); else relearn(w);
+  B.i++; flyCard($(".brush-card"), known ? -1 : 1, fromX); slideIn = "next";
+  if (B.i >= B.q.length) brushDone(); else showBrush();
+}
+function brushUndo() {
+  const B = brush; const x = B?.log.pop(); if (!x) return;
+  const id = idOf("wgw", curLang, x.w);
+  if (x.old) put("wgw", id, x.old); else remove([id]);
+  B.i = Math.max(0, B.i - 1); slideIn = "prev"; showBrush();
+}
+function showBrush() {
+  const B = brush; if (!B || view.name !== "brush") return;
+  const w = B.q[B.i], e = entry(w), n = B.q.length;
+  V().innerHTML = `<div class="meta-row"><button id="br-undo" class="br-undo" ${B.log.length ? "" : "disabled"}>撤销</button><span class="muted">${B.i + 1} / ${n}</span></div>
+    <div class="progress"><div style="width:${(B.i / n * 100).toFixed(1)}%"></div></div>
+    <div class="card word-card brush-card${slideIn ? " in-" + slideIn : ""}" role="button" tabindex="0" aria-label="点按显示释义">
+      <div class="wline br-wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}</div>
+      <div class="br-mean mean" hidden>${meanHTML(e.mean)}</div>
+    </div>
+    <div class="br-btns"><button id="br-no" class="ghost">不认识</button><button id="br-yes" class="big">认识</button></div>`;
+  slideIn = null;
+  const c = $(".brush-card"), sw = $(".say-w", c);
+  sw.onclick = ev => { ev.stopPropagation(); say(w, false, sw); };
+  c.onclick = () => { const m = $(".br-mean", c); if (!m.hidden) return; m.hidden = false; c.classList.add("flipped"); };
+  $("#br-yes").onclick = () => brushPick(true);
+  $("#br-no").onclick = () => brushPick(false);
+  $("#br-undo").onclick = brushUndo;
+  // 右滑认识、左滑不认识：卡片跟手，拖过卡宽 25%（至少 60px）就飞出，否则弹回
+  let t0 = null;
+  c.addEventListener("touchstart", ev => { const t = ev.touches[0]; t0 = ev.touches.length === 1 ? { x: t.clientX, y: t.clientY, h: false, dx: 0 } : null; }, { passive: true });
+  c.addEventListener("touchmove", ev => {
+    if (!t0) return; const t = ev.touches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+    if (!t0.h && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) t0.h = true;
+    if (!t0.h) return; t0.dx = dx; c.style.transition = "none"; c.style.transform = `translateX(${dx}px) rotate(${dx * 0.03}deg)`;
+    c.classList.toggle("lean-yes", dx > 30); c.classList.toggle("lean-no", dx < -30);
+  }, { passive: true });
+  c.addEventListener("touchend", () => {
+    if (!t0) return; const { h, dx } = t0; t0 = null; if (!h) return;
+    if (Math.abs(dx) >= Math.max(60, c.offsetWidth * 0.25)) { c.style.visibility = "hidden"; brushPick(dx > 0, dx); }
+    else { c.classList.remove("lean-yes", "lean-no"); c.style.transition = "transform 320ms cubic-bezier(.3,1.5,.5,1)"; c.style.transform = ""; }
+  }, { passive: true });
+}
+function brushDone() {
+  const B = brush; brush = null; document.body.classList.remove("studying");
+  const yes = B.log.filter(x => x.known).length, no = B.log.length - yes;
+  sfx("done");
+  const more = brushPool(B.book, 1).length > 0;
+  V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b>${B.log.length}</b><span class="muted">本组刷过的单词</span></div>
+    <div class="card"><h3 class="center">认识 ${yes} 个 · 不认识 ${no} 个</h3></div>
+    <div class="row">${more ? `<button id="br-more" class="secondary">再刷一组</button>` : ""}<button id="home">返回</button></div>`;
+  $("#br-more")?.addEventListener("click", () => route());
+  $("#home").onclick = () => goBack("#/");
+  doneBurst($(".done-num"), B.log.length);
+}
 function finishSession() {
   const s = sess; const review = s.kind === "review"; const v = roundVerdict(s); const c = conf();
   // 自适应：没到停止线、也没到每日上限，直接进入下一轮（从学习段开始）
@@ -3175,14 +3257,14 @@ async function route() {
   const study = name === "learn" || name === "review";
   stampNav();
   if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
-  if (!study && name !== "test") document.body.classList.remove("studying");
+  if (!study && name !== "test" && name !== "brush") document.body.classList.remove("studying");
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
   if (view.name === "test" && name !== "test") test = null;
   if (view.name === "book" && name !== "book") view.filter = null;
   if (view.name === "books" && name !== "books") { view.vbEdit = null; document.body.classList.remove("vb-editing"); }
   V().onpointerdown = V().onpointermove = V().onpointerup = V().onpointercancel = V().oncontextmenu = null;
   view.name = study ? "learn" : name || "home";
-  document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings"].includes(view.name) ? view.name : "home";
+  document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings", "brush"].includes(view.name) ? view.name : "home";
   applyChrome();
   closeOpts?.(); closeSheet?.(); closeVtIntro?.(); closeLvd?.(); // 查词弹层、测试介绍开着时按返回或跳转：一起关掉
   V().onclick = V().onchange = null;
@@ -3199,6 +3281,7 @@ async function route() {
       case "plan": await planView(g); break;
       case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
       case "learn": await learnView(g, name === "review"); break;
+      case "brush": await brushView(g); break;
       case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);
