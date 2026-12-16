@@ -6,8 +6,25 @@
 // 内容语言：AI 生成、存进云端的内容（例句译文、释义、词根词源、讲解等）用的语言，记录里用 hl 字段记下（BCP 47 写法，如 zh-CN）。
 //   旧记录没有 hl，一律按简体中文处理。
 
-export const UI_LANG = "zh-CN";
+export const UI_LANG = "zh-CN"; // 默认界面语言
 export const DEFAULT_CONTENT_LANG = "zh-CN";
+
+// 界面语言（#144，创始人定：只在 Demo 版能切换，正式版固定简体中文）。选项用各语言自己的名字，不随界面语言变
+export const UI_LANGS = [["zh-CN", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"]];
+const UI_LANG_KEY = "ui_lang"; // 设备级设置（不跟账号走）；Demo 版的 localStorage 自带 demo: 前缀，碰不到正式版
+export const uiLangSwitchable = () => !!globalThis.window?.__DEMO_ENV__;
+export function uiLang() {
+  if (!uiLangSwitchable()) return UI_LANG;
+  try { const v = localStorage.getItem(UI_LANG_KEY); return UI_LANGS.some(([k]) => k === v) ? v : UI_LANG; } catch { return UI_LANG; }
+}
+// 换界面语言：存下来、重新载入页面（文字表在载入时选定）
+export function setUiLang(v) {
+  if (!uiLangSwitchable() || !UI_LANGS.some(([k]) => k === v) || v === uiLang()) return;
+  try { localStorage.setItem(UI_LANG_KEY, v); } catch { return; }
+  location.reload();
+}
+// 某个界面语言的译文表文件名（和 strings.zh.js 放同一目录）；简体中文用 strings.zh.js 本身
+export const tableFile = l => ({ en: "strings.en.js", ja: "strings.ja.js", ko: "strings.ko.js" })[l] || null;
 
 // 内容语言。现在固定简体中文，不提供设置；以后从设置取值
 export const contentLang = () => DEFAULT_CONTENT_LANG;
@@ -48,5 +65,5 @@ export function applyI18n(t, root = document) {
   for (const el of root.querySelectorAll("[data-i18n-attr]")) for (const pair of el.dataset.i18nAttr.split(";")) {
     const i = pair.indexOf(":"); if (i > 0) el.setAttribute(pair.slice(0, i).trim(), t(pair.slice(i + 1).trim()));
   }
-  document.documentElement.lang = UI_LANG;
+  document.documentElement.lang = uiLang();
 }

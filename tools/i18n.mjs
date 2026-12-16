@@ -288,7 +288,7 @@ function runExtract(part, dry) {
   if (!dry) {
     writeTable(tpath, cfg.dir, out, notes);
     const tjs = join(ROOT, cfg.dir, "t.js");
-    if (!existsSync(tjs)) writeFileSync(tjs, `// ${cfg.dir} 的取字函数 ${FN}(键, 参数)：从文字表取界面文字（#144），做法见 shared/i18n.js\nimport ZH from "./strings.zh.js";\nimport { makeT } from "${cfg.dir === "shared" ? "./i18n.js" : "../shared/i18n.js"}";\nexport const ${FN} = makeT(ZH);\n`);
+    if (!existsSync(tjs)) writeFileSync(tjs, readFileSync(join(ROOT, "learn", "t.js"), "utf8").replace("// learn ", `// ${cfg.dir} `).replace("../shared/i18n.js", cfg.dir === "shared" ? "./i18n.js" : "../shared/i18n.js")); // 照 learn/t.js 写
   }
   console.log(`${part}：换了 ${total} 处，文字表 ${out.size} 条${dry ? "（试运行，没改文件）" : ""}`);
 }

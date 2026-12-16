@@ -38,6 +38,7 @@ export function openSheet({ content = "", label = "", title = "", cls = "", onCl
 // bindSubTop(root, fallback)：返回按钮回到来的地方，没有来源时去 fallback（见 layer.js navBack）。
 import { navBack } from "./layer.js";
 import { $t } from "./t.js";
+import { uiLang, uiLangSwitchable, setUiLang, UI_LANGS } from "./i18n.js";
 export const subTopHTML = title => `<div class="ui-subtop"><button type="button" class="ui-back" data-press="icon" aria-label="${$t("subTopHTML.k0omyt")}"><span aria-hidden="true">‹</span></button><h1 class="ui-subtitle">${esc(title)}</h1></div>`;
 export function bindSubTop(root, fallback = "#/") { root.querySelector(".ui-back")?.addEventListener("click", () => navBack(fallback)); }
 
@@ -75,8 +76,10 @@ export function bindSlider(root, id, onInput, unit = "%") {
 //   sizes：[[值, "小"], [值, "标准"], [值, "大"], [值, "特大"]]，具体大小由 App 定。fonts：[[值, 名称], …]。
 //   dark："auto" | "light" | "dark"（跟随系统、浅色、深色）。brightness：60～100。
 //   extraTop / extra：App 自己的项（如单词go 的「主题」）放在最前 / 最后，HTML。
+// 界面语言：只在 Demo 版显示（#144，创始人定），选了就重新载入页面
+const langRow = () => (uiLangSwitchable() ? `\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.uiLang")}</div>${segHTML("ui-d-lang", uiLang(), UI_LANGS, $t("displayHTML.uiLang"))}</div>` : "");
 export function displayHTML({ sizes, size, fonts, font, dark = "auto", brightness = 100, extraTop = "", extra = "" }) {
-  return `<div class="ui-display">${extraTop}\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k0d9xd")}</div>${segHTML("ui-d-size", size, sizes, $t("displayHTML.k0d9xd"))}</div>\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k1521v")}</div>${segHTML("ui-d-font", font, fonts, $t("displayHTML.k1521v"))}</div>\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k1ghvd")}</div>${segHTML("ui-d-dark", dark, [["auto", $t("displayHTML.k1e3rp")], ["light", $t("displayHTML.k04wwq")], ["dark", $t("displayHTML.k0bsz4")]], $t("displayHTML.k1ghvd"))}</div>\n    <div class="ui-field">${sliderHTML({ id: "ui-d-br", label: $t("displayHTML.k18eag"), min: 60, max: 100, step: 5, value: brightness })}</div>${extra}</div>`;
+  return `<div class="ui-display">${extraTop}\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k0d9xd")}</div>${segHTML("ui-d-size", size, sizes, $t("displayHTML.k0d9xd"))}</div>\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k1521v")}</div>${segHTML("ui-d-font", font, fonts, $t("displayHTML.k1521v"))}</div>\n    <div class="ui-field"><div class="ui-field-label">${$t("displayHTML.k1ghvd")}</div>${segHTML("ui-d-dark", dark, [["auto", $t("displayHTML.k1e3rp")], ["light", $t("displayHTML.k04wwq")], ["dark", $t("displayHTML.k0bsz4")]], $t("displayHTML.k1ghvd"))}</div>\n    <div class="ui-field">${sliderHTML({ id: "ui-d-br", label: $t("displayHTML.k18eag"), min: 60, max: 100, step: 5, value: brightness })}</div>${langRow()}${extra}</div>`;
 }
 // bindDisplay(root, onChange)：onChange({ size } | { font } | { dark } | { brightness })，值按 App 传入的类型还原（数字的还原成数字）。
 export function bindDisplay(root, onChange) {
@@ -85,6 +88,7 @@ export function bindDisplay(root, onChange) {
   bindSeg(root.querySelector("#ui-d-font"), v => onChange({ font: v }));
   bindSeg(root.querySelector("#ui-d-dark"), v => onChange({ dark: v }));
   bindSlider(root, "ui-d-br", v => onChange({ brightness: v }));
+  bindSeg(root.querySelector("#ui-d-lang"), v => setUiLang(v));
 }
 
 // ---------- 亮度遮罩 ----------
