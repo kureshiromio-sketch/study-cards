@@ -1657,9 +1657,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const back = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), sfx: (window.__sfx || []).filter(x => x === 'hello-page').length }));
     ok('T94 跟手：拖动时下一页跟着移进来；拖得不够松手回弹，不翻页、不响翻页音', /translateX\((3[0-4]\d|2\d\d)/.test(mid) && back.on === 0 && back.sfx === 0, JSON.stringify({ mid, back }));
     await drag(320, 120); await p.waitForTimeout(800);
-    const s1 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="ja"] .h-l.on')?.textContent, en: document.querySelector('.hl-pg[data-l="en"] .hello-txt').textContent, en2: document.querySelector('.hl-pg[data-l="en"]').style.filter, sfx: (window.__sfx || []).filter(x => x === 'hello-page').length, vib: window.__vib }));
+    const chime0 = await p.evaluate(() => (window.__sfx || []).filter(x => x === 'hello-chime').length);
+    const s1 = await p.evaluate(() => ({ on: [...document.querySelectorAll('.hello-dots i')].findIndex(x => x.classList.contains('on')), txt: document.querySelector('.hl-pg[data-l="ja"] .h-l.on')?.textContent, en: document.querySelector('.hl-pg[data-l="en"] .hello-txt').textContent, en2: document.querySelector('.hl-pg[data-l="en"]').style.filter, sfx: (window.__sfx || []).filter(x => x === 'hello-page').length, land: (window.__sfx || []).filter(x => x === 'hello-land').length, vib: window.__vib }));
     await p.screenshot({ path: '/tmp/wordgo-hello-ja.png' });
-    ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页音一次、震动 18ms', s1.on === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
+    await p.waitForTimeout(2800); const chime1 = await p.evaluate(() => (window.__sfx || []).filter(x => x === 'hello-chime').length);
+    ok('T94 翻页后第一句欢迎词不响风铃，第二句淡入时响', chime1 === chime0 + 1, JSON.stringify({ chime0, chime1 }));
+    ok('T94 左滑翻到日语页：页码第 2 个点亮、日语欢迎词、上一页压暗退后；翻页「呼」一次、震动 18ms、落定「轻敲」一次', s1.on === 1 && s1.land === 1 && s1.txt === 'こんにちは、日本語' && s1.en === '' && /brightness\(0\.55/.test(s1.en2) && s1.sfx === 1 && s1.vib.includes(18), JSON.stringify(s1));
     const chrome = await p.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, document.documentElement.style.backgroundColor]);
     ok('T94 状态栏颜色和页面底色跟当前页（日语）换，上下不露别的颜色', chrome[0].toUpperCase() === '#0B2A6B' && /rgb\(4, 20, 58\)/.test(chrome[1]), JSON.stringify(chrome));
     // 逐帧检查：英语→日语、循环（韩语→英语）、往回翻时，除当前页和正在翻进来 / 退后的页以外，没有别的页露出来

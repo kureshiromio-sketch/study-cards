@@ -1528,23 +1528,28 @@ const HELLO_PAT = {
   lines: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><line x1="0" y1="0" x2="0" y2="28" stroke="currentColor" stroke-width="2"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
   waves: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 24a24 24 0 0 1 48 0M8 24a16 16 0 0 1 32 0M16 24a8 8 0 0 1 16 0M-24 12a24 24 0 0 1 48 0M24 12a24 24 0 0 1 48 0" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`,
   grid: id => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="36" height="36" patternUnits="userSpaceOnUse"><rect x="6" y="6" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="18" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>` };
-// 翻页音「呼」+ 18ms 震动（只在翻页成功时）。音量按手机外放能听到的响度统一：系数 2.72，输出经限幅（阈值 −6dB、比 12）（#121 09:25）；落定音创始人还在选，暂不加
+// 欢迎页音效（#121 定稿，创始人 2026-12-16 09:30）：开始翻页「呼」+ 震动 18ms；落定（真的换了页）「轻敲」；欢迎词从第二句起每次淡入「风铃」
+// 音量按手机外放响度统一：每个音效整段乘系数（呼 2.77、轻敲 3.14、风铃 1.19），输出经限幅（阈值 −6dB、knee 6、比 12），再乘 App 音效音量
 let helloLim = null;
-function helloThud() {
+function helloSnd(kind, zh = false) {
   try {
-    window.__sfx = (window.__sfx || []).concat("hello-page");
-    if (navigator.vibrate) try { navigator.vibrate(18); } catch {}
+    window.__sfx = (window.__sfx || []).concat("hello-" + kind);
+    if (kind === "page" && navigator.vibrate) try { navigator.vibrate(18); } catch {}
     const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
     if (!vol || !AC) return;
     audioCtx ||= new AC();
     const run = () => {
-      const a = audioCtx, t = a.currentTime + 0.005, len = Math.ceil(a.sampleRate * 0.32);
+      const a = audioCtx, t0 = a.currentTime + 0.005;
       if (!helloLim || helloLim.context !== a) { helloLim = a.createDynamicsCompressor(); helloLim.threshold.value = -6; helloLim.knee.value = 6; helloLim.ratio.value = 12; helloLim.attack.value = 0.002; helloLim.release.value = 0.12; helloLim.connect(a.destination); }
-      const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      const n = a.createBufferSource(); n.buffer = buf; const f = a.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.8;
-      f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.32);
-      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * 2.72 * vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-      n.connect(f); f.connect(g); g.connect(helloLim); n.start(t); n.stop(t + 0.34);
+      const out = a.createGain(); out.gain.value = vol * ({ page: 2.77, land: 3.14, chime: 1.19 }[kind]); out.connect(helloLim);
+      const tone = (type, f0, f1, at, dur, peak, att) => { const t = t0 + at, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02); };
+      const noise = (type, f0, f1, q, att, dur, peak) => { const len = Math.ceil(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const n = a.createBufferSource(); n.buffer = buf; const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+        const g = a.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); n.connect(f); f.connect(g); g.connect(out); n.start(t0); n.stop(t0 + dur + 0.02); };
+      if (kind === "page") noise("lowpass", 1800, 260, 0.8, 0.08, 0.32, 0.16);
+      else if (kind === "land") { tone("triangle", 520, 380, 0, 0.07, 0.14, 0.004); noise("bandpass", 2200, 1800, 2, 0.003, 0.035, 0.05); }
+      else { const [f1, f2] = zh ? [1760, 2637] : [1568, 2349]; tone("sine", f1, f1, 0, 0.7, 0.045, 0.012); tone("sine", f2, f2, 0.02, 0.55, 0.025, 0.012); }
     };
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}
@@ -1596,19 +1601,19 @@ function helloView(g) {
     box.innerHTML = `<span class="h-l on" lang="${keys[idx]}">${esc(l1)}</span><span class="h-l" lang="zh">${esc(l2)}</span>`;
     const ls = box.querySelectorAll(".h-l");
     if (reduce) { ls.forEach(x => x.classList.add("on", "still")); return; }
-    let i = 0; const stp = () => { if (!root.isConnected) return; ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); ht.push(setTimeout(stp, 2600)); };
+    let i = 0; const stp = () => { if (!root.isConnected) return; ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); helloSnd("chime", i === 1); ht.push(setTimeout(stp, 2600)); }; // 第一句不响（和翻页音重叠），第二句起每次淡入响风铃
     ht.push(setTimeout(stp, 2600));
   };
   onb.stop = () => { ht.forEach(clearTimeout); cancelAnimationFrame(anim); };
   const settle = () => { if (reduce) return; const p = pgs[idx]; p.animate?.([{ transform: p.style.transform + " scale(1.015)" }, { transform: p.style.transform }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1.4)" }); };
   const goTo = (i, dur = 620) => {
     cancelAnimationFrame(anim);
-    if (M(i) !== idx) { idx = M(i); helloThud(); startHello(); paint(); }
+    const ch = M(i) !== idx; if (ch) { idx = M(i); helloSnd("page"); startHello(); paint(); }
     if (reduce) { // 减少动态：只做 200ms 交叉淡入
-      cur = i; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
+      cur = i; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); if (ch) helloSnd("land"); return;
     }
     const from = cur, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 4);
-    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); settle(); } };
+    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); if (ch) helloSnd("land"); settle(); } };
     anim = requestAnimationFrame(step);
   };
   // 跟手：方向锁 8px；三页循环，没有尽头；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
