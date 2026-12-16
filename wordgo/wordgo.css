@@ -899,7 +899,7 @@ body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; paddin
 .br-sent { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--text); }
 .br-sent b { color: var(--accent, inherit); }
 
-/* 每题 5 秒倒计时（#141）：单词下方一个圆圈，顺时针走完；颜色随时间从绿到黄再到红（wordgo.js 的 TT_COL），大小全程不变 */
+/* 每题限时倒计时（#141，秒数是 wordgo.js 的 TEST_LIMIT）：单词下方一个圆圈，顺时针走完；颜色随时间从绿到黄再到红（wordgo.js 的 TT_COL），大小全程不变 */
 .t-timer { display: block; width: 34px; height: 34px; margin: -14px auto 16px; transform: rotate(-90deg); overflow: visible; }
 .t-timer circle { fill: none; stroke-width: 3; }
 .t-timer .tt-bg { stroke: var(--track); }

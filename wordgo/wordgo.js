@@ -2166,7 +2166,7 @@ function smoothPct(cur, used, left) {
   if (d > 0) { cur.pp = (cur.pp || 0) + (100 - (cur.pp || 0)) * d / (d + Math.max(1, left)); cur.pu = used; }
   return Math.min(98, Math.round(cur.pp || 0));
 }
-const TEST_LIMIT = 5; // 基础、进阶测试每题限时（秒，#141，创始人 2026-12-16「先五秒钟上线试一下」）
+const TEST_LIMIT = 6.5; // 基础、进阶测试每题限时（秒，#141；创始人 2026-12-16 先定 5 秒，2026-12-17 改成 6.5 秒）
 // 倒计时圈的颜色（#141，创始人 2026-12-17）：按已过时间从绿到黄再到红连续变化（RGB 线性），浅色、深色各一组
 const TT_COL = { light: ["#1FA971", "#FFC531", "#E5484D"], dark: ["#5EE0A8", "#FFC531", "#FF7A85"] };
 const ttRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
