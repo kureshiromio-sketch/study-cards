@@ -31,10 +31,10 @@ for (const [how, sw] of Object.entries(SWITCH)) {
     const { ctx, st } = await newCtx(b); const out = watchOut(ctx);
     const p = await open(ctx, 'learn'); await login(p, A.email, A.pw, 'learn');
     await p.goto(L.BASE + 'learn/#/'); await sleep(700);
-    await p.click('#new-p'); await p.fill('.modal .pi', SECRET);
+    await p.click('#new-p'); await p.fill('.ui-mask:not(.ui-out) .zw-ask .pi', SECRET);
     const q = await open(ctx, 'root'); await sw(q); await sleep(1500);
-    const modalOpen = await p.evaluate(() => !!document.querySelector('.modal .o'));
-    await p.click('.modal .o', { timeout: 1000 }).catch(() => {}); await sleep(1500);
+    const modalOpen = await p.evaluate(() => !!document.querySelector('.ui-mask:not(.ui-out) .zw-ask .o'));
+    await p.click('.ui-mask:not(.ui-out) .zw-ask .o', { timeout: 1000 }).catch(() => {}); await sleep(1500);
     await p.evaluate(() => window.__stores?.learn?.syncNow?.()).catch(() => {});
     await q.evaluate(() => window.__stores.root.syncNow()).catch(() => {}); await sleep(2500);
     const e = await evidence(p, q, st, out);
@@ -47,7 +47,7 @@ T('R3-01-learn-same', '知万物「新建学习项目」同一账号正常操作
   const { ctx, st } = await newCtx(b); const out = watchOut(ctx);
   const p = await open(ctx, 'learn'); await login(p, A.email, A.pw, 'learn');
   await p.goto(L.BASE + 'learn/#/'); await sleep(700);
-  await p.click('#new-p'); await p.fill('.modal .pi', SECRET); await sleep(1500); await p.click('.modal .o'); await sleep(1200);
+  await p.click('#new-p'); await p.fill('.ui-mask:not(.ui-out) .zw-ask .pi', SECRET); await sleep(1500); await p.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(1200);
   await p.evaluate(() => window.__stores.learn.syncNow()); await sleep(2000);
   const local = (await idb(p, api => api.all())).filter(x => x.kind === 'lp' && x.data.name === SECRET);
   const cloud = st.rowsOf(AID).filter(r => r.kind === 'lp' && r.data.name === SECRET);

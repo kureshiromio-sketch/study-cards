@@ -132,7 +132,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // R28-11：题目下方空白处左右滑
   // 前面的模拟考还没交卷：离开时会问「离开此页面？」，选离开
   await pg.goto(B + `#/prac/${pid}/lc_${pid}_c1`); await sleep(500);
-  if (await pg.locator('.modal').count()) { await pg.click('.modal .o'); await sleep(500); }
+  if (await pg.locator('.ui-mask:not(.ui-out) .zw-ask').count()) { await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(500); }
   const meta0 = await pg.locator('.q-meta').textContent();
   const tgt = await swipeAt(195, 700, -120); await sleep(400);
   ok(await pg.evaluate(() => document.querySelector('#view > .page').getBoundingClientRect().bottom) < 700 && /第 \d+\//.test(meta0) && (await pg.locator('.q-meta').textContent()) !== meta0, '课后练习：在题目下方空白处左滑也能翻页', tgt);
@@ -143,9 +143,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // R28-15：考试中连续离开两次，只有一个确认框
   await pg.evaluate(() => { location.hash = '#/'; }); await sleep(300);
   await pg.evaluate(() => { location.hash = '#/settings'; }); await sleep(300);
-  ok((await pg.locator('.modal').count()) === 1, '考试中连续离开两次：只弹一个确认框', String(await pg.locator('.modal').count()));
-  await pg.click('.modal .o'); await sleep(400);
-  ok((await pg.locator('.modal').count()) === 0 && (await pg.evaluate(() => location.hash)) === '#/', '确认离开后到达第一次要去的页面，第二次离开被忽略');
+  ok((await pg.locator('.ui-mask:not(.ui-out) .zw-ask').count()) === 1, '考试中连续离开两次：只弹一个确认框', String(await pg.locator('.ui-mask:not(.ui-out) .zw-ask').count()));
+  await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(400);
+  ok((await pg.locator('.ui-mask:not(.ui-out) .zw-ask').count()) === 0 && (await pg.evaluate(() => location.hash)) === '#/', '确认离开后到达第一次要去的页面，第二次离开被忽略');
   // R28-12：☰ 不压住第一张卡片（390 宽、320 宽）
   for (const w of [390, 320]) {
     await pg.setViewportSize({ width: w, height: 820 });
@@ -172,9 +172,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   { const c2 = await b.newContext({ viewport: { width: 390, height: 820 } }); await c2.addInitScript(() => { window.__DEMO_ENV__ = { reset: () => { window.__resetCalls = (window.__resetCalls || 0) + 1; } }; });
     const p2 = await c2.newPage(); await p2.goto(B + '#/settings'); await sleep(800);
     ok((await p2.locator('#demo-reset').textContent()).includes('从头开始（模拟刚安装）'), 'Demo 版设置页有「从头开始（模拟刚安装）」');
-    await p2.click('#demo-reset'); await sleep(300); await p2.click('.modal-card .c'); await sleep(300);
+    await p2.click('#demo-reset'); await sleep(300); await p2.click('.ui-mask:not(.ui-out) .zw-ask .c'); await sleep(300);
     const n0 = await p2.evaluate(() => window.__resetCalls || 0);
-    await p2.click('#demo-reset'); await sleep(300); await p2.click('.modal-card .o'); await sleep(300);
+    await p2.click('#demo-reset'); await sleep(300); await p2.click('.ui-mask:not(.ui-out) .zw-ask .o'); await sleep(300);
     ok(n0 === 0 && (await p2.evaluate(() => window.__resetCalls || 0)) === 1, '点按先确认：取消不重置，确认后调用 reset');
     await c2.close(); }
   ok(errs.length === 0, '没有页面错误', errs.slice(0, 3).join(' | '));
