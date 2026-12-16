@@ -2153,14 +2153,14 @@ function testLabel(r) { return r ? (r.v === 3 ? TEST_KINDS[r.kind] : r.v === 2 ?
 // ---------- 词汇量水平解读（#133，英语）：8 档对照 + 参考资料；数据照设计师试玩页（设计规格/133-词汇量水平解读/）----------
 // r 为参考序号；四六级、考研、专八的出处还在核，暂无序号
 const LV_BANDS = [
-  { lo: 0, hi: 1000, rg: "1,000 以下", say: "能打招呼、看懂简单的标识和菜单", sayR: [3], cefr: "A1", cefrR: [3], ielts: "低于 4", ieltsR: [3], toefl: "1～1.5", toeflR: [2], nat: "比母语幼儿园孩子少很多", natR: [5], cn: "小学（课标约 500 词）", cnR: [8] },
-  { lo: 1000, hi: 2000, rg: "1,000～2,000", say: "能用简单的句子买东西、问路、介绍自己", sayR: [3], cefr: "A2", cefrR: [3], ielts: "4 左右", ieltsR: [3], toefl: "1.5～2", toeflR: [2], nat: "比母语幼儿园孩子少", natR: [5], cn: "初中（课标约 1,600 词）", cnR: [8] },
-  { lo: 2000, hi: 4000, rg: "2,000～4,000", say: "能就熟悉的话题和人交流，看懂简单读物", sayR: [3], cefr: "B1", cefrR: [3], ielts: "4.5～5", ieltsR: [3], toefl: "2～3", toeflR: [2], nat: "不到母语 5 岁孩子", natR: [5], cn: "高中、高考（约 3,000～3,200 词）", cnR: [9] },
-  { lo: 4000, hi: 6000, rg: "4,000～6,000", say: "日常交流基本没有障碍，能表达自己的想法；读一般文章还会遇到不少生词", sayR: [3], cefr: "B2", cefrR: [3], ielts: "5～5.5", ieltsR: [1], toefl: "2.5～3.5", toeflR: [2], nat: "母语 5～6 岁", natR: [5], cn: "四级（约 4,500 词）、六级和考研（约 5,500 词）", cnR: [] },
-  { lo: 6000, hi: 8000, rg: "6,000～8,000", say: "能看懂大部分影视对白和新闻，能用英语上课、工作", sayR: [7], cefr: "B2～C1", cefrR: [1], ielts: "5.5～6.5", ieltsR: [1], toefl: "3.5～4.5", toeflR: [2], nat: "母语 6～8 岁", natR: [5], cn: "六级以上", cnR: [] },
-  { lo: 8000, hi: 10000, rg: "8,000～10,000", say: "能比较流畅地读原版小说和专业文章", sayR: [7], cefr: "C1", cefrR: [1], ielts: "7～7.5", ieltsR: [1], toefl: "5～5.5", toeflR: [2], nat: "母语 9～12 岁", natR: [5], cn: "英语专业八级左右", cnR: [] },
-  { lo: 10000, hi: 14000, rg: "10,000～14,000", say: "读写接近英语母语中学生，很少遇到生词", sayR: [4], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflR: [2], nat: "母语 13～17 岁", natR: [4], cn: "专八以上", cnR: [] },
-  { lo: 14000, hi: 1e9, rg: "14,000 以上", say: "接近英语母语大学生", sayR: [6], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflR: [2], nat: "母语大学生约 17,000", natRes: "接近英语母语大学生（约 17,000）", natR: [6], cn: "—", cnR: [] },
+  { lo: 0, hi: 1000, rg: "1,000 以下", say: "能打招呼、看懂简单的标识和菜单", sayR: [3], cefr: "A1", cefrR: [3], ielts: "低于 4", ieltsR: [3], toefl: "1～1.5", toeflOld: "约 24 分以下", toeflR: [2], nat: "比母语幼儿园孩子少很多", natR: [5], cn: "小学（课标约 500 词）", cnR: [8] },
+  { lo: 1000, hi: 2000, rg: "1,000～2,000", say: "能用简单的句子买东西、问路、介绍自己", sayR: [3], cefr: "A2", cefrR: [3], ielts: "4 左右", ieltsR: [3], toefl: "1.5～2", toeflOld: "约 12 分以上", toeflR: [2], nat: "比母语幼儿园孩子少", natR: [5], cn: "初中（课标约 1,600 词）", cnR: [8] },
+  { lo: 2000, hi: 4000, rg: "2,000～4,000", say: "能就熟悉的话题和人交流，看懂简单读物", sayR: [3], cefr: "B1", cefrR: [3], ielts: "4.5～5", ieltsR: [3], toefl: "2～3", toeflOld: "约 24 分以上", toeflR: [2], nat: "不到母语 5 岁孩子", natR: [5], cn: "高中、高考", cnR: [] },
+  { lo: 4000, hi: 6000, rg: "4,000～6,000", say: "日常交流基本没有障碍，能表达自己的想法；读一般文章还会遇到不少生词", sayR: [3], cefr: "B2", cefrR: [3], ielts: "5～5.5", ieltsR: [3], toefl: "2.5～3.5", toeflOld: "约 34 分以上", toeflR: [2], nat: "母语 5～6 岁", natR: [5], cn: "四级、六级，考研（大纲约 5,500 词）", cnR: [9] },
+  { lo: 6000, hi: 8000, rg: "6,000～8,000", say: "能看懂大部分影视对白和新闻，能用英语上课、工作", sayR: [7], cefr: "B2～C1", cefrR: [1], ielts: "5.5～6.5", ieltsR: [1], toefl: "3.5～4.5", toeflOld: "约 58 分以上", toeflR: [2], nat: "母语 6～8 岁", natR: [5], cn: "六级以上", cnR: [] },
+  { lo: 8000, hi: 10000, rg: "8,000～10,000", say: "能比较流畅地读原版小说和专业文章", sayR: [7], cefr: "C1", cefrR: [1], ielts: "7～7.5", ieltsR: [1], toefl: "5～5.5", toeflOld: "约 95 分以上", toeflR: [2], nat: "母语 9～12 岁", natR: [5], cn: "英语专业八级左右", cnR: [] },
+  { lo: 10000, hi: 14000, rg: "10,000～14,000", say: "读写接近英语母语中学生，很少遇到生词", sayR: [4], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflOld: "约 114 分以上", toeflR: [2], nat: "母语 13～17 岁", natR: [4], cn: "专八以上", cnR: [] },
+  { lo: 14000, hi: 1e9, rg: "14,000 以上", say: "接近英语母语大学生", sayR: [6], cefr: "C2", cefrR: [3], ielts: "8 以上", ieltsR: [1], toefl: "6", toeflOld: "约 114 分以上", toeflR: [2], nat: "母语大学生约 17,000", natRes: "接近英语母语大学生（约 17,000）", natR: [6], cn: "—", cnR: [] },
 ];
 // 参考资料：只写原出处；点开显示依据和注意
 const LV_REFS = [
@@ -2176,10 +2176,10 @@ const LV_REFS = [
  {t:'Coxhead, A., Nation, P., &amp; Sim, D. (2015). Measuring the vocabulary size of native speakers of English in New Zealand secondary schools. <i>New Zealand Journal of Educational Studies</i>, 50(1), 121–135.',
   b:'新西兰母语中学生：13 岁约 10,800、15 岁约 11,800、17 岁约 13,400 词族。',
   n:'母语孩子的词多是听说来的，学习者的多是读来的，只能比数量。'},
- {t:'Biemiller, A., &amp; Slonim, N. (2001). Estimating root word vocabulary growth in normative and advantaged populations. <i>Journal of Educational Psychology</i>, 93(3), 498–520.',
+ {t:'Biemiller, A., &amp; Slonim, N. (2001). Estimating root word vocabulary growth in normative and advantaged populations. <i>Journal of Educational Psychology</i>.',
   b:'母语儿童：6 岁约 5,200、9 岁约 8,400 词根（Coxhead 等文中转引）。',
   n:'5 岁以下没有可靠数据，所以 4,000 以下只写「不到母语 5 岁孩子」。'},
- {t:'Goulden, R., Nation, P., &amp; Read, J. (1990). How large can a receptive vocabulary be? <i>Applied Linguistics</i>, 11(4), 341–363.',
+ {t:'Goulden, R., Nation, P., &amp; Read, J. (1990). How large can a receptive vocabulary be? <i>Applied Linguistics</i>, 11.',
   b:'英语母语大学生约 17,000 词族。',
   n:'母语者的数据和学习者测法不同，只能作大概参照。'},
  {t:'Nation, I. S. P. (2006). How large a vocabulary is needed for reading and listening? <i>Canadian Modern Language Review</i>, 63(1), 59–82.',
@@ -2188,9 +2188,9 @@ const LV_REFS = [
  {t:'中华人民共和国教育部. (2022). 《义务教育英语课程标准（2022 年版）》.',
   b:'小学毕业约 500 词，初中毕业约 1,600 词。',
   n:'国内大纲按「单词」数，一个词族通常包含好几个单词，所以同样的数字，词族数其实更难达到。'},
- {t:'中华人民共和国教育部. (2020). 《普通高中英语课程标准（2017 年版 2020 年修订）》.',
-  b:'高中毕业约 3,000～3,200 词。',
-  n:'国内大纲按「单词」数，和词族数不能直接比。国内本科生实测大多在 4,000～5,000 词族（Zhao &amp; Ji 2018，转引）。'},
+ {t:'教育部教育考试院. (2025). 《2026年全国硕士研究生招生考试英语（二）考试大纲（非英语专业）》.',
+  b:'考生应掌握 5,500 个左右的单词。',
+  n:'国内大纲按「单词」数，一个词族通常包含好几个单词，和词族数不能直接比。四级、六级、专八的现行官方文件里没有找到词汇数字，所以只写学段名。'},
 ];
 const lvBandOf = v => LV_BANDS.findIndex(b => v >= b.lo && v < b.hi);
 const lvVal = r => r.lo != null && r.hi != null && rangeOnly(r) ? (r.lo + r.hi) / 2 : r.est; // 只显示范围时用中间值落档
@@ -2213,7 +2213,7 @@ function openLevels(v) {
     <div class="lvd-in"><div class="note">按词族计，和测试一致。考试分数、母语年龄、国内学段都是大约的对照。</div>
     ${LV_BANDS.map((b, i) => `<div class="card lvband${i === me ? " me" : ""}" id="lvb${i}"><div class="h"><span class="rg">${b.rg}</span>${i === me ? `<span class="lvtag">你的水平</span>` : ""}</div>
       <div class="say">${b.say}${rf(b.sayR)}</div>
-      <dl><dt>国内学段</dt><dd>${b.cn}${rf(b.cnR)}</dd><dt>欧标</dt><dd>${b.cefr}${rf(b.cefrR)}</dd><dt>雅思</dt><dd>${b.ielts}${rf(b.ieltsR)}</dd><dt>托福</dt><dd>${b.toefl}${rf(b.toeflR)}</dd><dt>母语对照</dt><dd>${b.nat}${rf(b.natR)}</dd></dl></div>`).join("")}
+      <dl><dt>国内学段</dt><dd>${b.cn}${rf(b.cnR)}</dd><dt>欧标</dt><dd>${b.cefr}${rf(b.cefrR)}</dd><dt>雅思</dt><dd>${b.ielts}${rf(b.ieltsR)}</dd><dt>托福</dt><dd>${b.toefl}${b.toeflOld ? `（旧版${b.toeflOld}）` : ""}${rf(b.toeflR)}</dd><dt>母语对照</dt><dd>${b.nat}${rf(b.natR)}</dd></dl></div>`).join("")}
     <h3 class="sec">参考资料</h3>
     <div class="card refs">${LV_REFS.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p><b>依据：</b>${r.b}</p><p><b>注意：</b>${r.n}</p></div></div></div>`).join("")}</div></div>`;
   document.body.append(el);
