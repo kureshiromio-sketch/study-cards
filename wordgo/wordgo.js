@@ -1749,21 +1749,24 @@ function helloView(g) {
   };
   // 三页循环（创始人 2026-12-16）：韩语页再往左回到英语页；位置连续不设边界，页距取 (-1.5, 1.5] 内最近的值
   const M = n => ((n % 3) + 3) % 3, WR = x => M(x + 1.5) - 1.5;
+  // 翻页「原地模糊淡入」（#121，创始人 2026-12-16 23:45 定方案二，取代层叠推入）：只有旧页 from、新页 to 可见；k = 从 from 到 to 的进度
+  let xf = { from: cur, to: cur };
   const layout = pos => {
-    const w = W();
+    const w = W(), f = M(Math.round(xf.from)), t = M(Math.round(xf.to)), span = xf.to - xf.from;
+    const k = span ? Math.min(1, Math.max(0, (pos - xf.from) / span)) : 0, dir = Math.sign(span) || 1;
     pgs.forEach((p, i) => {
-      const d = WR(i - pos); let tx = 0, sc = 1, br = 1, z;
-      if (reduce) { p.style.transform = "none"; p.style.filter = "none"; p.style.zIndex = i === idx ? 20 : 10; p.style.visibility = i === idx ? "visible" : "hidden"; return; }
-      // 层级只按与当前位置的距离算（翻进来的在最上，退后的越远越低）；完全退后或还没进来的页隐藏，循环时不会从当前页后面透出来（闪两下）
-      if (d >= 0) { tx = Math.min(d, 1) * w; z = 20 + Math.round(d * 9); } else { sc = 1 - Math.min(-d, 1) * 0.1; br = 1 - Math.min(-d, 1) * 0.45; tx = Math.max(d, -1) * w * 0.25; z = 10 - Math.round(-d * 9); }
-      p.style.transform = `translateX(${tx}px) scale(${sc})`; p.style.filter = br < 1 ? `brightness(${br})` : "none"; p.style.zIndex = z;
-      p.style.visibility = d <= -0.999 || d > 1.001 ? "hidden" : "visible";
-      p.querySelector(".hl-glyph").style.transform = `translateX(${d * w * 0.35}px)`; p.querySelector(".hl-pat").style.transform = `translateX(${d * w * 0.12}px)`;
-      p.querySelector(".hello-txt").style.opacity = 1 - Math.min(Math.abs(d) * 1.6, 1);
+      if (reduce) { p.style.transform = "none"; p.style.filter = "none"; p.style.opacity = 1; p.style.zIndex = i === idx ? 20 : 10; p.style.visibility = i === idx ? "visible" : "hidden"; return; }
+      let op = 0, bl = 0, sc = 1, tx = 0, z = 5;
+      if (span && i === t) { op = k; bl = 16 * (1 - k); sc = 1.04 - 0.04 * k; tx = dir * w * 0.08 * (1 - k); z = 20; }
+      if (i === f) { op = span ? 1 - k : 1; bl = span ? 10 * k : 0; tx = span ? -dir * w * 0.08 * k : 0; z = 15; }
+      p.style.transform = `translateX(${tx}px) scale(${sc})`; p.style.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : "none";
+      p.style.opacity = op; p.style.zIndex = z; p.style.visibility = op > 0.001 ? "visible" : "hidden";
+      p.querySelector(".hl-glyph").style.transform = "none"; p.querySelector(".hl-pat").style.transform = "none"; p.querySelector(".hello-txt").style.opacity = 1;
     });
-    dots.forEach((x, i) => x.classList.toggle("on", i === M(Math.round(pos))));
-    // 页码长条跟手连续移动；循环到头时从右边滑出、同时从左边滑入（两根长条相差 3 格）
-    const q = M(pos); pills[0].style.transform = `translateX(${q * 32 + 2}px)`; pills[1].style.transform = `translateX(${(q - 3) * 32 + 2}px)`;
+    // 页码长条：过半时切到新页（240ms 滑过去）
+    const q = reduce ? idx : k > 0.5 ? t : f;
+    dots.forEach((x, i) => x.classList.toggle("on", i === q));
+    pills[0].style.transition = "transform 240ms cubic-bezier(.2,.8,.3,1)"; pills[0].style.transform = `translateX(${q * 32 + 2}px)`; pills[1].style.transform = `translateX(${(q - 3) * 32 + 2}px)`;
     chrome(pos);
   };
   // 状态栏、页面底色随滑动连续过渡：当前页和下一页颜色按滑动比例混合（#121 09:17 补充）
@@ -1784,35 +1787,38 @@ function helloView(g) {
     ht.push(setTimeout(stp, 2600));
   };
   onb.stop = () => { ht.forEach(clearTimeout); cancelAnimationFrame(anim); };
-  const settle = () => { if (reduce) return; const p = pgs[idx]; p.animate?.([{ transform: p.style.transform + " scale(1.015)" }, { transform: p.style.transform }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1.4)" }); };
-  const goTo = (i, dur = 620) => {
+  const goTo = (i, dur = 520) => {
     cancelAnimationFrame(anim);
     const ch = M(i) !== idx; if (ch) { idx = M(i); helloSnd("page"); startHello(); paint(); }
     if (reduce) { // 减少动态：只做 200ms 交叉淡入
-      cur = i; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
+      cur = i; xf = { from: i, to: i }; const p = pgs[idx]; layout(cur); p.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return;
     }
-    const from = cur, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 4);
-    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; layout(cur); settle(); } };
+    if (!dragFade) xf = { from: cur, to: i };
+    const from = cur, t0 = performance.now(), ease = t => 1 - Math.pow(1 - t, 3);
+    const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / dur); cur = from + (i - from) * ease(t); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = i; xf = { from: i, to: i }; layout(cur); } };
     anim = requestAnimationFrame(step);
   };
+  // 不翻页：240ms 退回原页
+  const animBack = () => { const s0 = cur, t0 = performance.now(); const step = now => { if (!root.isConnected) return; const t = Math.min(1, (now - t0) / 240); cur = s0 + (base - s0) * (1 - Math.pow(1 - t, 3)); layout(cur); if (t < 1) anim = requestAnimationFrame(step); else { cur = base; xf = { from: base, to: base }; layout(cur); } }; anim = requestAnimationFrame(step); };
+  let dragFade = false;
   // 跟手：方向锁 8px；三页循环，没有尽头；拖过 20% 宽或 30px 以上快甩（>0.5px/ms）翻页，否则 300ms 回弹
   let sx = null, sy = 0, lx = 0, lock = null, st = 0, base = 0, pid = null;
   vp.addEventListener("dragstart", e => e.preventDefault());
-  vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = lx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); base = cur; cancelAnimationFrame(anim); try { vp.setPointerCapture(pid); } catch {} });
+  vp.addEventListener("pointerdown", e => { if (pid != null) return; pid = e.pointerId; sx = lx = e.clientX; sy = e.clientY; lock = null; st = performance.now(); cancelAnimationFrame(anim); cur = Math.round(cur); base = cur; xf = { from: base, to: base }; try { vp.setPointerCapture(pid); } catch {} });
   vp.addEventListener("pointermove", e => {
     if (sx == null || e.pointerId !== pid) return; lx = e.clientX; const x = e.clientX - sx, y = e.clientY - sy;
     if (lock == null && (Math.abs(x) > 8 || Math.abs(y) > 8)) lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
     if (lock !== "x" || reduce) return;
-    cur = base - x / W(); layout(cur);
+    const tgt = x < 0 ? base + 1 : base - 1; xf = { from: base, to: tgt }; dragFade = true; cur = base + (tgt - base) * Math.min(1, Math.abs(x) / W() * 0.6); layout(cur);
   });
   const end = e => {
     if (sx == null || e.pointerId !== pid) return; pid = null;
     const x = (e.type === "pointercancel" ? lx : e.clientX) - sx, dt = Math.max(1, performance.now() - st); sx = null;
-    const b0 = Math.round(base);
-    if (lock !== "x" || e.type === "pointercancel") { if (!reduce && cur !== b0) goTo(b0, 300); return; } // 被浏览器接管（取消）：回到原页，不翻页
-    const v = Math.abs(x) / dt, w = W(); let to = b0;
-    if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = b0 + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = b0 - 1;
-    goTo(to, to === b0 ? 300 : Math.max(380, 620 * Math.min(1, Math.abs(cur - to))));
+    if (lock !== "x" || e.type === "pointercancel") { dragFade = false; if (!reduce && cur !== base) animBack(); return; } // 被浏览器接管（取消）：回到原页，不翻页
+    const v = Math.abs(x) / dt, w = W(); let to = base;
+    if (x < -w * 0.2 || (x < -30 && v > 0.5)) to = base + 1; else if (x > w * 0.2 || (x > 30 && v > 0.5)) to = base - 1;
+    if (to === base) { dragFade = false; if (cur !== base) animBack(); return; }
+    goTo(to, Math.max(300, 520 * (1 - Math.abs(cur - base)))); dragFade = false;
   };
   vp.addEventListener("pointerup", end); vp.addEventListener("pointercancel", end);
   // 刚翻完页、动画还没停稳时点 Start，浏览器有时不发 click（第一下无效）→ 手指在按钮上按下又抬起就直接进入，click 只作补充（键盘等），只进一次
