@@ -1,3 +1,4 @@
+import { $t } from "./t.js";
 // 知万物：资料导入 + AI 生成的客户端部分（文件取文字、用量估算、和云端函数 learn-gen 的通信）。
 // 服务器端见 supabase/functions/learn-gen/handler.js 和 supabase/migrations/003-learn-gen.sql。
 export const LANG_NAMES = { zh: "中文", ja: "日本語", en: "English" };
@@ -17,7 +18,7 @@ async function unzipEntry(buf, wantName) {
   const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
   let eocd = -1;
   for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error("不是有效的 docx 文件");
+  if (eocd < 0) throw new Error($t("unzipEntry.k16fgf"));
   const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
   for (let i = 0; i < n && p + 46 <= buf.byteLength; i++) {
     if (dv.getUint32(p, true) !== 0x02014b50) break;
@@ -27,17 +28,17 @@ async function unzipEntry(buf, wantName) {
       const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
       const data = u8.slice(start, start + csize);
       if (method === 0) return data;
-      if (method !== 8) throw new Error("不支持的 docx 压缩方式");
+      if (method !== 8) throw new Error($t("unzipEntry.k1bfa1"));
       return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
     }
     p += 46 + nameLen + extraLen + commentLen;
   }
-  throw new Error("docx 文件里没有正文");
+  throw new Error($t("unzipEntry.k18vn9"));
 }
 const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 export function docxXmlToText(xml) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
-  if (doc.getElementsByTagName("parsererror").length) throw new Error("docx 正文无法解析");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error($t("docxXmlToText.k1f2up"));
   const out = [];
   for (const p of doc.getElementsByTagNameNS(W_NS, "p")) {
     let line = "";
@@ -65,22 +66,22 @@ async function pdfToText(buf) {
     pages.push(s.trim());
   }
   const text = pages.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
-  if (text.replace(/\s/g, "").length < doc.numPages * 20) throw new Error("这个 PDF 没有可提取的文字（可能是扫描件），暂不支持");
+  if (text.replace(/\s/g, "").length < doc.numPages * 20) throw new Error($t("pdfToText.k0lsaz"));
   return text;
 }
 // 返回 { name, text }；不支持的类型抛错
 export async function fileToText(file) {
-  const name = file.name || "资料";
+  const name = file.name || $t("name.k04xy2");
   const ext = (name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
   const buf = await file.arrayBuffer();
   let text;
   if (ext === "docx") text = docxXmlToText(new TextDecoder().decode(await unzipEntry(buf, "word/document.xml")));
   else if (ext === "pdf") text = await pdfToText(buf);
   else if (["txt", "md", "text", "csv", ""].includes(ext) || /^text\//.test(file.type)) text = decodeText(buf);
-  else throw new Error("不支持的文件类型，请上传 TXT、DOCX 或 PDF");
+  else throw new Error($t("fileToText.k1usxr"));
   text = String(text).replace(/\r\n?/g, "\n").trim();
-  if (!text) throw new Error("文件里没有文字");
-  if (text.length > MAX_FILE_CHARS) throw new Error(`文件过大（${Math.round(text.length / 10000)} 万字），单个文件最多 ${MAX_FILE_CHARS / 10000} 万字`);
+  if (!text) throw new Error($t("fileToText.k1mioj"));
+  if (text.length > MAX_FILE_CHARS) throw new Error($t("fileToText.k0yiwc", { p: Math.round(text.length / 10000), p2: MAX_FILE_CHARS / 10000 }));
   return { name, text };
 }
 
@@ -94,18 +95,18 @@ export function estimate(chars) {
   const outTokens = segs * 300 + 1500 + chapters * 600 + points * 1500 + chapters * 2500;
   return { segs, chapters, points, calls: segs + 1 + chapters + points + chapters, tokens: Math.round(inChars / 1.3 + outTokens) };
 }
-export const fmtTokens = n => (n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)} 万` : String(n));
+export const fmtTokens = n => (n >= 10000 ? $t("fmtTokens.k0w4cz", { p: (n / 10000).toFixed(n >= 100000 ? 0 : 1) }) : String(n));
 
 // ---------- 云端函数 ----------
 export const PHASE_TEXT = {
-  outline: "正在分析资料", chapters: "正在规划章节", chapters_review: "章节待确认", points: "正在生成知识点", points_review: "知识点待确认", content: "正在生成讲解和题目", done: "已完成",
+  outline: $t("PHASE_TEXT.k0bj4w"), chapters: $t("PHASE_TEXT.k0ii35"), chapters_review: $t("PHASE_TEXT.k0o8jg"), points: $t("PHASE_TEXT.k0h2sc"), points_review: $t("PHASE_TEXT.k1f5py"), content: $t("PHASE_TEXT.k0bxqu"), done: $t("PHASE_TEXT.k0019j"),
 };
 export function jobText(j) {
   if (!j) return "";
-  if (j.status === "cancelled") return "已停止";
-  if (j.status === "error") return "出错：" + (j.error || "");
-  if (j.status === "paused") return j.error || "已暂停";
-  if (j.status === "done") return "已完成";
+  if (j.status === "cancelled") return $t("jobText.k1gqaw");
+  if (j.status === "error") return $t("jobText.k12fb7") + (j.error || "");
+  if (j.status === "paused") return j.error || $t("jobText.k0lsqc");
+  if (j.status === "done") return $t("jobText.k0019j");
   const p = j.progress || {};
   const n = p.total ? ` ${p.done || 0}/${p.total}` : "";
   return (PHASE_TEXT[j.phase] || j.phase) + (j.status === "running" ? n : "");
@@ -115,7 +116,7 @@ export function createGenClient(store, o) {
   const url = () => String(o.sbUrl?.() || "").replace(/\/+$/, "") + "/functions/v1/learn-gen";
   const wrap = e => {
     const code = String(e?.code || "");
-    if (/42P01|42883|PGRST20[25]/.test(code)) return Object.assign(new Error("AI 生成服务暂不可用"), { code: "unavailable" });
+    if (/42P01|42883|PGRST20[25]/.test(code)) return Object.assign(new Error($t("wrap.k0grf7")), { code: "unavailable" });
     return e instanceof Error ? e : new Error(e?.message || String(e));
   };
   const q = async p => { const { data, error } = await p; if (error) throw wrap(error); return data; };
@@ -126,11 +127,11 @@ export function createGenClient(store, o) {
       const t = data?.session?.access_token; if (!t) throw Object.assign(new Error("请先登录"), { code: "auth" });
       let res;
       try { res = await fetch(url(), { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + t, apikey: String(o.sbKey?.() || "") }, body: JSON.stringify({ action, ...body }) }); }
-      catch { throw Object.assign(new Error("无法连接 AI 生成服务"), { code: "network" }); }
+      catch { throw Object.assign(new Error($t("call.k1h13x")), { code: "network" }); }
       let j = null; try { j = await res.json(); } catch {}
       if (!res.ok) {
         const code = j?.error?.code || "";
-        const msg = j?.error?.message || (res.status === 404 ? "AI 生成服务暂不可用" : res.status === 401 ? "登录已过期，请重新登录" : `请求失败（${res.status}）`);
+        const msg = j?.error?.message || (res.status === 404 ? $t("msg.k0grf7") : res.status === 401 ? $t("msg.k0tz9n") : $t("msg.k1lqd1", { status: res.status }));
         throw Object.assign(new Error(msg), { code: code || (res.status === 404 ? "unavailable" : "http"), status: res.status });
       }
       return j;

@@ -1711,6 +1711,46 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T94b 韩语已经设置过：点 Start 直接进韩语主页', await p.evaluate(() => localStorage.getItem('wg_lang')) === 'ko' && !(await p.$('.onb')));
     ok('T94b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T146 词根与词源全站共用（#146）：设备甲生成后写进共用表；设备乙（没有个人记录）直接读表，不再请求 AI；
+  // 共用表里读到的只存本机、不上传成个人记录；登录但没设 AI 也能看到表里已有的；未登录照旧提示登录、不读表
+  { const shared = new Map(); const W = 'apple';
+    const items = () => [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 1, qtypes: { choice: false, rate: true }, maxExtra: 0 }),
+      item('wgs', 'wgs_en_apple', { s: [{ en: 'I ate an apple today.', m: '苹果', v: 2 }], at: 1 })];
+    { const { c, p, st } = await ctx({ items: items(), settings: { showEty: true } }); st.sb.wordNotes = shared;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 20000 });
+      const t = await p.textContent('.study-card');
+      ok('T146 设备甲：经云端函数生成并显示', /apple 的词根/.test(t) && st.sb.wordNotesCalls >= 1 && st.noteCalls === 1, `${st.sb.wordNotesCalls} ${st.noteCalls}`);
+      ok('T146 写进共用表（键：语言 + 词 + 内容语言）', shared.has('en|apple|zh-CN') && shared.get('en|apple|zh-CN').root === 'apple 的词根');
+      const up = (await idbAll(p)).find(x => x.id === 'wgn_en_apple');
+      ok('T146 本机留一份（local，带 hl、shared）', !!up?.local && up.data.hl === 'zh-CN' && up.data.shared === true && up.data.v === 3, JSON.stringify(up));
+      await p.waitForTimeout(1500);
+      ok('T146 不上传成个人记录', !st.sb.uploads().some(r => r.kind === 'wgn'), JSON.stringify(st.sb.uploads().map(r => r.id)));
+      const prompt = st.sb.ai.upstream.map(x => JSON.parse(x.body)).find(b => /"ety"/.test(b.messages?.[1]?.content || ''));
+      ok('T146 服务器端发的指令和以前 App 发的相同（含词库释义）', !!prompt && /^1\. apple — n\. /m.test(prompt.messages[1].content) && /write in Simplified Chinese/.test(prompt.messages[1].content), prompt?.messages[1].content.slice(-80));
+      ok('T146 没有脚本错误（甲）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    { const { c, p, st } = await ctx({ items: items(), settings: { showEty: true } }); st.sb.wordNotes = shared;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 20000 });
+      ok('T146 设备乙：直接读共用表显示，不请求 AI、不调云端函数', /apple 的词根/.test(await p.textContent('.study-card')) && st.noteCalls === 0 && !st.sb.wordNotesCalls && st.sb.wordNotesReads >= 1, `${st.noteCalls} ${st.sb.wordNotesCalls} ${st.sb.wordNotesReads}`);
+      const r0 = st.sb.wordNotesReads; await p.reload(); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 20000 }); await p.waitForTimeout(600);
+      ok('T146 读过一次后用本机那份，不再查表', st.sb.wordNotesReads === r0, `${r0}→${st.sb.wordNotesReads}`);
+      await c.close(); }
+    { const { c, p, st } = await ctx({ items: items(), settings: { showEty: true }, noKey: true }); st.sb.wordNotes = shared;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 20000 });
+      ok('T146 登录但没设 AI 密钥：也能看到共用表里已有的', /apple 的词根/.test(await p.textContent('.study-card')) && st.noteCalls === 0);
+      await p.goto(BASE + '#/word/banana'); await p.waitForTimeout(1500);
+      const r1 = st.sb.wordNotesReads; await p.evaluate(() => window.dispatchEvent(new Event('focus'))); await p.waitForTimeout(800);
+      ok('T146 表里没有、又不能请 AI 的词：不报错，也不反复查表', st.noteCalls === 0 && st.sb.wordNotesReads === r1 && !p.errors.length, `${r1}→${st.sb.wordNotesReads} ${p.errors.join('|')}`);
+      await c.close(); }
+    { const { c, p, st } = await ctx({ items: items(), anon: true, settings: { showEty: true } }); st.sb.wordNotes = shared;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .ws-notes .login-row', { timeout: 20000 }); await p.waitForTimeout(500);
+      ok('T146 未登录：照旧提示登录，不读共用表', /未登录，无法显示词根与词源/.test(await p.textContent('.study-card')) && !st.sb.wordNotesReads && !/apple 的词根/.test(await p.textContent('.study-card')));
+      await c.close(); }
+    { const own = new Map(); const { c, p, st } = await ctx({ items: [...items(), item('wgn', 'wgn_en_apple', { root: '个人的词根', ety: '个人的词源', src: 'm', at: 1, v: 3 })], settings: { showEty: true } }); st.sb.wordNotes = own;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 20000 }); await p.waitForTimeout(600);
+      ok('T146 已有个人记录的词：照旧显示个人的，不查表、不生成', /个人的词根/.test(await p.textContent('.study-card')) && !st.sb.wordNotesReads && !st.sb.wordNotesCalls && !own.size);
+      await c.close(); }
+  }
   // T95 未登录时显示不了的地方写明是什么（#122）：例句、例句翻译、词根与词源；整行可点去账号页，返回回到原来的卡片
   { const items = [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 1, qtypes: { choice: false, rate: true }, maxExtra: 0 }),
       item('wgs', 'wgs_en_apple', { s: [{ en: 'I ate an apple today.', m: '苹果', v: 2 }], at: 1 })];
@@ -2431,7 +2471,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T60 没测过：首页有「开始测试」和「跳过」', /开始测试/.test(await p.textContent('#view')) && /跳过/.test(await p.textContent('#view')));
       await p.goto(BASE + '#/test'); await p.waitForSelector('#t-basic');
       const v = await p.textContent('#view');
-      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /需先完成基础测试\s*通常不超过 80 题，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
+      ok('T60 测试入口：「基础测试」「进阶测试」两个按钮，下面各有一句介绍，没有「继续」', !!(await p.$('#t-adv')) && /题目较少，快速估算大致词汇量/.test(v) && /需先完成基础测试\s*约 4～7 分钟，结果更准确/.test(v) && !/继续/.test(v), v.replace(/\s+/g, ' ').slice(0, 120));
       await p.click('#t-adv'); await p.waitForSelector('#t-need-basic');
       ok('T60 没做过基础测试点「开始进阶测试」：不出题，提示「请先完成基础测试」（创始人 2026-12-17）', /请先完成基础测试/.test(await p.textContent('#view')) && !(await p.$('.test-card')));
       await p.click('#t-need-basic'); await p.waitForSelector('.test-card .opt');
@@ -2530,7 +2570,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     // T63 词库测试：接着进阶测试，题数 = 词库 4%（100～300），完成后去除不再提示
     { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_adv1', advRec())] }); await slow(p);
       await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4') + '/remove'); await p.waitForSelector('#rm-book');
-      ok('T63 去除页有「词库测试」和「按教育体系分段」开关，写明约多少题', /约 \d+ 题，结果更准确/.test(await p.textContent('#view')) && !!(await p.$('#rm-edu')));
+      ok('T63 去除页有「词库测试」和「按教育体系分段」开关，写明约多少分钟', /约 \d+ 分钟，结果更准确/.test(await p.textContent('#view')) && !!(await p.$('#rm-edu')));
       await p.click('#rm-book'); await p.waitForSelector('.test-card');
       // 和进阶测试一样作答：前 6000 个词族选对的意思，其余选「不认识」
       let n = 0; const byW = new Map(items.map(x => [x.w, x]));

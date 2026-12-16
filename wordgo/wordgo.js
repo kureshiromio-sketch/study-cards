@@ -857,35 +857,81 @@ function fillZh() {
 }
 
 // 单词解析（词根与词源）：AI 生成，按词缓存为 wgn；打开「词根与词源」时才请求
-const NOTE_SYS = () => `You write concise vocabulary notes for ${langName(contentLang(), "enShort")} learners of English. Reply with JSON only.`;
+// 全站共用（#146）：登录后先读共用表 word_notes（一个词全站只生成一次）；没有的词交给云端函数 word-notes 生成并写进共用表。
+// 共用表里读到的只存在本机（local，不上传成个人记录）。自定义接口、设置里没有的型号、词库外的词：照旧自己请 AI，存成个人记录。
+// 个人记录优先：已经有 wgn 记录的词不再读共用表。云端函数没部署、出错、网络不通时退回自己请 AI（额度用完、没密钥、没登录照常报错）
 const notesOf = (w, L = curLang) => get(idOf("wgn", L, w))?.data;
 const notesWanted = () => settings.showEty !== false;
-const notes = { busy: new Set(), failed: new Map() };
+const notes = { busy: new Set(), failed: new Map(), miss: new Set() }; // miss：共用表里查过没有、自己又不能请 AI 的词（「语言:词」），不反复查
+const nfc = w => String(w).normalize("NFC");
+const notesShareable = A => A.p !== "custom" && (AI_PROVIDERS[A.p]?.models || []).some(m => m[0] === A.model);
+function saveSharedNote(L, r) {
+  if (locked) return;
+  store.put("wgn", idOf("wgn", L, r.word), { ety: String(r.ety || ""), root: String(r.root || ""), src: String(r.model || ""), at: Date.now(), v: 3, hl: contentLang(), shared: true }, { local: true, ctx: opCtx || undefined });
+  dirtyCaches("wgn");
+}
+// 云端函数 word-notes：返回 { items, personal, failed }；没部署（404）、服务器出错、网络不通时返回 null（调用方退回自己请 AI）
+async function notesFn(L, words, A) {
+  const auth = await ai.headers();
+  const ac = new AbortController(); aborters.add(ac);
+  const timer = setTimeout(() => { ac.timedOut = true; ac.abort(); }, 90000);
+  let res;
+  try { res = await fetch(sbUrl().replace(/\/+$/, "") + "/functions/v1/word-notes", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ lang: L, hl: contentLang(), provider: A.p, model: A.model, words }) }); }
+  catch (e) { if (ac.signal.aborted && !ac.timedOut) throw Object.assign(new Error("已取消"), { cancelled: true }); return null; }
+  finally { clearTimeout(timer); aborters.delete(ac); }
+  if (res.status === 400 || res.status === 401 || res.status === 429) throw await aiError(res);
+  if (!res.ok) return null;
+  try { const j = await res.json(); return Array.isArray(j?.items) ? j : null; } catch { return null; }
+}
 async function genNotes(words) {
   words = words.filter(w => notesStale(w) && !notes.busy.has(w) && !notes.failed.has(w)).slice(0, 4);
-  if (!words.length || !notesWanted() || aiConf().off || aiConf().why) return;
+  if (!words.length || !notesWanted()) return;
   const ep = epoch, L = curLang;
+  let A = aiConf();
+  const canAI = () => !A.off && !A.why;
+  if (!canAI()) words = words.filter(w => !notes.miss.has(L + ":" + w));
+  if (!words.length || (!sbUser && !canAI())) return;
   words.forEach(w => notes.busy.add(w));
   try {
-    const { text, model } = await callAI(NOTE_SYS(), `For each English word below, write in ${langName(contentLang())}:
-- "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write how the word was formed instead, e.g. "拟声词", "外来词（法语）", "复合词 boom + town", "缩写词", "源自人名" — never leave it empty;
-- "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
-Do not invent etymology; if it is unknown, use "".
-Return {"items":[{"word":"...","root":"...","ety":"..."}]}
-
-Words:
-${words.map((w, i) => `${i + 1}. ${w}${shortMean(entry(w)) ? ` — ${shortMean(entry(w))}` : ""}`).join("\n")}`, 300 + 200 * words.length);
-    if (ep !== epoch) return;
-    const j = extractJSON(text); const got = new Map();
-    for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(normWord(it.word), it);
-    const str = v => typeof v === "string" ? v.trim().slice(0, 200) : "";
-    for (const w of words) {
-      const it = got.get(w);
-      if (it) put("wgn", idOf("wgn", L, w), { ety: str(it.ety), root: str(it.root), src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
-      else notes.failed.set(w, "AI 未返回内容");
+    let rest = words;
+    // 1. 共用表（登录用户可读）
+    if (sb && sbUser) {
+      try {
+        const { data, error } = await sb.from("word_notes").select("word,root,ety,model").eq("lang", L).eq("hl", contentLang()).in("word", rest.map(nfc));
+        if (ep !== epoch) return;
+        if (!error && Array.isArray(data)) { const got = new Set(); for (const r of data) { saveSharedNote(L, r); got.add(r.word); } rest = rest.filter(w => !got.has(nfc(w))); }
+      } catch (e) { console.error(e); }
     }
-  } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => notes.failed.set(w, errText(e))); } }
+    A = aiConf();
+    if (!rest.length) return;
+    if (!canAI()) { rest.forEach(w => notes.miss.add(L + ":" + w)); return; }
+    // 2. 云端函数生成并写进共用表（只收词库里的词、设置里列出的服务商和型号）
+    const inDict = w => !!dicts[L]?.byWord.has(w);
+    if (sbUser && notesShareable(A) && rest.some(inDict)) {
+      const r = await notesFn(L, rest.filter(inDict).map(nfc), A);
+      if (ep !== epoch) return;
+      if (r) {
+        const got = new Set();
+        for (const it of r.items) if (it && typeof it.word === "string") { saveSharedNote(L, it); got.add(it.word); }
+        for (const f of Array.isArray(r.failed) ? r.failed : []) if (f && typeof f.word === "string") { notes.failed.set(f.word, String(f.msg || "AI 未返回内容")); got.add(f.word); }
+        const personal = new Set(Array.isArray(r.personal) ? r.personal : []);
+        rest = rest.filter(w => !got.has(nfc(w)) && (!inDict(w) || personal.has(nfc(w))));
+      }
+    }
+    if (rest.length) await genPersonalNotes(rest, L, ep);
+  } catch (e) { if (!e.cancelled) { console.error(e); words.forEach(w => { if (!notesOf(w, L)) notes.failed.set(w, errText(e)); }); } }
   finally { words.forEach(w => notes.busy.delete(w)); if (ep === epoch) refreshNotes(); }
+}
+// 自己请 AI，存成个人记录（和共用以前的做法相同）
+async function genPersonalNotes(words, L, ep) {
+  const { text, model } = await callAI(C.noteSys(langName(contentLang(), "enShort")), C.notesPrompt(words.map(w => ({ w, mean: shortMean(entry(w)) })), langName(contentLang())), C.notesMaxTokens(words.length));
+  if (ep !== epoch) return;
+  const got = C.parseNotes(extractJSON(text), normWord);
+  for (const w of words) {
+    const it = got.get(w);
+    if (it) put("wgn", idOf("wgn", L, w), { ety: it.ety, root: it.root, src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
+    else notes.failed.set(w, "AI 未返回内容");
+  }
 }
 // 词根词源一栏：首行词根拆分（加粗），下面是词源；没有词根可拆时只写词源；两样都没有时整栏不显示
 const NO_ROOT = /^(?:单一词根|无法拆分|不可拆分|无词根|—|-)?$/;
@@ -1916,7 +1962,8 @@ function onbFinish(g) {
 // 中途离开不保留进度（T-30）：每次进来都从头开始。可信度低时不出结果、继续加题，到上限仍低就请用户重测（T-31）。
 // 完成时一次写入一条 wgv 记录（v:3，只写一次）；进阶测试和词库测试的结果用于按测验结果去除（三档）和学新词选词（#75）。
 const TEST_KINDS = { basic: "基础测试", adv: "进阶测试", book: "词库测试" };
-const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "需先完成基础测试<br>通常不超过 80 题，结果更准确" };
+const TEST_SEC = 4.7; // 说明里的预计用时：每题平均约 4.7 秒（创始人 Demo 作答：答题平均约 3.5 秒，限时 6.5 秒内，加对错反馈 0.8～1.5 秒）
+const TEST_DESC = { basic: "题目较少，快速估算大致词汇量", adv: "需先完成基础测试<br>约 4～7 分钟，结果更准确" };
 // ---------- 词汇量测试介绍（#120，先只英语）：第一次点「词汇量测试」直接打开 8 页介绍（2026-12-16 第二版）；右上「跳过」；最后一页直接选基础测试或进阶测试 ----------
 // 照设计师试玩页（设计规格/词汇量测试介绍/）。看过介绍记在本机 wg_vt_intro（按语言）。卡片不设成滚动容器（会吃掉横滑），只有最后一页放不下时可以上下滚
 const VT_INTRO_KEY = "wg_vt_intro";
@@ -1929,11 +1976,11 @@ const VT_PAGES = [
   { t: "按词族计数", ill: `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">= 1 个词族</span></div></div>`,
     b: `<p>词汇量以词族为单位统计：认识 <b>reject</b>，即计入 rejected、rejection 等同族词。</p><p>词族与词频分级采用 BNC/COCA 词族表，共 25 级，每级 1,000 个词族。</p>`, s: "Nation, 2017" },
   { t: "基础测试", ill: `<div class="vti-ill"><div class="ad"><div class="ax"><span>25 级</span><span>12</span><span>1 级</span></div><div class="band"><b>大致水平</b></div><svg><polyline points=""/></svg></div></div>`,
-    b: `<p>20 题后可随时交卷；第一次测试最多 80 题，之后最多 50 题。答题时显示预计词汇量。</p><p>做过测试的，从上次的结果开始出题；第一次测试先跳级出题，找到大致水平。之后题目集中在拿不准的几级。</p>` },
+    b: `<p>20 题后可随时交卷，约 2～6 分钟。答题时显示预计词汇量。</p><p>做过测试的，从上次的结果开始出题；第一次测试先跳级出题，找到大致水平。之后题目集中在拿不准的几级。</p>` },
   { t: "进阶测试", ill: `<div class="vti-ill"><div class="lvs"><div class="lv sp"><span>1～3 级</span><b><i class="y">✓</i><i class="y">✓</i></b><em>抽查</em></div><div class="lv"><span>4 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>5 级</span><b><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>6 级</span><b><i class="y">✓</i><i class="n">✗</i><i class="y">✓</i><i class="y">✓</i><i class="y">✓</i></b></div><div class="lv"><span>7 级</span><b><i class="n">✗</i><i class="y">✓</i><i class="n">✗</i><i class="n">✗</i><i class="y">✓</i></b></div><div class="lv"><span>8 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="lv"><span>9 级</span><b><i class="n">✗</i><i class="n">✗</i><i class="n">✗</i></b></div><div class="end">结束</div></div></div>`,
-    b: `<p>需在 30 天内做过基础测试。照 VST 的做法按级测试：基础测试结果附近的 4 级每级至少 10 题，再往两边每级 5 题，更远的级别只抽查。</p><p>最近一次基础测试答过的题计入结果，不重复出题。通常不超过 80 题，最多 120 题。</p>` },
-  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="16%"></i><em>20～80 题</em></div><div class="r"><span>进阶</span><i data-w="26%"></i><em>通常不超过 80 题</em></div></div></div>`,
-    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>题量</span><div>20～80 题</div><div>通常不超过 80 题</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>进阶测试需先完成基础测试。</p>` },
+    b: `<p>需在 30 天内做过基础测试。照 VST 的做法按级测试：基础测试结果附近的 4 级每级至少 10 题，再往两边每级 5 题，更远的级别只抽查。</p><p>最近一次基础测试答过的题计入结果，不重复出题。通常 7 分钟以内，最长约 10 分钟。</p>` },
+  { t: "两种测试的区别", ill: `<div class="vti-ill sm"><div class="ty"><div class="r"><span>基础</span><i data-w="19%"></i><em>约 2～6 分钟</em></div><div class="r"><span>进阶</span><i data-w="26%"></i><em>约 4～7 分钟</em></div></div></div>`,
+    b: `<div class="cmp"><span></span><b>基础测试</b><b>进阶测试</b><span>用时</span><div>约 2～6 分钟</div><div>约 4～7 分钟</div><span>结果</span><div>大致词汇量</div><div>每一级的认识程度，词汇量更准确</div><span>用途</span><div>快速了解水平</div><div>推荐词库、按测验结果去除熟词</div></div><p>进阶测试需先完成基础测试。</p>` },
   { t: "如实作答", ill: `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">没有把握……</div>${vtChar()}</div><div class="qa"><div class="os"><div class="o">接受</div><div class="o">拒绝</div><div class="o">推迟<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">讨论</div></div><div class="ex"><span>不认识</span><span>不确定<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`,
     b: `<p>不认识或没有把握时，请选择「不认识」或「不确定」。</p><p>答错的题会扣除猜对的可能，猜测不会提高结果。</p>` },
   { t: "测试结果", ill: `<div class="vti-ill"><div class="res"><div class="bars"><i data-h="92%"></i><i data-h="88%"></i><i data-h="80%"></i><i data-h="64%"></i><i data-h="40%"></i><i data-h="18%"></i><i data-h="6%"></i></div><div class="sum"><div class="num">5,200</div><div class="lvl">日常交流基本没有障碍</div><div class="add">＋ 加入单词本</div></div></div></div>`,
@@ -2169,7 +2216,7 @@ function testPct(cur) {
   let E;
   if (cur.kind === "book") E = T.budget;
   else if (low) E = K.cap;
-  else if (cur.kind === "basic") { E = Math.max(V21.basicTarget(T), used + (K.step || 5)); if (V21.basicFresh(T)) return smoothPct(cur, used, E - used); } // 第一次测（没有上次结果）按 55 题算，其余按 30 题
+  else if (cur.kind === "basic") { E = Math.max(V21.basicTarget(T), used + (K.step || 5)); if (V21.basicFresh(T)) return smoothPct(cur, used, E - used); } // 预计题数由引擎给（V21.basicTarget）：第一次测先按 55 题、有上次结果先按 45 题，算出范围后按它离 2,000 还差多少往前推（2026-12-17「范围缩到 2,000 以内才停」）
   else if (T.vst) { const left = V21.vstLeft(T, cur.bank); if (V21.vstSmooth(T)) return smoothPct(cur, used, left); E = used + left; } // 进阶逐级测：已答 + 这一级剩下的 + 再一级
   else E = K.min;
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
@@ -2921,7 +2968,7 @@ async function removeView(g, id) {
   const bank = bankNow(); const rec = basisFor(b.id);
   const bookN = bookWords(b.id).length; const cover = V21.bookCover(bookWords(b.id), bank.itemOf); const nBook = Math.min(cover, V21.bookBudget(cover));
   const eduRow = `<label class="row-switch"><span class="grow">按教育体系分段</span><input type="checkbox" id="rm-edu" ${conf().eduSeg ? "checked" : ""}></label>`;
-  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">词库测试</button><p class="muted small test-desc">约 ${nBook} 题，结果更准确</p>`;
+  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">词库测试</button><p class="muted small test-desc">约 ${Math.max(1, Math.round(nBook * TEST_SEC / 60))} 分钟，结果更准确</p>`;
   if (!rec) {
     V().innerHTML = `<div class="card center"><p>请先完成进阶测试</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">进阶测试</a></div>`;
     return;

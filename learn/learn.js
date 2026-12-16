@@ -22,6 +22,9 @@ import { scheduleSound } from "./sounds.js";
 import { answerFx, slideIn, starBurst } from "./fx.js";
 import { openMenu as openUIMenu, closeAllLayers, openSheet, layerOpen, subTopHTML, settingsHomeHTML, SETTINGS_LABELS, segHTML, bindSeg, sliderHTML, bindSlider, displayHTML, bindDisplay, setBrightness, applyDark, syncNotice } from "../shared/ui.js";
 import { fileToText, estimate, createGenClient, jobText, LANG_NAMES, PHASE_TEXT, MAX_TOTAL_CHARS } from "./gen.js";
+import { $t } from "./t.js";
+import { applyI18n } from "../shared/i18n.js";
+applyI18n($t); // index.html 里写死的文字（底部标签、菜单按钮）换成文字表里的，和 HTML 原文相同（#144）
 // 版本号：上线时最后一位数字加一（1.01 → 1.02），上线前的测试版改字母（a → b）
 const VERSION = "0.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -44,7 +47,7 @@ const fmtTime = secs => { secs = Math.max(0, Math.round(secs)); const m = Math.f
 const fmtDate = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const fmtScore = n => (Math.round(n * 10) / 10).toString();
 const hash = s => { let h = 5381; s = String(s); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-const plain = s => String(s ?? "").replace(/\$\$?|[*`#>|]/g, "").replace(/!\[[^\]]*\]\([^)]*\)/g, "[图]").replace(/\s+/g, " ").trim();
+const plain = s => String(s ?? "").replace(/\$\$?|[*`#>|]/g, "").replace(/!\[[^\]]*\]\([^)]*\)/g, $t("plain.k1pgdo")).replace(/\s+/g, " ").trim();
 
 // ---------- Markdown（讲解、题目、解析共用）----------
 // 支持：# 标题、**粗体**、- 列表、1. 列表、> 要点框、| 表格 |、```代码块```、`代码`、![图](网址)、[链接](网址)、$公式$、$$公式$$、＿下划线＿
@@ -217,7 +220,7 @@ let genTimer = null, genSig = "";
 const stopGenPoll = () => { clearTimeout(genTimer); genTimer = null; };
 const GEN_ACTIVE = ["running", "waiting", "paused", "error"];
 const genActiveText = j => (j && GEN_ACTIVE.includes(j.status) ? jobText(j) : "");
-const genBanner = pid => { const j = genJobs.get(pid); const t = genActiveText(j); return t ? `<a class="card gen-banner ${j.status}" href="#/gen/${pid}"><span class="grow">AI 生成：${esc(t)}</span><span>›</span></a>` : ""; };
+const genBanner = pid => { const j = genJobs.get(pid); const t = genActiveText(j); return t ? `<a class="card gen-banner ${j.status}" href="#/gen/${pid}"><span class="grow">${$t("genBanner.k1emvn", { t: esc(t) })}</span><span>›</span></a>` : ""; };
 // 因每日用量上限暂停的任务：到了第二天打开 App 就自动接着跑
 const dayOf = t => new Date(t).toDateString();
 async function genAutoResume(j) {
@@ -275,10 +278,10 @@ function startGenPoll(pid, cb) {
   };
   genTimer = setTimeout(tick, 4000);
 }
-const fmtChars = n => (n >= 10000 ? `${(n / 10000).toFixed(1)} 万字` : `${n} 字`);
+const fmtChars = n => (n >= 10000 ? $t("fmtChars.k0qtzg", { p: (n / 10000).toFixed(1) }) : $t("fmtChars.k0pmde", { n }));
 const genErr = e => { playSound("wrong"); toast(e?.message || String(e), 4000); };
 async function regen(pid, body) {
-  try { await gen.call("regen", { projectId: pid, ...body }); playSound("click"); toast("已加入生成队列"); await syncNow(); }
+  try { await gen.call("regen", { projectId: pid, ...body }); playSound("click"); toast($t("regen.k0kwcq")); await syncNow(); }
   catch (e) { genErr(e); return false; }
   startGenPoll(pid, (j, moved) => { if (moved && !guard && !document.body.classList.contains("busy")) route(true); });
   return true;
@@ -287,11 +290,11 @@ async function regen(pid, body) {
 // ---------- 题型 ----------
 // ui：答题界面。以后的新学科只要在项目里定义题型、选一个 ui，不用改代码
 const UIS = {
-  choice: "单选", multi: "多选", tf: "判断（对 / 错）", fill: "填空（输入文字）", num: "数值计算",
-  journal: "簿记分录（借贷科目 + 金额）", essay: "论述（写答案，对照要点自评）", self: "其他（看答案自评）",
+  choice: $t("UIS.k1eklq"), multi: $t("UIS.k0j1yw"), tf: $t("UIS.k1i6qr"), fill: $t("UIS.k1jz04"), num: $t("UIS.k1yb2f"),
+  journal: $t("UIS.k0yd3w"), essay: $t("UIS.k035xk"), self: $t("UIS.k0wv5c"),
 };
-const MATCHES = { loose: "宽松：忽略大小写、空格、全半角", case: "区分大小写，忽略空格", exact: "完全一致" };
-const DEFAULT_QTYPES = [{ id: "choice", name: "选择题", ui: "choice" }, { id: "tf", name: "判断题", ui: "tf" }, { id: "fill", name: "填空题", ui: "fill" }];
+const MATCHES = { loose: $t("MATCHES.k0l56d"), case: $t("MATCHES.k0eria"), exact: $t("MATCHES.k1oo7s") };
+const DEFAULT_QTYPES = [{ id: "choice", name: $t("DEFAULT_QTYPES.k09nd1"), ui: "choice" }, { id: "tf", name: $t("DEFAULT_QTYPES.k1jk70"), ui: "tf" }, { id: "fill", name: $t("DEFAULT_QTYPES.k03gkl"), ui: "fill" }];
 const qtypesOf = p => (p?.data?.qtypes?.length ? p.data.qtypes : DEFAULT_QTYPES);
 const qtypeOf = (p, type) => qtypesOf(p).find(t => t.id === type) || (UIS[type] ? { id: type, name: UIS[type], ui: type } : null);
 const qui = (p, q) => qtypeOf(p, q.type)?.ui || "self";
@@ -361,27 +364,27 @@ function hasAnswer(p, q, pick) {
   if (u === "essay" || u === "self") return typeof pick === "object" ? !!String(pick.text || "").trim() || pick.self != null : true;
   return true;
 }
-const tfOptions = q => (q.options?.length === 2 ? q.options : ["正确", "错误"]);
-const jTable = j => `<div class="tbl"><table class="jt"><tr><th>借方科目</th><th>金额</th><th>贷方科目</th><th>金额</th></tr>${Array.from({ length: Math.max(j?.debit?.length || 0, j?.credit?.length || 0, 1) }, (_, i) => { const d = j?.debit?.[i] || {}, c = j?.credit?.[i] || {}; return `<tr><td>${esc(d.acct || "")}</td><td class="n">${esc(d.amt ?? "")}</td><td>${esc(c.acct || "")}</td><td class="n">${esc(c.amt ?? "")}</td></tr>`; }).join("")}</table></div>`;
+const tfOptions = q => (q.options?.length === 2 ? q.options : [$t("tfOptions.k0h407"), $t("tfOptions.k0v9pf")]);
+const jTable = j => `<div class="tbl"><table class="jt"><tr><th>${$t("jTable.k0lr9s")}</th><th>${$t("jTable.k1jl9r")}</th><th>${$t("jTable.k12ewr")}</th><th>${$t("jTable.k1jl9r")}</th></tr>${Array.from({ length: Math.max(j?.debit?.length || 0, j?.credit?.length || 0, 1) }, (_, i) => { const d = j?.debit?.[i] || {}, c = j?.credit?.[i] || {}; return `<tr><td>${esc(d.acct || "")}</td><td class="n">${esc(d.amt ?? "")}</td><td>${esc(c.acct || "")}</td><td class="n">${esc(c.amt ?? "")}</td></tr>`; }).join("")}</table></div>`;
 function answerHTML(p, q) {
   switch (qui(p, q)) {
     case "choice": return esc(`${LETTERS[q.answer]}. ${q.options?.[q.answer] ?? ""}`);
     case "multi": return esc(q.answer.map(i => `${LETTERS[i]}. ${q.options?.[i] ?? ""}`).join("；"));
     case "tf": return esc(tfOptions(q)[q.answer] ?? "");
     case "fill": return esc((q.answer || []).join(" / "));
-    case "num": return esc(`${q.answer}${q.unit || ""}${q.tol ? `（允许误差 ±${q.tol}）` : ""}`);
+    case "num": return esc(`${q.answer}${q.unit || ""}${q.tol ? $t("answerHTML.k1s9kw", { tol: q.tol }) : ""}`);
     case "journal": return jTable(q.answer);
     default: return `<div class="md">${md(q.answer)}</div>`;
   }
 }
 function pickHTML(p, q, pick) {
-  if (!hasAnswer(p, q, pick)) return "未作答";
+  if (!hasAnswer(p, q, pick)) return $t("pickHTML.k1820j");
   switch (qui(p, q)) {
     case "choice": return esc(`${LETTERS[pick]}. ${q.options?.[pick] ?? ""}`);
     case "multi": return esc(pick.map(i => LETTERS[i]).join("、"));
     case "tf": return esc(tfOptions(q)[pick] ?? "");
     case "journal": return jTable(pick);
-    case "essay": case "self": return typeof pick === "object" ? (pick.text ? `<div class="md">${md(pick.text)}</div>` : "未作答") : pick === "ok" ? "自评：正确" : "自评：错误";
+    case "essay": case "self": return typeof pick === "object" ? (pick.text ? `<div class="md">${md(pick.text)}</div>` : $t("pickHTML.k1820j")) : pick === "ok" ? $t("pickHTML.k0mx0v") : $t("pickHTML.k1sq8j");
     default: return esc(pick);
   }
 }
@@ -409,7 +412,7 @@ const isWrongOpen = r => !!(r?.wrong && r.inBook);
 const multiOrder = arr => [...new Set(arr)].sort((a, b) => a - b);
 function inputHTML(p, q, pick, mode, locked) {
   const u = qui(p, q); const dis = locked ? "disabled" : "";
-  const submit = mode === "instant" && !locked ? `<button class="q-submit">提交</button>` : "";
+  const submit = mode === "instant" && !locked ? `<button class="q-submit">${$t("submit.k0ybr3")}</button>` : "";
   switch (u) {
     case "choice": case "tf": case "multi": {
       const opts = u === "tf" ? tfOptions(q) : q.options || [];
@@ -421,41 +424,39 @@ function inputHTML(p, q, pick, mode, locked) {
         return `<button class="opt ${cls}" data-${u === "multi" ? "multi" : "pick"}="${i}" ${dis}>${u === "tf" ? "" : `<span class="n">${LETTERS[i]}</span>`}<span>${inline(o)}</span></button>`;
       }).join("")}</div>${u === "multi" ? submit : ""}`;
     }
-    case "fill": return `<div class="fill-row"><input class="a-text" value="${esc(pick ?? "")}" placeholder="输入答案" ${dis} autocomplete="off" autocapitalize="off" enterkeyhint="done"></div>${submit}`;
-    case "num": return `<div class="fill-row"><input class="a-text" inputmode="decimal" value="${esc(pick ?? "")}" placeholder="输入数值" ${dis} autocomplete="off">${q.unit ? `<span class="unit">${esc(q.unit)}</span>` : ""}</div>${submit}`;
+    case "fill": return `<div class="fill-row"><input class="a-text" value="${esc(pick ?? "")}" placeholder="${$t("inputHTML.k1ndnf")}" ${dis} autocomplete="off" autocapitalize="off" enterkeyhint="done"></div>${submit}`;
+    case "num": return `<div class="fill-row"><input class="a-text" inputmode="decimal" value="${esc(pick ?? "")}" placeholder="${$t("inputHTML.k1db6i")}" ${dis} autocomplete="off">${q.unit ? `<span class="unit">${esc(q.unit)}</span>` : ""}</div>${submit}`;
     case "journal": {
-      if (locked && mode !== "exam") return `<div class="muted" style="margin-top:8px">我的答案</div>${hasAnswer(p, q, pick) ? jTable(pick) : "未作答"}`;
+      if (locked && mode !== "exam") return `<div class="muted" style="margin-top:8px">${$t("inputHTML.k0o0zh")}</div>${hasAnswer(p, q, pick) ? jTable(pick) : $t("inputHTML.k1820j")}`;
       const rows = Math.max(pick?.debit?.length || 0, pick?.credit?.length || 0, q.answer?.debit?.length || 0, q.answer?.credit?.length || 0, 1);
-      const cell = (side, i, f) => `<input class="j-in" data-side="${side}" data-i="${i}" data-f="${f}" value="${esc(pick?.[side]?.[i]?.[f] ?? "")}" ${f === "amt" ? 'inputmode="numeric"' : ""} placeholder="${f === "amt" ? "金额" : "科目"}" ${dis}>`;
-      return `<div class="jin"><div class="jin-head"><span>借方</span><span>贷方</span></div>${Array.from({ length: rows }, (_, i) => `<div class="jin-row">${cell("debit", i, "acct")}${cell("debit", i, "amt")}${cell("credit", i, "acct")}${cell("credit", i, "amt")}</div>`).join("")}
-        ${locked ? "" : `<button class="small ghost j-add">＋ 添加行</button>`}</div>${submit}`;
+      const cell = (side, i, f) => `<input class="j-in" data-side="${side}" data-i="${i}" data-f="${f}" value="${esc(pick?.[side]?.[i]?.[f] ?? "")}" ${f === "amt" ? 'inputmode="numeric"' : ""} placeholder="${f === "amt" ? $t("cell.k1jl9r") : $t("cell.k142dr")}" ${dis}>`;
+      return `<div class="jin"><div class="jin-head"><span>${$t("inputHTML.k04hqu")}</span><span>${$t("inputHTML.k1g2ei")}</span></div>${Array.from({ length: rows }, (_, i) => `<div class="jin-row">${cell("debit", i, "acct")}${cell("debit", i, "amt")}${cell("credit", i, "acct")}${cell("credit", i, "amt")}</div>`).join("")}\n        ${locked ? "" : `<button class="small ghost j-add">${$t("inputHTML.k05bd7")}</button>`}</div>${submit}`;
     }
     case "essay":
-      if (locked && mode !== "exam") return pick?.text ? `<div class="note"><div class="muted">我的答案</div><div class="md">${md(pick.text)}</div></div>` : "";
-      return `<textarea class="a-essay" placeholder="输入答案" ${dis}>${esc(pick?.text ?? "")}</textarea>${submit}`;
+      if (locked && mode !== "exam") return pick?.text ? `<div class="note"><div class="muted">${$t("inputHTML.k0o0zh")}</div><div class="md">${md(pick.text)}</div></div>` : "";
+      return `<textarea class="a-essay" placeholder="${$t("inputHTML.k1ndnf")}" ${dis}>${esc(pick?.text ?? "")}</textarea>${submit}`;
     default:
-      if (mode === "exam") return `<textarea class="a-essay" placeholder="输入答案">${esc(pick?.text ?? "")}</textarea>`;
-      return locked ? "" : `<div class="row" style="margin-top:12px"><button class="secondary self-show">显示答案</button></div>`;
+      if (mode === "exam") return `<textarea class="a-essay" placeholder="${$t("inputHTML.k1ndnf")}">${esc(pick?.text ?? "")}</textarea>`;
+      return locked ? "" : `<div class="row" style="margin-top:12px"><button class="secondary self-show">${$t("inputHTML.k1wgqs")}</button></div>`;
   }
 }
 // 自评：论述题按评分要点打勾，其他题选会/不会
 function selfGradeHTML(p, q) {
-  return `<div class="note"><b>参考答案</b><div class="md">${md(q.answer)}</div>${q.note ? `<div class="md">${md(q.note)}</div>` : ""}</div>
-    ${q.rubric?.length ? `<div class="rubric"><div class="muted">评分要点</div>${q.rubric.map((r, i) => `<label class="chk"><input type="checkbox" data-r="${i}"> ${inline(r)}</label>`).join("")}<button class="secondary rubric-go">确认自评</button></div>`
-      : `<div class="row" style="margin-top:10px"><button class="secondary self-ok">正确</button><button class="ghost self-ng">错误</button></div>`}`;
+  return `<div class="note">${$t("selfGradeHTML.k1e8t2")}<div class="md">${md(q.answer)}</div>${q.note ? `<div class="md">${md(q.note)}</div>` : ""}</div>\n    ${q.rubric?.length ? `<div class="rubric"><div class="muted">${$t("selfGradeHTML.k01ma4")}</div>${q.rubric.map((r, i) => `<label class="chk"><input type="checkbox" data-r="${i}"> ${inline(r)}</label>`).join("")}<button class="secondary rubric-go">${$t("selfGradeHTML.k044ox")}</button></div>`
+      : `<div class="row" style="margin-top:10px"><button class="secondary self-ok">${$t("selfGradeHTML.k0h407")}</button><button class="ghost self-ng">${$t("selfGradeHTML.k0v9pf")}</button></div>`}`;
 }
 function verdictHTML(p, q, pick) {
   const sc = grade(p, q, pick);
   if (sc == null) return selfGradeHTML(p, q);
   const u = qui(p, q); const selfType = ["essay", "self"].includes(u);
-  const head = sc === 1 ? `<div class="verdict ok">✓ ${selfType ? "自评：答对" : "回答正确"}</div>` : sc > 0 ? `<div class="verdict part">△ 部分正确（${Math.round(sc * 100)}%）</div>` : `<div class="verdict bad">✗ ${selfType ? "自评：没答对" : "回答错误"}</div>`;
-  const ans = sc === 1 && !selfType && u !== "journal" ? "" : `<div class="ans"><span class="muted">${selfType ? "参考答案" : "正确答案"}：</span>${answerHTML(p, q)}</div>`;
+  const head = sc === 1 ? `<div class="verdict ok">✓ ${selfType ? $t("head.k1u2ph") : $t("head.k1c1xf")}</div>` : sc > 0 ? `<div class="verdict part">${$t("head.k0voa4", { p: Math.round(sc * 100) })}</div>` : `<div class="verdict bad">✗ ${selfType ? $t("head.k17oqe") : $t("head.k0gacw")}</div>`;
+  const ans = sc === 1 && !selfType && u !== "journal" ? "" : `<div class="ans"><span class="muted">${selfType ? $t("ans.k1noyf") : $t("ans.k19qkz")}：</span>${answerHTML(p, q)}</div>`;
   return head + ans + (q.note ? `<div class="note md">${md(q.note)}</div>` : "");
 }
 function qHTML(p, q, { pick, mode = "instant", num, compact, locked } = {}) {
   const reveal = mode === "review" || (mode === "instant" && locked);
   return `<div class="qbox ${compact ? "compact" : ""}" data-qid="${esc(q.id)}" data-num="${esc(num || "")}" data-mode="${mode}">
-    <div class="q-meta"><span>${num ? esc(num) + " · " : ""}${esc(qtypeName(p, q))}</span>${q.flag ? `<span class="tag bad">已标记有误</span>` : ""}</div>
+    <div class="q-meta"><span>${num ? esc(num) + " · " : ""}${esc(qtypeName(p, q))}</span>${q.flag ? `<span class="tag bad">${$t("qHTML.k0nfo3")}</span>` : ""}</div>
     <div class="q-text md">${md(q.q)}</div>${inputHTML(p, q, pick, mode, reveal || locked)}<div class="qres">${reveal ? verdictHTML(p, q, pick) : ""}</div></div>`;
 }
 // 从答题框读出作答
@@ -495,7 +496,7 @@ function bindInstant(root, p, find, onAnswer) {
     const mb = t.closest("[data-multi]"); if (mb && !mb.disabled) { playSound("click"); return mb.classList.toggle("picked"); }
     const pb = t.closest("[data-pick]");
     if (pb && !pb.disabled) return finish(box, q, +pb.dataset.pick, { x: e.clientX, y: e.clientY });
-    if (t.closest(".q-submit")) { const pick = readPick(box, p, q); if (pick === undefined) return toast("请先作答"); return finish(box, q, pick); }
+    if (t.closest(".q-submit")) { const pick = readPick(box, p, q); if (pick === undefined) return toast($t("bindInstant.k0r8la")); return finish(box, q, pick); }
     if (t.closest(".self-show")) return finish(box, q, { text: "", self: null });
     if (t.closest(".self-ok, .self-ng, .rubric-go")) {
       const pend = JSON.parse(box.dataset.pending || '{"text":""}');
@@ -570,25 +571,23 @@ function fill(pg, html) { pg.innerHTML = barTop() + html; const bk = pg.querySel
 // 顶层页面（学习、设置）不显示页名，内容从顶部开始；二级页面用共用的二级页顶部（shared/ui.js subTopHTML）：
 // 左上角返回图标 + 同一行页名，项目页的 ⋯（项目设置）跟在页名这一行的右边，右上角是 ☰。
 // 返回图标去上一级页面（back），和以前一样；setBar 先记下，下一次 render 时放在页面最上面。
-let pageBar = { title: "知万物", back: null, more: null };
+let pageBar = { title: $t("pageBar.k06bp3"), back: null, more: null };
 function setBar(title, back, more) {
   pageBar = { title, back: back || null, more: more || null };
-  document.title = back ? `${title} · 知万物` : "知万物";
+  document.title = back ? $t("setBar.k0qbjm", { title }) : $t("setBar.k06bp3");
   document.body.classList.toggle("no-bar", !back);
   closeMenu();
 }
 const barTop = () => !pageBar.back ? "" : subTopHTML(pageBar.title)
   .replace('class="ui-back"', 'id="back" class="ui-back"')
-  .replace(/<\/div>$/, pageBar.more ? `<a id="bar-more" class="sub-more" data-press="icon" href="${esc(pageBar.more)}" aria-label="项目设置">${IC.gear}</a></div>` : "</div>");
+  .replace(/<\/div>$/, pageBar.more ? `<a id="bar-more" class="sub-more" data-press="icon" href="${esc(pageBar.more)}" aria-label="${$t("barTop.k155wd")}">${IC.gear}</a></div>` : "</div>");
 // ---------- 右上角 ☰ 菜单：字号、音效音量 ----------
 // 外壳用共用的 ☰ 菜单（shared/ui.js，#43、#108）：从 ☰ 展开、点遮罩或系统返回收起；里面的选项还是知万物自己的
 let menuL = null;
 function closeMenu() { if (menuL) { const L = menuL; menuL = null; L.close(); } }
 function openMenu() {
   if (menuL) return closeMenu();
-  const L = openUIMenu({ anchor: $("#menu"), label: "菜单", onClose: () => { if (menuL === L) menuL = null; }, content: `<div class="menu-card">
-    <div class="ui-field"><div class="ui-field-label">字号</div>${segHTML("m-size", sizeLevel(), SIZES, "字号")}</div>
-    <div class="ui-field">${sliderHTML({ id: "snd", label: "音量", value: soundVolume() })}</div></div>` });
+  const L = openUIMenu({ anchor: $("#menu"), label: $t("L.k1yyx3"), onClose: () => { if (menuL === L) menuL = null; }, content: `<div class="menu-card">\n    <div class="ui-field"><div class="ui-field-label">${$t("L.k0d9xd")}</div>${segHTML("m-size", sizeLevel(), SIZES, $t("L.k0d9xd"))}</div>\n    <div class="ui-field">${sliderHTML({ id: "snd", label: $t("L.k0eu5p"), value: soundVolume() })}</div></div>` });
   if (!L) return;
   menuL = L; L.el.id = "menu-pop"; const m = L.el;
   // 和设置里的「显示」「声音」是同一份设置：在菜单里改，正开着的那一页也跟着变
@@ -627,7 +626,7 @@ function askSheet(title, body, okText, danger, read, history = true) {
   return new Promise(res => {
     if (layerOpen()) return res(null);
     let v = null;
-    const L = openSheet({ title, label: title, cls: "zw-ask", history, content: `${body}<button class="o${danger ? " red" : ""}" data-press="primary">${esc(okText)}</button><button class="ghost c" data-press="secondary">取消</button>`,
+    const L = openSheet({ title, label: title, cls: "zw-ask", history, content: `${body}<button class="o${danger ? " red" : ""}" data-press="primary">${esc(okText)}</button><button class="ghost c" data-press="secondary">${$t("L.k1589w")}</button>`,
       onClose: () => res(ctxSame(c0, store.ctx()) ? v : null) });
     const ok = () => { v = read(L.el); if (v === undefined) return; L.close(); };
     L.el.querySelector(".o").onclick = ok; L.el.querySelector(".c").onclick = () => L.close();
@@ -635,12 +634,12 @@ function askSheet(title, body, okText, danger, read, history = true) {
     if (inp) { inp.onkeydown = e => { if (e.key === "Enter") ok(); }; setTimeout(() => { if (inp.isConnected) { inp.focus(); inp.select(); } }, 340); }
   });
 }
-async function confirmBox(title, msg, okText = "确定", cancelText = "取消", danger, history = true) {
+async function confirmBox(title, msg, okText = $t("confirmBox.k0r7xf"), cancelText = $t("confirmBox.k1589w"), danger, history = true) {
   return (await askSheet(title, msg ? `<p class="zw-ask-msg">${esc(msg).replace(/\n/g, "<br>")}</p>` : "", okText, danger, () => true, history)) === true;
 }
 const closeModals = () => closeAllLayers();
 function promptBox(title, value = "", placeholder = "") {
-  return askSheet(title, `<input class="pi" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">`, "确定", false, el => el.querySelector(".pi").value.trim() || undefined);
+  return askSheet(title, `<input class="pi" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">`, $t("promptBox.k0r7xf"), false, el => el.querySelector(".pi").value.trim() || undefined);
 }
 function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 const bar = (label, done, total) => { const pct = total ? Math.round(done / total * 100) : 0; return `<div class="pbar"><div class="pbar-l"><span>${label}</span><b>${done}/${total}</b></div><div class="deck-bar"><div style="width:${pct}%"></div></div></div>`; };
@@ -666,40 +665,30 @@ function progressOf(pid) {
 function posLabel(pid, pos) {
   if (!pos) return "";
   const h = pos.hash.split("/");
-  if (h[1] === "exam") return "模拟考试";
-  if (h[1] === "wrong") return "错题本";
+  if (h[1] === "exam") return $t("posLabel.k1e2n2");
+  if (h[1] === "wrong") return $t("posLabel.k04d8q");
   const c = h[1] === "c" || h[1] === "prac" ? get(h[3]) : null;
-  if (h[1] === "prac" && h[3] === "wrong") return "错题练习";
-  if (!c) return "章节目录";
+  if (h[1] === "prac" && h[3] === "wrong") return $t("posLabel.k0rlvt");
+  if (!c) return $t("posLabel.k1y53e");
   const k = pos.point ? get(pos.point) : null;
   const i = chaptersOf(pid).findIndex(x => x.id === c.id) + 1;
-  return h[1] === "prac" ? `第${i}章 课后练习` : `第${i}章 ${c.data.title}${k ? " · " + k.data.title : ""}`;
+  return h[1] === "prac" ? $t("posLabel.k0grvq", { i }) : $t("posLabel.k01snm", { i, title: c.data.title, p: k ? " · " + k.data.title : "" });
 }
 
 // ---------- 首页：学习项目列表 ----------
 function homeView() {
-  setBar("知万物"); setTab("home");
+  setBar($t("homeView.k06bp3")); setTab("home");
   const ps = projects(); const last = lastPos();
-  const pg = render(`
-    ${ps.length ? ps.map(p => {
+  const pg = render(`\n    ${ps.length ? ps.map(p => {
       const pr = progressOf(p.id); const lp = last?.proj?.[p.id];
-      return `<div class="card proj">${genBanner(p.id)}
-        <a class="proj-main" href="#/p/${p.id}">
-          <h3>${esc(p.data.name)}</h3>
-          <div class="muted">${esc(p.data.exam || "")}${p.data.exam ? " · " : ""}${pr.chapters} 章 · 学完 ${pr.done} 章 · 知识点已读 ${pr.seen}/${pr.points}</div>
-          <div class="deck-bar"><div style="width:${pr.points ? Math.round(pr.seen / pr.points * 100) : 0}%"></div></div>
-        </a>
-        ${pr.chapters ? `<a class="btn cont" href="${esc(lp ? posUrl(lp) : `#/p/${p.id}`)}">${lp ? (posLabel(p.id, lp) === "章节目录" ? "继续学习" : `继续学习：${esc(posLabel(p.id, lp))}`) : "开始学习"} ›</a>` : `<a class="btn secondary cont" href="#/pm/${p.id}">导入内容 ›</a>`}
-        <div class="quick"><a href="#/p/${p.id}">章节目录</a><a href="#/exam/${p.id}">模拟考试</a><a href="#/wrong/${p.id}">错题本${pr.wrong ? ` <b>${pr.wrong}</b>` : ""}</a><a href="#/pm/${p.id}">项目设置</a></div>
-      </div>`;
-    }).join("") + `<div class="row" style="margin-top:8px"><button id="new-p" class="secondary">${IC.plus}新建学习项目</button><button id="imp" class="secondary">导入项目</button></div>
-    ${ps.some(p => p.id === DEMO_ID) ? "" : `<button id="demo" class="ghost" style="width:100%;margin-top:8px">添加示例项目</button>`}`
+      return `<div class="card proj">${genBanner(p.id)}\n        <a class="proj-main" href="#/p/${p.id}">\n          <h3>${esc(p.data.name)}</h3>\n          <div class="muted">${$t("pg.k1t7uf", { p: esc(p.data.exam || ""), p2: p.data.exam ? " · " : "", chapters: pr.chapters, done: pr.done, seen: pr.seen, points: pr.points })}</div>\n          <div class="deck-bar"><div style="width:${pr.points ? Math.round(pr.seen / pr.points * 100) : 0}%"></div></div>\n        </a>\n        ${pr.chapters ? `<a class="btn cont" href="${esc(lp ? posUrl(lp) : `#/p/${p.id}`)}">${lp ? (posLabel(p.id, lp) === $t("posLabel.k1y53e") ? $t("pg.k1wr00") : $t("pg.k1p280", { p: esc(posLabel(p.id, lp)) })) : $t("pg.k0chpg")} ›</a>` : `<a class="btn secondary cont" href="#/pm/${p.id}">${$t("pg.k1p04g")}</a>`}\n        <div class="quick"><a href="#/p/${p.id}">${$t("pg.k1y53e")}</a><a href="#/exam/${p.id}">${$t("pg.k1e2n2")}</a><a href="#/wrong/${p.id}">${$t("pg.k1evkk", { p: pr.wrong ? ` <b>${pr.wrong}</b>` : "" })}</a><a href="#/pm/${p.id}">${$t("pg.k155wd")}</a></div>\n      </div>`;
+    }).join("") + `<div class="row" style="margin-top:8px"><button id="new-p" class="secondary">${$t("pg.k1gh4i", { plus: IC.plus })}</button><button id="imp" class="secondary">${$t("pg.k163le")}</button></div>\n    ${ps.some(p => p.id === DEMO_ID) ? "" : `<button id="demo" class="ghost" style="width:100%;margin-top:8px">${$t("pg.k1lwkg")}</button>`}`
     // 设计走查 9：没有项目时，插图 + 标题 + 通栏主按钮「新建学习项目」+ 下排两个次按钮
-    : `<div class="empty-home">${IC.cap}<h2>暂无学习项目</h2><button id="new-p" class="big">${IC.plus}新建学习项目</button><div class="row"><button id="imp" class="secondary">导入项目</button><button id="demo" class="secondary">添加示例项目</button></div></div>`}`);
-  $("#new-p", pg).onclick = async () => { const c = store.ctx(); const name = await promptBox("新建学习项目", "", "学习项目名称"); if (!name) return; const id = "lp-" + sid(); if (!(await put("lp", id, { name, exam: "", qtypes: DEFAULT_QTYPES, order: ps.length }, undefined, c))) return; location.hash = `#/pm/${id}`; };
+    : `<div class="empty-home">${IC.cap}<h2>${$t("pg.k1it6w")}</h2><button id="new-p" class="big">${$t("pg.k1gh4i", { plus: IC.plus })}</button><div class="row"><button id="imp" class="secondary">${$t("pg.k163le")}</button><button id="demo" class="secondary">${$t("pg.k1lwkg")}</button></div></div>`}`);
+  $("#new-p", pg).onclick = async () => { const c = store.ctx(); const name = await promptBox($t("name.k10094"), "", $t("name.k1vfwp")); if (!name) return; const id = "lp-" + sid(); if (!(await put("lp", id, { name, exam: "", qtypes: DEFAULT_QTYPES, order: ps.length }, undefined, c))) return; location.hash = `#/pm/${id}`; };
   $("#imp", pg).onclick = () => { location.hash = "#/import"; };
   refreshGenJobs().then(changed => { if (changed && pg.isConnected && !guard) route(true); });
-  $("#demo", pg)?.addEventListener("click", async () => { const plan = planImport(DEMO, { pid: DEMO_ID }); if (plan.errors.length) return toast(plan.errors[0], 5000); await applyImport(plan); toast("已添加示例项目"); location.hash = `#/p/${DEMO_ID}`; });
+  $("#demo", pg)?.addEventListener("click", async () => { const plan = planImport(DEMO, { pid: DEMO_ID }); if (plan.errors.length) return toast(plan.errors[0], 5000); await applyImport(plan); toast($t("homeView.k1xakh")); location.hash = `#/p/${DEMO_ID}`; });
 }
 
 // ---------- 学习项目：进度 + 章节目录 + 模拟考 / 错题本 ----------
@@ -710,15 +699,10 @@ function projectView(pid) {
   const ex = activeExam(pid);
   const pg = render(`${genBanner(pid)}
     ${p.data.desc ? `<div class="card md">${md(p.data.desc)}</div>` : ""}
-    ${cs.length ? `<div class="card">${bar("知识点已读", pr.seen, pr.points)}${bar("课后练习完成", pr.pracDone, pr.pracTotal)}${bar("已掌握题目", pr.mastered, pr.questions)}</div>
-    <div class="row quick-row"><a class="btn" href="#/exam/${pid}">${ex ? "继续考试" : "模拟考试"}</a><a class="btn secondary" href="#/wrong/${pid}">错题本${pr.wrong ? `（${pr.wrong}）` : ""}</a></div>
-    <div class="section-title">章节</div>
-    <div class="card chap-list">${cs.map((c, i) => {
+    ${cs.length ? `<div class="card">${bar($t("pg.k1nihl"), pr.seen, pr.points)}${bar($t("pg.k1devg"), pr.pracDone, pr.pracTotal)}${bar($t("pg.k0vrwx"), pr.mastered, pr.questions)}</div>\n    <div class="row quick-row"><a class="btn" href="#/exam/${pid}">${ex ? $t("pg.k1659b") : $t("pg.k1e2n2")}</a><a class="btn secondary" href="#/wrong/${pid}">${$t("pg.k1evkk", { p: pr.wrong ? `（${pr.wrong}）` : "" })}</a></div>\n    <div class="section-title">${$t("pg.k10riz")}</div>\n    <div class="card chap-list">${cs.map((c, i) => {
       const ks = pointsOf(c.id), seen = ks.filter(k => st.seen[k.id]).length, prc = st.prac[c.id], done = st.done[c.id];
-      return `<a class="chap" href="#/c/${pid}/${c.id}">
-        <span class="chap-no ${done ? "done" : ""}">${done ? "✓" : i + 1}</span>
-        <span class="grow"><b>${esc(c.data.title)}</b><span class="muted">知识点 ${seen}/${ks.length} 已读${practiceOf(c).length ? ` · 练习 ${prc ? `${fmtScore(prc.last)}/${prc.total}` : "未完成"}` : ""}${done ? " · 已完成" : ""}</span></span><span class="muted">›</span></a>`;
-    }).join("")}</div>` : `<div class="empty">暂无章节<br><a href="#/pm/${pid}">导入内容 ›</a></div>`}`);
+      return `<a class="chap" href="#/c/${pid}/${c.id}">\n        <span class="chap-no ${done ? "done" : ""}">${done ? "✓" : i + 1}</span>\n        <span class="grow"><b>${esc(c.data.title)}</b><span class="muted">${$t("pg.k13i9s", { seen, length: ks.length, p: practiceOf(c).length ? ` ${$t("pg.k0v2u5", { p: prc ? `${fmtScore(prc.last)}/${prc.total}` : $t("pg.k12sme") })}` : "", p2: done ? ` ${$t("pg.k0zamk")}` : "" })}</span></span><span class="muted">›</span></a>`;
+    }).join("")}</div>` : `<div class="empty">${$t("pg.k0fy31")}<a href="#/pm/${pid}">${$t("pg.k1p04g")}</a></div>`}`);
   savePos(`#/p/${pid}`);
   refreshGenJobs().then(changed => { if (changed && pg.isConnected && !guard) route(true); });
 }
@@ -735,29 +719,28 @@ function chapterView(pid, cid, focus) {
   const miniDone = [...qmap.keys()].filter(id => st.mini[id] !== undefined).length;
   let cur = focus || "";
   const pg = render(`
-    ${ed ? `<div class="edit-banner"><span>编辑模式</span><button class="small" id="ed-off">完成</button></div>` : ""}
+    ${ed ? `<div class="edit-banner"><span>${$t("pg.k00bwn")}</span><button class="small" id="ed-off">${$t("pg.k08cfj")}</button></div>` : ""}
     ${c.data.intro ? `<div class="chap-intro md">${md(c.data.intro)}</div>` : ""}
     ${ks.map((k, j) => `<section class="point" id="k-${esc(k.id)}" data-k="${esc(k.id)}">
-      <h2>${i + 1}.${j + 1} ${esc(k.data.title)}${st.seen[k.id] ? ` <span class="seen">已读</span>` : ""}</h2>
-      ${k.data.flag ? `<div class="tag bad" style="margin-bottom:6px">已标记有误</div>` : ""}
-      ${ed ? `<div class="ed-row"><a class="btn small secondary" href="#/k/${pid}/${k.id}">修改</a><button class="small ghost" data-mv="${j}" data-d="-1" ${j ? "" : "disabled"}>上移</button><button class="small ghost" data-mv="${j}" data-d="1" ${j < ks.length - 1 ? "" : "disabled"}>下移</button><button class="small ghost" data-regen="${esc(k.id)}" ${k.data.gen?.pending ? "disabled" : ""}>重新生成</button><button class="small danger" data-delk="${k.id}">删除</button></div>` : ""}
-      ${k.data.gen?.pending ? `<div class="muted gen-pending">生成中…</div>` : `<div class="md body">${md(k.data.body)}</div>`}
+      <h2>${i + 1}.${j + 1} ${esc(k.data.title)}${st.seen[k.id] ? ` <span class="seen">${$t("pg.k0byb3")}</span>` : ""}</h2>
+      ${k.data.flag ? `<div class="tag bad" style="margin-bottom:6px">${$t("pg.k0nfo3")}</div>` : ""}
+      ${ed ? `<div class="ed-row"><a class="btn small secondary" href="#/k/${pid}/${k.id}">${$t("pg.k13fr7")}</a><button class="small ghost" data-mv="${j}" data-d="-1" ${j ? "" : "disabled"}>${$t("pg.k0phdo")}</button><button class="small ghost" data-mv="${j}" data-d="1" ${j < ks.length - 1 ? "" : "disabled"}>${$t("pg.k0n9bh")}</button><button class="small ghost" data-regen="${esc(k.id)}" ${k.data.gen?.pending ? "disabled" : ""}>${$t("pg.k1oqld")}</button><button class="small danger" data-delk="${k.id}">${$t("pg.k1t2vi")}</button></div>` : ""}
+      ${k.data.gen?.pending ? `<div class="muted gen-pending">${$t("pg.k0ifye")}</div>` : `<div class="md body">${md(k.data.body)}</div>`}
       ${(k.data.quiz || []).length ? `<div class="mini-quiz" data-mk="${esc(k.id)}"></div>` : ""}
-    </section>`).join("") || `<div class="empty">暂无知识点</div>`}
+    </section>`).join("") || `<div class="empty">${$t("pg.k1k6iq")}</div>`}
     <div class="chap-end">
-      ${miniDone ? `<button class="ghost" id="redo-mini">重做小练习</button>` : ""}
-      <button class="${st.done[cid] ? "secondary" : "ghost"}" id="mark-done">${st.done[cid] ? "✓ 已完成" : "标记为已完成"}</button>
-      ${prac.length ? `<button id="go-prac" class="big">课后练习（${prac.length} 题）</button>` : ""}
-      ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">下一章：${esc(next.data.title)} ›</a>` : `<a class="btn secondary" href="#/p/${pid}">返回目录</a>`}
-      ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">＋ 添加知识点</a><a class="btn secondary" href="#/ce/${pid}/${cid}">编辑课后练习</a></div><button class="ghost" id="regen-prac" ${c.data.gen?.pracPending ? "disabled" : ""}>重新生成课后练习</button>` : `<button class="ghost" id="ed-on">管理本章内容（修改、添加、排序）</button>`}
+      ${miniDone ? `<button class="ghost" id="redo-mini">${$t("pg.k0bjj2")}</button>` : ""}
+      <button class="${st.done[cid] ? "secondary" : "ghost"}" id="mark-done">${st.done[cid] ? $t("pg.k1mwh7") : $t("pg.k1kz8q")}</button>
+      ${prac.length ? `<button id="go-prac" class="big">${$t("pg.k0ir2g", { length: prac.length })}</button>` : ""}
+      ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">${$t("pg.k164km", { title: esc(next.data.title) })}</a>` : `<a class="btn secondary" href="#/p/${pid}">${$t("pg.k0aqli")}</a>`}
+      ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">${$t("pg.k0p4af")}</a><a class="btn secondary" href="#/ce/${pid}/${cid}">${$t("pg.k14mv3")}</a></div><button class="ghost" id="regen-prac" ${c.data.gen?.pracPending ? "disabled" : ""}>${$t("pg.k0pb9a")}</button>` : `<button class="ghost" id="ed-on">${$t("pg.k1qr1n")}</button>`}
     </div>`);
   // 小练习：一题一张卡，左滑下一张、右滑上一张
   const miniIdx = new Map();
   const drawMini = box => {
     const k = get(box.dataset.mk), qs = k?.data.quiz || []; if (!qs.length) return;
     const s = statOf(pid), i = Math.min(miniIdx.get(k.id) || 0, qs.length - 1), q = qs[i];
-    box.innerHTML = `<div class="mini-title"><span>小练习</span>${qs.length > 1 ? `<span class="mini-nav"><button class="small ghost" data-mn="-1" ${i ? "" : "disabled"} aria-label="上一题">‹</button><span>${i + 1}/${qs.length}</span><button class="small ghost" data-mn="1" ${i < qs.length - 1 ? "" : "disabled"} aria-label="下一题">›</button></span>` : ""}</div>
-      ${qHTML(p, q, { compact: true, pick: s.mini[q.id], locked: s.mini[q.id] !== undefined })}`;
+    box.innerHTML = `<div class="mini-title"><span>${$t("drawMini.k164rr")}</span>${qs.length > 1 ? `<span class="mini-nav"><button class="small ghost" data-mn="-1" ${i ? "" : "disabled"} aria-label="${$t("drawMini.k0hk66")}">‹</button><span>${i + 1}/${qs.length}</span><button class="small ghost" data-mn="1" ${i < qs.length - 1 ? "" : "disabled"} aria-label="${$t("drawMini.k1omjy")}">›</button></span>` : ""}</div>\n      ${qHTML(p, q, { compact: true, pick: s.mini[q.id], locked: s.mini[q.id] !== undefined })}`;
     renderMath(box);
   };
   const miniGo = (box, d) => { const k = get(box.dataset.mk), n = (k?.data.quiz || []).length; const i = (miniIdx.get(k.id) || 0) + d; if (i < 0 || i >= n) return; miniIdx.set(k.id, i); playSound("navigate"); drawMini(box); slideIn(box.querySelector(".qbox"), d); };
@@ -769,14 +752,14 @@ function chapterView(pid, cid, focus) {
   $("#ed-on", pg)?.addEventListener("click", () => { sessionStorage.setItem("zw_edit", "1"); chapterView(pid, cid, cur); });
   $("#ed-off", pg)?.addEventListener("click", () => { sessionStorage.removeItem("zw_edit"); chapterView(pid, cid, cur); });
   pg.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const j = +b.dataset.mv, d = +b.dataset.d; const list = ks.slice(); [list[j], list[j + d]] = [list[j + d], list[j]]; writeBatch(list.map((k, n) => ({ kind: "lk", id: k.id, data: { ...k.data, order: n } }))); chapterView(pid, cid, ks[j].id); });
-  pg.querySelectorAll("[data-regen]").forEach(b => b.onclick = async () => { const k = get(b.dataset.regen); if (!k || !await confirmBox("重新生成", `重新生成「${k.data.title}」的讲解和小题，现有内容将被替换。`, "重新生成", "取消")) return; if (await regen(pid, { pointId: k.id })) chapterView(pid, cid, cur); });
-  $("#regen-prac", pg)?.addEventListener("click", async () => { if (!await confirmBox("重新生成课后练习", "现有课后练习将被替换。", "重新生成", "取消")) return; if (await regen(pid, { chapterId: cid })) chapterView(pid, cid, cur); });
-  pg.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => { const c = store.ctx(); const k = get(b.dataset.delk); if (!await confirmBox("删除知识点", `确定删除「${k.data.title}」？`, "删除", "取消", true)) return; if (await remove([k.id], c)) chapterView(pid, cid); });
+  pg.querySelectorAll("[data-regen]").forEach(b => b.onclick = async () => { const k = get(b.dataset.regen); if (!k || !await confirmBox($t("onclick.k1oqld"), $t("onclick.k1xu6v", { title: k.data.title }), $t("onclick.k1oqld"), $t("onclick.k1589w"))) return; if (await regen(pid, { pointId: k.id })) chapterView(pid, cid, cur); });
+  $("#regen-prac", pg)?.addEventListener("click", async () => { if (!await confirmBox($t("chapterView.k0pb9a"), $t("chapterView.k01ty7"), $t("chapterView.k1oqld"), $t("chapterView.k1589w"))) return; if (await regen(pid, { chapterId: cid })) chapterView(pid, cid, cur); });
+  pg.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => { const c = store.ctx(); const k = get(b.dataset.delk); if (!await confirmBox($t("onclick.k0g7e9"), $t("onclick.k114bk", { title: k.data.title }), $t("onclick.k1t2vi"), $t("onclick.k1589w"), true)) return; if (await remove([k.id], c)) chapterView(pid, cid); });
   // 读到哪：知识点在屏幕中部停留 1.5 秒算已读，并记住位置
   readObs?.disconnect();
   const timers = new Map();
   const save = () => savePos(`#/c/${pid}/${cid}`, cur);
-  const markSeen = kid => { if (!pg.isConnected) return; const s = statOf(pid); if (s.seen[kid]) return; s.seen[kid] = Date.now(); saveStat(pid, s, 8000); pg.querySelector(`#k-${CSS.escape(kid)} h2`)?.insertAdjacentHTML("beforeend", ` <span class="seen">已读</span>`); };
+  const markSeen = kid => { if (!pg.isConnected) return; const s = statOf(pid); if (s.seen[kid]) return; s.seen[kid] = Date.now(); saveStat(pid, s, 8000); pg.querySelector(`#k-${CSS.escape(kid)} h2`)?.insertAdjacentHTML("beforeend", ` <span class="seen">${$t("markSeen.k0byb3")}</span>`); };
   readObs = new IntersectionObserver(es => {
     for (const e of es) {
       const kid = e.target.dataset.k;
@@ -809,26 +792,21 @@ function practiceView(pid, key, restart) {
   if (!valid(P) || restart) {
     if (!restart && valid(saved)) P = saved;
     else {
-      if (!restart && (saved || (P?.pid === pid && P.key === key))) toast("内容已更新，练习已重置");
-      if (!qs.length) { toast("暂无题目"); return projectView(pid); }
+      if (!restart && (saved || (P?.pid === pid && P.key === key))) toast($t("practiceView.k1q0a3"));
+      if (!qs.length) { toast($t("practiceView.k0f670")); return projectView(pid); }
       P = { pid, key, qids: qs.map(q => q.id), sig: qs.map(qsig), idx: 0, ans: {} };
     }
   }
   const saveP = () => { try { localStorage.setItem(practiceKey(pid, key), JSON.stringify(P)); } catch {} };
   saveP();
-  const title = key === "wrong" ? "错题练习" : `课后练习 · ${get(key).data.title}`;
+  const title = key === "wrong" ? $t("title.k0rlvt") : $t("title.k1bdmd", { title: get(key).data.title });
   const back = key === "wrong" ? `#/wrong/${pid}` : `#/c/${pid}/${key}`;
   setBar(title, back);
   savePos(`#/prac/${pid}/${key}`);
   if (P.idx >= P.qids.length) return practiceDone(p, key, qm, back);
   document.body.classList.add("busy");
   const q = qm.get(P.qids[P.idx]); const pick = P.ans[q.id]; const answered = pick !== undefined;
-  const pg = render(`
-    <div class="progress"><div style="width:${P.idx / P.qids.length * 100}%"></div></div>
-    <div id="qwrap">${qHTML(p, q, { pick, locked: answered, num: `第 ${P.idx + 1}/${P.qids.length} 题` })}</div>
-    <div class="study-actions"><div class="row">
-      <button class="ghost" id="prev" ${P.idx ? "" : "disabled"}>上一题</button>
-      <button id="next" ${answered ? "" : "disabled"}>${P.idx + 1 < P.qids.length ? "下一题" : "看结果"}</button></div></div>`);
+  const pg = render(`\n    <div class="progress"><div style="width:${P.idx / P.qids.length * 100}%"></div></div>\n    <div id="qwrap">${qHTML(p, q, { pick, locked: answered, num: $t("pg.k1b8ks", { p: P.idx + 1, length: P.qids.length }) })}</div>\n    <div class="study-actions"><div class="row">\n      <button class="ghost" id="prev" ${P.idx ? "" : "disabled"}>${$t("pg.k0hk66")}</button>\n      <button id="next" ${answered ? "" : "disabled"}>${P.idx + 1 < P.qids.length ? $t("pg.k1omjy") : $t("pg.k170gu")}</button></div></div>`);
   bindInstant($("#qwrap", pg), p, id => qm.get(id), (q, pick, sc) => {
     P.ans[q.id] = pick; saveP();
     recordQ(pid, q, sc);
@@ -836,7 +814,7 @@ function practiceView(pid, key, restart) {
   });
   $("#prev", pg).onclick = () => { playSound("navigate"); P.idx--; saveP(); fxSlide(-1); practiceView(pid, key); };
   $("#next", pg).onclick = () => { playSound("navigate"); P.idx++; saveP(); window.scrollTo(0, 0); fxSlide(1); practiceView(pid, key); };
-  swipeOn(pg, d => { if (d < 0) { if (P.idx) $("#prev", pg).click(); } else if ($("#next", pg).disabled) toast("请先作答"); else $("#next", pg).click(); });
+  swipeOn(pg, d => { if (d < 0) { if (P.idx) $("#prev", pg).click(); } else if ($("#next", pg).disabled) toast($t("practiceView.k0r8la")); else $("#next", pg).click(); });
 }
 function practiceDone(p, key, qm, back) {
   const pid = p.id;
@@ -852,23 +830,14 @@ function practiceDone(p, key, qm, back) {
   }
   const cs = chaptersOf(pid), next = key !== "wrong" && cs[cs.findIndex(x => x.id === key) + 1];
   document.body.classList.remove("busy");
-  const pg = render(`
-    <div class="done-big">${score === res.length ? "🎉" : "📝"}</div>
-    <h2 style="text-align:center;margin:6px 0">${fmtScore(score)} / ${res.length}</h2>
-    <div class="muted" style="text-align:center">${key === "wrong" ? "错题练习" : "课后练习 · " + esc(get(key).data.title)}</div>
-    ${resultList(p, res)}
-    <div class="row" style="margin-top:14px"><button class="ghost" id="again">重新练习</button>${next ? `<a class="btn" href="#/c/${pid}/${next.id}">下一章 ›</a>` : `<a class="btn" href="${back}">返回</a>`}</div>`);
+  const pg = render(`\n    <div class="done-big">${score === res.length ? "🎉" : "📝"}</div>\n    <h2 style="text-align:center;margin:6px 0">${fmtScore(score)} / ${res.length}</h2>\n    <div class="muted" style="text-align:center">${key === "wrong" ? $t("pg.k0rlvt") : `${$t("pg.k0dr2u")} ` + esc(get(key).data.title)}</div>\n    ${resultList(p, res)}\n    <div class="row" style="margin-top:14px"><button class="ghost" id="again">${$t("pg.k1n0lo")}</button>${next ? `<a class="btn" href="#/c/${pid}/${next.id}">${$t("pg.k15gjg")}</a>` : `<a class="btn" href="${back}">${$t("pg.k0omyt")}</a>`}</div>`);
   $("#again", pg).onclick = () => { localStorage.removeItem(practiceKey(pid, key)); P = null; practiceView(pid, key, true); };
 }
 // 结果列表：每题对错，点开看原题、你的答案、正确答案和解析
 function resultList(p, res, opts = {}) {
   return `<div class="card res-list">${res.map((r, i) => {
     const sc = grade(p, r.q, r.pick); const cls = sc == null ? "pend" : sc === 1 ? "ok" : sc > 0 ? "part" : "bad";
-    return `<details class="res ${cls}" data-i="${i}"><summary><span class="mark">${{ ok: "✓", bad: "✗", part: "△", pend: "?" }[cls]}</span> 第 ${i + 1} 题 <span class="muted">${esc(plain(r.q.q).slice(0, 26))}</span>${opts.marks?.[r.q.id] ? ` <span class="tag">待检查</span>` : ""}${sc == null ? ` <span class="tag">待自评</span>` : ""}</summary>
-      <div class="q-text md">${md(r.q.q)}</div>
-      ${["choice", "multi"].includes(qui(p, r.q)) ? `<ol class="opt-list" type="A">${r.q.options.map(o => `<li>${inline(o)}</li>`).join("")}</ol>` : ""}
-      <div class="ans"><span class="muted">你的答案：</span>${pickHTML(p, r.q, r.pick)}</div>
-      ${sc == null ? (opts.selfGrade ? `<div class="self-box" data-qid="${esc(r.q.id)}">${selfGradeHTML(p, r.q)}</div>` : "") : verdictHTML(p, r.q, r.pick)}</details>`;
+    return `<details class="res ${cls}" data-i="${i}"><summary><span class="mark">${{ ok: "✓", bad: "✗", part: "△", pend: "?" }[cls]}</span> ${$t("resultList.k1f04l", { p: i + 1 })} <span class="muted">${esc(plain(r.q.q).slice(0, 26))}</span>${opts.marks?.[r.q.id] ? ` <span class="tag">${$t("resultList.k1w2in")}</span>` : ""}${sc == null ? ` <span class="tag">${$t("resultList.k0dpd3")}</span>` : ""}</summary>\n      <div class="q-text md">${md(r.q.q)}</div>\n      ${["choice", "multi"].includes(qui(p, r.q)) ? `<ol class="opt-list" type="A">${r.q.options.map(o => `<li>${inline(o)}</li>`).join("")}</ol>` : ""}\n      <div class="ans"><span class="muted">${$t("resultList.k1u9gv")}</span>${pickHTML(p, r.q, r.pick)}</div>\n      ${sc == null ? (opts.selfGrade ? `<div class="self-box" data-qid="${esc(r.q.id)}">${selfGradeHTML(p, r.q)}</div>` : "") : verdictHTML(p, r.q, r.pick)}</details>`;
   }).join("")}</div>`;
 }
 
@@ -882,18 +851,17 @@ function tickExams() {
   }
   const el = $("#exam-clock"); if (!el) return;
   const ex = activeExam(el.dataset.pid); if (!ex) return;
-  el.textContent = ex.deadline ? `剩余 ${fmtTime((ex.deadline - Date.now()) / 1000)}` : `用时 ${fmtTime((Date.now() - ex.startedAt) / 1000)}`;
+  el.textContent = ex.deadline ? $t("tickExams.k0o6o1", { p: fmtTime((ex.deadline - Date.now()) / 1000) }) : $t("tickExams.k1nuoy", { p: fmtTime((Date.now() - ex.startedAt) / 1000) });
   el.classList.toggle("warn", !!ex.deadline && ex.deadline - Date.now() < 60000);
 }
 const answeredCount = (p, ex) => ex.qs.filter(q => hasAnswer(p, q, ex.ans[q.id])).length;
 const markCount = ex => ex.qs.filter(q => ex.marks?.[q.id]).length;
 function examStatus(p, ex, pid) {
-  return `<div class="exam-status"><span>第 ${ex.idx + 1}/${ex.qs.length} 题</span><span>已答 <b id="es-ans">${answeredCount(p, ex)}</b></span><span>待检查 <b id="es-mark">${markCount(ex)}</b></span><span id="exam-clock" data-pid="${esc(pid)}"></span></div>
-    <div class="progress"><div id="es-bar" style="width:${answeredCount(p, ex) / ex.qs.length * 100}%"></div></div>`;
+  return `<div class="exam-status"><span>${$t("examStatus.k1b8ks", { p: ex.idx + 1, length: ex.qs.length })}</span><span>${$t("examStatus.k0zc61")} <b id="es-ans">${answeredCount(p, ex)}</b></span><span>${$t("examStatus.k1w2in")} <b id="es-mark">${markCount(ex)}</b></span><span id="exam-clock" data-pid="${esc(pid)}"></span></div>\n    <div class="progress"><div id="es-bar" style="width:${answeredCount(p, ex) / ex.qs.length * 100}%"></div></div>`;
 }
 function examView(pid, sub, hid) {
   const p = get(pid); if (!p) return homeView();
-  setBar("模拟考试", `#/p/${pid}`); setTab("home");
+  setBar($t("examView.k1e2n2"), `#/p/${pid}`); setTab("home");
   if (sub === "h") { const h = get(`lexh_${pid}_${hid}`)?.data; return h ? examResult(p, h) : examSetup(p); }
   const it = get("lex_" + pid); const ex = it?.data ? clone(it.data) : null;
   if (!ex || (ex.submitted && sub !== "result")) return examSetup(p, ex);
@@ -901,23 +869,16 @@ function examView(pid, sub, hid) {
   if (ex.submitted) return examResult(p, ex);
   if (ex.deadline && Date.now() >= ex.deadline) { submitExam(pid, "timeout"); return; }
   document.body.classList.add("busy");
-  guard = to => (to.startsWith(`#/exam/${pid}`) ? null : "考试尚未交卷，离开后计时继续。");
+  guard = to => (to.startsWith(`#/exam/${pid}`) ? null : $t("examView.k0nncj"));
   const saveEx = () => put("lex", "lex_" + pid, ex, 10000);
   if (sub === "sheet") {
-    const pg = render(`${examStatus(p, ex, pid)}
-      <div class="legend"><span><i class="lg cur"></i>当前</span><span><i class="lg ans"></i>已答</span><span><i class="lg"></i>未答</span><span><i class="lg flag"></i>待检查</span></div>
-      <div class="sheet">${ex.qs.map((q, i) => `<a href="#/exam/${pid}" data-j="${i}" class="${i === ex.idx ? "cur " : ""}${hasAnswer(p, q, ex.ans[q.id]) ? "ans " : ""}${ex.marks?.[q.id] ? "flag" : ""}">${i + 1}</a>`).join("")}</div>
-      <div class="study-actions"><div class="row"><a class="btn ghost" href="#/exam/${pid}">回到第 ${ex.idx + 1} 题</a><button id="submit">交卷</button></div></div>`);
+    const pg = render(`${examStatus(p, ex, pid)}\n      <div class="legend"><span><i class="lg cur">${$t("pg.k0ic9v")}</span><span><i class="lg ans">${$t("pg.k0bb43")}</span><span><i class="lg">${$t("pg.k02wkj")}</span><span><i class="lg flag">${$t("pg.k00m14")}</span></div>\n      <div class="sheet">${ex.qs.map((q, i) => `<a href="#/exam/${pid}" data-j="${i}" class="${i === ex.idx ? "cur " : ""}${hasAnswer(p, q, ex.ans[q.id]) ? "ans " : ""}${ex.marks?.[q.id] ? "flag" : ""}">${i + 1}</a>`).join("")}</div>\n      <div class="study-actions"><div class="row"><a class="btn ghost" href="#/exam/${pid}">${$t("pg.k0melu", { p: ex.idx + 1 })}</a><button id="submit">${$t("pg.k1lfxu")}</button></div></div>`);
     pg.querySelectorAll("[data-j]").forEach(a => a.onclick = () => { ex.idx = +a.dataset.j; saveEx(); });
     $("#submit", pg).onclick = () => askSubmit(p, pid);
     tickExams(); return;
   }
   const q = ex.qs[ex.idx], pick = ex.ans[q.id];
-  const pg = render(`${examStatus(p, ex, pid)}
-    <div id="qwrap">${qHTML(p, q, { pick, mode: "exam" })}</div>
-    <div class="row exam-tools"><button class="small ${ex.marks?.[q.id] ? "" : "ghost"}" id="mark">${ex.marks?.[q.id] ? IC.starOn : IC.star}待检查</button><button class="small ghost" id="clear">清除答案</button></div>
-    <div class="study-actions">
-      <div class="row"><button class="ghost" id="prev" ${ex.idx ? "" : "disabled"}>上一题</button><a class="btn secondary" href="#/exam/${pid}/sheet">答题卡</a><button id="next">${ex.idx + 1 < ex.qs.length ? "下一题" : "交卷"}</button></div></div>`);
+  const pg = render(`${examStatus(p, ex, pid)}\n    <div id="qwrap">${qHTML(p, q, { pick, mode: "exam" })}</div>\n    <div class="row exam-tools"><button class="small ${ex.marks?.[q.id] ? "" : "ghost"}" id="mark">${$t("pg.k0uw5k", { p: ex.marks?.[q.id] ? IC.starOn : IC.star })}</button><button class="small ghost" id="clear">${$t("pg.k1rogt")}</button></div>\n    <div class="study-actions">\n      <div class="row"><button class="ghost" id="prev" ${ex.idx ? "" : "disabled"}>${$t("pg.k0hk66")}</button><a class="btn secondary" href="#/exam/${pid}/sheet">${$t("pg.k0u7ll")}</a><button id="next">${ex.idx + 1 < ex.qs.length ? $t("pg.k1omjy") : $t("pg.k1lfxu")}</button></div></div>`);
   tickExams();
   const box = $(".qbox", pg);
   // 作答后马上更新已答数、进度条
@@ -939,8 +900,8 @@ function examView(pid, sub, hid) {
 async function askSubmit(p, pid) {
   const ex = activeExam(pid); if (!ex) return;
   const left = ex.qs.length - answeredCount(p, ex), marks = markCount(ex);
-  const msg = [left ? `未作答：${left} 题` : "", marks ? `待检查：${marks} 题` : ""].filter(Boolean).join("\n");
-  if (await confirmBox("确认交卷", msg, "交卷", "取消")) submitExam(pid, "manual");
+  const msg = [left ? $t("msg.k1as5q", { left }) : "", marks ? $t("msg.k1oalh", { marks }) : ""].filter(Boolean).join("\n");
+  if (await confirmBox($t("askSubmit.k1k9xy"), msg, $t("askSubmit.k1lfxu"), $t("askSubmit.k1589w"))) submitExam(pid, "manual");
 }
 // 交卷只会生效一次：已交卷就什么也不做；自动交卷时关掉还开着的确认框
 function submitExam(pid, reason) {
@@ -958,7 +919,7 @@ function submitExam(pid, reason) {
   const old = s.exams.slice(0, -20).map(e => `lexh_${pid}_${e.id}`); s.exams = s.exams.slice(-20);
   writeBatch([{ kind: "lex", id: "lex_" + pid, data: ex }, { kind: "lexh", id: `lexh_${pid}_${ex.id}`, data: ex }, { kind: "lst", id: "lst_" + pid, data: s }, ...progs], old);
   document.body.classList.remove("busy"); playSound("done"); fxBurst(".done-big");
-  if (reason === "timeout") toast("时间到，已自动交卷", 3500);
+  if (reason === "timeout") toast($t("submitExam.k1frln"), 3500);
   if (location.hash.startsWith(`#/exam/${pid}`) || reason === "manual") { guard = null; const target = `#/exam/${pid}/result`; if (location.hash === target) route(); else location.hash = target; }
 }
 function examResult(p, ex) {
@@ -969,13 +930,7 @@ function examResult(p, ex) {
   const pending = res.filter(r => grade(p, r.q, r.pick) == null).length;
   const score = res.reduce((s, r) => s + (grade(p, r.q, r.pick) || 0), 0);
   const pct = Math.round(score / res.length * 100);
-  const pg = render(`
-    <div class="done-big">${pct >= 80 ? "🎉" : pct >= 60 ? "👍" : "📝"}</div>
-    <h2 style="text-align:center;margin:6px 0">${fmtScore(score)} / ${res.length}（${pct}%）</h2>
-    <div class="muted" style="text-align:center">${fmtDate(ex.startedAt)} · 用时 ${fmtTime(ex.secs || 0)}${ex.reason === "timeout" ? " · 超时交卷" : ""}</div>
-    ${pending ? `<div class="card warn-card">待自评：${pending} 题</div>` : ""}
-    ${resultList(p, res, { selfGrade: true, marks: ex.marks })}
-    <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/p/${pid}">返回目录</a><a class="btn" href="#/exam/${pid}">再考一次</a></div>`);
+  const pg = render(`\n    <div class="done-big">${pct >= 80 ? "🎉" : pct >= 60 ? "👍" : "📝"}</div>\n    <h2 style="text-align:center;margin:6px 0">${fmtScore(score)} / ${res.length}（${pct}%）</h2>\n    <div class="muted" style="text-align:center">${$t("pg.k01rf6", { startedAt: fmtDate(ex.startedAt), p: fmtTime(ex.secs || 0), p2: ex.reason === "timeout" ? ` ${$t("pg.k1jdh3")}` : "" })}</div>\n    ${pending ? `<div class="card warn-card">${$t("pg.k0kj2v", { pending })}</div>` : ""}\n    ${resultList(p, res, { selfGrade: true, marks: ex.marks })}\n    <div class="row" style="margin-top:14px"><a class="btn ghost" href="#/p/${pid}">${$t("pg.k0aqli")}</a><a class="btn" href="#/exam/${pid}">${$t("pg.k0ioyk")}</a></div>`);
   pg.addEventListener("click", e => {
     const t = e.target; const boxEl = t.closest(".self-box"); if (!boxEl || !t.closest(".self-ok, .self-ng, .rubric-go")) return;
     let self = t.closest(".self-ok") ? 1 : 0;
@@ -996,24 +951,17 @@ function examSetup(p, old) {
   const pid = p.id, cs = chaptersOf(pid), st = statOf(pid), cfg = p.data.examCfg || {};
   const qm = questionsOf(pid);
   const pool = scope => [...qm.entries()].filter(([id, v]) => scope === "read" ? st.done[v.chapterId] || pointsOf(v.chapterId).some(k => st.seen[k.id]) : scope === "wrong" ? isWrongOpen(qrec(pid, id)) : scope === "all" ? true : v.chapterId === scope);
-  const hist = `${old?.submitted ? `<a class="btn ghost" style="display:block" href="#/exam/${pid}/result">上次成绩（${fmtScore(old.score)}/${old.qs.length}）</a>` : ""}
-    ${st.exams.length ? `<div class="section-title">考试记录</div><div class="card">${st.exams.slice().reverse().map(e => `<a class="list-item link" href="#/exam/${pid}/h/${esc(e.id)}"><span class="grow">${fmtDate(e.at)}</span><b>${fmtScore(e.score)}/${e.total}</b><span class="muted">${fmtTime(e.secs || 0)} ›</span></a>`).join("")}</div>` : ""}`;
-  if (!qm.size) { render(`<div class="empty">暂无题目</div>${hist}`); return; }
-  const pg = render(`
-    <div class="card">
-      <label style="margin-top:0">范围</label>
-      <select id="scope"><option value="all">全部章节</option><option value="read">已读章节</option><option value="wrong">错题</option>${cs.map((c, i) => `<option value="${esc(c.id)}">第${i + 1}章 ${esc(c.data.title)}</option>`).join("")}</select>
-      <label>题数（<span id="pool-n"></span>）</label><input id="count" type="number" min="1" inputmode="numeric">
-      <label>限时（分钟，0 为不限）</label><input id="mins" type="number" min="0" inputmode="numeric" value="${cfg.minutes ?? 0}">
-      <button id="start" style="width:100%;margin-top:14px">开始考试</button>
-    </div>${hist}`);
-  const upd = () => { const n = pool($("#scope", pg).value).length; $("#pool-n", pg).textContent = `共 ${n} 题`; const c = $("#count", pg); c.max = n; c.value = n ? Math.max(1, Math.min(+c.value || cfg.count || 20, n)) : 0; };
+  const hist = `${old?.submitted ? `<a class="btn ghost" style="display:block" href="#/exam/${pid}/result">${$t("hist.k1f7bc", { score: fmtScore(old.score), length: old.qs.length })}</a>` : ""}
+    ${st.exams.length ? `<div class="section-title">${$t("hist.k1nveo")}</div><div class="card">${st.exams.slice().reverse().map(e => `<a class="list-item link" href="#/exam/${pid}/h/${esc(e.id)}"><span class="grow">${fmtDate(e.at)}</span><b>${fmtScore(e.score)}/${e.total}</b><span class="muted">${fmtTime(e.secs || 0)} ›</span></a>`).join("")}</div>` : ""}`;
+  if (!qm.size) { render(`<div class="empty">${$t("examSetup.k0f670")}</div>${hist}`); return; }
+  const pg = render(`\n    <div class="card">\n      <label style="margin-top:0">${$t("pg.k14198")}</label>\n      <select id="scope"><option value="all">${$t("pg.k07419")}</option><option value="read">${$t("pg.k08z5f")}</option><option value="wrong">${$t("pg.k0zyli")}</option>${cs.map((c, i) => `<option value="${esc(c.id)}">${$t("pg.k07pna", { p: i + 1, title: esc(c.data.title) })}</option>`).join("")}</select>\n      <label>${$t("pg.k00sob")}<span id="pool-n"></span>）</label><input id="count" type="number" min="1" inputmode="numeric">\n      <label>${$t("pg.k1fg7w")}</label><input id="mins" type="number" min="0" inputmode="numeric" value="${cfg.minutes ?? 0}">\n      <button id="start" style="width:100%;margin-top:14px">${$t("pg.k15mq0")}</button>\n    </div>${hist}`);
+  const upd = () => { const n = pool($("#scope", pg).value).length; $("#pool-n", pg).textContent = $t("upd.k0qn25", { n }); const c = $("#count", pg); c.max = n; c.value = n ? Math.max(1, Math.min(+c.value || cfg.count || 20, n)) : 0; };
   $("#count", pg).value = cfg.count || 20; upd();
   $("#scope", pg).onchange = () => { $("#count", pg).value = cfg.count || 20; upd(); };
   $("#start", pg).onclick = async () => {
     const list = pool($("#scope", pg).value); const n = Math.floor(+$("#count", pg).value);
-    if (!list.length) return toast("所选范围内没有题目");
-    if (!(n >= 1 && n <= list.length)) return toast(`题数应为 1–${list.length}`);
+    if (!list.length) return toast($t("onclick.k13sp2"));
+    if (!(n >= 1 && n <= list.length)) return toast($t("onclick.k18bat", { length: list.length }));
     const mins = Math.max(0, +$("#mins", pg).value || 0);
     const qs = shuffle(list).slice(0, n).map(([, v]) => ({ ...clone(v.q), chapterId: v.chapterId, pointId: v.pointId }));
     const now = Date.now();
@@ -1025,25 +973,19 @@ function examSetup(p, old) {
 // ---------- 错题本 ----------
 function wrongView(pid, filter = sessionStorage.getItem("zw_wf") || "open") {
   const p = get(pid); if (!p) return homeView();
-  setBar("错题本", `#/p/${pid}`); setTab("home");
+  setBar($t("wrongView.k04d8q"), `#/p/${pid}`); setTab("home");
   const st = statOf(pid), qm = questionsOf(pid), cs = chaptersOf(pid);
   const R = id => qrec(pid, id) || {};
   const list = [...qm.entries()].filter(([id]) => filter === "star" ? R(id).star : filter === "all" ? R(id).wrong > 0 : isWrongOpen(R(id)));
   list.sort((a, b) => (R(b[0]).wrong || 0) - (R(a[0]).wrong || 0) || (R(b[0]).lastAt || 0) - (R(a[0]).lastAt || 0));
   const pg = render(`
-    <div class="seg">${[["open", "未掌握"], ["all", "全部"], ["star", "收藏"]].map(([k, v]) => `<button class="${filter === k ? "on" : ""}" data-f="${k}" data-press="secondary">${v}</button>`).join("")}</div>
-    ${list.length ? `<button id="drill" style="width:100%">练习（${list.length} 题）</button>
-    <div class="card res-list">${list.map(([id, v]) => {
+    <div class="seg">${[["open", $t("pg.k0d9mp")], ["all", $t("pg.k0q6w6")], ["star", $t("pg.k10inq")]].map(([k, v]) => `<button class="${filter === k ? "on" : ""}" data-f="${k}" data-press="secondary">${v}</button>`).join("")}</div>
+    ${list.length ? `<button id="drill" style="width:100%">${$t("pg.k1i76g", { length: list.length })}</button>\n    <div class="card res-list">${list.map(([id, v]) => {
       const r = R(id); const ci = cs.findIndex(c => c.id === v.chapterId); const k = v.pointId && get(v.pointId);
-      return `<details class="res ${r.wrong && !r.inBook ? "ok" : r.wrong ? "bad" : ""}"><summary><span class="mark">${r.wrong && !r.inBook ? "✓" : r.wrong ? "✗" : "★"}</span>${esc(plain(v.q.q).slice(0, 24))}</summary>
-        <div class="muted">错 ${r.wrong || 0} 次 · 对 ${r.right || 0} 次${r.lastAt ? ` · 最近 ${fmtDate(r.lastAt)}` : ""} · 第${ci + 1}章${k ? `「${esc(k.data.title)}」` : " 课后练习"}</div>
-        <div class="q-text md">${md(v.q.q)}</div>
-        ${["choice", "multi"].includes(qui(p, v.q)) ? `<ol class="opt-list" type="A">${v.q.options.map(o => `<li>${inline(o)}</li>`).join("")}</ol>` : ""}
-        <div class="ans"><span class="muted">正确答案：</span>${answerHTML(p, v.q)}</div>${v.q.note ? `<div class="note md">${md(v.q.note)}</div>` : ""}
-        <div class="row" style="margin-top:8px"><a class="btn small secondary" href="#/c/${pid}/${v.chapterId}${k ? "/" + k.id : ""}">查看知识点</a><button class="small ghost" data-star="${esc(id)}">${r.star ? "★ 已收藏" : "☆ 收藏"}</button>${r.inBook ? `<button class="small ghost" data-out="${esc(id)}">移出</button>` : ""}</div></details>`;
-    }).join("")}</div>` : `<div class="empty">${filter === "star" ? "暂无收藏" : "暂无错题"}</div>`}`);
+      return `<details class="res ${r.wrong && !r.inBook ? "ok" : r.wrong ? "bad" : ""}"><summary><span class="mark">${r.wrong && !r.inBook ? "✓" : r.wrong ? "✗" : "★"}</span>${esc(plain(v.q.q).slice(0, 24))}</summary>\n        <div class="muted">${$t("pg.k112l7", { p: r.wrong || 0, p2: r.right || 0, p3: r.lastAt ? ` ${$t("pg.k1b9ik", { lastAt: fmtDate(r.lastAt) })}` : "", p4: ci + 1, p5: k ? `「${esc(k.data.title)}」` : ` ${$t("pg.k1lf8x")}` })}</div>\n        <div class="q-text md">${md(v.q.q)}</div>\n        ${["choice", "multi"].includes(qui(p, v.q)) ? `<ol class="opt-list" type="A">${v.q.options.map(o => `<li>${inline(o)}</li>`).join("")}</ol>` : ""}\n        <div class="ans"><span class="muted">${$t("pg.k0rl7c")}</span>${answerHTML(p, v.q)}</div>${v.q.note ? `<div class="note md">${md(v.q.note)}</div>` : ""}\n        <div class="row" style="margin-top:8px"><a class="btn small secondary" href="#/c/${pid}/${v.chapterId}${k ? "/" + k.id : ""}">${$t("pg.k0ddq7")}</a><button class="small ghost" data-star="${esc(id)}">${r.star ? $t("pg.k0yvd2") : $t("pg.k0dw3t")}</button>${r.inBook ? `<button class="small ghost" data-out="${esc(id)}">${$t("pg.k0ycmy")}</button>` : ""}</div></details>`;
+    }).join("")}</div>` : `<div class="empty">${filter === "star" ? $t("pg.k169q7") : $t("pg.k0yyfm")}</div>`}`);
   pg.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { sessionStorage.setItem("zw_wf", b.dataset.f); wrongView(pid, b.dataset.f); });
-  pg.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; const e = progEntry(pid, qm.get(id).q, null, { star: !R(id).star }); put(e.kind, e.id, e.data); b.textContent = e.data.star ? "★ 已收藏" : "☆ 收藏"; });
+  pg.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; const e = progEntry(pid, qm.get(id).q, null, { star: !R(id).star }); put(e.kind, e.id, e.data); b.textContent = e.data.star ? $t("onclick.k0yvd2") : $t("onclick.k0dw3t"); });
   pg.querySelectorAll("[data-out]").forEach(b => b.onclick = () => { const id = b.dataset.out; const e = progEntry(pid, qm.get(id).q, null, { inBook: false }); put(e.kind, e.id, e.data); wrongView(pid, filter); });
   $("#drill", pg)?.addEventListener("click", () => {
     sessionStorage.setItem("zw_wrongset_" + pid, JSON.stringify(shuffle(list.map(([id]) => id))));
@@ -1056,60 +998,36 @@ function wrongView(pid, filter = sessionStorage.getItem("zw_wf") || "open") {
 // ---------- 项目设置（二级菜单）----------
 function projectMenuView(pid) {
   const p = get(pid); if (!p) return homeView();
-  setBar("项目设置", chaptersOf(pid).length ? `#/p/${pid}` : "#/"); setTab("home");
+  setBar($t("projectMenuView.k155wd"), chaptersOf(pid).length ? `#/p/${pid}` : "#/"); setTab("home");
   const cs = chaptersOf(pid);
-  const pg = render(`
-    <div class="section-title">资料与内容</div>
-    <div class="card">
-      <a class="list-item link" href="#/gen/${pid}"><span class="grow">AI 生成</span><span class="muted">${esc(genActiveText(genJobs.get(pid)))} ›</span></a>
-      <a class="list-item link" href="#/import/${pid}"><span class="grow">导入内容</span><span class="muted">›</span></a>
-      <a class="list-item link" href="#" id="export"><span class="grow">导出项目</span><span class="muted">›</span></a>
-    </div>
-    <div class="section-title">基本信息</div>
-    <div class="card">
-      <label style="margin-top:0">项目名称</label><input id="name" value="${esc(p.data.name)}">
-      <label>考试名称</label><input id="exam" value="${esc(p.data.exam || "")}" placeholder="例：日商簿記3級">
-      <label>简介</label><textarea id="desc" class="prose" style="min-height:70px">${esc(p.data.desc || "")}</textarea>
-    </div>
-    <div class="section-title">章节</div>
-    <div class="card">${cs.map((c, i) => `<div class="ch-row"><div class="ch-title">${i + 1}. ${esc(c.data.title)}</div>
-      <div class="ch-btns"><button class="ghost" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="上移">${IC.up}</button><button class="ghost" data-mv="${i}" data-d="1" ${i < cs.length - 1 ? "" : "disabled"} aria-label="下移">${IC.down}</button><button class="ghost" data-ren="${c.id}">改名</button><a class="btn ghost" href="#/ce/${pid}/${c.id}">练习题</a><button class="danger" data-del="${c.id}">删除</button></div></div>`).join("") || `<div class="muted">还没有章节</div>`}
-      <button id="add-c" class="secondary" style="width:100%;margin-top:10px">${IC.plus}添加章节</button></div>
-    <div class="section-title">题型</div>
-    <div class="card">
-      ${qtypesOf(p).map((t, i) => `<div class="qt-row" data-i="${i}" data-id="${esc(t.id)}"><input class="qt-name" value="${esc(t.name)}" placeholder="名称"><select class="qt-ui">${Object.entries(UIS).map(([k, v]) => `<option value="${k}" ${t.ui === k ? "selected" : ""}>${v}</option>`).join("")}</select><button class="small ghost qt-del" aria-label="删除">✕</button></div>`).join("")}
-      <div class="row" style="margin-top:8px"><button id="qt-add" class="small secondary">${IC.plus}题型</button><button id="qt-save" class="small">保存题型</button></div></div>
-    <div class="section-title">模拟考试</div>
-    <div class="card"><div class="row"><div><label style="margin-top:0">题数</label><input id="ex-n" type="number" min="1" value="${p.data.examCfg?.count || 20}"></div><div><label style="margin-top:0">限时（分钟）</label><input id="ex-m" type="number" min="0" value="${p.data.examCfg?.minutes || 0}"></div></div></div>
-    <div class="section-title">数据</div>
-    <div class="card"><div class="row"><button id="reset" class="ghost">清空学习记录</button><button id="del" class="danger">删除项目</button></div></div>`);
+  const pg = render(`\n    <div class="section-title">${$t("pg.k0xhc9")}</div>\n    <div class="card">\n      <a class="list-item link" href="#/gen/${pid}"><span class="grow">${$t("pg.k19qec")}</span><span class="muted">${esc(genActiveText(genJobs.get(pid)))} ›</span></a>\n      <a class="list-item link" href="#/import/${pid}"><span class="grow">${$t("pg.k0hdt0")}</span><span class="muted">›</span></a>\n      <a class="list-item link" href="#" id="export"><span class="grow">${$t("pg.k1a3c0")}</span><span class="muted">›</span></a>\n    </div>\n    <div class="section-title">${$t("pg.k0z5lk")}</div>\n    <div class="card">\n      <label style="margin-top:0">${$t("pg.k07taw")}</label><input id="name" value="${esc(p.data.name)}">\n      <label>${$t("pg.k0pz7g")}</label><input id="exam" value="${esc(p.data.exam || "")}" placeholder="${$t("pg.k1146o")}">\n      <label>${$t("pg.k0xr45")}</label><textarea id="desc" class="prose" style="min-height:70px">${esc(p.data.desc || "")}</textarea>\n    </div>\n    <div class="section-title">${$t("pg.k10riz")}</div>\n    <div class="card">${cs.map((c, i) => `<div class="ch-row"><div class="ch-title">${i + 1}. ${esc(c.data.title)}</div>\n      <div class="ch-btns"><button class="ghost" data-mv="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="${$t("pg.k0phdo")}">${IC.up}</button><button class="ghost" data-mv="${i}" data-d="1" ${i < cs.length - 1 ? "" : "disabled"} aria-label="${$t("pg.k0n9bh")}">${IC.down}</button><button class="ghost" data-ren="${c.id}">${$t("pg.k09fje")}</button><a class="btn ghost" href="#/ce/${pid}/${c.id}">${$t("pg.k09xe9")}</a><button class="danger" data-del="${c.id}">${$t("pg.k1t2vi")}</button></div></div>`).join("") || `<div class="muted">${$t("pg.k0xuxp")}</div>`}\n      <button id="add-c" class="secondary" style="width:100%;margin-top:10px">${$t("pg.k1xx5i", { plus: IC.plus })}</button></div>\n    <div class="section-title">${$t("pg.k1bt8b")}</div>\n    <div class="card">\n      ${qtypesOf(p).map((t, i) => `<div class="qt-row" data-i="${i}" data-id="${esc(t.id)}"><input class="qt-name" value="${esc(t.name)}" placeholder="${$t("pg.k0hzx9")}"><select class="qt-ui">${Object.entries(UIS).map(([k, v]) => `<option value="${k}" ${t.ui === k ? "selected" : ""}>${v}</option>`).join("")}</select><button class="small ghost qt-del" aria-label="${$t("pg.k1t2vi")}">✕</button></div>`).join("")}\n      <div class="row" style="margin-top:8px"><button id="qt-add" class="small secondary">${$t("pg.k10kwl", { plus: IC.plus })}</button><button id="qt-save" class="small">${$t("pg.k0a5ul")}</button></div></div>\n    <div class="section-title">${$t("pg.k1e2n2")}</div>\n    <div class="card"><div class="row"><div><label style="margin-top:0">${$t("pg.k1npl7")}</label><input id="ex-n" type="number" min="1" value="${p.data.examCfg?.count || 20}"></div><div><label style="margin-top:0">${$t("pg.k1qg9b")}</label><input id="ex-m" type="number" min="0" value="${p.data.examCfg?.minutes || 0}"></div></div></div>\n    <div class="section-title">${$t("pg.k0adup")}</div>\n    <div class="card"><div class="row"><button id="reset" class="ghost">${$t("pg.k0q2jg")}</button><button id="del" class="danger">${$t("pg.k0lkok")}</button></div></div>`);
   const upd = patch => put("lp", pid, { ...get(pid).data, ...patch });
   // 基本信息、模拟考试：填完离开输入框时自动保存（设计走查 14），没改就不写
-  const autoSave = (ids, make) => ids.forEach(id => $(id, pg).addEventListener("change", () => { const patch = make(), cur = get(pid)?.data; if (!cur || Object.entries(patch).every(([k, v]) => JSON.stringify(cur[k]) === JSON.stringify(v))) return; upd(patch); toast("已保存"); }));
-  autoSave(["#name", "#exam", "#desc"], () => ({ name: $("#name", pg).value.trim() || "未命名项目", exam: $("#exam", pg).value.trim(), desc: $("#desc", pg).value }));
+  const autoSave = (ids, make) => ids.forEach(id => $(id, pg).addEventListener("change", () => { const patch = make(), cur = get(pid)?.data; if (!cur || Object.entries(patch).every(([k, v]) => JSON.stringify(cur[k]) === JSON.stringify(v))) return; upd(patch); toast($t("autoSave.k1lziv")); }));
+  autoSave(["#name", "#exam", "#desc"], () => ({ name: $("#name", pg).value.trim() || $t("projectMenuView.k1m4hv"), exam: $("#exam", pg).value.trim(), desc: $("#desc", pg).value }));
   $("#export", pg).onclick = e => { e.preventDefault(); download(`${p.data.name}.zhiwanwu.json`, JSON.stringify(exportProject(pid), null, 1)); };
   autoSave(["#ex-n", "#ex-m"], () => ({ examCfg: { count: Math.max(1, Math.floor(+$("#ex-n", pg).value) || 20), minutes: Math.max(0, +$("#ex-m", pg).value || 0) } }));
-  $("#add-c", pg).onclick = async () => { const c0 = store.ctx(); const t = await promptBox("章节名称"); if (!t) return; const key = sid(); if (await put("lc", `lc_${pid}_${key}`, { projectId: pid, key, order: (cs.at(-1)?.data.order ?? -1) + 1, title: t, intro: "", practice: [] }, undefined, c0)) projectMenuView(pid); };
-  pg.querySelectorAll("[data-ren]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.ren); const t = await promptBox("章节名称", c.data.title); if (!t) return; if (await put("lc", c.id, { ...c.data, title: t }, undefined, c0)) projectMenuView(pid); });
+  $("#add-c", pg).onclick = async () => { const c0 = store.ctx(); const t = await promptBox($t("t.k0ku9d")); if (!t) return; const key = sid(); if (await put("lc", `lc_${pid}_${key}`, { projectId: pid, key, order: (cs.at(-1)?.data.order ?? -1) + 1, title: t, intro: "", practice: [] }, undefined, c0)) projectMenuView(pid); };
+  pg.querySelectorAll("[data-ren]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.ren); const t = await promptBox($t("t.k0ku9d"), c.data.title); if (!t) return; if (await put("lc", c.id, { ...c.data, title: t }, undefined, c0)) projectMenuView(pid); });
   pg.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const i = +b.dataset.mv, d = +b.dataset.d; const list = cs.slice(); [list[i], list[i + d]] = [list[i + d], list[i]]; writeBatch(list.map((c, j) => ({ kind: "lc", id: c.id, data: { ...c.data, order: j } }))); projectMenuView(pid); });
-  pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.del); if (!await confirmBox("删除章节", `确定删除「${c.data.title}」及其中的知识点和练习题？`, "删除", "取消", true)) return; if (await remove([c.id, ...pointsOf(c.id).map(k => k.id)], c0)) projectMenuView(pid); });
+  pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const c0 = store.ctx(); const c = get(b.dataset.del); if (!await confirmBox($t("onclick.k1d5h5"), $t("onclick.k1x1bw", { title: c.data.title }), $t("onclick.k1t2vi"), $t("onclick.k1589w"), true)) return; if (await remove([c.id, ...pointsOf(c.id).map(k => k.id)], c0)) projectMenuView(pid); });
   const readQT = () => [...pg.querySelectorAll(".qt-row")].map(r => ({ name: r.querySelector(".qt-name").value.trim(), id: r.dataset.id, ui: r.querySelector(".qt-ui").value }));
-  $("#qt-add", pg).onclick = () => { const qt = readQT(); let n = qt.length + 1; while (qt.some(x => x.id === "type" + n)) n++; qt.push({ id: "type" + n, name: "新题型", ui: "self" }); /* 题型代号自动生成，界面不显示（设计走查 13） */ upd({ qtypes: qt }); projectMenuView(pid); };
+  $("#qt-add", pg).onclick = () => { const qt = readQT(); let n = qt.length + 1; while (qt.some(x => x.id === "type" + n)) n++; qt.push({ id: "type" + n, name: $t("onclick.k1nod6"), ui: "self" }); /* 题型代号自动生成，界面不显示（设计走查 13） */ upd({ qtypes: qt }); projectMenuView(pid); };
   pg.querySelectorAll(".qt-del").forEach(b => b.onclick = () => b.closest(".qt-row").remove());
   $("#qt-save", pg).onclick = () => {
     const qt = readQT(); const err = validateQtypes(qt); if (err) return toast(err, 4000);
     const used = new Set([...questionsOf(pid).values()].map(v => v.q.type)); const missing = [...used].filter(t => !qt.some(x => x.id === t));
-    if (missing.length) return toast(`以下题型正在使用，无法删除：${missing.join("、")}`, 4000);
-    upd({ qtypes: qt }); toast("题型已保存");
+    if (missing.length) return toast($t("onclick.k07zhh", { p: missing.join("、") }), 4000);
+    upd({ qtypes: qt }); toast($t("onclick.k04lie"));
   };
   $("#reset", pg).onclick = async () => {
     const c0 = store.ctx();
-    if (!await confirmBox("清空学习记录", "确定清空本项目的全部学习记录？", "清空", "取消", true)) return;
-    inCtx(c0, () => resetProjectState(pid, false)); toast("已清空");
+    if (!await confirmBox($t("onclick.k0q2jg"), $t("onclick.k0tuy0"), $t("onclick.k09mbw"), $t("onclick.k1589w"), true)) return;
+    inCtx(c0, () => resetProjectState(pid, false)); toast($t("onclick.k0hq6e"));
   };
   $("#del", pg).onclick = async () => {
     const c0 = store.ctx();
-    if (!await confirmBox("删除项目", `确定删除「${p.data.name}」及其全部内容和学习记录？此操作无法撤销。`, "删除", "取消", true)) return;
+    if (!await confirmBox($t("onclick.k0lkok"), $t("onclick.k05dym", { name: p.data.name }), $t("onclick.k1t2vi"), $t("onclick.k1589w"), true)) return;
     inCtx(c0, () => resetProjectState(pid, true)); location.hash = "#/";
   };
 }
@@ -1132,7 +1050,7 @@ function toForm(p, q) {
   else if (u === "multi" && Array.isArray(q.answer)) f.ans = q.answer.map(i => LETTERS[i]).join(",");
   else if (u === "tf") f.ans = q.answer === 0 ? "对" : q.answer === 1 ? "错" : "";
   else if (u === "fill") f.ans = (q.answer || []).join("\n");
-  else if (u === "journal" && q.answer) f.ans = [...(q.answer.debit || []).map(r => `借 ${r.acct} ${r.amt}`), ...(q.answer.credit || []).map(r => `贷 ${r.acct} ${r.amt}`)].join("\n");
+  else if (u === "journal" && q.answer) f.ans = [...(q.answer.debit || []).map(r => $t("toForm.k0zyd4", { acct: r.acct, amt: r.amt })), ...(q.answer.credit || []).map(r => $t("toForm.k0w808", { acct: r.acct, amt: r.amt }))].join("\n");
   else f.ans = q.answer == null ? "" : String(q.answer);
   return f;
 }
@@ -1161,24 +1079,14 @@ function qFormHTML(p, f, i) {
   const u = qtypeOf(p, f.type)?.ui || "self";
   const ta = (cls, val, ph, h = 70) => `<textarea class="${cls} prose" style="min-height:${h}px" placeholder="${esc(ph)}">${esc(val)}</textarea>`;
   let fields = "";
-  if (u === "choice" || u === "multi") fields = `<label>选项（每行一个）</label>${ta("f-opts", f.opts, "选项A\n选项B\n选项C")}
-    <label>正确选项</label><input class="f-ans" value="${esc(f.ans)}">
-    ${u === "multi" ? `<label class="chk"><input type="checkbox" class="f-partial" ${f.partial ? "checked" : ""}> 部分得分</label>` : ""}`;
-  else if (u === "tf") fields = `<label>正确答案</label><select class="f-ans"><option value="">请选择</option><option ${f.ans === "对" ? "selected" : ""}>对</option><option ${f.ans === "错" ? "selected" : ""}>错</option></select>
-    <label>选项文字</label>${ta("f-opts", f.opts, "○\n×", 50)}`;
-  else if (u === "fill") fields = `<label>正确答案（每行一个）</label>${ta("f-ans", f.ans, "答案", 50)}
-    <label>判分方式</label><select class="f-match"><option value="">默认</option>${Object.entries(MATCHES).map(([k, v]) => `<option value="${k}" ${f.match === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-  else if (u === "num") fields = `<div class="row"><div><label>正确数值</label><input class="f-ans" inputmode="decimal" value="${esc(f.ans)}"></div><div><label>允许误差 ±</label><input class="f-tol" inputmode="decimal" value="${esc(f.tol)}" placeholder="0"></div><div><label>单位</label><input class="f-unit" value="${esc(f.unit)}" placeholder="円"></div></div>`;
-  else if (u === "journal") fields = `<label>正确分录</label>${ta("f-ans", f.ans, "借 仕入 10000\n贷 買掛金 10000")}`;
-  else if (u === "essay") fields = `<label>参考答案</label>${ta("f-ans", f.ans, "")}<label>评分要点（每行一条）</label>${ta("f-rubric", f.rubric, "要点1\n要点2", 60)}`;
-  else fields = `<label>参考答案</label>${ta("f-ans", f.ans, "")}`;
-  return `<div class="card qform" data-i="${i}">
-    <div class="row" style="align-items:center"><span class="muted" style="flex:0 0 auto">第 ${i + 1} 题</span><select class="f-type">${qtypesOf(p).map(t => `<option value="${esc(t.id)}" ${t.id === f.type ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
-    <label>题目</label>${ta("f-q", f.q, "")}
-    ${fields}
-    <label>解析</label>${ta("f-note", f.note, "", 60)}
-    <div class="row" style="align-items:center;margin-top:8px"><label class="chk" style="margin:0"><input type="checkbox" class="f-flag" ${f.flag ? "checked" : ""}> 标记有误</label>
-      <div class="qf-btns"><button class="small ghost f-up" ${i ? "" : "disabled"}>上移</button><button class="small danger f-del">删除</button></div></div></div>`;
+  if (u === "choice" || u === "multi") fields = `<label>${$t("qFormHTML.k16crw")}</label>${ta("f-opts", f.opts, $t("qFormHTML.k10fd7"))}\n    <label>${$t("qFormHTML.k14u98")}</label><input class="f-ans" value="${esc(f.ans)}">\n    ${u === "multi" ? `<label class="chk"><input type="checkbox" class="f-partial" ${f.partial ? "checked" : ""}> ${$t("qFormHTML.k1es5h")}</label>` : ""}`;
+  else if (u === "tf") fields = `<label>${$t("qFormHTML.k19qkz")}</label><select class="f-ans"><option value="">${$t("qFormHTML.k0390c")}</option><option ${f.ans === "对" ? "selected" : ""}>对</option><option ${f.ans === "错" ? "selected" : ""}>错</option></select>\n    <label>${$t("qFormHTML.k03oa8")}</label>${ta("f-opts", f.opts, "○\n×", 50)}`;
+  else if (u === "fill") fields = `<label>${$t("qFormHTML.k01kqb")}</label>${ta("f-ans", f.ans, $t("qFormHTML.k1n6tt"), 50)}\n    <label>${$t("qFormHTML.k07gj4")}</label><select class="f-match"><option value="">${$t("qFormHTML.k1ybnn")}</option>${Object.entries(MATCHES).map(([k, v]) => `<option value="${k}" ${f.match === k ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+  else if (u === "num") fields = `<div class="row"><div><label>${$t("qFormHTML.k1mmd3")}</label><input class="f-ans" inputmode="decimal" value="${esc(f.ans)}"></div><div><label>${$t("qFormHTML.k1980g")}</label><input class="f-tol" inputmode="decimal" value="${esc(f.tol)}" placeholder="0"></div><div><label>${$t("qFormHTML.k1xadx")}</label><input class="f-unit" value="${esc(f.unit)}" placeholder="${$t("qFormHTML.k10fuz")}"></div></div>`;
+  else if (u === "journal") fields = `<label>${$t("qFormHTML.k0ykud")}</label>${ta("f-ans", f.ans, $t("qFormHTML.k15q2s"))}`;
+  else if (u === "essay") fields = `<label>${$t("qFormHTML.k1noyf")}</label>${ta("f-ans", f.ans, "")}<label>${$t("qFormHTML.k1ggd4")}</label>${ta("f-rubric", f.rubric, $t("qFormHTML.k0ac0n"), 60)}`;
+  else fields = `<label>${$t("qFormHTML.k1noyf")}</label>${ta("f-ans", f.ans, "")}`;
+  return `<div class="card qform" data-i="${i}">\n    <div class="row" style="align-items:center"><span class="muted" style="flex:0 0 auto">${$t("qFormHTML.k1f04l", { p: i + 1 })}</span><select class="f-type">${qtypesOf(p).map(t => `<option value="${esc(t.id)}" ${t.id === f.type ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>\n    <label>${$t("qFormHTML.k0kaf4")}</label>${ta("f-q", f.q, "")}\n    ${fields}\n    <label>${$t("qFormHTML.k14o06")}</label>${ta("f-note", f.note, "", 60)}\n    <div class="row" style="align-items:center;margin-top:8px"><label class="chk" style="margin:0"><input type="checkbox" class="f-flag" ${f.flag ? "checked" : ""}> ${$t("qFormHTML.k1rkx4")}</label>\n      <div class="qf-btns"><button class="small ghost f-up" ${i ? "" : "disabled"}>${$t("qFormHTML.k0phdo")}</button><button class="small danger f-del">${$t("qFormHTML.k1t2vi")}</button></div></div></div>`;
 }
 function readForms(root, forms) {
   root.querySelectorAll(".qform").forEach(el => {
@@ -1196,8 +1104,8 @@ function readForms(root, forms) {
 }
 function formsToQuestions(p, forms) {
   const errors = []; const qt = qtypesOf(p);
-  const out = forms.map((f, i) => { const raw = formToRaw(p, f); if (raw._bad) { errors.push(`第 ${i + 1} 题：分录格式错误「${raw._bad}」`); return null; } return buildQ(qt, raw, `第 ${i + 1} 题`, errors); });
-  const ids = new Set(); for (const q of out) if (q) { if (ids.has(q.id)) errors.push(`题目 id「${q.id}」重复`); ids.add(q.id); }
+  const out = forms.map((f, i) => { const raw = formToRaw(p, f); if (raw._bad) { errors.push($t("out.k1576p", { p: i + 1, _bad: raw._bad })); return null; } return buildQ(qt, raw, $t("out.k1f04l", { p: i + 1 }), errors); });
+  const ids = new Set(); for (const q of out) if (q) { if (ids.has(q.id)) errors.push($t("formsToQuestions.k0e1kw", { id: q.id })); ids.add(q.id); }
   return { questions: out.filter(Boolean), errors };
 }
 // 通用编辑页：编辑的是独立的草稿副本，保存时才写入；草稿自动存本机，离开前提醒未保存
@@ -1206,21 +1114,16 @@ function editorPage({ pid, draftKey, title, back, head, initial, forms, onSave, 
   let state = clone({ ...initial, forms });
   const saved = JSON.stringify(state);
   let dirty = false;
-  try { const d = JSON.parse(localStorage.getItem(draftKey) || "null"); if (d && JSON.stringify(d.state) !== saved) { state = d.state; dirty = true; toast("已恢复未保存的草稿", 3000); } } catch {}
+  try { const d = JSON.parse(localStorage.getItem(draftKey) || "null"); if (d && JSON.stringify(d.state) !== saved) { state = d.state; dirty = true; toast($t("editorPage.k0cf20"), 3000); } } catch {}
   setBar(title, back);
   document.body.classList.add("busy");
   const here = location.hash;
-  guard = to => (dirty && to !== here ? "有未保存的修改，草稿将保留在本设备。" : null);
+  guard = to => (dirty && to !== here ? $t("editorPage.k08arn") : null);
   const store = () => { dirty = JSON.stringify(state) !== saved; try { if (dirty) localStorage.setItem(draftKey, JSON.stringify({ state, at: Date.now() })); else localStorage.removeItem(draftKey); } catch {} };
   const done = () => { try { localStorage.removeItem(draftKey); } catch {} dirty = false; guard = null; };
   const collect = pg => { pg.querySelectorAll("[data-field]").forEach(el => { state[el.dataset.field] = el.type === "checkbox" ? el.checked : el.value; }); readForms(pg, state.forms); };
   const draw = () => {
-    const pg = render(`${head(state)}
-      <div class="section-title">${esc(label)}（${state.forms.length} 题）</div>
-      ${state.forms.map((f, i) => qFormHTML(p, f, i)).join("")}
-      <button id="add-q" class="secondary" style="width:100%">＋ 添加题目</button>
-      <div id="ferr" class="err-text"></div>
-      <div class="study-actions"><div class="row">${onDelete ? `<button id="del" class="danger">删除</button>` : ""}<button id="cancel" class="ghost">放弃</button><button id="save">保存</button></div></div>`);
+    const pg = render(`${head(state)}\n      <div class="section-title">${$t("pg.k0k0hc", { label: esc(label), length: state.forms.length })}</div>\n      ${state.forms.map((f, i) => qFormHTML(p, f, i)).join("")}\n      <button id="add-q" class="secondary" style="width:100%">${$t("pg.k1cvsd")}</button>\n      <div id="ferr" class="err-text"></div>\n      <div class="study-actions"><div class="row">${onDelete ? `<button id="del" class="danger">${$t("pg.k1t2vi")}</button>` : ""}<button id="cancel" class="ghost">${$t("pg.k1wttq")}</button><button id="save">${$t("pg.k1c3ma")}</button></div></div>`);
     pg.addEventListener("input", () => { collect(pg); store(); });
     pg.addEventListener("change", e => { collect(pg); store(); if (e.target.classList.contains("f-type")) draw(); });
     pg.querySelectorAll(".f-del").forEach(b => b.onclick = () => { collect(pg); state.forms.splice(+b.closest(".qform").dataset.i, 1); store(); draw(); });
@@ -1231,9 +1134,9 @@ function editorPage({ pid, draftKey, title, back, head, initial, forms, onSave, 
       collect(pg);
       const r = formsToQuestions(p, state.forms);
       const err = [...(validate?.(state, r.questions) || []), ...r.errors];
-      if (err.length) { $("#ferr", pg).textContent = err.slice(0, 8).join("\n"); $("#ferr", pg).scrollIntoView({ block: "center" }); return toast("请修正以下错误", 3000); }
+      if (err.length) { $("#ferr", pg).textContent = err.slice(0, 8).join("\n"); $("#ferr", pg).scrollIntoView({ block: "center" }); return toast($t("onclick.k0u3cd"), 3000); }
       const to = await onSave(state, r.questions);
-      done(); toast("已保存"); location.hash = to;
+      done(); toast($t("onclick.k1lziv")); location.hash = to;
     };
     $("#del", pg)?.addEventListener("click", async () => { const to = await onDelete(); if (to) { done(); location.hash = to; } });
   };
@@ -1247,20 +1150,18 @@ function pointEditView(pid, kid) {
   const key = isNew ? sid() : get(kid).data.key || kid;
   const k = isNew ? { id: `lk_${pid}_${key}`, data: { projectId: pid, chapterId: cid, key, order: (pointsOf(cid).at(-1)?.data.order ?? -1) + 1, title: "", body: "", quiz: [] } } : get(kid);
   editorPage({
-    pid, draftKey: `zw_draft_${pid}_${isNew ? "new_" + cid : k.id}`, title: isNew ? "添加知识点" : "修改知识点", back: isNew ? `#/c/${pid}/${cid}` : `#/c/${pid}/${cid}/${k.id}`, label: "小练习",
+    pid, draftKey: `zw_draft_${pid}_${isNew ? "new_" + cid : k.id}`, title: isNew ? $t("pointEditView.k1lax9") : $t("pointEditView.k0ujn9"), back: isNew ? `#/c/${pid}/${cid}` : `#/c/${pid}/${cid}/${k.id}`, label: $t("pointEditView.k164rr"),
     initial: { title: k.data.title, body: k.data.body, flag: !!k.data.flag }, forms: (k.data.quiz || []).map(q => toForm(p, q)),
-    head: s => `<div class="card"><label style="margin-top:0">标题</label><input data-field="title" value="${esc(s.title)}">
-      <label>正文</label><textarea data-field="body" class="prose" style="min-height:240px">${esc(s.body)}</textarea>
-      <label class="chk"><input type="checkbox" data-field="flag" ${s.flag ? "checked" : ""}> 标记有误</label></div>`,
-    validate: (s, qs) => [...(String(s.title).trim() ? [] : ["请填写标题"]), ...(dupIds(pid, qs, k.id) ? [dupIds(pid, qs, k.id)] : [])],
+    head: s => `<div class="card"><label style="margin-top:0">${$t("head.k04okt")}</label><input data-field="title" value="${esc(s.title)}">\n      <label>${$t("head.k1nij9")}</label><textarea data-field="body" class="prose" style="min-height:240px">${esc(s.body)}</textarea>\n      <label class="chk"><input type="checkbox" data-field="flag" ${s.flag ? "checked" : ""}> ${$t("head.k1rkx4")}</label></div>`,
+    validate: (s, qs) => [...(String(s.title).trim() ? [] : [$t("validate.k0kl11")]), ...(dupIds(pid, qs, k.id) ? [dupIds(pid, qs, k.id)] : [])],
     onSave: async (s, quiz) => { const cur = get(k.id)?.data || k.data; await put("lk", k.id, { ...cur, title: s.title.trim(), body: s.body, quiz, flag: s.flag || undefined }); return `#/c/${pid}/${cid}/${k.id}`; },
-    onDelete: isNew ? null : async () => { const c0 = store.ctx(); if (!await confirmBox("删除知识点", `确定删除「${k.data.title}」？`, "删除", "取消", true)) return null; if (!(await remove([k.id], c0))) return null; return `#/c/${pid}/${cid}`; },
+    onDelete: isNew ? null : async () => { const c0 = store.ctx(); if (!await confirmBox($t("pointEditView.k0g7e9"), $t("pointEditView.k114bk", { title: k.data.title }), $t("pointEditView.k1t2vi"), $t("pointEditView.k1589w"), true)) return null; if (!(await remove([k.id], c0))) return null; return `#/c/${pid}/${cid}`; },
   });
 }
 function practiceEditView(pid, cid) {
   const p = get(pid), c = get(cid); if (!p || !c || c.data.projectId !== pid) return projectView(pid);
   editorPage({
-    pid, draftKey: `zw_draft_${pid}_prac_${cid}`, title: `课后练习 · ${c.data.title}`, back: `#/c/${pid}/${cid}`, label: "课后练习",
+    pid, draftKey: `zw_draft_${pid}_prac_${cid}`, title: $t("practiceEditView.k1bdmd", { title: c.data.title }), back: `#/c/${pid}/${cid}`, label: $t("practiceEditView.k1lf8x"),
     initial: {}, forms: (c.data.practice || []).map(q => toForm(p, q)),
     head: () => "",
     validate: (s, qs) => { const d = dupIds(pid, qs, null, cid); return d ? [d] : []; },
@@ -1274,20 +1175,20 @@ function dupIds(pid, qs, exceptPointId, exceptPracticeOf) {
     for (const k of pointsOf(c.id)) if (k.id !== exceptPointId) for (const q of k.data.quiz || []) others.add(q.id);
     if (c.id !== exceptPracticeOf) for (const q of c.data.practice || []) others.add(q.id);
   }
-  const d = qs.find(q => others.has(q.id)); return d ? `题目 id「${d.id}」与项目内其他题目重复` : null;
+  const d = qs.find(q => others.has(q.id)); return d ? $t("dupIds.k09z7j", { id: d.id }) : null;
 }
 
 // ---------- 导入：校验 → 预览 → 一次写入 ----------
 const UI_KEYS = Object.keys(UIS);
 function validateQtypes(qt) {
-  if (!Array.isArray(qt) || !qt.length) return "题型列表不能为空";
+  if (!Array.isArray(qt) || !qt.length) return $t("validateQtypes.k1qvjp");
   const seen = new Set();
   for (const [i, t] of qt.entries()) {
-    if (!t || typeof t !== "object") return `题型第 ${i + 1} 项格式错误`;
-    if (typeof t.id !== "string" || !t.id.trim()) return `题型第 ${i + 1} 项缺少代号 id`;
-    if (seen.has(t.id.trim())) return `题型代号「${t.id}」重复`; seen.add(t.id.trim());
-    if (!UI_KEYS.includes(t.ui)) return `题型「${t.id}」的 ui 只能是：${UI_KEYS.join(" / ")}`;
-    if (t.match && !MATCHES[t.match]) return `题型「${t.id}」的 match 只能是：${Object.keys(MATCHES).join(" / ")}`;
+    if (!t || typeof t !== "object") return $t("validateQtypes.k0u5yt", { p: i + 1 });
+    if (typeof t.id !== "string" || !t.id.trim()) return $t("validateQtypes.k13b18", { p: i + 1 });
+    if (seen.has(t.id.trim())) return $t("validateQtypes.k0ci8e", { id: t.id }); seen.add(t.id.trim());
+    if (!UI_KEYS.includes(t.ui)) return $t("validateQtypes.k194nw", { id: t.id, p: UI_KEYS.join(" / ") });
+    if (t.match && !MATCHES[t.match]) return $t("validateQtypes.k15t2z", { id: t.id, p: Object.keys(MATCHES).join(" / ") });
   }
   return null;
 }
@@ -1304,60 +1205,60 @@ const TF_T = [true, "对", "正确", "○", "◯", "T", "true", "True", "TRUE", 
 // 校验一题，返回规范化后的题目；有问题时写进 errors（带位置）并返回 null
 function buildQ(qtypes, o, where, errors) {
   const fail = m => { errors.push(`${where}：${m}`); return null; };
-  if (!o || typeof o !== "object" || Array.isArray(o)) return fail("格式错误，应该是 {…}");
-  if (typeof o.q !== "string" || !o.q.trim()) return fail("缺少题目 q");
+  if (!o || typeof o !== "object" || Array.isArray(o)) return fail($t("buildQ.k0krtr"));
+  if (typeof o.q !== "string" || !o.q.trim()) return fail($t("buildQ.k1ggl3"));
   const type = o.type == null ? (Array.isArray(o.options) ? "choice" : "") : String(o.type);
-  const t = qtypes.find(x => x.id === type); if (!t) return fail(`题型「${type || "（空）"}」不在这个项目的题型列表里`);
-  if (o.note != null && typeof o.note !== "string") return fail("解析 note 须为文本");
-  if (o.id != null && ((typeof o.id !== "string" && typeof o.id !== "number") || !String(o.id).trim())) return fail("id 须为文本");
+  const t = qtypes.find(x => x.id === type); if (!t) return fail($t("buildQ.k08xc2", { p: type || $t("buildQ.k0t8dt") }));
+  if (o.note != null && typeof o.note !== "string") return fail($t("buildQ.k1sgnb"));
+  if (o.id != null && ((typeof o.id !== "string" && typeof o.id !== "number") || !String(o.id).trim())) return fail($t("buildQ.k17nlr"));
   const q = { id: o.id != null ? String(o.id).trim() : "q-" + sid(), type, q: o.q.trim(), note: (o.note || "").trim() };
   if (o.flag) q.flag = true;
   const a = o.answer, u = t.ui;
   const needOpts = () => {
-    if (!Array.isArray(o.options)) return fail("选项 options 须为数组，例如 [\"甲\",\"乙\"]");
-    if (o.options.length < 2 || o.options.length > 8) return fail("选项要有 2~8 个");
-    if (o.options.some(x => (typeof x !== "string" && typeof x !== "number") || !String(x).trim())) return fail("选项不能为空");
+    if (!Array.isArray(o.options)) return fail($t("needOpts.k01mop"));
+    if (o.options.length < 2 || o.options.length > 8) return fail($t("needOpts.k1b6gt"));
+    if (o.options.some(x => (typeof x !== "string" && typeof x !== "number") || !String(x).trim())) return fail($t("needOpts.k0exvk"));
     return o.options.map(x => String(x).trim());
   };
-  if (u === "choice") { const opts = needOpts(); if (!opts) return null; const i = choiceIndex(a, opts.length); if (i < 0) return fail(`答案「${a ?? ""}」无效：写 A~${LETTERS[opts.length - 1]} 或 1~${opts.length}`); Object.assign(q, { options: opts, answer: i }); }
+  if (u === "choice") { const opts = needOpts(); if (!opts) return null; const i = choiceIndex(a, opts.length); if (i < 0) return fail($t("buildQ.k1uvpg", { p: a ?? "", p2: LETTERS[opts.length - 1], length: opts.length })); Object.assign(q, { options: opts, answer: i }); }
   else if (u === "multi") {
     const opts = needOpts(); if (!opts) return null;
     const list = Array.isArray(a) ? a : typeof a === "string" ? (/^[A-Ha-h]+$/.test(a.trim()) ? a.trim().split("") : a.split(/[,，、\s]+/).filter(Boolean)) : null;
-    if (!list?.length) return fail("多选题答案要写成 [\"A\",\"C\"] 或 \"A,C\"");
-    const idx = list.map(x => choiceIndex(x, opts.length)); if (idx.some(i => i < 0)) return fail(`答案「${list.join(",")}」里有无效选项`);
-    if (new Set(idx).size !== idx.length) return fail("答案里有重复选项");
+    if (!list?.length) return fail($t("buildQ.k1p14y"));
+    const idx = list.map(x => choiceIndex(x, opts.length)); if (idx.some(i => i < 0)) return fail($t("buildQ.k1sh0y", { p: list.join(",") }));
+    if (new Set(idx).size !== idx.length) return fail($t("buildQ.k0i5cn"));
     Object.assign(q, { options: opts, answer: multiOrder(idx) }); if (o.partial) q.partial = true;
   }
   else if (u === "tf") {
     const v = typeof a === "string" ? a.trim() : a; const i = TF_T.includes(v) ? 0 : TF_F.includes(v) ? 1 : -1;
-    if (i < 0) return fail("判断题答案写 对 / 错（或 true / false、○ / ×）");
+    if (i < 0) return fail($t("buildQ.k1xgzz"));
     q.answer = i;
-    if (o.options != null) { if (!Array.isArray(o.options) || o.options.length !== 2 || o.options.some(x => typeof x !== "string" || !x.trim())) return fail("判断题的 options 要么不写，要么是两个文字"); q.options = o.options.map(x => x.trim()); }
+    if (o.options != null) { if (!Array.isArray(o.options) || o.options.length !== 2 || o.options.some(x => typeof x !== "string" || !x.trim())) return fail($t("buildQ.k0oo0t")); q.options = o.options.map(x => x.trim()); }
   }
   else if (u === "fill") {
     // 多个可接受答案只用数组表示；字符串就是一个答案（里面的 / 不拆开，避免把 1/2 拆成 1 和 2）
     const list = Array.isArray(a) ? a : [a];
-    if (!list.length || list.some(x => (typeof x !== "string" && typeof x !== "number") || !String(x).trim())) return fail("填空题答案须为文本，或者文字数组（多个答案都算对）");
+    if (!list.length || list.some(x => (typeof x !== "string" && typeof x !== "number") || !String(x).trim())) return fail($t("buildQ.k0whem"));
     q.answer = list.map(x => String(x).trim());
-    if (o.match != null && o.match !== "") { if (!MATCHES[o.match]) return fail(`match 只能是：${Object.keys(MATCHES).join(" / ")}`); q.match = o.match; }
+    if (o.match != null && o.match !== "") { if (!MATCHES[o.match]) return fail($t("buildQ.k0oqut", { p: Object.keys(MATCHES).join(" / ") })); q.match = o.match; }
   }
   else if (u === "num") {
-    const n = typeof a === "number" ? a : parseNum(a); if (!Number.isFinite(n)) return fail(`数值题答案「${a ?? ""}」不是数字`);
+    const n = typeof a === "number" ? a : parseNum(a); if (!Number.isFinite(n)) return fail($t("buildQ.k13dv3", { p: a ?? "" }));
     q.answer = n;
-    if (o.tol != null && o.tol !== "") { const tl = typeof o.tol === "number" ? o.tol : parseNum(o.tol); if (!Number.isFinite(tl) || tl < 0) return fail("允许误差 tol 要是 0 或正数"); if (tl) q.tol = tl; }
-    if (o.unit != null) { if (typeof o.unit !== "string") return fail("单位 unit 须为文本"); if (o.unit.trim()) q.unit = o.unit.trim(); }
+    if (o.tol != null && o.tol !== "") { const tl = typeof o.tol === "number" ? o.tol : parseNum(o.tol); if (!Number.isFinite(tl) || tl < 0) return fail($t("buildQ.k0fkul")); if (tl) q.tol = tl; }
+    if (o.unit != null) { if (typeof o.unit !== "string") return fail($t("buildQ.k02ofy")); if (o.unit.trim()) q.unit = o.unit.trim(); }
   }
   else if (u === "journal") {
-    if (!a || typeof a !== "object" || !Array.isArray(a.debit) || !Array.isArray(a.credit) || !a.debit.length || !a.credit.length) return fail("分录答案要写成 {\"debit\":[{\"acct\":\"仕入\",\"amt\":10000}],\"credit\":[…]}");
-    const side = (arr, nm) => { const out = []; for (const r of arr) { const amt = typeof r?.amt === "number" ? r.amt : parseNum(r?.amt); if (!r || typeof r.acct !== "string" || !r.acct.trim() || !Number.isFinite(amt) || amt <= 0) return fail(`${nm}有一行科目或金额不对`); out.push({ acct: r.acct.trim(), amt }); } return out; };
-    const d = side(a.debit, "借方"); if (!d) return null; const c = side(a.credit, "贷方"); if (!c) return null;
-    const sum = s => s.reduce((x, r) => x + r.amt, 0); if (Math.abs(sum(d) - sum(c)) > 1e-6) return fail(`借方合计 ${sum(d)} 和贷方合计 ${sum(c)} 不相等`);
+    if (!a || typeof a !== "object" || !Array.isArray(a.debit) || !Array.isArray(a.credit) || !a.debit.length || !a.credit.length) return fail($t("buildQ.k160fy"));
+    const side = (arr, nm) => { const out = []; for (const r of arr) { const amt = typeof r?.amt === "number" ? r.amt : parseNum(r?.amt); if (!r || typeof r.acct !== "string" || !r.acct.trim() || !Number.isFinite(amt) || amt <= 0) return fail($t("side.k1mi12", { nm })); out.push({ acct: r.acct.trim(), amt }); } return out; };
+    const d = side(a.debit, $t("d.k04hqu")); if (!d) return null; const c = side(a.credit, $t("c.k1g2ei")); if (!c) return null;
+    const sum = s => s.reduce((x, r) => x + r.amt, 0); if (Math.abs(sum(d) - sum(c)) > 1e-6) return fail($t("buildQ.k1l250", { d: sum(d), c: sum(c) }));
     q.answer = { debit: d, credit: c };
   }
   else {
-    if (a != null && typeof a !== "string" && typeof a !== "number") return fail("参考答案须为文本");
+    if (a != null && typeof a !== "string" && typeof a !== "number") return fail($t("buildQ.k0dtpz"));
     q.answer = a == null ? "" : String(a);
-    if (u === "essay" && o.rubric != null) { if (!Array.isArray(o.rubric) || o.rubric.some(x => typeof x !== "string" || !x.trim())) return fail("评分要点 rubric 须为文本数组"); if (o.rubric.length) q.rubric = o.rubric.map(x => x.trim()); }
+    if (u === "essay" && o.rubric != null) { if (!Array.isArray(o.rubric) || o.rubric.some(x => typeof x !== "string" || !x.trim())) return fail($t("buildQ.k0to56")); if (o.rubric.length) q.rubric = o.rubric.map(x => x.trim()); }
   }
   return q;
 }
@@ -1367,45 +1268,45 @@ const safeKey = (k, fallback) => { const s = k == null ? "" : String(k).trim().r
 // 章节、知识点的内部 id 一律是「种类_项目id_键」，不同项目之间、和旧版数据之间不会撞
 function planImport(j, opts = {}) {
   const errors = [];
-  if (!j || typeof j !== "object" || Array.isArray(j)) return { errors: ["文件最外层要是 { … }（一个学习项目）"] };
-  if (j.name != null && typeof j.name !== "string") errors.push("name 须为文本");
-  if (!Array.isArray(j.chapters)) errors.push("缺少 chapters（章节数组）");
+  if (!j || typeof j !== "object" || Array.isArray(j)) return { errors: [$t("planImport.k0v0rq")] };
+  if (j.name != null && typeof j.name !== "string") errors.push($t("planImport.k17hx0"));
+  if (!Array.isArray(j.chapters)) errors.push($t("planImport.k1g76y"));
   const pid = opts.pid || "lp-" + sid();
-  const raw = items.get(pid); if (raw && !raw.deleted && raw.kind !== "lp") return { errors: ["目标不是学习项目"] };
+  const raw = items.get(pid); if (raw && !raw.deleted && raw.kind !== "lp") return { errors: [$t("planImport.k1di4q")] };
   const old = get(pid);
   const qtypes = j.qtypes != null ? j.qtypes : old?.data.qtypes || DEFAULT_QTYPES;
   const qtErr = validateQtypes(qtypes); if (qtErr) errors.push(qtErr);
-  if (j.examCfg != null && (typeof j.examCfg !== "object" || (j.examCfg.count != null && !(Number.isInteger(j.examCfg.count) && j.examCfg.count > 0)) || (j.examCfg.minutes != null && !(Number(j.examCfg.minutes) >= 0)))) errors.push("examCfg 格式错误：count 是正整数，minutes 是 0 或正数");
+  if (j.examCfg != null && (typeof j.examCfg !== "object" || (j.examCfg.count != null && !(Number.isInteger(j.examCfg.count) && j.examCfg.count > 0)) || (j.examCfg.minutes != null && !(Number(j.examCfg.minutes) >= 0)))) errors.push($t("planImport.k1w3c3"));
   if (errors.length) return { errors };
   const qt = qtypes.map(t => ({ id: t.id.trim(), name: String(t.name || t.id).trim(), ui: t.ui, ...(t.match ? { match: t.match } : {}) }));
-  const pdata = { ...(old?.data || {}), name: (j.name || old?.data.name || "未命名项目").trim(), exam: String(j.exam ?? old?.data.exam ?? ""), desc: String(j.desc ?? old?.data.desc ?? ""), qtypes: qt, examCfg: j.examCfg || old?.data.examCfg || { count: 20, minutes: 0 }, order: old?.data.order ?? projects().length };
+  const pdata = { ...(old?.data || {}), name: (j.name || old?.data.name || $t("pdata.k1m4hv")).trim(), exam: String(j.exam ?? old?.data.exam ?? ""), desc: String(j.desc ?? old?.data.desc ?? ""), qtypes: qt, examCfg: j.examCfg || old?.data.examCfg || { count: 20, minutes: 0 }, order: old?.data.order ?? projects().length };
   const puts = [{ kind: "lp", id: pid, data: pdata }];
   const ckeys = new Set(), kkeys = new Set(), qids = new Set();
-  const checkQ = (q, where) => { if (!q) return null; if (qids.has(q.id)) { errors.push(`${where}：题目 id「${q.id}」重复`); return null; } qids.add(q.id); return q; };
+  const checkQ = (q, where) => { if (!q) return null; if (qids.has(q.id)) { errors.push($t("checkQ.k1vtn1", { where, id: q.id })); return null; } qids.add(q.id); return q; };
   j.chapters.forEach((c, ci) => {
-    const cw = `第${ci + 1}章${c?.title ? `「${String(c.title).slice(0, 12)}」` : ""}`;
-    if (!c || typeof c !== "object" || Array.isArray(c)) return errors.push(`${cw}：格式错误`);
-    if (typeof c.title !== "string" || !c.title.trim()) errors.push(`${cw}：缺少标题 title`);
-    if (c.intro != null && typeof c.intro !== "string") errors.push(`${cw}：导语 intro 须为文本`);
-    if (c.points != null && !Array.isArray(c.points)) return errors.push(`${cw}：points 须为数组`);
-    if (c.practice != null && !Array.isArray(c.practice)) return errors.push(`${cw}：practice 须为数组`);
-    const ckey = safeKey(c.id, `c${ci + 1}`); if (ckeys.has(ckey)) errors.push(`${cw}：章节 id「${ckey}」重复`); ckeys.add(ckey);
+    const cw = $t("cw.k050zj", { p: ci + 1, p2: c?.title ? `「${String(c.title).slice(0, 12)}」` : "" });
+    if (!c || typeof c !== "object" || Array.isArray(c)) return errors.push($t("planImport.k01y1e", { cw }));
+    if (typeof c.title !== "string" || !c.title.trim()) errors.push($t("planImport.k1y78f", { cw }));
+    if (c.intro != null && typeof c.intro !== "string") errors.push($t("planImport.k1h5ec", { cw }));
+    if (c.points != null && !Array.isArray(c.points)) return errors.push($t("planImport.k0u73s", { cw }));
+    if (c.practice != null && !Array.isArray(c.practice)) return errors.push($t("planImport.k0pntj", { cw }));
+    const ckey = safeKey(c.id, `c${ci + 1}`); if (ckeys.has(ckey)) errors.push($t("planImport.k1gn6t", { cw, ckey })); ckeys.add(ckey);
     const cid = `lc_${pid}_${ckey}`;
-    const practice = (c.practice || []).map((o, i) => checkQ(buildQ(qt, o, `${cw} 课后练习第${i + 1}题`, errors), `${cw} 课后练习第${i + 1}题`)).filter(Boolean);
+    const practice = (c.practice || []).map((o, i) => checkQ(buildQ(qt, o, $t("practice.k1usjx", { cw, p: i + 1 }), errors), $t("practice.k1usjx", { cw, p: i + 1 }))).filter(Boolean);
     puts.push({ kind: "lc", id: cid, data: { projectId: pid, key: ckey, order: ci, title: String(c.title || "").trim(), intro: String(c.intro || ""), practice } });
     (c.points || []).forEach((k, ki) => {
-      const kw = `${cw} 知识点${ki + 1}${k?.title ? `「${String(k.title).slice(0, 12)}」` : ""}`;
-      if (!k || typeof k !== "object" || Array.isArray(k)) return errors.push(`${kw}：格式错误`);
-      if (typeof k.title !== "string" || !k.title.trim()) errors.push(`${kw}：缺少标题 title`);
-      if (k.body != null && typeof k.body !== "string") errors.push(`${kw}：讲解 body 须为文本`);
-      if (k.quiz != null && !Array.isArray(k.quiz)) return errors.push(`${kw}：quiz 须为数组`);
-      const kkey = safeKey(k.id, `${ckey}-k${ki + 1}`); if (kkeys.has(kkey)) errors.push(`${kw}：知识点 id「${kkey}」重复`); kkeys.add(kkey);
-      const quiz = (k.quiz || []).map((o, i) => checkQ(buildQ(qt, o, `${kw} 小练习第${i + 1}题`, errors), `${kw} 小练习第${i + 1}题`)).filter(Boolean);
+      const kw = $t("kw.k1hcb9", { cw, p: ki + 1, p2: k?.title ? `「${String(k.title).slice(0, 12)}」` : "" });
+      if (!k || typeof k !== "object" || Array.isArray(k)) return errors.push($t("planImport.k05h1r", { kw }));
+      if (typeof k.title !== "string" || !k.title.trim()) errors.push($t("planImport.k1bm0u", { kw }));
+      if (k.body != null && typeof k.body !== "string") errors.push($t("planImport.k1n2ko", { kw }));
+      if (k.quiz != null && !Array.isArray(k.quiz)) return errors.push($t("planImport.k0wnqj", { kw }));
+      const kkey = safeKey(k.id, `${ckey}-k${ki + 1}`); if (kkeys.has(kkey)) errors.push($t("planImport.k17hb4", { kw, kkey })); kkeys.add(kkey);
+      const quiz = (k.quiz || []).map((o, i) => checkQ(buildQ(qt, o, $t("quiz.k0hey0", { kw, p: i + 1 }), errors), $t("quiz.k0hey0", { kw, p: i + 1 }))).filter(Boolean);
       puts.push({ kind: "lk", id: `lk_${pid}_${kkey}`, data: { projectId: pid, chapterId: cid, key: kkey, order: ki, title: String(k.title || "").trim(), body: String(k.body || ""), quiz } });
     });
   });
   // 再确认一次：生成的 id 不会碰到别的项目或旧版的数据
-  for (const x of puts) { const cur = items.get(x.id); if (cur && !cur.deleted && (cur.kind !== x.kind || (x.kind !== "lp" && cur.data?.projectId !== pid))) errors.push(`内部 id「${x.id}」和已有数据冲突，已停止导入`); }
+  for (const x of puts) { const cur = items.get(x.id); if (cur && !cur.deleted && (cur.kind !== x.kind || (x.kind !== "lp" && cur.data?.projectId !== pid))) errors.push($t("planImport.k0a4nn", { id: x.id })); }
   if (errors.length) return { errors };
   const keep = new Set(puts.map(x => x.id));
   const dels = [...all("lc"), ...all("lk")].filter(x => x.data.projectId === pid && !keep.has(x.id)).map(x => x.id);
@@ -1426,70 +1327,42 @@ function exportProject(pid) {
 }
 function importView(pid) {
   const p = pid && get(pid);
-  setBar(p ? "导入内容" : "导入学习项目", p ? `#/pm/${pid}` : "#/"); setTab("home");
-  const pg = render(`
-    <div class="card">
-      <label class="btn secondary" style="display:block;margin-top:0">选择 JSON 文件<input id="file" type="file" accept=".json,application/json" hidden></label>
-      <label>或粘贴 JSON</label><textarea id="txt" placeholder='{"name":"…","chapters":[…]}'></textarea>
-      <button id="check" style="width:100%;margin-top:10px">预览</button>
-    </div>
-    <div id="out"></div>
-    <div class="section-title">格式</div>
-    <div class="card"><div class="row"><button id="tpl-dl" class="small secondary">下载模板</button><button id="tpl-use" class="small secondary">填入模板</button></div>
-      <details style="margin-top:10px"><summary>格式说明</summary><pre class="fmt">${esc(FORMAT_NOTES)}</pre></details>
-      <details style="margin-top:6px"><summary>模板</summary><pre class="fmt">${esc(JSON.stringify(TEMPLATE, null, 2))}</pre></details></div>`);
+  setBar(p ? $t("importView.k0hdt0") : $t("importView.k02qnn"), p ? `#/pm/${pid}` : "#/"); setTab("home");
+  const pg = render(`\n    <div class="card">\n      <label class="btn secondary" style="display:block;margin-top:0">${$t("pg.k1qnwv")}<input id="file" type="file" accept=".json,application/json" hidden></label>\n      <label>${$t("pg.k0vb9r")}</label><textarea id="txt" placeholder='{"name":"…","chapters":[…]}'></textarea>\n      <button id="check" style="width:100%;margin-top:10px">${$t("pg.k0k2jp")}</button>\n    </div>\n    <div id="out"></div>\n    <div class="section-title">${$t("pg.k17nt6")}</div>\n    <div class="card"><div class="row"><button id="tpl-dl" class="small secondary">${$t("pg.k0x4hd")}</button><button id="tpl-use" class="small secondary">${$t("pg.k01nx1")}</button></div>\n      <details style="margin-top:10px"><summary>${$t("pg.k1wms3")}</summary><pre class="fmt">${esc(FORMAT_NOTES)}</pre></details>\n      <details style="margin-top:6px"><summary>${$t("pg.k0dvfb")}</summary><pre class="fmt">${esc(JSON.stringify(TEMPLATE, null, 2))}</pre></details></div>`);
   $("#file", pg).onchange = async e => { const f = e.target.files[0]; if (f) $("#txt", pg).value = await f.text(); };
-  $("#tpl-dl", pg).onclick = () => download("知万物-模板.json", JSON.stringify(TEMPLATE, null, 2));
+  $("#tpl-dl", pg).onclick = () => download($t("onclick.k04euz"), JSON.stringify(TEMPLATE, null, 2));
   $("#tpl-use", pg).onclick = () => { $("#txt", pg).value = JSON.stringify(TEMPLATE, null, 2); };
   $("#check", pg).onclick = () => {
     const out = $("#out", pg);
-    let j; try { j = JSON.parse($("#txt", pg).value); } catch (e) { out.innerHTML = `<div class="card err-card">JSON 格式错误：${esc(e.message)}</div>`; return; }
+    let j; try { j = JSON.parse($("#txt", pg).value); } catch (e) { out.innerHTML = `<div class="card err-card">${$t("onclick.k0qkyj", { message: esc(e.message) })}</div>`; return; }
     const show = target => {
       const plan = planImport(j, { pid: target || undefined });
-      if (plan.errors.length) { out.innerHTML = `<div class="card err-card"><b>发现 ${plan.errors.length} 处错误，未导入：</b><ul>${plan.errors.slice(0, 20).map(e => `<li>${esc(e)}</li>`).join("")}</ul>${plan.errors.length > 20 ? `<div>……还有 ${plan.errors.length - 20} 个</div>` : ""}</div>`; return; }
+      if (plan.errors.length) { out.innerHTML = `<div class="card err-card">${$t("show.k06lha", { length: plan.errors.length })}<ul>${plan.errors.slice(0, 20).map(e => `<li>${esc(e)}</li>`).join("")}</ul>${plan.errors.length > 20 ? `<div>${$t("show.k11elp", { p: plan.errors.length - 20 })}</div>` : ""}</div>`; return; }
       const d = plan.diff;
-      out.innerHTML = `<div class="card preview"><b>${plan.old ? `更新「${esc(plan.old.data.name)}」` : `新建「${esc(plan.name)}」`}</b>
-        <div>${plan.chapters} 章 · ${plan.points} 个知识点 · ${plan.questions} 道题</div>
-        ${plan.old ? `<table class="diff"><tr><th></th><th>章节</th><th>知识点</th></tr><tr><td>新增</td><td>${d.add.lc}</td><td>${d.add.lk}</td></tr><tr><td>修改</td><td>${d.mod.lc}</td><td>${d.mod.lk}</td></tr><tr><td class="bad">删除</td><td>${d.del.lc}</td><td>${d.del.lk}</td></tr></table><div class="muted">没变的 ${d.same} 项。</div>` : ""}
-        <div class="row" style="margin-top:10px"><button class="ghost" id="imp-cancel">取消</button><button id="imp-go">确认导入</button></div></div>`;
+      out.innerHTML = `<div class="card preview"><b>${plan.old ? $t("show.k0exok", { name: esc(plan.old.data.name) }) : $t("show.k0wvdn", { name: esc(plan.name) })}</b>\n        <div>${$t("show.k0ixtt", { chapters: plan.chapters, points: plan.points, questions: plan.questions })}</div>\n        ${plan.old ? `<table class="diff"><tr><th></th><th>${$t("show.k10riz")}</th><th>${$t("show.k003i0")}</th></tr><tr><td>${$t("show.k159s6")}</td><td>${d.add.lc}</td><td>${d.add.lk}</td></tr><tr><td>${$t("show.k13fr7")}</td><td>${d.mod.lc}</td><td>${d.mod.lk}</td></tr><tr><td class="bad">${$t("show.k1t2vi")}</td><td>${d.del.lc}</td><td>${d.del.lk}</td></tr></table><div class="muted">${$t("show.k0qw42", { same: d.same })}</div>` : ""}\n        <div class="row" style="margin-top:10px"><button class="ghost" id="imp-cancel">${$t("show.k1589w")}</button><button id="imp-go">${$t("show.k1wz9l")}</button></div></div>`;
       $("#imp-cancel", out).onclick = () => { out.innerHTML = ""; };
-      $("#imp-go", out).onclick = async () => { await applyImport(plan); toast(`已导入 ${plan.chapters} 章、${plan.points} 个知识点`); location.hash = `#/p/${plan.pid}`; };
+      $("#imp-go", out).onclick = async () => { await applyImport(plan); toast($t("onclick.k1xyly", { chapters: plan.chapters, points: plan.points })); location.hash = `#/p/${plan.pid}`; };
     };
     // 文件里带着已有项目的 id（从这里导出的）→ 选更新它，还是导入成新项目
     const match = !p && typeof j?.id === "string" && get(j.id)?.kind === "lp" ? get(j.id) : null;
     if (match) {
-      out.innerHTML = `<div class="card preview"><b>已存在项目「${esc(match.data.name)}」</b><div class="row" style="margin-top:10px"><button class="secondary" id="as-new">作为新项目导入</button><button id="as-upd">更新现有项目</button></div></div>`;
+      out.innerHTML = `<div class="card preview">${$t("onclick.k0o1h2", { name: esc(match.data.name) })}<div class="row" style="margin-top:10px"><button class="secondary" id="as-new">${$t("onclick.k0p85l")}</button><button id="as-upd">${$t("onclick.k1ncnf")}</button></div></div>`;
       $("#as-new", out).onclick = () => show(null); $("#as-upd", out).onclick = () => show(match.id);
     } else show(pid || null);
   };
 }
-const FORMAT_NOTES = `一个文件 = 一个学习项目。
-qtypes：这个项目的题型。id 是代号（题目的 type 填它），ui 是答题界面：
-  choice 单选 / multi 多选 / tf 判断 / fill 填空 / num 数值 / journal 簿记分录 / essay 论述 / self 其他（看答案自评）
-答案写法：
-  choice：  "B" 或 2（从 1 数）
-  multi：   ["A","C"]，加 "partial": true 可部分得分
-  tf：      "对" / "错"（true/false、○/× 也可）
-  fill：    "答案"；多个可接受答案用数组 ["答案1","答案2"]（字符串里的 / 不会被拆开）
-            "match": "loose"（默认，忽略大小写空格全半角）/ "case"（区分大小写）/ "exact"（完全一致）
-  num：     12.5，"tol": 0.1 允许误差，"unit": "円"
-  journal： {"debit":[{"acct":"仕入","amt":10000}],"credit":[{"acct":"買掛金","amt":10000}]}
-  essay：   "参考答案"，"rubric": ["要点1","要点2"] 自评时逐条打勾
-  self：    "参考答案"
-章节、知识点、题目可以带 id（项目内不能重复）；以后用同样的 id 再导入就是更新，学习记录跟着题目 id 保留。
-practice 不写时，课后练习用本章所有知识点的小练习。
-讲解支持：**粗体**、- 列表、> 要点框、| 表格 |、\`\`\`代码块\`\`\`、$公式$ / $$公式$$、![图片](https://…)`;
+const FORMAT_NOTES = $t("FORMAT_NOTES.k0tw30");
 const TEMPLATE = {
-  name: "我的学习项目", exam: "考试名称", desc: "",
-  qtypes: [{ id: "choice", name: "选择题", ui: "choice" }, { id: "tf", name: "判断题", ui: "tf" }, { id: "fill", name: "填空题", ui: "fill" }],
+  name: $t("TEMPLATE.k0r6zh"), exam: $t("TEMPLATE.k0pz7g"), desc: "",
+  qtypes: [{ id: "choice", name: $t("TEMPLATE.k09nd1"), ui: "choice" }, { id: "tf", name: $t("TEMPLATE.k1jk70"), ui: "tf" }, { id: "fill", name: $t("TEMPLATE.k03gkl"), ui: "fill" }],
   examCfg: { count: 20, minutes: 30 },
   chapters: [{
-    id: "ch1", title: "第1章 标题", intro: "",
-    points: [{ id: "ch1-1", title: "知识点标题", body: "讲解内容。\n\n> 要点：……", quiz: [
-      { id: "q1", type: "choice", q: "题目", options: ["甲", "乙", "丙"], answer: "B", note: "解析" },
-      { id: "q2", type: "tf", q: "题目", answer: "对", note: "解析" },
+    id: "ch1", title: $t("TEMPLATE.k152so"), intro: "",
+    points: [{ id: "ch1-1", title: $t("TEMPLATE.k1kr3y"), body: $t("TEMPLATE.k0fwwz"), quiz: [
+      { id: "q1", type: "choice", q: $t("TEMPLATE.k0kaf4"), options: [$t("TEMPLATE.k0fehb"), $t("TEMPLATE.k1p5b3"), $t("TEMPLATE.k07vhl")], answer: "B", note: $t("TEMPLATE.k14o06") },
+      { id: "q2", type: "tf", q: $t("TEMPLATE.k0kaf4"), answer: "对", note: $t("TEMPLATE.k14o06") },
     ] }],
-    practice: [{ id: "q3", type: "fill", q: "题目（　　）", answer: ["答案", "另一种写法"], note: "解析" }],
+    practice: [{ id: "q3", type: "fill", q: $t("TEMPLATE.k1427p"), answer: [$t("TEMPLATE.k1n6tt"), $t("TEMPLATE.k1rd2w")], note: $t("TEMPLATE.k14o06") }],
   }],
 };
 
@@ -1499,17 +1372,17 @@ function settingsView(sub) {
   if (sub === "ai") return aiSettingsView();
   if (sub === "display") return displayView();
   if (sub === "sound") return soundView();
-  setBar("设置"); setTab("settings");
+  setBar($t("settingsView.k1vmub")); setTab("settings");
   render(settingsHomeHTML([
-    { href: "#/settings/ai", label: "AI 服务", kind: "app" },
+    { href: "#/settings/ai", label: $t("settingsView.k15eah"), kind: "app" },
     { href: "#/settings/display", label: SETTINGS_LABELS.display, kind: "display" },
     { href: "#/settings/sound", label: SETTINGS_LABELS.sound, kind: "sound" },
     { href: "#/settings/account", label: SETTINGS_LABELS.account, kind: "account" },
-  ]) + (window.__DEMO_ENV__?.reset ? `<div class="card" style="margin-top:12px"><a class="list-item link" href="#" id="demo-reset"><span class="grow">从头开始（模拟刚安装）</span><span class="muted">›</span></a></div>` : ""));
+  ]) + (window.__DEMO_ENV__?.reset ? `<div class="card" style="margin-top:12px"><a class="list-item link" href="#" id="demo-reset"><span class="grow">${$t("settingsView.k06jjw")}</span><span class="muted">›</span></a></div>` : ""));
   // 只在 Demo 版有（#123）：清掉 Demo 的本地数据、缓存，退出登录，回到刚安装的样子（共用的 window.__DEMO_ENV__.reset）
   $("#demo-reset")?.addEventListener("click", async e => {
     e.preventDefault();
-    if (!await confirmBox("从头开始", "将清除本设备上 Demo 版的全部数据并退出登录，回到刚安装的状态。云端记录保留，登录后会同步回来。", "从头开始", "取消", true)) return;
+    if (!await confirmBox($t("settingsView.k1dpej"), $t("settingsView.k1qa0f"), $t("settingsView.k1dpej"), $t("settingsView.k1589w"), true)) return;
     window.__DEMO_ENV__.reset();
   });
 }
@@ -1526,7 +1399,7 @@ function displayView() {
 }
 function soundView() {
   setBar(SETTINGS_LABELS.sound, "#/settings"); setTab("settings");
-  const pg = render(`<div class="card">${sliderHTML({ id: "snd-p", label: "音量", value: soundVolume() })}</div>`);
+  const pg = render(`<div class="card">${sliderHTML({ id: "snd-p", label: $t("pg.k0eu5p"), value: soundVolume() })}</div>`);
   bindSlider(pg, "snd-p", setVolume);
   $("#snd-p", pg).onchange = () => playSound("correct");
 }
@@ -1538,12 +1411,12 @@ const refreshPrefPage = () => {
 };
 // 没登录时显示不了的地方：写明是什么（「未登录，无法××」），整行可点，打开账号页；从账号页返回、或登录成功后回到原来的页面（#122）
 const LOGIN_FROM = "zw_login_from";
-const loginRow = what => `<a class="list-item link login-need" href="#/settings/account"><span class="grow">未登录，无法${esc(what)}</span><span class="muted">›</span></a>`;
+const loginRow = what => `<a class="list-item link login-need" href="#/settings/account"><span class="grow">${$t("loginRow.k1dsc4", { what: esc(what) })}</span><span class="muted">›</span></a>`;
 document.addEventListener("click", e => { if (e.target.closest?.("a.login-need")) sessionStorage.setItem(LOGIN_FROM, location.hash || "#/"); }, true);
 function accountView() {
   const from = sessionStorage.getItem(LOGIN_FROM);
   if (from && store.user && !store.locked) { location.hash = from; return; } // 登录成功（含 Google 登录跳回）后回到原来的页面
-  setBar("账号与同步", from || "#/settings"); setTab("settings");
+  setBar($t("accountView.k1f14y"), from || "#/settings"); setTab("settings");
   const pg = render(`<div class="card" id="acc"></div>`);
   renderAccount($("#acc", pg), store, {
     toast, sound: k => playSound(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
@@ -1551,14 +1424,14 @@ function accountView() {
     onSync: () => syncNow(true),
     onLogout: async () => {
       const left = [...items.values()].filter(it => it.dirty && !it.local).length;
-      if (!await confirmBox("退出登录", `退出后将清除本设备上的学习数据。${left ? `\n${left} 条记录尚未同步，将保留在本设备，重新登录后上传。` : ""}`, "退出", "取消")) return;
+      if (!await confirmBox($t("onLogout.k12hok"), $t("onLogout.k18iml", { p: left ? `\n${$t("onLogout.k1wqu8", { left })}` : "" }), $t("onLogout.k0vxok"), $t("onLogout.k1589w"))) return;
       await store.logout(); sbUser = store.user; P = null; accountView();
     },
   });
 }
 // ---------- 显示设置：字号（四档，存 zw_fs 的像素值）、字体、深色模式、亮度 ----------
-const SIZES = [[15, "小"], [17, "标准"], [19, "大"], [21, "特大"]];
-const FONTS = [["sans", "黑体"], ["serif", "宋体"]];
+const SIZES = [[15, $t("SIZES.k02uky")], [17, $t("SIZES.k1dq89")], [19, $t("SIZES.k09ii1")], [21, $t("SIZES.k0s4b2")]];
+const FONTS = [["sans", $t("FONTS.k1yo8i")], ["serif", $t("FONTS.k172s2")]];
 const readPref = (k, d) => localStorage.getItem(k) ?? d;
 const readSize = () => +(localStorage.getItem("zw_fs") || 17);
 // 以前 ☰ 里可以 14～24 逐级调，存的旧值按最接近的一档显示
@@ -1576,10 +1449,10 @@ const setVolume = v => { let o = {}; try { o = JSON.parse(localStorage.getItem("
 // ---------- AI 生成页 ----------
 async function genView(pid) {
   const p = get(pid); if (!p) return homeView();
-  setBar("AI 生成", `#/pm/${pid}`); setTab("home");
+  setBar($t("genView.k19qec"), `#/pm/${pid}`); setTab("home");
   const why = gen.ready();
-  if (why) { render(`<div class="card">${why === "请先登录" ? loginRow("生成学习项目") : `<div class="muted">${esc(why)}</div>`}</div>`); return; }
-  const pg = render(`<div class="card"><div class="muted">正在读取…</div></div>`);
+  if (why) { render(`<div class="card">${why === "请先登录" ? loginRow($t("genView.k0nou7")) : `<div class="muted">${esc(why)}</div>`}</div>`); return; }
+  const pg = render(`<div class="card"><div class="muted">${$t("pg.k19m6z")}</div></div>`);
   const S = { job: null, sources: [], lang: localStorage.getItem("zw_gen_lang") || "zh", busy: false, qtOff: new Set() }; // qtOff：用户取消勾选的题型（重绘时保留）
   const seen = jobSig(genJobs.get(pid));
   try { [S.job, S.sources] = await Promise.all([gen.latest(pid), gen.sources(pid)]); S.job = await genAutoResume(S.job); applyReplaced([S.job]); await ai.refresh().catch(() => {}); }
@@ -1598,18 +1471,13 @@ async function genView(pid) {
   const jobCard = () => {
     const j = S.job; if (!j) return "";
     const pr = j.progress || {};
-    const action = j.status === "waiting" && j.phase === "chapters_review" ? `<a class="btn secondary" href="#/pm/${pid}">检查章节</a><button id="gconfirm">确认章节，生成知识点</button>`
-      : j.status === "waiting" && j.phase === "points_review" ? `<a class="btn secondary" href="#/p/${pid}">检查知识点</a><button id="gconfirm">确认知识点，生成讲解和题目</button>`
-      : j.status === "running" ? `<button id="gcancel" class="ghost">停止</button>`
-      : j.status === "paused" || j.status === "error" ? `<button id="gcancel" class="ghost">停止</button><a class="btn secondary" id="gai" href="#/settings/ai">AI 服务</a><button id="gretry">继续</button>`
-      : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">查看内容</a>` : "";
-    const label = j.status === "running" || j.status === "waiting" ? PHASE_TEXT[j.phase] || j.phase : j.status === "done" ? "已完成" : j.status === "cancelled" ? "已停止" : j.status === "paused" ? "已暂停" : "出错";
-    return `<div class="card gen-card ${esc(j.status)}">
-      <div class="kv"><span>${esc(label)}</span><b>${esc(j.status === "running" && pr.total ? `${pr.done || 0}/${pr.total}` : "")}</b></div>
-      ${j.status === "running" && pr.total ? `<div class="deck-bar"><div style="width:${Math.round((pr.done || 0) / pr.total * 100)}%"></div></div>` : ""}
-      ${(j.status === "error" || j.status === "paused") && j.error ? `<div class="err-text">${esc(j.error)}</div>` : ""}
-      ${action ? `<div class="row" style="margin-top:10px">${action}</div>` : ""}
-      <div class="kv muted" style="margin-top:8px"><span>已用</span><span>${j.requests || 0} 次请求</span></div></div>`;
+    const action = j.status === "waiting" && j.phase === "chapters_review" ? `<a class="btn secondary" href="#/pm/${pid}">${$t("action.k0om52")}</a><button id="gconfirm">${$t("action.k0ske8")}</button>`
+      : j.status === "waiting" && j.phase === "points_review" ? `<a class="btn secondary" href="#/p/${pid}">${$t("action.k0ps6l")}</a><button id="gconfirm">${$t("action.k1q2rk")}</button>`
+      : j.status === "running" ? `<button id="gcancel" class="ghost">${$t("action.k1pnni")}</button>`
+      : j.status === "paused" || j.status === "error" ? `<button id="gcancel" class="ghost">${$t("action.k1pnni")}</button><a class="btn secondary" id="gai" href="#/settings/ai">${$t("action.k15eah")}</a><button id="gretry">${$t("action.k0vcbb")}</button>`
+      : j.status === "done" ? `<a class="btn secondary" href="#/p/${pid}">${$t("action.k1futj")}</a>` : "";
+    const label = j.status === "running" || j.status === "waiting" ? PHASE_TEXT[j.phase] || j.phase : j.status === "done" ? $t("label.k0019j") : j.status === "cancelled" ? $t("label.k1gqaw") : j.status === "paused" ? $t("label.k0lsqc") : $t("label.k1abbm");
+    return `<div class="card gen-card ${esc(j.status)}">\n      <div class="kv"><span>${esc(label)}</span><b>${esc(j.status === "running" && pr.total ? `${pr.done || 0}/${pr.total}` : "")}</b></div>\n      ${j.status === "running" && pr.total ? `<div class="deck-bar"><div style="width:${Math.round((pr.done || 0) / pr.total * 100)}%"></div></div>` : ""}\n      ${(j.status === "error" || j.status === "paused") && j.error ? `<div class="err-text">${esc(j.error)}</div>` : ""}\n      ${action ? `<div class="row" style="margin-top:10px">${action}</div>` : ""}\n      <div class="kv muted" style="margin-top:8px"><span>${$t("jobCard.k0y7lj")}</span><span>${$t("jobCard.k1emqi", { p: j.requests || 0 })}</span></div></div>`;
   };
   function draw() {
     if (!pg.isConnected) return;
@@ -1619,21 +1487,7 @@ async function genView(pid) {
     // 项目里已有 AI 生成的章节时，一律按「重新生成」处理（否则云端会直接沿用现有章节）
     const hasGen = chaptersOf(pid).some(c => c.data.gen);
     const showGen = !S.job || S.job.status === "cancelled" || S.job.status === "done", redo = showGen && hasGen;
-    fill(pg, `${jobCard()}
-      <div class="section-title">资料</div>
-      <div class="card">
-        ${S.sources.map(x => `<div class="list-item"><span class="grow">${esc(x.name)}</span><span class="muted">${fmtChars(x.chars)}</span>${locked ? "" : `<button class="small ghost" data-del="${esc(x.id)}">删除</button>`}</div>`).join("") || `<div class="muted">暂无资料</div>`}
-        ${locked ? "" : `<div class="row" style="margin-top:10px"><label class="btn secondary" style="margin:0">添加文件<input id="gfile" type="file" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label><button id="gpaste" class="secondary">粘贴文本</button></div>
-        <div id="gpaste-box" style="display:none"><textarea id="gtxt" style="min-height:140px;margin-top:10px"></textarea><div class="row" style="margin-top:8px"><button class="ghost" id="gpaste-cancel">取消</button><button id="gpaste-ok">添加</button></div></div>`}
-      </div>
-      ${showGen ? `<div class="section-title">${redo ? "重新生成" : "生成"}</div>
-      <div class="card">
-        <label style="margin-top:0">讲解语言</label><select id="glang">${Object.entries(LANG_NAMES).map(([k, v]) => `<option value="${k}" ${k === S.lang ? "selected" : ""}>${v}</option>`).join("")}</select>
-        <label>题型</label><div class="chk-list">${qts.map(t => `<label class="chk"><input type="checkbox" class="gqt" value="${esc(t.id)}" ${S.qtOff.has(t.id) ? "" : "checked"}> ${esc(t.name)}</label>`).join("") || `<span class="muted">项目里没有可自动出题的题型</span>`}</div>
-        <div class="kv" style="margin-top:12px"><span>模型</span><a href="#/settings/ai">${esc(keyWhy ? keyWhy : `${PROVIDERS[ai.provider()]?.name || ai.provider()} · ${ai.model()}`)}</a></div>
-        <div class="kv"><span>预计约 ${est.calls} 次请求</span></div>
-        <button id="gstart" style="width:100%;margin-top:12px" ${S.sources.length && !keyWhy ? "" : "disabled"}>${redo ? "重新开始生成" : "开始生成"}</button>
-      </div>` : ""}`);
+    fill(pg, `${jobCard()}\n      <div class="section-title">${$t("draw.k04xy2")}</div>\n      <div class="card">\n        ${S.sources.map(x => `<div class="list-item"><span class="grow">${esc(x.name)}</span><span class="muted">${fmtChars(x.chars)}</span>${locked ? "" : `<button class="small ghost" data-del="${esc(x.id)}">${$t("draw.k1t2vi")}</button>`}</div>`).join("") || `<div class="muted">${$t("draw.k1yxqt")}</div>`}\n        ${locked ? "" : `<div class="row" style="margin-top:10px"><label class="btn secondary" style="margin:0">${$t("draw.k14o2a")}<input id="gfile" type="file" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden></label><button id="gpaste" class="secondary">${$t("draw.k0hs3v")}</button></div>\n        <div id="gpaste-box" style="display:none"><textarea id="gtxt" style="min-height:140px;margin-top:10px"></textarea><div class="row" style="margin-top:8px"><button class="ghost" id="gpaste-cancel">${$t("draw.k1589w")}</button><button id="gpaste-ok">${$t("draw.k0w86k")}</button></div></div>`}\n      </div>\n      ${showGen ? `<div class="section-title">${redo ? $t("draw.k1oqld") : $t("draw.k1xe92")}</div>\n      <div class="card">\n        <label style="margin-top:0">${$t("draw.k0wy9c")}</label><select id="glang">${Object.entries(LANG_NAMES).map(([k, v]) => `<option value="${k}" ${k === S.lang ? "selected" : ""}>${v}</option>`).join("")}</select>\n        <label>${$t("draw.k1bt8b")}</label><div class="chk-list">${qts.map(t => `<label class="chk"><input type="checkbox" class="gqt" value="${esc(t.id)}" ${S.qtOff.has(t.id) ? "" : "checked"}> ${esc(t.name)}</label>`).join("") || `<span class="muted">${$t("draw.k1ort1")}</span>`}</div>\n        <div class="kv" style="margin-top:12px"><span>${$t("draw.k01ow6")}</span><a href="#/settings/ai">${esc(keyWhy ? keyWhy : `${PROVIDERS[ai.provider()]?.name || ai.provider()} · ${ai.model()}`)}</a></div>\n        <div class="kv"><span>${$t("draw.k1np5i", { calls: est.calls })}</span></div>\n        <button id="gstart" style="width:100%;margin-top:12px" ${S.sources.length && !keyWhy ? "" : "disabled"}>${redo ? $t("draw.k192nd") : $t("draw.k11ucn")}</button>\n      </div>` : ""}`);
     const busy = (on, el) => { S.busy = on; pg.querySelectorAll("button:not(#back), input").forEach(b => { b.disabled = on; }); if (!on) draw(); };
     $("#gfile", pg)?.addEventListener("change", async e => {
       const files = [...e.target.files]; if (!files.length) return; busy(true);
@@ -1641,7 +1495,7 @@ async function genView(pid) {
       for (const f of files) {
         try {
           const { name, text } = await fileToText(f);
-          if (total + text.length > MAX_TOTAL_CHARS) throw new Error(`资料总量超过 ${MAX_TOTAL_CHARS / 10000} 万字`);
+          if (total + text.length > MAX_TOTAL_CHARS) throw new Error($t("draw.k16kfv", { p: MAX_TOTAL_CHARS / 10000 }));
           S.sources.push(await gen.addSource(pid, name, text)); total += text.length; playSound("click");
         } catch (er) { genErr(new Error(`${f.name}：${er.message}`)); }
       }
@@ -1652,20 +1506,20 @@ async function genView(pid) {
     $("#gpaste-ok", pg)?.addEventListener("click", async () => {
       const text = $("#gtxt", pg).value.trim(); if (!text) return;
       busy(true);
-      try { S.sources.push(await gen.addSource(pid, `粘贴的文本 ${Math.max(0, ...S.sources.map(x => +(/^粘贴的文本 (\d+)$/.exec(x.name)?.[1] || 0))) + 1}`, text)); playSound("click"); } catch (er) { genErr(er); }
+      try { S.sources.push(await gen.addSource(pid, $t("draw.k1fey0", { p: Math.max(0, ...S.sources.map(x => +(/^粘贴的文本 (\d+)$/.exec(x.name)?.[1] || 0))) + 1 }), text)); playSound("click"); } catch (er) { genErr(er); }
       busy(false);
     });
     pg.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-      const x = S.sources.find(y => y.id === b.dataset.del); if (!x || !await confirmBox("删除资料", `确定删除「${x.name}」？`, "删除", "取消", true)) return;
+      const x = S.sources.find(y => y.id === b.dataset.del); if (!x || !await confirmBox($t("onclick.k0e6n0"), $t("onclick.k0fv8l", { name: x.name }), $t("onclick.k1t2vi"), $t("onclick.k1589w"), true)) return;
       try { await gen.delSource(x.id); S.sources = S.sources.filter(y => y !== x); draw(); } catch (er) { genErr(er); }
     });
     pg.querySelectorAll(".gqt").forEach(x => x.addEventListener("change", () => { if (x.checked) S.qtOff.delete(x.value); else S.qtOff.add(x.value); }));
     $("#glang", pg)?.addEventListener("change", e => { S.lang = e.target.value; localStorage.setItem("zw_gen_lang", S.lang); });
     $("#gstart", pg)?.addEventListener("click", async () => {
-      const qtypes = [...pg.querySelectorAll(".gqt:checked")].map(x => x.value); if (!qtypes.length) return toast("请至少选择一种题型");
-      const use = `预计约 ${est.calls} 次请求（按实际用量计费）。`;
-      if (redo ? !await confirmBox("重新开始生成", `按当前资料重新生成。新章节生成后，本项目现有的全部章节、知识点和题目将被替换，未交卷的模拟考作废。${use}`, "重新生成", "取消", true)
-        : !await confirmBox("开始生成", `${use}生成在云端进行，可以关闭 App。`, "开始", "取消")) return;
+      const qtypes = [...pg.querySelectorAll(".gqt:checked")].map(x => x.value); if (!qtypes.length) return toast($t("draw.k14awr"));
+      const use = $t("use.k0tfo2", { calls: est.calls });
+      if (redo ? !await confirmBox($t("draw.k192nd"), $t("draw.k1iik5", { use }), $t("draw.k1oqld"), $t("draw.k1589w"), true)
+        : !await confirmBox($t("draw.k11ucn"), $t("draw.k0jnqx", { use }), $t("draw.k09jqa"), $t("draw.k1589w"))) return;
       busy(true);
       try {
         await syncNow();
@@ -1687,7 +1541,7 @@ async function genView(pid) {
       busy(false); poll();
     });
     $("#gcancel", pg)?.addEventListener("click", async () => {
-      if (!await confirmBox("停止生成", "已生成的内容保留。确定停止？", "停止", "取消", true)) return;
+      if (!await confirmBox($t("draw.k0h9fg"), $t("draw.k1r7ew"), $t("draw.k1pnni"), $t("draw.k1589w"), true)) return;
       busy(true);
       try { const r = await gen.call("cancel", { jobId: S.job.id }); S.job = r.job; genJobs.delete(pid); stopGenPoll(); } catch (er) { genErr(er); }
       busy(false);
@@ -1696,8 +1550,8 @@ async function genView(pid) {
   draw(); poll();
 }
 function aiSettingsView() {
-  setBar("AI 服务", "#/settings"); setTab("settings");
-  const pg = render(`<div class="card" id="ai-box"><div class="muted">正在读取…</div></div>`);
+  setBar($t("aiSettingsView.k15eah"), "#/settings"); setTab("settings");
+  const pg = render(`<div class="card" id="ai-box"><div class="muted">${$t("pg.k19m6z")}</div></div>`);
   const show = () => { if (pg.isConnected) renderAISettings($("#ai-box", pg), ai, { toast, sound: k => playSound(k === "success" ? "correct" : k === "error" ? "wrong" : "click") }); };
   ai.refresh().then(show, e => { if (ai.ready() === "AI 服务暂不可用") show(); else if (pg.isConnected) $("#ai-box", pg).innerHTML = `<div class="muted">${esc(e?.message || e)}</div>`; });
 }
@@ -1712,7 +1566,7 @@ async function onHashChange() {
       history.replaceState(null, "", curHash);
       if (leaving) return; // 已经有一个「离开此页面？」确认框
       leaving = true;
-      let go; try { go = await confirmBox("离开此页面？", msg, "离开", "取消", false, false); } finally { leaving = false; }
+      let go; try { go = await confirmBox($t("onHashChange.k0badi"), msg, $t("onHashChange.k0fa9h"), $t("onHashChange.k1589w"), false, false); } finally { leaving = false; }
       if (!go) return;
       guard = null; history.pushState(null, "", to);
     }
@@ -1750,38 +1604,38 @@ function route(fromSync) {
 // ---------- 示例项目 ----------
 const DEMO_ID = "lp-demo-boki3";
 const DEMO = {
-  name: "示例：簿記3級 入门", exam: "日商簿記3級",
+  name: $t("DEMO.k14q2f"), exam: $t("DEMO.k1qgql"),
   desc: "",
-  qtypes: [{ id: "choice", name: "选择题", ui: "choice" }, { id: "tf", name: "判断题", ui: "tf" }, { id: "fill", name: "填空题", ui: "fill" }, { id: "shiwake", name: "仕訳", ui: "journal" }, { id: "calc", name: "计算题", ui: "num" }],
+  qtypes: [{ id: "choice", name: $t("DEMO.k09nd1"), ui: "choice" }, { id: "tf", name: $t("DEMO.k1jk70"), ui: "tf" }, { id: "fill", name: $t("DEMO.k03gkl"), ui: "fill" }, { id: "shiwake", name: $t("DEMO.k12nz6"), ui: "journal" }, { id: "calc", name: $t("DEMO.k1bmrt"), ui: "num" }],
   examCfg: { count: 10, minutes: 10 },
   chapters: [
     {
-      id: "c1", title: "簿記的基本", intro: "先弄清楚簿記在记什么、用什么方式记。",
+      id: "c1", title: $t("DEMO.k12h82"), intro: $t("DEMO.k0ant6"),
       points: [
-        { id: "c1-k1", title: "五大要素", body: "簿記把所有交易分成 **五个要素** 来记录：\n\n| 要素 | 日语 | 例子 |\n|---|---|---|\n| 资产 | 資産 | 現金、普通預金、売掛金、建物 |\n| 负债 | 負債 | 買掛金、借入金 |\n| 净资产 | 純資産（資本） | 資本金 |\n| 收益 | 収益 | 売上、受取利息 |\n| 费用 | 費用 | 仕入、給料、支払家賃 |\n\n> 资产 = 负债 + 净资产（貸借対照表）\n> 收益 − 费用 = 利润（損益計算書）",
-          quiz: [{ id: "q1", type: "choice", q: "「買掛金」属于哪个要素？", options: ["資産", "負債", "純資産", "収益"], answer: "B", note: "買掛金是赊购商品后**将来要付的钱**，是负债。反过来，赊销后将来能收的钱是売掛金（资产）。" }] },
-        { id: "c1-k2", title: "借方和贷方", body: "仕訳把一笔交易拆成左右两边：左边叫 **借方**，右边叫 **贷方**。左右金额一定相等。\n\n各要素 **增加** 时记在哪一边：\n\n- 資産・費用 增加 → 借方（左）\n- 負債・純資産・収益 增加 → 贷方（右）\n- 减少时记在相反的一边\n\n> 口诀：资产费用在左边，其他三个在右边。",
-          quiz: [{ id: "q2", type: "tf", q: "現金増加时，记在贷方（右边）。", answer: "错", note: "現金是资产，资产增加记在**借方（左边）**。" }] },
+        { id: "c1-k1", title: $t("DEMO.k1ji1d"), body: $t("DEMO.k02efc"),
+          quiz: [{ id: "q1", type: "choice", q: $t("DEMO.k0bmti"), options: [$t("DEMO.k18tbs"), $t("DEMO.k1hcqt"), $t("DEMO.k09ilb"), $t("DEMO.k0f7hy")], answer: "B", note: $t("DEMO.k0vjae") }] },
+        { id: "c1-k2", title: $t("DEMO.k1jp7k"), body: $t("DEMO.k17yz9"),
+          quiz: [{ id: "q2", type: "tf", q: $t("DEMO.k0txif"), answer: "错", note: $t("DEMO.k140gh") }] },
       ],
       practice: [
-        { id: "p1", type: "choice", q: "下面哪一个是「費用」？", options: ["売掛金", "受取利息", "支払家賃", "資本金"], answer: 3, note: "支払家賃（支付的房租）是费用。売掛金=资产，受取利息=收益，資本金=净资产。" },
-        { id: "p2", type: "tf", q: "借方合计和贷方合计一定相等。", answer: "对", note: "每笔仕訳左右金额相等，所以合计也相等，这叫**貸借平均の原理**。" },
-        { id: "p3", type: "fill", q: "資産 ＝ 負債 ＋（　　）", answer: ["純資産", "資本", "净资产"], note: "貸借対照表的等式：資産 ＝ 負債 ＋ 純資産。" },
+        { id: "p1", type: "choice", q: $t("DEMO.k1gcmc"), options: [$t("DEMO.k0l4gq"), $t("DEMO.k1jreq"), $t("DEMO.k0neg3"), $t("DEMO.k0rjiq")], answer: 3, note: $t("DEMO.k1ipme") },
+        { id: "p2", type: "tf", q: $t("DEMO.k1g53u"), answer: "对", note: $t("DEMO.k1k20j") },
+        { id: "p3", type: "fill", q: $t("DEMO.k0uhqk"), answer: [$t("DEMO.k09ilb"), $t("DEMO.k1a65z"), $t("DEMO.k0et0k")], note: $t("DEMO.k1uhdz") },
       ],
     },
     {
-      id: "c2", title: "商品买卖的仕訳", intro: "3級最常考的就是商品买卖。这里用「三分法」记账。",
+      id: "c2", title: $t("DEMO.k0tui4"), intro: $t("DEMO.k0aidu"),
       points: [
-        { id: "c2-k1", title: "赊购：仕入と買掛金", body: "用三分法时，买进商品记 **仕入**（费用，借方）。\n\n不付现金、以后再付的叫 **掛け**，记 **買掛金**（负债，贷方）。\n\n例：商品 10,000 円赊购。\n\n| 借方 | 金额 | 贷方 | 金额 |\n|---|---|---|---|\n| 仕入 | 10,000 | 買掛金 | 10,000 |",
-          quiz: [{ id: "q3", type: "choice", q: "现金购入商品 5,000 円，贷方科目是？", options: ["仕入", "現金", "買掛金", "売上"], answer: "B", note: "付现金 → 現金（资产）减少 → 记在贷方。借方是仕入。" }] },
-        { id: "c2-k2", title: "赊销：売上と売掛金", body: "卖出商品记 **売上**（收益，贷方）。\n\n以后收钱的叫 **売掛金**（资产，借方）。\n\n例：商品 20,000 円赊销。\n\n| 借方 | 金额 | 贷方 | 金额 |\n|---|---|---|---|\n| 売掛金 | 20,000 | 売上 | 20,000 |\n\n> 收到货款时：借方 現金 / 贷方 売掛金。",
-          quiz: [{ id: "q4", type: "shiwake", q: "商品 20,000 円を掛けで売り上げた。仕訳しなさい。", answer: { debit: [{ acct: "売掛金", amt: 20000 }], credit: [{ acct: "売上", amt: 20000 }] }, note: "赊销 → 売掛金（资产）增加在借方，売上（收益）增加在贷方。" }] },
+        { id: "c2-k1", title: $t("DEMO.k1f2b8"), body: $t("DEMO.k0ol3c"),
+          quiz: [{ id: "q3", type: "choice", q: $t("DEMO.k05pja"), options: [$t("DEMO.k1p3yd"), $t("DEMO.k1bxig"), $t("DEMO.k0a8xh"), $t("DEMO.k0t3el")], answer: "B", note: $t("DEMO.k1m9dt") }] },
+        { id: "c2-k2", title: $t("DEMO.k0w35f"), body: $t("DEMO.k00ud9"),
+          quiz: [{ id: "q4", type: "shiwake", q: $t("DEMO.k1mezp"), answer: { debit: [{ acct: $t("DEMO.k0l4gq"), amt: 20000 }], credit: [{ acct: $t("DEMO.k0t3el"), amt: 20000 }] }, note: $t("DEMO.k06mis") }] },
       ],
       practice: [
-        { id: "p4", type: "choice", q: "赊销商品 30,000 円的仕訳，正确的是？", options: ["売掛金 30,000 / 売上 30,000", "売上 30,000 / 売掛金 30,000", "現金 30,000 / 売上 30,000", "仕入 30,000 / 買掛金 30,000"], answer: "A", note: "赊销 → 売掛金（资产）增加在借方，売上（收益）增加在贷方。" },
-        { id: "p5", type: "tf", q: "三分法里，买进商品时借方记「仕入」。", answer: "对", note: "三分法用 仕入・売上・繰越商品 三个科目，买进时借方是仕入。" },
-        { id: "p6", type: "shiwake", q: "商品 8,000 円を仕入れ、代金は現金で支払った。仕訳しなさい。", answer: { debit: [{ acct: "仕入", amt: 8000 }], credit: [{ acct: "現金", amt: 8000 }] }, note: "买进商品 → 仕入（费用）在借方；付现金 → 現金（资产）减少在贷方。" },
-        { id: "p7", type: "calc", q: "期首商品 5,000 円、当期仕入 40,000 円、期末商品 7,000 円のとき、売上原価はいくら？\n\n$$\\text{売上原価} = \\text{期首商品} + \\text{当期仕入} - \\text{期末商品}$$", answer: 38000, unit: "円", note: "5,000 + 40,000 − 7,000 = **38,000 円**。" },
+        { id: "p4", type: "choice", q: $t("DEMO.k0mi5t"), options: [$t("DEMO.k1elda"), $t("DEMO.k0q81q"), $t("DEMO.k11z8g"), $t("DEMO.k022oq")], answer: "A", note: $t("DEMO.k06mis") },
+        { id: "p5", type: "tf", q: $t("DEMO.k197cp"), answer: "对", note: $t("DEMO.k1jrn4") },
+        { id: "p6", type: "shiwake", q: $t("DEMO.k063p0"), answer: { debit: [{ acct: $t("DEMO.k1p3yd"), amt: 8000 }], credit: [{ acct: $t("DEMO.k1bxig"), amt: 8000 }] }, note: $t("DEMO.k0jtr6") },
+        { id: "p7", type: "calc", q: $t("DEMO.k13pnz"), answer: 38000, unit: $t("DEMO.k10fuz"), note: $t("DEMO.k0bd8g") },
       ],
     },
   ],
@@ -1812,4 +1666,4 @@ async function main() {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
   }
 }
-main().catch(e => { console.error(e); view().innerHTML = `<div class="empty">启动失败：${esc(e.message)}</div>`; });
+main().catch(e => { console.error(e); view().innerHTML = `<div class="empty">${$t("top.k1av90", { message: esc(e.message) })}</div>`; });
