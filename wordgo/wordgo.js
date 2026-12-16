@@ -2074,7 +2074,7 @@ function testRec(cur, res) {
     startedAt: cur.startedAt, completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total,
     segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]) /* 第 5 项 = 这一级出过几题（0 = 推算；旧记录没有这一项） */, units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
     guess: res.guess, fast: res.fastShare, n: res.n, used: res.used, unsure: res.unsure, sec: res.sec,
-    obs: cur.T.log.map(([w, o, t]) => { const x = cur.ansX?.[w], cl = v => String(v ?? "").replace(/[\t\n]/g, " "); return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") : ""); }).join("\n") }; // 第 4～6 列（#136）：正确意思、答错时选的、词频名次
+    obs: cur.T.log.map(([w, o, t]) => { const x = cur.ansX?.[w], cl = v => String(v ?? "").replace(/[\t\n]/g, " "); return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") + (x.to ? "\t1" : "") : ""); }).join("\n") }; // 第 4～6 列（#136）：正确意思、答错时选的、词频名次
 }
 // 词库测试接着进阶测试：把进阶测试的作答还原成测验状态
 function prevFrom(rec, bank) {
@@ -2140,11 +2140,12 @@ function testPct(cur) {
   let E;
   if (cur.kind === "book") E = T.budget;
   else if (low) E = K.cap;
-  else if (cur.kind === "basic") return Math.min(100, Math.round(used / K.min * 100)); // 基础测试：第 min 题进度条走满，之后可以交卷（照百词斩）
+  else if (cur.kind === "basic") E = Math.max(K.target ?? K.min, used + (K.step || 5));
   else if (T.vst) E = used + V21.vstLeft(T); // 进阶逐级测：已答 + 这一级剩下的 + 再一级
   else E = K.min;
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
 }
+const TEST_LIMIT = 5; // 基础、进阶测试每题限时（秒，#141，创始人 2026-12-16「先五秒钟上线试一下」）
 function showTestItem() {
   const cur = test; if (!cur || view.name !== "test") return;
   const bank = cur.bank;
@@ -2162,23 +2163,32 @@ function showTestItem() {
   cur.pend = it; cur.pq = q;
   const pct = testPct(cur);
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
+  const timed = cur.kind === "basic" || cur.kind === "adv"; // 每题限时 TEST_LIMIT 秒（#141）：时间到记「不认识」（另记超时），自动下一题
   const lr = cur.kind === "basic" ? V21.liveRange(bank, cur.T) : null; // 基础测试：顶栏实时显示预计词汇量（照百词斩）
   V().innerHTML = `${lr ? `<div class="test-est">预计词汇量：${lr.lo} ~ ${lr.hi}</div>` : cur.kind === "basic" ? `<div class="test-est">预计词汇量：—</div>` : ""}<div class="progress"><div style="width:${pct}%"></div></div>
-    <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
+    <div class="card test-card"><div class="test-word">${head}</div>${timed ? `<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>` : ""}${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
       <div class="ask">${q.field === "read" ? "请选择读音" : "请选择意思"}</div>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="rate2"><button data-o="2" class="ghost">不确定</button><button data-o="3" class="ghost">不认识</button></div></div>
     ${V21.canFinish(cur.T) ? `<button id="t-fin" class="link-btn test-fin">查看当前结果</button>` : ""}`;
   cur.t0 = performance.now();
-  const fin = $("#t-fin"); if (fin) fin.onclick = () => { if (test !== cur || $(".test-card")?.dataset.done) return; sfx("click"); finishTest(); };
+  const fin = $("#t-fin"); if (fin) fin.onclick = () => { if (test !== cur) return; sfx("click"); finishTest(); };
   const card = $(".test-card");
-  card.onclick = ev => {
-    const b = ev.target.closest("button[data-i],button[data-o]"); if (!b || test !== cur || cur.pend !== it || card.dataset.done) return;
-    const o = b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1;
-    if (!V21.answer(bank, cur.T, it, o, (performance.now() - cur.t0) / 1000)) return;
-    card.dataset.done = 1;
-    // 作答情况（#136）：记下正确意思和答错时选的那一项，写进测试记录的作答日志
-    (cur.ansX ||= {})[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r };
+  // 倒计时（#141）：只在这一题显示、没作答、页面在前台时走；切到后台暂停，回来接着走
+  const tm = timed ? { left: TEST_LIMIT * 1000, last: performance.now(), raf: 0 } : null;
+  const fg = tm && $(".tt-fg", card);
+  const tick = () => {
+    if (!tm || test !== cur || cur.pend !== it || card.dataset.done || !card.isConnected) return;
+    const now = performance.now(), d = now - tm.last; tm.last = now; if (!document.hidden && d < 250) tm.left -= d; // 隔太久才跑到（切后台、锁屏）这段不算
+    if (fg) fg.style.strokeDashoffset = String(100 * Math.max(0, tm.left) / (TEST_LIMIT * 1000));
+    if (tm.left <= 0) return answerIt(3, null, null, true);
+    tm.raf = requestAnimationFrame(tick);
+  };
+  const answerIt = (o, b, ev, timeout = false) => {
+    if (!V21.answer(bank, cur.T, it, o, timeout ? TEST_LIMIT : (performance.now() - cur.t0) / 1000)) return;
+    card.dataset.done = 1; if (tm) cancelAnimationFrame(tm.raf); card.classList.toggle("t-out", timeout);
+    // 作答情况（#136）：记下正确意思和答错时选的那一项，写进测试记录的作答日志；to = 超时（#141）
+    (cur.ansX ||= {})[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r, to: timeout ? 1 : 0 };
     // 每题对错反馈（#131，和刷题一样）：答对变绿 + 答对音，0.8 秒后下一题；答错变红 + 答错音、标出正确选项，约 1.5 秒后下一题；
     // 「不确定」「不认识」不算错、不出声，只标出正确选项。点任意处立即进下一题，下一题头 300ms 不接受点击
     $$("button", card).forEach(x => { x.disabled = true; if (x.dataset.i != null && q.opts[+x.dataset.i] === q.right) x.classList.add("right"); });
@@ -2186,10 +2196,15 @@ function showTestItem() {
     else { $$(".opt", card).forEach(x => { if (!x.classList.contains("right")) x.classList.add("dim2"); }); $(".opt.right", card)?.classList.add("hint"); }
     let went = false;
     const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (test === cur && view.name === "test") { cur.pend = null; cur.pq = null; showTestItem(); guardTaps(); } };
-    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu, #t-fin")) return; e.preventDefault(); e.stopPropagation(); adv(); };
     setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
     setTimeout(adv, o === 0 ? 800 : 1500);
   };
+  card.onclick = ev => {
+    const b = ev.target.closest("button[data-i],button[data-o]"); if (!b || test !== cur || cur.pend !== it || card.dataset.done) return;
+    answerIt(b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1, b, ev);
+  };
+  if (tm) tm.raf = requestAnimationFrame(tick);
 }
 function finishTest() {
   const cur = test; if (!cur || cur.owner !== ownerKey() || cur.lang !== curLang) return;
@@ -2214,8 +2229,8 @@ function finishTest() {
 const ANS_TXT = ["答对", "答错", "不确定", "不认识"];
 function ansRows(rec) {
   const bank = bankNow();
-  return String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, , m, c, r] = l.split("\t"); const it = bank?.by?.get(w);
-    return { w, o: +o, m: m || C.stripPos(it?.sense || ""), c: c || "", r: +r || it?.r || 0 }; });
+  return String(rec.obs || "").split("\n").filter(Boolean).map(l => { const [w, o, , m, c, r, to] = l.split("\t"); const it = bank?.by?.get(w);
+    return { w, o: +o, m: m || C.stripPos(it?.sense || ""), c: c || "", r: +r || it?.r || 0, to: to === "1" }; });
 }
 function ansGroups(rec) {
   const rows = ansRows(rec), G = [];
@@ -2236,7 +2251,7 @@ async function answersView(g, rec) {
   let k = 0;
   V().innerHTML = `<div class="card ans-card">${G.map(x => { const ok = x.ws.filter(y => y.o === 0).length;
       return `<div class="ans-grp"><button class="ans-h"><span class="b-rng"><b>${esc(x.name)}</b><small class="muted">${esc(x.range)}</small></span><span class="muted ans-n">${x.ws.length} 题 · 答对 ${ok}</span><span class="b-p">${Math.round(ok / x.ws.length * 100)}%</span><span class="c">›</span></button>
-        <div class="ans-list" hidden>${x.ws.map(y => `<div class="ans-w"><div class="grow"><b>${head(y.w)}</b><div class="muted">${esc(y.m) || "（无释义）"}</div></div><span class="ans-o o${y.o}">${ANS_TXT[y.o] || ""}${y.o === 1 && y.c ? `<small>你选：${esc(y.c)}</small>` : ""}</span>${vbBtn(y.w, "ab-" + k++)}</div>`).join("")}</div></div>`; }).join("") || `<div class="empty muted">这次测试没有作答记录</div>`}</div>
+        <div class="ans-list" hidden>${x.ws.map(y => `<div class="ans-w"><div class="grow"><b>${head(y.w)}</b><div class="muted">${esc(y.m) || "（无释义）"}</div></div><span class="ans-o o${y.o}">${y.to ? "超时" : ANS_TXT[y.o] || ""}${y.o === 1 && y.c ? `<small>你选：${esc(y.c)}</small>` : ""}</span>${vbBtn(y.w, "ab-" + k++)}</div>`).join("")}</div></div>`; }).join("") || `<div class="empty muted">这次测试没有作答记录</div>`}</div>
     ${bad.length && vbOn() ? `<button id="ans-add" class="ghost" style="width:100%">把答错和不认识的词加入单词本（${bad.length} 个）</button>` : ""}
     <button id="ans-next" class="big">下一步</button>`;
   k = 0; for (const x of G) for (const y of x.ws) bindVbBtn(y.w, "ab-" + k++);
@@ -3085,7 +3100,7 @@ function answered(x, g, objective, s, my, pick) {
   if (okPick) {
     let went = false;
     const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (inLearn(my)) { quizIn = true; showCard(); guardTaps(); } };
-    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu, #t-fin")) return; e.preventDefault(); e.stopPropagation(); adv(); };
     setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
     setTimeout(adv, 800);
     return;

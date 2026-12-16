@@ -898,3 +898,10 @@ body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; paddin
 /* 刷词卡片例句（#137） */
 .br-sent { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--text); }
 .br-sent b { color: var(--accent, inherit); }
+
+/* 每题 5 秒倒计时（#141）：单词下方一个圆圈，顺时针走完 */
+.t-timer { display: block; width: 34px; height: 34px; margin: -14px auto 16px; transform: rotate(-90deg); }
+.t-timer circle { fill: none; stroke-width: 3; }
+.t-timer .tt-bg { stroke: var(--track); }
+.t-timer .tt-fg { stroke: var(--accent); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; }
+.test-card[data-done] .t-timer { opacity: .35; }
