@@ -700,7 +700,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T25 自评「认识」播放正确音效', k.includes('correct'), JSON.stringify(k));
     await p.click('#next'); await answer(p, 1); await p.waitForTimeout(200);
     k = await p.evaluate(() => window.__sfx || []);
-    ok('T25 「下一个」播放翻页音效，「不认识」播放错误音效', k.includes('navigate') && k.includes('wrong'), JSON.stringify(k));
+    ok('T25 「下一个」不出声（#128），「不认识」播放错误音效', !k.includes('navigate') && k.includes('wrong'), JSON.stringify(k));
     await p.click('#next'); await answer(p, 3); await p.click('#next'); await p.waitForSelector('#more'); await p.waitForTimeout(500);
     k = await p.evaluate(() => window.__sfx || []);
     ok('T25 本轮完成播放完成音效', k.includes('done'), JSON.stringify(k));
@@ -1874,7 +1874,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T87c 答错 / 不认识照旧出单词卡和「下一个」', !!(await p.$('#reveal .word-card')), q2.w);
     ok('T87c 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
-  // T89 音效（#109 + 2026-12-16 音效改版）：on / off / 答对音不变；click、tap 换纸感，翻页换木质（按 音效定稿.js），经过限幅，音量 = 系数 × 设置比例
+  // T89 音效（#128）：只在学习结果处出声；按钮、图标、开关、「下一个」都不出声；答对音不变
   { const { c, p } = await ctx({ items: base([], 3), settings: { keyMode: 'off', soundVolume: 60 }, mobile: 390 });
     await p.addInitScript(() => { window.__osc = []; const O = (window.AudioContext || window.webkitAudioContext).prototype; const co = O.createOscillator, cg = O.createGain;
       O.createOscillator = function () { const o = co.call(this); const rec = { f: [], r: [] }; window.__osc.push(rec); const sv = o.frequency.setValueAtTime.bind(o.frequency), er = o.frequency.exponentialRampToValueAtTime.bind(o.frequency);
@@ -1888,19 +1888,19 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       return p.evaluate(() => ({ log: window.__sfxLog.map(x => x.kind), lg: window.__sfxLog.map(x => x.gain && +x.gain.toFixed(2)), osc: window.__osc, gain: window.__gain })); };
     await p.goto(BASE); await p.waitForSelector('#go-learn'); await p.waitForTimeout(300);
     const tapS = await hit('#menu-btn'); await p.waitForSelector('.opts-sheet');
-    ok('T89 图标按钮（☰）：tap = 纸感（只有 4200Hz 带通噪声，没有振荡器），音量 5.0 × 音量比例 2', tapS.log.includes('tap') && !tapS.osc.length && tapS.lg.includes(10), JSON.stringify(tapS));
+    ok('T89 图标按钮（☰）不出声（#128：只在学习结果处出声）', tapS.log.length === 0 && tapS.osc.length === 0, JSON.stringify(tapS));
     const st0 = await p.isChecked('#o-say'); const sw1 = await hit('label:has(#o-say)'); const sw2 = await hit('label:has(#o-say)');
     const onS = st0 ? sw2 : sw1, offS = st0 ? sw1 : sw2;
-    ok('T89 开关：打开 on = 正弦 660→990Hz 峰值 0.16；关闭 off = 正弦 880→560Hz 峰值 0.14（× 2）', onS.osc.some(o => o.type === 'sine' && o.f[0] === 660 && o.r[0] === 990) && onS.gain.some(g => g.s[0] === 0.32) && offS.osc.some(o => o.type === 'sine' && o.f[0] === 880 && o.r[0] === 560) && offS.gain.some(g => g.s[0] === 0.28), JSON.stringify({ onS, offS }));
+    ok('T89 开关打开、关闭都不出声（#128）', onS.log.length === 0 && onS.osc.length === 0 && offS.log.length === 0 && offS.osc.length === 0, JSON.stringify({ onS, offS }));
     await p.mouse.click(20, 600); await p.waitForTimeout(300);
     const clk = await hit('#go-learn'); await p.waitForSelector('#st-next');
-    ok('T89 主按钮：click = 纸感（三角波 600Hz + 正弦 1200Hz + 补充 220Hz + 噪声），音量 1.45 × 2', clk.osc.some(o => o.type === 'triangle' && o.f[0] === 600) && clk.osc.some(o => o.type === 'sine' && o.f[0] === 1200) && clk.lg.includes(2.9), JSON.stringify(clk));
+    ok('T89 主按钮不出声（#128）', clk.log.length === 0 && clk.osc.length === 0, JSON.stringify(clk));
     while (await p.$('#st-next')) { await p.click('#st-next'); await p.waitForTimeout(30); }
     await p.waitForSelector('#qbox button[data-g="3"]');
     const ok3 = await hit('#qbox button[data-g="3"]');
     ok('T89 答对音：三角波 784 / 988 / 1175 / 1568Hz 往上跳（欢快三连跳），峰值 0.2、0.2、0.2、0.22 × 2', JSON.stringify(ok3.osc.filter(o => o.type === 'triangle').map(o => o.f[0])) === '[784,988,1175,1568]' && JSON.stringify(ok3.gain.map(g => g.r[0])) === '[0.4,0.4,0.4,0.44]', JSON.stringify(ok3));
     await p.waitForSelector('#next'); const nav = await hit('#next');
-    ok('T89 翻页音：木质（正弦 1100Hz + 1738Hz，主体都在 400Hz 以上），音量 1.3 × 2', nav.log.join() === 'navigate' && nav.osc.some(o => o.f[0] === 1100) && nav.osc.some(o => Math.round(o.f[0]) === 1738) && nav.osc.every(o => o.f[0] >= 400) && nav.lg.includes(2.6), JSON.stringify(nav));
+    ok('T89 「下一个」不出翻页音（#128）', nav.log.length === 0 && nav.osc.length === 0, JSON.stringify(nav));
     ok('T89 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T91 共用界面组件（#46）：设置首页顺序、「声音」页、「显示」页、数值带 %、☰ 和设置两处同步、二级页页名、返回图标底色、同步失败点按重试
@@ -1989,7 +1989,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.evaluate(() => { window.__sfx = []; });
     await p.tap('#vi-next'); await p.waitForTimeout(500);
     const c1 = await cur(), s1 = await p.evaluate(() => window.__sfx.slice());
-    ok('T93 「下一页」翻到第 2 页「按词族计数」，只出翻页音、不出按钮点击声', c1.i === 1 && c1.h === '按词族计数' && s1.includes('page') && !s1.includes('click') && !s1.includes('tap'), JSON.stringify({ c1, s1 }));
+    ok('T93 「下一页」翻到第 2 页「按词族计数」，不出声（#128）', c1.i === 1 && c1.h === '按词族计数' && !s1.includes('page') && !s1.includes('click') && !s1.includes('tap'), JSON.stringify({ c1, s1 }));
     const vb = await (await p.$('#vi-vp')).boundingBox(); const y = vb.y + vb.height / 2;
     await touch('touchStart', vb.x + vb.width * 0.8, y); for (let k = 1; k <= 8; k++) { await touch('touchMove', vb.x + vb.width * (0.8 - k * 0.06), y); await p.waitForTimeout(16); } await touch('touchEnd'); await p.waitForTimeout(500);
     const c2 = await cur();
