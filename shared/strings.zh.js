@@ -297,6 +297,8 @@ export default {
   "displayHTML.k0bsz4": "深色",
   // ui.js:82
   "displayHTML.k18eag": "亮度",
+  // ui.js 界面语言（只在 Demo 版显示）
+  "displayHTML.uiLang": "界面语言",
   // ui.js:114
   "SYNC_FAIL_TEXT.k0t386": "同步失败，点按重试",
 };
