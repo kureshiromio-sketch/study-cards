@@ -59,7 +59,7 @@ const SFX = {
 };
 // 音效改版（创始人 2026-12-16 选定，设计规格/音效改版/音效定稿.js）：click/tap = 纸感，navigate = 木质，wrong = 纸感，done = 水晶；on/off/correct 用上面的表不变
 // 每种：乘系数 SYN_GAIN → 乘设置音量 → 输出限幅（-6dB）→ 扬声器。主体都在 400Hz 以上（手机外放），click 的 220Hz 只是补充
-const SYN_GAIN = { click: 1.45, tap: 5.0, navigate: 1.3, wrong: 1.38, done: 0.84 };
+const SYN_GAIN = { click: 1.45, tap: 5.0, navigate: 1.3, wrong: 1.38, done: 0.84, brushKnown: 0.82, brushUnsure: 0.79, brushUnknown: 0.76 };
 let sfxLim = null;
 function synOsc(c, out, type, f, at, dur, peak, att = 0.003) { const t = c.currentTime + 0.01 + at, v = c.createOscillator(), g = c.createGain(); v.type = type; v.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); v.connect(g); g.connect(out); v.start(t); v.stop(t + dur + 0.02); }
 function synNz(c, out, ft, f, q, at, dur, peak, f2) { const t = c.currentTime + 0.01 + at, len = Math.ceil(c.sampleRate * (dur + 0.02)), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -73,10 +73,14 @@ const SYN = {
   navigate: (c, o) => { synWood(c, o, 1100, 0, 0.25); synNz(c, o, "bandpass", 2200, 1.4, 0, 0.08, 0.12, 3600); },           // 翻页、下一个：木质
   wrong: (c, o) => { synOsc(c, o, "triangle", 622, 0, 0.18, 0.22, 0.004); synOsc(c, o, "triangle", 466, 0.14, 0.26, 0.22, 0.004); synNz(c, o, "bandpass", 900, 1.4, 0, 0.05, 0.2); }, // 答错：纸感
   done: (c, o) => { [1568, 1976, 2349, 3136].forEach((f, i) => synBell(c, o, f, i * 0.1, i === 3 ? 1.2 : 0.5, 0.2)); },     // 一轮完成：水晶
+  // 刷词三键轻音（创始人 2026-12-17 08:41 定，「只在学习结果处出声」的例外；规格 设计规格/刷词三键轻音/）
+  brushKnown: (c, o) => { synOsc(c, o, "sine", 1320, 0, 0.045, 0.3, 0.001); synOsc(c, o, "sine", 1980, 0, 0.025, 0.1, 0.001); synNz(c, o, "bandpass", 2600, 3, 0, 0.012, 0.08); }, // 刷词「认识」：木质轻点（高）
+  brushUnsure: (c, o) => { synOsc(c, o, "sine", 1100, 0, 0.045, 0.3, 0.001); synOsc(c, o, "sine", 1650, 0, 0.025, 0.1, 0.001); synNz(c, o, "bandpass", 2200, 3, 0, 0.012, 0.08); }, // 「不确定」（中）
+  brushUnknown: (c, o) => { synOsc(c, o, "sine", 880, 0, 0.045, 0.3, 0.001); synOsc(c, o, "sine", 1320, 0, 0.025, 0.1, 0.001); synNz(c, o, "bandpass", 1800, 3, 0, 0.012, 0.08); }, // 「不认识」（低）
 };
 // fromPress：按下反馈（shared/press.js）自己出的声；App 里其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
 // 只在学习结果处出声（创始人 2026-12-16，#128）：答对、答错、一轮完成（音量试听用答对音）；按钮、图标、开关、翻页不再出声，改用动效。欢迎页的声音另算（helloSnd）
-const SFX_ON = new Set(["correct", "wrong", "done"]);
+const SFX_ON = new Set(["correct", "wrong", "done", "brushKnown", "brushUnsure", "brushUnknown"]);
 function sfx(kind, fromPress = false) {
   try {
     if (!SFX_ON.has(kind)) return;
@@ -3277,6 +3281,7 @@ async function brushView(g) {
 function brushPick(known, fromX = 0) {
   const B = brush; if (!B || view.name !== "brush" || B.i >= B.q.length) return;
   const w = B.q[B.i], old = progOf(w);
+  sfx(known === 1 ? "brushKnown" : known ? "brushUnsure" : "brushUnknown");
   B.log.push({ w, known, old: old ? JSON.parse(JSON.stringify(old)) : null });
   if (known === 1) markKnown(w); else { relearn(w); if (known) put("wgw", idOf("wgw", curLang, w), { ...progOf(w), unsure: true }); }
   B.i++; flyCard($(".brush-card"), known === 1 ? -1 : 1, fromX); slideIn = "next";

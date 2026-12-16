@@ -1900,6 +1900,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.click('#br-undo'); await p.waitForTimeout(150);
     ok('T134 撤销能撤回不确定', (await p.textContent('.brush-card .say-w')).trim() === wu && !(await idbAll(p)).some(x => x.kind === 'wgw' && x.id === 'wgw_en_' + wu && !x.deleted && x.data?.want));
     await p.click('#br-unsure'); await p.waitForTimeout(150);
+    { const k = await p.evaluate(() => (window.__sfx || []).filter(x => /^brush/.test(x)));
+      ok('T134 刷词三键各出一声轻音（认识/不认识/不确定），撤销不响', JSON.stringify(k) === JSON.stringify(['brushKnown', 'brushUnknown', 'brushUnsure', 'brushUnsure']), JSON.stringify(k)); }
     const w2 = (await p.textContent('.brush-card .say-w')).trim(); await sw(160);
     const w3 = (await p.textContent('.brush-card .say-w')).trim(); await sw(-160);
     const all = await idbAll(p); const g = w => all.find(x => x.kind === 'wgw' && x.id === 'wgw_en_' + w)?.data;
