@@ -266,9 +266,13 @@ export function vstHw(bank, T) { let v = 0; T.segs.forEach((u, i) => { v += (u.F
 function vstPick(bank, T) {
   const V = T.vst; refit(bank, T);
   for (const [i, u] of T.segs.entries()) if (u.reNeed && lvN(u) < u.reNeed && leftOf(T, i + 1).length) return i + 1; // 重测中的级先补满
-  for (const [i, u] of T.segs.entries()) { const n = lvN(u); if (n < 3 || (u.re || 0) >= ADV.reMax || leftOf(T, i + 1).length < ADV.reN) continue;
-    const c = curveAt(T.cv, bank.mid[i]), p = vstRate(u.cnt), se = Math.sqrt(Math.max(c * (1 - c), 0.05) / n);
-    if (Math.abs(p - c) > ADV.flagZ * se) { u.old = (u.old || new Array(NC).fill(0)).map((x, k) => x + u.cnt[k]); u.cnt = new Array(NC).fill(0); u.re = (u.re || 0) + 1; u.reNeed = ADV.reN; return i + 1; } }
+  // 可疑的级（偏离曲线 > flagZ 倍标准误，偏高偏低都算）不止一个时，先重测对词汇量影响最大的：优先级 = F × |p − c|（只决定顺序，不进计分）。
+  // 剩余题量不够重测一整级（< reN）就不再作废旧题（创始人 2026-12-16 任务书）
+  let flag = -1, fb = -1;
+  if (ADV.cap - T.used >= ADV.reN) for (const [i, u] of T.segs.entries()) { const n = lvN(u); if (n < 3 || (u.re || 0) >= ADV.reMax || leftOf(T, i + 1).length < ADV.reN) continue;
+    const c = curveAt(T.cv, bank.mid[i]), p = vstRate(u.cnt), se = Math.sqrt(Math.max(c * (1 - c), 0.05) / n), d = Math.abs(p - c);
+    if (d > ADV.flagZ * se && u.F * d > fb) { fb = u.F * d; flag = i; } }
+  if (flag >= 0) { const u = T.segs[flag]; u.old = (u.old || new Array(NC).fill(0)).map((x, k) => x + u.cnt[k]); u.cnt = new Array(NC).fill(0); u.re = (u.re || 0) + 1; u.reNeed = ADV.reN; return flag + 1; }
   if (T.used >= ADV.cap || vstHw(bank, T) <= ADV.target) { V.done = true; return null; }
   let best = 0, bs = -1;
   T.segs.forEach((u, i) => { const n = lvN(u); if (!n || !leftOf(T, i + 1).length) return; const g = (u.F ** 2) * lvVar(bank, T, i) / (n + 1); if (g > bs) { bs = g; best = i + 1; } });
