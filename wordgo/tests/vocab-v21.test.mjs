@@ -87,7 +87,7 @@ const lvOf = T => T.log.map(([w]) => Math.ceil(bank.by.get(w).r / 1000));
   const mid = lv.slice(T.pr.path.length * 2);
   ok("V28 前 8000 族会、其余点不认识：第二步只在交界几级出题；9 级以上合计推算 < 600 词；结果在真值 ±5%", mid.every(l => l >= 6 && l <= 10) && above < 600 && Math.abs(R.est - 7881) < 400, `${lv.join()} 9级以上 ${Math.round(above)} 结果 ${R.est}`); }
 { const T = run("basic", 53, 0); const R = E.result(bank, T);
-  ok("V29 全点不认识：25 题内出结果，结果 < 500", T.used <= 25 && R.est < 500, `${T.used} ${R.est}`); }
+  ok("V29 全点不认识：30 题内出结果，结果 < 500", T.used <= 30 && R.est < 500, `${T.used} ${R.est}`); }
 { const es = []; for (let s = 60; s < 80; s++) es.push(E.result(bank, run("basic", s, 3000, "guess")).est); es.sort((a, b) => a - b);
   ok("V30 前 3000 族会、其余全去蒙（30% 蒙对）：20 次中位 < 6000、最高 < 15000（原来会被估到 2 万）", es[10] < 6000 && es[19] < 15000, es.join()); }
 { const Ta = E.newTest(bank, "adv", { seed: 1 }), Tb = E.newTest(bank, "basic", { seed: 1 });

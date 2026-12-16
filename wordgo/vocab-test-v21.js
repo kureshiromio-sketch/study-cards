@@ -18,7 +18,7 @@ export const SEG = 1000;
 export const KINDS = {
   // 基础测试题数自适应（创始人 2026-12-16）：第 first 题起每 step 题重新拟合一次；从 min 题起，这次估计和上次相差 ≤ opt.basicStop（相对）就停；
   // 开发种子上诚实作答中位数 30 题，最多 cap 题（含可信度低时加的题）。target = 进度条按它算
-  basic: { first: 10, step: 5, min: 20, target: 30, cap: 50, start: 3, probeN: 2, label: "基础测试" },
+  basic: { first: 10, step: 5, min: 25, target: 30, cap: 50, start: 3, probeN: 2, label: "基础测试" },
   adv: { min: 100, cap: 150, label: "进阶测试" },
   book: { label: "词库测试" }, // 题数 = bookBudget(词库词数)，接在进阶测试后面（沿用进阶测试的作答）
 };
