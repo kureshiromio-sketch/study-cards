@@ -125,6 +125,7 @@ export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev
     for (const u of T.units) { u.sc = new Map(); u.sw = new Map(); for (const w of u.ws) { const sI = segOf(bank.by.get(w).r); u.sw.set(sI, (u.sw.get(sI) || 0) + 1 / u.ws.length); if (!u.sc.has(sI)) u.sc.set(sI, new Array(NC).fill(0)); const c = T.ans.get(w); if (c != null) { u.cnt[c]++; u.sc.get(sI)[c]++; } } }
     T.budget = bookBudget(bookCover(book, itemOf)); T.firstPass = 0;
   }
+  if (kind === "adv") T.vst = { l: 1, need: 3, low: 0, done: false, lv: [] }; // 进阶测试逐级测（创始人 2026-12-16 定，见 vstStep）
   if (kind === "basic") T.pr = { phase: "up", k: KINDS.basic.start, got: [], lo: 0, hi: null, c: null, tick: 0, want: null, path: [] };
   refit(bank, T);
   return T;
@@ -152,6 +153,7 @@ export function widthNow(T) { let ex = 0, vx = 0; for (const u of T.segs) { cons
 // 基础测试的估计已稳定：刚拟合过，且和上一次拟合（5 题前）的估计相差 ≤ basicStop（相对）
 export const basicSteady = T => T.fitAt === T.used && T.prevEx != null && Math.abs(T.curEx - T.prevEx) <= (T.opt.basicStop ?? OPT.basicStop) * Math.max(1, T.curEx);
 export function status(T) {
+  if (T.vst) return T.vst.done ? "ok" : null;
   if (T.used < kindMin(T)) return null;
   if (T.kind === "book") return isLow(T) ? "retry" : "ok";
   if (T.kind === "basic") { if (isLow(T)) return T.used >= kindCap(T) ? "retry" : null; return T.used >= kindCap(T) || basicSteady(T) ? "ok" : null; }
@@ -166,6 +168,7 @@ export function next(bank, T) {
     while (T.firstPass < U.length) { const u = U[T.firstPass]; const left = u.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)); const done = u.pool.filter(w => T.ans.has(w)).length;
       if (done >= 2 || !left.length || (u.fp || 0) >= 2) { T.firstPass++; continue; } u.fp = (u.fp || 0) + 1; return bank.by.get(left[Math.floor(T.r() * left.length)]); }
   }
+  if (T.vst) { while (!T.vst.done) { const left = leftOf(T, T.vst.l); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); vstEnd(T); } return null; }
   const P = T.pr;
   if (P) { const it = basicPick(bank, T); if (it) return it; }
   let best = -1, bs = -1;
@@ -185,6 +188,7 @@ export function answer(bank, T, item, o, sec) {
   if (T.units) { for (const u of T.units) if (u.sc.has(sI) && u.ws.includes(item.w)) { u.cnt[c]++; u.sc.get(sI)[c]++; break; } }
   ++T.since;
   if (T.pr) basicStep(T, sI + 1, o === 0);
+  if (T.vst && sI + 1 === T.vst.l) vstStep(T);
   if (T.kind === "basic" ? T.used >= KINDS.basic.first && (T.used - KINDS.basic.first) % KINDS.basic.step === 0 : T.since >= 10 || T.used === kindMin(T)) refit(bank, T); // 每 10 题重新拟合；基础测试从第 15 题起每 5 题
   return true;
 }
@@ -225,10 +229,31 @@ function basicStep(T, l, ok) {
   P.c = c;
 }
 
+// 进阶测试逐级测（创始人 2026-12-16 定，照 VST）：从第 1 级往上，每级先出 3 题；3 题全对 = 全会、全不对 = 全不会，进下一级；
+// 有对有错补到 5 题；5 题 5 对或 0～1 对算定了，2～4 对再补到 10 题。这一级认识率 = (答对 − 答错 ÷ 3) ÷ 题数（四选一蒙对 1/4：每蒙错 3 题约蒙对 1 题，扣掉）。
+// 连续两级认识率 ≤ 20% 就停，后面的级算 0。不出易猜题（pool 已去掉 leak）
+export const vstRate = c => { const n = c.reduce((x, y) => x + y, 0); if (!n) return 0; const ok = c[0] + c[3], bad = c[1] + c[4]; return Math.max(0, Math.min(1, (ok - bad / 3) / n)); };
+function vstStep(T) {
+  const V = T.vst, c = T.segs[V.l - 1].cnt, n = c.reduce((x, y) => x + y, 0), ok = c[0] + c[3];
+  if (n < V.need) return;
+  if (V.need === 3 && ok > 0 && ok < 3) { V.need = 5; return; }
+  if (V.need === 5 && ok >= 2 && ok <= 4) { V.need = 10; return; }
+  vstEnd(T);
+}
+function vstEnd(T) {
+  const V = T.vst, r = vstRate(T.segs[V.l - 1].cnt); V.lv.push([V.l, +r.toFixed(3)]);
+  V.low = r <= 0.2 ? V.low + 1 : 0;
+  if (V.low >= 2 || V.l >= T.segs.length) { V.done = true; return; }
+  V.l++; V.need = 3;
+}
+// 进度条用：估计还要几题（这一级剩下的 + 再测一级）
+export const vstLeft = T => { const V = T.vst; if (!V || V.done) return 0; const n = T.segs[V.l - 1].cnt.reduce((x, y) => x + y, 0); return Math.max(0, V.need - n) + 3 * (2 - V.low); };
+
 // ---------- 结果 ----------
 export function result(bank, T) {
   refit(bank, T);
   const segs = T.segs.map((u, i) => { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); const s = bank.segs[i]; return { a: s.a, b: s.b, N: u.ws.length, F: s.full ?? u.ws.length, n: u.cnt.reduce((x, y) => x + y, 0), p: +m.mean.toFixed(4), sd: +Math.sqrt(m.var).toFixed(4) }; });
+  if (T.vst) segs.forEach((g, i) => { const c = T.segs[i].cnt; if (g.n) { g.p = +vstRate(c).toFixed(4); g.sd = +Math.sqrt(Math.max(0.0025, g.p * (1 - g.p)) / g.n).toFixed(4); } else { g.p = 0; g.sd = 0; } }); // 进阶：直接用每级的比例，没测到的级算 0
   // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
   let est = 0, v = 0, ex = 0, vx = 0; segs.forEach(s => { est += s.N * s.p; v += s.N * s.sd; ex += s.F * s.p; vx += s.F * s.sd; });
   // 两种口径（教研 2026-12-16，开发种子定）：A = 只算题库范围内的词族；B = 每级估计认识率 × 这一级可测词族总数（含范围外，按级外推）。
@@ -236,7 +261,7 @@ export function result(bank, T) {
   const A = { est: Math.round(est), lo: Math.max(0, Math.round(est - 1.645 * v)), hi: Math.min(bank.total, Math.round(est + 1.645 * v)), total: bank.total };
   const B = { est: Math.round(ex), lo: Math.max(0, Math.round(ex - 1.645 * vx)), hi: Math.min(bank.totalFull ?? bank.total, Math.round(ex + 1.645 * vx)), total: bank.totalFull ?? bank.total };
   // 范围：各级误差按完全相关算太宽（进阶覆盖约 98%），进阶和词库测试的半宽乘 rangeK（开发种子拟合到诚实型覆盖约 90%）；基础测试不缩
-  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1, hw = 1.645 * vx * (T.kind === "basic" ? (T.opt.basicRangeK ?? OPT.basicRangeK) : (T.opt.rangeK ?? OPT.rangeK));
+  const k = T.kind === "basic" ? (T.opt.basicShrink ?? OPT.basicShrink) : 1, hw = T.vst ? 1.645 * Math.sqrt(segs.reduce((t, g) => t + (g.F * g.sd) ** 2, 0)) : 1.645 * vx * (T.kind === "basic" ? (T.opt.basicRangeK ?? OPT.basicRangeK) : (T.opt.rangeK ?? OPT.rangeK)); // 进阶逐级测：各级独立
   const out = { alg: ALGORITHM, kind: T.kind, est: Math.round(ex * k), lo: Math.max(0, Math.round((ex - hw) * k)), hi: Math.min(B.total, Math.round((ex + hw) * k)), total: B.total, a: A, ext: B,
     segs, th: { a: T.th.a.map(x => +x.toFixed(4)), b: T.th.b.map(x => +x.toFixed(4)) }, cv: T.cv.map(x => +x.toFixed(4)), guess: +guessRate(T).toFixed(3), fastShare: +(T.fast / Math.max(1, T.n)).toFixed(3),
     low: isLow(T), n: T.n, used: T.used, unsure: T.unsure, sec: Math.round(T.sec) };

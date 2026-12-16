@@ -2063,6 +2063,7 @@ function testPct(cur) {
   if (cur.kind === "book") E = T.budget;
   else if (low) E = K.cap;
   else if (cur.kind === "basic") E = Math.max(K.target ?? K.min, used + (K.step || 5));
+  else if (T.vst) E = used + V21.vstLeft(T); // 进阶逐级测：已答 + 这一级剩下的 + 再一级
   else E = K.min;
   return Math.min(98, Math.round(used / Math.max(1, E) * 100));
 }
