@@ -168,7 +168,11 @@ export function next(bank, T) {
     while (T.firstPass < U.length) { const u = U[T.firstPass]; const left = u.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)); const done = u.pool.filter(w => T.ans.has(w)).length;
       if (done >= 2 || !left.length || (u.fp || 0) >= 2) { T.firstPass++; continue; } u.fp = (u.fp || 0) + 1; return bank.by.get(left[Math.floor(T.r() * left.length)]); }
   }
-  if (T.vst) { while (!T.vst.done) { const left = leftOf(T, T.vst.l); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); vstEnd(T); } return null; }
+  if (T.vst) {
+    while (!T.vst.done && !T.vst.alloc) { const left = leftOf(T, T.vst.l); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); vstEnd(T); }
+    if (T.vst.alloc) { const l = vstPick(bank, T); if (l) { const left = leftOf(T, l); return bank.by.get(left[Math.floor(T.r() * left.length)]); } }
+    return null;
+  }
   const P = T.pr;
   if (P) { const it = basicPick(bank, T); if (it) return it; }
   let best = -1, bs = -1;
@@ -188,7 +192,7 @@ export function answer(bank, T, item, o, sec) {
   if (T.units) { for (const u of T.units) if (u.sc.has(sI) && u.ws.includes(item.w)) { u.cnt[c]++; u.sc.get(sI)[c]++; break; } }
   ++T.since;
   if (T.pr) basicStep(T, sI + 1, o === 0);
-  if (T.vst && sI + 1 === T.vst.l) vstStep(T);
+  if (T.vst && !T.vst.alloc && sI + 1 === T.vst.l) vstStep(T);
   if (T.kind === "basic" ? T.used >= KINDS.basic.first && (T.used - KINDS.basic.first) % KINDS.basic.step === 0 : T.since >= 10 || T.used === kindMin(T)) refit(bank, T); // 每 10 题重新拟合；基础测试从第 15 题起每 5 题
   return true;
 }
@@ -244,18 +248,41 @@ function vstStep(T) {
 }
 function vstEnd(T) {
   const V = T.vst, r = vstRate(T.segs[V.l - 1].cnt); V.lv.push([V.l, +r.toFixed(3)]);
-  if (V.l >= V.s0) V.low = r <= 0.2 ? V.low + 1 : 0;
-  if (V.low >= 2 || V.l >= T.segs.length) { V.done = true; return; }
+  if (V.l >= V.s0) {
+    if (r > 0.2) { V.low = 0; V.extra = null; } // 往上复核时这一级还有认识的：接着正常往上测
+    else { V.low++; if (V.extra != null) V.extra--; else if (V.low >= 2) V.extra = 2; }
+  }
+  if (V.extra === 0 || V.l >= T.segs.length) { V.alloc = true; return; } // 第一轮结束，进入补题
   V.l++; V.need = V.l < V.s0 ? 1 : 3;
 }
+// 第二轮：补题（创始人 2026-12-16 定）。第一轮逐级测完后：
+// ① 拿全部作答拟合认识率曲线；某一级的比例和曲线差得超出它题数能解释的范围（> 2.5 倍标准误）= 可疑：这一级之前的题作废，重出 10 道新词（最多重测 2 次）
+// ② 其余的题出在「最拿不准」的级：每级的不确定度按 (答对 + 2×曲线值) ÷ (题数 + 2) 算（只用于分配题目和范围，结果仍只用这一级自己的题）
+// ③ 整体误差（90%）≤ ADV.target 个词族就停，最多 ADV.cap 题
+export const ADV = { target: 500, cap: 120, reN: 10, reMax: 2, flagZ: 2.5, k: 2 };
+const lvN = u => u.cnt.reduce((x, y) => x + y, 0);
+function lvVar(bank, T, i) { const u = T.segs[i], n = lvN(u); if (!n) return 0; const c = curveAt(T.cv, bank.mid[i]), ok = u.cnt[0] + u.cnt[3] - (u.cnt[1] + u.cnt[4]) / 3, p = Math.max(0, Math.min(1, (ok + ADV.k * c) / (n + ADV.k))); return p * (1 - p) / n; }
+export function vstHw(bank, T) { let v = 0; T.segs.forEach((u, i) => { v += (u.F ** 2) * lvVar(bank, T, i); }); return 1.645 * Math.sqrt(v); }
+function vstPick(bank, T) {
+  const V = T.vst; refit(bank, T);
+  for (const [i, u] of T.segs.entries()) if (u.reNeed && lvN(u) < u.reNeed && leftOf(T, i + 1).length) return i + 1; // 重测中的级先补满
+  for (const [i, u] of T.segs.entries()) { const n = lvN(u); if (n < 3 || (u.re || 0) >= ADV.reMax || leftOf(T, i + 1).length < ADV.reN) continue;
+    const c = curveAt(T.cv, bank.mid[i]), p = vstRate(u.cnt), se = Math.sqrt(Math.max(c * (1 - c), 0.05) / n);
+    if (Math.abs(p - c) > ADV.flagZ * se) { u.old = (u.old || new Array(NC).fill(0)).map((x, k) => x + u.cnt[k]); u.cnt = new Array(NC).fill(0); u.re = (u.re || 0) + 1; u.reNeed = ADV.reN; return i + 1; } }
+  if (T.used >= ADV.cap || vstHw(bank, T) <= ADV.target) { V.done = true; return null; }
+  let best = 0, bs = -1;
+  T.segs.forEach((u, i) => { const n = lvN(u); if (!n || !leftOf(T, i + 1).length) return; const g = (u.F ** 2) * lvVar(bank, T, i) / (n + 1); if (g > bs) { bs = g; best = i + 1; } });
+  if (!best) V.done = true;
+  return best || null;
+}
 // 进度条用：估计还要几题（这一级剩下的 + 再测一级）
-export const vstLeft = T => { const V = T.vst; if (!V || V.done) return 0; const n = T.segs[V.l - 1].cnt.reduce((x, y) => x + y, 0); return Math.max(0, V.need - n) + 3 * (2 - V.low); };
+export const vstLeft = T => { const V = T.vst; if (!V || V.done) return 0; if (V.alloc) return Math.max(1, Math.min(ADV.cap - T.used, Math.round(T.used * 0.3))); const n = T.segs[V.l - 1].cnt.reduce((x, y) => x + y, 0); return Math.max(0, V.need - n) + 3 * (2 - V.low) + 20; };
 
 // ---------- 结果 ----------
 export function result(bank, T) {
   refit(bank, T);
   const segs = T.segs.map((u, i) => { const m = moments(postW(u.m0, u.cnt, T.th, T.opt)); const s = bank.segs[i]; return { a: s.a, b: s.b, N: u.ws.length, F: s.full ?? u.ws.length, n: u.cnt.reduce((x, y) => x + y, 0), p: +m.mean.toFixed(4), sd: +Math.sqrt(m.var).toFixed(4) }; });
-  if (T.vst) segs.forEach((g, i) => { const c = T.segs[i].cnt; if (g.n) { g.p = +vstRate(c).toFixed(4); g.sd = +Math.sqrt(Math.max(0.0025, g.p * (1 - g.p)) / g.n).toFixed(4); } else { g.p = 0; g.sd = 0; } }); // 进阶：直接用每级的比例，没测到的级算 0
+  if (T.vst) segs.forEach((g, i) => { const c = T.segs[i].cnt; if (g.n) { g.p = +vstRate(c).toFixed(4); g.sd = +Math.sqrt(lvVar(bank, T, i)).toFixed(4); } else { g.p = +curveAt(T.cv, bank.mid[i]).toFixed(4); g.sd = 0; } }); // 进阶：测到的级只用这一级自己的题（作废的不算）；没测到的高级别用认识率曲线估
   // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
   let est = 0, v = 0, ex = 0, vx = 0; segs.forEach(s => { est += s.N * s.p; v += s.N * s.sd; ex += s.F * s.p; vx += s.F * s.sd; });
   // 两种口径（教研 2026-12-16，开发种子定）：A = 只算题库范围内的词族；B = 每级估计认识率 × 这一级可测词族总数（含范围外，按级外推）。
