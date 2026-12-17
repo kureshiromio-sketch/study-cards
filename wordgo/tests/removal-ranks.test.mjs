@@ -17,7 +17,7 @@ const rec = { kind: "adv", segs, cv: [Math.log(7500), 2], log: [["intern", 1, 5]
 const words = ["nostalgia", "lavender", "intern", "north", "unranked phrase"];
 
 assert.equal(bank.itemOf("lavender"), null);
-assert.equal(lookup("lavender").r, 5260); // 2026-12-17 第三类挪级以后第 6 级重排，5261 → 5260
+assert.equal(lookup("lavender").r, 5249); // 2026-12-17 归错级别的词处理后第 6 级重排（apply-mislevel.mjs），5261 → 5249
 assert.equal(lookup("northward"), lookup("north"));
 assert.equal(lookup("unranked phrase"), null);
 assert.equal(lookup("nostalgia"), bank.itemOf("nostalgia"));
