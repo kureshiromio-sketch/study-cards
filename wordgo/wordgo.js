@@ -2078,7 +2078,7 @@ function loadBank(L = curLang) {
     if (L === "en") {
       const r = await fetch("data/en-families.json"); if (!r.ok) throw new Error($t("loadBank.k08yrp") + r.status + "）");
       const F = await r.json(); rep = F.rep || {}; levelN = F.levelN || null;
-      items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10]] : null, leak: f[11] ? 1 : 0 }));
+      items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0 }));
     } else {
       const ws = dict.pools.flat().map(w => dict.byWord.get(w)).filter(Boolean).sort((a, b) => a.rank - b.rank);
       items = ws.map((e, i) => { const h = String(e.w).split(L === "ja" ? "|" : "#")[0];

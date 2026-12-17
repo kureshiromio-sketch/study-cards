@@ -68,11 +68,17 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   const r0 = E.result(bank, T);
   ok("V19 按级外推：总数 = 每级可测词族数之和，估计不小于只算范围内的", r0.ext && r0.ext.total === F.levelN.reduce((a, b) => a + b, 0) && r0.ext.est >= r0.est && r0.ext.lo <= r0.ext.est && r0.ext.hi >= r0.ext.est, JSON.stringify(r0.ext)); }
 { const it0 = bank.list.find(x => x.d); const r = C.rng(5); const o = E.options(bank, it0, r);
-  ok("V20 出题用题库的固定干扰项（d1 或 d2 整组）", o && (it0.d[0].every(x => o.opts.includes(E.noPos(x))) || it0.d[1].every(x => o.opts.includes(E.noPos(x)))) && o.opts.includes(E.noPos(it0.sense)));
+  const pool0 = new Set(it0.d.flat().map(E.noPos));
+  ok("V20 出题从题库的干扰项池里抽 3 个（加正确项共 4 个）", o && o.opts.length === 4 && o.opts.includes(E.noPos(it0.sense)) && o.opts.filter(x => x !== E.noPos(it0.sense)).every(x => pool0.has(x)));
+  { const big = { ...it0, d: [["n. 甲", "n. 乙", "n. 丙"], ["n. 丁", "n. 戊", "n. 己"], ["n. 庚", "n. 辛", "n. 壬", "n. 癸"]] }; const seen = new Set(), used = new Set(); const r2 = C.rng(11);
+    for (let i = 0; i < 200; i++) { const q = E.options(bank, big, r2); const ds = q.opts.filter(x => x !== q.right).sort(); seen.add(ds.join()); ds.forEach(x => used.add(x)); }
+    const a1 = E.options(bank, big, C.rng(7)), a2 = E.options(bank, big, C.rng(7));
+    ok("V20b 10 个干扰项每次随机抽 3 个：组合多变、10 个都会用到；同一种子结果相同", seen.size > 30 && used.size === 10 && JSON.stringify(a1) === JSON.stringify(a2), `组合 ${seen.size}，用到 ${used.size}`); }
   { let pos = 0; for (let i = 0; i < 300; i++) { const it = bank.list[i * 7 % bank.list.length]; const q = E.options(bank, it, r); if (q && q.opts.concat(q.right).some(x => /^[a-z]+\./.test(x))) pos++; }
     ok("V25 选项和正确项都不带词性缩写（adj. n. v. …），四个选项仍互不相同", pos === 0 && new Set(o.opts).size === 4 && E.noPos("adj. 包容的") === "包容的", `带词性 ${pos}`); }
-  const bad = { ...it0, d: [[it0.sense, "a", "b"], it0.d[1]] }; let all2 = true; for (let i = 0; i < 20; i++) { const q = E.options(bank, bad, r); if (!q || q.group !== 2) all2 = false; }
-  ok("V21 一组不合格（含正确项）时总用另一组；两组都不合格就跳过", all2 && E.options(bank, { ...it0, d: [[it0.sense, "a", "b"], ["x", "x", "y"]] }, r) === null); }
+  const bad = { ...it0, d: [[it0.sense, "n. 甲", "n. 甲"], ["n. 乙乙", "n. 乙乙丙"], ["n. 丁"]] }; let okBad = true;
+  for (let i = 0; i < 50; i++) { const q = E.options(bank, bad, r); const ds = q ? q.opts.filter(x => x !== q.right) : []; if (!q || ds.length !== 3 || !ds.includes("甲") || !ds.includes("丁") || ds.includes("乙乙") === ds.includes("乙乙丙")) okBad = false; }
+  ok("V21 池里不合格的（和正确项相同、重复、互相重叠）跳过换下一个；凑不满 3 个就跳过这题", okBad && E.options(bank, { ...it0, d: [[it0.sense, "n. 甲", "n. 甲"], ["n. 乙乙", "n. 乙乙丙"], []] }, r) === null); }
 { const Ta = run("adv", 31, 5000), Tb = run("basic", 32, 5000); const ra = E.result(bank, Ta), rb = E.result(bank, Tb);
   ok("V22 进阶给用户看的是按级外推（B），另存只算范围内的（A）", ra.est === ra.ext.est && ra.a.est <= ra.est && ra.total === ra.ext.total, JSON.stringify({ e: ra.est, a: ra.a.est }));
   ok("V24 进阶的范围 = B 的半宽 × rangeK（0.668）", E.OPT.rangeK === 0.668 && (ra.ext.lo === 0 || Math.abs((ra.est - ra.lo) - (ra.ext.est - ra.ext.lo) * 0.668) <= 2) && Math.abs((ra.hi - ra.est) - (ra.ext.hi - ra.ext.est) * 0.668) <= 2, JSON.stringify({ lo: ra.lo, hi: ra.hi, x: ra.ext }));
