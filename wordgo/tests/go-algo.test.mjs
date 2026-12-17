@@ -114,12 +114,12 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
 { const wide = A.build(bank, sampleCells(1, l => (l < 5 ? 0 : 3), 81)), narrowF = new Map(bank.list.filter((it, i) => i % 2 === 0).map(it => [it.w, lv(it.w) < 5 ? 0 : 3])), narrow = A.build(bank, narrowF), one = A.build(bank, narrowF, { prm: { ...A.GO, one: 500 } });
   const a = A.startGroup(wide, C.rng(1)), b = A.startGroup(narrow, C.rng(1)), c = A.startGroup(one, C.rng(1));
   ok("G25 边界题一组 2 道，位置在 0～9、不重复；「范围收窄后减到 1 道」这个开关现在没开，打开后才减", a.length === 2 && b.length === 2 && c.length === 1 && A.estimate(narrow).hw <= 500 && [...a, ...b, ...c].every(i => i >= 0 && i < 10) && new Set(a).size === 2, `${A.estimate(wide).hw} / ${A.estimate(narrow).hw}`); }
-{ // 「几乎都不认识的地方边界题最多占一成」这个开关（现在没开）：5,000 名以前全对，5,001～9,000 名四成对，9,001～11,000 名全不认识，再往后没出过题
+{ // 认识不到四分之一的地方，边界题合起来最多占两成（GO.far、GO.farShare）：5,000 名以前全对，5,001～9,000 名四成对，9,001～11,000 名全不认识，再往后没出过题
   const first = new Map([...sampleCells(3, (l, w, r) => (l < 5 ? 0 : l < 9 ? (r() < 0.4 ? 0 : 3) : 3), 91)].filter(([w]) => lv(w) < 11));
   const share = (S, n = 1500) => { const r = C.rng(5); let far = 0; for (let i = 0; i < n; i++) { const x = A.pick(S, { k: 0, bad: 0, probeAt: [0] }, r); if (x.probe && rate(S, rk(x.w), x.cl) < A.GO.far) far++; } return far / n; };
-  const off = share(A.build(bank, first)), on = share(A.build(bank, first, { prm: { ...A.GO, farShare: 0.1 } }));
-  const onlyFar = A.build(bank, first, { prm: { ...A.GO, farShare: 0.1 }, can: it => !it.leak && lv(it.w) >= 12 }), x = A.pick(onlyFar, { k: 0, bad: 0, probeAt: [0] }, C.rng(6));
-  ok("G27 开关打开后：认识率不到 5% 的地方边界题占一成左右（不是不出）；不开时照分量抽，占得多得多；别处都没词可出时照样出", off > 0.3 && on > 0.06 && on < 0.14 && x && x.probe === 1 && lv(x.w) >= 12, `不开 ${off.toFixed(2)}，打开 ${on.toFixed(2)}`); }
+  const off = share(A.build(bank, first, { prm: { ...A.GO, farShare: 0 } })), on = share(A.build(bank, first));
+  const onlyFar = A.build(bank, first, { can: it => !it.leak && lv(it.w) >= 12 }), x = A.pick(onlyFar, { k: 0, bad: 0, probeAt: [0] }, C.rng(6));
+  ok("G27 认识不到四分之一的地方边界题占两成左右（不是不出）；不限（farShare 写 0）时照分量抽，占得多得多；别处都没词可出时照样出", A.GO.far === 0.25 && A.GO.farShare === 0.2 && off > 0.3 && on > 0.15 && on < 0.25 && x && x.probe === 1 && lv(x.w) >= 12, `不限 ${off.toFixed(2)}，现在 ${on.toFixed(2)}`); }
 
 // ---- 第一次作答表 ----
 { const recs = [{ completedAt: 200, obs: "b\t1\t2\nc\t0\t3", pre: "a\t0\t1" }, { completedAt: 100, obs: "a\t3\t1\nb\t0\t2\t释义\t\t123" }]; const m = A.firstAnswers(recs, [["c", 3, 1], ["d", 2, 1, 0], ["d", 0, 1]]);
