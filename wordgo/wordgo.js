@@ -3350,7 +3350,7 @@ function goEval(bank) {
 // 学词题：按词频从最常用往下找，第一个没出过、没标认识、曲线估计认识率 ≤ G.tgt 的词（tgt 每组按这一组学词题错了几个调：少于 3 个就 −0.05，多于 5 个就 +0.05）
 // 测边界题：每组 GO_PROBE 道，曲线认识率在 GO_BAND 里的几级随机一级、级里随机一个词（只有这些题和摸底的题算进重新估词汇量）
 const GO_PROBE = 2, GO_BAND = [0.2, 0.8], GO_TGT = [0.6, 0.3, 0.85];
-const goCurve = bank => { const rec = goRecent("adv", bank) || goRecent("basic", bank); return rec?.cv ? (r => V21.curveAt(rec.cv, r)) : null; };
+const goCurve = bank => { const rec = goRecent("adv", bank) || goRecent("basic", bank) || v3Tests().find(r => r.kind === "adv" || r.kind === "basic"); // 题库换过：用最近一条记录的曲线（按词频名次，换题库影响不大） return rec?.cv ? (r => V21.curveAt(rec.cv, r)) : null; };
 function goLearnPick(bank) {
   const G = go, pc = goCurve(bank); if (!pc) return null; const K = knownInfo(), t = G.tgt ?? GO_TGT[0];
   for (const it of bank.list) { if (G.seen[it.w] || it.leak || K.prog.get(it.w)?.known) continue; if (pc(it.r) <= t) return it; }
@@ -3402,7 +3402,7 @@ async function goView(g) {
   if (!banks[curLang]) { loading($t("testView.k1ay89")); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}<br><button id="bank-retry" style="margin-top:12px">${$t("testView.k0lswd")}</button></div>`; $("#bank-retry")?.addEventListener("click", () => route()); return; } if (g !== view.gen) return; }
   const bank = bankNow();
   if (!go || go.owner !== ownerKey() || go.lang !== curLang) go = goLoad();
-  if (go.bank && go.bank !== bank.hash) { go.phase = null; go.elog = []; go.T = null; } // 题库换了：摸底重来（已答过的词照旧不再出）
+  if (go.bank && go.bank !== bank.hash && (go.phase === "basic" || go.phase === "adv")) { go.phase = null; go.elog = []; go.T = null; } // 题库换了：摸底做到一半的那一步重来；已经摸完底的不重新摸底（曲线用最近一条记录的，见 goCurve）
   go.bank = bank.hash;
   Object.defineProperty(go, "r", { value: C.rng((go.seed ^ (go.alog.length * 2654435761)) >>> 0 || 1), enumerable: false, writable: true, configurable: true });
   if (!go.phase) { go.phaseAt = Date.now(); go.phase = goRecent("adv", bank) ? "edge" : goRecent("basic", bank) ? "adv" : "basic"; goParams(bank); goSave(); }
@@ -3436,7 +3436,7 @@ function goShowItem() {
     if (card.dataset.done || go !== G || g.items[g.i] !== x) return; card.dataset.done = 1;
     const sec = Math.round((performance.now() - t0) / 100) / 10;
     if (!x.rev) { // 第一次作答：算进词汇量，记学习进度
-      G.seen[it.w] = 1; G.alog.push(x.eng || x.probe ? [it.w, o, sec] : [it.w, o, sec, 0]); // 第 4 项 0 = 学词题（按词频挑的，不算进重新估词汇量） if (G.alog.length > GO_KEEP * 2) G.alog = G.alog.slice(-GO_KEEP);
+      G.seen[it.w] = 1; G.alog.push(x.eng || x.probe ? [it.w, o, sec] : [it.w, o, sec, 0]); // 第 4 项 0 = 学词题（按词频挑的，不算进重新估词汇量）；全部保留，不截断（测试算法线程的新算法要全部第一次作答）
       G.ansX[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r };
       if (x.eng) { G.elog.push([it.w, o, sec]); V21.answer(bank, goEngine(bank), it, o, sec); }
       g.nNew++; G.sinceEval++;
