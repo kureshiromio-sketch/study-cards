@@ -3809,7 +3809,7 @@ const goKnown = bank => { const out = new Set(); for (const [w, p] of knownInfo(
 // 下一组：先出要复习的错词，再出 GO_GRP 个新词（新词在出的时候才挑，摸底时由测验引擎挑）
 function goNewGroup() {
   const G = go; G.gno++;
-  const rev = Object.entries(G.wrong).filter(([, x]) => x.g < G.gno && x.left > 0).sort((a, b) => a[1].g - b[1].g).slice(0, GO_REV).map(([w]) => w); // 一组前最多复习 GO_REV 个（先出早的），没轮到的留到下一组
+  const rev = []; G.wrong = {}; // 错词不再在后面的组里复习（创始人 2026-12-18：复习不放在刷词里，错词去精准学习） // 一组前最多复习 GO_REV 个（先出早的），没轮到的留到下一组
   for (const w of rev) G.wrong[w].left--;
   G.grp = { no: G.gno, items: rev.map(w => ({ w, rev: 1 })), i: 0, nNew: 0, res: [] };
   for (const w of Object.keys(G.wrong)) if (G.wrong[w].left <= 0) delete G.wrong[w];
