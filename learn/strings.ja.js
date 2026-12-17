@@ -537,7 +537,7 @@ export default {
   // learn.js:1189
   "editorPage.k0cf20": "保存されていない下書きを復元しました",
   // learn.js:1193
-  "editorPage.k08arn": "保存されていない変更があります。下書きはこのデバイスに残ります。",
+  "editorPage.k08arn": "保存されていない変更があります。下書きはこの端末に残ります。",
   // learn.js:1198
   "pg.k0k0hc": "{label}（{length}問）",
   // learn.js:1198
@@ -787,7 +787,7 @@ export default {
   // learn.js:1492
   "settingsView.k1dpej": "最初からやり直す",
   // learn.js:1492
-  "settingsView.k1qa0f": "このデバイスにあるDemo版のデータをすべて消去してログアウトし、インストール直後の状態に戻します。クラウド上の記録は残り、ログインすると同期されます。",
+  "settingsView.k1qa0f": "この端末にあるDemo版のデータをすべて消去してログアウトし、インストール直後の状態に戻します。クラウド上の記録は残り、ログインすると同期されます。",
   // learn.js:1492
   "settingsView.k1589w": "キャンセル",
   // learn.js:1509
@@ -799,9 +799,9 @@ export default {
   // learn.js:1534
   "onLogout.k12hok": "ログアウト",
   // learn.js:1534
-  "onLogout.k1wqu8": "未同期の記録が{left}件あります。このデバイスに残り、再度ログインしたときにアップロードされます。",
+  "onLogout.k1wqu8": "未同期の記録が{left}件あります。この端末に残り、再度ログインしたときにアップロードされます。",
   // learn.js:1534
-  "onLogout.k18iml": "ログアウトすると、このデバイスの学習データは消去されます。{p}",
+  "onLogout.k18iml": "ログアウトすると、この端末の学習データは消去されます。{p}",
   // learn.js:1534
   "onLogout.k0vxok": "ログアウト",
   // learn.js:1534
