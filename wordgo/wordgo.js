@@ -3284,10 +3284,10 @@ function brushDone() {
 // ---------- 单词go（创始人 2026-12-17）：边做题边测词汇量边学词 ----------
 // 题型同词汇量测试（单词 + 例句 + 四个意思 +「不确定」「不认识」），不限时。整个题库的词都能出，不限当前词书。
 // 摸底：先按基础测试出题，停了接着按进阶测试出（30 天内做过的就跳过），各存一条测试记录（go: 1），主页词汇量、推荐词书、按结果去除照常能用。
-// 之后：主要出边界附近（估计认识率还不到 GO_EDGE 的最低一级）的词，每组约 3 题出低一级（稍简单），每 GO_EVAL 题用全部第一次作答重新估一次（存一条进阶记录，go: 1）。
+// 之后：学词题按词频从最常用往下挑估计还不会的词，每组 GO_PROBE 道测边界（见 goLearnPick / goProbePick），每 GO_EVAL 题用全部第一次作答重新估一次（存一条进阶记录，go: 1）。
 // 每 GO_GRP 题一组：做完列出答错、不确定、不认识的词，逐个看单词卡；第 k 组做完后，前面各组的错词各再出两次（第 1 组的错词在第 2、3 组后，依此类推），再错重新排两次。
 // 只有每个词第一次作答算进词汇量；第一次答对记成认识（markKnown），答错、不确定、不认识加进要学的词（relearn）。进度存在本机（按账号 + 语言）
-const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_EDGE = 0.85, GO_EASY = 3, GO_KEEP = 800;
+const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_KEEP = 800;
 const goKey = (L = curLang) => lsKey("wg_go", L, ownerKey());
 let go = null;
 function goSave() { if (go) writeLS(goKey(go.lang), go); }
@@ -3336,7 +3336,7 @@ function goFinishPhase(bank) {
 }
 // 重新估一次：用最近 GO_KEEP 个第一次作答，按进阶测试的算法算各级认识率，存一条进阶记录（go: 1）
 function goEval(bank) {
-  const G = go; const rows = G.alog.slice(-GO_KEEP).filter(([w]) => bank.by.get(w)); if (!rows.length) return;
+  const G = go; const rows = G.alog.filter(r => r[3] !== 0 && bank.by.get(r[0])).slice(-GO_KEEP); if (!rows.length) return;
   const T = V21.newTest(bank, "adv", { seed: G.seed });
   for (const [w, o, sec] of rows) V21.answer(bank, T, bank.by.get(w), o, sec);
   const res = V21.result(bank, T);
@@ -3346,16 +3346,24 @@ function goEval(bank) {
   const old = v3Tests().filter(r => r.go && r.kind === "adv" && r.testId !== rec.testId).slice(4).map(r => idOf("wgv", curLang, r.testId)); if (old.length) remove(old); // 重估的记录只留最近 5 条
   knownCache = null; G.sinceEval = 0; G.evalN = (G.evalN || 0) + 1;
 }
-// 边界出题：估计认识率还不到 GO_EDGE 的最低一级；easy = 出它低一级的词
-function goEdgePick(bank, easy) {
-  const G = go, rec = goRecent("adv", bank) || goRecent("basic", bank);
-  const ps = rec ? rec.segs.map(s => s[1]) : bank.segs.map(() => 0.5);
-  const open = i => bank.segs[i] && bank.segs[i].ws.some(w => !G.seen[w] && !bank.by.get(w).leak);
-  let e = ps.findIndex((p, i) => p < GO_EDGE && open(i)); if (e < 0) e = bank.segs.findIndex((s, i) => open(i)); if (e < 0) return null;
-  let l = e; if (easy) { for (let i = e - 1; i >= 0; i--) if (open(i)) { l = i; break; } }
-  else if (go.r() < 0.3) { for (let i = e + 1; i < bank.segs.length; i++) if (open(i)) { l = i; break; } } // 三成出再高一级，跟上进步
-  const left = bank.segs[l].ws.filter(w => !G.seen[w] && !bank.by.get(w).leak);
-  return bank.by.get(left[Math.floor(go.r() * left.length)]);
+// 摸底之后的出题（创始人 2026-12-17：每 10 题里 3～5 个不认识或不确定、词尽量是最常用的，一两道用来测边界；边界按整条认识率曲线找，不看单独某一级）：
+// 学词题：按词频从最常用往下找，第一个没出过、没标认识、曲线估计认识率 ≤ G.tgt 的词（tgt 每组按这一组学词题错了几个调：少于 3 个就 −0.05，多于 5 个就 +0.05）
+// 测边界题：每组 GO_PROBE 道，曲线认识率在 GO_BAND 里的几级随机一级、级里随机一个词（只有这些题和摸底的题算进重新估词汇量）
+const GO_PROBE = 2, GO_BAND = [0.2, 0.8], GO_TGT = [0.6, 0.3, 0.85];
+const goCurve = bank => { const rec = goRecent("adv", bank) || goRecent("basic", bank); return rec?.cv ? (r => V21.curveAt(rec.cv, r)) : null; };
+function goLearnPick(bank) {
+  const G = go, pc = goCurve(bank); if (!pc) return null; const K = knownInfo(), t = G.tgt ?? GO_TGT[0];
+  for (const it of bank.list) { if (G.seen[it.w] || it.leak || K.prog.get(it.w)?.known) continue; if (pc(it.r) <= t) return it; }
+  return null;
+}
+function goProbePick(bank) {
+  const G = go, pc = goCurve(bank);
+  const open = i => bank.segs[i].ws.filter(w => !G.seen[w] && !bank.by.get(w).leak);
+  let band = bank.segs.map((s, i) => i).filter(i => { const p = pc ? pc(bank.mid[i]) : 0.5; return p >= GO_BAND[0] && p <= GO_BAND[1] && open(i).length; });
+  if (!band.length) band = bank.segs.map((s, i) => i).filter(i => open(i).length);
+  if (!band.length) return null;
+  const left = open(band[Math.floor(G.r() * band.length)]);
+  return bank.by.get(left[Math.floor(G.r() * left.length)]);
 }
 // 下一组：先出要复习的错词，再出 GO_GRP 个新词（新词在出的时候才挑，摸底时由测验引擎挑）
 function goNewGroup() {
@@ -3364,6 +3372,13 @@ function goNewGroup() {
   for (const w of rev) G.wrong[w].left--;
   G.grp = { no: G.gno, items: rev.map(w => ({ w, rev: 1 })), i: 0, nNew: 0, res: [] };
   for (const w of Object.keys(G.wrong)) if (G.wrong[w].left <= 0) delete G.wrong[w];
+}
+// 一组做完：按这一组学词题里错了几个（答错、不确定、不认识）调下一组的难度，让每 10 题里大约 3～5 个不会
+function goTune(g) {
+  const L = g.res.filter(r => r[3]); if (L.length < 4) return;
+  const bad = L.filter(r => r[1] !== 0).length * GO_GRP / L.length;
+  const t = go.tgt ?? GO_TGT[0];
+  go.tgt = Math.min(GO_TGT[2], Math.max(GO_TGT[1], bad < 3 ? t - 0.05 : bad > 5 ? t + 0.05 : t));
 }
 function goNextItem(bank) {
   const G = go, g = G.grp;
@@ -3374,12 +3389,14 @@ function goNextItem(bank) {
     for (let n = 0; n < 500; n++) { const it = V21.status(T) ? null : V21.next(bank, T); if (!it) break; if (!G.seen[it.w]) { g.items.push({ w: it.w, eng: 1 }); return it; } V21.skip(T, it); } // 已经答过的词跳过
     goFinishPhase(bank);
   }
-  const it = goEdgePick(bank, g.nNew >= GO_GRP - GO_EASY && G.phase === "edge");
+  g.probeAt ||= (() => { const a = new Set(); while (a.size < GO_PROBE) a.add(Math.floor(G.r() * GO_GRP)); return [...a]; })(); // 这一组哪几题测边界
+  const probe = g.probeAt.includes(g.nNew);
+  const it = probe ? goProbePick(bank) : goLearnPick(bank) || goProbePick(bank);
   if (!it) return null;
-  g.items.push({ w: it.w }); return it;
+  g.items.push({ w: it.w, ...(probe ? { probe: 1 } : {}) }); return it;
 }
 async function goView(g) {
-  setTop("#/", $t("goView.k0qfy1")); setTab("home");
+  setTop("#/"); // 不显示页名：做题页的「第 N 组」标签在顶栏这一行（和学习页一样），有页名会叠在一起 setTab("home");
   if (!(await needDict(g))) return;
   if (dict.missing) { V().innerHTML = `<div class="card hero center">${mascot()}<h2>${$t("testView.k0yt5v")}</h2></div>`; return; }
   if (!banks[curLang]) { loading($t("testView.k1ay89")); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}<br><button id="bank-retry" style="margin-top:12px">${$t("testView.k0lswd")}</button></div>`; $("#bank-retry")?.addEventListener("click", () => route()); return; } if (g !== view.gen) return; }
@@ -3400,7 +3417,7 @@ function goShowItem() {
   let it, q;
   for (;;) {
     it = goNextItem(bank);
-    if (!it) { g.done = 1; goSave(); return goSummary(); }
+    if (!it) { g.done = 1; goTune(g); goSave(); return goSummary(); }
     const field = it.read && G.r() < 0.5 ? "read" : "sense";
     const o = V21.options(bank, it, G.r, field);
     if (o) { q = { ...o, field }; break; }
@@ -3408,8 +3425,10 @@ function goShowItem() {
   }
   const x = g.items[g.i], tot = g.items.filter(y => y.rev).length + GO_GRP, at = g.i;
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
+  // 只出句子、单词在句子里加粗（创始人 2026-12-17：看整句帮助在语境里记，不把单词当孤立的个体记）；句子里找不到这个词时照旧单词在上、句子在下
+  const sh = it.sent ? sentHTML(it.sent, it.w) : "";
   V().innerHTML = `<div class="meta-row"><span class="tag">${x.rev ? $t("goShowItem.k1ibdn") : $t("goShowItem.k10iej", { no: g.no })}</span><span class="muted">${at + 1} / ${tot}</span></div><div class="progress"><div style="width:${(at / tot * 100).toFixed(1)}%"></div></div>
-    <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
+    <div class="card test-card">${sh.includes("<b>") ? `<div class="go-sent">${sh}</div>` : `<div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sh}</div>` : ""}`}
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="rate2"><button data-o="2" class="ghost">${$t("showTestItem.k11xa5")}</button><button data-o="3" class="ghost">${$t("showTestItem.k046iw")}</button></div></div>`;
   const t0 = performance.now(), card = $(".test-card");
@@ -3417,14 +3436,14 @@ function goShowItem() {
     if (card.dataset.done || go !== G || g.items[g.i] !== x) return; card.dataset.done = 1;
     const sec = Math.round((performance.now() - t0) / 100) / 10;
     if (!x.rev) { // 第一次作答：算进词汇量，记学习进度
-      G.seen[it.w] = 1; G.alog.push([it.w, o, sec]); if (G.alog.length > GO_KEEP * 2) G.alog = G.alog.slice(-GO_KEEP);
+      G.seen[it.w] = 1; G.alog.push(x.eng || x.probe ? [it.w, o, sec] : [it.w, o, sec, 0]); // 第 4 项 0 = 学词题（按词频挑的，不算进重新估词汇量） if (G.alog.length > GO_KEEP * 2) G.alog = G.alog.slice(-GO_KEEP);
       G.ansX[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r };
       if (x.eng) { G.elog.push([it.w, o, sec]); V21.answer(bank, goEngine(bank), it, o, sec); }
       g.nNew++; G.sinceEval++;
-      if (o === 0) markKnown(it.w); else relearn(it.w);
+      if (o === 0) markKnown(it.w); // 答错的词先不动学习进度：结束时列清单，用户删掉不要的，其余加入待复习（goEndList）
     }
-    if (o !== 0) G.wrong[it.w] = { g: g.no, left: 2 }; // 错了（含复习时又错）：之后两组各再出一次
-    g.res.push([it.w, o, x.rev ? 1 : 0]); g.i++;
+    if (o !== 0) { G.wrong[it.w] = { g: g.no, left: 2 }; (G.endW ||= {})[it.w] = 1; } // 错了（含复习时又错）：之后两组各再出一次
+    g.res.push([it.w, o, x.rev ? 1 : 0, !x.rev && !x.eng && !x.probe ? 1 : 0]); g.i++; // 第 4 项 1 = 学词题
     if (G.phase === "edge" && G.sinceEval >= GO_EVAL) goEval(bank);
     goSave();
     $$("button", card).forEach(y => { y.disabled = true; if (y.dataset.i != null && q.opts[+y.dataset.i] === q.right) y.classList.add("right"); });
@@ -3453,9 +3472,27 @@ function goSummary() {
   V().onclick = ev => { const r = ev.target.closest(".rl-row"); if (r) openWordSheet(r); };
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
   $("#go-next").onclick = () => { sfx("click"); nextGrp(); };
-  $("#go-home").onclick = () => { sfx("click"); goBack("#/"); };
+  $("#go-home").onclick = () => { sfx("click"); goEndList(); };
   $("#go-rm")?.addEventListener("click", () => { location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
   $("#go-cards")?.addEventListener("click", () => { V().onclick = null; goCards(bad, 0, nextGrp); });
+}
+// 结束：列出这次刷过的所有错题（创始人 2026-12-17），可以删掉不要的，其余加入待复习
+function goEndList() {
+  const G = go; const ws = Object.keys(G.endW || {}).filter(w => entry(w));
+  if (!ws.length) { G.endW = {}; goSave(); goBack("#/"); return; }
+  document.body.classList.add("studying"); window.scrollTo(0, 0);
+  const draw = () => {
+    const left = ws.filter(w => G.endW[w]);
+    V().innerHTML = `<div class="meta-row"><span class="tag">${$t("draw.k1f421")}</span><span class="muted">${left.length}</span></div>\n      <div class="card rl-card">${ws.map(w => `<div class="rl-row go-end-row${G.endW[w] ? "" : " off"}" data-k="${esc(w)}"><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span><button class="icon-btn go-del" data-w="${esc(w)}" aria-label="${G.endW[w] ? $t("draw.k1t2vi") : $t("draw.k13bnw")}">${G.endW[w] ? "×" : "↺"}</button></div>`).join("")}</div>\n      <div class="go-acts rl-nav"><button id="go-due" class="big" ${left.length ? "" : "disabled"}>${$t("draw.k09hw9", { length: left.length })}</button></div>`;
+    V().onclick = ev => { const d = ev.target.closest(".go-del"); if (!d) return; ev.stopPropagation(); const w = d.dataset.w; G.endW[w] = G.endW[w] ? 0 : 1; goSave(); draw(); };
+    $("#go-due").onclick = () => {
+      sfx("click"); const keep = ws.filter(w => G.endW[w]), now = Date.now();
+      for (const w of keep) { const p = progOf(w); put("wgw", idOf("wgw", curLang, w), { n: p?.n || 1, iv: 0, ef: p?.ef || 2.5, lap: p?.lap || 0, first: p?.first || now, due: now }); } // 待复习 = 没掌握、不是重新学的新词、已到期
+      knownCache = null; G.endW = {}; goSave(); V().onclick = null;
+      toast($t("onclick.k12s20", { length: keep.length })); goBack("#/");
+    };
+  };
+  draw();
 }
 // 错词逐个看单词卡（同学习段的卡片）
 function goCards(ws, i, then) {
