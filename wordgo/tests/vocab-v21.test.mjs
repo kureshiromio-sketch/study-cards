@@ -163,6 +163,23 @@ const ownAt = T => { const m = {}; for (const [w] of E.ownLog(T)) { const l = Ma
 { const Tb = runBy("basic", 440, half), est = E.result(bank, Tb).est, T = E.newTest(bank, "adv", { seed: 441, midEst: est, prev: Tb }); const r = C.rng(449); let it, pp = 0, back = 0, bad = 0, n = 0;
   while ((it = E.next(bank, T)) && n++ < 500) { const left = E.vstLeft(T, bank), cap = T.pv.on ? 80 : 120; if (!(left >= 1 && left <= cap - T.used)) bad++; const p2 = pp + (100 - pp) / (1 + left); if (p2 < pp) back++; pp = p2; E.answer(bank, T, it, half(Math.ceil(it.r / 1000), r), 3); }
   ok("V47 算进基础的题时的进度条：预计还剩的题数一直在 1 和「离上限还差几题」之间，进度不回退、最后到 90% 以上", !bad && !back && pp > 90, `${T.used} 题 ${pp.toFixed(1)}% bad=${bad}`); }
+// 2026-12-17 进阶：往上停了以后（连续两级认识率 ≤ 20%），更高的级不再出题、按不认识算，补题只出在测过的级里（ADV.far）
+const farSet = (on, low, f) => { const Fr = E.ADV.far, was = { ...Fr }; Fr.on = on; Fr.low = low; try { return f(); } finally { Object.assign(Fr, was); } };
+const advLog = (seed, fb, fa) => { const Tb = runBy("basic", seed, fb), est = E.result(bank, Tb).est, T = E.newTest(bank, "adv", { seed: seed + 1, midEst: est, startLv: Math.floor(est / 1000) - 3, prev: Tb }); const r = C.rng(seed + 9), q = []; let it, n = 0;
+  while ((it = E.next(bank, T)) && n++ < 500) { const l = Math.ceil(it.r / 1000); q.push([l, !!T.vst.alloc]); E.answer(bank, T, it, fa(l, r), 3); } return { Tb, T, R: E.result(bank, T), q, up: T.vst.m.up, M: T.vst.m }; };
+const slip = (L, r) => (L <= 4 ? (r() < 0.12 ? 1 : 0) : L <= 9 ? (r() < 0.5 ? 0 : 3) : r() < 0.3 ? 0 : 3); // 前 4,000 偶尔答错，5～9 级半会，再往上每级还认识三成
+{ const rs = []; for (let s = 0; s < 6; s++) rs.push(advLog(500 + s * 2, guess8, guess8)); for (let s = 0; s < 6; s++) rs.push(advLog(520 + s * 2, slip, slip));
+  const stopped = rs.filter(x => x.up.run >= 2 && x.up.end < 25);
+  ok("V53 往上按规则停了以后：更高的级一题不出、不再有上面的宽段，这些级认识率算 0（题数 0、误差 0），结果 = 停下那一级及以下各级之和", E.ADV.far.on === true && E.ADV.far.low === true && stopped.length >= 8
+    && stopped.every(({ q, up, M, R }) => q.every(([l]) => l <= up.end) && !M.groups.some(ls => ls.some(l => l > up.end)) && R.segs.every((g, i) => i + 1 <= up.end || (g.p === 0 && g.n === 0 && g.sd === 0)) && Math.abs(R.est - Math.round(R.segs.slice(0, up.end).reduce((t, g) => t + g.F * g.p, 0))) <= 1),
+    `${stopped.length} 场按规则停；` + rs.map(x => `${x.T.used} 题停在 ${x.up.run >= 2 ? x.up.end : "—"}`).join(" ")); }
+{ const a = []; for (let s = 0; s < 6; s++) a.push(advLog(540 + s * 2, slip, slip)); const b = farSet(true, false, () => { const o = []; for (let s = 0; s < 6; s++) o.push(advLog(540 + s * 2, slip, slip)); return o; });
+  const more = x => x.q.filter(([, al]) => al), low = x => more(x).filter(([l]) => l < x.M.lo).length;
+  ok("V54 补题只出在测过的级里（不超过停下的那一级）；far.low 关掉时中间以下的级不补题，开着时可以补", a.every(x => more(x).length > 0 && more(x).every(([l]) => x.up.run < 2 || l <= x.up.end)) && a.some(x => low(x) > 0) && b.every(x => low(x) === 0 && more(x).every(([l]) => l >= x.M.lo && (x.up.run < 2 || l <= x.up.end))) && E.ADV.far.low === true,
+    `开着时中间以下补了 ${a.map(low).join("/")} 题，关掉 ${b.map(low).join("/")} 题`); }
+{ const rs = farSet(false, true, () => { const o = []; for (let s = 0; s < 6; s++) o.push(advLog(500 + s * 2, guess8, guess8)); return o; }), st = rs.filter(x => x.up.run >= 2 && x.up.end < 20);
+  ok("V55 far.on 关掉 = 原来的出法：往上停了以后上面仍有宽段、仍出题，没出题的高级别按曲线估（不是 0）", st.length >= 4 && st.every(({ q, up, M, R }) => M.groups.some(ls => ls.some(l => l > up.end)) && q.some(([l]) => l > up.end) && R.segs.some((g, i) => i + 1 > up.end && g.n === 0 && g.p > 0)) && E.ADV.far.on === true,
+    rs.map(x => `${x.T.used} 题停在 ${x.up.run >= 2 ? x.up.end : "—"}，更高处 ${x.q.filter(([l]) => x.up.run >= 2 && l > x.up.end).length} 题`).join(" ")); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;

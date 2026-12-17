@@ -358,6 +358,10 @@ function vstEnd(T) {
 // ③ 最外面才用宽段、少出题：下面剩下的级合成一段，每级 ADV.wide.lowPer 题、最多 ADV.wide.low 题；上面每 ADV.wide.w 级一段，依次出 ADV.wide.up 题。
 //    宽段里的级合在一起算一个认识率（一道题代表一千多个词，所以宽段只放在连续全对 / 连续不认识之外）；再往上没出题的级仍用认识率曲线估
 // 之后进第二轮（vstPick）只补题；补题时宽段整段当一个单位
+// far（2026-12-17）：往上停了以后（连续两级认识率 ≤ 20%），更高的级不再出题、按不认识算（= 2026-12-16 定的「后面的级算 0」），上面的宽段取消，补题只出在测过的级里。
+//   原来上面每 4 级一段先抽 4、3 题：一段 3,600 多个词，对上两三题估计就多出两千多词、成了全场最拿不准的一段，补题几乎全被它吸走
+//   （她 12-17 13:29 那场：80 题里 39 题出在 11,000 以上，6,001–11,000 只有 13 题；12,001–15,000 对 10 错 4 算成 32%，结果 7,277，其中约 1,270 词来自 11,000 以上，只算 11,000 以下是 6,010）。
+//   far.on 关掉 = 原来的出法（上面的宽段照出、可以补题，没出题的高级别按曲线估）；far.low = 补题能不能补到中间以下的级
 //
 // 算进刚做的基础测试的题（创始人 2026-12-17 定，opts.prev，ADV.reuse）：基础测试答过的词不再出，进阶只补每级还缺的题，最多 ADV.reuse.cap 题。
 // ・只在进阶自己逐级测的级（中间和两边）里算数，那里会补够事先定死的题数：中间每级 = max(ADV.mid.n, 基础已有的题 + ADV.reuse.per 道新题)，两边每级补到 ADV.side 题（已经够了就不出）。
@@ -423,7 +427,7 @@ function wideQueue(T) {
   const add = (a, b, per, max) => { const ls = []; for (let l = Math.max(1, a); l <= Math.min(NL, b); l++) ls.push(l); const can = ls.filter(l => leftOf(T, l).length); if (!can.length) return;
     const n = Math.min(max, Math.round(per * ls.length)); if (n <= 0) return; M.groups.push(ls); const ord = shuf(T, can); for (let i = 0; i < n; i++) q.push(ord[i % ord.length]); };
   add(1, (M.dn.end ?? M.lo) - 1, W.lowPer, W.low);
-  W.up.forEach((n, k) => { const a = (M.up.end ?? M.hi) + 1 + k * W.w; add(a, a + W.w - 1, n / W.w, n); });
+  if (!ADV.far.on) W.up.forEach((n, k) => { const a = (M.up.end ?? M.hi) + 1 + k * W.w; add(a, a + W.w - 1, n / W.w, n); });
   return shuf(T, q);
 }
 // 进阶的计分单位：一个级，或合在一起算的一个宽段。v = 这个单位认识率的方差（分配题目和范围用，认识率往曲线靠 ADV.k 题的分量）
@@ -442,8 +446,10 @@ function advUnits(bank, T) {
 // ② 其余的题出在「最拿不准」的级：每级的不确定度按 (答对 + 2×曲线值) ÷ (题数 + 2) 算（只用于分配题目和范围，结果仍只用这一级自己的题）
 // ③ 整体误差（90%）≤ ADV.target 个词族就停，最多 ADV.cap 题（ADV.hard：第一轮和补题都严格不超过；原来重测不受上限管，蒙的人能出到近 200 题）
 // reuse：算进刚做的基础测试的题时（见上面 midInit 前的说明）最多 cap 题、中间每级至少 per 道新题、新旧对不上的门槛 z
-export const ADV = { target: 500, cap: 120, hard: true, reN: 10, reMax: 0, flagZ: 2.5, k: 2, side: 5, mid: { n: 10, span: [-1, 2] }, wide: { low: 8, lowPer: 2, up: [4, 3], w: 4 }, reuse: { cap: 80, per: 5, z: 2.5 } };
+export const ADV = { target: 500, cap: 120, hard: true, reN: 10, reMax: 0, flagZ: 2.5, k: 2, side: 5, mid: { n: 10, span: [-1, 2] }, wide: { low: 8, lowPer: 2, up: [4, 3], w: 4 }, far: { on: true, low: true }, reuse: { cap: 80, per: 5, z: 2.5 } };
 const lvN = u => u.cnt.reduce((x, y) => x + y, 0);
+const noMore = (T, x) => ADV.far.on && !ADV.far.low && !!T.vst?.m && x.ix.every(i => i + 1 < T.vst.m.lo); // far.low 关着：中间以下的级（和下面的宽段）不补题
+const farZero = (T, i) => { const up = T.vst?.m?.up; return ADV.far.on && !!up && up.run >= 2 && i + 1 > up.end; }; // 往上已经按「连续两级 ≤ 20%」停了：更高的级按不认识算
 function lvVar(bank, T, i) { const cnt = advCnt(T, i), n = lvN({ cnt }); if (!n) return 0; const c = curveAt(T.cv, bank.mid[i]), ok = cnt[0] + cnt[3] - (cnt[1] + cnt[4]) / 3, p = Math.max(0, Math.min(1, (ok + ADV.k * c) / (n + ADV.k))); return p * (1 - p) / n; }
 export function vstHw(bank, T) { return 1.645 * Math.sqrt(advUnits(bank, T).reduce((t, x) => t + (x.F ** 2) * x.v, 0)); }
 function vstPick(bank, T) {
@@ -456,7 +462,7 @@ function vstPick(bank, T) {
     if (Math.abs(p - c) > ADV.flagZ * se) { u.old = (u.old || new Array(NC).fill(0)).map((x, k) => x + u.cnt[k]); u.cnt = new Array(NC).fill(0); u.re = (u.re || 0) + 1; u.reNeed = ADV.reN; return i + 1; } }
   if (T.used >= advCap(T) || vstHw(bank, T) <= ADV.target) { V.done = true; return null; }
   let best = 0, bs = -1; const own = i => lvN({ cnt: advCnt(T, i) });
-  for (const x of US) { if (!x.n) continue; const ls = x.ix.filter(i => leftOf(T, i + 1).length); if (!ls.length) continue; const g = (x.F ** 2) * x.v / (x.n + 1);
+  for (const x of US) { if (!x.n || noMore(T, x)) continue; const ls = x.ix.filter(i => leftOf(T, i + 1).length); if (!ls.length) continue; const g = (x.F ** 2) * x.v / (x.n + 1);
     if (g > bs) { bs = g; best = ls.reduce((a, b) => (own(a) <= own(b) ? a : b)) + 1; } } // 宽段：补在段里题最少的级
   if (!best) V.done = true;
   return best || null;
@@ -473,13 +479,13 @@ export const vstLeft = (T, bank = null) => { const V = T.vst; if (!V || V.done) 
 function midLeft(T, bank) {
   const V = T.vst, M = V.m, NL = T.segs.length, room = Math.max(1, advCap(T) - T.used);
   if (!bank) return Math.max(1, Math.min(room, V.alloc ? Math.round(T.used * 0.3) : room));
-  const unit = x => ({ F2: x.F ** 2, n: x.n, pq: x.v * x.n, open: x.n > 0 && x.ix.some(i => leftOf(T, i + 1).length) }); // pq = 认识率 ×（1 − 认识率）
+  const unit = x => ({ F2: x.F ** 2, n: x.n, pq: x.v * x.n, open: x.n > 0 && !noMore(T, x) && x.ix.some(i => leftOf(T, i + 1).length) }); // pq = 认识率 ×（1 − 认识率）
   if (V.alloc) return Math.max(1, allocMore(advUnits(bank, T).map(unit), room));
   const midTodo = V.job === "mid" ? M.hi - V.l : 0, wide = V.job === "wide", lack = (l, need) => Math.max(0, need - lvN(T.segs[l - 1]));
   const sideLv = (s, cur) => (s.done ? 0 : Math.max(cur ? 0 : 1, (cur ? 1 : 2) - s.run)); // 这一边预计还要测几级（不算正在测的这一级）
   const todo = new Map(); if (!wide) todo.set(V.l, V.need); for (let l = V.l + 1; l <= V.l + midTodo; l++) todo.set(l, midNeed(T, l)); // 正在测和预计还要测的级 → 测完时的题数
   if (!M.wq) for (const [s, cur, d] of [[M.dn, V.job === "dn", -1], [M.up, V.job === "up", 1]]) for (let k = sideLv(s, cur), l = cur ? V.l + d : s.l; k > 0 && l >= 1 && l <= NL; k--, l += d) todo.set(l, Math.max(ADV.side, lvN(T.segs[l - 1])));
-  let r1 = (wide ? lack(V.l, V.need) : 0) + (M.wq ? M.wq.length : 12); for (const [l, need] of todo) r1 += lack(l, need);
+  let r1 = (wide ? lack(V.l, V.need) : 0) + (M.wq ? M.wq.length : ADV.far.on ? 5 : 12); for (const [l, need] of todo) r1 += lack(l, need);
   const mids = []; for (let l = M.lo; l <= M.hi; l++) if (!todo.has(l)) mids.push(l - 1);
   const pqMid = mids.length ? mids.reduce((t, i) => t + lvVar(bank, T, i) * lvN({ cnt: advCnt(T, i) }), 0) / mids.length : 0.125;
   const us = advUnits(bank, T).filter(x => !x.ix.some(i => todo.has(i + 1))).map(unit); // 已经测完的单位照实算
@@ -500,7 +506,7 @@ export function result(bank, T) {
   const wideU = T.vst?.m?.groups.length ? advUnits(bank, T).filter(x => x.g && x.n) : [];
   if (T.vst) segs.forEach((g, i) => { const c = advCnt(T, i), x = wideU.find(y => y.ix.includes(i)); g.n = c.reduce((a, b) => a + b, 0); // 沿用基础作答时，没有逐级测的级只算进阶自己出的题
     if (x) { g.p = +vstRate(x.cnt).toFixed(4); g.sd = +Math.sqrt(x.v).toFixed(4); g.n = x.n; } // 宽段里的级：整段合起来的认识率，n = 这一段出过几题
-    else if (g.n) { g.p = +vstRate(c).toFixed(4); g.sd = +Math.sqrt(lvVar(bank, T, i)).toFixed(4); } else { g.p = +curveAt(T.cv, bank.mid[i]).toFixed(4); g.sd = 0; } }); // 进阶：测到的级只用这一级自己的题（作废的不算）；没测到的高级别用认识率曲线估
+    else if (g.n) { g.p = +vstRate(c).toFixed(4); g.sd = +Math.sqrt(lvVar(bank, T, i)).toFixed(4); } else { g.p = farZero(T, i) ? 0 : +curveAt(T.cv, bank.mid[i]).toFixed(4); g.sd = 0; } }); // 进阶：测到的级只用这一级自己的题（作废的不算）；没测到的高级别用认识率曲线估（far.on 时，往上按规则停了以后的级算 0）
   // 估计范围：各段的误差通过曲线先验互相关联，按完全相关算（保守，宁宽勿窄）
   let est = 0, v = 0, ex = 0, vx = 0; segs.forEach(s => { est += s.N * s.p; v += s.N * s.sd; ex += s.F * s.p; vx += s.F * s.sd; });
   // 两种口径（教研 2026-12-16，开发种子定）：A = 只算题库范围内的词族；B = 每级估计认识率 × 这一级可测词族总数（含范围外，按级外推）。
