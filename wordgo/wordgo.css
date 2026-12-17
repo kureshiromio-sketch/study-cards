@@ -1185,3 +1185,12 @@ html[data-theme="dark"] .wv-w .fq { color: #8FB8FF; background: rgba(143,184,255
 .study-nav.wv-acts button { flex: 1; height: 50px; border-radius: 25px; font-size: 17px; font-weight: 700; margin: 0; }
 .go-ring.is-pressed .c { transform: scale(.92); transition-duration: 80ms; }
 @media (prefers-reduced-motion: reduce) { .go-ring.is-pressed .c { transform: none; } }
+/* 每日新词目标：三列联动滚轮（创始人 2026-12-18） */
+.gd-h { display: flex; margin: 4px -16px 0; font-size: 13px; color: var(--c-sub, #3B5A8C); font-weight: 600; } .gd-h span { flex: 1; text-align: center; }
+.gd-w.gd-w3 { display: flex; }
+.gd-w3 .gd-col { position: relative; inset: auto; flex: 1; height: 280px; }
+.gd-w3 .gd-col > div { font-size: 22px; } .gd-w3 .gd-col > div.cur { font-size: 30px; }
+.gd-w3 .gd-col .rest { font-size: 16px; } .gd-w3 .gd-col .rest.cur { font-size: 20px; }
+.gd-col.off > div { opacity: .35; }
+.gd-col.flash > div.cur { animation: gd-fl .5s; }
+@keyframes gd-fl { 0% { color: #1E90FF; } 100% { color: var(--ink, #002366); } }

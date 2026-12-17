@@ -1515,8 +1515,6 @@ export default {
   "goCards.k0gce9": "跳过",
   // wordgo.js:1530
   "homeView.k0p447": "继续刷题",
-  // wordgo.js:1530
-  "homeView.k1kdo4": "学习",
   // wordgo.js:3576
   "vbCardsView.k1vbh2": "学习中暂无单词",
   // wordgo.js:3585
@@ -1602,8 +1600,6 @@ export default {
   // wordgo.js:1573
   "goDailySheet.k1b9fz": "每日新词目标",
   // wordgo.js:1573
-  "goDailySheet.k04gr6": "暂时休息",
-  // wordgo.js:1573
   "goDailySheet.k0r7xf": "确定",
   // wordgo.js:1592
   "goSetSheet.k1dof0": "刷题模式设置",
@@ -1625,4 +1621,14 @@ export default {
   "showWaveList.k1kdo4": "学习",
   // wordgo.js:3255
   "showWaveList.k0tqxl": "做题",
+  // wordgo.js:1592
+  "lab.k0oj8u": "1年",
+  // wordgo.js:1592
+  "lab.k04gr6": "暂时休息",
+  // wordgo.js:1594
+  "goDailySheet.k0kch9": "目标天数",
+  // wordgo.js:1594
+  "goDailySheet.k0cj6a": "每日新词",
+  // wordgo.js:1594
+  "goDailySheet.k14ias": "目标生词量",
 };
