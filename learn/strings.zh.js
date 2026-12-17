@@ -75,8 +75,6 @@ export default {
   "inputHTML.k04hqu": "借方",
   // learn.js:420
   "inputHTML.k1g2ei": "贷方",
-  // learn.js:421
-  "inputHTML.k05bd7": "＋ 添加行",
   // learn.js:428
   "inputHTML.k1wgqs": "显示答案",
   // learn.js:433
@@ -93,8 +91,6 @@ export default {
   "head.k1u2ph": "自评：答对",
   // learn.js:441
   "head.k1c1xf": "回答正确",
-  // learn.js:441
-  "head.k0voa4": "△ 部分正确（{p}%）",
   // learn.js:441
   "head.k17oqe": "自评：没答对",
   // learn.js:441
@@ -219,8 +215,6 @@ export default {
   "pg.k164km": "下一章：{title} ›",
   // learn.js:731
   "pg.k0aqli": "返回目录",
-  // learn.js:732
-  "pg.k0p4af": "＋ 添加知识点",
   // learn.js:732
   "pg.k14mv3": "编辑课后练习",
   // learn.js:732
@@ -390,19 +384,11 @@ export default {
   // learn.js:1018
   "pg.k0ddq7": "查看知识点",
   // learn.js:1023
-  "pg.k0yvd2": "★ 已收藏",
-  // learn.js:1023
-  "pg.k0dw3t": "☆ 收藏",
-  // learn.js:1023
   "pg.k0ycmy": "移出",
   // learn.js:1024
   "pg.k169q7": "暂无收藏",
   // learn.js:1024
   "pg.k0yyfm": "暂无错题",
-  // learn.js:1026
-  "onclick.k0yvd2": "★ 已收藏",
-  // learn.js:1026
-  "onclick.k0dw3t": "☆ 收藏",
   // learn.js:1039
   "projectMenuView.k155wd": "项目设置",
   // learn.js:1041
@@ -541,8 +527,6 @@ export default {
   "editorPage.k08arn": "有未保存的修改，草稿将保留在本设备。",
   // learn.js:1198
   "pg.k0k0hc": "{label}（{length} 题）",
-  // learn.js:1198
-  "pg.k1cvsd": "＋ 添加题目",
   // learn.js:1198
   "pg.k1wttq": "放弃",
   // learn.js:1214
@@ -1115,4 +1099,20 @@ export default {
   "draw.k1np5i": "预计约 {calls} 次请求",
   // learn.js:1576
   "use.k0tfo2": "预计约 {calls} 次请求（按实际用量计费）。",
+  // learn.js:433
+  "inputHTML.k1t8co": "{plus}添加行",
+  // learn.js:452
+  "head.k14jst": "{tri} 部分正确（{p}%）",
+  // learn.js:743
+  "pg.k1ud6k": "{plus}添加知识点",
+  // learn.js:992
+  "pg.k041h0": "{starOn1}已收藏",
+  // learn.js:992
+  "pg.k0wn55": "{star1}收藏",
+  // learn.js:995
+  "onclick.k041h0": "{starOn1}已收藏",
+  // learn.js:995
+  "onclick.k0wn55": "{star1}收藏",
+  // learn.js:1133
+  "pg.k0edw0": "{plus}添加题目",
 };
