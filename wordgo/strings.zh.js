@@ -1515,8 +1515,6 @@ export default {
   "goCards.k0gce9": "跳过",
   // wordgo.js:1530
   "homeView.k0p447": "继续刷题",
-  // wordgo.js:1530
-  "homeView.k1kdo4": "学习",
   // wordgo.js:3576
   "vbCardsView.k1vbh2": "学习中暂无单词",
   // wordgo.js:3585
@@ -1625,4 +1623,150 @@ export default {
   "showWaveList.k1kdo4": "学习",
   // wordgo.js:3255
   "showWaveList.k0tqxl": "做题",
+  // wordgo.js:1757
+  "CH_LIST.k1sc0l": "七日计划",
+  // wordgo.js:1757
+  "CH_LIST.k1hqtg": "上帝用七天创造了世界",
+  // wordgo.js:1757
+  "CH_LIST.k0mtwz": "300词用七天点亮了你",
+  // wordgo.js:1758
+  "CH_LIST.k03gp1": "千词挑战",
+  // wordgo.js:1758
+  "CH_LIST.k0fk2p": "千词初入怀",
+  // wordgo.js:1758
+  "CH_LIST.k0ktzk": "万卷待君开",
+  // wordgo.js:1759
+  "CH_LIST.k0qber": "百日誓师",
+  // wordgo.js:1759
+  "CH_LIST.k1ds71": "蓝猫淘气三千问",
+  // wordgo.js:1759
+  "CH_LIST.k1ucgw": "区区百日三千词",
+  // wordgo.js:1760
+  "CH_LIST.k0dqh7": "一年万词",
+  // wordgo.js:1760
+  "CH_LIST.k0ovyi": "一眼万年",
+  // wordgo.js:1837
+  "chRingHTML.k01llt": "第 {i} / {d} 天",
+  // wordgo.js:1846
+  "chHome.k1751l": "挑战抽查",
+  // wordgo.js:1852
+  "chHome.k12ysi": "还差 {n} 个新词没学，补到哪几天？",
+  // wordgo.js:1852
+  "chHome.k1aoxk": "今天",
+  // wordgo.js:1852
+  "chHome.k0939s": "接下来 {n} 天",
+  // wordgo.js:1852
+  "chHome.k09n6q": "每天多 {k} 个",
+  // wordgo.js:1854
+  "onclick.k1d5vw": "已补到今天",
+  // wordgo.js:1854
+  "onclick.k0niil": "已补到接下来 {k} 天",
+  // wordgo.js:1861
+  "chEntryHTML.k08fmt": "单词挑战",
+  // wordgo.js:1861
+  "chEntryHTML.k1i9ys": "{w} 词 · {d} 天",
+  // wordgo.js:1865
+  "onclick.k17dif": "开始「{n}」？",
+  // wordgo.js:1865
+  "onclick.k13x85": "{w} 词 · {d} 天，第 1～{l} 天每天学 {k} 个新词，之后是复习日。挑战期间每日新词数和天数固定。",
+  // wordgo.js:1865
+  "onclick.k1vqgy": "开始挑战",
+  // wordgo.js:1866
+  "onK.k06ff5": "挑战开始",
+  // wordgo.js:1885
+  "chDetailView.k08fmt": "单词挑战",
+  // wordgo.js:1894
+  "chDetailView.k0biig": "第",
+  // wordgo.js:1894
+  "chDetailView.k07idr": "/ {d} 天",
+  // wordgo.js:1894
+  "chDetailView.k1vy1x": "还剩 {n} 天",
+  // wordgo.js:1895
+  "chDetailView.k12axw": "挑战进度",
+  // wordgo.js:1895
+  "chDetailView.k1aoxk": "今天",
+  // wordgo.js:1896
+  "chDetailView.k0obf3": "学新词",
+  // wordgo.js:1896
+  "chDetailView.k0xab2": "复习日",
+  // wordgo.js:1896
+  "chDetailView.k0jz3a": "出结果",
+  // wordgo.js:1897
+  "chDetailView.k0bvgj": "已学天数",
+  // wordgo.js:1897
+  "chDetailView.k0cae2": "天",
+  // wordgo.js:1897
+  "chDetailView.k1w74m": "累计用时",
+  // wordgo.js:1897
+  "chDetailView.k0e8tt": "小时",
+  // wordgo.js:1897
+  "chDetailView.k00xio": "分",
+  // wordgo.js:1897
+  "chDetailView.k16jed": "已学单词",
+  // wordgo.js:1897
+  "chDetailView.k0d5a1": "个",
+  // wordgo.js:1897
+  "chDetailView.k07u6m": "剩余天数",
+  // wordgo.js:1898
+  "chDetailView.k1weco": "学过的单词掌握情况",
+  // wordgo.js:1898
+  "chDetailView.k1emap": "学习中",
+  // wordgo.js:1898
+  "chDetailView.k1cvci": "复习中",
+  // wordgo.js:1898
+  "chDetailView.k1mc8y": "已掌握",
+  // wordgo.js:1899
+  "chDetailView.k1io76": "放弃挑战",
+  // wordgo.js:1900
+  "QS.k1vqg9": "确定放弃挑战吗？",
+  // wordgo.js:1900
+  "QS.k0mev8": "你已经坚持了 {n} 天。",
+  // wordgo.js:1900
+  "QS.k1io76": "放弃挑战",
+  // wordgo.js:1900
+  "QS.k1bu2j": "再确认一次",
+  // wordgo.js:1900
+  "QS.k0wl4l": "放弃后，挑战进度将无法恢复。",
+  // wordgo.js:1900
+  "QS.k0mto1": "仍要放弃",
+  // wordgo.js:1900
+  "QS.k0au4k": "真的要放弃嘛？",
+  // wordgo.js:1900
+  "QS.k1smh7": "你已经很棒了！",
+  // wordgo.js:1900
+  "QS.k0q6rw": "确认放弃",
+  // wordgo.js:1901
+  "ask.k1dnal": "继续挑战",
+  // wordgo.js:1902
+  "onQ.k07kcg": "已放弃挑战",
+  // wordgo.js:1915
+  "chQuizView.k07o4r": "挑战抽查 · 本轮计入正确率",
+  // wordgo.js:1915
+  "chQuizView.k09jqa": "开始",
+  // wordgo.js:1931
+  "chShowItem.k1751l": "挑战抽查",
+  // wordgo.js:1966
+  "CH_TIER.k0zrff": "天才",
+  // wordgo.js:1966
+  "CH_TIER.k1cikr": "太棒了",
+  // wordgo.js:1966
+  "CH_TIER.k1qyqr": "你，过关",
+  // wordgo.js:1966
+  "CH_TIER.k0r8xw": "再接再厉",
+  // wordgo.js:1974
+  "tail.k10nco": "明天不要忘记复习哦！",
+  // wordgo.js:1974
+  "tail.k01hr2": "重新挑战",
+  // wordgo.js:1974
+  "tail.k0omyt": "返回",
+  // wordgo.js:1976
+  "chResultView.k05yfp": "本次抽查正确率",
+  // wordgo.js:1976
+  "chResultView.k0pav6": "这",
+  // wordgo.js:1976
+  "chResultView.k0fl6v": "天内你学了",
+  // wordgo.js:1976
+  "chResultView.k0co8t": "个单词",
+  // wordgo.js:1987
+  "onclick.k06ff5": "挑战开始",
 };
