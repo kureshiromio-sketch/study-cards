@@ -466,7 +466,9 @@ function knownInfo() {
 }
 // 用户按测验结果去除的词（按词库；只在当前语言）
 function removedFor(bookId) {
-  const K = knownInfo(); if (!K.removed.has(bookId)) K.removed.set(bookId, VP.removedWords(get(idOf("wgk", curLang, bookId))?.data));
+  const K = knownInfo();
+  if (String(bookId).startsWith(MIX) && !K.removed.has(bookId)) { const b = bookById(bookId); if (b?.mix) { const u = new Set(); for (const m of b.mix) for (const w of removedFor(m.id)) u.add(w); K.removed.set(bookId, u); } } // 几本合学：任何一本去除的词都算去除
+  if (!K.removed.has(bookId)) K.removed.set(bookId, VP.removedWords(get(idOf("wgk", curLang, bookId))?.data));
   return K.removed.get(bookId);
 }
 // 做过测验（旧版或 V2，任一模式）
@@ -1124,7 +1126,15 @@ function books() {
   return out;
 }
 // 设置里的词库不存在、已删除或不属于当前语言：退回当前语言的默认词库（不改写设置）；一个词库都没有时返回 null
-const bookById = id => { const bs = books(); if (/^fam:[12]$/.test(id || "")) id += "a"; return bs.find(b => b.id === id) || bs.find(b => b.id === DEF_BOOK[curLang]) || bs[0] || null; };
+// 同时学几本词库（#151，创始人 2026-12-18）：设置里存「mix:<id>|<id>…」，合成一个词池（去重、按词频排）；成员里已不存在的跳过，只剩一本就当单本
+const MIX = "mix:";
+const bookById = id => { const bs = books(); id = String(id || "");
+  if (id.startsWith(MIX)) { const ms = [...new Set(id.slice(MIX.length).split("|"))].map(x => bs.find(b => b.id === (/^fam:[12]$/.test(x) ? x + "a" : x))).filter(Boolean);
+    if (ms.length > 1) return { id: MIX + ms.map(b => b.id).join("|"), name: ms.map(b => b.name).join(" + "), mix: ms };
+    if (ms.length) return ms[0]; id = ""; }
+  if (/^fam:[12]$/.test(id)) id += "a"; return bs.find(b => b.id === id) || bs.find(b => b.id === DEF_BOOK[curLang]) || bs[0] || null; };
+const curBookIds = () => { const b = bookById(conf().book); return b ? (b.mix ? b.mix.map(x => x.id) : [b.id]) : []; };
+const setBooks = ids => setConf({ book: ids.length > 1 ? MIX + ids.join("|") : ids[0] });
 const wordsCache = new Map();
 // 单词本的全部词（原样保留词库外的词和短语）：[{ w, raw, inDict }]
 function bookEntries(id) {
@@ -1132,7 +1142,8 @@ function bookEntries(id) {
   if (!b) return [];
   if (wordsCache.has(b.id)) return wordsCache.get(b.id);
   let out;
-  if (b.bit) out = dict.list.filter(e => (e.tags & b.bit) && !(e.tags & b.excl)).map(e => ({ w: e.w, raw: e.w, inDict: true }));
+  if (b.mix) { const seen = new Set(); out = []; for (const m of b.mix) for (const x of bookEntries(m.id)) if (!seen.has(x.w)) { seen.add(x.w); out.push(x); } out.sort((x, y) => rankOf(x.w) - rankOf(y.w)); }
+  else if (b.bit) out = dict.list.filter(e => (e.tags & b.bit) && !(e.tags & b.excl)).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else if (b.fam) out = famRows(b).map(w => ({ w, raw: w, inDict: true }));
   else if (b.top) out = dict.list.filter(e => e.rank <= b.top && e.rank < NO_RANK).sort((x, y) => x.rank - y.rank).map(e => ({ w: e.w, raw: e.w, inDict: true }));
   else {
@@ -2899,27 +2910,31 @@ function examStages(others, row) {
 async function lexView(g) {
   setTop("#/plan", $t("lexView.k17b8o")); setTab("home");
   if (!(await needDict(g))) return;
-  const cur = bookById(conf().book)?.id;
+  const cur = bookById(conf().book)?.id, curIds = curBookIds();
   // 最上面单独一块「当前词库」（使用中），下面「其他词库」（选择）；不再有「详情」页（创始人 2026-12-16，#126）
   // 词库卡（创始人 2026-12-17 定稿）：左边书封面（叠层卡片，只写简称）、名字、未学 / 总数（只有数字）+ 进度条（已掌握 + 已去除）、右边方形按钮；当前词库的书是黄色
-  const row = b => { const st = bookStats(b.id), on = b.id === cur, short = String(b.name).replace(/词汇$/, ""), half = b.fam && /^([A-D]\d)(.)$/.exec(short), cjk = !half && /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
+  const row = b => { const st = bookStats(b.id), on = curIds.includes(b.id), short = String(b.name).replace(/词汇$/, ""), half = b.fam && /^([A-D]\d)(.)$/.exec(short), cjk = !half && /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
     return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${half ? `${esc(half[1])}<span class="hl">${esc(half[2])}</span>` : esc(short)}</b></span></div>
       <div class="grow"><h3>${esc(b.name)}</h3><div class="bk-line"><div class="stats bk-st"><span><b>${Math.max(0, st.total - st.mastered - st.removed)} / ${st.total}</b></span></div><div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div></div>
-      ${on ? `<button class="small bk-pick" disabled>${$t("row.k0kr2h")}</button>` : `<button class="ghost small bk-pick">${$t("row.k0qlsw")}</button>`}</div>`; };
-  const bs = books(), curB = bs.find(b => b.id === cur);
+      ${on ? (curIds.length > 1 ? `<button class="ghost small bk-out">${$t("row.k0ycmy")}</button>` : `<button class="small bk-pick" disabled>${$t("row.k0kr2h")}</button>`) : `<div class="bk-btns"><button class="ghost small bk-pick">${$t("row.k0qlsw")}</button><button class="ghost small bk-add">${$t("row.k1s2t8")}</button></div>`}</div>`; };
+  const bs = books(), curBs = curIds.map(id => bs.find(b => b.id === id)).filter(Boolean);
   // 英语：顶部切换「考试背单词 / 词频背单词」（#130）；默认停在当前词库所在的那一类
   const hasFam = bs.some(b => b.fam);
-  if (!hasFam) lexTab = "exam"; else if (!lexTab) lexTab = isFamBook(cur) ? "fam" : "exam";
-  const others = bs.filter(b => b.id !== cur && (!hasFam || (lexTab === "fam") === !!b.fam));
+  if (!hasFam) lexTab = "exam"; else if (!lexTab) lexTab = isFamBook(curIds[0]) ? "fam" : "exam";
+  const others = bs.filter(b => !curIds.includes(b.id) && (!hasFam || (lexTab === "fam") === !!b.fam));
   const famRow = b => row(b).replace("</h3>", `<span class="muted bk-range">${esc(b.range)}</span></h3>`).replace('class="card bookrow', 'class="card bookrow fam-row'); // 词频范围放在词库名右下（创始人 2026-12-17）
   V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">${$t("lexView.k0nyhs")}</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">${$t("lexView.k15cib")}</button></div>` : ""}
-    ${curB ? `<div class="section-title">${$t("lexView.k1cj30")}</div>${curB.fam ? famRow(curB) : row(curB)}` : ""}
+    ${curBs.length ? `<div class="section-title">${$t("lexView.k1cj30")}</div>${curBs.map(b => b.fam ? famRow(b) : row(b)).join("")}${curBs.length > 1 ? `<p class="muted lex-mix">${$t("lexView.k1dwap")}</p>` : ""}` : ""}
     ${lexTab === "fam" ? FAM_STAGES.map(([L, , , , st]) => { const list = others.filter(b => b.fam && b.name.startsWith(L)); return list.length ? `<div class="section-title">${$t("lexView.k1kdh6", { st })}</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
       : (curLang === "en" ? examStages(others, row) : `<div class="section-title">${$t("lexView.k1xvqk")}</div>${others.map(row).join("")}`) + `\n    <div class="section-title">${$t("lexView.k0kkaz")}</div>\n    <div class="card"><label>${$t("lexView.k0hzx9")}</label><input id="cb-name">\n      <label>${$t("lexView.k0xvz5")}</label><textarea id="cb-words" rows="5" placeholder="${$t("lexView.k188td")}"></textarea>\n      <button id="cb-add" style="width:100%;margin-top:10px">${$t("lexView.k0khvw")}</button><p class="muted" id="cb-msg"></p></div>`}`;
   $$(".lex-tabs button").forEach(t => t.onclick = () => { if (lexTab === t.dataset.t) return; lexTab = t.dataset.t; lexView(g); });
   V().onclick = ev => {
     if (ev.target.closest("a")) return;
-    const row = ev.target.closest(".bookrow"); if (!row || row.classList.contains("cur")) return;
+    const row = ev.target.closest(".bookrow"); if (!row) return;
+    // 「加入」：和当前词库一起学，留在这页；「移出」：从一起学的几本里拿掉（至少留一本）
+    if (ev.target.closest(".bk-add")) { setBooks([...curIds, row.dataset.id]); toast($t("onclick.k0alej")); topUp(); return lexView(g); }
+    if (ev.target.closest(".bk-out")) { const ids = curIds.filter(x => x !== row.dataset.id); if (ids.length) { setBooks(ids); topUp(); } return lexView(g); }
+    if (row.classList.contains("cur")) return;
     if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast($t("onclick.k1lbuw")); topUp(); } // 换词库：立即为新词库接下来的词准备例句
     goHome(); // 选完直接回主页（创始人 2026-12-16），返回键不再回到学习计划页、选择词库页
   };
@@ -2978,14 +2993,18 @@ async function bookView(g, id) {
   $("#del-book")?.addEventListener("click", async () => {
     const c0 = store.ctx();
     if (!(await confirmBox($t("bookView.k113d7"), $t("bookView.k1t2vi")))) return;
-    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: DEF_BOOK[curLang] }); }); goBack("#/lex");
+    inCtx(c0, () => { remove([b.id]); saveSess(b.id, null); if (conf().book === b.id) setConf({ book: DEF_BOOK[curLang] }); }); goBack("#/lex"); // 几本合学里的一本被删：bookById 自动跳过它
   });
 }
 
 // ---------- 按测验结果去除（V2.1 三档；用户点了才去除，可以恢复）----------
 // 依据：这本词库的词库测试；没有就用进阶测试（去除前提示先做词库测试）。答错、「不确定」「不认识」的词和正在学、学过的词不去除。
 // 去除的词不算已掌握、不进学习统计、不影响词汇量；不改学习记录、不影响其他词库。正在进行的一轮不受影响，从下一轮生效。日语不提供（教研）。
-function saveRemoved(bookId, words, L = curLang) { put("wgk", idOf("wgk", L, bookId), VP.removeRecord(words)); }
+function saveRemoved(bookId, words, L = curLang) {
+  const b = String(bookId).startsWith(MIX) && bookById(bookId);
+  if (b?.mix) { const set = new Set(words); for (const m of b.mix) saveRemoved(m.id, bookWords(m.id).filter(w => set.has(w)), L); return; } // 几本合学：去除、恢复对每一本都生效
+  put("wgk", idOf("wgk", L, bookId), VP.removeRecord(words));
+}
 function restoreWords(bookId, ws) { const drop = new Set(ws); saveRemoved(bookId, [...removedFor(bookId)].filter(w => !drop.has(w))); }
 // 档位名只用来显示（V21.TIERS 的键是内部代号，不翻译）
 const TIER_NAME = { 保守: $t("TIER_NAME.k0pwi3"), 均衡: $t("TIER_NAME.k1cezw"), 激进: $t("TIER_NAME.k11adc") };
