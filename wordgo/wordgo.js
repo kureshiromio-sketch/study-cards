@@ -3303,7 +3303,7 @@ function newSess(book) {
   const review = book === REVIEW; const c = conf();
   if (book === VBK) {
     const s = { owner: ownerKey(), lang: curLang, book, kind: "vb", day: dayKey(), created: Date.now(), wave: 0, doneW: [], allRes: {}, q: [], words: [], newWords: [], study: [], phase: "list", si: 0, tries: {}, first: {}, res: {} };
-    s.nW = Math.ceil(new Set([...vbLearnWords(), ...dueWords()]).size / VB_WAVE); s.hasFin = goTodayWords().some(w => entry(w) && vocabCardOf(w)) ? 1 : 0;
+    s.nW = Math.ceil(new Set([...vbLearnWords(), ...dueWords()]).size / VB_WAVE); s.hasFin = vbLearnWords().length ? 1 : 0;
     vbNextWave(s); return s;
   }
   if (review) { const ws = dueWords().slice(0, 80);
@@ -3323,7 +3323,7 @@ function vbNextWave(s) {
   Object.assign(s, { res: {}, tries: {}, si: 0, phase: "list" });
   let ws = [], fin = false;
   if (!s.final) ws = [...new Set([...vbLearnWords(), ...dueWords()])].filter(w => !s.doneW.includes(w)).slice(0, VB_WAVE);
-  if (!ws.length && !s.final) { fin = true; ws = goTodayWords().filter(w => entry(w) && vocabCardOf(w)); }
+  if (!ws.length && !s.final) { fin = true; ws = s.doneW.filter(w => entry(w) && vocabCardOf(w)); } // 总复习：今天各波学过、还在学习中的词，一直出到每个都连续答对 3 次（创始人 2026-12-18）
   if (!ws.length) { s.q = []; s.words = []; return false; }
   if (fin) s.final = 1; else s.wave++;
   const vb = new Set(vbLearnWords());
@@ -3514,7 +3514,8 @@ function answered(x, g, objective, s, my, pick) {
   sess.q.shift();
   sess.tries[x.w] = (sess.tries[x.w] || 0) + 1;
   if (sess.first[x.w] == null) sess.first[x.w] = { g, obj: !!objective };
-  if (sess.kind === "vb") { if (g !== 3 && sess.tries[x.w] < VB_MAX_TRIES) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); else sess.res[x.w] = g === 3 ? "ok" : "weak"; } // 精准学习：做对一次就过，答错过几个再出
+  if (sess.kind === "vb" && sess.final) { if (inVb && !vbGrad && sess.tries[x.w] < 40) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); else sess.res[x.w] = vbGrad ? "ok" : "weak"; } // 总复习：没连续答对 3 次就过几个再出
+  else if (sess.kind === "vb") { if (g !== 3 && sess.tries[x.w] < VB_MAX_TRIES) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); else sess.res[x.w] = g === 3 ? "ok" : "weak"; } // 精准学习：做对一次就过，答错过几个再出
   else if (inVb && !vbGrad && sess.tries[x.w] < VB_MAX_TRIES && (g !== 1 || sess.tries[x.w] < MAX_TRIES)) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); // 学习中的词：没连对 3 次就过几个再出
   else if (g === 1 && sess.tries[x.w] < MAX_TRIES) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); // 过几个再出一次
   else sess.res[x.w] = g === 1 ? "weak" : "ok";                                                                      // 出满 3 次还不会：留到下次复习
