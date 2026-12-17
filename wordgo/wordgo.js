@@ -445,6 +445,66 @@ function toWord(raw) {
   return t;
 }
 
+// 查单词（主页搜索栏）：先列完全一致的词（日韩含词头、假名读音，英语含变形还原），再列开头一致的词，按词频排；最多 n 条
+function findWords(raw, n = 8) {
+  const t = normWord(raw); if (!t || !/\p{L}/u.test(t) || t.length > 60) return [];
+  const out = [], seen = new Set(); const put = w => { if (w && !seen.has(w) && dict.byWord.has(w)) { seen.add(w); out.push(w); } };
+  const qs = [t]; if (curLang === "ja" && /[\u30a1-\u30f6]/.test(t)) qs.push(t.replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))); // 片假名也按平假名读音找
+  for (const q of qs) {
+    put(q);
+    if (curLang === "en") { for (const w of dict.forms.get(q) || []) put(w); if (/^[a-z]+$/.test(q)) for (const w of C.lemmaCandidates(q, lex)) put(w); }
+    else for (const w of dict.byHead.get(q) || []) put(w);
+  }
+  if (out.length >= n) return out.slice(0, n);
+  const pre = [];
+  if (curLang === "en") { for (const e of dict.list) if (e.w.startsWith(t) && !seen.has(e.w)) pre.push(e); }
+  else { const got = new Set(seen); for (const [k, ws] of dict.byHead) if (qs.some(q => k.startsWith(q))) for (const w of ws) { const e = dict.byWord.get(w); if (e && !got.has(w)) { got.add(w); pre.push(e); } } }
+  pre.sort((a, b) => a.rank - b.rank || a.w.length - b.w.length);
+  for (const e of pre) { if (out.length >= n) break; put(e.w); }
+  return out;
+}
+const ICON_SEARCH = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`;
+// 主页搜索栏只是入口（设计规格 查单词搜索栏/）：点了打开全屏搜索层再弹键盘，主页不被键盘顶乱
+const searchBarHTML = () => `<div class="ht-search" id="ht-search" role="button" tabindex="0" aria-label="${$t("searchBarHTML.k1uf40")}">${ICON_SEARCH}<span>${$t("searchBarHTML.k1uf40")}</span></div>`;
+function bindSearchBar() {
+  const el = $("#ht-search"); if (!el) return;
+  htPress(el);
+  el.onclick = () => openSearch();
+  el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSearch(); } };
+}
+const searchMean = w => { const b = curLang === "en" ? enBrief?.[w] : ""; return b ? b.replace(/\*\*/g, "") : shortMean(dict.byWord.get(w)); };
+function openSearch() {
+  if ($(".wsl")) return;
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => draw());
+  const m = document.createElement("div"); m.className = "wsl";
+  m.innerHTML = `<div class="wsl-top"><button class="wsl-back" type="button" aria-label="${$t("openSearch.k0omyt")}">‹</button><label class="wsl-box">${ICON_SEARCH}<input id="wsl-q" type="search" placeholder="${$t("openSearch.k1uf40")}" aria-label="${$t("openSearch.k1uf40")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="wsl-x" type="button" aria-label="${$t("openSearch.k0380a")}" hidden>×</button></label></div><div class="wsl-list" role="listbox"></div>`;
+  const inp = $("#wsl-q", m), list = $(".wsl-list", m), x = $(".wsl-x", m);
+  function draw() {
+    if (!m.isConnected) return;
+    const q = inp.value; x.hidden = !q;
+    if (!q.trim()) { list.innerHTML = ""; list.className = "wsl-list"; return; }
+    const hits = findWords(q);
+    list.className = hits.length ? "wsl-list wsl-has" : "wsl-list";
+    list.innerHTML = hits.length ? hits.map(w => `<div class="wsl-row" role="option" tabindex="0" data-press="row" data-k="${esc(w)}"><b class="wsl-w">${headHTML(w)}</b><span class="wsl-m">${esc(searchMean(w))}</span></div>`).join("")
+      : `<div class="wsl-none">${$t("draw.k13zv8")}</div>`;
+  }
+  const pick = row => { inp.blur(); openWordSheet(row); };
+  inp.addEventListener("input", draw);
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const r = $(".wsl-row", list); if (r) pick(r); } });
+  list.addEventListener("click", e => { const r = e.target.closest(".wsl-row"); if (r) pick(r); });
+  list.addEventListener("keydown", e => { const r = e.target.closest(".wsl-row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(r); } });
+  x.addEventListener("pointerdown", e => e.preventDefault()); // 清除时键盘不收起
+  x.onclick = () => { inp.value = ""; draw(); inp.focus(); };
+  let rel = null;
+  const close = popped => { if (!m.isConnected || m.classList.contains("wsl-out")) return; removeEventListener("hashchange", onNav); m.classList.add("wsl-out"); inp.blur(); if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 200); if (popped !== true) rel?.(); };
+  const onNav = () => close(true); // 从单词卡去了完整卡片页等：搜索层一起关掉
+  addEventListener("hashchange", onNav);
+  $(".wsl-back", m).onclick = () => close();
+  document.body.appendChild(m);
+  rel = trackSheet(() => close(true));
+  inp.focus();
+}
+
 // ---------- 已掌握的词 ----------
 // 有合格的 V2 完整测验（个人档案）时按 vocab-profile.js 的证据等级判断；没有时沿用旧版（wgt）的规则：
 //   确认认识（测试里自评认识、复习间隔 ≥7 天、手动标为掌握）> 确认不认识（测试里不认识、复习时忘过）> 推测认识（测试认识率 ≥80% 的词频段、最常用 250 词）> 未知
@@ -1992,14 +2052,14 @@ async function homeView(g) {
   const sV = loadSess(VBK);
   const vbN = vbOn() ? vbLearnWords().length : 0;
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goReached() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goReached()}"><span class="go-set" id="go-set" role="button" tabindex="0" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: c.round })}">${c.round}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${searchBarHTML()}\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goReached() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goReached()}"><span class="go-set" id="go-set" role="button" tabindex="0" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: c.round })}">${c.round}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
   $("#go-learn").onclick = () => { location.hash = "#/learn/vb"; }; // 学习中卡：学「学习中」里的词（单词go 做错的词等）+ 到期复习
   if (none) { const el = $("#bk-none"); el.onclick = () => { location.hash = "#/lex"; }; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); } }; }
   else $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
   bindLangBtn(); htPress($("#lang-btn"));
   $("#go-go").onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); sfx("click"); goSetSheet(); return; } if (goReached()) return; location.hash = "#/go"; };
   $("#go-go").onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "go-go") { e.preventDefault(); if (!goReached()) location.hash = "#/go"; } };
-  goRingBind();
+  goRingBind(); bindSearchBar();
   if (chHome()) return;
   if (!none) $("#bk-change").onclick = () => { location.hash = "#/lex"; };
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改

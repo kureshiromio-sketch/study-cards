@@ -2904,6 +2904,52 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T150 换成英国后打开单词go：读英国题库，摸底从头来（alog 清空、phase 不是 edge），已出过的词记录保留', got.includes('en-families.uk.json') && g.freq === 'uk' && g.phase !== 'edge' && !g.alog.length && g.seen.make === 1 && recsAvg === 'avg', JSON.stringify({ got, phase: g.phase, alog: g.alog.length, freq: g.freq, seen: g.seen, gno: g.gno, recsAvg }));
     ok('T150 单词go 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T152 查单词（主页搜索栏 → 全屏搜索层 → 单词卡）
+  for (const theme of ['light', 'dark']) {
+    const { c, p } = await ctx({ items: base() }); await p.emulateMedia({ colorScheme: theme });
+    await p.goto(BASE); await p.waitForSelector('#ht-search');
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/主页-${theme}.png` });
+    await p.click('#ht-search'); await p.waitForSelector('.wsl #wsl-q');
+    const foc = await p.evaluate(() => document.activeElement?.id);
+    ok(`T152 ${theme} 点搜索栏打开搜索层并聚焦输入框`, foc === 'wsl-q', foc);
+    await p.fill('#wsl-q', 'went'); await p.waitForSelector('.wsl-row');
+    const r1 = await p.$$eval('.wsl-row', rs => rs.map(r => r.dataset.k));
+    ok(`T152 ${theme} 输入变形词 went 第一条是 go`, r1[0] === 'go', r1.join(','));
+    await p.fill('#wsl-q', 'appl'); await p.waitForTimeout(300);
+    const r2 = await p.$$eval('.wsl-row', rs => rs.map(r => [r.dataset.k, r.querySelector('.wsl-m').textContent]));
+    ok(`T152 ${theme} 输入开头 appl 出候选（最多 8 条，含 apple）`, r2.length > 0 && r2.length <= 8 && r2.some(x => x[0] === 'apple'), JSON.stringify(r2.slice(0, 3)));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/搜索层-有结果-${theme}.png` });
+    await p.click('.wsl-row[data-k="apple"]'); await p.waitForSelector('.wsheet .word-card');
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词卡-${theme}.png` });
+    await p.goBack(); await p.waitForTimeout(500);
+    const back1 = await p.evaluate(() => ({ sheet: !!document.querySelector('.wsheet-mask'), wsl: !!document.querySelector('.wsl'), q: document.querySelector('#wsl-q')?.value, n: document.querySelectorAll('.wsl-row').length }));
+    ok(`T152 ${theme} 返回关单词卡，回到搜索层（字和列表都在）`, !back1.sheet && back1.wsl && back1.q === 'appl' && back1.n > 0, JSON.stringify(back1));
+    await p.fill('#wsl-q', 'zzqqxx'); await p.waitForTimeout(200);
+    const none = await p.$eval('.wsl-list', l => l.textContent);
+    ok(`T152 ${theme} 查不到写「没有找到」`, none.trim() === '没有找到', none);
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/搜索层-没结果-${theme}.png` });
+    await p.click('.wsl-x'); const cl = await p.evaluate(() => ({ q: document.querySelector('#wsl-q').value, f: document.activeElement?.id, rows: document.querySelector('.wsl-list').children.length }));
+    ok(`T152 ${theme} 清除按钮清空、不失焦、列表空`, cl.q === '' && cl.f === 'wsl-q' && cl.rows === 0, JSON.stringify(cl));
+    await p.goBack(); await p.waitForTimeout(500);
+    const back2 = await p.evaluate(() => ({ wsl: !!document.querySelector('.wsl'), home: !!document.querySelector('#ht-search') }));
+    ok(`T152 ${theme} 再返回关掉搜索层回主页`, !back2.wsl && back2.home, JSON.stringify(back2));
+    ok(`T152 ${theme} 无页面报错`, p.errors.length === 0, p.errors.join(' | '));
+    await c.close();
+  }
+  // T152 日语、韩语：汉字、假名读音、片假名、韩文都能查
+  { const { c, p } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgt', 'wgt_ko', wgt(3000))], 1) });
+    const q = async s => { await p.fill('#wsl-q', s); await p.waitForTimeout(250); return p.$$eval('.wsl-row', rs => rs.map(r => r.dataset.k)); };
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
+    await p.goto(BASE); await p.waitForSelector('#ht-search'); await p.click('#ht-search'); await p.waitForSelector('#wsl-q');
+    const j1 = await q('思う'), j2 = await q('おもう'), j3 = await q('おも'), j4 = await q('コーヒー');
+    ok('T152 日语：汉字「思う」、假名「おもう」第一条都是 思う|おもう；「おも」开头有候选；片假名「コーヒー」能查到', j1[0] === '思う|おもう' && j2[0] === '思う|おもう' && j3.length === 8 && j3.includes('思う|おもう') && j4.length > 0, JSON.stringify({ j1: j1[0], j2: j2[0], j3: j3.slice(0, 3), j4: j4.slice(0, 2) }));
+    if (process.env.SHOT) { await q('おも'); await p.screenshot({ path: `${process.env.SHOT}/搜索层-日语.png` }); }
+    await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ko'));
+    await p.goto(BASE); await p.waitForSelector('#ht-search'); await p.click('#ht-search'); await p.waitForSelector('#wsl-q');
+    const k1 = await q('학교'), k2 = await q('학');
+    ok('T152 韩语：「학교」第一条是 학교，「학」开头有候选', /^학교(#|$)/.test(k1[0] || '') && k2.length === 8, JSON.stringify({ k1: k1.slice(0, 2), k2: k2.slice(0, 3) }));
+    ok('T152 日韩 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();

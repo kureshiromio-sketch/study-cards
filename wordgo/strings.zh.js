@@ -1769,4 +1769,14 @@ export default {
   "onclick.k06ff5": "挑战开始",
   // wordgo.js:1853
   "chHome.k16ddb": "每天约 {m} 分钟",
+  // wordgo.js:468
+  "searchBarHTML.k1uf40": "查单词",
+  // wordgo.js:480
+  "openSearch.k0omyt": "返回",
+  // wordgo.js:480
+  "openSearch.k1uf40": "查单词",
+  // wordgo.js:480
+  "openSearch.k0380a": "清除",
+  // wordgo.js:489
+  "draw.k13zv8": "没有找到",
 };
