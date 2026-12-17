@@ -6,6 +6,7 @@
 //     en.json 里原来归它的词改归常用词的词族；词频表：删掉这张卡，它和它的同族词并进常用词那张卡）。常用词在那边找不到时不删，脚本会列出来
 //   2 少见形式（族里常用的是另一个形式，如 amaze → amazing）：换成常用形式，级别和排名不动。题库重写释义、短句和干扰项；词频表换卡片的词
 //   3 排太后的常用词（如 basketball 5 级 → 2 级）：挪到新级别，挪动涉及的级重新按题源词频排级内位置
+//   0 人名、外语词、品牌名、拼写不规范（创始人 2026-12-17 定这些不出题）：只在题库删掉，不出题、不算进每级词数；en.json 里归它的词不再有题
 // 一个词同时在第 1 类和第 2/3 类时只按第 1 类处理。题库每级词数（levelN）跟着变：删掉的减掉，挪走 / 挪进的加减。
 // 题库第 2 类的干扰项：从题库里同词性、级别相近的其他词的释义里按词抽（固定种子），去掉和正确释义或彼此之间有相同汉字的。
 import { readFileSync, writeFileSync } from "node:fs";
@@ -21,7 +22,8 @@ const trow = new Map(); for (const r of T.rows) if (!r[cOf]) trow.set(r[cW], r);
 const fqOf = head => { const t = trow.get(head); return !t ? 1e7 : t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7; }; // 同 build-families.mjs 的级内排序
 const rkOf = head => { const t = trow.get(head); return (t && (t[cFrq] || t[cBnc])) || 1e6; }; // 同 build-fam-books.mjs
 const L = readFileSync(new URL("tools/en_mislevel.tsv", root), "utf8").split("\n").filter(l => l && !l.startsWith("#")).map(l => l.split("\t"));
-const inBank = r => r[2] !== "词", inBook = r => r[2] !== "题";
+const famW = new Set(F.fam.map(f => f[0])); // 创始人 2026-12-17 定所有词都出题以后，原来只在词频表处理的词（「词」）如果在题库里也一样处理
+const inBank = r => r[2] !== "词" || famW.has(r[1]), inBook = r => r[2] !== "题";
 const oneW = new Set(L.filter(r => r[0] === "1").map(r => r[1]));
 const ONE = L.filter(r => r[0] === "1"), TWO = L.filter(r => r[0] === "2" && !oneW.has(r[1])), THREE = L.filter(r => r[0] === "3" && !oneW.has(r[1]));
 const keep = []; // 没能删掉的派生词（常用词在那边找不到）
@@ -63,8 +65,11 @@ for (const [, w, , base] of ONE.filter(inBank)) {
   if (!to && !inOos) { keep.push(`题库 ${w}（常用词 ${base} 不在题库里，只标成不出题）`); f[11] = 1; continue; }
   gone.add(w); touched.add(f[2]); F.levelN[f[2] - 1]--; n1++;
   if (to) for (const [k, v] of Object.entries(F.rep)) if (v === w) F.rep[k] = to;
-  if (to) { if (EN.has(w)) F.rep[w] = to; if (!F.der.includes(w)) F.der.push(w); } else for (const [k, v] of Object.entries(F.rep)) if (v === w) delete F.rep[k];
+  if (to) { F.rep[w] = to; /* 不在 en.json 的词（predestined）也记上，熟词筛除按词频表的卡找得到 */ if (!F.der.includes(w)) F.der.push(w); } else for (const [k, v] of Object.entries(F.rep)) if (v === w) delete F.rep[k];
 }
+// 第 0 类：人名、外语词等，直接删掉
+const ZERO = L.filter(r => r[0] === "0" && inBank(r)); let n0 = 0;
+for (const [, w] of ZERO) { const f = byW.get(w); if (!f) { keep.push(`题库 ${w}（第 0 类，题库里没有）`); continue; } gone.add(w); touched.add(f[2]); F.levelN[f[2] - 1]--; n0++; for (const [k, v] of Object.entries(F.rep)) if (v === w) delete F.rep[k]; }
 F.fam = F.fam.filter(f => !gone.has(f[0])); for (const w of gone) byW.delete(w);
 // 第 3 类
 for (const [, w, , lv] of THREE.filter(inBank)) { const f = need(w), to = +lv; if (!(to >= 1 && to < f[2])) throw new Error(w + " 新级别不对：" + lv); touched.add(f[2]); touched.add(to); F.levelN[f[2] - 1]--; F.levelN[to - 1]++; f[2] = to; }
@@ -76,7 +81,7 @@ for (const lv of touched) {
   rows.forEach((x, i) => { const r = (lv - 1) * 1000 + (n > 1000 ? Math.floor(i * 1000 / n) + 1 : i + 1); if (x.f) x.f[1] = r; else x.o[1] = r; });
 }
 F.fam.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)); O.oos.sort((a, b) => a[1] - b[1]);
-F.mislevel = { by: "wordgo/tools/apply-mislevel.mjs", one: n1, two: two.length, three: THREE.filter(inBank).length };
+F.mislevel = { by: "wordgo/tools/apply-mislevel.mjs", zero: n0, one: n1, two: two.length, three: THREE.filter(inBank).length };
 
 // ===== 词频表 =====
 const row = new Map(B.rows.map(r => [r[0], r]));
@@ -109,6 +114,6 @@ B.mislevel = { by: "wordgo/tools/apply-mislevel.mjs", one: b1, two: b2, three: b
 writeFileSync(new URL("data/en-families.json", root), JSON.stringify(F));
 writeFileSync(new URL("data/en-families-oos.json", root), JSON.stringify(O));
 writeFileSync(new URL("data/en-fam.json", root), JSON.stringify(B));
-console.log(`题库：派生词删掉 ${n1}，少见形式换 ${two.length}，常用词挪级 ${F.mislevel.three}；可测词族 ${F.fam.length}，总数 ${F.levelN.reduce((a, b) => a + b, 0)}`);
+console.log(`题库：人名外语词等删掉 ${n0}，派生词删掉 ${n1}，少见形式换 ${two.length}，常用词挪级 ${F.mislevel.three}；可测词族 ${F.fam.length}，总数 ${F.levelN.reduce((a, b) => a + b, 0)}`);
 console.log(`词频表：派生词删掉 ${b1}，少见形式换 ${b2}，常用词挪级 ${b3}；剩 ${B.rows.length} 张卡`);
 if (keep.length) console.log("没删的派生词 " + keep.length + "：\n  " + keep.join("\n  "));

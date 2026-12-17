@@ -16,16 +16,17 @@ const segs = bank.segs.map(s => ({ a: s.a, b: s.b, N: s.ws.length, p: s.i === 5 
 const rec = { kind: "adv", segs, cv: [Math.log(7500), 2], log: [["intern", 1, 5]] };
 const words = ["nostalgia", "lavender", "intern", "north", "unranked phrase"];
 
-assert.equal(bank.itemOf("lavender"), null);
-assert.equal(lookup("lavender").r, 5249); // 2026-12-17 归错级别的词处理后第 6 级重排（apply-mislevel.mjs），5261 → 5249
+// 2026-12-17 创始人定所有词都出题，lavender 从题库范围外进了题库
+assert.equal(lookup("lavender"), bank.itemOf("lavender"));
 assert.equal(lookup("northward"), lookup("north"));
 assert.equal(lookup("unranked phrase"), null);
 assert.equal(lookup("nostalgia"), bank.itemOf("nostalgia"));
-assert.equal(E.bookCover(words, bank.itemOf), 2);
-assert.equal(E.bookUnits(words, bank.itemOf).has("lavender"), false);
-// 第三类归错级别的词（apply-mislevel.mjs）在题库里挪了级，词频背单词的词表没跟着挪，这些词不比
-const moved = new Set(readFileSync(new URL("../tools/en_mislevel.tsv", import.meta.url), "utf8").split("\n").filter(l => l.startsWith("3\t")).map(l => l.split("\t")[1]));
-for (const [w, lv] of rows) if (!moved.has(F.rep[w] || w)) assert.equal(Math.ceil(lookup(w).r / E.SEG), lv, w);
+assert.equal(E.bookCover(words, bank.itemOf), 4); // 所有词都出题以后 lavender、north 也在题库里
+assert.equal(E.bookUnits(words, bank.itemOf).has("lavender"), true);
+// 第三类归错级别的词（apply-mislevel.mjs）在题库里挪了级，词频背单词的词表没跟着挪，这些词不比；
+// 只在题库删掉的派生词、人名外语词（清单里第 1 / 0 类写「题」的）词频表还留着卡，也不比
+const moved = new Set(readFileSync(new URL("../tools/en_mislevel.tsv", import.meta.url), "utf8").split("\n").map(l => l.split("\t")).filter(c => c[0] === "3" || ((c[0] === "1" || c[0] === "0") && c[2] === "题")).map(c => c[1]));
+for (const [w, lv] of rows) if (!moved.has(w) && !moved.has(F.rep[w] || w)) assert.equal(Math.ceil(lookup(w).r / E.SEG), lv, w);
 for (const [w, r] of oos) assert.equal(lookup(w).r, r, w);
 
 for (const tier of Object.keys(E.TIERS)) {
