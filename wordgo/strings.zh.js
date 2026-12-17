@@ -1071,8 +1071,6 @@ export default {
   "wordView.k0524r": "✓ 标记为已掌握",
   // wordgo.js:2861
   "lexView.k17b8o": "选择词库",
-  // wordgo.js:2865
-  "row.k0yfeo": "已掌握 <b>{mastered}</b>",
   // wordgo.js:2868
   "row.k0kr2h": "使用中",
   // wordgo.js:2868
@@ -1543,6 +1541,4 @@ export default {
   "goSummary.k0vcbb": "继续",
   // wordgo.js:3557
   "goCards.k0gce9": "跳过",
-  // wordgo.js:2862
-  "row.k0kt0z": "未学 / 总数 <b>{p} / {total}</b>",
 };
