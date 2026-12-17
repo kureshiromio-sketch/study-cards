@@ -3413,12 +3413,9 @@ function goShowItem() {
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
   V().innerHTML = `<div class="meta-row"><span class="tag">${x.rev ? $t("goShowItem.k1ibdn") : $t("goShowItem.k10iej", { no: g.no })}</span><span class="muted">${at + 1} / ${tot}</span></div><div class="progress"><div style="width:${(at / tot * 100).toFixed(1)}%"></div></div>
     <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
-      <div class="ask">${q.field === "read" ? $t("showTestItem.k0v94x") : $t("showTestItem.k19jpl")}</div>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
-      <div class="rate2"><button data-o="2" class="ghost">${$t("showTestItem.k11xa5")}</button><button data-o="3" class="ghost">${$t("showTestItem.k046iw")}</button></div></div>
-    <button id="go-pause" class="link-btn test-fin">${$t("goShowItem.k08893")}</button>`;
+      <div class="rate2"><button data-o="2" class="ghost">${$t("showTestItem.k11xa5")}</button><button data-o="3" class="ghost">${$t("showTestItem.k046iw")}</button></div></div>`;
   const t0 = performance.now(), card = $(".test-card");
-  $("#go-pause").onclick = () => { sfx("click"); goSave(); goBack("#/"); };
   const answerIt = (o, b, ev) => {
     if (card.dataset.done || go !== G || g.items[g.i] !== x) return; card.dataset.done = 1;
     const sec = Math.round((performance.now() - t0) / 100) / 10;
@@ -3438,7 +3435,7 @@ function goShowItem() {
     else { $$(".opt", card).forEach(y => { if (!y.classList.contains("right")) y.classList.add("dim2"); }); $(".opt.right", card)?.classList.add("hint"); }
     let went = false;
     const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (go === G && view.name === "go") { goShowItem(); guardTaps(); } };
-    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu, #go-pause")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu")) return; e.preventDefault(); e.stopPropagation(); adv(); };
     setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
     setTimeout(adv, o === 0 ? 800 : 1500);
   };

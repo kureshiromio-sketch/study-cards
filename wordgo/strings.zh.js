@@ -1503,8 +1503,6 @@ export default {
   "goShowItem.k1ibdn": "复习",
   // wordgo.js:3401
   "goShowItem.k10iej": "第 {no} 组",
-  // wordgo.js:3406
-  "goShowItem.k08893": "结束",
   // wordgo.js:3445
   "goSummary.k1v3k5": "词汇量已更新为 {p}",
   // wordgo.js:3445
