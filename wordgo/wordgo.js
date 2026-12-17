@@ -458,7 +458,7 @@ function bandP(rank) { for (const b of knownInfo().bands) if (rank >= b.a && ran
 // V2.1 档案的打分器（题库下载好之后才有；题库或档案变了就重建）
 function v3Scorer() {
   const K = knownInfo(); const bank = bankNow(); if (!K.v3 || !bank) return null;
-  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }, true) : recFull(K.v3, true); if (f) K.sc = V21.scorer(f, bank.itemOf); }
+  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }) : recFull(K.v3); if (f) K.sc = V21.scorer(f, bank.itemOf); }
   return K.sc;
 }
 function knowledge(w) {
@@ -494,7 +494,10 @@ function knownLevel(w) { // "known" | "no" | "inferred" | "unknown"
   if (e.rank <= ALWAYS_KNOWN || bandP(e.rank) >= KNOWN_P) return "inferred";
   return "unknown";
 }
-const usableInSentence = w => { const l = knownLevel(w); return l === "known" || l === "inferred"; };
+// 例句里无条件可用的最常用词（创始人 2026-12-17 定前 1,000 个；原来只有 ALWAYS_KNOWN 250 个，初学者和测试记录用不上时例句几乎写不出来）：
+// 答错过、点过不认识（"no"）和正在学的词除外
+const SENT_ALWAYS = 1000;
+const usableInSentence = w => { const l = knownLevel(w); if (l === "known" || l === "inferred") return true; if (l === "no") return false; const e = dict.byWord.get(w); return !!e && e.rank <= SENT_ALWAYS && !knownInfo().prog.get(w); };
 function skipAsKnown(w, bookId = conf().book) {
   const p = knownInfo().prog.get(w);
   if (p?.want) return false;
@@ -985,7 +988,7 @@ function claimInflight(words, L) {
   writeLS(INFLIGHT, m); return mine;
 }
 function releaseInflight(words, L) { const m = readLS(INFLIGHT); for (const w of words) delete m[inflightKey(L, w)]; writeLS(INFLIGHT, m); }
-// SHORT_SINCE 之前记下的「暂无符合难度要求的例句」不算数：2026-12-17 换题库后测试记录被当成不能用，例句难度误判，那段时间的这条标记要重新生成
+// SHORT_SINCE 之前记下的「暂无符合难度要求的例句」不算数：2026-12-17 例句可用词从前 250 个放宽到前 1,000 个（SENT_ALWAYS），之前判过「暂无」的词重新生成
 const SHORT_SINCE = Date.UTC(2026, 11, 17, 13, 0);
 const needsGen = w => { const d = wgsOf(w); return validSentences(w).length < sentTarget(w) && !(d.short && d.shortMax === conf().maxExtra && (d.at || 0) >= SHORT_SINCE); };
 // 给用户看的错误：去掉服务商返回的英文原文（如「AI 服务错误 429（请求过于频繁或额度不足）：rate limited」只留前半句）
@@ -3445,7 +3448,7 @@ function goShowItem() {
       g.nNew++; G.sinceEval++;
       if (o === 0) markKnown(it.w); // 答错的词先不动学习进度：结束时列清单，用户删掉不要的，其余加入待复习（goEndList）
     }
-    if (o !== 0) { G.wrong[it.w] = { g: g.no, left: 2 }; (G.endW ||= {})[it.w] = 1; } // 错了（含复习时又错）：之后两组各再出一次
+    if (o !== 0) { G.wrong[it.w] = { g: g.no, left: 2 }; G.endW ||= {}; if (!(it.w in G.endW) && entry(it.w) && !entry(it.w).virtual) { G.endW[it.w] = vocabCardOf(it.w) ? 2 : 1; addToVocabBook(it.w, true, true); } } // 做错直接加进单词本（创始人 2026-12-17）；2 = 本来就在单词本里，结束时去除也不删它 // 错了（含复习时又错）：之后两组各再出一次
     g.res.push([it.w, o, x.rev ? 1 : 0, !x.rev && !x.eng && !x.probe ? 1 : 0]); g.i++; // 第 4 项 1 = 学词题
     if (G.phase === "edge" && G.sinceEval >= GO_EVAL) goEval(bank);
     goSave();
@@ -3479,21 +3482,18 @@ function goSummary() {
   $("#go-rm")?.addEventListener("click", () => { location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
   $("#go-cards")?.addEventListener("click", () => { V().onclick = null; goCards(bad, 0, nextGrp); });
 }
-// 结束：列出这次刷过的所有错题（创始人 2026-12-17），可以删掉不要的，其余加入待复习
+// 结束：列出这次刷过的所有错题（创始人 2026-12-17）。做错时已经加进单词本，默认全部留着；点 × 把不要的从单词本去除（↺ 再加回）
 function goEndList() {
   const G = go; const ws = Object.keys(G.endW || {}).filter(w => entry(w));
   if (!ws.length) { G.endW = {}; goSave(); goBack("#/"); return; }
   document.body.classList.add("studying"); window.scrollTo(0, 0);
+  const on = w => !!vocabCardOf(w);
   const draw = () => {
-    const left = ws.filter(w => G.endW[w]);
-    V().innerHTML = `<div class="meta-row"><span class="tag">${$t("draw.k1f421")}</span><span class="muted">${left.length}</span></div>\n      <div class="card rl-card">${ws.map(w => `<div class="rl-row go-end-row${G.endW[w] ? "" : " off"}" data-k="${esc(w)}"><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span><button class="icon-btn go-del" data-w="${esc(w)}" aria-label="${G.endW[w] ? $t("draw.k1t2vi") : $t("draw.k13bnw")}">${G.endW[w] ? "×" : "↺"}</button></div>`).join("")}</div>\n      <div class="go-acts rl-nav"><button id="go-due" class="big" ${left.length ? "" : "disabled"}>${$t("draw.k09hw9", { length: left.length })}</button></div>`;
-    V().onclick = ev => { const d = ev.target.closest(".go-del"); if (!d) return; ev.stopPropagation(); const w = d.dataset.w; G.endW[w] = G.endW[w] ? 0 : 1; goSave(); draw(); };
-    $("#go-due").onclick = () => {
-      sfx("click"); const keep = ws.filter(w => G.endW[w]), now = Date.now();
-      for (const w of keep) { const p = progOf(w); put("wgw", idOf("wgw", curLang, w), { n: p?.n || 1, iv: 0, ef: p?.ef || 2.5, lap: p?.lap || 0, first: p?.first || now, due: now }); } // 待复习 = 没掌握、不是重新学的新词、已到期
-      knownCache = null; G.endW = {}; goSave(); V().onclick = null;
-      toast($t("onclick.k12s20", { length: keep.length })); goBack("#/");
-    };
+    const left = ws.filter(on);
+    V().innerHTML = `<div class="meta-row"><span class="tag">${$t("draw.k1f421")}</span><span class="muted">${left.length}</span></div>\n      <div class="card rl-card">${ws.map(w => `<div class="rl-row go-end-row${on(w) ? "" : " off"}" data-k="${esc(w)}"><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span><button class="icon-btn go-del" data-w="${esc(w)}" aria-label="${on(w) ? $t("draw.k1riq6") : $t("draw.k13bnw")}">${on(w) ? "×" : "↺"}</button></div>`).join("")}</div>\n      <div class="go-acts rl-nav"><button id="go-done" class="big">${$t("draw.k08cfj")}</button></div>`;
+    V().onclick = ev => { const d = ev.target.closest(".go-del"); if (!d) return; ev.stopPropagation(); const w = d.dataset.w; sfx("click");
+      if (on(w)) remove(vocabCardsOf(w).map(c => c.id)); else addToVocabBook(w, true, true); draw(); };
+    $("#go-done").onclick = () => { sfx("click"); const n = ws.filter(on).length; G.endW = {}; goSave(); V().onclick = null; toast($t("onclick.k19f7g", { n })); goBack("#/"); };
   };
   draw();
 }
