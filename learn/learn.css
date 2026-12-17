@@ -251,3 +251,4 @@ button > svg.ic:first-child:not(:only-child), a > svg.ic:first-child:not(:only-c
 /* ---- 设计走查 13：题型行不显示代号 ---- */
 .qt-row { grid-template-columns: 1fr 1.3fr auto; }
 .page > .empty-home:first-child { margin-right: 0; }
+svg.ic[width="1em"] { vertical-align: -0.125em; }
