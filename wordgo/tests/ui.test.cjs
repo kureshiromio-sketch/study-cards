@@ -1840,6 +1840,29 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T99b 学习计划页（主页词库卡「⋯」）：删除自建词库，回到默认词库', !(await p.$('#pl-del')) && cf.book !== 'wgc_z1' && /四级|中考/.test(await p.textContent('.plan-book .book-name')), JSON.stringify({ left, book: cf.book }));
     ok('T99b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T151 几本词库一起学：选择词库页「加入」留在本页、当前几本都列在上面、每本「移出」（至少留一本）；主页名字合起来、总数去重；学新词从合起来的词池出；点「选择」照旧只学这一本并回主页
+  { const { c, p } = await ctx({ items: base([], 5), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+    const tot = id => p.$eval(`.bookrow[data-id="${id}"] .bk-st b`, e => +e.textContent.split('/')[1]);
+    const t4 = await tot('tag:cet4'), tz = await tot('tag:zk');
+    await p.click('.bookrow[data-id="tag:zk"] .bk-add'); await p.waitForTimeout(300);
+    const L = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id), outs: document.querySelectorAll('.bookrow.cur .bk-out').length, hash: location.hash }));
+    ok('T151 点「加入」：留在选择词库页，四级、中考都列在「当前词库」，各有「移出」', L.cur.join() === 'tag:cet4,tag:zk' && L.outs === 2 && L.hash === '#/lex', JSON.stringify(L));
+    await p.goto(BASE); await p.waitForSelector('.book-name');
+    const H = await p.evaluate(() => ({ name: document.querySelector('.book-name').textContent.trim(), total: +(/总数\s*(\d+)/.exec(document.querySelector('.book-card').innerText) || [])[1] }));
+    ok('T151 主页显示「四级词汇 + 中考词汇」，总数是两本去重后的数', H.name === '四级词汇 + 中考词汇' && H.total >= Math.max(t4, tz) && H.total <= t4 + tz, JSON.stringify({ H, t4, tz }));
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card, #qbox', { timeout: 20000 });
+    const S = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_sess_')).map(k => [k, JSON.parse(localStorage.getItem(k)).words.length]));
+    ok('T151 学新词：这一轮按合起来的词库保存（5 个新词）', S.some(([k, n]) => /mix/.test(decodeURIComponent(k)) && n === 5), JSON.stringify(S));
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow .bk-out');
+    await p.click('.bookrow[data-id="tag:cet4"] .bk-out'); await p.waitForTimeout(300);
+    const O = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id), outs: document.querySelectorAll('.bk-out').length, used: !!document.querySelector('.bookrow.cur .bk-pick[disabled]') }));
+    ok('T151 「移出」四级：只剩中考，回到单本（「使用中」，没有「移出」）', O.cur.join() === 'tag:zk' && O.outs === 0 && O.used, JSON.stringify(O));
+    await p.click('.bookrow[data-id="tag:gre"] .bk-add'); await p.waitForTimeout(300);
+    await p.click('.bookrow[data-id="tag:cet4"]'); await p.waitForSelector('.book-name');
+    ok('T151 点一本（「选择」）：照旧只学这一本，回主页', (await p.textContent('.book-name')).trim() === '四级词汇');
+    ok('T151 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T137 本轮清单：一轮 = 新词 + 到期复习；先出清单（例句 + 单词，复习标「复习」），点行看单词卡片；「逐个学习」/「直接做题」；刷词卡片有例句
   { const { c, p } = await ctx({ roundList: true, items: base([item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 3) });
     await p.goto(BASE); await p.waitForSelector('#go-learn');

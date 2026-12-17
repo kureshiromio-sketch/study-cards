@@ -1571,4 +1571,12 @@ export default {
   "top.k049mr": "上",
   // wordgo.js:1102
   "top.k03zn6": "下",
+  // wordgo.js:2919
+  "row.k0ycmy": "移出",
+  // wordgo.js:2919
+  "row.k1s2t8": "加入",
+  // wordgo.js:2927
+  "lexView.k1dwap": "几本一起学：新词按词频从这几本里一起出，重复的词只学一次",
+  // wordgo.js:2935
+  "onclick.k0alej": "已加入，一起学",
 };

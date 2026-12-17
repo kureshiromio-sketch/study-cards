@@ -1047,3 +1047,8 @@ html[data-theme="dark"] .all-sents .more-sent { color: #8FB8FF; }
 @media (prefers-reduced-motion: reduce) { .all-sents .s.s-in { animation: none; } }
 /* A1上、A1下…：A1 和其他封面同字号，「上 / 下」小一号（设计师 2026-12-18） */
 .bk-cover b .hl { font-family: -apple-system, "Noto Sans SC", "PingFang SC", sans-serif; font-size: 11px; font-weight: 700; margin-left: 1px; vertical-align: baseline; }
+/* 几本一起学（#151）：其他词库「选择 / 加入」两个按钮，当前几本里每本「移出」 */
+.bookrow .bk-btns { flex: none; display: flex; gap: 6px; }
+.bookrow .bk-btns .bk-pick, .bookrow .bk-btns .bk-add { width: 48px; min-width: 48px; height: 48px; padding: 0; border-radius: 12px; box-shadow: none; }
+.bookrow .bk-out { flex: none; width: 56px; min-width: 56px; height: 48px; padding: 0; border-radius: 12px; box-shadow: none; }
+.lex-mix { font-size: 13px; margin: 2px 4px 0; }
