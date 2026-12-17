@@ -24,6 +24,7 @@ run 6g-learn-sounds node tests/regression/learn/sounds.test.mjs
 run 6c-learn-gen-handler node tests/learn-gen/handler.test.mjs
 run 6d-learn-gen-build node tools/build-learn-gen.mjs --check
 run 6h-word-notes-handler node tests/word-notes/handler.test.mjs
+run 6h2-word-sents-handler node tests/word-notes/sents.test.mjs
 run 6i-word-notes-build node tools/build-word-notes.mjs --check
 mkdir -p /tmp/reader-fix && cp tests/regression/reader/fixtures/* /tmp/reader-fix/
 run 7-reader env FIX=/tmp/reader-fix/ OUT="$OUT/reader.json" node tests/regression/reader/regression-suite.js

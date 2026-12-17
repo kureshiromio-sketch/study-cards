@@ -1751,6 +1751,47 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T146 已有个人记录的词：照旧显示个人的，不查表、不生成', /个人的词根/.test(await p.textContent('.study-card')) && !st.sb.wordNotesReads && !st.sb.wordNotesCalls && !own.size);
       await c.close(); }
   }
+  // T146b 英语例句全站共用（006）：设备甲经云端函数生成、写进共用表；只存本机、不上传成个人记录；译文经函数翻译一次存进表；
+  // 设备乙直接读表（不请求 AI、不翻译）；登录但没设 AI 也能看到；未登录照旧提示登录、不读表
+  { const sents = new Map(); const W = 'apple';
+    const items = () => [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 1, qtypes: { choice: false, rate: true }, maxExtra: 0 })];
+    const shown = p => p.$$eval('.study-card .all-sents .s', a => a.map(x => x.dataset.en));
+    { const { c, p, st } = await ctx({ items: items(), settings: { showZh: true } }); st.sb.wordNotes = new Map(); st.sb.wordSents = sents;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .s', { timeout: 30000 }); await p.waitForTimeout(500);
+      const row = sents.get('en|apple|zh-CN') || [];
+      const ss = await shown(p);
+      ok('T146b 设备甲：经云端函数生成，写进共用表并显示（只要这次缺的几句）', st.sb.wordSentsCalls?.sents >= 1 && row.length >= 3 && row.length <= 5 && ss.length >= 3 && ss.every(en => row.some(r => r.en === en)), `${JSON.stringify(st.sb.wordSentsCalls)} ${row.length} ${JSON.stringify(ss)}`);
+      ok('T146b 表里的句子带统一难度标记（hl、校验版本、型号）', row.every(r => r.hl === 'zh-CN' && r.v >= 1 && r.src), JSON.stringify(row[0]));
+      const up = (await idbAll(p)).find(x => x.id === 'wgp_en_apple');
+      ok('T146b 本机留一份（local）', !!up?.local && up.data.hl === 'zh-CN' && up.data.s.length === row.length, JSON.stringify(up && { local: up.local, n: up.data.s.length }));
+      await openEyes(p); await p.waitForTimeout(1500);
+      const row2 = sents.get('en|apple|zh-CN');
+      ok('T146b 译文经云端函数翻译并存进共用表', st.trCalls === 1 && st.sb.wordSentsCalls?.zh >= 1 && row2.filter(r => /^译：/.test(r.zh || '')).length >= 3 && /译：/.test(await p.textContent('.study-card .all-sents')), `${st.trCalls} ${JSON.stringify(row2.map(r => r.zh))}`);
+      await p.waitForTimeout(1500);
+      const wgsUp = st.sb.uploads().filter(r => r.kind === 'wgs');
+      ok('T146b 共用的句子不上传成个人记录', wgsUp.every(r => !(r.data.s || []).length) && !st.sb.uploads().some(r => r.kind === 'wgp'), JSON.stringify(wgsUp.map(r => r.data)));
+      ok('T146b 没有脚本错误（甲）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    { const { c, p, st } = await ctx({ items: items(), settings: { showZh: true } }); st.sb.wordNotes = new Map(); st.sb.wordSents = sents;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .s', { timeout: 30000 }); await openEyes(p); await p.waitForTimeout(1200);
+      ok('T146b 设备乙：直接读共用表，不请求 AI、不翻译、不调函数', (await shown(p)).length >= 3 && st.calls === 0 && st.trCalls === 0 && !st.sb.wordSentsCalls && st.sb.wordSentsReads >= 1 && /译：/.test(await p.textContent('.study-card .all-sents')), `${st.calls} ${st.trCalls} ${JSON.stringify(st.sb.wordSentsCalls)} ${st.sb.wordSentsReads}`);
+      ok('T146b 没有脚本错误（乙）', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    { const { c, p, st } = await ctx({ items: items(), noKey: true }); st.sb.wordNotes = new Map(); st.sb.wordSents = sents;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .s', { timeout: 30000 });
+      ok('T146b 登录但没设 AI 密钥：也能看到共用表里已有的例句', (await shown(p)).length >= 3 && st.calls === 0);
+      await c.close(); }
+    { const { c, p, st } = await ctx({ items: items(), anon: true }); st.sb.wordNotes = new Map(); st.sb.wordSents = sents;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .login-row', { timeout: 20000 }); await p.waitForTimeout(500);
+      ok('T146b 未登录：照旧提示登录，不读共用表', !st.sb.wordSentsReads && !(await shown(p)).length);
+      await c.close(); }
+    { const own = new Map([['en|apple|zh-CN', [{ en: 'I like this apple.', m: '苹果', hl: 'zh-CN', v: 2, src: 'm' }]]]);
+      const { c, p, st } = await ctx({ items: [...items(), item('wgs', 'wgs_en_apple', { s: [{ en: 'I ate an apple today.', m: '苹果', v: 2 }], at: 1, hidden: ['I like this apple.'] })] }); st.sb.wordNotes = new Map(); st.sb.wordSents = own;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .s', { timeout: 30000 }); await p.waitForTimeout(2500);
+      const ss = await shown(p);
+      ok('T146b 自己的句子照旧显示；退役过的共用句不再出现', ss[0] === 'I ate an apple today.' && !ss.includes('I like this apple.'), JSON.stringify(ss));
+      await c.close(); }
+  }
   // T95 未登录时显示不了的地方写明是什么（#122）：例句、例句翻译、词根与词源；整行可点去账号页，返回回到原来的卡片
   { const items = [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 1, qtypes: { choice: false, rate: true }, maxExtra: 0 }),
       item('wgs', 'wgs_en_apple', { s: [{ en: 'I ate an apple today.', m: '苹果', v: 2 }], at: 1 })];
