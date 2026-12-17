@@ -205,8 +205,6 @@ export default {
   // learn.js:728
   "pg.k0bjj2": "Redo quick quiz",
   // learn.js:729
-  "pg.k1mwh7": "✓ Completed",
-  // learn.js:729
   "pg.k1kz8q": "Mark as completed",
   // learn.js:730
   "pg.k0ir2g": {"one":"Chapter practice ({length} question)","other":"Chapter practice ({length} questions)","_n":"length"},
@@ -1114,4 +1112,6 @@ export default {
   "onclick.k0wn55": "{star1}Add to favorites",
   // learn.js:1133
   "pg.k0edw0": "{plus}Add question",
+  // learn.js:740
+  "pg.k10ha3": "{ok}Completed",
 };
