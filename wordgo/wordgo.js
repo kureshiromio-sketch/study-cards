@@ -1527,10 +1527,11 @@ async function homeView(g) {
   const sL = loadSess(b.id), sV = loadSess(VBK);
   const vbN = vbOn() ? vbLearnWords().length : 0;
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n</div></div>\n    <button id="go-go" class="go-main"><span class="go-ic">GO</span>${$t("homeView.k0qfy1")}<span class="go-ar">›</span></button>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">${$t("homeView.k1qq8o", { round: c.round })}</span></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${sV ? $t("homeView.k1ndas", { length: sV.q.length }) : $t("homeView.k0chpg")}</button>\n    </div>\n    <div class="card book-card">\n      <div class="book-head"><div class="grow"><div class="muted">${$t("homeView.k10r6y", { p: c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">${$t("homeView.k0nyr8")}</span>` : "" })}</div>\n      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">${$t("homeView.k08fha")}</button><button class="small" id="bk-learn">${sL ? $t("homeView.k1qbxk", { length: sL.q.length }) : $t("homeView.k1tbv7")}</button></div></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n</div></div>\n    <button id="go-go" class="go-main"><span class="go-ic">GO</span>${$t("homeView.k0qfy1")}<span class="go-ar">›</span></button>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">${$t("homeView.k1qq8o", { round: c.round })}</span></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button><button id="vb-study" class="secondary vb-study" ${vbN ? "" : "disabled"}>${$t("homeView.k1kdo4")}</button>\n    </div>\n    <div class="card book-card">\n      <div class="book-head"><div class="grow"><div class="muted">${$t("homeView.k10r6y", { p: c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">${$t("homeView.k0nyr8")}</span>` : "" })}</div>\n      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">${$t("homeView.k08fha")}</button><button class="small" id="bk-learn">${sL ? $t("homeView.k1qbxk", { length: sL.q.length }) : $t("homeView.k1tbv7")}</button></div></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`;
   $("#go-learn").onclick = () => { location.hash = "#/learn/vb"; }; // 学习中卡：学「学习中」里的词（单词go 做错的词等）+ 到期复习
   $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
   $("#vb-open").onclick = () => { location.hash = "#/books"; };
+  $("#vb-study").onclick = () => { location.hash = "#/vbcards"; }; // 学习：逐张看学习中的单词卡，不做题
   bindLangBtn(); htPress($("#lang-btn"));
   $("#go-go").onclick = () => { location.hash = "#/go"; };
   $("#bk-change").onclick = () => { location.hash = "#/lex"; };
@@ -3030,7 +3031,7 @@ function newSess(book) {
   if (book === VBK) {
     const vb = vbLearnWords().slice(0, c.round), due = dueWords().filter(w => !vb.includes(w)).slice(0, c.round), ws = [...vb, ...due];
     return { owner: ownerKey(), lang: curLang, book, kind: "vb", day: dayKey(), created: Date.now(), q: [...vb.map(w => ({ w, isNew: true })), ...due.map(w => ({ w, isNew: false }))], words: ws, newWords: [],
-      study: [...vb], phase: ws.length ? "list" : "quiz", si: 0, tries: {}, first: {}, res: {} };
+      study: [], phase: "quiz", si: 0, tries: {}, first: {}, res: {} }; // 学习中卡「继续刷题」直接做题；看单词卡走「学习」按钮（创始人 2026-12-17）
   }
   if (review) { const ws = dueWords().slice(0, 80);
     return { owner: ownerKey(), lang: curLang, book, kind: "review", day: dayKey(), created: Date.now(), q: ws.map(w => ({ w, isNew: false })), words: [...ws], newWords: [], study: [], phase: "quiz", si: 0, tries: {}, first: {}, res: {} }; }
@@ -3567,20 +3568,29 @@ function goEndList() {
   draw();
 }
 // 错词逐个看单词卡（同学习段的卡片）
+// 主页学习中卡「学习」：逐张看学习中的单词卡（左右翻），看完回主页；不做题、不改学习进度
+async function vbCardsView(g) {
+  setTop("#/"); setTab("home");
+  if (!(await needDict(g))) return;
+  const ws = vbLearnWords();
+  if (!ws.length) { V().innerHTML = `<div class="card empty top-gap">${$t("vbCardsView.k1vbh2")}</div>`; return; }
+  document.body.classList.add("studying");
+  goCards(ws, 0, () => goBack("#/"), true);
+}
 // 一组做完页、错词卡上的左上角返回：结束这次单词go，列出错题清单
 function goBackToEnd() { const b = $("#back"); if (b) b.onclick = () => { sfx("click"); goEndList(); }; }
-function goCards(ws, i, then) {
+function goCards(ws, i, then, plain) {
   const w = ws[i], n = ws.length, last = i === n - 1;
   urgentSentences(w); topUp(); genNotes(ws.slice(i, i + 4));
-  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("goCards.k0lu2y")}</span><span class="muted">${i + 1} / ${n}</span><button id="go-skip" class="ghost small go-skip">${$t("goCards.k0gce9")}</button></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav"><div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("goCards.k0jz65") : $t("showStudy.k0keuq")}">${last ? $t("goCards.k0jz65") : ICON.next}</button></div></div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${plain ? $t("goCards.k1emap") : $t("goCards.k0lu2y")}</span><span class="muted">${i + 1} / ${n}</span>${plain ? "" : `<button id="go-skip" class="ghost small go-skip">${$t("goCards.k0gce9")}</button>`}</div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav"><div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("goCards.k0jz65") : $t("showStudy.k0keuq")}">${last ? $t("goCards.k0jz65") : ICON.next}</button></div></div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
-  $("#st-prev").onclick = () => { if (i) { slideIn = "prev"; goCards(ws, i - 1, then); } };
-  $("#go-skip").onclick = () => { sfx("click"); then(); }; // 跳过剩下的单词卡，直接下一组
-  goBackToEnd();
-  $("#st-next").onclick = () => { sfx("click"); if (last) then(); else { slideIn = "next"; goCards(ws, i + 1, then); } };
+  $("#st-prev").onclick = () => { if (i) { slideIn = "prev"; goCards(ws, i - 1, then, plain); } };
+  $("#go-skip")?.addEventListener("click", () => { sfx("click"); then(); }); // 跳过剩下的单词卡，直接下一组
+  if (!plain) goBackToEnd();
+  $("#st-next").onclick = () => { sfx("click"); if (last) then(); else { slideIn = "next"; goCards(ws, i + 1, then, plain); } };
   if (slideIn) { $(".study-card").classList.add("in-" + slideIn); slideIn = ""; }
   bindVbBtn(w);
-  renderSentList(w, null, () => view.name === "go", true);
+  renderSentList(w, null, () => view.name === "go" || view.name === "vbcards", true);
   refreshNotes();
   if (settings.autoSay) say(w, true);
   window.scrollTo(0, 0);
@@ -3786,14 +3796,14 @@ async function route() {
   const study = name === "learn" || name === "review";
   stampNav();
   if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
-  if (!study && name !== "test" && name !== "brush" && name !== "go") document.body.classList.remove("studying");
+  if (!study && name !== "test" && name !== "brush" && name !== "go" && name !== "vbcards") document.body.classList.remove("studying");
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
   if (view.name === "test" && name !== "test") test = null;
   if (view.name === "book" && name !== "book") view.filter = null;
   if (view.name === "books" && name !== "books") { view.vbEdit = null; document.body.classList.remove("vb-editing"); }
   V().onpointerdown = V().onpointermove = V().onpointerup = V().onpointercancel = V().oncontextmenu = null;
   view.name = study ? "learn" : name || "home";
-  document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings", "brush", "go"].includes(view.name) ? view.name : "home";
+  document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings", "brush", "go", "vbcards"].includes(view.name) ? view.name : "home";
   applyChrome();
   closeOpts?.(); closeSheet?.(); closeVtIntro?.(); closeLvd?.(); // 查词弹层、测试介绍开着时按返回或跳转：一起关掉
   V().onclick = V().onchange = null;
@@ -3813,6 +3823,7 @@ async function route() {
       case "learn": await learnView(g, name === "review", arg); break;
       case "brush": await brushView(g); break;
       case "go": await goView(g); break;
+      case "vbcards": await vbCardsView(g); break;
       case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);

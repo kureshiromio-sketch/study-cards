@@ -1004,3 +1004,4 @@ body[data-page="lex"] .section-title { margin-top: 18px; margin-bottom: 8px; }
 html[data-theme="dark"] .bk-cover .bg { background: linear-gradient(135deg, #3B82FF, #1E5BD8); }
 html[data-theme="dark"] .bookrow.cur .bk-cover .bg { background: linear-gradient(135deg, #FFC531, #F0A800); }
 html[data-theme="dark"] .bk-cover .fg { background: #F4F7FF; }
+.vb-card .vb-study { width: 100%; margin-top: 8px; min-height: 44px; }
