@@ -948,5 +948,10 @@ html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card.ht2)::b
 
 /* 主页「还未测试」：字号比数字小一号、不换行（创始人 2026-12-17 报两行很丑） */
 html body .est-card .est b.est-none { font-size: 40px !important; white-space: nowrap; }
-.go-main { width: 100%; margin: 0 0 12px; }
+/* 单词go 入口（创始人 2026-12-17 选「白底蓝框横条」）：和「开始学习」的实心蓝按钮分开 */
+.go-main { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 14px 16px; border-radius: 18px; background: var(--card); border: 2px solid #3AA0FF; color: #002366; font-weight: 700; font-size: 18px; text-align: left; box-shadow: 0 4px 14px rgba(0, 35, 102, .08); }
+.go-main .go-ic { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #E8F2FF; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #1F7AE0; }
+.go-main .go-ar { margin-left: auto; font-size: 22px; color: #3AA0FF; }
+html[data-theme="dark"] .go-main { color: #CFE3FB; box-shadow: none; }
+html[data-theme="dark"] .go-main .go-ic { background: rgba(58, 160, 255, .18); color: #8CC8FF; }
 .go-acts { margin: 14px 0 24px; }
