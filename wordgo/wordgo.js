@@ -3382,7 +3382,7 @@ function goNextItem(bank) {
   g.items.push({ w: it.w }); return it;
 }
 async function goView(g) {
-  setTop("#/", $t("goView.k0qfy1")); setTab("home");
+  setTop("#/"); // 不显示页名：做题页的「第 N 组」标签在顶栏这一行（和学习页一样），有页名会叠在一起 setTab("home");
   if (!(await needDict(g))) return;
   if (dict.missing) { V().innerHTML = `<div class="card hero center">${mascot()}<h2>${$t("testView.k0yt5v")}</h2></div>`; return; }
   if (!banks[curLang]) { loading($t("testView.k1ay89")); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}<br><button id="bank-retry" style="margin-top:12px">${$t("testView.k0lswd")}</button></div>`; $("#bank-retry")?.addEventListener("click", () => route()); return; } if (g !== view.gen) return; }

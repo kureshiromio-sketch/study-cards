@@ -1497,8 +1497,6 @@ export default {
   "testLabel.k0qfy1": "单词go",
   // wordgo.js:2938
   "removeView.k0qfy1": "单词go",
-  // wordgo.js:3372
-  "goView.k0qfy1": "单词go",
   // wordgo.js:3401
   "goShowItem.k1ibdn": "复习",
   // wordgo.js:3401
