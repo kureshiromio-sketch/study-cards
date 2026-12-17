@@ -1499,12 +1499,6 @@ export default {
   "goSummary.k0jfkn": "去除当前词书里已认识的词",
   // wordgo.js:3446
   "goSummary.k05iof": "本组全部答对",
-  // wordgo.js:3448
-  "goSummary.k0h7mk": "查看单词卡",
-  // wordgo.js:3448
-  "goSummary.k0jz65": "继续下一组",
-  // wordgo.js:3448
-  "goSummary.k08893": "结束",
   // wordgo.js:3461
   "goCards.k0lu2y": "错词",
   // wordgo.js:3465
@@ -1555,4 +1549,8 @@ export default {
   "goSummary.k10iej": "第 {no} 组",
   // wordgo.js:3527
   "goSummary.k1ote3": "答错 {length} 个",
+  // wordgo.js:3527
+  "goSummary.k0vcbb": "继续",
+  // wordgo.js:3557
+  "goCards.k0gce9": "跳过",
 };
