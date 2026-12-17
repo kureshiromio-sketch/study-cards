@@ -1585,4 +1585,24 @@ export default {
   "editRound.k0r7xf": "确定",
   // wordgo.js:1783
   "okC.k0gqby": "请输入 5～50",
+  // wordgo.js:3175
+  "showRoundList.k16g70": "今日错词练习",
+  // wordgo.js:3175
+  "showRoundList.k0f8uz": "第 {wave} 组",
+  // wordgo.js:3175
+  "showRoundList.k1wv3x": "{length} 个",
+  // wordgo.js:3176
+  "showRoundList.k1kdo4": "学习",
+  // wordgo.js:3176
+  "showRoundList.k0tqxl": "做题",
+  // wordgo.js:3595
+  "goView.k0yz97": "今日新词已完成",
+  // wordgo.js:3660
+  "goSummary.k04nmr": "下一步",
+  // wordgo.js:3905
+  "dailyCard.k1ecnh": "每日新词数",
+  // wordgo.js:1547
+  "goRingHTML.k0lhgu": "今日新词 {n} / {d}",
+  // wordgo.js:1547
+  "goRingHTML.k1bhrd": "今日新词",
 };
