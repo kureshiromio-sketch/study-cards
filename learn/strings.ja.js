@@ -205,8 +205,6 @@ export default {
   // learn.js:728
   "pg.k0bjj2": "確認問題をやり直す",
   // learn.js:729
-  "pg.k1mwh7": "✓ 完了",
-  // learn.js:729
   "pg.k1kz8q": "完了にする",
   // learn.js:730
   "pg.k0ir2g": "章末問題（{length}問）",
@@ -1114,4 +1112,6 @@ export default {
   "onclick.k0wn55": "{star1}お気に入りに追加",
   // learn.js:1133
   "pg.k0edw0": "{plus}問題を追加",
+  // learn.js:740
+  "pg.k10ha3": "{ok}完了",
 };
