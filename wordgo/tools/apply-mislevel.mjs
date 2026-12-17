@@ -21,7 +21,8 @@ const trow = new Map(); for (const r of T.rows) if (!r[cOf]) trow.set(r[cW], r);
 const fqOf = head => { const t = trow.get(head); return !t ? 1e7 : t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7; }; // 同 build-families.mjs 的级内排序
 const rkOf = head => { const t = trow.get(head); return (t && (t[cFrq] || t[cBnc])) || 1e6; }; // 同 build-fam-books.mjs
 const L = readFileSync(new URL("tools/en_mislevel.tsv", root), "utf8").split("\n").filter(l => l && !l.startsWith("#")).map(l => l.split("\t"));
-const inBank = r => r[2] !== "词", inBook = r => r[2] !== "题";
+const famW = new Set(F.fam.map(f => f[0])); // 创始人 2026-12-17 定所有词都出题以后，原来只在词频表处理的词（「词」）如果在题库里也一样处理
+const inBank = r => r[2] !== "词" || famW.has(r[1]), inBook = r => r[2] !== "题";
 const oneW = new Set(L.filter(r => r[0] === "1").map(r => r[1]));
 const ONE = L.filter(r => r[0] === "1"), TWO = L.filter(r => r[0] === "2" && !oneW.has(r[1])), THREE = L.filter(r => r[0] === "3" && !oneW.has(r[1]));
 const keep = []; // 没能删掉的派生词（常用词在那边找不到）
@@ -63,7 +64,7 @@ for (const [, w, , base] of ONE.filter(inBank)) {
   if (!to && !inOos) { keep.push(`题库 ${w}（常用词 ${base} 不在题库里，只标成不出题）`); f[11] = 1; continue; }
   gone.add(w); touched.add(f[2]); F.levelN[f[2] - 1]--; n1++;
   if (to) for (const [k, v] of Object.entries(F.rep)) if (v === w) F.rep[k] = to;
-  if (to) { if (EN.has(w)) F.rep[w] = to; if (!F.der.includes(w)) F.der.push(w); } else for (const [k, v] of Object.entries(F.rep)) if (v === w) delete F.rep[k];
+  if (to) { F.rep[w] = to; /* 不在 en.json 的词（predestined）也记上，熟词筛除按词频表的卡找得到 */ if (!F.der.includes(w)) F.der.push(w); } else for (const [k, v] of Object.entries(F.rep)) if (v === w) delete F.rep[k];
 }
 F.fam = F.fam.filter(f => !gone.has(f[0])); for (const w of gone) byW.delete(w);
 // 第 3 类
