@@ -708,7 +708,7 @@ function projectView(pid) {
     ${p.data.desc ? `<div class="card md">${md(p.data.desc)}</div>` : ""}
     ${cs.length ? `<div class="card">${bar($t("pg.k1nihl"), pr.seen, pr.points)}${bar($t("pg.k1devg"), pr.pracDone, pr.pracTotal)}${bar($t("pg.k0vrwx"), pr.mastered, pr.questions)}</div>\n    <div class="row quick-row"><a class="btn" href="#/exam/${pid}">${ex ? $t("pg.k1659b") : $t("pg.k1e2n2")}</a><a class="btn secondary" href="#/wrong/${pid}">${$t("pg.k1evkk", { p: pr.wrong ? `（${pr.wrong}）` : "" })}</a></div>\n    <div class="section-title">${$t("pg.k10riz")}</div>\n    <div class="card chap-list">${cs.map((c, i) => {
       const ks = pointsOf(c.id), seen = ks.filter(k => st.seen[k.id]).length, prc = st.prac[c.id], done = st.done[c.id];
-      return `<a class="chap" href="#/c/${pid}/${c.id}">\n        <span class="chap-no ${done ? "done" : ""}">${done ? "✓" : i + 1}</span>\n        <span class="grow"><b>${esc(c.data.title)}</b><span class="muted">${$t("pg.k13i9s", { seen, length: ks.length, p: practiceOf(c).length ? ` ${$t("pg.k0v2u5", { p: prc ? `${fmtScore(prc.last)}/${prc.total}` : $t("pg.k12sme") })}` : "", p2: done ? ` ${$t("pg.k0zamk")}` : "" })}</span></span><span class="muted">›</span></a>`;
+      return `<a class="chap" href="#/c/${pid}/${c.id}">\n        <span class="chap-no ${done ? "done" : ""}">${done ? IC.ok : i + 1}</span>\n        <span class="grow"><b>${esc(c.data.title)}</b><span class="muted">${$t("pg.k13i9s", { seen, length: ks.length, p: practiceOf(c).length ? ` ${$t("pg.k0v2u5", { p: prc ? `${fmtScore(prc.last)}/${prc.total}` : $t("pg.k12sme") })}` : "", p2: done ? ` ${$t("pg.k0zamk")}` : "" })}</span></span><span class="muted">›</span></a>`;
     }).join("")}</div>` : `<div class="empty">${$t("pg.k0fy31")}<a href="#/pm/${pid}">${$t("pg.k1p04g")}</a></div>`}`);
   savePos(`#/p/${pid}`);
   refreshGenJobs().then(changed => { if (changed && pg.isConnected && !guard) route(true); });
@@ -737,7 +737,7 @@ function chapterView(pid, cid, focus) {
     </section>`).join("") || `<div class="empty">${$t("pg.k1k6iq")}</div>`}
     <div class="chap-end">
       ${miniDone ? `<button class="ghost" id="redo-mini">${$t("pg.k0bjj2")}</button>` : ""}
-      <button class="${st.done[cid] ? "secondary" : "ghost"}" id="mark-done">${st.done[cid] ? $t("pg.k1mwh7") : $t("pg.k1kz8q")}</button>
+      <button class="${st.done[cid] ? "secondary" : "ghost"}" id="mark-done">${st.done[cid] ? $t("pg.k10ha3", { ok: IC.ok }) : $t("pg.k1kz8q")}</button>
       ${prac.length ? `<button id="go-prac" class="big">${$t("pg.k0ir2g", { length: prac.length })}</button>` : ""}
       ${next ? `<a class="btn secondary" href="#/c/${pid}/${next.id}">${$t("pg.k164km", { title: esc(next.data.title) })}</a>` : `<a class="btn secondary" href="#/p/${pid}">${$t("pg.k0aqli")}</a>`}
       ${ed ? `<div class="row"><a class="btn secondary" href="#/k/${pid}/new-${cid}">${$t("pg.k1ud6k", { plus: IC.plus })}</a><a class="btn secondary" href="#/ce/${pid}/${cid}">${$t("pg.k14mv3")}</a></div><button class="ghost" id="regen-prac" ${c.data.gen?.pracPending ? "disabled" : ""}>${$t("pg.k0pb9a")}</button>` : `<button class="ghost" id="ed-on">${$t("pg.k1qr1n")}</button>`}

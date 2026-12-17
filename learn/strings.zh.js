@@ -206,8 +206,6 @@ export default {
   // learn.js:728
   "pg.k0bjj2": "重做小练习",
   // learn.js:729
-  "pg.k1mwh7": "✓ 已完成",
-  // learn.js:729
   "pg.k1kz8q": "标记为已完成",
   // learn.js:730
   "pg.k0ir2g": "课后练习（{length} 题）",
@@ -1115,4 +1113,6 @@ export default {
   "onclick.k0wn55": "{star1}收藏",
   // learn.js:1133
   "pg.k0edw0": "{plus}添加题目",
+  // learn.js:740
+  "pg.k10ha3": "{ok}已完成",
 };
