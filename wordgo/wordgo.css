@@ -1097,3 +1097,6 @@ html[data-theme="dark"] .bk2 .bk-cover .fg, html[data-theme="dark"] .bks-row .bk
 .book-card.bk-none svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); }
 .book-card.bk-none:active { transform: scale(.98); }
 .lex-none { text-align: center; padding: 18px 12px; }
+/* 选择词库页分组标题：左阶段名、右词频范围（创始人 2026-12-18） */
+.section-title.st-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.section-title.st-head .st-rng { font-size: 12px; font-weight: 400; white-space: nowrap; }
