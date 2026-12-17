@@ -3560,17 +3560,32 @@ function goSummary() {
   V().onclick = ev => { const x = ev.target.closest(".go-x"); if (x) { ev.stopPropagation(); const r = x.closest(".rl-row");
       if (x.classList.contains("armed")) { sfx("click"); drop(r); } else { disarm(); x.classList.add("armed"); r.classList.add("armed"); x.setAttribute("aria-label", $t("onclick.k10i5i")); } return; }
     disarm(); const r = ev.target.closest(".rl-row"); if (r && !r.dataset.swiped) openWordSheet(r); };
-  // 左滑分两段：没点出方框时，左滑过 1/4 → 变成方框 × 并弹回；已是方框时，再左滑到底（超过 80%）才移出，不到就弹回。往右滑收回方框 ×（创始人 2026-12-17）
+  // 左滑（创始人 2026-12-17）：没出方框时，这一行跟手左移（最多 72px），圆圈 × 跟着逐渐变成浅红方框 ×；到 72px 打到头就自动弹回、定为方框；
+  // 没到头松手：过六成定为方框，不到变回圆圈。已是方框时，再左滑到底（超过 80%）才移出，不到就弹回。往右滑收回方框 ×
   const arm = r => { disarm(); const x = $(".go-x", r); x.classList.add("armed"); r.classList.add("armed"); x.setAttribute("aria-label", $t("onclick.k10i5i")); };
-  $$(".go-list .go-sw").forEach(r => { let x0 = null, y0 = 0, dx = 0, h = false;
-    r.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dx = 0; h = false; delete r.dataset.swiped; });
+  const MD = 72, mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  const morph = (r, t) => { const b = $(".go-xb", r), sv = $("svg", b), s = $(".rl-s", r); if (t == null) { b.removeAttribute("style"); sv?.removeAttribute("style"); if (s) s.style.paddingRight = ""; return; }
+    const dk = document.documentElement.dataset.theme === "dark", H = r.offsetHeight - 12;
+    const g = dk ? [111, 130, 174, 1] : [154, 166, 191, 1], ed = dk ? [255, 122, 126] : [229, 72, 77];
+    const w = 26 + 18 * t, h = 26 + (H - 26) * t, rgba = c => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${c[3].toFixed(3)})`;
+    Object.assign(b.style, { transition: "none", width: w + "px", height: h + "px", marginTop: -h / 2 + "px", right: 8 - 6 * t + "px", borderRadius: 13 - 3 * t + "px",
+      borderColor: rgba(mix(g, [...ed, dk ? 0.5 : 0.45], t)), background: rgba([...ed, (dk ? 0.12 : 0.08) * t]), color: rgba(mix(g, [...ed, 1], t)) });
+    if (sv) Object.assign(sv.style, { transition: "none", width: 13 + 2 * t + "px", height: 13 + 2 * t + "px" });
+    if (s) s.style.paddingRight = 20 * t + "px"; };
+  const settle = (r, keep) => { const b = $(".go-xb", r); if (keep) arm(r); b.style.transition = ""; requestAnimationFrame(() => morph(r, null)); };
+  $$(".go-list .go-sw").forEach(r => { let x0 = null, y0 = 0, dx = 0, h = false, mo = false;
+    r.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dx = 0; h = false; mo = false; delete r.dataset.swiped; });
     r.addEventListener("pointermove", e => { if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
       if (!h) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2) { h = true; try { r.setPointerCapture(e.pointerId); } catch {} r.classList.add("drag"); } else if (Math.abs(my) > 10) { x0 = null; return; } else return; }
       const on = r.classList.contains("armed");
-      dx = mx < 0 ? (on ? mx : Math.max(-r.offsetWidth * 0.4, mx * 0.6)) : Math.min(48, mx * 0.4); r.style.transform = `translateX(${dx}px)`;
-      if (!on && dx < -r.offsetWidth * 0.25) arm(r); else if (on && dx > 12) disarm(); });
+      if (!on && mx < 0) { dx = Math.max(-MD, mx); r.style.transform = `translateX(${dx}px)`; mo = true; morph(r, -dx / MD);
+        if (dx <= -MD) { x0 = null; r.dataset.swiped = "1"; r.classList.remove("drag"); r.style.transform = ""; settle(r, true); setTimeout(() => delete r.dataset.swiped, 300); } // 打到头：自动弹回、定为方框
+        return; }
+      dx = mx < 0 ? mx : Math.min(48, mx * 0.4); r.style.transform = `translateX(${dx}px)`;
+      if (on && dx > 12) disarm(); });
     const end = () => { if (x0 === null) return; x0 = null; if (!h) return; r.dataset.swiped = "1"; r.classList.remove("drag");
-      if (r.classList.contains("armed") && -dx > r.offsetWidth * 0.8) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); }
+      if (mo && !r.classList.contains("armed")) { r.style.transform = ""; settle(r, -dx / MD >= 0.6); }
+      else if (r.classList.contains("armed") && -dx > r.offsetWidth * 0.8) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); }
       else r.style.transform = "";
       setTimeout(() => delete r.dataset.swiped, 50); };
     r.addEventListener("pointerup", end); r.addEventListener("pointercancel", end); });

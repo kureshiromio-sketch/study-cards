@@ -1027,3 +1027,5 @@ html[data-theme="dark"] .go-list .go-xb { border-color: #6F82AE; color: #6F82AE;
 .go-list .go-x.armed .go-xb svg { width: 15px; height: 15px; }
 html[data-theme="dark"] .go-list .go-x.armed .go-xb { border-color: rgba(255, 122, 126, .5); background: rgba(255, 122, 126, .12); color: #FF7A7E; }
 @media (prefers-reduced-motion: reduce) { .go-list .go-xb, .go-list .go-xb svg { transition: background 120ms, color 120ms; } }
+/* 左滑时这一行只平移，不出按下的浅蓝底（创始人 2026-12-17） */
+.go-list .go-sw.drag, .go-list .go-sw.drag:active { background: none !important; }
