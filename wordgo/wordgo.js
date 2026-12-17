@@ -1781,7 +1781,7 @@ function chBatch(c) {
 }
 const chPct = c => { const v = Object.values(c.ck || {}); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) : 0; };
 function chFinCheck(c) {
-  const D = chDef(c.id); if (c.fin || chIdx(c) < D.rvEnd || !c.cl || !c.cl.every(w => w in (c.ck || {})) || c.cq?.q?.length) return false;
+  const D = chDef(c.id); if (c.fin || chIdx(c) < D.d || !c.cl || !c.cl.every(w => w in (c.ck || {})) || c.cq?.q?.length) return false;
   c.fin = { pct: chPct(c), n: chWords(c).length, at: Date.now() }; chSave(c); return true;
 }
 // 累计用时：挑战期间在做题、学习、抽查页面、App 在前台时，每 15 秒记一次
@@ -1929,6 +1929,7 @@ function chShowItem() {
   card.onclick = ev => { const b = ev.target.closest("button[data-i],button[data-o]"); if (!b) return; answer(b.dataset.o ? +b.dataset.o : o.opts[+b.dataset.i] === o.right ? 0 : 1, b, ev); };
   tm.raf = requestAnimationFrame(tick);
 }
+// 结果在挑战最后一天出（七日计划第 7 天、千词挑战第 30 天抽查做完时；百日誓师第 100 天、一年万词第 365 天打开就出，前一天学完留一天，创始人定）
 // 结果页：四档（天才 / 太棒了 / 你，过关 / 再接再厉），时间照试玩页
 const CH_TIER = [[90, "ex", $t("CH_TIER.k0zrff"), "#FFF1C8", "linear-gradient(135deg,#FFD866,#FFA41B)", "#E08A00"], [80, "gd", $t("CH_TIER.k1cikr"), "#DCEEFF", "linear-gradient(135deg,#7CBCFF,#1E90FF)", "#1E78E0"], [60, "ps", $t("CH_TIER.k1qyqr"), "#D8F7E8", "linear-gradient(135deg,#6BE3A8,#1FB574)", "#16A066"], [0, "lo", $t("CH_TIER.k0r8xw"), "#EAF4FF", "linear-gradient(135deg,#9CC9FF,#5A9BEA)", "#1E78E0"]];
 const CH_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>', CH_SPROUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21v-7.2C6.5 13.6 4 11 4 6.5c4.2 0 6.6 2 7.2 5.1C12 8 14.6 5.5 20 5.5c0 5-3 8-7.6 8.3V21z"/></svg>';
