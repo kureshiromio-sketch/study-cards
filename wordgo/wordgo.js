@@ -3350,7 +3350,8 @@ function goEval(bank) {
 // 学词题：按词频从最常用往下找，第一个没出过、没标认识、曲线估计认识率 ≤ G.tgt 的词（tgt 每组按这一组学词题错了几个调：少于 3 个就 −0.05，多于 5 个就 +0.05）
 // 测边界题：每组 GO_PROBE 道，曲线认识率在 GO_BAND 里的几级随机一级、级里随机一个词（只有这些题和摸底的题算进重新估词汇量）
 const GO_PROBE = 2, GO_BAND = [0.2, 0.8], GO_TGT = [0.6, 0.3, 0.85];
-const goCurve = bank => { const rec = goRecent("adv", bank) || goRecent("basic", bank) || v3Tests().find(r => r.kind === "adv" || r.kind === "basic"); // 题库换过：用最近一条记录的曲线（按词频名次，换题库影响不大） return rec?.cv ? (r => V21.curveAt(rec.cv, r)) : null; };
+// 题库换过时用最近一条记录的曲线（按词频名次，换题库影响不大）
+const goCurve = bank => { const rec = goRecent("adv", bank) || goRecent("basic", bank) || v3Tests().find(r => r.kind === "adv" || r.kind === "basic"); return rec?.cv ? (r => V21.curveAt(rec.cv, r)) : null; };
 function goLearnPick(bank) {
   const G = go, pc = goCurve(bank); if (!pc) return null; const K = knownInfo(), t = G.tgt ?? GO_TGT[0];
   for (const it of bank.list) { if (G.seen[it.w] || it.leak || K.prog.get(it.w)?.known) continue; if (pc(it.r) <= t) return it; }
