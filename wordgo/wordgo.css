@@ -948,3 +948,5 @@ html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card.ht2)::b
 
 /* 主页「还未测试」：字号比数字小一号、不换行（创始人 2026-12-17 报两行很丑） */
 html body .est-card .est b.est-none { font-size: 40px !important; white-space: nowrap; }
+.go-main { width: 100%; margin: 0 0 12px; }
+.go-acts { margin: 14px 0 24px; }

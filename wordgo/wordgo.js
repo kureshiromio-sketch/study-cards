@@ -17,19 +17,19 @@ import { createStore } from "../shared/store.js";
 import { renderAccount } from "../shared/account.js";
 import { createAI, PROVIDERS as AI_PROVIDERS, aiError, stripAI, saveAppSettings } from "../shared/ai.js";
 import { aiRequest, aiResult, aiStopError, stopKind } from "../shared/ai-call.js";
-import * as C from "./core.js?v=0.01";
-import * as V2 from "./vocab-test-v2.js?v=0.01";
-import * as VP from "./vocab-profile.js?v=0.01";
-import * as V21 from "./vocab-test-v21.js?v=0.01";
+import * as C from "./core.js?v=0.02";
+import * as V2 from "./vocab-test-v2.js?v=0.02";
+import * as VP from "./vocab-profile.js?v=0.02";
+import * as V21 from "./vocab-test-v21.js?v=0.02";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { contentLang, langName, hlOf } from "../shared/i18n.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
 import { $t } from "./t.js";
 import { applyI18n, uiLang } from "../shared/i18n.js";
-import * as LVL from "./lv-local.js?v=0.01";
+import * as LVL from "./lv-local.js?v=0.02";
 applyI18n($t); // index.html 里写死的文字（底部标签、返回和菜单按钮）换成文字表里的，和 HTML 原文相同（#144）
-const VERSION = "0.01";
+const VERSION = "0.02";
 const SUPABASE_ESM = "../vendor/supabase.js";
 // 当前语言存在本机单独的键 wg_lang（不放进 wg_settings：别的标签整体保存设置时会把它写回旧值），只在 switchLang 里改，不跟随别的标签
 const LANGS = { en: $t("LANGS.k1ahhu"), ja: $t("LANGS.k189kr"), ko: $t("LANGS.k0n66h") };
@@ -1502,14 +1502,13 @@ async function homeView(g) {
   const newLeft = Math.max(0, dayCap(c) - tc.fresh);
   const sL = loadSess(b.id), sR = loadSess(REVIEW);
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n      <a href="#/test" class="small-link ht-re"><span class="ht-ic">${HT_RE}</span>${t ? $t("homeView.k0b8on") : $t("homeView.k00hgp")}</a></div></div>\n    <div class="card book-card">\n      <div class="book-head"><div class="grow"><div class="muted">${$t("homeView.k10r6y", { p: c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">${$t("homeView.k0nyr8")}</span>` : "" })}</div>\n      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">${$t("homeView.k08fha")}</button>${curLang === "en" ? `<button class="ghost small" id="bk-rec">${$t("homeView.k049q6")}</button>` : ""}</div><button class="icon-btn" id="book-more" aria-label="${$t("homeView.k06a5c")}">⋯</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>\n    <div class="card go-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" data-list="fresh">${$t("homeView.k1bzc4", { fresh: tc.fresh })}</span></div>\n      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">${$t("homeView.k1qq8o", { round: c.round })}</span></div>\n      <button id="go-learn" class="big" ${sL || canNew || tc.due ? "" : "disabled"}>${sL ? $t("homeView.k1ndas", { length: sL.q.length }) : canNew || tc.due || !st.left ? $t("homeView.k0chpg") : $t("homeView.k0nfb8")}</button>\n      ${(() => { const any = brushPool(b.id, 1).length > 0; return `<button id="go-brush" class="big" ${any ? "" : "disabled"}>${any ? $t("homeView.k0zy07") : $t("homeView.k0yduy")}</button>`; })()}\n    </div>`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n</div></div>\n    <button id="go-go" class="big go-main">${$t("homeView.k0qfy1")}</button>\n    <div class="card book-card">\n      <div class="book-head"><div class="grow"><div class="muted">${$t("homeView.k10r6y", { p: c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">${$t("homeView.k0nyr8")}</span>` : "" })}</div>\n      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">${$t("homeView.k08fha")}</button>${curLang === "en" ? `<button class="ghost small" id="bk-rec">${$t("homeView.k049q6")}</button>` : ""}</div><button class="icon-btn" id="book-more" aria-label="${$t("homeView.k06a5c")}">⋯</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>\n    <div class="card go-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" data-list="fresh">${$t("homeView.k1bzc4", { fresh: tc.fresh })}</span></div>\n      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">${$t("homeView.k1qq8o", { round: c.round })}</span></div>\n      <button id="go-learn" class="big" ${sL || canNew || tc.due ? "" : "disabled"}>${sL ? $t("homeView.k1ndas", { length: sL.q.length }) : canNew || tc.due || !st.left ? $t("homeView.k0chpg") : $t("homeView.k0nfb8")}</button>\n    </div>`;
   $("#go-learn").onclick = () => { location.hash = "#/learn"; };
   bindLangBtn(); htPress($("#lang-btn"));
-  { const re = $(".ht-re"); htPress(re); re.onclick = () => { if (!reduceMotion()) { re.classList.remove("turned"); void re.offsetWidth; re.classList.add("turned"); } }; } // ↻ 转一圈，同时照常去测试页
-  $("#go-brush").onclick = () => { location.hash = "#/brush"; };
+  $("#go-go").onclick = () => { location.hash = "#/go"; };
   $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; };
   $("#bk-change").onclick = () => { location.hash = "#/lex"; };
-  $("#bk-rec")?.addEventListener("click", () => { const r = famRec(); if (!r) { location.hash = "#/test"; return; } startBook(r.id); }); // #73：直接打开学习计划页
+  $("#bk-rec")?.addEventListener("click", () => { const r = famRec(); if (!r) { location.hash = "#/go"; return; } startBook(r.id); }); // #73：直接打开学习计划页
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
   const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b.id); };
   $(".book-name a", V()).onclick = e => { e.preventDefault(); openListSheet("book", b.id); };
@@ -1613,7 +1612,7 @@ function startBook(id, nav = h => { location.hash = h; }) {
   if (loadSess(id) || canNew) nav("#/learn"); else { toast($t("startBook.k0nfb8")); goHome(); }
 }
 function openRecBox() {
-  const r = famRec(); if (!r) { location.hash = "#/test"; return; }
+  const r = famRec(); if (!r) { location.hash = "#/go"; return; }
   const m = document.createElement("div"); m.className = "menu";
   m.innerHTML = `<div class="box rec-box"><div class="muted">${$t("openRecBox.k0wa64")}</div><h3>${r.cur ? $t("openRecBox.k0yawu") : $t("openRecBox.k024r9", { name: esc(r.name) })}</h3>\n    <div class="muted">${$t("openRecBox.k1lpgu", { range: esc(r.range), p: Math.round(r.p * 100) })}</div><div class="rec-n">${$t("openRecBox.k199e8", { p: r.unknown.toLocaleString() })}</div>\n    ${r.cur ? `<button class="ghost" data-v="0">${$t("openRecBox.k0g0fa")}</button>` : `<button data-v="1">${$t("openRecBox.k1pn74")}</button><button class="ghost" data-v="0">${$t("openRecBox.k1589w")}</button>`}</div>`;
   let rel = null, shut = false;
@@ -2064,7 +2063,7 @@ function openVtIntro() {
   requestAnimationFrame(() => { el.classList.add("on"); go(0, false); });
 }
 const noTestKey = () => lsKey("wg_notest", curLang, ownerKey()); // 选了「跳过」：不测直接学习
-const testReady = () => hasTest() || !!readLS(noTestKey()).at || !!conf().onb; // 走过新语言引导（#104）：不要求先测试
+const testReady = () => true; // 词汇量测试入口已去掉（创始人 2026-12-17，改由单词go 边做边测）：不再要求先测试 // 走过新语言引导（#104）：不要求先测试
 let test = null;
 // 没做过基础测试的人点进阶 → 先做基础（创始人 2026-12-17）：advWant = 刚在提示页点了「开始基础测试」；advNext = 这样做完的那次基础测试，它的结果页主按钮是「继续进阶测试」
 let advWant = false, advNext = null;
@@ -2146,6 +2145,7 @@ async function testView(g, arg) {
     if (kind === "result") { setTop("#/", $t("testView.k1caht")); showTestResult(rec); return; }
     setTop("#/", $t("testView.k01szd")); await answersView(g, rec); return;
   }
+  if (kind !== "done" && kind !== "result") { replaceHash("#/go"); return; } // 词汇量测试入口已去掉（创始人 2026-12-17）：其他测试地址都去单词go
   if (!TEST_KINDS[kind]) {
     document.body.classList.remove("studying"); test = null;
     // 测试选择页（#120）：基础测试、进阶测试各一张卡；英语底部「查看测试介绍」，第一次进来直接打开介绍。不保留进度（T-30），没有「继续」
@@ -2336,7 +2336,7 @@ async function answersView(g, rec) {
 const lowQ = t => (t.v === 3 ? false : t.v === 2 ? t.quality === "low" : !!t.quality && t.quality !== "ok"); // 旧版：可信度低只显示范围
 // 只显示范围、不显示单个数字：可信度低的旧版记录；V2.1 基础测试（题少，教研 2026-12-16）
 const rangeOnly = t => !!t && lowQ(t);
-function testLabel(r) { return r ? (r.v === 3 ? TEST_KINDS[r.kind] : r.v === 2 ? $t("testLabel.k0wfde") : $t("testLabel.k0wfde")) : ""; }
+function testLabel(r) { return r ? (r.v === 3 ? (r.go ? $t("testLabel.k0qfy1") : TEST_KINDS[r.kind]) : r.v === 2 ? $t("testLabel.k0wfde") : $t("testLabel.k0wfde")) : ""; }
 // ---------- 词汇量水平解读（#133，英语）：8 档对照 + 参考资料；数据照设计师试玩页（设计规格/133-词汇量水平解读/）----------
 // r 为参考序号；四六级、考研、专八的出处还在核，暂无序号
 const LV_BANDS = [
@@ -2932,9 +2932,9 @@ async function removeView(g, id) {
   const bank = bankNow(); const rec = basisFor(b.id);
   const bookN = bookWords(b.id).length; const cover = V21.bookCover(bookWords(b.id), bank.itemOf); const nBook = Math.min(cover, V21.bookBudget(cover));
   const eduRow = `<label class="row-switch"><span class="grow">${$t("eduRow.k1wbq5")}</span><input type="checkbox" id="rm-edu" ${conf().eduSeg ? "checked" : ""}></label>`;
-  const bookBtn = !cover ? "" : `<button id="rm-book" class="${rec?.kind === "book" ? "ghost" : "big"}" style="width:100%">${$t("bookBtn.k1svkw")}</button><p class="muted small test-desc">${$t("bookBtn.k1jl09", { p: Math.max(1, Math.round(nBook * TEST_SEC / 60)) })}</p>`;
+  const bookBtn = ""; // 词库测试入口已去掉（创始人 2026-12-17）
   if (!rec) {
-    V().innerHTML = `<div class="card center"><p>${$t("removeView.k1yvhg")}</p><a class="btn" href="#/test/adv" style="display:block;text-align:center">${$t("removeView.k0idg1")}</a></div>`;
+    V().innerHTML = `<div class="card center"><p>${$t("removeView.k1yvhg")}</p><a class="btn" href="#/go" style="display:block;text-align:center">${$t("removeView.k0qfy1")}</a></div>`;
     return;
   }
   let lookup = bank.itemOf, rankNotice = "";
@@ -2953,7 +2953,7 @@ async function removeView(g, id) {
   V().onclick = async ev => {
     const t = ev.target.closest("[data-tier]"); if (!t || t.disabled) return;
     const c0 = store.ctx(); const k = t.dataset.tier;
-    if (rec.kind !== "book" && cover) {
+    if (rec.kind !== "book" && cover && !rec.go) {
       const go = await confirmBox($t("go.k1hx3a"), $t("go.k00hnf"), $t("go.k1eolp"));
       if (go === null || g !== view.gen) return;
       if (go) { location.hash = `#/test/book/${encodeURIComponent(b.id)}`; return; }
@@ -3281,6 +3281,193 @@ function brushDone() {
   $("#home").onclick = () => goBack("#/");
   doneBurst($(".done-num"), B.log.length);
 }
+// ---------- 单词go（创始人 2026-12-17）：边做题边测词汇量边学词 ----------
+// 题型同词汇量测试（单词 + 例句 + 四个意思 +「不确定」「不认识」），不限时。整个题库的词都能出，不限当前词书。
+// 摸底：先按基础测试出题，停了接着按进阶测试出（30 天内做过的就跳过），各存一条测试记录（go: 1），主页词汇量、推荐词书、按结果去除照常能用。
+// 之后：主要出边界附近（估计认识率还不到 GO_EDGE 的最低一级）的词，每组约 3 题出低一级（稍简单），每 GO_EVAL 题用全部第一次作答重新估一次（存一条进阶记录，go: 1）。
+// 每 GO_GRP 题一组：做完列出答错、不确定、不认识的词，逐个看单词卡；第 k 组做完后，前面各组的错词各再出两次（第 1 组的错词在第 2、3 组后，依此类推），再错重新排两次。
+// 只有每个词第一次作答算进词汇量；第一次答对记成认识（markKnown），答错、不确定、不认识加进要学的词（relearn）。进度存在本机（按账号 + 语言）
+const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_EDGE = 0.85, GO_EASY = 3, GO_KEEP = 800;
+const goKey = (L = curLang) => lsKey("wg_go", L, ownerKey());
+let go = null;
+function goSave() { if (go) writeLS(goKey(go.lang), go); }
+function goLoad() {
+  const s = readLS(goKey());
+  if (!s.v || s.owner !== ownerKey() || s.lang !== curLang) return { v: 1, owner: ownerKey(), lang: curLang, seed: (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.random() * 2 ** 32) >>> 0, phase: null, elog: [], alog: [], seen: {}, wrong: {}, gno: 0, grp: null, sinceEval: 0, ansX: {} };
+  return s;
+}
+// 30 天内、题库没变的最近一次某种测试记录
+const goRecent = (kind, bank) => v3Tests().find(r => r.kind === kind && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT) || null;
+// 摸底的测验状态：按记下的作答重放出来（关掉 App 再打开也能接着做）
+function goEngine(bank) {
+  const G = go; if (G.T && G.Tfor === G.phase) return G.T;
+  let T;
+  if (G.phase === "basic") { const last = v3Tests().find(r => (r.kind === "basic" || r.kind === "adv") && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT); T = V21.newTest(bank, "basic", { seed: G.seed, priorEst: last ? last.est : null }); }
+  else { const bs = goRecent("basic", bank), pre = bs ? recFull(bs) : null;
+    T = V21.newTest(bank, "adv", { seed: G.seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, midEst: bs ? bs.est : null, prev: pre?.log.length ? prevFrom(pre, bank) : null });
+    if (pre?.log.length) G.baseId = bs.testId; }
+  for (const [w, o, sec] of G.elog) { const it = bank.by.get(w); if (it) V21.answer(bank, T, it, o, sec); }
+  Object.defineProperty(G, "T", { value: T, enumerable: false, writable: true, configurable: true }); // 不写进本机存档
+  G.Tfor = G.phase; return T;
+}
+// 摸底的一种测试做完：存记录，进下一步
+function goFinishPhase(bank) {
+  const G = go, T = goEngine(bank);
+  if (V21.ownItems(T)) {
+    const res = V21.result(bank, T);
+    const cur = { T, testId: uid() + uid(), kind: G.phase, bank, book: null, startedAt: G.phaseAt || Date.now(), ansX: G.ansX, baseId: G.baseId || null };
+    const rec = { ...testRec(cur, res), go: 1 };
+    put("wgv", idOf("wgv", curLang, rec.testId), rec); knownCache = null;
+  }
+  G.phase = G.phase === "basic" ? "adv" : "edge"; G.elog = []; G.baseId = null; G.phaseAt = Date.now(); G.T = null; G.Tfor = null;
+  if (G.phase === "adv" && goRecent("adv", bank)) G.phase = "edge";
+}
+// 重新估一次：用最近 GO_KEEP 个第一次作答，按进阶测试的算法算各级认识率，存一条进阶记录（go: 1）
+function goEval(bank) {
+  const G = go; const rows = G.alog.slice(-GO_KEEP).filter(([w]) => bank.by.get(w)); if (!rows.length) return;
+  const T = V21.newTest(bank, "adv", { seed: G.seed });
+  for (const [w, o, sec] of rows) V21.answer(bank, T, bank.by.get(w), o, sec);
+  const res = V21.result(bank, T);
+  const cur = { T, testId: uid() + uid(), kind: "adv", bank, book: null, startedAt: Date.now(), ansX: G.ansX };
+  const rec = { ...testRec(cur, res), go: 1 };
+  put("wgv", idOf("wgv", curLang, rec.testId), rec);
+  const old = v3Tests().filter(r => r.go && r.kind === "adv" && r.testId !== rec.testId).slice(4).map(r => idOf("wgv", curLang, r.testId)); if (old.length) remove(old); // 重估的记录只留最近 5 条
+  knownCache = null; G.sinceEval = 0; G.evalN = (G.evalN || 0) + 1;
+}
+// 边界出题：估计认识率还不到 GO_EDGE 的最低一级；easy = 出它低一级的词
+function goEdgePick(bank, easy) {
+  const G = go, rec = goRecent("adv", bank) || goRecent("basic", bank);
+  const ps = rec ? rec.segs.map(s => s[1]) : bank.segs.map(() => 0.5);
+  const open = i => bank.segs[i] && bank.segs[i].ws.some(w => !G.seen[w] && !bank.by.get(w).leak);
+  let e = ps.findIndex((p, i) => p < GO_EDGE && open(i)); if (e < 0) e = bank.segs.findIndex((s, i) => open(i)); if (e < 0) return null;
+  let l = e; if (easy) { for (let i = e - 1; i >= 0; i--) if (open(i)) { l = i; break; } }
+  else if (go.r() < 0.3) { for (let i = e + 1; i < bank.segs.length; i++) if (open(i)) { l = i; break; } } // 三成出再高一级，跟上进步
+  const left = bank.segs[l].ws.filter(w => !G.seen[w] && !bank.by.get(w).leak);
+  return bank.by.get(left[Math.floor(go.r() * left.length)]);
+}
+// 下一组：先出要复习的错词，再出 GO_GRP 个新词（新词在出的时候才挑，摸底时由测验引擎挑）
+function goNewGroup() {
+  const G = go; G.gno++;
+  const rev = Object.entries(G.wrong).filter(([, x]) => x.g < G.gno && x.left > 0).sort((a, b) => a[1].g - b[1].g).slice(0, GO_REV).map(([w]) => w); // 一组前最多复习 GO_REV 个（先出早的），没轮到的留到下一组
+  for (const w of rev) G.wrong[w].left--;
+  G.grp = { no: G.gno, items: rev.map(w => ({ w, rev: 1 })), i: 0, nNew: 0, res: [] };
+  for (const w of Object.keys(G.wrong)) if (G.wrong[w].left <= 0) delete G.wrong[w];
+}
+function goNextItem(bank) {
+  const G = go, g = G.grp;
+  if (g.i < g.items.length) return bank.by.get(g.items[g.i].w) || null;
+  if (g.nNew >= GO_GRP) return null;
+  for (let k = 0; k < 3 && (G.phase === "basic" || G.phase === "adv"); k++) { // 摸底：测验引擎出题；它停了就存结果、换下一步
+    const T = goEngine(bank); const it = V21.status(T) ? null : V21.next(bank, T);
+    if (it && !G.seen[it.w]) { g.items.push({ w: it.w, eng: 1 }); return it; }
+    if (it) { V21.skip(T, it); continue; }
+    goFinishPhase(bank);
+  }
+  const it = goEdgePick(bank, g.nNew >= GO_GRP - GO_EASY && G.phase === "edge");
+  if (!it) return null;
+  g.items.push({ w: it.w }); return it;
+}
+async function goView(g) {
+  setTop("#/", $t("goView.k0qfy1")); setTab("home");
+  if (!(await needDict(g))) return;
+  if (dict.missing) { V().innerHTML = `<div class="card hero center">${mascot()}<h2>${$t("testView.k0yt5v")}</h2></div>`; return; }
+  if (!banks[curLang]) { loading($t("testView.k1ay89")); try { await loadBank(); } catch (e) { if (g === view.gen) V().innerHTML = `<div class="card empty">${esc(e.message)}<br><button id="bank-retry" style="margin-top:12px">${$t("testView.k0lswd")}</button></div>`; $("#bank-retry")?.addEventListener("click", () => route()); return; } if (g !== view.gen) return; }
+  const bank = bankNow();
+  if (!go || go.owner !== ownerKey() || go.lang !== curLang) go = goLoad();
+  if (go.bank && go.bank !== bank.hash) { go.phase = null; go.elog = []; go.T = null; } // 题库换了：摸底重来（已答过的词照旧不再出）
+  go.bank = bank.hash;
+  Object.defineProperty(go, "r", { value: C.rng((go.seed ^ (go.alog.length * 2654435761)) >>> 0 || 1), enumerable: false, writable: true, configurable: true });
+  if (!go.phase) { go.phaseAt = Date.now(); go.phase = goRecent("adv", bank) ? "edge" : goRecent("basic", bank) ? "adv" : "basic"; }
+  if (!go.grp) goNewGroup();
+  document.body.classList.add("studying");
+  if (go.grp.done) return goSummary();
+  goShowItem();
+}
+function goShowItem() {
+  const G = go; if (!G || view.name !== "go") return;
+  const bank = bankNow(); const g = G.grp;
+  let it, q;
+  for (;;) {
+    it = goNextItem(bank);
+    if (!it) { g.done = 1; goSave(); return goSummary(); }
+    const field = it.read && G.r() < 0.5 ? "read" : "sense";
+    const o = V21.options(bank, it, G.r, field);
+    if (o) { q = { ...o, field }; break; }
+    const x = g.items[g.i]; g.items.splice(g.i, 1); if (x?.eng && G.T) V21.skip(G.T, it); if (!x?.rev) G.seen[it.w] = 1; // 出不了合格选项：换一个
+  }
+  const x = g.items[g.i], tot = g.items.filter(y => y.rev).length + GO_GRP, at = g.i;
+  const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
+  V().innerHTML = `<div class="meta-row"><span class="tag">${x.rev ? $t("goShowItem.k1ibdn") : $t("goShowItem.k10iej", { no: g.no })}</span><span class="muted">${at + 1} / ${tot}</span></div><div class="progress"><div style="width:${(at / tot * 100).toFixed(1)}%"></div></div>
+    <div class="card test-card"><div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sentHTML(it.sent, it.w)}</div>` : ""}
+      <div class="ask">${q.field === "read" ? $t("showTestItem.k0v94x") : $t("showTestItem.k19jpl")}</div>
+      <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
+      <div class="rate2"><button data-o="2" class="ghost">${$t("showTestItem.k11xa5")}</button><button data-o="3" class="ghost">${$t("showTestItem.k046iw")}</button></div></div>
+    <button id="go-pause" class="link-btn test-fin">${$t("goShowItem.k08893")}</button>`;
+  const t0 = performance.now(), card = $(".test-card");
+  $("#go-pause").onclick = () => { sfx("click"); goSave(); goBack("#/"); };
+  const answerIt = (o, b, ev) => {
+    if (card.dataset.done || go !== G || g.items[g.i] !== x) return; card.dataset.done = 1;
+    const sec = Math.round((performance.now() - t0) / 100) / 10;
+    if (!x.rev) { // 第一次作答：算进词汇量，记学习进度
+      G.seen[it.w] = 1; G.alog.push([it.w, o, sec]); if (G.alog.length > GO_KEEP * 2) G.alog = G.alog.slice(-GO_KEEP);
+      G.ansX[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r };
+      if (x.eng) { G.elog.push([it.w, o, sec]); V21.answer(bank, goEngine(bank), it, o, sec); }
+      g.nNew++; G.sinceEval++;
+      if (o === 0) markKnown(it.w); else relearn(it.w);
+    }
+    if (o !== 0) G.wrong[it.w] = { g: g.no, left: 2 }; // 错了（含复习时又错）：之后两组各再出一次
+    g.res.push([it.w, o, x.rev ? 1 : 0]); g.i++;
+    if (G.phase === "edge" && G.sinceEval >= GO_EVAL) goEval(bank);
+    goSave();
+    $$("button", card).forEach(y => { y.disabled = true; if (y.dataset.i != null && q.opts[+y.dataset.i] === q.right) y.classList.add("right"); });
+    if (o <= 1) { optFeedback(card, b, o === 0, ev); sfx(o === 0 ? "correct" : "wrong"); }
+    else { $$(".opt", card).forEach(y => { if (!y.classList.contains("right")) y.classList.add("dim2"); }); $(".opt.right", card)?.classList.add("hint"); }
+    let went = false;
+    const adv = () => { if (went) return; went = true; document.removeEventListener("pointerdown", tapGo, true); if (go === G && view.name === "go") { goShowItem(); guardTaps(); } };
+    const tapGo = e => { if (e.target.closest?.("#menu-btn, #back, .menu, #go-pause")) return; e.preventDefault(); e.stopPropagation(); adv(); };
+    setTimeout(() => { if (!went) document.addEventListener("pointerdown", tapGo, true); }, 0);
+    setTimeout(adv, o === 0 ? 800 : 1500);
+  };
+  card.onclick = ev => { const b = ev.target.closest("button[data-i],button[data-o]"); if (!b) return; answerIt(b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1, b, ev); };
+}
+// 一组做完：列出这一组错了的词（含复习又错的），逐个看单词卡，再进下一组
+function goSummary() {
+  const G = go, g = G.grp; document.body.classList.add("studying");
+  const bad = [...new Set(g.res.filter(r => r[1] !== 0).map(r => r[0]))].filter(w => entry(w));
+  const ok = g.res.filter(r => r[1] === 0).length;
+  const est = (goRecent("adv", bankNow()) || goRecent("basic", bankNow()));
+  const b = bookById(conf().book);
+  const rm = G.phase === "edge" && est?.go && G.evalN && b && curLang !== "ja" && G.shownEval !== G.evalN; // 刚重新估过：提示按结果去除当前词书里大概率认识的词
+  if (rm) { G.shownEval = G.evalN; goSave(); }
+  wantSentences(bad); topUp();
+  V().innerHTML = `<div class="done-num"><b>${ok}</b><span class="muted">${$t("goSummary.k1p73b", { no: g.no, length: g.res.length })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="card rl-card">${bad.map(w => `<button class="rl-row" data-k="${esc(w)}"><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span></button>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="go-acts rl-nav">${bad.length ? `<button id="go-cards" class="big">${$t("goSummary.k0h7mk")}</button><button id="go-next" class="ghost">${$t("goSummary.k0jz65")}</button>` : `<button id="go-next" class="big">${$t("goSummary.k0jz65")}</button>`}<button id="go-home" class="ghost">${$t("goSummary.k08893")}</button></div>`;
+  doneBurst($(".done-num"), ok);
+  V().onclick = ev => { const r = ev.target.closest(".rl-row"); if (r) openWordSheet(r); };
+  const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
+  $("#go-next").onclick = () => { sfx("click"); nextGrp(); };
+  $("#go-home").onclick = () => { sfx("click"); goBack("#/"); };
+  $("#go-rm")?.addEventListener("click", () => { location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
+  $("#go-cards")?.addEventListener("click", () => { V().onclick = null; goCards(bad, 0, nextGrp); });
+}
+// 错词逐个看单词卡（同学习段的卡片）
+function goCards(ws, i, then) {
+  const w = ws[i], n = ws.length, last = i === n - 1;
+  urgentSentences(w); topUp(); genNotes(ws.slice(i, i + 4));
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("goCards.k0lu2y")}</span><span class="muted">${i + 1} / ${n}</span></div>
+    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>
+    <div class="card word-card study-card">${wordCardHTML(w)}</div>
+    <div class="nav-space"></div>
+    <div class="study-nav"><div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("goCards.k0jz65") : $t("showStudy.k0keuq")}">${last ? $t("goCards.k0jz65") : ICON.next}</button></div></div>`;
+  { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
+  $("#st-prev").onclick = () => { if (i) { slideIn = "prev"; goCards(ws, i - 1, then); } };
+  $("#st-next").onclick = () => { sfx("click"); if (last) then(); else { slideIn = "next"; goCards(ws, i + 1, then); } };
+  if (slideIn) { $(".study-card").classList.add("in-" + slideIn); slideIn = ""; }
+  bindVbBtn(w);
+  renderSentList(w, null, () => view.name === "go", true);
+  refreshNotes();
+  if (settings.autoSay) say(w, true);
+  window.scrollTo(0, 0);
+}
 function finishSession() {
   const s = sess; const review = s.kind === "review"; const v = roundVerdict(s); const c = conf();
   // 自适应：没到停止线、也没到每日上限，直接进入下一轮（从学习段开始）
@@ -3415,7 +3602,7 @@ async function settingsView(g, sub) {
   const c = conf();
   const aiReset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
   if (sub === "study") {
-    V().innerHTML = `<div class="card">\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k18uwz")}</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>\n      <label>${$t("settingsView.k1bt8b")}</label>\n      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}\n      <label>${$t("settingsView.k1vdkx")}</label>\n      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>\n      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>${$t("settingsView.k15ree")}</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}\n    </div>\n    <div class="card">\n      <label>${$t("settingsView.k1x51k")}</label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k11ml0")}</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k1wm6z")}</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>\n      <label>${$t("settingsView.k091cj")}</label>\n      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}\n    </div>\n    <button id="retest" class="ghost" style="width:100%">${$t("settingsView.k1nzwh")}</button>`;
+    V().innerHTML = `<div class="card">\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k18uwz")}</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>\n      <label>${$t("settingsView.k1bt8b")}</label>\n      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}\n      <label>${$t("settingsView.k1vdkx")}</label>\n      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>\n      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>${$t("settingsView.k15ree")}</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}\n    </div>\n    <div class="card">\n      <label>${$t("settingsView.k1x51k")}</label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k11ml0")}</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k1wm6z")}</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>\n      <label>${$t("settingsView.k091cj")}</label>\n      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}\n    </div>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = { ...(conf().qtypes || {}) }; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
       if (!qtypeKeys().some(k => q[k] !== false)) { toast($t("onchange.k14awr")); i.checked = true; return; }
@@ -3428,7 +3615,6 @@ async function settingsView(g, sub) {
     on("#st-zh", "onchange", e => { setS({ showZh: e.target.checked }); if (e.target.checked) fillZh(); });
     on("#st-gloss", "onchange", e => setS({ showGloss: e.target.checked }));
     $$("input[data-show]").forEach(i => i.onchange = () => { setS({ ["show" + i.dataset.show]: i.checked }); if (i.checked && i.dataset.show === "Ety") refreshNotes(); });
-    on("#retest", "onclick", () => { location.hash = "#/test"; });
   } else if (sub === "display") {
     // 共用「显示」页（#46）：主题（单词go 专有）→ 字号 → 字体 → 深色模式 → 亮度
     V().innerHTML = `<div class="card plan">${displayHTML({
@@ -3481,14 +3667,14 @@ async function route() {
   const study = name === "learn" || name === "review";
   stampNav();
   if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
-  if (!study && name !== "test" && name !== "brush") document.body.classList.remove("studying");
+  if (!study && name !== "test" && name !== "brush" && name !== "go") document.body.classList.remove("studying");
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
   if (view.name === "test" && name !== "test") test = null;
   if (view.name === "book" && name !== "book") view.filter = null;
   if (view.name === "books" && name !== "books") { view.vbEdit = null; document.body.classList.remove("vb-editing"); }
   V().onpointerdown = V().onpointermove = V().onpointerup = V().onpointercancel = V().oncontextmenu = null;
   view.name = study ? "learn" : name || "home";
-  document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings", "brush"].includes(view.name) ? view.name : "home";
+  document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings", "brush", "go"].includes(view.name) ? view.name : "home";
   applyChrome();
   closeOpts?.(); closeSheet?.(); closeVtIntro?.(); closeLvd?.(); // 查词弹层、测试介绍开着时按返回或跳转：一起关掉
   V().onclick = V().onchange = null;
@@ -3506,6 +3692,7 @@ async function route() {
       case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
       case "learn": await learnView(g, name === "review"); break;
       case "brush": await brushView(g); break;
+      case "go": await goView(g); break;
       case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
       case "settings": await settingsView(g, arg); break;
       default: view.name = "home"; await homeView(g);
