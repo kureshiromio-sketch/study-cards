@@ -1007,11 +1007,13 @@ html[data-theme="dark"] .bookrow.cur .bk-cover .bg { background: linear-gradient
 html[data-theme="dark"] .bk-cover .fg { background: #F4F7FF; }
 body[data-page="home"] .vb-card .vb-study { width: 100%; height: 46px; min-height: 0; margin-top: 10px; background: #fff; border: 1.5px solid rgba(20, 80, 200, .35); color: #1450C8; font-weight: 600; box-shadow: none; }
 html[data-theme="dark"] body[data-page="home"] .vb-card .vb-study { background: transparent; border-color: rgba(143, 184, 255, .45); color: #8FB8FF; }
-.word-card .wline .ws-rank { font-size: 13px; color: var(--c-sub); white-space: nowrap; align-self: center; }
+.word-card .ws-rank { font-size: 13px; color: var(--c-sub); margin: 2px 0 0; padding-left: 40px; }
 /* 一组做完页错词：右边 ×，点一下变方框 ×（再点移出学习中），往左滑直接移出（创始人 2026-12-17） */
 .go-list .go-sw { touch-action: pan-y; transition: transform 200ms ease-out, height 240ms ease, opacity 200ms; overflow: hidden; }
 .go-list .go-sw.drag { transition: none; }
 .go-list .go-sw.gone { opacity: 0; padding-top: 0; padding-bottom: 0; border-width: 0; }
-.go-list .go-x { flex: none; width: 32px; height: 32px; min-height: 32px; padding: 0; margin: 0 2px 0 -4px; border: 1.5px solid transparent; border-radius: 8px; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; transition: background 120ms, border-color 120ms, color 120ms; }
-.go-list .go-x.armed { border-color: #E5484D; background: rgba(229, 72, 77, .10); color: #E5484D; }
-html[data-theme="dark"] .go-list .go-x.armed { border-color: #FF7A7E; background: rgba(255, 122, 126, .14); color: #FF7A7E; }
+.go-list .go-x { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; margin: -6px -4px -6px -10px; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; }
+.go-list .go-xb { width: 32px; height: 32px; border: 1.5px solid transparent; border-radius: 8px; color: #9AA6BF; display: inline-flex; align-items: center; justify-content: center; transition: background 120ms, border-color 120ms, color 120ms; }
+html[data-theme="dark"] .go-list .go-xb { color: #6F82AE; }
+.go-list .go-x.armed .go-xb { border-color: #E5484D; background: rgba(229, 72, 77, .10); color: #E5484D; }
+html[data-theme="dark"] .go-list .go-x.armed .go-xb { border-color: #FF7A7E; background: rgba(255, 122, 126, .14); color: #FF7A7E; }

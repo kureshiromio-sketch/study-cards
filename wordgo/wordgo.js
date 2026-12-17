@@ -2653,7 +2653,7 @@ function kanjiHTML(w) {
 }
 // 读音行：英语音标 /…/；日语读音已注在词上方，不另写；韩语写标准发音（和拼写不同时才有）[…]
 // 单词卡写这个词在当前词频里排第几位（创始人 2026-12-17）
-const rankHTML = e => Number.isFinite(e?.rank) && e.rank > 0 && e.rank < 1e6 ? `<span class="ws-rank">${$t("rankHTML.k1fcw6", { p: e.rank.toLocaleString("en-US") })}</span>` : "";
+const rankHTML = e => Number.isFinite(e?.rank) && e.rank > 0 && e.rank < 1e6 ? `<div class="ws-rank">${$t("rankHTML.k1fcw6", { p: e.rank.toLocaleString("en-US") })}</div>` : "";
 const phHTML = e => !e.ph || curLang === "ja" ? "" : curLang === "ko" ? `<span class="ph ws-ph">[${esc(e.ph)}]</span>` : `<span class="ph ws-ph">/${esc(e.ph)}/</span>`;
 // 第 1 栏（卡片 v3）：首行本句释义（学习段没有本句时用最常用释义），右侧眼睛展开词典释义；眼睛全局记住（settings.meanOpen）
 const firstSense = mean => String(mean || "").split("\n")[0].replace(/^(?:[a-z]+\.\s*)+/, "").split(/[，；,;]/)[0].trim();
@@ -2698,7 +2698,7 @@ function famHTML(w) {
 }
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
-  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${rankHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>
+  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>${rankHTML(e)}
     ${acts ? `<div class="word-acts">${acts}</div>` : ""}
     <div class="wgrp">
       ${meanSecHTML(e, o)}
@@ -3548,7 +3548,7 @@ function goSummary() {
   if (rm) { G.shownEval = G.evalN; goSave(); }
   wantSentences(bad); topUp();
   if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (view.name === "go" && $(".go-list")) $$(".go-list .rl-row").forEach(r => { $(".rl-s", r).textContent = listMean(r.dataset.k); }); });
-  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<div class="rl-row go-sw" role="button" tabindex="0" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(listMean(w))}</span><button class="go-x" aria-label="${$t("goSummary.k0xc1d")}">${ICON.goX}</button></div>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="nav-space"></div>
+  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<div class="rl-row go-sw" role="button" tabindex="0" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(listMean(w))}</span><button class="go-x" aria-label="${$t("goSummary.k0xc1d")}"><span class="go-xb">${ICON.goX}</span></button></div>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="nav-space"></div>
     <div class="study-nav rl-nav"><button id="go-next" class="big">${$t("goSummary.k0vcbb")}</button></div>`;
   doneBurst($(".done-num"), ok); // 只数绿色的答对数
   // 错词右边 ×：点一下变成方框 ×，再点一下移出学习中、不看它的卡；往左滑也直接移出（创始人 2026-12-17）
