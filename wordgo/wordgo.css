@@ -1009,11 +1009,18 @@ body[data-page="home"] .vb-card .vb-study { width: 100%; height: 46px; min-heigh
 html[data-theme="dark"] body[data-page="home"] .vb-card .vb-study { background: transparent; border-color: rgba(143, 184, 255, .45); color: #8FB8FF; }
 .word-card .ws-rank { font-size: 13px; color: var(--c-sub); margin: 2px 0 0; padding-left: 40px; }
 /* 一组做完页错词：右边 ×，点一下变方框 ×（再点移出学习中），往左滑直接移出（创始人 2026-12-17） */
-.go-list .go-sw { touch-action: pan-y; transition: transform 200ms ease-out, height 240ms ease, opacity 200ms; overflow: hidden; }
+.go-list .go-sw { touch-action: pan-y; transition: transform 200ms ease-out, height 240ms ease, opacity 200ms; overflow: clip; }
 .go-list .go-sw.drag { transition: none; }
 .go-list .go-sw.gone { opacity: 0; padding-top: 0; padding-bottom: 0; border-width: 0; }
-.go-list .go-x { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; margin: -6px -4px -6px -10px; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; }
-.go-list .go-xb { width: 32px; height: 32px; border: 1.5px solid transparent; border-radius: 8px; color: #9AA6BF; display: inline-flex; align-items: center; justify-content: center; transition: background 120ms, border-color 120ms, color 120ms; }
-html[data-theme="dark"] .go-list .go-xb { color: #6F82AE; }
-.go-list .go-x.armed .go-xb { border-color: #E5484D; background: rgba(229, 72, 77, .10); color: #E5484D; }
-html[data-theme="dark"] .go-list .go-x.armed .go-xb { border-color: #FF7A7E; background: rgba(255, 122, 126, .14); color: #FF7A7E; }
+.go-list .go-sw { position: relative; }
+.go-list .go-x { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; margin: -6px -4px -6px -10px; border: 0; background: none; position: static; }
+/* 平时：右边小圆圈 ×；点一下：从圆圈展开成盖住这一行右边一块的红色方框 ×（创始人 2026-12-17 手绘） */
+.go-list .go-xb { position: absolute; right: 8px; top: 50%; width: 26px; height: 26px; margin-top: -13px; border: 1.5px solid #9AA6BF; border-radius: 13px; color: #9AA6BF; background: transparent; display: flex; align-items: center; justify-content: center;
+  transition: right 220ms cubic-bezier(.2,.8,.2,1), top 220ms cubic-bezier(.2,.8,.2,1), width 220ms cubic-bezier(.2,.8,.2,1), height 220ms cubic-bezier(.2,.8,.2,1), margin 220ms cubic-bezier(.2,.8,.2,1), border-radius 220ms, background 160ms, border-color 160ms, color 160ms; }
+.go-list .go-xb svg { width: 13px; height: 13px; transition: width 220ms, height 220ms; }
+html[data-theme="dark"] .go-list .go-xb { border-color: #6F82AE; color: #6F82AE; }
+.go-list .go-x.armed .go-xb { right: 0; top: 0; width: 64px; height: 100%; margin-top: 0; border-radius: 0; border-color: #E5484D; background: #E5484D; color: #fff; }
+.go-list .go-x.armed .go-xb svg { width: 18px; height: 18px; }
+.go-list .rl-row:last-child .go-x.armed .go-xb { border-bottom-right-radius: 14px; }
+html[data-theme="dark"] .go-list .go-x.armed .go-xb { border-color: #E5484D; background: #E5484D; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .go-list .go-xb, .go-list .go-xb svg { transition: background 120ms, color 120ms; } }
