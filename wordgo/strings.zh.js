@@ -1550,7 +1550,7 @@ export default {
   // wordgo.js:3157
   "showQuiz.k1q4tw": "复习第{p}次",
   // wordgo.js:2655
-  "rankHTML.k1fcw6": "词频第 {p} 位",
+  "rankHTML.k1fcw6": "第 {p} 位",
   // wordgo.js:3161
   "showQuiz.k11iwa": "第 {revDay} 天复习",
   // wordgo.js:3551
@@ -1559,4 +1559,12 @@ export default {
   "disarm.k0xc1d": "移出学习中",
   // wordgo.js:3560
   "onclick.k10i5i": "确认移出学习中",
+  // wordgo.js:2781
+  "moreSentHTML.k1bz15": "未登录，无法生成例句",
+  // wordgo.js:2784
+  "moreSentHTML.k0q5u1": "正在生成…",
+  // wordgo.js:2784
+  "moreSentHTML.k1hjob": "{plus}生成更多例句",
+  // wordgo.js:2795
+  "step.k12fax": "生成失败，点按重试",
 };
