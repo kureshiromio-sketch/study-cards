@@ -1096,8 +1096,10 @@ const EN_EXCL = { cet6: 0b111, ky: 0b11, toefl: 0b11, ielts: 0b11, gre: 0b11 };
 // 四个阶段 13 册：基础 1～3 级 2 册、进阶 4～6 级 4 册、高阶 7～10 级 5 册、超高手 11～14 级 2 册；同一阶段里的词族平均分到各册。
 // 词头不在 en.json 的（friday、north 等）用题库的释义补进 byWord（不进 dict.list，不改变词汇量测试的总体）
 // 第 1 项是词库名的字母（A1、B2…，创始人 2026-12-17），第 5 项是阶段名（分组标题，保留基础 / 进阶 / 高阶 / 超高手）
-const FAM_STAGES = [["A", 1, 3, 2, $t("FAM_STAGES.k1oty7")], ["B", 4, 6, 4, $t("FAM_STAGES.k1gwn8")], ["C", 7, 10, 5, $t("FAM_STAGES.k15ufc")], ["D", 11, 14, 2, $t("FAM_STAGES.k02nk1")]];
-const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n; for (let i = 0; i < n; i++) FAM_BOOKS.push({ id: "fam:" + ++k, name: n > 1 ? $t("top.k127k4", { st, p: i + 1 }) : $t("top.k1kdh6", { st }), fam: { a, b, n, i }, range: $t("top.k1qfrr", { p: ((a - 1) * 1000 + i * per + 1).toLocaleString(), p2: ((a - 1) * 1000 + (i + 1) * per).toLocaleString() }) }); } }
+const FAM_STAGES = [["A", 1, 3, 4, $t("FAM_STAGES.k1oty7")], ["B", 4, 6, 4, $t("FAM_STAGES.k1gwn8")], ["C", 7, 10, 5, $t("FAM_STAGES.k15ufc")], ["D", 11, 14, 2, $t("FAM_STAGES.k02nk1")]];
+// A 阶段拆成 A1上、A1下、A2上、A2下 四本（创始人 2026-12-18：一本约 1,500 词对初学者太多）。书 id 不变的照旧：B 起仍是 fam:3…；A 的四本是 fam:1a/1b/2a/2b，旧的 fam:1、fam:2 指到各自的「上」
+const FAM_HALF = { A: 2 };
+const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n, hf = FAM_HALF[st]; for (let i = 0; i < n; i++) { const id = hf ? `fam:${Math.floor(i / hf) + 1 + k}${"ab"[i % hf]}` : "fam:" + (k + i + 1); FAM_BOOKS.push({ id, name: hf ? $t("top.k127k4", { st, p: Math.floor(i / hf) + 1 }) + [$t("top.k049mr"), $t("top.k03zn6")][i % hf] : n > 1 ? $t("top.k127k4", { st, p: i + 1 }) : $t("top.k1kdh6", { st }), fam: { a, b, n, i }, range: $t("top.k1qfrr", { p: ((a - 1) * 1000 + i * per + 1).toLocaleString(), p2: ((a - 1) * 1000 + (i + 1) * per).toLocaleString() }) }); } k += hf ? n / hf : n; } }
 function loadFam(d, fm) {
   const rows = [], members = new Map();
   for (const [w, lv, fam, ph, mean, pos, rank] of fm.rows) {
@@ -1122,7 +1124,7 @@ function books() {
   return out;
 }
 // 设置里的词库不存在、已删除或不属于当前语言：退回当前语言的默认词库（不改写设置）；一个词库都没有时返回 null
-const bookById = id => { const bs = books(); return bs.find(b => b.id === id) || bs.find(b => b.id === DEF_BOOK[curLang]) || bs[0] || null; };
+const bookById = id => { const bs = books(); if (/^fam:[12]$/.test(id || "")) id += "a"; return bs.find(b => b.id === id) || bs.find(b => b.id === DEF_BOOK[curLang]) || bs[0] || null; };
 const wordsCache = new Map();
 // 单词本的全部词（原样保留词库外的词和短语）：[{ w, raw, inDict }]
 function bookEntries(id) {
@@ -2354,7 +2356,7 @@ function ansGroups(rec) {
       if (bk) add(bk.id, bk.name, bk.range, x); else add("top", $t("ansGroups.k0td2m"), $t("ansGroups.k1bu06"), x);
     } else { const i = Math.max(0, Math.ceil((x.r || 1) / V21.SEG) - 1); add("s" + i, `${(i * V21.SEG + 1).toLocaleString()}–${((i + 1) * V21.SEG).toLocaleString()}`, $t("ansGroups.k0rawj"), x); }
   }
-  const ord = k => (k === "top" ? 1e9 : k.startsWith("fam:") ? +k.slice(4) : +k.slice(1));
+  const ord = k => (k === "top" ? 1e9 : k.startsWith("fam:") ? FAM_BOOKS.findIndex(b => b.id === k) : +k.slice(1));
   return G.sort((a, b) => ord(a.key) - ord(b.key));
 }
 async function answersView(g, rec) {

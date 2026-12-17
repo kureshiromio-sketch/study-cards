@@ -1567,4 +1567,8 @@ export default {
   "moreSentHTML.k1hjob": "{plus}生成更多例句",
   // wordgo.js:2795
   "step.k12fax": "生成失败，点按重试",
+  // wordgo.js:1102
+  "top.k049mr": "上",
+  // wordgo.js:1102
+  "top.k03zn6": "下",
 };
