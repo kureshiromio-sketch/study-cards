@@ -2620,7 +2620,7 @@ function kanjiHTML(w) {
 const phHTML = e => !e.ph || curLang === "ja" ? "" : curLang === "ko" ? `<span class="ph ws-ph">[${esc(e.ph)}]</span>` : `<span class="ph ws-ph">/${esc(e.ph)}/</span>`;
 // 第 1 栏（卡片 v3）：首行本句释义（学习段没有本句时用最常用释义），右侧眼睛展开词典释义；眼睛全局记住（settings.meanOpen）
 const firstSense = mean => String(mean || "").split("\n")[0].replace(/^(?:[a-z]+\.\s*)+/, "").split(/[，；,;]/)[0].trim();
-// 英语浓缩释义（#143）：data/en-brief.json，{rows: {词: 文字}}；**…** 是加粗的核心字。没有本句释义时首行显示它，没有这个词或还没下载完时照旧显示最常用释义
+// 英语浓缩释义（#143）：data/en-brief.json，{rows: {词: 文字}}；**…** 加粗（现在的全量文件没有加粗；每个意思前是词性缩写）。没有本句释义时首行显示它，没有这个词或还没下载完时照旧显示最常用释义
 let enBrief = null, enBriefP = null;
 function loadEnBrief() { return (enBriefP ||= fetch("data/en-brief.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { enBrief = j.rows || {}; refreshBrief(); }).catch(() => { enBriefP = null; })); }
 const refreshBrief = () => $$(".ws-mean[data-brief]").forEach(el => { const t = enBrief?.[el.dataset.brief], f = $(".mean-first", el); if (t && f && !f.dataset.g) { f.classList.add("mean-brief"); f.innerHTML = briefHTML(t); } el.removeAttribute("data-brief"); });
