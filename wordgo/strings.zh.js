@@ -252,9 +252,9 @@ export default {
   // wordgo.js:1516
   "homeView.k06559": "已去除 <b>{removed}</b>",
   // wordgo.js:1507
-  "homeView.k0bvtx": "待复习 <b>{due}</b>",
+  "homeView.k0bvtx": "复习中 <b>{due}</b>",
   // wordgo.js:1590
-  "LIST_TITLE.k0y3xx": "待复习",
+  "LIST_TITLE.k0y3xx": "复习中",
   // wordgo.js:1590
   "LIST_TITLE.k1bhrd": "今日新词",
   // wordgo.js:1590
@@ -1434,7 +1434,7 @@ export default {
   // index.html
   "index.k1kdo4": "学习",
   // index.html
-  "index.k0d9f3": "学习中",
+  "index.k0d9f3": "单词本",
   // index.html
   "index.k1vmub": "设置",
   // index.html
