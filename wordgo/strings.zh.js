@@ -1529,4 +1529,22 @@ export default {
   "draw.k08cfj": "完成",
   // wordgo.js:3498
   "onclick.k19f7g": "已加入单词本 {n} 个",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.uk": "英国",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.us": "美国",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.avg": "英美平均",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.uk": "英国词频",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.us": "美国词频",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.avg": "英美平均词频",
+  // wordgo.js 英语词频标准
+  "settingsView.freq": "词频标准",
+  // wordgo.js 英语词频标准
+  "onbView.freq": "你想按哪种词频学习？",
+  // wordgo.js 英语词频标准
+  "loadDict.rank": "词频数据加载失败",
 };

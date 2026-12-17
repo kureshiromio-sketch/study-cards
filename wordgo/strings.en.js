@@ -1504,4 +1504,22 @@ export default {
   "TIER_NAME.k1cezw": "Balanced",
   // wordgo.js:2904
   "TIER_NAME.k11adc": "Aggressive",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.uk": "UK",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.us": "US",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.avg": "UK–US average",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.uk": "British English frequency",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.us": "American English frequency",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.avg": "UK–US average frequency",
+  // wordgo.js 英语词频标准
+  "settingsView.freq": "Word frequency standard",
+  // wordgo.js 英语词频标准
+  "onbView.freq": "Which word frequency would you like to follow?",
+  // wordgo.js 英语词频标准
+  "loadDict.rank": "Could not load frequency data",
 };
