@@ -4081,7 +4081,7 @@ function goNextItem(bank) {
   const S = goState(bank);
   g.probeAt ||= GA.startGroup(S, G.r, g.nNew); // 这一组第几个新词测边界（过了最初 200 道题是 []：不再出边界题，创始人 2026-12-18）
   const bad = g.res.filter(r => !r[2] && r[1] !== 0 && r[1] !== 4).length; // 这一组的新词里已经有几个没答对
-  const x = GA.pick(S, { k: g.nNew, bad, probeAt: g.probeAt }, G.r);
+  const x = GA.pick(S, { k: g.nNew, bad, probeAt: g.probeAt, maxRank: chActive()?.id === "y1" ? 10000 : 0 }, G.r);
   if (!x) return null;
   g.items.push({ w: x.w, ...(x.probe ? { probe: 1 } : {}) }); return bank.by.get(x.w);
 }
