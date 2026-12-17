@@ -1044,3 +1044,5 @@ html[data-theme="dark"] .all-sents .more-sent { color: #8FB8FF; }
 .all-sents .s.s-in { animation: s-in 200ms ease-out; }
 @keyframes s-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .all-sents .s.s-in { animation: none; } }
+/* A1上、A1下…：A1 和其他封面同字号，「上 / 下」小一号（设计师 2026-12-18） */
+.bk-cover b .hl { font-family: -apple-system, "Noto Sans SC", "PingFang SC", sans-serif; font-size: 11px; font-weight: 700; margin-left: 1px; vertical-align: baseline; }
