@@ -1853,6 +1853,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T151 主页排出四级、中考两本封面，总数是两本去重后的数', H.name === '四级词汇 + 中考词汇' && H.total >= Math.max(t4, tz) && H.total <= t4 + tz, JSON.stringify({ H, t4, tz }));
     { // 主页词库卡头部（2026-12-18 设计定稿）：封面 + 小箭头 + 学词库（不换行）；多本点封面出已选清单，点一本打开这本的单词清单
       const hd = await p.evaluate(() => { const b = document.querySelector('#bk-learn'); return { n: document.querySelectorAll('.bk2 .bk-cover').length, h: Math.round(b.getBoundingClientRect().height), down: !!document.querySelector('.bk2 #bk-change'), cur: !/当前词库/.test(document.querySelector('.book-card').textContent) }; });
+      const cls = await p.$$eval('.bk2 .bk-cover', es => es.map(e => [e.className, Math.round(e.getBoundingClientRect().width)]));
+      ok('T151 主页封面类名正确（bk-cover … on），宽 48', cls.length === 2 && cls.every(([c, w]) => /^bk-cover( cjk)? on$/.test(c) && w === 48), JSON.stringify(cls));
       ok('T151 词库卡头部：两本封面、更换箭头、学词库一行高 40、没有「当前词库」字样', hd.n === 2 && hd.h === 40 && hd.down && hd.cur, JSON.stringify(hd));
       await p.click('.bk2 .bk-cover'); await p.waitForSelector('.bks-row'); await p.waitForTimeout(300);
       const rows = await p.$$eval('.bks-row', es => es.map(e => e.dataset.id).join());
@@ -1875,11 +1877,29 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T151 学到一半：按钮仍只写「学词库」（创始人 2026-12-18 定）', (await p.textContent('#bk-learn')).trim() === '学词库', await p.textContent('#bk-learn'));
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow .bk-out');
     await p.click('.bookrow[data-id="tag:cet4"] .bk-out'); await p.waitForTimeout(300);
-    const O = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id), outs: document.querySelectorAll('.bk-out').length, used: !!document.querySelector('.bookrow.cur .bk-pick[disabled]') }));
-    ok('T151 「移出」四级：只剩中考，回到单本（「使用中」，没有「移出」）', O.cur.join() === 'tag:zk' && O.outs === 0 && O.used, JSON.stringify(O));
-    await p.click('.bookrow[data-id="tag:gre"] .bk-add'); await p.waitForTimeout(300);
-    await p.click('.bookrow[data-id="tag:cet4"]'); await p.waitForSelector('.bk2 .bk-cover');
-    ok('T151 点一本（「选择」）：照旧只学这一本，回主页', await p.$$eval('.bk2 .bk-cover', es => es.map(e => e.getAttribute('aria-label')).join()) === '四级词汇');
+    const O = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id), outs: document.querySelectorAll('.bk-out').length, pick: document.querySelectorAll('.bk-pick').length }));
+    ok('T151 「移出」四级：只剩中考，也还有「移出」；整页没有「选择」按钮（创始人 2026-12-18）', O.cur.join() === 'tag:zk' && O.outs === 1 && !O.pick, JSON.stringify(O));
+    await p.click('.bookrow[data-id="tag:gre"] h3'); await p.waitForTimeout(300);
+    const R = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id).join(), hash: location.hash }));
+    ok('T151 点卡片本身：不换词库、留在本页', R.cur === 'tag:zk' && R.hash === '#/lex', JSON.stringify(R));
+    await p.click('.bookrow[data-id="tag:zk"] .bk-out'); await p.waitForTimeout(300);
+    const E = await p.evaluate(() => ({ cur: document.querySelectorAll('.bookrow.cur').length, none: document.querySelector('.lex-none')?.textContent, book: document.querySelector('.section-title')?.nextElementSibling?.className }));
+    ok('T151 最后一本也能移出：「当前词库」写「尚未选择词库」', !E.cur && E.none === '尚未选择词库', JSON.stringify(E));
+    await p.goto(BASE); await p.waitForSelector('#bk-none'); await p.waitForTimeout(300);
+    const HN = await p.evaluate(() => ({ t: document.querySelector('#bk-none').textContent.trim(), learn: !!document.querySelector('#bk-learn'), go: !!document.querySelector('#go-go'), vb: !!document.querySelector('#vb-open') }));
+    ok('T151 空词库主页：词库卡写「尚未选择词库」，没有学词库按钮；单词go、学习中照常', HN.t === '尚未选择词库' && !HN.learn && HN.go && HN.vb, JSON.stringify(HN));
+    await p.goto(BASE + '#/learn'); await p.waitForTimeout(800);
+    const LH = await p.evaluate(() => location.hash);
+    await p.goto(BASE + '#/brush'); await p.waitForTimeout(800);
+    const BH = await p.evaluate(() => location.hash);
+    ok('T151 空词库：直接打开学新词、刷词都转到选择词库页', LH === '#/lex' && BH === '#/lex', JSON.stringify({ LH, BH }));
+    await p.goto(BASE + '#/plan'); await p.waitForSelector('#pl-book'); await p.goto(BASE + '#/go'); await p.waitForTimeout(800);
+    await p.goto(BASE); await p.waitForSelector('#bk-none'); await p.click('#bk-none'); await p.waitForTimeout(500);
+    ok('T151 点「尚未选择词库」去选择词库页', /#\/lex$/.test(p.url()), p.url());
+    await p.click('.bookrow[data-id="tag:cet4"] .bk-add'); await p.waitForTimeout(300);
+    const A = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id).join(), hash: location.hash, book: JSON.parse(localStorage.getItem('wg_settings') || '{}') && null }));
+    await p.goto(BASE); await p.waitForSelector('.bk2 .bk-cover');
+    ok('T151 空的时候「加入」一本：它成为当前词库，主页照常', A.cur === 'tag:cet4' && await p.$$eval('.bk2 .bk-cover', es => es.map(e => e.getAttribute('aria-label')).join()) === '四级词汇', JSON.stringify(A));
     ok('T151 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
   // T137 本轮清单：一轮 = 新词 + 到期复习；先出清单（例句 + 单词，复习标「复习」），点行看单词卡片；「逐个学习」/「直接做题」；刷词卡片有例句

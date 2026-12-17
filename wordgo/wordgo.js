@@ -272,7 +272,7 @@ installPress({
     secondary: "#go-review, #go-brush, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
     icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a",
     row: ".list-item, .bookrow, .vb-row, .sheet-more, .rl-row",
-    card: "button.opt, .stat-btn, .ht-box[data-list], .book-name a, .bk2 .bk-cover, .bks-row, .onb-opt",
+    card: "button.opt, .stat-btn, .ht-box[data-list], .book-name a, .bk2 .bk-cover, .bks-row, #bk-none, .onb-opt",
   },
   // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
   quiet: "#st-next, #st-prev, #next, .rate3 button, .qx button, #vi-prev, #vi-next", // 测试介绍的上一页、下一页只出翻页音（#120）
@@ -1128,13 +1128,14 @@ function books() {
 // 设置里的词库不存在、已删除或不属于当前语言：退回当前语言的默认词库（不改写设置）；一个词库都没有时返回 null
 // 同时学几本词库（#151，创始人 2026-12-18）：设置里存「mix:<id>|<id>…」，合成一个词池（去重、按词频排）；成员里已不存在的跳过，只剩一本就当单本
 const MIX = "mix:";
-const bookById = id => { const bs = books(); id = String(id || "");
+const NONE = "none"; // 当前词库全部移出后（创始人 2026-12-18）：不自动塞回默认词库
+const bookById = id => { const bs = books(); id = String(id || ""); if (id === NONE) return null;
   if (id.startsWith(MIX)) { const ms = [...new Set(id.slice(MIX.length).split("|"))].map(x => bs.find(b => b.id === (/^fam:[12]$/.test(x) ? x + "a" : x))).filter(Boolean);
     if (ms.length > 1) return { id: MIX + ms.map(b => b.id).join("|"), name: ms.map(b => b.name).join(" + "), mix: ms };
     if (ms.length) return ms[0]; id = ""; }
   if (/^fam:[12]$/.test(id)) id += "a"; return bs.find(b => b.id === id) || bs.find(b => b.id === DEF_BOOK[curLang]) || bs[0] || null; };
 const curBookIds = () => { const b = bookById(conf().book); return b ? (b.mix ? b.mix.map(x => x.id) : [b.id]) : []; };
-const setBooks = ids => setConf({ book: ids.length > 1 ? MIX + ids.join("|") : ids[0] });
+const setBooks = ids => setConf({ book: ids.length > 1 ? MIX + ids.join("|") : ids[0] || NONE });
 const wordsCache = new Map();
 // 单词本的全部词（原样保留词库外的词和短语）：[{ w, raw, inDict }]
 function bookEntries(id) {
@@ -1527,7 +1528,7 @@ function bkCoverHTML(b, cls = "") { const short = String(b.name).replace(/词汇
   return `<div class="bk-cover${cjk ? " cjk" : ""}${cls}"><span class="bg"></span><span class="fg"><b>${half ? `${esc(half[1])}<span class="hl">${esc(half[2])}</span>` : esc(short)}</b></span></div>`; }
 // 主页词库卡头部：1～3 本排开；4 本以上排前两本，第三格模糊封面 +「+剩下本数」（创始人 2026-12-18）
 function bkCoversHTML(b) { const ms = b.mix || [b]; const cv = (x, c = " on") => bkCoverHTML(x, c).replace('<div class="bk-cover', `<div role="button" tabindex="0" aria-label="${esc(x.name)}" class="bk-cover`);
-  return `<span class="bk-cvs">${ms.length <= 3 ? ms.map(cv).join("") : ms.slice(0, 2).map(cv).join("") + cv(ms[2], " on more").replace(/<\/div>$/, `<i>+${ms.length - 2}</i></div>`)}</span>`; }
+  return `<span class="bk-cvs">${ms.length <= 3 ? ms.map(x => cv(x)).join("") : ms.slice(0, 2).map(x => cv(x)).join("") + cv(ms[2], " on more").replace(/<\/div>$/, `<i>+${ms.length - 2}</i></div>`)}</span>`; }
 // 已选择的词库（多本时点封面）：每本封面、全名、未学 / 总数；最下面「更换词库」
 function openBooksBox(b) {
   const m = document.createElement("div"); m.className = "menu";
@@ -1555,26 +1556,27 @@ async function homeView(g) {
   }
   // 首页显示最近一次测验（标明快速 / 完整 / 旧版）；没测过显示「未测试」
   const K = knownInfo(); const t = K.last || K.t;
-  const c = conf(); const b = bookById(c.book); const tc = todayCounts();
-  if (!b) {
+  const c = conf(); const none = c.book === NONE && books().length > 0, b = none ? null : bookById(c.book); const tc = todayCounts();
+  if (!b && !none) {
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>${$t("homeView.k0yt5v")}</h2><a class="btn" href="#/lex" style="display:block;text-align:center">${$t("homeView.k0kkaz")}</a></div>`;
     bindLangBtn(); return;
   }
-  const st = bookStats(b.id);
+  const st = none ? { total: 0, left: 0, skip: 0, mastered: 0, learning: 0, removed: 0 } : bookStats(b.id);
   const newLeft = Math.max(0, dayCap(c) - tc.fresh);
-  const sL = loadSess(b.id), sV = loadSess(VBK);
+  const sV = loadSess(VBK);
   const vbN = vbOn() ? vbLearnWords().length : 0;
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n</div></div>\n    <button id="go-go" class="go-main"><span class="go-ic">GO</span>${$t("homeView.k0qfy1")}<span class="go-ar">›</span></button>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: c.round })}">${c.round}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button><button id="vb-study" class="secondary vb-study" ${vbN ? "" : "disabled"}>${$t("homeView.k1kdo4")}</button>\n    </div>\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n</div></div>\n    <button id="go-go" class="go-main"><span class="go-ic">GO</span>${$t("homeView.k0qfy1")}<span class="go-ar">›</span></button>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: c.round })}">${c.round}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button><button id="vb-study" class="secondary vb-study" ${vbN ? "" : "disabled"}>${$t("homeView.k1kdo4")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
   $("#go-learn").onclick = () => { location.hash = "#/learn/vb"; }; // 学习中卡：学「学习中」里的词（单词go 做错的词等）+ 到期复习
-  $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
+  if (none) { const el = $("#bk-none"); el.onclick = () => { location.hash = "#/lex"; }; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); } }; }
+  else $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
   $("#vb-study").onclick = () => { location.hash = "#/vbcards"; }; // 学习：逐张看学习中的单词卡，不做题
   bindLangBtn(); htPress($("#lang-btn"));
   $("#go-go").onclick = () => { location.hash = "#/go"; };
-  $("#bk-change").onclick = () => { location.hash = "#/lex"; };
+  if (!none) $("#bk-change").onclick = () => { location.hash = "#/lex"; };
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
-  const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b.id); };
-  $$(".bk2 .bk-cover", V()).forEach(el => el.onclick = () => { if (b.mix) openBooksBox(b); else location.hash = "#/lex"; }); // 封面：单本去更换词库（同箭头，创始人 2026-12-18 定），多本弹出已选择的词库
+  const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b?.id); };
+  $$(".bk2 .bk-cover", V()).forEach(el => el.onclick = () => { if (b?.mix) openBooksBox(b); else location.hash = "#/lex"; }); // 封面：单本去更换词库（同箭头，创始人 2026-12-18 定），多本弹出已选择的词库
   $$(".stat-btn, .ht-box[data-list], #round-edit", V()).forEach(el => { el.onclick = () => open(el); el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(el); } }; });
   if (K.v3 && !bankNow()) loadBank().then(() => { knownCache = null; }).catch(() => {}); // 学新词顺序要用题库（#75）
   topUp(); // 空闲时为接下来要学的词备好例句
@@ -2949,7 +2951,7 @@ async function lexView(g) {
   const row = b => { const st = bookStats(b.id), on = curIds.includes(b.id), short = String(b.name).replace(/词汇$/, ""), half = b.fam && /^([A-D]\d)(.)$/.exec(short), cjk = !half && /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
     return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${half ? `${esc(half[1])}<span class="hl">${esc(half[2])}</span>` : esc(short)}</b></span></div>
       <div class="grow"><h3>${esc(b.name)}</h3><div class="bk-line"><div class="stats bk-st"><span><b>${Math.max(0, st.total - st.mastered - st.removed)} / ${st.total}</b></span></div><div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div></div>
-      ${on ? (curIds.length > 1 ? `<button class="ghost small bk-out">${$t("row.k0ycmy")}</button>` : `<button class="small bk-pick" disabled>${$t("row.k0kr2h")}</button>`) : `<div class="bk-btns"><button class="ghost small bk-pick">${$t("row.k0qlsw")}</button><button class="ghost small bk-add">${$t("row.k1s2t8")}</button></div>`}</div>`; };
+      ${on ? `<button class="ghost small bk-out">${$t("row.k0ycmy")}</button>` : `<button class="ghost small bk-add">${$t("row.k1s2t8")}</button>`}</div>`; }; // 只有「加入」「移出」（创始人 2026-12-18 去掉「选择」）
   const bs = books(), curBs = curIds.map(id => bs.find(b => b.id === id)).filter(Boolean);
   // 英语：顶部切换「考试背单词 / 词频背单词」（#130）；默认停在当前词库所在的那一类
   const hasFam = bs.some(b => b.fam);
@@ -2957,7 +2959,7 @@ async function lexView(g) {
   const others = bs.filter(b => !curIds.includes(b.id) && (!hasFam || (lexTab === "fam") === !!b.fam));
   const famRow = b => row(b).replace("</h3>", `<span class="muted bk-range">${esc(b.range)}</span></h3>`).replace('class="card bookrow', 'class="card bookrow fam-row'); // 词频范围放在词库名右下（创始人 2026-12-17）
   V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">${$t("lexView.k0nyhs")}</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">${$t("lexView.k15cib")}</button></div>` : ""}
-    ${curBs.length ? `<div class="section-title">${$t("lexView.k1cj30")}</div>${curBs.map(b => b.fam ? famRow(b) : row(b)).join("")}${curBs.length > 1 ? `<p class="muted lex-mix">${$t("lexView.k1dwap")}</p>` : ""}` : ""}
+    <div class="section-title">${$t("lexView.k1cj30")}</div>${curBs.length ? `${curBs.map(b => b.fam ? famRow(b) : row(b)).join("")}${curBs.length > 1 ? `<p class="muted lex-mix">${$t("lexView.k1dwap")}</p>` : ""}` : `<div class="card lex-none muted">${$t("lexView.k0m2bg")}</div>`}
     ${lexTab === "fam" ? FAM_STAGES.map(([L, , , , st]) => { const list = others.filter(b => b.fam && b.name.startsWith(L)); return list.length ? `<div class="section-title">${$t("lexView.k1kdh6", { st })}</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
       : (curLang === "en" ? examStages(others, row) : `<div class="section-title">${$t("lexView.k1xvqk")}</div>${others.map(row).join("")}`) + `\n    <div class="section-title">${$t("lexView.k0kkaz")}</div>\n    <div class="card"><label>${$t("lexView.k0hzx9")}</label><input id="cb-name">\n      <label>${$t("lexView.k0xvz5")}</label><textarea id="cb-words" rows="5" placeholder="${$t("lexView.k188td")}"></textarea>\n      <button id="cb-add" style="width:100%;margin-top:10px">${$t("lexView.k0khvw")}</button><p class="muted" id="cb-msg"></p></div>`}`;
   $$(".lex-tabs button").forEach(t => t.onclick = () => { if (lexTab === t.dataset.t) return; lexTab = t.dataset.t; lexView(g); });
@@ -2965,12 +2967,9 @@ async function lexView(g) {
     if (ev.target.closest("a")) return;
     const row = ev.target.closest(".bookrow"); if (!row) return;
     // 「加入」：和当前词库一起学，留在这页；「移出」：从一起学的几本里拿掉（至少留一本）
-    if (ev.target.closest(".bk-add")) { setBooks([...curIds, row.dataset.id]); toast($t("onclick.k0alej")); topUp(); return lexView(g); }
-    if (ev.target.closest(".bk-out")) { const ids = curIds.filter(x => x !== row.dataset.id); if (ids.length) { setBooks(ids); topUp(); } return lexView(g); }
-    if (row.classList.contains("cur")) return;
-    if (row.dataset.id !== conf().book) { setConf({ book: row.dataset.id }); toast($t("onclick.k1lbuw")); topUp(); } // 换词库：立即为新词库接下来的词准备例句
-    goHome(); // 选完直接回主页（创始人 2026-12-16），返回键不再回到学习计划页、选择词库页
-  };
+    if (ev.target.closest(".bk-add")) { setBooks([...curIds, row.dataset.id]); toast(curIds.length ? $t("onclick.k0alej") : $t("onclick.k1lbuw")); topUp(); return lexView(g); }
+    if (ev.target.closest(".bk-out")) { setBooks(curIds.filter(x => x !== row.dataset.id)); topUp(); return lexView(g); } // 只剩一本也能移出，移完当前词库为空
+  }; // 点卡片本身不再换词库（创始人 2026-12-18）
   if ($("#cb-add")) $("#cb-add").onclick = () => {
     const name = $("#cb-name").value.trim() || $t("name.k1qpi7");
     const { words, m } = parseWordList($("#cb-words").value);
@@ -3133,6 +3132,7 @@ async function learnView(g, review, arg) {
   if (!(await needDict(g))) return;
   if (!testReady()) { replaceHash("#/"); return; }
   document.body.classList.add("studying");
+  if (!review && arg !== "vb" && conf().book === NONE) { document.body.classList.remove("studying"); replaceHash("#/lex"); return; } // 空词库：去选词库
   const id = review ? REVIEW : arg === "vb" ? VBK : bookById(conf().book)?.id || "";
   if (!sess || sess.book !== id || sess.owner !== ownerKey()) sess = loadSess(id) || newSess(id);
   if (!sess.q.length && !Object.keys(sess.res).length) { sess = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">${review ? $t("learnView.k1ewpn") : id === VBK ? $t("learnView.k01d4e") : `${$t("learnView.k0jie1")}<a href="#/lex">${$t("learnView.k17b8o")}</a>`}</div>`; return; }
@@ -3366,7 +3366,7 @@ async function brushView(g) {
   setTop("#/"); setTab("home");
   if (!(await needDict(g))) return;
   if (!testReady()) { replaceHash("#/"); return; }
-  const b = bookById(conf().book); if (!b) { replaceHash("#/"); return; }
+  const b = bookById(conf().book); if (!b) { replaceHash(conf().book === NONE ? "#/lex" : "#/"); return; }
   if (!brush || brush.owner !== ownerKey() || brush.lang !== curLang || brush.book !== b.id) brush = { owner: ownerKey(), lang: curLang, book: b.id, q: brushPool(b.id), i: 0, log: [] };
   if (!brush.q.length) { brush = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">${$t("brushView.k1fmup")}</div>`; return; }
   document.body.classList.add("studying");
