@@ -1737,7 +1737,12 @@ function needOnboard(L = curLang) {
   return true;
 }
 const onb = { step: 0, a: null, stop: null };
-function onbExamId(k) { const ex = ONB_EXAMS[curLang].find(x => (x[2] || x[0] + x[1]) === k); return ex ? ex[0] : null; }
+// 考试选项的编号：不用显示文字拼（显示文字随界面语言变，存下的回答会对不上）；日语三个 N3 靠第 3 项区分，其余日语编号本来就不随语言变
+const exId = (L, x) => x[2] || (L === "ja" ? x[0] + x[1] : x[0]);
+// 日语界面不出中国的考试（创始人 2026-12-17 卡片定）
+const CN_EXAMS = new Set(["zk", "gk", "cet4", "cet6", "ky", "gkja"]);
+const onbExams = L => ONB_EXAMS[L].filter(x => uiLang() !== "ja" || !CN_EXAMS.has(exId(L, x)));
+function onbExamId(k) { const ex = ONB_EXAMS[curLang].find(x => exId(curLang, x) === k); return ex ? ex[0] : null; }
 // 欢迎页三页（#121，设计规格 新语言欢迎页）：英语 / 日语 / 韩语左右滑，停在哪页点 Start 就学哪种语言；打开时停在当前语言页
 const HELLO_PG = [
   { k: "en", name: "ENGLISH", glyph: "Aa", font: 'Georgia,"Times New Roman",serif', pat: "lines", gp: "right:-8%;bottom:14%;font-size:300px" },
@@ -1904,7 +1909,7 @@ function onbView(g) {
   const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="${$t("head.k0hk66")}">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">${$t("head.k0gce9")}</button></div>`;
   let body = "";
   if (onb.step === 1) body = `<h2>${$t("onbView.k04rgm", { Lz })}</h2>${ONB_LEVELS.map(([t, s], i) => opt(i, t, typeof s === "string" ? s : s[L], A.level === i)).join("")}`;
-  else if (onb.step === 2) body = `<h2>${$t("onbView.k0v9zs", { Lz })}</h2><p class="muted small">${$t("onbView.k0pw0g")}</p>${ONB_GOALS.map(([k, t, s], i) => opt(i, t, s, A.goals.includes(k)) + (k === "exam" && A.goals.includes("exam") ? `<div class="onb-exams">${ONB_EXAMS[L].map(x => { const id = x[2] || x[0] + x[1]; return `<button class="chip${A.exams.includes(id) ? " on" : ""}" data-ex="${esc(id)}">${esc(x[1])}</button>`; }).join("")}</div>` : "")).join("")}<button id="onb-next" class="big">${$t("onbView.k04nmr")}</button>`;
+  else if (onb.step === 2) body = `<h2>${$t("onbView.k0v9zs", { Lz })}</h2><p class="muted small">${$t("onbView.k0pw0g")}</p>${ONB_GOALS.map(([k, t, s], i) => opt(i, t, s, A.goals.includes(k)) + (k === "exam" && A.goals.includes("exam") ? `<div class="onb-exams">${onbExams(L).map(x => { const id = exId(L, x); return `<button class="chip${A.exams.includes(id) ? " on" : ""}" data-ex="${esc(id)}">${esc(x[1])}</button>`; }).join("")}</div>` : "")).join("")}<button id="onb-next" class="big">${$t("onbView.k04nmr")}</button>`;
   else if (onb.step === 3) body = `<h2>${$t("onbView.k0chxb")}</h2>${ONB_TIME.map(([n, t, s], i) => opt(i, t, s, A.time === n)).join("")}`;
   else body = `<h2>${$t("onbView.k1dh5q")}</h2>${ONB_STAGE.map((t, i) => opt(i, t, "", A.stage === i)).join("")}`;
   // 每题最后一项「以后再说」：不回答这一题，直接到下一题（#121）
@@ -2904,6 +2909,8 @@ async function bookView(g, id) {
 // 去除的词不算已掌握、不进学习统计、不影响词汇量；不改学习记录、不影响其他词库。正在进行的一轮不受影响，从下一轮生效。日语不提供（教研）。
 function saveRemoved(bookId, words, L = curLang) { put("wgk", idOf("wgk", L, bookId), VP.removeRecord(words)); }
 function restoreWords(bookId, ws) { const drop = new Set(ws); saveRemoved(bookId, [...removedFor(bookId)].filter(w => !drop.has(w))); }
+// 档位名只用来显示（V21.TIERS 的键是内部代号，不翻译）
+const TIER_NAME = { 保守: $t("TIER_NAME.k0pwi3"), 均衡: $t("TIER_NAME.k1cezw"), 激进: $t("TIER_NAME.k11adc") };
 const TIER_DESC = { 保守: $t("TIER_DESC.k1ru2e"), 均衡: $t("TIER_DESC.k1uk0k"), 激进: $t("TIER_DESC.k0cvwc") };
 // 仅在英语去除页有题库外的词时加载。首次离线缺表时仍可使用原题库，下次进来重试。
 async function loadRemovalLookup(bank, members) {
@@ -2940,7 +2947,7 @@ async function removeView(g, id) {
   const cands = bookWords(b.id).filter(w => !removed.has(w) && !prog.get(w));
   const rows = Object.keys(V21.TIERS).map(k => ({ k, ...V21.removeStats(rec, cands, lookup, k) }));
   const when = new Date(rec.completedAt).toLocaleDateString("zh-CN");
-  V().innerHTML = `<div class="card"><div class="muted small">${$t("removeView.k1k7gf", { p: TEST_KINDS[rec.kind], when: esc(when) })}</div>${rankNotice}\n      ${rows.map(x => `<div class="list-item tier-row"><div class="grow"><b>${x.k}</b><div class="muted small">${TIER_DESC[x.k]}</div>\n        <div class="small">${$t("removeView.k10nv9", { p: x.n.toLocaleString(), p2: x.unknown.toLocaleString(), p3: (x.left + (bookN - cands.length - removed.size)).toLocaleString() })}</div></div>\n        <button class="ghost small" data-tier="${x.k}" ${x.n ? "" : "disabled"}>${$t("removeView.k1riq6")}</button></div>`).join("")}</div>\n    <div class="card">${eduRow}${bookBtn}</div>`;
+  V().innerHTML = `<div class="card"><div class="muted small">${$t("removeView.k1k7gf", { p: TEST_KINDS[rec.kind], when: esc(when) })}</div>${rankNotice}\n      ${rows.map(x => `<div class="list-item tier-row"><div class="grow"><b>${TIER_NAME[x.k] || x.k}</b><div class="muted small">${TIER_DESC[x.k]}</div>\n        <div class="small">${$t("removeView.k10nv9", { p: x.n.toLocaleString(), p2: x.unknown.toLocaleString(), p3: (x.left + (bookN - cands.length - removed.size)).toLocaleString() })}</div></div>\n        <button class="ghost small" data-tier="${x.k}" ${x.n ? "" : "disabled"}>${$t("removeView.k1riq6")}</button></div>`).join("")}</div>\n    <div class="card">${eduRow}${bookBtn}</div>`;
   $("#rm-edu").onchange = e => setConf({ eduSeg: e.target.checked });
   $("#rm-book") && ($("#rm-book").onclick = () => { sfx("click"); location.hash = `#/test/book/${encodeURIComponent(b.id)}`; });
   V().onclick = async ev => {
