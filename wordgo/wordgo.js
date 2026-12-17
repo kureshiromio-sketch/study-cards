@@ -3152,7 +3152,9 @@ function showQuiz() {
   const s = pickSentence(x.w);
   const pending = !s && needsGen(x.w) && genPending(x.w);
   const total = sess.words.length, done = Object.keys(sess.res).length;
-  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew ? "" : "okt"}">${x.isNew ? $t("showQuiz.k1iydh") : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}</span><span class="muted">${done} / ${total}</span></div>
+  // 学习中的词：左上角写「复习第一次 / 第二次 / 第三次」（今天连续答对几次 + 1，创始人 2026-12-17）
+  const vbRound = vbOn() && vocabCardOf(x.w) ? Math.min(VB_DAY_OK, ((p => (p?.dc?.[0] === dayKey() ? p.dc[1] : 0))(progOf(x.w))) + 1) : 0;
+  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span><span class="muted">${done} / ${total}</span></div>
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en" role="button">${ICON.pdot}${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
