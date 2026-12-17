@@ -3284,10 +3284,10 @@ function brushDone() {
 // ---------- 单词go（创始人 2026-12-17）：边做题边测词汇量边学词 ----------
 // 题型同词汇量测试（单词 + 例句 + 四个意思 +「不确定」「不认识」），不限时。整个题库的词都能出，不限当前词书。
 // 摸底：先按基础测试出题，停了接着按进阶测试出（30 天内做过的就跳过），各存一条测试记录（go: 1），主页词汇量、推荐词书、按结果去除照常能用。
-// 之后：主要出边界附近（估计认识率还不到 GO_EDGE 的最低一级）的词，每组约 3 题出低一级（稍简单），每 GO_EVAL 题用全部第一次作答重新估一次（存一条进阶记录，go: 1）。
+// 之后：主要出边界附近（曲线认识率在 GO_BAND 里的几级）的词，每组约 3 题出低一级（稍简单），每 GO_EVAL 题用全部第一次作答重新估一次（存一条进阶记录，go: 1）。
 // 每 GO_GRP 题一组：做完列出答错、不确定、不认识的词，逐个看单词卡；第 k 组做完后，前面各组的错词各再出两次（第 1 组的错词在第 2、3 组后，依此类推），再错重新排两次。
 // 只有每个词第一次作答算进词汇量；第一次答对记成认识（markKnown），答错、不确定、不认识加进要学的词（relearn）。进度存在本机（按账号 + 语言）
-const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_EDGE = 0.85, GO_EASY = 3, GO_KEEP = 800;
+const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_EASY = 3, GO_KEEP = 800;
 const goKey = (L = curLang) => lsKey("wg_go", L, ownerKey());
 let go = null;
 function goSave() { if (go) writeLS(goKey(go.lang), go); }
@@ -3346,16 +3346,19 @@ function goEval(bank) {
   const old = v3Tests().filter(r => r.go && r.kind === "adv" && r.testId !== rec.testId).slice(4).map(r => idOf("wgv", curLang, r.testId)); if (old.length) remove(old); // 重估的记录只留最近 5 条
   knownCache = null; G.sinceEval = 0; G.evalN = (G.evalN || 0) + 1;
 }
-// 边界出题：估计认识率还不到 GO_EDGE 的最低一级；easy = 出它低一级的词
+// 边界出题（创始人 2026-12-17 改：按整条认识率曲线找，不看单独某一级的数字，题少的级容易被一两道错题拉低）：
+// 主要出曲线认识率在 GO_BAND 里的几级（随机一级、级里随机一个没出过的词）；easy = 出这几级下面一级（稍简单）
+const GO_BAND = [0.4, 0.8];
 function goEdgePick(bank, easy) {
   const G = go, rec = goRecent("adv", bank) || goRecent("basic", bank);
-  const ps = rec ? rec.segs.map(s => s[1]) : bank.segs.map(() => 0.5);
+  const ps = bank.segs.map((s, i) => (rec?.cv ? V21.curveAt(rec.cv, bank.mid[i]) : rec ? rec.segs[i]?.[1] ?? 0.5 : 0.5));
   const open = i => bank.segs[i] && bank.segs[i].ws.some(w => !G.seen[w] && !bank.by.get(w).leak);
-  let e = ps.findIndex((p, i) => p < GO_EDGE && open(i)); if (e < 0) e = bank.segs.findIndex((s, i) => open(i)); if (e < 0) return null;
-  let l = e; if (easy) { for (let i = e - 1; i >= 0; i--) if (open(i)) { l = i; break; } }
-  else if (go.r() < 0.3) { for (let i = e + 1; i < bank.segs.length; i++) if (open(i)) { l = i; break; } } // 三成出再高一级，跟上进步
+  let band = ps.map((p, i) => i).filter(i => ps[i] >= GO_BAND[0] && ps[i] <= GO_BAND[1] && open(i));
+  if (!band.length) { const near = ps.map((p, i) => [Math.abs(p - 0.6), i]).filter(([, i]) => open(i)).sort((a, b) => a[0] - b[0]); if (!near.length) return null; band = [near[0][1]]; }
+  let l = band[Math.floor(G.r() * band.length)];
+  if (easy) { for (let i = Math.min(...band) - 1; i >= 0; i--) if (open(i)) { l = i; break; } }
   const left = bank.segs[l].ws.filter(w => !G.seen[w] && !bank.by.get(w).leak);
-  return bank.by.get(left[Math.floor(go.r() * left.length)]);
+  return bank.by.get(left[Math.floor(G.r() * left.length)]);
 }
 // 下一组：先出要复习的错词，再出 GO_GRP 个新词（新词在出的时候才挑，摸底时由测验引擎挑）
 function goNewGroup() {
