@@ -1161,7 +1161,7 @@ const bookWords = id => bookEntries(id).map(x => x.w);
 function wordStatus(w, bookId = conf().book) {
   const p = knownInfo().prog.get(w);
   if (!p && removedFor(bookId).has(w)) return "removed";
-  if (p?.known) return "mastered";
+  if (p?.known || p?.ms) return "mastered";
   if (p?.want) return "new";
   if (p) return p.iv >= 21 ? "mastered" : (p.due || 0) <= Date.now() + 3600000 ? "due" : "learning";
   if (skipAsKnown(w, bookId)) return knownLevel(w) === "known" ? "known" : "inferred";
@@ -1234,6 +1234,21 @@ function gradeWord(w, g) {
   const p = C.nextProg(progOf(w), g, Date.now()); put("wgw", idOf("wgw", curLang, w), p);
   if (p.cw === VB_AUTO) addToVocabBook(w, true); // 连续答错 3 次：自动加入单词本
   return p;
+}
+// 移出过学习中、按间隔复习的词（创始人 2026-12-18）：某天复习答错 1 次 → 这次不算成功，第二天再出；同一天答错 2 次 → 放回学习中。
+// 第二天补对后，下一次还是隔这一次的间隔（不往上乘）；再答对才照常往下走。答错的当天再答对也不算成功
+function gradRev(w, g) {
+  const p0 = progOf(w); if (!p0?.grad || (vbOn() && vocabCardOf(w))) return null;
+  const now = Date.now(), d = dayKey(), today = p0.rf?.d === d;
+  if (g === 1) {
+    const k = (today ? p0.rf.k : 0) + 1;
+    if (k >= 2) { put("wgw", idOf("wgw", curLang, w), { ...p0, rep: 0, rf: null }); return null; } // 同一天第二次答错：照原来的做法，放回学习中（answered 里）
+    const p = { ...p0, cw: (p0.cw || 0) + 1, cr: 0, wr: (p0.wr || 0) + 1, rf: { d, k }, rep: 1, due: now + C.DAY - 2 * 3600000, last: now };
+    put("wgw", idOf("wgw", curLang, w), p); return p;
+  }
+  if (today) { const p = { ...p0, last: now }; put("wgw", idOf("wgw", curLang, w), p); return p; } // 答错的当天：不算成功，明天照样出
+  if (p0.rep && g === 3) { const p = { ...p0, cr: (p0.cr || 0) + 1, cw: 0, rep: 0, rf: null, n: (p0.n || 0) + 1, due: now + (p0.iv || 1) * C.DAY - 2 * 3600000, last: now }; put("wgw", idOf("wgw", curLang, w), p); return p; } // 补对：重复这一次的间隔
+  return null;
 }
 function markKnown(w) {
   const old = progOf(w);
@@ -3347,7 +3362,7 @@ function showQuiz() {
   // 学习中的词：左上角写「复习第一次 / 第二次 / 第三次」（今天连续答对几次 + 1，创始人 2026-12-17）
   const vbRound = vbOn() && vocabCardOf(x.w) ? Math.min(VB_DAY_OK, ((p => (p?.dc?.[0] === dayKey() ? p.dc[1] : 0))(progOf(x.w))) + 1) : 0;
   // 按间隔回来复习的词：写「第 1 / 3 / 8 / 19 / 47 天复习」（这次复习距上次的间隔天数，创始人 2026-12-17）
-  const revDay = !x.isNew && !vbRound ? ((p => (p?.n > 0 && p.iv > 0 ? p.iv : 0))(progOf(x.w))) : 0;
+  const revDay = !x.isNew && !vbRound ? ((p => (p?.n > 0 && p.iv > 0 ? (p.st != null ? C.REV_NODES[p.st] : p.iv) : 0))(progOf(x.w))) : 0;
   V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : revDay ? $t("showQuiz.k11iwa", { revDay }) : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span><span class="muted">${done} / ${total}</span></div>
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
@@ -3387,16 +3402,16 @@ function answered(x, g, objective, s, my, pick) {
   if (my !== cardGen) return;
   sfx(g === 3 ? "correct" : g === 1 ? "wrong" : "click");
   const e = entry(x.w);
-  let p = gradeWord(x.w, g);
+  let p = gradRev(x.w, g) || gradeWord(x.w, g);
   // 学习中的词：同一天连续答对 3 次 → 移出学习中，第二天开始按间隔复习；移出过的词复习时答错 → 放回学习中
   const inVb = vbOn() && !!vocabCardOf(x.w); let vbOk = 0, vbGrad = false;
   if (inVb) {
     const d = dayKey(); vbOk = g === 3 ? (p.dc?.[0] === d ? p.dc[1] : 0) + 1 : 0;
     p = { ...p, dc: [d, vbOk] };
-    if (vbOk >= VB_DAY_OK) { vbGrad = true; p = { ...p, n: 1, iv: 1, due: Date.now() + C.DAY - 2 * 3600000, grad: 1, dc: [d, 0] }; }
+    if (vbOk >= VB_DAY_OK) { vbGrad = true; p = { ...p, n: 1, iv: 1, st: 0, ms: 0, rep: 0, rf: null, due: Date.now() + C.DAY - 2 * 3600000, grad: 1, dc: [d, 0] }; } // 第 1 个复习节点：明天
     put("wgw", idOf("wgw", curLang, x.w), p);
     if (vbGrad) { remove(vocabCardsOf(x.w).map(c => c.id)); toast($t("answered.k1advx")); }
-  } else if (g === 1 && p.grad) { put("wgw", idOf("wgw", curLang, x.w), { ...p, grad: 0, dc: [dayKey(), 0] }); addToVocabBook(x.w, true, true); }
+  } else if (g === 1 && p.grad && !p.rep) { put("wgw", idOf("wgw", curLang, x.w), { ...p, grad: 0, dc: [dayKey(), 0] }); addToVocabBook(x.w, true, true); }
   if (s) useSentence(x.w, s.en);
   sess.q.shift();
   sess.tries[x.w] = (sess.tries[x.w] || 0) + 1;
