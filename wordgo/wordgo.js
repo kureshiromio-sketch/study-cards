@@ -1624,7 +1624,7 @@ function learnedCount() {
   const set = new Set();
   for (const [w, p] of knownInfo().prog) if (p.first && !p.known) set.add(w);
   const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey());
-  for (const r of G?.alog || []) if (r[1] !== 0) set.add(r[0]);
+  for (const r of [...(G?.alog0 || []), ...(G?.alog || [])]) if (r[1] !== 0) set.add(r[0]); // alog0 = 「从头测」时留底的作答
   return set.size;
 }
 async function homeView(g) {
@@ -1642,6 +1642,7 @@ async function homeView(g) {
     $("#no-test").onclick = () => { sfx("click"); writeLS(noTestKey(), { at: Date.now() }); location.hash = "#/lex"; };
     bindLangBtn(); return;
   }
+  if (goStale()) { if (!bankNow()) { try { await loadBank(); } catch {} if (g !== view.gen) return; } goRecalc(); } // 单词go：「从头测」的清零、摸完底后用新算法算词汇量，都先做完再画主页
   // 首页显示最近一次测验（标明快速 / 完整 / 旧版）；没测过显示「未测试」
   const K = knownInfo(); const t = K.last || K.t;
   const c = conf(); const none = c.book === NONE && books().length > 0, b = none ? null : bookById(c.book); const tc = todayCounts();
@@ -3581,9 +3582,22 @@ function goFreqCheck() {
   if (go.lang !== "en" || (go.freq || FREQ_DEF) === freqNow()) return;
   Object.assign(go, { freq: freqNow(), phase: null, elog: [], alog: [], sinceEval: 0, evalN: 0, prm: null, baseId: null, phaseAt: null }); go.T = null; go.Tfor = null; goSave();
 }
+// 创始人 2026-12-18 04:52（卡片「作答也清掉，从头测」）：英语的词汇量全部抹掉，用新算法从头测。GO_SINCE = 她定的时间。
+// 这以前存下的单词go 进度（since 不到 GO_SINCE）读出来时清一次：作答不再用来算词汇量（挪到 alog0 留底，「已学生词」照样数），摸底从头来；
+// 出过的词（seen）、错词复习、学习中的词、今天的新词数都不动，所以出过的词不会再当新词出。
+// 这以前做完的词汇量记录、这台设备上旧进度重算出来的那一条：标成已删除（内容留着，后台可恢复；当时已有的三条测试数据线程在后台标过）
+const GO_SINCE = Date.UTC(2026, 11, 17, 19, 52, 47);
+function goWipe(s) {
+  const pre = idOf("wgv", s.lang, ""), dead = all("wgv").filter(it => it.id.startsWith(pre) && ((it.data?.completedAt || 0) < GO_SINCE || (s.evalId && it.data?.testId === s.evalId))).map(it => it.id);
+  if (dead.length) for (const it of store.removeMany(dead, { ctx: opCtx || undefined })) dirtyCaches(it.kind); // 不带 clear：内容留着
+  s.alog0 = [...(s.alog0 || []), ...(s.alog || [])];
+  Object.assign(s, { phase: null, elog: [], alog: [], sinceEval: 0, evalN: 0, evalId: null, evalAt: null, prm: null, baseId: null, phaseAt: null, since: Date.now() });
+  writeLS(goKey(s.lang), s);
+}
 function goLoad() {
   const s = readLS(goKey());
-  if (!s.v || s.owner !== ownerKey() || s.lang !== curLang) return { v: 1, owner: ownerKey(), lang: curLang, seed: (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.random() * 2 ** 32) >>> 0, phase: null, elog: [], alog: [], seen: {}, wrong: {}, gno: 0, grp: null, sinceEval: 0, ansX: {} };
+  if (!s.v || s.owner !== ownerKey() || s.lang !== curLang) return { v: 1, owner: ownerKey(), lang: curLang, seed: (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.random() * 2 ** 32) >>> 0, phase: null, elog: [], alog: [], seen: {}, wrong: {}, gno: 0, grp: null, sinceEval: 0, ansX: {}, since: Date.now() };
+  if (s.lang === "en" && (s.since || 0) < GO_SINCE && !locked) goWipe(s);
   return s;
 }
 // 30 天内、题库没变的最近一次某种测试记录
@@ -3639,6 +3653,16 @@ function goEval(bank) {
   const old = v3Tests().filter(r => r.go && r.kind === "adv" && r.testId !== rec.testId).slice(4).map(r => idOf("wgv", curLang, r.testId)); if (old.length) remove(old); // 单词go 的记录只留最近 5 条
   knownCache = null;
 }
+// 摸完底以后，主页的词汇量一律是 go-algo.js 按全部第一次作答算的（创始人 2026-12-18：「重新开始用新的算法计算」，不再出现后面的级比前面的级认识率高的清单）。
+// 最近一条记录不是这套算法算的（刚摸完底、这一组还没做完就回主页时，是进阶摸底那一条）→ 主页打开时先算一次，存法和每组做完那次一样。
+// goStale 每次主页打开都调：进度还没读进来时会读一次（goLoad），「从头测」那一次清零也在这时做
+function goStale() {
+  if (locked) return null;
+  const G = go && go.owner === ownerKey() && go.lang === curLang ? go : goLoad();
+  if (G.phase !== "edge" || (curLang === "en" && (G.freq || FREQ_DEF) !== freqNow())) return null; // 换了词频：进单词go 时从摸底重来，这里不算
+  const last = v3Tests()[0]; return last && last.alg !== "go-1" ? G : null;
+}
+function goRecalc() { const bank = bankNow(), G = bank && goStale(); if (!G) return false; go = G; goEval(bank); goSave(); return true; }
 // 摸底之后的出题和词汇量：go-algo.js（创始人 2026-12-17 定的目标：每 10 个新词里 3～5 个不认识或不确定、词尽量是最常用的、一两道用来测边界；2026-12-18 定换上这套规则）。
 // 每次按全部第一次作答现算，不存中间状态：30 天内的基础、进阶记录（不管当时的题库版本）+ 单词go 自己记的 alog
 const goCls = w => (dict.byWord.get(w)?.tags ? 0 : 1); // 考试词表里的词 0 / 词表以外的词 1（只有英语分两类）
@@ -3668,7 +3692,7 @@ function goNextItem(bank) {
     goFinishPhase(bank);
   }
   const S = goState(bank);
-  g.probeAt ||= GA.startGroup(S, G.r); // 这一组第几个新词测边界
+  g.probeAt ||= GA.startGroup(S, G.r, g.nNew); // 这一组第几个新词测边界（过了最初 200 道题是 []：不再出边界题，创始人 2026-12-18）
   const bad = g.res.filter(r => !r[2] && r[1] !== 0 && r[1] !== 4).length; // 这一组的新词里已经有几个没答对
   const x = GA.pick(S, { k: g.nNew, bad, probeAt: g.probeAt }, G.r);
   if (!x) return null;
