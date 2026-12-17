@@ -1871,6 +1871,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card, #qbox', { timeout: 20000 });
     const S = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_sess_')).map(k => [k, JSON.parse(localStorage.getItem(k)).words.length]));
     ok('T151 学新词：这一轮按合起来的词库保存（5 个新词）', S.some(([k, n]) => /mix/.test(decodeURIComponent(k)) && n === 5), JSON.stringify(S));
+    await p.goto(BASE); await p.waitForSelector('#bk-learn');
+    ok('T151 学到一半：按钮仍只写「学词库」（创始人 2026-12-18 定）', (await p.textContent('#bk-learn')).trim() === '学词库', await p.textContent('#bk-learn'));
     await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow .bk-out');
     await p.click('.bookrow[data-id="tag:cet4"] .bk-out'); await p.waitForTimeout(300);
     const O = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id), outs: document.querySelectorAll('.bk-out').length, used: !!document.querySelector('.bookrow.cur .bk-pick[disabled]') }));
