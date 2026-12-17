@@ -1499,4 +1499,10 @@ export default {
   "index.k0omyt": "返回",
   // index.html
   "index.k1yyx3": "菜单",
+  // wordgo.js:2904
+  "TIER_NAME.k0pwi3": "保守",
+  // wordgo.js:2904
+  "TIER_NAME.k1cezw": "均衡",
+  // wordgo.js:2904
+  "TIER_NAME.k11adc": "激进",
 };
