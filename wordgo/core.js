@@ -1,5 +1,6 @@
 // 单词go 的纯逻辑（不碰页面和数据库），浏览器和 node 测试共用：
 // 切词、词形还原、例句校验、词汇量测验的出题和估计、间隔复习
+import { $t } from "./t.js";
 export const VALIDATOR_VERSION = 2;
 
 // ---------- 随机数（测验可用固定种子复现）----------
@@ -195,13 +196,36 @@ export function overlaps(a, b) {
   return false;
 }
 // ---------- 词性缩写：词库（ECDICT）里的 a. / ad. 等改成通用写法，全 App 统一 ----------
+// （从这里到「词根词源指令结束」由 tools/build-word-notes.mjs 原样复制进云端函数 word-notes，两边用同一份）
 export const POS_MAP = { a: "adj", ad: "adv", interj: "int", vbl: "v", na: "n" };
 const POS_HEAD = /^((?:[a-z]+\.(?:\s+|$))+)/; // 词性后面必须有空格（释义里的 a.m. 之类不算）
 export function normPos(mean) {
   return String(mean || "").split("\n").map(l => l.replace(POS_HEAD, h => h.replace(/([a-z]+)\./g, (m, t) => (POS_MAP[t] || t) + "."))).join("\n");
 }
+// 词根与词源（wgn）的 AI 指令：App 自己生成和云端函数 word-notes 生成全站共用的那份，用的是同一段文字（#146）
+// items：[{ w: 词, mean: 词库释义（已经 normPos）}]；langName / learner：输出语言的英文全称、简称（shared/i18n.js 的 langName，现在是 Simplified Chinese、Chinese）
+export const noteSys = (learner = "Chinese") => `You write concise vocabulary notes for ${learner} learners of English. Reply with JSON only.`;
+export const noteMean = mean => String(mean || "").replace(/\.{3,}/g, "…").split("\n")[0];
+export const notesMaxTokens = n => 300 + 200 * n;
+export function notesPrompt(items, langName = "Simplified Chinese") {
+  return `For each English word below, write in ${langName}:
+- "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write how the word was formed instead, e.g. "拟声词", "外来词（法语）", "复合词 boom + town", "缩写词", "源自人名" — never leave it empty;
+- "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
+Do not invent etymology; if it is unknown, use "".
+Return {"items":[{"word":"...","root":"...","ety":"..."}]}
+
+Words:
+${items.map((it, i) => `${i + 1}. ${it.w}${it.mean ? ` — ${it.mean}` : ""}`).join("\n")}`;
+}
+// AI 返回的词根词源：按词取出，每项去空白、限 200 个字符。norm：词的归一写法（和 App 的 normWord 相同）
+export function parseNotes(j, norm) {
+  const got = new Map(), str = v => (typeof v === "string" ? Array.from(v.trim()).slice(0, 200).join("") : ""); // 按字符截（不切开 emoji、生僻字）；和表上「200 字」的限制同一种数法
+  for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(norm(it.word), { root: str(it.root), ety: str(it.ety) });
+  return got;
+}
+// ---------- 词根词源指令结束 ----------
 export const posTag = line => { const m = String(line || "").match(/^([a-z]+)\.(?:\s|$)/); return m ? m[1] : ""; };
-const stripPos = line => String(line || "").replace(POS_HEAD, "").trim();
+export const stripPos = line => String(line || "").replace(POS_HEAD, "").trim();
 // 词性归组：vt. vi. v. 都算动词
 export const posGroup = t => { t = String(t || "").toLowerCase().replace(/\.$/, ""); t = POS_MAP[t] || t; return /^v/.test(t) ? "v" : t; };
 // 四选一的正确项：词典释义里和例句用法一致的一行（带词性）。
@@ -291,7 +315,7 @@ export function sseText(buf, chunk) {
       if (j.choices?.[0]?.finish_reason) stop = j.choices[0].finish_reason; // OpenAI 兼容接口的结束原因（length = 被截断）
       if (j.type === "message_stop" || j.choices?.[0]?.finish_reason) end = true;
       // 流式中途的错误事件（Claude：type=error，如高峰时的 overloaded_error；OpenAI 兼容：error 字段）
-      if (j.type === "error" || (j.error && !j.choices)) error = j.error?.message || j.error?.type || "AI 服务出错";
+      if (j.type === "error" || (j.error && !j.choices)) error = j.error?.message || j.error?.type || $t("sseText.k1fcel");
     } catch {}
   }
   return { text, buf: rest, stop, error, end };
@@ -385,4 +409,61 @@ export function checkKo(text, lemmas, target, lookup, known) {
   const stem = koStemOf(th), score = ([a, b]) => (text.slice(a, b) === stem ? 0 : a === 0 || !isHangul(text[a - 1]) ? 1 : 2);
   const best = tg[1].slice().sort((x, y) => score(x) - score(y) || x[0] - y[0])[0];
   return { hit: true, spans: [best], unknown, names: [], extra: unknown.length };
+}
+
+// ---------- 日语「选择读音」的干扰项（#101，教研建议）：用词里各个汉字的其他读音拼，送假名原样保留；不用外来语和带「ー」的读音 ----------
+// row：ja-kanji.json 的一行 [音读, 训读, 简体]。训读去掉送假名部分（「.」后面）和接头接尾标记「-」
+export function kanjiReadings(row) {
+  if (!row) return [];
+  const on = String(row[0] || "").split("、").map(kata2hira), kun = String(row[1] || "").split("、").map(x => x.replace(/-/g, "").split(".")[0]);
+  return [...new Set([...on, ...kun].filter(x => x && /^[ぁ-ゖ]+$/.test(x)))];
+}
+// 汉字后面紧跟送假名时能用的读音：音读 + 带「.」的训读词干（なや.む → なや）。不带「.」的整词训读（なやみ、わび）后面再接送假名会重复（なやみむ）
+export function kanjiStems(row) {
+  if (!row) return [];
+  const on = String(row[0] || "").split("、").map(kata2hira), kun = String(row[1] || "").split("、").filter(x => x.includes(".")).map(x => x.replace(/-/g, "").split(".")[0]);
+  return [...new Set([...on, ...kun].filter(x => x && /^[ぁ-ゖ]+$/.test(x)))];
+}
+const DAKU = { か: "が", き: "ぎ", く: "ぐ", け: "げ", こ: "ご", さ: "ざ", し: "じ", す: "ず", せ: "ぜ", そ: "ぞ", た: "だ", ち: "ぢ", つ: "づ", て: "で", と: "ど", は: "ば", ひ: "び", ふ: "ぶ", へ: "べ", ほ: "ぼ" };
+// 这一段读音是不是这个字的某个读音（允许连浊、促音化：学校 がっこう 的「がっ」）
+const readingFits = (seg, rs) => rs.some(r => seg === r || (DAKU[r[0]] && seg === DAKU[r[0]] + r.slice(1)) || (/[つくちき]$/.test(r) && seg === r.slice(0, -1) + "っ"));
+// 把写法和读音对齐：连续的汉字一段（逐字切分，尽量让每个字的读音对得上），假名原样对上假名。对不上返回 null
+export function jaSplitReading(head, right, readingsOf) {
+  const parts = []; for (const ch of head) { const k = /\p{Script=Han}|々/u.test(ch); const last = parts[parts.length - 1]; if (last && last.k === k) last.s += ch; else parts.push({ k, s: ch }); }
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = right.match(new RegExp("^" + parts.map(p => p.k ? "(.+?)" : esc(kata2hira(p.s))).join("") + "$"));
+  if (!m) return null;
+  const out = []; let gi = 0;
+  for (const p of parts) {
+    if (!p.k) { out.push({ t: kata2hira(p.s) }); continue; }
+    const R = m[++gi], ks = [...p.s], n = ks.length;
+    // 逐字切分：每个字至少一个假名，取对得上的字最多的切法
+    let best = null;
+    const go = (i, j, acc, sc) => { if (i === n) { if (j === R.length && (!best || sc > best.sc)) best = { acc, sc }; return; }
+      for (let e = j + 1; e <= R.length - (n - i - 1); e++) { const seg = R.slice(j, e); go(i + 1, e, [...acc, { k: ks[i], cur: seg }], sc + (readingFits(seg, readingsOf(ks[i])) ? 1 : 0)); } };
+    go(0, 0, [], 0);
+    if (!best) return null;
+    out.push(...best.acc.map(x => ({ ...x, fit: readingFits(x.cur, readingsOf(x.k)) })));
+  }
+  return out;
+}
+// 换掉对得上的字的读音，拼出几个像样的错误读音（不等于正确读音和 bad 里的任何一个）
+// 只有一个汉字的词（空く、良い、皆）不拼：同一个字的另一个训读常常也是这个写法的正确读音（空く あく、良い いい），交给其他词的读音
+// stemsOf(字)：汉字后面紧跟送假名时只用这些读音（音读和带「.」的训读词干），不传就用 readingsOf
+export function jaReadingVariants(head, right, readingsOf, bad = new Set(), n = 3, rand = Math.random, stemsOf = null) {
+  if ([...head].filter(ch => /\p{Script=Han}|々/u.test(ch)).length < 2) return [];
+  const segs = jaSplitReading(head, right, readingsOf); if (!segs) return [];
+  const slots = segs.map((s, i) => s.k && s.fit ? i : -1).filter(i => i >= 0);
+  if (!slots.length) return [];
+  const out = new Set();
+  for (let t = 0; t < 300 && out.size < n * 4; t++) {
+    const pick = segs.map((s, i) => {
+      if (s.t != null) return s.t;
+      if (!slots.includes(i) || rand() < 0.35) return s.cur;
+      const okuri = stemsOf && segs[i + 1]?.t != null; // 后面紧跟送假名
+      const alts = (okuri ? stemsOf(s.k) : readingsOf(s.k)).filter(r => r !== s.cur); return alts.length ? alts[Math.floor(rand() * alts.length)] : s.cur;
+    }).join("");
+    if (pick !== right && !bad.has(pick) && /^[ぁ-ゖ]+$/.test(pick)) out.add(pick);
+  }
+  return shuffle([...out], rand).slice(0, n);
 }

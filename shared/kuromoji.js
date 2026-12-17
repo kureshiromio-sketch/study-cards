@@ -4,6 +4,7 @@
 // - 下载前先等接管页面的 service worker 认识共用缓存并且激活完（见 vendorSwReady，最多等 10 秒），升级后不会重新下载。
 // - 失败后下次调用会重新尝试。出错信息固定为「日语词典加载失败」，带 code: "kuromoji"。
 // 用法：const tokenizer = await loadKuromoji(); tokenizer.tokenize("日本語の文")
+import { $t } from "./t.js";
 
 // 只取路径、不带 https://：kuromoji 内部拼接词典路径时会把 "https://" 压成 "https:/"
 const DIR = new URL("../vendor/kuromoji/", import.meta.url).pathname;
@@ -13,7 +14,7 @@ function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement("script");
     s.src = src; s.onload = res;
-    s.onerror = () => { s.remove(); rej(new Error("加载失败：" + src)); }; // 去掉失败的标签，重试时重新请求
+    s.onerror = () => { s.remove(); rej(new Error($t("onerror.k09g5l") + src)); }; // 去掉失败的标签，重试时重新请求
     document.head.appendChild(s);
   });
 }
@@ -50,5 +51,5 @@ export function loadKuromoji() {
     await vendorSwReady().catch(() => {});
     if (!globalThis.kuromoji) await loadScript(DIR + "kuromoji.js");
     return await new Promise((res, rej) => globalThis.kuromoji.builder({ dicPath: DIR + "dict/" }).build((err, t) => (err || !t ? rej(err || new Error("empty")) : res(t))));
-  })().catch(e => { ready = null; throw Object.assign(new Error("日语词典加载失败"), { code: "kuromoji", cause: e }); }));
+  })().catch(e => { ready = null; throw Object.assign(new Error($t("loadKuromoji.k17p5y")), { code: "kuromoji", cause: e }); }));
 }

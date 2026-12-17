@@ -8,15 +8,16 @@
 // 用法：const ai = createAI(store, { sbUrl, toast, sound, confirm });
 //   ai.ready() → "" 或不能用的原因；ai.provider() / ai.model(p, 默认) / ai.url(p) / await ai.headers()
 //   ai.refresh()（登录状态变化后调用）、ai.offerLegacy()（启动或登录后调用一次）、renderAISettings(容器, ai, opts)
+import { $t } from "./t.js";
 export const PROVIDERS = {
   openai: { name: "OpenAI", keyHint: "sk-…", models: [["gpt-6-luna", "gpt-6-luna"], ["gpt-6.2-sol", "gpt-6.2-sol"], ["gpt-6.2-astra", "gpt-6.2-astra"], ["gpt-5.4-mini", "gpt-5.4-mini"]], json: true },
   claude: { name: "Anthropic Claude", keyHint: "sk-ant-…", models: [["claude-haiku-5-5", "Claude Haiku 5.5"], ["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-opus-5-5", "Claude Opus 5.5"]] },
   deepseek: { name: "DeepSeek", keyHint: "sk-…", models: [["deepseek-chat", "deepseek-chat"], ["deepseek-reasoner", "deepseek-reasoner"], ["deepseek-flash", "deepseek-flash"], ["deepseek-v4-pro", "deepseek-v4-pro"]], json: true },
-  qwen: { name: "通义千问", keyHint: "sk-…", models: [["qwen-plus", "qwen-plus"], ["qwen-max", "qwen-max"], ["qwen-turbo", "qwen-turbo"]], json: true },
-  custom: { name: "其他（OpenAI 兼容接口）", keyHint: "API 密钥", models: [] },
+  qwen: { name: $t("PROVIDERS.k1st7r"), keyHint: "sk-…", models: [["qwen-plus", "qwen-plus"], ["qwen-max", "qwen-max"], ["qwen-turbo", "qwen-turbo"]], json: true },
+  custom: { name: $t("PROVIDERS.k0budc"), keyHint: $t("PROVIDERS.k0xt42"), models: [] },
 };
 export const DEFAULT_PROVIDER = "openai";
-const LEGACY = [["wg_settings", "单词go"], ["sd_settings", "书读"], ["sc_settings", "刷题"]]; // 合并顺序：越新的 App 越靠前
+const LEGACY = [["wg_settings", $t("LEGACY.k0qfy1")], ["sd_settings", $t("LEGACY.k0ni0s")], ["sc_settings", $t("LEGACY.k1e2ec")]]; // 合并顺序：越新的 App 越靠前
 const CACHE = "ai_cache"; // 本机缓存（不含密钥）：{ uid, provider, models, limits, keys:{服务商:{last4,base}} }，换账号时由 store 清除
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const readJSON = k => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; } };
@@ -85,7 +86,7 @@ export function createAI(store, o = {}) {
       if (!store.sb) return "云同步未配置";
       if (!store.user || store.locked) return "请先登录";
       if (unavailable) return unavailable;
-      if (cur() && !ai.keyInfo(p)) return "未设置 API 密钥";
+      if (cur() && !ai.keyInfo(p)) return $t("ready.k0x0ia");
       return "";
     },
     url: (p = ai.provider()) => sbUrl() + "/functions/v1/ai-proxy" + (p === "claude" ? "/anthropic" : "/p/" + p),
@@ -167,16 +168,16 @@ export function createAI(store, o = {}) {
       let res;
       try {
         res = await fetch(sbUrl() + "/functions/v1/ai-proxy/translate", { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify({ q: list, target, ...(source ? { source } : {}) }) });
-      } catch { throw Object.assign(new Error("无法连接翻译服务"), { code: "network" }); }
+      } catch { throw Object.assign(new Error($t("translate.k0ohgz")), { code: "network" }); }
       // 云端函数还是旧版本（没有 /translate，返回 404）或没部署：当作「翻译服务暂不可用」，调用方可以改用别的办法
-      if (res.status === 404) throw Object.assign(new Error("翻译服务暂不可用"), { code: "unavailable", status: 404 });
+      if (res.status === 404) throw Object.assign(new Error($t("translate.k1oo09")), { code: "unavailable", status: 404 });
       if (!res.ok) {
         const e = await aiError(res);
-        if (e.detail != null) e.message = "翻译服务错误 " + e.status; // Google 返回的错误：不显示原文（在 e.detail 里）
+        if (e.detail != null) e.message = `${$t("translate.k11yyz")} ` + e.status; // Google 返回的错误：不显示原文（在 e.detail 里）
         throw Object.assign(e, { code: e.code || "upstream" });
       }
       const j = await res.json();
-      if (!Array.isArray(j?.translations) || j.translations.length !== list.length) throw Object.assign(new Error("翻译服务返回格式错误"), { code: "upstream" });
+      if (!Array.isArray(j?.translations) || j.translations.length !== list.length) throw Object.assign(new Error($t("translate.k08eh0")), { code: "upstream" });
       return j.translations;
     },
     // 本机旧版明文密钥：登录后问一次是否上传；上传成功后从本机删除。
@@ -196,10 +197,10 @@ export function createAI(store, o = {}) {
       if (offered || !store.sb || ai.ready() === "请先登录" || unavailable) return; // 服务器还没就绪时不问，免得上传失败
       const n = ai.legacyCount(); if (!n) return;
       offered = true;
-      const yes = await (o.confirm || (m => Promise.resolve(confirm(m))))(`这台设备上保存了 ${n} 个 API 密钥。是否上传到账号？上传后本机不再保存。`);
+      const yes = await (o.confirm || (m => Promise.resolve(confirm(m))))($t("yes.k0l1va", { n }));
       if (!yes) return;
-      try { await ai.uploadLegacy(); o.sound?.("success"); o.toast?.("已上传"); o.onChange?.(); }
-      catch (e) { o.sound?.("error"); o.toast?.("上传失败：" + (e?.message || e), 4000); offered = false; }
+      try { await ai.uploadLegacy(); o.sound?.("success"); o.toast?.($t("offerLegacy.k0dozr")); o.onChange?.(); }
+      catch (e) { o.sound?.("error"); o.toast?.($t("offerLegacy.k0hl42") + (e?.message || e), 4000); offered = false; }
     },
   };
   let offered = false, unavailable = "";
@@ -215,13 +216,13 @@ export function createAI(store, o = {}) {
 // 返回问题说明，空串 = 没问题。这里只是让用户立刻看到原因，真正的把关在服务器端
 const BAD_HOST = /(^|\.)(localhost|local|internal|localdomain|home|lan|corp|intranet)$/;
 export function baseUrlProblem(base) {
-  let u; try { u = new URL(base); } catch { return "接口地址无效"; }
-  if (u.protocol !== "https:") return "接口地址须为 HTTPS";
-  if (u.username || u.password) return "接口地址无效";
-  if (u.port && u.port !== "443") return "接口地址须使用默认端口";
-  if (u.search || u.hash) return "接口地址无效";
+  let u; try { u = new URL(base); } catch { return $t("baseUrlProblem.k0nhu8"); }
+  if (u.protocol !== "https:") return $t("baseUrlProblem.k18g0a");
+  if (u.username || u.password) return $t("baseUrlProblem.k0nhu8");
+  if (u.port && u.port !== "443") return $t("baseUrlProblem.k1eijz");
+  if (u.search || u.hash) return $t("baseUrlProblem.k0nhu8");
   const h = u.hostname.toLowerCase();
-  if (!h.includes(".") || /^[0-9.]+$/.test(h) || h.startsWith("[") || h.includes(":") || BAD_HOST.test(h)) return "接口地址须为公网域名";
+  if (!h.includes(".") || /^[0-9.]+$/.test(h) || h.startsWith("[") || h.includes(":") || BAD_HOST.test(h)) return $t("baseUrlProblem.k1jq7j");
   return "";
 }
 
@@ -234,14 +235,14 @@ export async function aiError(res) {
   if (code === "limit") return Object.assign(new Error(msg), { status: res.status, code, reason: j.error.reason || "", budget: j.error.reason !== "busy", retry: j.error.reason === "busy" });
   if (code && ["rate", "unavailable", "server", "too_large", "bad_json", "origin"].includes(code)) return Object.assign(new Error(msg), { status: res.status, code, retry: code === "server" });
   // Supabase 网关自己的拒绝（还没到 ai-proxy）：网关开着旧版 JWT 校验（应关闭，见 supabase/config.toml）、函数还没部署
-  if (res.status === 401 && !code && /jwt|token|header/i.test(msg)) return Object.assign(new Error("AI 服务配置错误"), { status: 401, code: "gateway", noKey: true });
+  if (res.status === 401 && !code && /jwt|token|header/i.test(msg)) return Object.assign(new Error($t("aiError.k0q1qc")), { status: 401, code: "gateway", noKey: true });
   if (res.status === 404 && /function/i.test(msg)) return Object.assign(new Error("AI 服务暂不可用"), { status: 404, noKey: true });
   // 代理自己的说明（连不上、超时、拒绝跳转）：中文原样显示。服务商返回的错误：只显示状态和中文说明，
   // 服务商的原文（多为英文）不显示给用户，放在 err.detail 里供排查
-  if (code === "upstream" && res.status === 502 && j.error.status == null) return Object.assign(new Error(msg || "无法连接 AI 服务"), { status: res.status, code, retry: true });
+  if (code === "upstream" && res.status === 502 && j.error.status == null) return Object.assign(new Error(msg || $t("aiError.k0lgfh")), { status: res.status, code, retry: true });
   const st = res.status;
-  const hint = st === 401 || st === 403 ? "（API 密钥无效）" : st === 402 ? "（余额不足）" : st === 429 ? "（请求过于频繁或额度不足）" : st === 404 ? "（模型不存在）" : st === 400 || st === 422 ? "（请求无效）" : st >= 500 ? "（服务商暂时不可用）" : "";
-  return Object.assign(new Error(`AI 服务错误 ${st}${hint}`), { status: st, detail: String(msg).slice(0, 500), retry: st === 429 || st >= 500 });
+  const hint = st === 401 || st === 403 ? $t("hint.k0ro8e") : st === 402 ? $t("hint.k14g6i") : st === 429 ? $t("hint.k09e97") : st === 404 ? $t("hint.k0xvop") : st === 400 || st === 422 ? $t("hint.k0pwof") : st >= 500 ? $t("hint.k1wf94") : "";
+  return Object.assign(new Error($t("aiError.k1nglp", { st, hint })), { status: st, detail: String(msg).slice(0, 500), retry: st === 429 || st >= 500 });
 }
 
 // 设置页的 AI 服务区（服务商、接口地址、API 密钥、模型、每日上限、今日用量）。各 App 自己的选项放在 opts.extra 里另行渲染。
@@ -275,36 +276,22 @@ const LIMS_TIGHT = ".ai-lims label{font-size:12px!important;letter-spacing:-.2px
 const LIMS_CSS = `.ai-lims{container-type:inline-size}@container (min-width:${LIMS_ROW}px){${LIMS_TIGHT}}@supports not (container-type:inline-size){${LIMS_TIGHT}}`;
 // 设置里的「AI 服务」一节（服务商、接口地址、API 密钥、模型、上限、用量）。放在账号页里（shared/account.js），三个 App 共用。
 // opts: { toast, sound(kind), onSaved, defaultModel(p) }
+export const NOT_SIGNED_IN = $t("NOT_SIGNED_IN.k0f7q0");
 export function renderAISettings(el, ai, opts = {}) {
   const snd = k => { try { opts.sound?.(k); } catch {} };
-  const fail = e => { snd("error"); opts.toast?.(typeof e === "string" ? e : "保存失败：" + (e?.message || e), 4000); };
-  const why = ai.ready();
-  if (why === "请先登录" || why === "云同步未配置" || why === "AI 服务暂不可用") { el.innerHTML = `<div class="muted">${why}</div>`; return; }
+  const fail = e => { snd("error"); opts.toast?.(typeof e === "string" ? e : $t("fail.k0sjn4") + (e?.message || e), 4000); };
+  const why = ai.ready(); // 「请先登录」是内部的原因代号，界面上写明是什么（#122）
+  if (why === "请先登录" || why === "云同步未配置" || why === "AI 服务暂不可用") { el.innerHTML = `<div class="muted">${why === "请先登录" ? NOT_SIGNED_IN : why}</div>`; return; }
   const p = ai.provider(), P = PROVIDERS[p], info = ai.keyInfo(p), lim = ai.limits();
   const legacy = ai.legacyCount();
   const stored = ai.storedModel(p), dflt = ai.model(p, opts.defaultModel?.(p));
   const listed = P.models.some(m => m[0] === (stored || dflt));
   const cur = stored || dflt;
-  el.innerHTML = `
-    ${legacy ? `<div class="ai-legacy" style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="flex:1">本机保存了 ${legacy} 个 API 密钥</span><button id="ai-up" class="secondary" style="width:auto">上传到账号</button></div>` : ""}
-    <label for="ai-prov">服务商</label><select id="ai-prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
-    ${p === "custom" ? `<label for="ai-base">接口地址</label><input id="ai-base" value="${esc(info?.base || "")}" placeholder="https://…/v1" autocomplete="off">` : ""}
-    <label for="ai-key">API 密钥</label>
-    <input id="ai-key" type="password" value="" placeholder="${info ? esc(maskKey(info)) : esc(P.keyHint)}" autocomplete="off">
-    ${info ? `<button id="ai-del" class="secondary" style="width:100%;margin-top:6px">删除密钥</button>` : ""}
-    <label for="ai-model">模型</label>
-    <select id="ai-model">${P.models.map(m => `<option value="${esc(m[0])}" ${listed && m[0] === cur ? "selected" : ""}>${esc(m[1])}</option>`).join("")}<option value="" ${listed ? "" : "selected"}>自定义</option></select>
-    <input id="ai-model-custom" value="${listed ? "" : esc(cur)}" placeholder="模型名称" autocomplete="off" style="margin-top:6px;${listed ? "display:none" : ""}">
-    <style>${LIMS_CSS}</style>
-    <div class="ai-lims" style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin-top:6px">
-      ${[["ai-lim", "每日请求数上限", lim.daily_requests, ""], ["ai-hour", "每小时请求数上限", lim.hourly_requests, ""], ["ai-tok", "每日 token 数上限", lim.daily_tokens || "", "—"]].map(([id, t, v, ph]) =>
-        `<div style="flex:1 1 calc((${LIMS_ROW}px - 100%) * 999);min-width:0"><label for="${id}" style="white-space:nowrap">${t}</label><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v}" placeholder="${ph}" style="width:100%;min-width:0;box-sizing:border-box"></div>`).join("")}
-    </div>
-    <div class="kv" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px"><span style="white-space:nowrap">用量</span><b id="ai-used" style="text-align:right;font-size:13px">—</b></div>
-    <button id="ai-save" style="width:100%;margin-top:10px">保存</button>`;
+  el.innerHTML = `\n    ${legacy ? `<div class="ai-legacy" style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="flex:1">${$t("renderAISettings.k1vozq", { legacy })}</span><button id="ai-up" class="secondary" style="width:auto">${$t("renderAISettings.k1gpmq")}</button></div>` : ""}\n    <label for="ai-prov">${$t("renderAISettings.k03cpt")}</label><select id="ai-prov">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === p ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>\n    ${p === "custom" ? `<label for="ai-base">${$t("renderAISettings.k0vcbm")}</label><input id="ai-base" value="${esc(info?.base || "")}" placeholder="https://…/v1" autocomplete="off">` : ""}\n    <label for="ai-key">${$t("renderAISettings.k0xt42")}</label>\n    <input id="ai-key" type="password" value="" placeholder="${info ? esc(maskKey(info)) : esc(P.keyHint)}" autocomplete="off">\n    ${info ? `<button id="ai-del" class="secondary" style="width:100%;margin-top:6px">${$t("renderAISettings.k18g82")}</button>` : ""}\n    <label for="ai-model">${$t("renderAISettings.k01ow6")}</label>\n    <select id="ai-model">${P.models.map(m => `<option value="${esc(m[0])}" ${listed && m[0] === cur ? "selected" : ""}>${esc(m[1])}</option>`).join("")}<option value="" ${listed ? "" : "selected"}>${$t("renderAISettings.k0ougz")}</option></select>\n    <input id="ai-model-custom" value="${listed ? "" : esc(cur)}" placeholder="${$t("renderAISettings.k0k04u")}" autocomplete="off" style="margin-top:6px;${listed ? "display:none" : ""}">\n    <style>${LIMS_CSS}</style>\n    <div class="ai-lims" style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin-top:6px">\n      ${[["ai-lim", $t("renderAISettings.k0n1y2"), lim.daily_requests, ""], ["ai-hour", $t("renderAISettings.k1re6t"), lim.hourly_requests, ""], ["ai-tok", $t("renderAISettings.k065ok"), lim.daily_tokens || "", "—"]].map(([id, t, v, ph]) =>
+        `<div style="flex:1 1 calc((${LIMS_ROW}px - 100%) * 999);min-width:0"><label for="${id}" style="white-space:nowrap">${t}</label><input id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v}" placeholder="${ph}" style="width:100%;min-width:0;box-sizing:border-box"></div>`).join("")}\n    </div>\n    <div class="kv" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px"><span style="white-space:nowrap">${$t("renderAISettings.k0yetr")}</span><b id="ai-used" style="text-align:right;font-size:13px">—</b></div>\n    <button id="ai-save" style="width:100%;margin-top:10px">${$t("renderAISettings.k1c3ma")}</button>`;
   const $ = s => el.querySelector(s);
   if (info) $("#ai-key").placeholder = maskKey(info, dotsThatFit($("#ai-key"), info.last4));
-  const showUsage = () => ai.usageToday().then(u => { const b = $("#ai-used"); if (b) b.textContent = `${u.hour == null ? "" : `本小时 ${u.hour} 次 · `}今日 ${u.requests} 次 · ${u.tokens} tokens`; }, () => {});
+  const showUsage = () => ai.usageToday().then(u => { const b = $("#ai-used"); if (b) b.textContent = $t("showUsage.k0cx3r", { p: u.hour == null ? "" : `${$t("showUsage.k1997a", { hour: u.hour })} `, requests: u.requests, tokens: u.tokens }); }, () => {});
   showUsage();
   // 这一页开着的时候发出了 AI 请求（各 App 的请求都先取 ai.headers()）：稍后自动更新用量（R26-7）
   el._aiOffUsage?.();
@@ -313,23 +300,23 @@ export function renderAISettings(el, ai, opts = {}) {
   $("#ai-model").onchange = e => { const c = $("#ai-model-custom"); c.style.display = e.target.value ? "none" : ""; if (!e.target.value) c.focus(); };
   // 切换服务商：已经填好但还没保存的密钥留在输入框里（R26-4）
   $("#ai-prov").onchange = async e => { const typed = $("#ai-key").value; try { await ai.savePrefs({ provider: e.target.value }); rerender(); if (typed) { const k = $("#ai-key"); if (k) k.value = typed; } opts.onSaved?.(); } catch (er) { fail(er); e.target.value = p; } };
-  $("#ai-up")?.addEventListener("click", async () => { try { await ai.uploadLegacy(); snd("success"); opts.toast?.("已上传"); rerender(); opts.onSaved?.(); } catch (e) { fail("上传失败：" + (e?.message || e)); } });
-  $("#ai-del")?.addEventListener("click", async () => { try { await ai.deleteKey(p); snd("success"); opts.toast?.("已删除"); rerender(); opts.onSaved?.(); } catch (e) { fail(e); } });
+  $("#ai-up")?.addEventListener("click", async () => { try { await ai.uploadLegacy(); snd("success"); opts.toast?.($t("renderAISettings.k0dozr")); rerender(); opts.onSaved?.(); } catch (e) { fail($t("renderAISettings.k0hl42") + (e?.message || e)); } });
+  $("#ai-del")?.addEventListener("click", async () => { try { await ai.deleteKey(p); snd("success"); opts.toast?.($t("renderAISettings.k1gyqc")); rerender(); opts.onSaved?.(); } catch (e) { fail(e); } });
   $("#ai-save").onclick = async () => {
     const key = $("#ai-key").value.trim(), base = $("#ai-base")?.value.trim().replace(/\/+$/, "");
     const reqLim = Math.round(Number($("#ai-lim").value)), hourLim = Math.round(Number($("#ai-hour").value)), tokLim = Math.round(Number($("#ai-tok").value || 0));
-    if (!(reqLim >= 1 && reqLim <= 10000)) return fail("每日请求数上限须在 1–10000 之间");
-    if (!(hourLim >= 1 && hourLim <= 10000)) return fail("每小时请求数上限须在 1–10000 之间");
-    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail("每日 token 数上限须在 0–100000000 之间");
+    if (!(reqLim >= 1 && reqLim <= 10000)) return fail($t("onclick.k0vlqw"));
+    if (!(hourLim >= 1 && hourLim <= 10000)) return fail($t("onclick.k0wkbg"));
+    if (!(tokLim >= 0 && tokLim <= 100000000)) return fail($t("onclick.k0xezc"));
     if (p === "custom" && base) { const bad = baseUrlProblem(base); if (bad) return fail(bad); }
-    if (p === "custom" && info && base !== (info.base || "") && !key) return fail("修改接口地址需要重新填写 API 密钥");
+    if (p === "custom" && info && base !== (info.base || "") && !key) return fail($t("onclick.k10bt4"));
     const m = $("#ai-model").value || $("#ai-model-custom").value.trim();
-    if (!m) return fail("请填写模型名称");
+    if (!m) return fail($t("onclick.k0xxdt"));
     try {
       if (key) await ai.setKey(p, key, p === "custom" ? base : null);
       const models = { ...(ai.status?.models || {}) }; if (m === dflt && !stored) delete models[p]; else models[p] = m;
       await ai.savePrefs({ models, daily_requests: reqLim, hourly_requests: hourLim, daily_tokens: tokLim });
-      snd("success"); opts.toast?.("已保存"); rerender(); opts.onSaved?.();
+      snd("success"); opts.toast?.($t("onclick.k1lziv")); rerender(); opts.onSaved?.();
     } catch (e) { fail(e); }
   };
 }

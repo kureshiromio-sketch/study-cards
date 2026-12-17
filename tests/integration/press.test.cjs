@@ -31,7 +31,7 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     await touch('touchEnd'); await p.waitForTimeout(350);
     const s = await state(); const tf2 = await css('#b-pri', 'transform');
     ok('P01 主按钮按下：过渡时长 34ms，下沉 5px、厚度边消失', on && /^0\.034s/.test(du) && /matrix\(1, 0, 0, 1, 0, (5|4\.9\d*)\)/.test(tf) && /0px 0(\.0\d*)?px 0px/.test(sh), `${tf} | ${sh}`);
-    ok('P01 主按钮松开：触发点击、点击音、安卓震动 10ms，弹回原位', s.clicks.includes('b-pri') && s.sounds.join() === 'click' && s.vib.join() === '10' && !(await pressed('#b-pri')) && /matrix\(1, 0, 0, 1, 0, 0\)|none/.test(tf2), JSON.stringify(s) + ' ' + tf2); }
+    ok('P01 主按钮松开：触发点击、点击音、按下时安卓震动 8ms，弹回原位', s.clicks.includes('b-pri') && s.sounds.join() === 'click' && s.vib.join() === '8' && !(await pressed('#b-pri')) && /matrix\(1, 0, 0, 1, 0, 0\)|none/.test(tf2), JSON.stringify(s) + ' ' + tf2); }
 
   // P02 按住后手指移出 12px 以外再松开：不触发、不出声、不震动
   { const { x, y, r } = await center('#b-pri'); await reset();
@@ -40,7 +40,7 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     const off = !(await pressed('#b-pri'));
     await touch('touchEnd'); await p.waitForTimeout(100);
     const s = await state();
-    ok('P02 滑出 12px 以外：反馈取消，松开不触发、不出声、不震动', off && !s.clicks.length && !s.sounds.length && !s.vib.length, JSON.stringify(s)); }
+    ok('P02 滑出 12px 以外：反馈取消，松开不触发、不出声（只有按下时的那一下震动）', off && !s.clicks.length && !s.sounds.length && s.vib.join() === '8', JSON.stringify(s)); }
 
   // P02b 按住小幅移动：仍算点击；移出 12px 以外再移回来松开：不算（浏览器自己会算，要 press.js 吃掉）。触摸时只要一拖动页面就开始滚动（浏览器发 pointercancel，见 P09），所以 12px 容差只对鼠标、触控笔生效，这里用鼠标测
   { const { x, r } = await center('#b-sec'); await reset();
@@ -64,7 +64,7 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     const s = await state();
     ok('P03 次按钮按下：缩到 97%、底色变浅色', /matrix\(0\.97, 0, 0, 0\.97/.test(tf) && bg === 'rgb(234, 244, 255)', `${tf} ${bg}`);
     ok('P03 图标按钮按下：缩到 92%、外圈 6px 光晕', /matrix\(0\.92, 0, 0, 0\.92/.test(tfi) && /6px/.test(shi), `${tfi} ${shi}`);
-    ok('P03 声音：次按钮点击音、图标轻点音；都不震动', s.sounds.join() === 'click,tap' && !s.vib.length, JSON.stringify(s)); }
+    ok('P03 声音：次按钮点击音、图标轻点音；按下各震动 8ms', s.sounds.join() === 'click,tap' && s.vib.join() === '8,8', JSON.stringify(s)); }
 
   // P04 列表行、卡片：按下变色（卡片缩到 98%），松开进入，不出声
   { await reset(); const r1 = await center('#r-1');
@@ -91,7 +91,7 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     const h = (await p.locator('#s-zh').boundingBox()).height;
     ok('P06 开关行：点文字部分也能切换；再点圆钮切回', on1 === 'true' && on2 === 'false', `${on1} ${on2}`);
     ok('P06 开关行按下：整行变浅色、圆钮拉长到 32px', bg === 'rgb(234, 244, 255)' && knob === '32px', `${bg} ${knob}`);
-    ok('P06 开关行：开 / 关两种音、每次震动 10ms、派发 change', s.sounds.join() === 'on,off' && s.vib.join() === '10,10' && JSON.stringify(s.changes) === '[["s-zh",true],["s-zh",false]]', JSON.stringify(s));
+    ok('P06 开关行：开 / 关两种音、每次切换震动 6ms、派发 change', s.sounds.join() === 'on,off' && s.vib.join() === '6,6' && JSON.stringify(s.changes) === '[["s-zh",true],["s-zh",false]]', JSON.stringify(s));
     ok('P06 开关行高度不小于 48px；role=switch，圆钮 aria-hidden', h >= 48 && (await p.getAttribute('#s-zh', 'role')) === 'switch' && (await p.getAttribute('#s-zh .press-sw', 'aria-hidden')) === 'true', String(h)); }
 
   // P07 键盘：开关行空格、回车切换
@@ -130,7 +130,7 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     const s = await state(); const extra = await p.evaluate(() => ({ nchg: window.__nchg.slice() }));
     const h = (await p.locator('#n-a').boundingBox()).height, w = await css('#n-a-box', 'width');
     ok('P14 原生开关整行：点文字切换、再点开关切回，change 照常', on1 === true && on2 === false && JSON.stringify(extra.nchg) === '[true,false]', `${on1} ${on2} ${JSON.stringify(extra)}`);
-    ok('P14 原生开关整行：按下整行反馈、圆钮拉长 32px；开 / 关音、震动各一次；不能改的无反馈无声', pr && knob === '32px' && s.sounds.join() === 'on,off' && s.vib.join() === '10,10' && !offPr, `${pr} ${knob} ${JSON.stringify(s)} ${offPr}`);
+    ok('P14 原生开关整行：按下整行反馈、圆钮拉长 32px；开 / 关音、震动各一次；不能改的无反馈无声', pr && knob === '32px' && s.sounds.join() === 'on,off' && s.vib.join() === '6,6' && !offPr, `${pr} ${knob} ${JSON.stringify(s)} ${offPr}`);
     ok('P14 原生开关：样子是 48px 宽的开关、整行高度 ≥ 48px、role=switch', w === '48px' && h >= 48 && (await p.getAttribute('#n-a-box', 'role')) === 'switch', `${w} ${h}`); }
 
   // P15 按选择器自动加 data-press（包括后来加到页面上的）；App 自己的点击音不和 press.js 的重复，行、卡片之后也不发
@@ -160,9 +160,20 @@ const ok = (id, c, info = '') => { console.log(`${c ? 'PASS' : 'FAIL'}  ${id}  $
     await R.touch('touchEnd');
     const s1 = await R.center('#b-sec'); await R.touch('touchStart', s1.x, s1.y); await R.p.waitForTimeout(20);
     const tfs = await R.p.$eval('#b-sec', el => getComputedStyle(el).transform), bgs = await R.p.$eval('#b-sec', el => getComputedStyle(el).backgroundColor);
-    await R.touch('touchEnd');
+    await R.touch('touchEnd'); await R.p.waitForTimeout(30); const an = await R.p.$eval('#b-sec', el => getComputedStyle(el).animationName);
+    ok('P12 减少动态效果：松手不回弹', an === 'none', an);
     ok('P12 减少动态效果：主按钮不下沉、只变暗，没有过渡', (tf === 'none' || /matrix\(1, 0, 0, 1, 0, 0\)/.test(tf)) && /brightness/.test(fl) && /^0s/.test(tr), `${tf} ${fl} ${tr}`);
     ok('P12 减少动态效果：次按钮不缩放、只变色', (tfs === 'none' || /matrix\(1, 0, 0, 1, 0, 0\)/.test(tfs)) && bgs === 'rgb(234, 244, 255)', `${tfs} ${bgs}`);
+    await R.c.close(); }
+
+  // P18 松手回弹（#128）：主、次、图标按钮松开后 scale .98 → 1.02 → 1（280ms）；滑出取消的不回弹；列表行不回弹
+  { const R = await open(); const { p, center, touch } = R;
+    const tap = async sel => { const { x, y } = await center(sel); await touch('touchStart', x, y); await p.waitForTimeout(100); await touch('touchEnd'); await p.waitForTimeout(40); return p.$eval(sel, el => [el.classList.contains('is-released'), getComputedStyle(el).animationName, getComputedStyle(el).animationDuration]); };
+    const a = await tap('#b-pri'), b2 = await tap('#b-sec'), c2 = await tap('#b-icon');
+    await p.waitForTimeout(400); const gone = await p.$eval('#b-sec', el => el.classList.contains('is-released'));
+    const { x, y } = await center('#b-sec'); await touch('touchStart', x, y); await p.waitForTimeout(60); await touch('touchMove', x + 80, y + 80); await touch('touchEnd'); await p.waitForTimeout(40);
+    const cancelled = await p.$eval('#b-sec', el => el.classList.contains('is-released'));
+    ok('P18 松手回弹：主、次、图标按钮 280ms 回弹，结束后去掉；滑出取消的不回弹', [a, b2, c2].every(v => v[0] && v[1] === 'press-bounce' && v[2] === '0.28s') && !gone && !cancelled, JSON.stringify([a, b2, c2, gone, cancelled]));
     await R.c.close(); }
 
   // P13 320 宽、小狗主题、深色：颜色跟主题变量走

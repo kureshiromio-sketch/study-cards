@@ -46,7 +46,35 @@ begin
   exception when insufficient_privilege then raise notice 'PASS 7. 未登录无权读取';
   end;
   execute 'reset role';
+  -- 词根词源共用表（迁移 005，#146）：执行过 005 才检查。登录用户只能读；登录和未登录都写不进、改不了、删不掉
+  if to_regclass('public.word_notes') is not null then
+    insert into public.word_notes(lang, word, root, ety, model) values ('en', 'rls-check', 'R', 'E', 'm') on conflict do nothing;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into n from public.word_notes where word = 'rls-check';
+    raise notice '% 8. 登录用户能读共用词源表', case when n = 1 then 'PASS' else 'FAIL' end; f := f + (n <> 1)::int;
+    begin insert into public.word_notes(lang, word, root, ety, model) values ('en', 'rls-forge', 'x', 'x', 'm'); raise notice 'FAIL 9. 登录用户直接写进了共用词源表'; f := f + 1;
+    exception when insufficient_privilege then raise notice 'PASS 9. 登录用户写共用词源表被拒绝'; end;
+    begin update public.word_notes set root = 'hacked' where word = 'rls-check'; get diagnostics n = row_count; raise notice '% 10. 登录用户改共用词源表（改到 % 条）', case when n = 0 then 'PASS' else 'FAIL' end, n; f := f + (n <> 0)::int;
+    exception when insufficient_privilege then raise notice 'PASS 10. 登录用户改共用词源表被拒绝'; end;
+    begin delete from public.word_notes where word = 'rls-check'; get diagnostics n = row_count; raise notice '% 11. 登录用户删共用词源表（删到 % 条）', case when n = 0 then 'PASS' else 'FAIL' end, n; f := f + (n <> 0)::int;
+    exception when insufficient_privilege then raise notice 'PASS 11. 登录用户删共用词源表被拒绝'; end;
+    begin perform public.word_notes_put('en', 'rls-forge', 'zh-CN', 'x', 'x', 'm'); raise notice 'FAIL 12. 登录用户调用了共用词源表的写入函数'; f := f + 1;
+    exception when insufficient_privilege then raise notice 'PASS 12. 登录用户调用写入函数被拒绝'; end;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+    execute 'set local role anon';
+    begin select count(*) into n from public.word_notes; raise notice '% 13. 未登录读到共用词源表 % 条', case when n = 0 then 'PASS' else 'FAIL' end, n; f := f + (n <> 0)::int;
+    exception when insufficient_privilege then raise notice 'PASS 13. 未登录无权读共用词源表'; end;
+    begin insert into public.word_notes(lang, word, root, ety, model) values ('en', 'rls-forge', 'x', 'x', 'm'); raise notice 'FAIL 14. 未登录写进了共用词源表'; f := f + 1;
+    exception when insufficient_privilege then raise notice 'PASS 14. 未登录写共用词源表被拒绝'; end;
+    execute 'reset role';
+    select count(*) into n from public.word_notes where word = 'rls-forge' or root = 'hacked';
+    raise notice '% 15. 共用词源表没被改动', case when n = 0 then 'PASS' else 'FAIL' end; f := f + (n <> 0)::int;
+  else
+    raise notice 'NOT RUN 8～15. 没有共用词源表（没执行迁移 005）';
+  end if;
   if f > 0 then raise exception 'RLS 检查有 % 项 FAIL，不要上线', f; end if;
-  raise notice 'RLS 检查 7 项全部 PASS';
+  raise notice 'RLS 检查全部 PASS';
 end $$;
 rollback;

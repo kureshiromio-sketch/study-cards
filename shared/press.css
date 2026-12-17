@@ -22,6 +22,10 @@
 [data-press="row"].is-pressed { background-color: var(--press-chip); transition-duration: 80ms; }
 [data-press="card"].is-pressed { transform: scale(.98); background-color: var(--press-chip); transition-duration: 80ms; }
 
+/* 松手回弹（#128）：主、次、图标按钮松开后 scale .98 → 1.02 → 1，280ms。用独立的 scale 属性，和按下时的 transform 叠加，互不覆盖 */
+[data-press="primary"].is-released, [data-press="secondary"].is-released, [data-press="icon"].is-released { animation: press-bounce 280ms cubic-bezier(.2,.9,.3,1.2); }
+@keyframes press-bounce { 0% { scale: .98; } 55% { scale: 1.02; } 100% { scale: 1; } }
+
 /* 不能点：透明度 45%，按下没有任何变化 */
 :where([data-press]:disabled, [data-press][aria-disabled="true"]) { opacity: .45; cursor: default; } /* 用 :where 降低优先级：App 自己定了某个不能点的按钮怎么显示时以 App 为准 */
 [data-press]:disabled.is-pressed, [data-press][aria-disabled="true"].is-pressed { transform: none; background-color: inherit; }
@@ -63,6 +67,7 @@ label[data-press="switch"]:has(> input:disabled).is-pressed { transform: none; b
   [data-press], .press-switch, .press-switch .press-sw, .press-switch .press-sw::after,
   label[data-press="switch"] > input, label[data-press="switch"] > input::after { transition: none !important; }
   [data-press].is-pressed, .press-switch.is-pressed { transform: none !important; }
+  [data-press].is-released { animation: none !important; }
   [data-press="primary"].is-pressed { box-shadow: 0 5px 0 var(--press-edge); filter: brightness(.9); }
   .press-switch.is-pressed .press-sw::after { width: 22px; }
   .press-switch.is-pressed[aria-checked="true"] .press-sw::after { left: 23px; }

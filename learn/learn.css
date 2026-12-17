@@ -162,15 +162,9 @@ button.list-item, a.list-item { width: 100%; }
 .gen-card .deck-bar { margin: 8px 0 0; }
 .gen-pending { padding: 10px 0; }
 
-/* ---- 1.04a：顶部标题栏只在二级页显示；右上角固定 ☰ 菜单；禁用下拉刷新 ---- */
+/* ---- 1.04a：右上角固定 ☰ 菜单；禁用下拉刷新 ---- */
 html, body { overscroll-behavior-y: none; }
-body.no-bar #bar { display: none; }
-body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
-#bar { padding-right: 56px; }
-#menu { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: 10px; z-index: 6; font-size: 24px; padding: 4px 8px; }
-#menu-pop { position: fixed; inset: 0; z-index: 20; }
-#menu-pop[hidden] { display: none; }
-.menu-card { position: absolute; top: calc(46px + env(safe-area-inset-top)); right: 10px; width: min(300px, calc(100vw - 20px)); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.menu-card { padding: 0; } /* 外框、位置、动效由共用的 .ui-menu 给（shared/ui.css） */
 .menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .menu-row + .menu-row { border-top: 1px solid var(--line); }
 .stepper { display: flex; align-items: center; gap: 8px; }
@@ -181,6 +175,80 @@ body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
 .mini-nav { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 400; }
 .mini-nav button { min-height: 0; padding: 0 10px; font-size: 18px; line-height: 1.4; }
 /* 顶层页：第一块内容右侧给 ☰ 让位，避免压住卡片 */
-body.no-bar .page > :first-child { margin-right: 44px; }
+body.no-bar .page > :first-child { margin-right: 52px; }
 #new-p, #imp { white-space: nowrap; }
 @media (max-width: 360px) { #new-p, #imp { font-size: 14px; padding-left: 8px; padding-right: 8px; } .quick a { font-size: 12.5px; padding-left: 2px; padding-right: 2px; white-space: nowrap; } }
+
+/* ---- 1.07 清单：共用界面组件（#43、#44） ---- */
+/* 顶层页内容从安全区下开始；二级页由 .ui-subtop 自己留出顶部 */
+main { padding-top: 0; }
+body.no-bar main { padding-top: calc(14px + env(safe-area-inset-top)); }
+.ui-subtop { margin: 0 0 8px; }
+.ui-subtop .ui-subtitle { flex: 1; min-width: 0; }
+.sub-more { flex: none; font-size: 26px; line-height: 1; padding: 0 8px 6px; color: var(--muted); text-decoration: none; }
+/* 吸顶的编辑条、考试状态：贴在返回图标和 ☰ 下面 */
+.edit-banner, .exam-status { top: calc(env(safe-area-inset-top, 0px) + 60px); }
+/* 层级对齐共用变量：底部标签在亮度遮罩之上，提示条在弹出层之上 */
+#tabs { z-index: var(--ui-z-chrome); }
+#tabs a { font-size: 12px; padding: 8px 0; }
+#tabs a svg { display: block; margin: 0 auto 2px; }
+#tabs a span { font-size: 12px; }
+#tabs a.on { font-weight: 700; }
+#toast { z-index: var(--ui-z-toast); }
+#toast.tap { pointer-events: auto; cursor: pointer; }
+.menu-card { display: grid; gap: 12px; padding: 4px 0; }
+/* 字体：宋体 */
+html[data-font="serif"] body { font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "Hiragino Mincho ProN", "Noto Serif JP", serif; }
+/* 深色模式：设置里选了浅色 / 深色时，不跟系统（applyDark 写 html[data-theme]） */
+html[data-theme="light"] {
+  --bg: #f5f5f7; --card: #ffffff; --text: #1c1c1e; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #0f766e; --accent-soft: #ccfbf1; --ok: #16a34a; --ok-soft: #dcfce7;
+  --bad: #dc2626; --bad-soft: #fee2e2; --warn: #d97706; color-scheme: light;
+}
+html[data-theme="dark"] {
+  --bg: #000000; --card: #1c1c1e; --text: #f2f2f7; --muted: #9ca3af; --line: #2c2c2e;
+  --accent: #2dd4bf; --accent-soft: #134e4a; --ok: #4ade80; --ok-soft: #052e16;
+  --bad: #f87171; --bad-soft: #450a0a; --warn: #fbbf24; color-scheme: dark;
+}
+
+/* ---- #128 动效：答题反馈（颜色从手指处铺开、勾号、正确项提示）、完成星点 ---- */
+.opt.fx-host { position: relative; overflow: hidden; isolation: isolate; }
+.fx-ripple { position: absolute; border-radius: 50%; z-index: -1; transform: scale(0); pointer-events: none; }
+.opt.fx-on, .opt.fx-on * { color: #fff !important; transition: color .1s; }
+.opt.fx-on { border-color: transparent; }
+.opt.fx-on .n { background: transparent; }
+.opt.fx-dim { opacity: .4; transition: opacity .2s; }
+.fx-check { width: 22px; height: 22px; margin-left: auto; flex: none; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.fx-check path { stroke-dasharray: 30; stroke-dashoffset: 30; }
+.opt.fx-pulse { border-color: #1FA971; animation: fx-pulse 1s ease-out 2; }
+@keyframes fx-pulse { 0% { box-shadow: 0 0 0 0 rgba(31,169,113,.45); } 100% { box-shadow: 0 0 0 10px rgba(31,169,113,0); } }
+.fx-star { position: fixed; width: 8px; height: 8px; border-radius: 50%; z-index: var(--ui-z-toast); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .opt.fx-pulse { animation: none; } }
+
+/* ---- 设计走查 1：确认框、输入框改成共用底部弹层（openSheet，cls zw-ask） ---- */
+.zw-ask .ui-sheet-title { font-size: 18px; }
+.zw-ask .zw-ask-msg { margin: 0 0 18px; color: var(--muted); line-height: 1.6; }
+.zw-ask .pi { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.zw-ask button { display: block; width: 100%; margin-top: 10px; }
+.zw-ask button.o.red { background: #E5484D; color: #fff; --press-edge: #b5383c; }
+/* ---- 设计走查 4：长公式先缩字号（fitMath），还放不下就横滑，右侧渐隐 ---- */
+.math-block { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.math-block.math-scroll:not(.math-end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+/* ---- 设计走查 7：深色模式主按钮亮青底配黑字（对比度约 9.1） ---- */
+html[data-theme="dark"] :is(button:not([class]), button[class=""], button.o:not(.red), button.big, button.q-submit, button.small:not(.ghost):not(.secondary):not(.danger), a.btn:not(.secondary):not(.ghost):not(.small)) { color: #1c1c1e; }
+/* ---- 设计走查 8：线条图标 ---- */
+svg.ic { vertical-align: -3px; flex: none; }
+button > svg.ic:first-child:not(:only-child), a > svg.ic:first-child:not(:only-child) { margin-right: 4px; }
+.sub-more { display: flex; align-items: center; padding: 0 8px; }
+.ch-btns button svg.ic { vertical-align: -4px; }
+/* ---- 设计走查 9：没有学习项目时的首页 ---- */
+.empty-home { display: flex; flex-direction: column; align-items: center; padding: 72px 24px 0; color: var(--accent); }
+.empty-home h2 { margin: 18px 0 26px; font-size: 18px; font-weight: 600; color: var(--text); }
+.empty-home > button, .empty-home .row { width: 100%; max-width: 320px; }
+.empty-home .row { margin-top: 10px; }
+/* ---- 设计走查 12：「删除密钥」用红色危险样式（和「删除项目」一样） ---- */
+#ai-box #ai-del { background: var(--bad-soft); color: var(--bad); }
+/* ---- 设计走查 13：题型行不显示代号 ---- */
+.qt-row { grid-template-columns: 1fr 1.3fr auto; }
+.page > .empty-home:first-child { margin-right: 0; }
+svg.ic[width="1em"] { vertical-align: -0.125em; }
