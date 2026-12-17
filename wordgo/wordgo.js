@@ -1512,18 +1512,24 @@ const QTYPES = {
     name: $t("QTYPES.k01j4x"),
     render(ctx) {
       const e = entry(ctx.w);
-      // 四个选项都取词典释义的一行（同一来源、同一格式、都带词性）；正确项要和例句里的词性、意思一致，对不上就不出这种题
-      const right = C.rightLine(e.mean, ctx.s?.m, ctx.s?.p);
+      // 英语：四个选项都用浓缩释义（创始人 2026-12-18）的一个意思（briefLines 拆成「词性 意思」一行一个，和词典释义同一格式）；
+      // 浓缩释义还没下载完、没有这个词或对不上例句的意思时，这一题整题照旧用词典释义，不混用两种来源
+      if (curLang === "en" && !e.virtual && !enBrief) loadEnBrief();
+      const br = curLang === "en" && !e.virtual && enBrief ? briefLines(enBrief[e.w]) : "";
+      const rb = br ? C.rightLine(br, ctx.s?.m, ctx.s?.p) : "";
+      const src = rb ? (x => briefLines(enBrief[x.w])) : (x => x.mean || "");
+      // 四个选项都取同一来源的一行（同一格式、都带词性）；正确项要和例句里的词性、意思一致，对不上就不出这种题
+      const right = rb || C.rightLine(e.mean, ctx.s?.m, ctx.s?.p);
       if (!right) return false;
-      const rights = [right, ctx.s?.m || "", ...(e.mean || "").split("\n")].filter(Boolean);
+      const rights = [right, ctx.s?.m || "", ...br.split("\n"), ...(e.mean || "").split("\n")].filter(Boolean);
       // 候选：释义里有和正确项同一词性组的行的词（例句里 book 是动词时，就从有动词义的词里找）
       const grp = C.posGroup(C.posTag(right));
-      const fits = x => x.w !== ctx.w && (!grp || x.mean.split("\n").some(l => C.posGroup(C.posTag(l)) === grp));
+      const fits = x => x.w !== ctx.w && !!src(x) && (!grp || src(x).split("\n").some(l => C.posGroup(C.posTag(l)) === grp));
       const near = shuffle(bookWords(conf().book).map(w => dict.byWord.get(w)).filter(x => x && fits(x)).slice(0, 4000)).slice(0, 40).map(x => x.w);
       if (near.length < 20) near.push(...shuffle(dict.list.filter(x => fits(x) && Math.abs(x.rank - Math.min(e.rank, 30000)) < 4000).map(x => x.w)).slice(0, 40));
       // 选项只显示中文意思、不带词性（创始人 2026-12-16）：去掉词性后和正确项或别的选项一样的干扰项不用，换下一个
       const seen = new Set([C.stripPos(right)]), ds = [];
-      for (const d of C.choiceDistractors(right, rights, near.map(w => entry(w).mean), 8)) { const t = C.stripPos(d); if (!t || seen.has(t)) continue; seen.add(t); ds.push(d); if (ds.length === 3) break; }
+      for (const d of C.choiceDistractors(right, rights, near.map(w => src(entry(w))), 8)) { const t = C.stripPos(d); if (!t || seen.has(t)) continue; seen.add(t); ds.push(d); if (ds.length === 3) break; }
       if (ds.length < 3) return false;
       const opts = shuffle([right, ...ds]);
       ctx.el.innerHTML = `<div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}" data-pos="${esc(C.posTag(o))}"><span class="n">${"ABCD"[i]}</span><span>${esc(C.stripPos(o))}</span></button>`).join("")}</div>\n        <div class="row qx"><button class="ghost small" data-x="dunno">${$t("render.k046iw")}</button><button class="ghost small" data-x="skip">${$t("render.k0gce9")}</button></div>`;
@@ -3210,6 +3216,8 @@ const firstSense = mean => String(mean || "").split("\n")[0].replace(/^(?:[a-z]+
 let enBrief = null, enBriefP = null;
 function loadEnBrief() { return (enBriefP ||= fetch("data/en-brief.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { enBrief = j.rows || {}; refreshBrief(); }).catch(() => { enBriefP = null; })); }
 const refreshBrief = () => $$(".ws-mean[data-brief]").forEach(el => { const t = enBrief?.[el.dataset.brief], f = $(".mean-first", el); if (t && f && !f.dataset.g) { f.classList.add("mean-brief"); f.innerHTML = briefHTML(t); } el.removeAttribute("data-brief"); });
+// 浓缩释义拆成词典释义的格式：「① v. 扔 ② n. 演员阵容」→「v. 扔\nn. 演员阵容」；一个意思里混两种词性的（v. 分享；n. 份额）拆成两行
+const briefLines = t => String(t || "").replace(/\*\*/g, "").split(/[①-⑳]/).flatMap(x => x.trim().split(/；(?=[a-z]+\.\s)/)).map(x => x.trim()).filter(Boolean).join("\n");
 const briefHTML = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 // 非中文界面（只在 Demo 能切，#148）：首行用翻译线程交的 data/gloss-<学习语言>.<界面语言>.json（格式同 en-brief），
 // 没有这个文件或这个词时照旧显示中文；文件下载失败或没有，本次打开 App 不再重试。中文界面不走这里
