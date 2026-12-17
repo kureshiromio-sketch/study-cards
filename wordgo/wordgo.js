@@ -2859,7 +2859,7 @@ async function lexView(g) {
   if (!(await needDict(g))) return;
   const cur = bookById(conf().book)?.id;
   // 最上面单独一块「当前词库」（使用中），下面「其他词库」（选择）；不再有「详情」页（创始人 2026-12-16，#126）
-  const row = b => { const st = bookStats(b.id), on = b.id === cur; return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}">\n      <div class="grow"><h3>${esc(b.name)}</h3>\n      <div class="stats bk-st"><span>${$t("row.k0kt0z", { p: Math.max(0, st.total - st.mastered - st.removed), total: st.total })}</span><span>${$t("row.k0yfeo", { mastered: st.mastered + st.removed })}</span></div>\n      <div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div>\n      ${on ? `<button class="small bk-pick" disabled>${$t("row.k0kr2h")}</button>` : `<button class="ghost small bk-pick">${$t("row.k0qlsw")}</button>`}</div>`; };
+  const row = b => { const st = bookStats(b.id), on = b.id === cur; return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}">\n      <div class="grow"><h3>${esc(b.name)}</h3>\n      <div class="stats bk-st"><span>${$t("row.k0kt0z", { p: Math.max(0, st.total - st.mastered - st.removed), total: st.total })}</span><span>${$t("row.k0yfeo", { mastered: st.mastered + st.removed })}</span></div></div>\n      ${on ? `<button class="small bk-pick" disabled>${$t("row.k0kr2h")}</button>` : `<button class="ghost small bk-pick">${$t("row.k0qlsw")}</button>`}<div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div>`; };
   const bs = books(), curB = bs.find(b => b.id === cur);
   // 英语：顶部切换「考试背单词 / 词频背单词」（#130）；默认停在当前词库所在的那一类
   const hasFam = bs.some(b => b.fam);
