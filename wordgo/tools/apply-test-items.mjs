@@ -18,10 +18,10 @@ const frameOf = (s, w) => { // 短句里第一个目标词（含屈折形）换�
   return re.test(s) ? s.replace(re, "$1____").replace(/\b(a|an) ____/i, "a ____") : "";
 };
 const T = new Map(readFileSync(new URL("tools/en_test_items.tsv", root), "utf8").split("\n").filter(l => l && !l.startsWith("#")).map(l => { const p = l.split("\t"); return [p[0], p]; }));
-let n = 0; const miss = [], bad = [];
+let n = 0; const miss = [], bad = [], offPool = [];
 for (const f of F.fam) {
   const t = T.get(f[0]); if (!t) { miss.push(f[0]); continue; }
-  const [, sent, leak, ds] = t; const d = ds.split("|"); const need = f[1] <= 12000 ? 10 : 6;
+  const [, sent, leak, ds] = t; const d = ds.split("|"); const need0 = f[1] <= 12000 ? 10 : 6, need = process.env.FREQ && (d.length === 6 || d.length === 10) ? d.length : need0; if (need !== need0) offPool.push(f[0]); // 三种词频（FREQ）：干扰项池是按默认（美国）名次做的，换了词频跨过 12,000 名的词照用原来的池
   const right = noPos(f[6]); const ok = d.filter((x, i) => { const v = noPos(x); return v && v !== right && !overlaps(right, v) && !d.slice(0, i).some(y => noPos(y) === v || overlaps(noPos(y), v)); });
   if (ok.length !== d.length || d.length !== need) bad.push(`${f[0]}（${ok.length}/${d.length}/${need}）`);
   const fr = frameOf(sent, f[0]); if (!fr) { bad.push(f[0] + "（短句里没有目标词）"); continue; }
@@ -30,4 +30,5 @@ for (const f of F.fam) {
 if (bad.length) { console.error("有问题的题：" + bad.join("、")); process.exit(1); }
 F.items = { by: "wordgo/tools/apply-test-items.mjs", n, miss: miss.length };
 writeFileSync(new URL("data/en-families.json", root), JSON.stringify(F));
+if (offPool.length) console.log(`按 ${process.env.FREQ} 词频跨过 12,000 名、干扰项池个数照旧的 ${offPool.length} 题：${offPool.slice(0, 20).join("、")}`);
 console.log(`换了 ${n} 题；题库里没有重做数据的 ${miss.length} 题（保持原样）${miss.length ? "：" + miss.slice(0, 30).join("、") : ""}`);
