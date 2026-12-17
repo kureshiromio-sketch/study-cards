@@ -1055,10 +1055,6 @@ export default {
   "wordView.k0524r": "✓ 标记为已掌握",
   // wordgo.js:2861
   "lexView.k17b8o": "选择词库",
-  // wordgo.js:2868
-  "row.k0kr2h": "使用中",
-  // wordgo.js:2868
-  "row.k0qlsw": "选择",
   // wordgo.js:2875
   "lexView.k0nyhs": "考试背单词",
   // wordgo.js:2875
@@ -1585,4 +1581,8 @@ export default {
   "editRound.k0r7xf": "确定",
   // wordgo.js:1783
   "okC.k0gqby": "请输入 5～50",
+  // wordgo.js:1569
+  "homeView.k0m2bg": "尚未选择词库",
+  // wordgo.js:2962
+  "lexView.k0m2bg": "尚未选择词库",
 };

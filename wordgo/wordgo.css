@@ -1092,3 +1092,8 @@ html[data-theme="dark"] .bk2 .bk-cover .fg, html[data-theme="dark"] .bks-row .bk
 .bks-row .t { flex: 1; min-width: 0; } .bks-row .t b { display: block; font-size: 16px; } .bks-row .t span { font-size: 13px; color: var(--muted); }
 .bks-chg { width: 100%; margin-top: 12px; height: 46px; min-height: 0; border-radius: 23px; }
 @media (max-width: 359px) { .bk2 .bk-cover, .bks-row .bk-cover { width: 40px; height: 40px; } .bk2 .bk-cover b, .bks-row .bk-cover b { font-size: 13px !important; } .bk-cvs { gap: 4px; } .book-head.bk2 { gap: 4px; } .bk-down { width: 22px; } .bk-learn2 { padding: 0 12px 0 10px; } }
+/* 当前词库为空（创始人 2026-12-18）：主页词库卡写「尚未选择词库」，点了去选择词库页；选择词库页「当前词库」区同样提示 */
+.book-card.bk-none { display: flex; align-items: center; justify-content: space-between; min-height: 64px; cursor: pointer; color: var(--muted); font-weight: 700; }
+.book-card.bk-none svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); }
+.book-card.bk-none:active { transform: scale(.98); }
+.lex-none { text-align: center; padding: 18px 12px; }
