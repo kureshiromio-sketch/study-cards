@@ -1522,17 +1522,18 @@ async function homeView(g) {
   }
   const st = bookStats(b.id);
   const newLeft = Math.max(0, dayCap(c) - tc.fresh);
-  const sL = loadSess(b.id), sR = loadSess(REVIEW);
+  const sL = loadSess(b.id), sV = loadSess(VBK);
+  const vbN = vbOn() ? vbLearnWords().length : 0;
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n</div></div>\n    <button id="go-go" class="go-main"><span class="go-ic">GO</span>${$t("homeView.k0qfy1")}<span class="go-ar">›</span></button>\n    <div class="card book-card">\n      <div class="book-head"><div class="grow"><div class="muted">${$t("homeView.k10r6y", { p: c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">${$t("homeView.k0nyr8")}</span>` : "" })}</div>\n      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">${$t("homeView.k08fha")}</button>${curLang === "en" ? `<button class="ghost small" id="bk-rec">${$t("homeView.k049q6")}</button>` : ""}</div><button class="icon-btn" id="book-more" aria-label="${$t("homeView.k06a5c")}">⋯</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>\n    <div class="card go-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" data-list="fresh">${$t("homeView.k1bzc4", { fresh: tc.fresh })}</span></div>\n      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">${$t("homeView.k1qq8o", { round: c.round })}</span></div>\n      <button id="go-learn" class="big" ${sL || canNew || tc.due ? "" : "disabled"}>${sL ? $t("homeView.k1ndas", { length: sL.q.length }) : canNew || tc.due || !st.left ? $t("homeView.k0chpg") : $t("homeView.k0nfb8")}</button>\n    </div>`;
-  $("#go-learn").onclick = () => { location.hash = "#/learn"; };
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">\n      <div class="ht-box"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? `<b class="stat-btn" role="button" tabindex="0" data-list="vocab">` : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      ${t?.lo != null ? `<div class="small ht-meta"><span class="ht-tag">${testLabel(t)}</span>${lowQ(t) ? $t("homeView.k03byy") : rangeOnly(t) ? "" : `<span class="ht-rng">${t.lo.toLocaleString()}–${t.hi.toLocaleString()}</span>`}</div>` : ""}</div>\n</div></div>\n    <button id="go-go" class="go-main"><span class="go-ic">GO</span>${$t("homeView.k0qfy1")}<span class="go-ar">›</span></button>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: tc.due })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="stat-btn" role="button" tabindex="0" id="round-edit">${$t("homeView.k1qq8o", { round: c.round })}</span></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${sV ? $t("homeView.k1ndas", { length: sV.q.length }) : $t("homeView.k0chpg")}</button>\n    </div>\n    <div class="card book-card">\n      <div class="book-head"><div class="grow"><div class="muted">${$t("homeView.k10r6y", { p: c.onb?.rec && c.onb.book === c.book ? ` <span class="rec-tag">${$t("homeView.k0nyr8")}</span>` : "" })}</div>\n      <h3 class="book-name"><a href="#/book/${encodeURIComponent(b.id)}">${esc(b.name)}</a></h3></div><div class="bk-acts"><button class="ghost small" id="bk-change">${$t("homeView.k08fha")}</button><button class="small" id="bk-learn">${sL ? $t("homeView.k1qbxk", { length: sL.q.length }) : $t("homeView.k1tbv7")}</button></div></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`;
+  $("#go-learn").onclick = () => { location.hash = "#/learn/vb"; }; // 学习中卡：学「学习中」里的词（单词go 做错的词等）+ 到期复习
+  $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
+  $("#vb-open").onclick = () => { location.hash = "#/books"; };
   bindLangBtn(); htPress($("#lang-btn"));
   $("#go-go").onclick = () => { location.hash = "#/go"; };
-  $("#book-more").onclick = () => { sfx("click"); location.hash = "#/plan"; };
   $("#bk-change").onclick = () => { location.hash = "#/lex"; };
-  $("#bk-rec")?.addEventListener("click", () => { const r = famRec(); if (!r) { location.hash = "#/go"; return; } startBook(r.id); }); // #73：直接打开学习计划页
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
-  const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b.id); };
+  const open = el => { if (el.id === "round-edit") return editRound(); if (el.id === "vb-open") return; openListSheet(el.dataset.list, b.id); };
   $(".book-name a", V()).onclick = e => { e.preventDefault(); openListSheet("book", b.id); };
   $$(".stat-btn", V()).forEach(el => { el.onclick = () => open(el); el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(el); } }; });
   if (K.v3 && !bankNow()) loadBank().then(() => { knownCache = null; }).catch(() => {}); // 学新词顺序要用题库（#75）
@@ -2999,6 +3000,9 @@ async function removeView(g, id) {
 // 一轮绑定账号 + 词库（复习是 @review）+ 日期，存在本机，关掉 App 再打开能接着背；每个词一轮里最多出 3 次（答错后再出 2 次）
 const MAX_TRIES = 3;
 const REVIEW = "@review";
+// 「学习中」一轮（主页学习中卡）：学习中里的词 + 到期复习的词；学习中的词同一天连续答对 3 次就移出学习中，之后按间隔复习
+const VBK = "@vb", VB_DAY_OK = 3, VB_MAX_TRIES = 6;
+const vbLearnWords = () => vocabList().map(x => x.w).filter(w => entry(w) && !entry(w).virtual);
 // 一轮的存档按语言分开（英语沿用旧键）；存档里记 lang，存的时候按存档自己的语言存，切换语言后晚到的保存不会写进另一种语言
 const sessKey = (book, L = curLang) => lsKey("wg_sess", L, `${ownerKey()}_${book}`);
 function loadSess(book) {
@@ -3010,6 +3014,11 @@ function loadSess(book) {
 function saveSess(book, s) { writeLS(sessKey(book, s?.lang || curLang), s); }
 function newSess(book) {
   const review = book === REVIEW; const c = conf();
+  if (book === VBK) {
+    const vb = vbLearnWords().slice(0, c.round), due = dueWords().filter(w => !vb.includes(w)).slice(0, c.round), ws = [...vb, ...due];
+    return { owner: ownerKey(), lang: curLang, book, kind: "vb", day: dayKey(), created: Date.now(), q: [...vb.map(w => ({ w, isNew: true })), ...due.map(w => ({ w, isNew: false }))], words: ws, newWords: [],
+      study: [...vb], phase: ws.length ? "list" : "quiz", si: 0, tries: {}, first: {}, res: {} };
+  }
   if (review) { const ws = dueWords().slice(0, 80);
     return { owner: ownerKey(), lang: curLang, book, kind: "review", day: dayKey(), created: Date.now(), q: ws.map(w => ({ w, isNew: false })), words: [...ws], newWords: [], study: [], phase: "quiz", si: 0, tries: {}, first: {}, res: {} }; }
   // 每一轮 = 本轮新词（每轮 N 个，受每日上限）+ 到期的复习词（最多 N 个，先到期先出）；先出「本轮清单」（#137）
@@ -3020,14 +3029,14 @@ function newSess(book) {
     study: [...fresh], phase: ws.length ? "list" : "quiz", si: 0, tries: {}, first: {}, res: {} };
 }
 let sess = null, cardGen = 0;
-async function learnView(g, review) {
+async function learnView(g, review, arg) {
   setTop("#/"); setTab("home");
   if (!(await needDict(g))) return;
   if (!testReady()) { replaceHash("#/"); return; }
   document.body.classList.add("studying");
-  const id = review ? REVIEW : bookById(conf().book)?.id || "";
+  const id = review ? REVIEW : arg === "vb" ? VBK : bookById(conf().book)?.id || "";
   if (!sess || sess.book !== id || sess.owner !== ownerKey()) sess = loadSess(id) || newSess(id);
-  if (!sess.q.length && !Object.keys(sess.res).length) { sess = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">${review ? $t("learnView.k1ewpn") : `${$t("learnView.k0jie1")}<a href="#/lex">${$t("learnView.k17b8o")}</a>`}</div>`; return; }
+  if (!sess.q.length && !Object.keys(sess.res).length) { sess = null; document.body.classList.remove("studying"); V().innerHTML = `<div class="card empty top-gap">${review ? $t("learnView.k1ewpn") : id === VBK ? $t("learnView.k01d4e") : `${$t("learnView.k0jie1")}<a href="#/lex">${$t("learnView.k17b8o")}</a>`}</div>`; return; }
   saveSess(id, sess);
   showCard();
 }
@@ -3168,12 +3177,22 @@ function answered(x, g, objective, s, my, pick) {
   if (my !== cardGen) return;
   sfx(g === 3 ? "correct" : g === 1 ? "wrong" : "click");
   const e = entry(x.w);
-  const p = gradeWord(x.w, g);
+  let p = gradeWord(x.w, g);
+  // 学习中的词：同一天连续答对 3 次 → 移出学习中，第二天开始按间隔复习；移出过的词复习时答错 → 放回学习中
+  const inVb = vbOn() && !!vocabCardOf(x.w); let vbOk = 0, vbGrad = false;
+  if (inVb) {
+    const d = dayKey(); vbOk = g === 3 ? (p.dc?.[0] === d ? p.dc[1] : 0) + 1 : 0;
+    p = { ...p, dc: [d, vbOk] };
+    if (vbOk >= VB_DAY_OK) { vbGrad = true; p = { ...p, n: 1, iv: 1, due: Date.now() + C.DAY - 2 * 3600000, grad: 1, dc: [d, 0] }; }
+    put("wgw", idOf("wgw", curLang, x.w), p);
+    if (vbGrad) { remove(vocabCardsOf(x.w).map(c => c.id)); toast($t("answered.k1advx")); }
+  } else if (g === 1 && p.grad) { put("wgw", idOf("wgw", curLang, x.w), { ...p, grad: 0, dc: [dayKey(), 0] }); addToVocabBook(x.w, true, true); }
   if (s) useSentence(x.w, s.en);
   sess.q.shift();
   sess.tries[x.w] = (sess.tries[x.w] || 0) + 1;
   if (sess.first[x.w] == null) sess.first[x.w] = { g, obj: !!objective };
-  if (g === 1 && sess.tries[x.w] < MAX_TRIES) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); // 过几个再出一次
+  if (inVb && !vbGrad && sess.tries[x.w] < VB_MAX_TRIES && (g !== 1 || sess.tries[x.w] < MAX_TRIES)) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); // 学习中的词：没连对 3 次就过几个再出
+  else if (g === 1 && sess.tries[x.w] < MAX_TRIES) sess.q.splice(Math.min(4, sess.q.length), 0, { w: x.w, isNew: false }); // 过几个再出一次
   else sess.res[x.w] = g === 1 ? "weak" : "ok";                                                                      // 出满 3 次还不会：留到下次复习
   saveSess(sess.book, sess);
   const qb = $("#qbox"); if (qb) qb.dataset.done = 1;
@@ -3196,8 +3215,9 @@ function answered(x, g, objective, s, my, pick) {
     // 答题后只留单词卡片（题目句就是卡片里的第 1 句例句）；底部写结果（答错写出正确答案），「下一个」固定在底部
     $(".sent-card")?.remove(); if (qb) qb.hidden = true;
     // 「标记为已掌握」「加入单词本」放在单词卡大单词正下方（和学习段同一位置），远离底部的「下一个」，避免误触（#71）
-    const info = !objective ? `<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? $t("info.k15uab") : $t("info.k0ky8g")) : $t("info.k1610k", { iv: p.iv })}</span>`
-      : g === 3 ? `<span class="res ok">${$t("info.k1c1xf")}</span><span class="muted">${$t("info.k1610k", { iv: p.iv })}</span>`
+    const ivTxt = inVb && !vbGrad ? $t("info.k108q8", { vbOk, VB_DAY_OK }) : $t("info.k1610k", { iv: p.iv });
+    const info = !objective ? `<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? $t("info.k15uab") : $t("info.k0ky8g")) : ivTxt}</span>`
+      : g === 3 ? `<span class="res ok">${$t("info.k1c1xf")}</span><span class="muted">${ivTxt}</span>`
       : `<span class="res bad">${$t("info.k0gacw")}</span>${pick?.ans ? `<span class="muted ans-txt">${$t("info.k0pbyt", { p: esc(C.stripPos(pick.ans)) })}</span>` : ""}`;
     $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">${$t("show.k0524r")}</button>`, { cur: s?.m, right: pick?.right })}</div>\n    <div class="next-bar">\n      <div class="next-info">${info}</div>\n      <button id="next" class="big">${$t("show.k0keuq")}</button>\n    </div>`;
     renderSentList(x.w, s, () => my === cardGen, false);
@@ -3548,7 +3568,7 @@ function goCards(ws, i, then) {
   window.scrollTo(0, 0);
 }
 function finishSession() {
-  const s = sess; const review = s.kind === "review"; const v = roundVerdict(s); const c = conf();
+  const s = sess; const review = s.kind === "review" || s.kind === "vb"; const v = roundVerdict(s); const c = conf();
   // 自适应：没到停止线、也没到每日上限，直接进入下一轮（从学习段开始）
   if (!review && c.mode !== "fixed" && !v.stop && v.capLeft > 0 && v.n > 0) {
     const ns = newSess(s.book);
@@ -3562,7 +3582,7 @@ function finishSession() {
   const selfN = words.filter(w => first[w] && !first[w].obj).length;
   const cnt = v => words.filter(w => res[w] === v).length;
   const selfCnt = g => words.filter(w => first[w] && !first[w].obj && first[w].g === g).length;
-  const more = review ? dueWords().length > 0 : v.capLeft > 0 || dueWords().length > 0;
+  const more = s.kind === "vb" ? vbLearnWords().length > 0 || dueWords().length > 0 : review ? dueWords().length > 0 : v.capLeft > 0 || dueWords().length > 0;
   const head = review ? $t("head.k1loiz", { length: words.length }) : v.capLeft <= 0 ? $t("head.k0nfb8") : v.stop ? $t("head.k1ntvh") : $t("head.k164zg", { length: words.length });
   V().innerHTML = `<div class="done-big">${mascot()}</div><div class="done-num"><b id="dn-n">${words.length}</b><span class="muted">${review ? $t("finishSession.k0jv7q") : $t("finishSession.k00a98")}</span></div><div class="card"><h3 class="center">${head}</h3>\n      ${v.n ? `<div class="kv"><span>${$t("finishSession.k0oqk5")}</span><b>${Math.round(v.ratio * 100)}%</b></div>` : ""}\n      <div class="kv"><span>${$t("finishSession.k0dra8")}</span><b>${objN ? `${objOk} / ${objN}` : "—"}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0fm79")}</span><b>${selfN ? `${selfCnt(3)} / ${selfCnt(2)} / ${selfCnt(1)}` : "—"}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0nkvb")}</span><b>${cnt("ok")}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0y3xx")}</span><b>${cnt("weak")}</b></div>\n      <div class="kv"><span>${$t("finishSession.k128s6")}</span><b>${cnt("skip")}</b></div>\n      <div class="kv"><span>${$t("finishSession.k0bqwr")}</span><b>${cnt("known")}</b></div></div>\n    <div class="row">${more ? `<button id="more" class="secondary">${review ? $t("finishSession.k1v40o") : $t("finishSession.k1wr00")}</button>` : ""}<button id="home">${$t("finishSession.k17zyr")}</button></div>`;
   $("#more")?.addEventListener("click", () => { const ns = newSess(s.book); if (!ns.q.length) return toast(review ? $t("finishSession.k1ewpn") : $t("finishSession.k1m8lx")); sess = ns; saveSess(ns.book, ns); route(); });
@@ -3682,7 +3702,7 @@ async function settingsView(g, sub) {
   const aiReset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
   if (sub === "study") {
     const freqCard = curLang === "en" ? `<div class="card plan"><div class="ui-field"><div class="ui-field-label">${$t("settingsView.freq")}</div>${segHTML("st-freq", freqNow(), FREQS.map(k => [k, FREQ_NAME[k]]), $t("settingsView.freq"))}</div></div>` : "";
-    V().innerHTML = `${freqCard}<div class="card">\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k18uwz")}</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>\n      <label>${$t("settingsView.k1bt8b")}</label>\n      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}\n      <label>${$t("settingsView.k1vdkx")}</label>\n      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>\n      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>${$t("settingsView.k15ree")}</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}\n    </div>\n    <div class="card">\n      <label>${$t("settingsView.k1x51k")}</label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k11ml0")}</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k1wm6z")}</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>\n      <label>${$t("settingsView.k091cj")}</label>\n      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}\n    </div>`;
+    V().innerHTML = `<a class="btn ghost" href="#/plan" style="display:block;text-align:center;margin-bottom:12px">${$t("settingsView.k0krld")}</a>${freqCard}<div class="card">\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k18uwz")}</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>\n      <label>${$t("settingsView.k1bt8b")}</label>\n      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}\n      <label>${$t("settingsView.k1vdkx")}</label>\n      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>\n      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>${$t("settingsView.k15ree")}</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}\n    </div>\n    <div class="card">\n      <label>${$t("settingsView.k1x51k")}</label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k11ml0")}</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k1wm6z")}</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>\n      <label>${$t("settingsView.k091cj")}</label>\n      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}\n    </div>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = { ...(conf().qtypes || {}) }; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
       if (!qtypeKeys().some(k => q[k] !== false)) { toast($t("onchange.k14awr")); i.checked = true; return; }
@@ -3772,7 +3792,7 @@ async function route() {
       case "lex": await lexView(g); break;
       case "plan": await planView(g); break;
       case "book": { const [bid, sub] = arg.split("/"); if (sub === "remove") await removeView(g, dec(bid)); else await bookView(g, dec(bid)); break; }
-      case "learn": await learnView(g, name === "review"); break;
+      case "learn": await learnView(g, name === "review", arg); break;
       case "brush": await brushView(g); break;
       case "go": await goView(g); break;
       case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
