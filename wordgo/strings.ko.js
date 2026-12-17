@@ -749,4 +749,7 @@ export default {
   "index.k1vmub": "설정",
   "index.k0omyt": "뒤로",
   "index.k1yyx3": "메뉴",
+  "TIER_NAME.k0pwi3": "보수적",
+  "TIER_NAME.k1cezw": "균형",
+  "TIER_NAME.k11adc": "적극적",
 };
