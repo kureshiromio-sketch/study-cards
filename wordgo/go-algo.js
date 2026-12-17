@@ -27,6 +27,7 @@ export const GO = {
   far: 0.05, farShare: 0, // farShare 大于 0 时：认识率不到 far 的段（几乎都不认识的地方），边界题合起来最多占 farShare（现在没开）
   target: 4, lo: 3, hi: 5, // 一组里没答对的个数：瞄准几个、最少几个、最多几个
   tMin: 0.03, tMax: 0.75, // 学习词「不认识的可能」最低、最高瞄到多少
+  skip: 0.25, // 学习词不从最前面出：名次在「现在的词汇量 × 这么多」以内的格子跳过（词汇量 6,500 时是前 1,500 名，这些词几乎都认识，不出 the、and 这种词）
   near: 0.04, // 找格子时，和最接近的差在这么多以内就算一样，取名次靠前的
   z: 1.645, // 范围按九成算
 };
@@ -105,15 +106,15 @@ export function build(bank, first, { cls = null, can = null, prm = GO } = {}) {
   const bp = [ownBlocks(nK, byC(0), kn, prm, other)], bq = [ownBlocks(nK, byC(0), okN, prm, other)];
   if (nC > 1) { bp.push(lentBlocks(per, byC(1), kn, l => blockAt(bp[0], l).p, prm)); bq.push(lentBlocks(per, byC(1), okN, l => blockAt(bq[0], l).p, prm)); }
   for (const x of cells) { x.p = blockAt(bp[x.c], x.l).p; x.q = blockAt(bq[x.c], x.l).p; }
-  return { bank, prm, per, nK, nC, kOf, cells, at, bp, bq, first: fm, cls };
+  let est = 0; for (const x of cells) est += x.k + x.U * x.p; // 现在的词汇量（不带 App 里另外确认认识的词）
+  return { bank, prm, per, nK, nC, kOf, cells, at, bp, bq, first: fm, cls, est };
 }
 
 // 每一段「没出过的词族数 × 认识率可能差多少」
 function blockLoad(S, c, b) { let U = 0, open = 0; for (let l = b.a; l <= b.b; l++) { const x = S.at(l, c); U += x.U; open += x.open.length; } return { U, open, w: U * b.se }; }
 
 export function estimate(S, { known = null } = {}) {
-  const { bank, prm } = S; let est = 0, v = 0;
-  for (const x of S.cells) est += x.k + x.U * x.p;
+  const { bank, prm } = S; let est = S.est, v = 0;
   const blocks = []; // 每一段：c 类，a～b 名次，n 题数，p 认识率，U 没出过的词族数，sd 这一段让词汇量上下差多少
   for (let c = 0; c < S.nC; c++) for (const b of S.bp[c]) { const { U } = blockLoad(S, c, b); const vr = U * U * b.se * b.se + U * b.ps * (1 - b.ps); v += vr; blocks.push({ c, a: b.a * prm.cell + 1, b: (b.b + 1) * prm.cell, n: +b.n.toFixed(1), p: +b.p.toFixed(4), U: Math.round(U), sd: Math.sqrt(vr) }); }
   // known = App 里确认认识的词（创始人定的是复习间隔到 7 天的；传哪些由调用方定）：第一次没答对的加 1（原来不会、后来学会）；没出过题的，把按认识率算的那部分补成 1
@@ -178,11 +179,15 @@ export function pick(S, g, rnd) {
   const t0 = clamp((prm.target - nP * eP) / Math.max(1, prm.group - nP), prm.tMin, prm.tMax); // 平时瞄准的
   const proj = g.bad + pr * eP + ls * t0; // 照平时出下去，这一组预计几个没答对
   const t = clamp(proj > prm.hi ? (prm.hi - g.bad - pr * eP) / ls : proj < prm.lo ? (prm.lo - g.bad - pr * eP) / ls : t0, prm.tMin, prm.tMax);
-  // 找「不认识的可能」最接近的格子；差不多接近的取名次最靠前的，出它里面最常用的没出过的词
-  const cs = S.cells.filter(x => x.open.length);
+  // 能出学习词的格子：跳过最前面几乎都认识的那一截（都出完了才回头出）
+  const l0 = Math.floor(S.est * prm.skip / prm.cell);
+  let cs = S.cells.filter(x => x.open.length && x.l >= l0);
+  if (!cs.length) cs = S.cells.filter(x => x.open.length);
   if (!cs.length) return null;
+  // 找「不认识的可能」最接近的格子；差不多接近的取名次最靠前的，出它里面最常用的没出过的词
+  const r0 = x => S.bank.by.get(x.open[0]).r;
   let dmin = Infinity; for (const x of cs) dmin = Math.min(dmin, Math.abs(1 - x.q - t));
   let best = null;
-  for (const x of cs) if (Math.abs(1 - x.q - t) <= dmin + prm.near && (!best || S.bank.by.get(x.open[0]).r < S.bank.by.get(best.open[0]).r)) best = x;
+  for (const x of cs) if (Math.abs(1 - x.q - t) <= dmin + prm.near && (!best || r0(x) < r0(best))) best = x;
   return { w: best.open[0], probe: 0, lv: lvOf(best.open[0]), cl: best.c, t: +t.toFixed(3) };
 }

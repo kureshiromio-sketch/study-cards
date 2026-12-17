@@ -99,7 +99,13 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
   const order = learn.every((x, i) => { const prev = learn.slice(0, i).filter(y => cellOf(y.w) === cellOf(x.w) && y.cl === x.cl).at(-1); return !prev || rk(prev.w) < rk(x.w); });
   ok("G21 学习词在一格里从最常用的没出过的词往下出", order && learn.length > 60); }
 { const first = sampleCells(2, l => (l < 5 ? 0 : 3), 51); const S = A.build(bank, first); const r = C.rng(5); const g = { k: 6, bad: 5, probeAt: [7, 8] }; const xs = []; for (let k = 6; k < 10; k++) { g.k = k; xs.push(A.pick(S, g, r)); }
-  ok("G22 一组里没答对的已经到 5 个：剩下的不出边界题，出基本都认识的最常用的词", xs.every(x => x && !x.probe && x.lv <= 4), xs.map(x => `${x.lv + 1}${x.probe ? "边" : ""}`).join()); }
+  const l0 = Math.floor(S.est * A.GO.skip / CELL); // 学习词跳过的格子数：词汇量 × GO.skip，按格往下取整（这里词汇量将近 5,000，跳过前 1,000 名）
+  ok("G22 一组里没答对的已经到 5 个：剩下的不出边界题，出基本都认识的词；从跳过的那一截后面第一格里最常用的没出过的词出，不出 the、and 这种最前面的词", l0 >= 4 && xs.every(x => x && !x.probe && cellOf(x.w) === l0 && x.w === S.at(l0, 0).open[0]), `跳过前 ${l0 * CELL} 名；出的 ${xs.map(x => `${x.w} ${rk(x.w)}${x.probe ? "边" : ""}`).join()}`);
+  // 跳过的那一截以外都出完了：回头出前面的；词汇量很小的人不跳
+  const done = new Map(first); for (const it of bank.list) if (rk(it.w) > 500 && !done.has(it.w)) done.set(it.w, lv(it.w) < 5 ? 0 : 3);
+  const back = A.pick(A.build(bank, done), { k: 9, bad: 5, probeAt: [] }, C.rng(5));
+  const weak = A.build(bank, sampleCells(2, (l, w) => (rk(w) <= 500 ? 0 : 3), 52)), y = A.pick(weak, { k: 9, bad: 5, probeAt: [] }, C.rng(5));
+  ok("G28 跳过的那一截以外都出完了：回头出前面的；词汇量只有几百的人不跳，从最常用的词出", back && !back.probe && rk(back.w) <= 500 && y && !y.probe && Math.floor(weak.est * A.GO.skip / CELL) === 0 && cellOf(y.w) === 0, `${back ? back.w + " " + rk(back.w) : "没出"}；词汇量 ${Math.round(weak.est)} 的人出 ${y ? y.w + " " + rk(y.w) : "没出"}`); }
 { const first = sampleCells(2, l => (l < 5 ? 0 : 3), 61); const S = A.build(bank, first); const x = A.pick(S, { k: 8, bad: 0, probeAt: [] }, C.rng(6));
   ok("G23 做到后面一个没答对的都没有：换到更靠后的词（不认识的可能更大）", x && !x.probe && x.lv >= 5, `${x.lv + 1} 级`); }
 { const first = sampleCells(2, (l, w, r) => (r() < Math.max(0, 0.95 - l * 0.09) ? 0 : 3), 71); const S = A.build(bank, first); const r = C.rng(7); const hit = {}; for (let i = 0; i < 400; i++) { const x = A.pick(S, { k: 0, bad: 0, probeAt: [0] }, r); hit[x.lv] = (hit[x.lv] || 0) + 1; }
