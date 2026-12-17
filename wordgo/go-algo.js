@@ -1,11 +1,12 @@
 // 单词go 的出题和词汇量（创始人 2026-12-17：每 10 个新词里 3～5 个不认识或不确定；词尽量是最常用的；每 10 题里一两道用来测词汇量边界。
 // 2026-12-18 补：边界题只在最初 200 道题里出，之后 10 个全按词汇量出学习词，照样平均 3～5 个不认识）。
+// 2026-12-18 再补：最初 200 道题是摸底，基础、进阶两步做完后剩下的题全部用来测词汇量（全是边界题）；过了 200 道才开始出学习词。
 // 不带隐藏状态：每次调用只看传进来的作答，关掉 App 再打开不用重放。
 //
 // 用法（wordgo.js 的「单词go」段）：
 //   const first = firstAnswers(测试记录, go.alog); 每个词的第一次作答（摸底的题也算，复习不算）：Map 词 → o
 //   const S = build(bank, first, { cls, can });
-//   const probeAt = startGroup(S, rnd, k);        一组开始时定：这一组第几个新词是边界题（从 0 数）；过了最初 GO.probeUntil 道题返回 []
+//   const probeAt = startGroup(S, rnd, k);        一组开始时定：这一组第几个新词是边界题（从 0 数）；最初 GO.probeUntil 道题以内的位置全是（GO.probeFill），过了以后返回 []
 //   const x = pick(S, { k, bad, probeAt, maxRank }, rnd);  k = 这一组已经答了几个新词，bad = 其中没答对的个数；返回 { w, probe, lv, cl } 或 null（没有词可出）
 //     maxRank（可不传）：大于 0 时学习词只出名次在它以内的词（单词挑战「一年万词」传 10000，只学前 10,000 名）；边界题是量词汇量用的，不受它限制
 //   const r = estimate(S, { known });             { est, lo, hi, total, segs, cv, blocks }，字段和 vocab-test-v21.js 的 result 对得上
@@ -24,8 +25,9 @@ export const GO = {
   tailMin: 10, // 最后一段不够这么多题：缺几道，就按前一段的认识率补几道
   lend: 1, // 词表以外的词每级借来的分量（相当于几道题）
   group: 10, // 一组几个新词
-  probes: 2, // 一组几道边界题
+  probes: 2, // 一组几道边界题（probeFill 关着、或 probeUntil 是 0 时才用得上）
   probeUntil: 200, // 边界题只在最初这么多道题里出，过了以后一组 10 个全是学习词（创始人 2026-12-18：「边界题仅会在最初的两百道题出，在两百道题之后就开始根据用户的词汇量来出题」）。题数 = 传进来的第一次作答的个数（摸底的题也算）。0 = 不限
+  probeFill: true, // 最初 probeUntil 道题里，摸底两步做完后剩下的题全部是边界题，这一段不管一组里已经错了几个（创始人 2026-12-18 卡片选「全部用来测词汇量」：这一段每 10 道平均 5.7 个不认识，做满 200 道时范围约上下 690；原来每组 2 道时约上下 920）。false = 这一段也是一组 probes 道边界题、其余学习词
   one: 0, // 大于 0 时：范围收到上下这么多以内，边界题减到一组 1 道（现在没开）
   far: 0.25, farShare: 0, // 边界题不加限制（创始人 2026-12-18 卡片选「都换，14,000 名以后不少出」）。开关留着：farShare 写大于 0 的数时，认识率不到 far 的段（认识不到四分之一的地方）边界题合起来最多占 farShare
   target: 4, lo: 3, hi: 5, // 一组里没答对的个数：瞄准几个、最少几个、最多几个
@@ -162,8 +164,10 @@ function probeMiss(S, loads) {
 }
 // 一组开始：这一组第几个新词是边界题。k = 这一组已经答了几个新词（摸底在一组中间做完时不是 0）
 // 这一组第 j 个新词（从 0 数）是整个第「已有的第一次作答数 − k + j + 1」道题：到了 probeUntil 道以后的位置不出边界题，位置不够就少出，一个都不剩就返回 []
+// probeFill 开着时：probeUntil 道以内的位置全是边界题（不抽位置，也不用随机数）
 export function startGroup(S, rnd, k = 0) {
   const prm = S.prm, room = prm.probeUntil > 0 ? clamp(prm.probeUntil - (S.first.size - k), 0, prm.group) : prm.group;
+  if (prm.probeFill && prm.probeUntil > 0) return Array.from({ length: room }, (_, i) => i); // 全部用来测词汇量：还没到 probeUntil 道的位置都是边界题
   const n = Math.min(room, prm.one > 0 && estimate(S).hw <= prm.one ? Math.min(1, prm.probes) : prm.probes);
   const a = new Set(); while (a.size < n) a.add(Math.floor(rnd() * room));
   return [...a].sort((x, y) => x - y);
@@ -172,17 +176,19 @@ export function startGroup(S, rnd, k = 0) {
 export function pick(S, g, rnd) {
   const prm = S.prm, loads = probeLoads(S), W = loads.reduce((t, x) => t + x.w, 0);
   const lvOf = w => Math.floor((S.bank.by.get(w).r - 1) / SEG);
-  const full = g.bad >= prm.hi; // 没答对的已经到上限：这一组不再出边界题，剩下的出基本都认识的词
-  // 边界题的位置里，已经排到最初 probeUntil 道题以外的不算（这一组开始前已有 S.first.size − g.k 道；startGroup 定位置时已经照这个定，这里再把一道关：一组做到一半才换上这条规则时，原来定的位置可能在外面）
-  const n0 = S.first.size - g.k, at = prm.probeUntil > 0 ? g.probeAt.filter(i => n0 + i < prm.probeUntil) : g.probeAt;
-  if (at.includes(g.k) && !full && W > 0) {
+  const full = g.bad >= prm.hi; // 没答对的已经到上限：这一组不再出边界题，剩下的出基本都认识的词（摸底那一段全是边界题时不管这个）
+  // 这一组开始前已有 n0 道题，所以这一组头 room 个位置还在最初 probeUntil 道题以内，往后的位置不出边界题（startGroup 定位置时已经照这个定，这里再把一道关：一组做到一半才换规则时，原来定的位置可能对不上）
+  const n0 = S.first.size - g.k, room = prm.probeUntil > 0 ? clamp(prm.probeUntil - n0, 0, prm.group) : prm.group;
+  const fill = !!prm.probeFill && prm.probeUntil > 0; // 摸底那一段全部用来测词汇量：头 room 个位置都是边界题，不看 g.probeAt，也不看这一组已经错了几个
+  const at = fill ? (W > 0 ? Array.from({ length: room }, (_, i) => i) : []) : prm.probeUntil > 0 ? g.probeAt.filter(i => i < room) : g.probeAt;
+  if (at.includes(g.k) && (fill || !full) && W > 0) {
     let r = rnd() * W, x = loads[0]; for (const y of loads) { x = y; r -= y.w; if (r <= 0) break; }
     let i = Math.floor(rnd() * x.open);
     for (let l = x.b.a; l <= x.b.b; l++) { const ws = S.at(l, x.c).open; if (i < ws.length) return { w: ws[i], probe: 1, lv: lvOf(ws[i]), cl: x.c }; i -= ws.length; }
   }
   // 学习词：先算这一题该瞄准多大的「不认识的可能」
   const eP = probeMiss(S, loads), nP = at.length;
-  const pr = full ? 0 : at.filter(i => i > g.k).length, ls = Math.max(1, prm.group - g.k - pr); // 后面还有几道边界题、几个学习词（含这一个）
+  const pr = full && !fill ? 0 : at.filter(i => i > g.k).length, ls = Math.max(1, prm.group - g.k - pr); // 后面还有几道边界题、几个学习词（含这一个）
   const t0 = clamp((prm.target - nP * eP) / Math.max(1, prm.group - nP), prm.tMin, prm.tMax); // 平时瞄准的
   const proj = g.bad + pr * eP + ls * t0; // 照平时出下去，这一组预计几个没答对
   const t = clamp(proj > prm.hi ? (prm.hi - g.bad - pr * eP) / ls : proj < prm.lo ? (prm.lo - g.bad - pr * eP) / ls : t0, prm.tMin, prm.tMax);
