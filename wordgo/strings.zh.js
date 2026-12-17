@@ -1532,7 +1532,7 @@ export default {
   // wordgo.js:3527
   "goSummary.k10iej": "第 {no} 组",
   // wordgo.js:3527
-  "goSummary.k1ote3": "加入学习中 {length} 个",
+  "goSummary.k1ote3": "加入学习 {length} 个",
   // wordgo.js:3527
   "goSummary.k0vcbb": "继续",
   // wordgo.js:3557
