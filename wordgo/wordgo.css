@@ -917,6 +917,7 @@ html[data-skin][data-theme] body[data-page="home"] .est-card.ht2 { color: var(--
 .ht-glyph.ko { font-family: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; }
 .ht-lname { font-size: 16px; font-weight: 700; color: var(--ht-t); }
 .ht-box { margin-top: 12px; display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 16px; border-radius: 18px; background: var(--ht-glass); }
+.ht-box[data-list] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ht-l { flex: 1; min-width: 0; }
 html[data-skin][data-theme] body[data-page="home"] .est-card.ht2 .est { display: block; padding: 0; }
 html[data-skin][data-theme] body[data-page="home"] .est-card.ht2 .est span { display: block; font-size: 13px; color: var(--ht-s); margin-bottom: 6px; }
