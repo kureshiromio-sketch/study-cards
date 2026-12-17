@@ -36,7 +36,7 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c =>
 // ja：1.05 时日语只对内部测试开放，1.06 正式开放并换了词库（词键、释义都有变化）
 // en-brief：英语浓缩释义（#143），内容更新时把 v 加一
 // en-families：词汇量测试 V2.1 的英语题库（BNC/COCA 词族 + 短句），题库更新时把 v 加一
-const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ }, enfam: { v: "2", re: /\/wordgo\/data\/en-families(-oos)?\.json$/ }, enbrief: { v: "1", re: /\/wordgo\/data\/en-brief\.json$/ }, gloss: { v: "1", re: /\/wordgo\/data\/gloss-[a-z]+\.[a-z]+\.json$/ } };
+const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ }, enfam: { v: "3", re: /\/wordgo\/data\/en-families(-oos)?\.json$/ }, enbrief: { v: "1", re: /\/wordgo\/data\/en-brief\.json$/ }, gloss: { v: "1", re: /\/wordgo\/data\/gloss-[a-z]+\.[a-z]+\.json$/ } };
 async function refreshData() {
   try {
     const c = await caches.open(DATA); const mark = new URL("data/.rev", self.location).href;
