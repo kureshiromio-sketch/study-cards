@@ -1392,8 +1392,8 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     st.noteRoot = '拟声词'; st.noteEty = '模拟声音';
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s .tk'); await p.waitForTimeout(500);
     const w = (await p.textContent('.study-card .w')).trim();
-    const m0 = await p.evaluate(() => ({ first: document.querySelector('.study-card .mean-first')?.textContent || '', hid: document.querySelector('.study-card .mean-more')?.hidden && getComputedStyle(document.querySelector('.study-card .mean-more')).display === 'none', eye: !!document.querySelector('.study-card .mean-eye') }));
-    ok('T76 学习段释义栏：首行最常用释义，词典释义默认收起（看不见，#107），右侧有眼睛', !!m0.first && !/[a-z]+\./.test(m0.first) && m0.hid === true && m0.eye, JSON.stringify(m0));
+    const m0 = await p.evaluate(() => ({ first: document.querySelector('.study-card .mean-first')?.textContent || '', brief: !!document.querySelector('.study-card .mean-first.mean-brief'), hid: document.querySelector('.study-card .mean-more')?.hidden && getComputedStyle(document.querySelector('.study-card .mean-more')).display === 'none', eye: !!document.querySelector('.study-card .mean-eye') }));
+    ok('T76 学习段释义栏：首行浓缩释义（带词性）或最常用释义，词典释义默认收起（看不见，#107），右侧有眼睛', !!m0.first && (m0.brief || !/[a-z]+\./.test(m0.first)) && m0.hid === true && m0.eye, JSON.stringify(m0));
     await p.click('.study-card .mean-eye'); await p.waitForTimeout(200);
     const open1 = await p.evaluate(() => !document.querySelector('.study-card .mean-more').hidden && getComputedStyle(document.querySelector('.study-card .mean-more')).display !== 'none' && JSON.parse(localStorage.getItem('wg_settings') || '{}').meanOpen === true);
     await p.click('#st-next'); await p.waitForTimeout(700);
