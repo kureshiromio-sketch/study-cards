@@ -19,7 +19,7 @@ import { $t } from "./t.js";
 import { applyI18n } from "../shared/i18n.js";
 applyI18n($t); // index.html 里写死的文字（底部标签、菜单按钮）换成文字表里的，和 HTML 原文相同（#144）
 // 版本号：上线一次最后一位数字加一（1.01 → 1.02），同一次上线前的测试版改字母（a → b）
-const VERSION = "0.01";
+const VERSION = "0.02";
 const SUPABASE_ESM = "../vendor/supabase.js";
 
 // ---------- helpers ----------
