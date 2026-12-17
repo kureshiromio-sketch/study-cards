@@ -1720,11 +1720,12 @@ function goSetSheet() {
 // ---------- 单词挑战（#152，创始人 2026-12-18 定；界面规格 设计规格/单词挑战/规格.md）----------
 // 每日新词的一种特殊形式：选了挑战，每日新词数和天数固定成挑战的数。先只做英语。进度存本机（按账号 + 语言），不同步。
 // 学新词期间照单词go 现行做法出词（新词进学习中）；复习日不出新词，做到期复习 + 挑战抽查（倒计时四选一，抽挑战词的一半，每词只算第一次作答）。
+// min = 每天大约几分钟（设计师试玩页的估计），漏学卡按「每天约 N 分钟」显示补完后的时间
 const CH_LIST = [
-  { id: "d7", n: $t("CH_LIST.k1sc0l"), w: 300, d: 7, learn: 6, rvEnd: 7, daily: 50, poem: [$t("CH_LIST.k1hqtg"), $t("CH_LIST.k0mtwz")] },
-  { id: "m1", n: $t("CH_LIST.k03gp1"), w: 1000, d: 30, learn: 25, rvEnd: 30, daily: 40, poem: [$t("CH_LIST.k0fk2p"), $t("CH_LIST.k0ktzk")] },
-  { id: "d100", n: $t("CH_LIST.k0qber"), w: 3000, d: 100, learn: 86, rvEnd: 99, daily: 35, poem: [$t("CH_LIST.k1ds71"), $t("CH_LIST.k1ucgw")] },
-  { id: "y1", n: $t("CH_LIST.k0dqh7"), w: 10000, d: 365, learn: 334, rvEnd: 364, daily: 30, poem: [$t("CH_LIST.k0dqh7"), $t("CH_LIST.k0ovyi")] },
+  { id: "d7", n: $t("CH_LIST.k1sc0l"), w: 300, d: 7, learn: 6, rvEnd: 7, daily: 50, min: 22, poem: [$t("CH_LIST.k1hqtg"), $t("CH_LIST.k0mtwz")] },
+  { id: "m1", n: $t("CH_LIST.k03gp1"), w: 1000, d: 30, learn: 25, rvEnd: 30, daily: 40, min: 18, poem: [$t("CH_LIST.k0fk2p"), $t("CH_LIST.k0ktzk")] },
+  { id: "d100", n: $t("CH_LIST.k0qber"), w: 3000, d: 100, learn: 86, rvEnd: 99, daily: 35, min: 22, poem: [$t("CH_LIST.k1ds71"), $t("CH_LIST.k1ucgw")] },
+  { id: "y1", n: $t("CH_LIST.k0dqh7"), w: 10000, d: 365, learn: 334, rvEnd: 364, daily: 30, min: 20, poem: [$t("CH_LIST.k0dqh7"), $t("CH_LIST.k0ovyi")] },
 ];
 const chDef = id => CH_LIST.find(x => x.id === id);
 const chKey = () => lsKey("wg_chal", curLang, ownerKey());
@@ -1816,7 +1817,7 @@ function chHome() {
   }
   if (c.miss > 0 && i <= D.learn && bar) {
     const el = document.createElement("div"); el.className = "card ch-miss";
-    el.innerHTML = `<div class="t">${$t("chHome.k12ysi", { n: c.miss })}</div><div class="mo">${[1, 3, 7].filter(n => n === 1 || n <= D.learn - i + 1).map(n => `<button data-n="${n}"${n === 3 ? ' class="rec"' : ""}><b>${n === 1 ? $t("chHome.k1aoxk") : $t("chHome.k0939s", { n })}</b><span>${$t("chHome.k09n6q", { k: Math.ceil(c.miss / Math.max(1, Math.min(n, D.learn - i + 1))) })}</span></button>`).join("")}</div>`;
+    el.innerHTML = `<div class="t">${$t("chHome.k12ysi", { n: c.miss })}</div><div class="mo">${[1, 3, 7].filter(n => n === 1 || n <= D.learn - i + 1).map(n => `<button data-n="${n}"${n === 3 ? ' class="rec"' : ""}><b>${n === 1 ? $t("chHome.k1aoxk") : $t("chHome.k0939s", { n })}</b><span>${$t("chHome.k16ddb", { m: Math.round(D.min * (D.daily + Math.ceil(c.miss / Math.max(1, Math.min(n, D.learn - i + 1)))) / D.daily) })}</span></button>`).join("")}</div>`;
     bar.after(el);
     el.onclick = e => { const b = e.target.closest("button[data-n]"); if (!b) return; try { navigator.vibrate?.(10); } catch {} const k = chSpread(chLoad(), +b.dataset.n); el.classList.add("gone"); toast(k === 1 ? $t("onclick.k1d5vw") : $t("onclick.k0niil", { k })); setTimeout(() => { if (view.name === "home") homeView(view.gen); }, 380); };
   }
