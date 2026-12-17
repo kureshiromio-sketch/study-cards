@@ -1023,7 +1023,24 @@ html[data-theme="dark"] body[data-page="home"] .vb-card .vb-study { background: 
   transition: right 220ms cubic-bezier(.2,.8,.2,1), top 220ms cubic-bezier(.2,.8,.2,1), width 220ms cubic-bezier(.2,.8,.2,1), height 220ms cubic-bezier(.2,.8,.2,1), margin 220ms cubic-bezier(.2,.8,.2,1), border-radius 220ms, background 160ms, border-color 160ms, color 160ms; }
 .go-list .go-xb svg { width: 13px; height: 13px; transition: width 220ms, height 220ms; }
 html[data-theme="dark"] .go-list .go-xb { border-color: #6F82AE; color: #6F82AE; }
-.go-list .go-x.armed .go-xb { right: 2px; top: 6px; width: 44px; height: calc(100% - 12px); margin-top: 0; border-radius: 10px; border-color: rgba(229, 72, 77, .45); background: rgba(229, 72, 77, .08); color: #E5484D; }
+.go-list .go-x.armed .go-xb { right: 2px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 10px; border-color: rgba(229, 72, 77, .45); background: rgba(229, 72, 77, .08); color: #E5484D; }
 .go-list .go-x.armed .go-xb svg { width: 15px; height: 15px; }
 html[data-theme="dark"] .go-list .go-x.armed .go-xb { border-color: rgba(255, 122, 126, .5); background: rgba(255, 122, 126, .12); color: #FF7A7E; }
 @media (prefers-reduced-motion: reduce) { .go-list .go-xb, .go-list .go-xb svg { transition: background 120ms, color 120ms; } }
+/* 左滑时这一行只平移，不出按下的浅蓝底（创始人 2026-12-17） */
+.go-list .go-sw.drag, .go-list .go-sw.drag:active { background: none !important; }
+/* 错词后面的词频书小标签（A1～D2） */
+.go-list .rl-w { display: flex; align-items: center; min-width: 0; }
+.go-list .fq, .ws-rank .fq { flex: none; display: inline-block; margin-left: 8px; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(20, 80, 200, .07); }
+html[data-theme="dark"] .go-list .fq, html[data-theme="dark"] .ws-rank .fq { background: rgba(143, 184, 255, .12); }
+.go-list .go-sw.drag .go-xb, .go-list .go-sw.drag .go-xb svg { transition: none; }
+.word-card .ws-rank { display: flex; align-items: center; gap: 6px; }
+.ws-rank .fq { margin-left: 0; }
+/* 卡片例句内框最后一行「生成更多例句」（创始人 2026-12-18） */
+.all-sents .more-sent { display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 44px; min-height: 44px; margin: 4px -12px -10px; padding: 0; border: 0; border-top: 1px solid var(--c-line); border-radius: 0; background: none; box-shadow: none; color: #1450C8; font-size: 14.5px; font-weight: 600; }
+html[data-theme="dark"] .all-sents .more-sent { color: #8FB8FF; }
+.all-sents .more-sent[disabled] { opacity: .5; }
+.all-sents .more-login { margin: 4px -12px -10px; border-top: 1px solid var(--c-line); }
+.all-sents .s.s-in { animation: s-in 200ms ease-out; }
+@keyframes s-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .all-sents .s.s-in { animation: none; } }
