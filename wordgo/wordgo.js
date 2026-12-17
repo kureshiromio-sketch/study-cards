@@ -3560,15 +3560,18 @@ function goSummary() {
   V().onclick = ev => { const x = ev.target.closest(".go-x"); if (x) { ev.stopPropagation(); const r = x.closest(".rl-row");
       if (x.classList.contains("armed")) { sfx("click"); drop(r); } else { disarm(); x.classList.add("armed"); r.classList.add("armed"); x.setAttribute("aria-label", $t("onclick.k10i5i")); } return; }
     disarm(); const r = ev.target.closest(".rl-row"); if (r && !r.dataset.swiped) openWordSheet(r); };
-  // 左滑要滑到底（超过 80%）才移出，不到就弹回；往右滑收回已点出的方框 ×（创始人 2026-12-17）
+  // 左滑分两段：没点出方框时，左滑过 1/4 → 变成方框 × 并弹回；已是方框时，再左滑到底（超过 80%）才移出，不到就弹回。往右滑收回方框 ×（创始人 2026-12-17）
+  const arm = r => { disarm(); const x = $(".go-x", r); x.classList.add("armed"); r.classList.add("armed"); x.setAttribute("aria-label", $t("V.k1mz2y")); };
   $$(".go-list .go-sw").forEach(r => { let x0 = null, y0 = 0, dx = 0, h = false;
     r.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dx = 0; h = false; delete r.dataset.swiped; });
     r.addEventListener("pointermove", e => { if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
-      if (!h) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.5 && (mx < 0 || r.classList.contains("armed"))) { h = true; r.setPointerCapture(e.pointerId); r.classList.add("drag"); } else if (Math.abs(my) > 10) { x0 = null; return; } else return; }
-      dx = mx < 0 ? mx : Math.min(40, mx * 0.35); r.style.transform = `translateX(${dx}px)`; });
+      if (!h) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2) { h = true; try { r.setPointerCapture(e.pointerId); } catch {} r.classList.add("drag"); } else if (Math.abs(my) > 10) { x0 = null; return; } else return; }
+      const on = r.classList.contains("armed");
+      dx = mx < 0 ? (on ? mx : Math.max(-r.offsetWidth * 0.4, mx * 0.6)) : Math.min(48, mx * 0.4); r.style.transform = `translateX(${dx}px)`;
+      if (!on && mx < -r.offsetWidth * 0.25) arm(r); else if (on && mx > 30) disarm(); });
     const end = () => { if (x0 === null) return; x0 = null; if (!h) return; r.dataset.swiped = "1"; r.classList.remove("drag");
-      if (-dx > r.offsetWidth * 0.8) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); }
-      else { r.style.transform = ""; if (dx > 14) disarm(); }
+      if (r.classList.contains("armed") && -dx > r.offsetWidth * 0.8) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); }
+      else r.style.transform = "";
       setTimeout(() => delete r.dataset.swiped, 50); };
     r.addEventListener("pointerup", end); r.addEventListener("pointercancel", end); });
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
