@@ -1532,7 +1532,7 @@ function bkCoversHTML(b) { const ms = b.mix || [b]; const cv = (x, c = " on") =>
 // 已选择的词库（多本时点封面）：每本封面、全名、未学 / 总数；最下面「更换词库」
 function openBooksBox(b) {
   const m = document.createElement("div"); m.className = "menu";
-  m.innerHTML = `<div class="box bks-box"><h3>${$t("openBooksBox.k11c1v")}</h3><div class="bks-list">${b.mix.map(x => { const st = bookStats(x.id); return `<div class="bks-row" role="button" tabindex="0" data-id="${esc(x.id)}">${bkCoverHTML(x, " on")}<span class="t"><b>${esc(x.name)}</b><span>${$t("openBooksBox.k1t5ig", { p: Math.max(0, st.total - st.mastered - st.removed), total: st.total })}</span></span></div>`; }).join("")}</div><button class="ghost bks-chg">${$t("openBooksBox.k0t3v0")}</button></div>`;
+  m.innerHTML = `<div class="box bks-box"><h3>${$t("openBooksBox.k11c1v")}</h3><div class="bks-list">${b.mix.map(x => { const st = bookStats(x.id); return `<div class="bks-row" role="button" tabindex="0" data-id="${esc(x.id)}">${bkCoverHTML(x, " on")}<span class="t"><b>${esc(x.name)}</b><span>${$t("openBooksBox.k0rrsz", { p: st.mastered + st.removed, total: st.total })}</span></span></div>`; }).join("")}</div><button class="ghost bks-chg">${$t("openBooksBox.k0t3v0")}</button></div>`;
   let rel = null, shut = false;
   const done = (go, popped) => { if (shut) return; shut = true; fadeOutMenu(m); (popped || !rel ? Promise.resolve() : rel()).then(() => { if (go === true) location.hash = "#/lex"; else if (go) openListSheet("book", go); }); };
   m.onclick = e => { const row = e.target.closest(".bks-row"); if (row) done(row.dataset.id); else if (e.target.closest(".bks-chg")) done(true); else if (e.target === m) done(false); }; // 点一本：打开这本的单词清单（原来点词库名的功能）
@@ -2937,9 +2937,11 @@ async function wordView(g, raw) {
 let lexTab = ""; // 选择词库页停在哪一类：exam / fam（#130），这次打开 App 期间记住
 // 英语考试词库也按词频的四个阶段分组（创始人 2026-12-17）：按每本书一半的词落在第几名放（中位名次：中考 1,150、高考 2,550 / 四级 3,430、考研 5,660 / 雅思 7,600、六级 8,000、托福 10,200 / GRE 15,600）
 const EXAM_STAGE = [["zk", "gk"], ["cet4", "ky"], ["cet6", "ielts", "toefl"], ["gre"]];
+// 选择词库页分组标题（创始人 2026-12-18）：只写阶段名（不写「阶段」），右边写这一阶段的词频范围
+const stageHead = ([, a, b, , st]) => `<div class="section-title st-head"><span>${esc(st)}</span><span class="muted st-rng">${$t("top.k1qfrr", { p: ((a - 1) * 1000 + 1).toLocaleString(), p2: (b * 1000).toLocaleString() })}</span></div>`;
 function examStages(others, row) {
   const inStage = b => EXAM_STAGE.flat().some(t => b.id === "tag:" + t);
-  return FAM_STAGES.map(([, , , , st], i) => { const list = EXAM_STAGE[i].map(t => others.find(b => b.id === "tag:" + t)).filter(Boolean); return list.length ? `<div class="section-title">${$t("lexView.k1kdh6", { st })}</div>${list.map(row).join("")}` : ""; }).join("")
+  return FAM_STAGES.map((sg, i) => { const list = EXAM_STAGE[i].map(t => others.find(b => b.id === "tag:" + t)).filter(Boolean); return list.length ? `${stageHead(sg)}${list.map(row).join("")}` : ""; }).join("")
     + ((x => x.length ? `<div class="section-title">${$t("lexView.k1xvqk")}</div>${x.map(row).join("")}` : "")(others.filter(b => !inStage(b))));
 }
 async function lexView(g) {
@@ -2950,7 +2952,7 @@ async function lexView(g) {
   // 词库卡（创始人 2026-12-17 定稿）：左边书封面（叠层卡片，只写简称）、名字、未学 / 总数（只有数字）+ 进度条（已掌握 + 已去除）、右边方形按钮；当前词库的书是黄色
   const row = b => { const st = bookStats(b.id), on = curIds.includes(b.id), short = String(b.name).replace(/词汇$/, ""), half = b.fam && /^([A-D]\d)(.)$/.exec(short), cjk = !half && /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
     return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${half ? `${esc(half[1])}<span class="hl">${esc(half[2])}</span>` : esc(short)}</b></span></div>
-      <div class="grow"><h3>${esc(b.name)}</h3><div class="bk-line"><div class="stats bk-st"><span><b>${Math.max(0, st.total - st.mastered - st.removed)} / ${st.total}</b></span></div><div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div></div>
+      <div class="grow"><h3>${esc(b.name)}</h3><div class="bk-line"><div class="stats bk-st"><span><b>${st.mastered + st.removed} / ${st.total}</b></span></div><div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div></div>
       ${on ? `<button class="ghost small bk-out">${$t("row.k0ycmy")}</button>` : `<button class="ghost small bk-add">${$t("row.k1s2t8")}</button>`}</div>`; }; // 只有「加入」「移出」（创始人 2026-12-18 去掉「选择」）
   const bs = books(), curBs = curIds.map(id => bs.find(b => b.id === id)).filter(Boolean);
   // 英语：顶部切换「考试背单词 / 词频背单词」（#130）；默认停在当前词库所在的那一类
@@ -2960,7 +2962,7 @@ async function lexView(g) {
   const famRow = b => row(b).replace("</h3>", `<span class="muted bk-range">${esc(b.range)}</span></h3>`).replace('class="card bookrow', 'class="card bookrow fam-row'); // 词频范围放在词库名右下（创始人 2026-12-17）
   V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">${$t("lexView.k0nyhs")}</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">${$t("lexView.k15cib")}</button></div>` : ""}
     <div class="section-title">${$t("lexView.k1cj30")}</div>${curBs.length ? `${curBs.map(b => b.fam ? famRow(b) : row(b)).join("")}${curBs.length > 1 ? `<p class="muted lex-mix">${$t("lexView.k1dwap")}</p>` : ""}` : `<div class="card lex-none muted">${$t("lexView.k0m2bg")}</div>`}
-    ${lexTab === "fam" ? FAM_STAGES.map(([L, , , , st]) => { const list = others.filter(b => b.fam && b.name.startsWith(L)); return list.length ? `<div class="section-title">${$t("lexView.k1kdh6", { st })}</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
+    ${lexTab === "fam" ? FAM_STAGES.map(sg => { const L = sg[0]; const list = others.filter(b => b.fam && b.name.startsWith(L)); return list.length ? `${stageHead(sg)}${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
       : (curLang === "en" ? examStages(others, row) : `<div class="section-title">${$t("lexView.k1xvqk")}</div>${others.map(row).join("")}`) + `\n    <div class="section-title">${$t("lexView.k0kkaz")}</div>\n    <div class="card"><label>${$t("lexView.k0hzx9")}</label><input id="cb-name">\n      <label>${$t("lexView.k0xvz5")}</label><textarea id="cb-words" rows="5" placeholder="${$t("lexView.k188td")}"></textarea>\n      <button id="cb-add" style="width:100%;margin-top:10px">${$t("lexView.k0khvw")}</button><p class="muted" id="cb-msg"></p></div>`}`;
   $$(".lex-tabs button").forEach(t => t.onclick = () => { if (lexTab === t.dataset.t) return; lexTab = t.dataset.t; lexView(g); });
   V().onclick = ev => {

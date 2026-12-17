@@ -1062,8 +1062,6 @@ export default {
   // wordgo.js:2876
   "lexView.k1cj30": "当前词库",
   // wordgo.js:2877
-  "lexView.k1kdh6": "{st}阶段",
-  // wordgo.js:2877
   "lexView.k1dxvd": "按 BNC/COCA 词族表（Nation, 2017）的词频排列，一个词族一张卡",
   // wordgo.js:2878
   "lexView.k1xvqk": "其他词库",
@@ -1564,8 +1562,6 @@ export default {
   // wordgo.js:1534
   "openBooksBox.k11c1v": "已选择的词库",
   // wordgo.js:1534
-  "openBooksBox.k1t5ig": "未学 {p} / {total}",
-  // wordgo.js:1534
   "openBooksBox.k0t3v0": "更换词库",
   // wordgo.js:1568
   "homeView.k0gy2z": "每轮",
@@ -1585,4 +1581,6 @@ export default {
   "homeView.k0m2bg": "尚未选择词库",
   // wordgo.js:2962
   "lexView.k0m2bg": "尚未选择词库",
+  // wordgo.js:1535
+  "openBooksBox.k0rrsz": "已学 {p} / {total}",
 };
