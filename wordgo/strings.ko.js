@@ -752,4 +752,22 @@ export default {
   "TIER_NAME.k0pwi3": "보수적",
   "TIER_NAME.k1cezw": "균형",
   "TIER_NAME.k11adc": "적극적",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.uk": "영국",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.us": "미국",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.avg": "영미 평균",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.uk": "영국 빈도",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.us": "미국 빈도",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.avg": "영미 평균 빈도",
+  // wordgo.js 英语词频标准
+  "settingsView.freq": "빈도 기준",
+  // wordgo.js 英语词频标准
+  "onbView.freq": "어떤 빈도를 기준으로 학습하시겠습니까?",
+  // wordgo.js 英语词频标准
+  "loadDict.rank": "빈도 데이터를 불러오지 못했습니다",
 };

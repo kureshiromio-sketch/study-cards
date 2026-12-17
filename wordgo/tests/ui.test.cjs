@@ -2758,6 +2758,49 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close();
   }
 
+  // T150 英语词频三选一（创始人 2026-12-17）：新语言引导第 5 题选词频；学习设置里可改，改后读对应那套文件；老用户默认英美平均
+  { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' }, mobile: 390 });
+    const got = []; p.on('request', r => { const m = /\/data\/(en-[a-z-]+(?:\.[a-z]+)?\.json)/.exec(r.url()); if (m) got.push(m[1]); });
+    await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    await p.click('#hello-start'); await p.waitForSelector('.onb h2');
+    for (let i = 0; i < 4; i++) { const h = await p.textContent('.onb h2'); await p.click('.onb-later'); await p.waitForFunction(h => document.querySelector('.onb h2')?.textContent !== h, h); }
+    const q5 = await p.evaluate(() => ({ h: document.querySelector('.onb h2').textContent, opts: [...document.querySelectorAll('.onb-opt:not(.onb-later) b')].map(x => x.textContent), later: !!document.querySelector('.onb-later'), bar: document.querySelector('.onb-bar div').style.width }));
+    await p.screenshot({ path: '/tmp/wordgo-onb-freq.png' });
+    ok('T150 英语引导第 5 题：词频标准三选一 + 「以后再说」，进度条满', /词频/.test(q5.h) && q5.opts.join() === '英国词频,美国词频,英美平均词频' && q5.later && q5.bar === '100%', JSON.stringify(q5));
+    await p.click('.onb-opt[data-i="0"]'); await p.waitForSelector('.est-card', { timeout: 20000 });
+    const cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T150 选英国 → wgconf.freq = uk，读英国那套词频表和名次', cf?.freq === 'uk' && cf.onb?.freq === 'uk' && got.includes('en-fam.uk.json') && got.includes('en-rank.json') && !got.includes('en-fam.json'), JSON.stringify({ freq: cf?.freq, got }));
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-freq');
+    const seg = await p.$$eval('#st-freq button', a => a.map(b => b.textContent + (b.classList.contains('on') ? '*' : '')));
+    await p.screenshot({ path: '/tmp/wordgo-set-freq.png' });
+    await p.click('#st-freq button[data-v="us"]'); await p.waitForTimeout(200);
+    got.length = 0; await p.goto(BASE + '#/'); await p.waitForSelector('.est-card', { timeout: 20000 }); await p.waitForTimeout(300);
+    const cf2 = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T150 学习设置：词频标准 英国/美国/英美平均，改成美国后存下并改读美国那套', seg.join() === '英国*,美国,英美平均' && cf2?.freq === 'us' && got.includes('en-fam.us.json'), JSON.stringify({ seg, freq: cf2?.freq, got }));
+    ok('T150 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: base() });
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-freq');
+    const on = await p.$eval('#st-freq button.on', b => b.dataset.v);
+    await p.evaluate(() => localStorage.setItem('wg_lang', 'ja')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
+    ok('T150 老用户（没选过）默认英美平均；日语没有词频标准', on === 'avg' && !(await p.$('#st-freq')), on);
+    await c.close(); }
+  // T150 换词频后单词go 重新摸底（创始人 2026-12-17 卡片）：本机摸完底的进度清掉，学过的词不动；当前词频下的记录才算
+  { const UIDK = '11111111-1111-4111-8111-111111111111';
+    const goSt = { v: 1, owner: UIDK, lang: 'en', seed: 1, phase: 'edge', elog: [], alog: [['make', 1, 2, 1]], seen: { make: 1 }, wrong: {}, gno: 3, grp: null, sinceEval: 5, ansX: {} };
+    const rec = { v: 3, testId: 't1', kind: 'adv', bank: 'x', est: 6000, lo: 5500, hi: 6500, segs: [], completedAt: Date.now() };
+    const { c, p } = await ctx({ items: [...base(), item('wgv', 'wgv_t1', rec)] });
+    await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), ['wg_go_' + UIDK, goSt]);
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-freq');
+    const recsAvg = await p.evaluate(() => document.querySelector('#st-freq button.on').dataset.v);
+    await p.click('#st-freq button[data-v="uk"]'); await p.waitForTimeout(200);
+    const got = []; p.on('request', r => { const m = /\/data\/(en-families[a-z-]*\.[a-z]+\.json)/.exec(r.url()); if (m) got.push(m[1]); });
+    await p.goto(BASE + '#/go'); await p.waitForSelector('.test-card, .go-card, #qbox, .opt', { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    const g = await p.evaluate(k => JSON.parse(localStorage.getItem(k)), 'wg_go_' + UIDK);
+    ok('T150 换成英国后打开单词go：读英国题库，摸底从头来（alog 清空、phase 不是 edge），已出过的词记录保留', got.includes('en-families.uk.json') && g.freq === 'uk' && g.phase !== 'edge' && !g.alog.length && g.seen.make === 1 && recsAvg === 'avg', JSON.stringify({ got, phase: g.phase, alog: g.alog.length, freq: g.freq, seen: g.seen, gno: g.gno, recsAvg }));
+    ok('T150 单词go 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();

@@ -5,6 +5,7 @@
 // 输出 rows：[词头, 级, 同族词（空格分隔，只留学习词库 en.json 里有的、去掉词头本身的屈折变化）, 音标, 释义, 词性, 词频]
 //   后四列只给 en.json 里没有的词头（例如 friday、north），App 用它补词条；en.json 里有的词头照旧用 en.json 的释义
 import { readFileSync, writeFileSync } from "node:fs";
+import { bookKey, rankOf } from "./freq-mode.mjs"; // FREQ=us/uk/avg（默认 us = 原来的做法）
 
 const [testPath, famPath, out = "wordgo/data/en-fam.json"] = process.argv.slice(2);
 if (!testPath || !famPath) { console.error("用法：node wordgo/tools/build-fam-books.mjs <en-test.json> <bnc_coca.json> [输出]"); process.exit(1); }
@@ -28,9 +29,9 @@ for (const r of T.rows) {
   const infl = new Set(e?.[6] ? String(e[6]).split(" ") : []);
   // 同族词：学习词库里有的词；去掉词头的屈折变化（decides、decided）、缩写、两个字母以内的碎片（be 的 re、m）
   const members = fam.filter(m => m !== w && m.length > 2 && en.has(m) && en.get(m)[5] !== "abbr" && !infl.has(m) && !IRREG_OF[m]);
-  const rank = r[ix.frq] || r[ix.bnc] || 1e6;
+  const rank = bookKey(r[ix.frq], r[ix.bnc]);
   const row = [w, lv, members.join(" ")];
-  if (!e) row.push(r[ix.ph] || "", r[ix.mean] || "", r[ix.pos] || "", rank);
+  if (!e) row.push(r[ix.ph] || "", r[ix.mean] || "", r[ix.pos] || "", rankOf(r[ix.frq], r[ix.bnc]) || 1e6);
   rows.push({ row, lv, rank });
 }
 rows.sort((a, b) => a.lv - b.lv || a.rank - b.rank || (a.row[0] < b.row[0] ? -1 : 1));

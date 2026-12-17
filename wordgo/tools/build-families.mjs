@@ -12,6 +12,7 @@
 // 输出：{ v, src, license, rep: {en.json 的词: 代表词}（只列和代表不同的）, der: [派生成员], excluded: [人名], dup: [[词, [词头…]]],
 //         fam: [[代表词, 词族排名, 级别, 词头, 族里在 en.json 的词数, 词性, 正确项, 短句, 句式, 干扰项1, 干扰项2, 易猜]], levelN: 每级可测词族数（含范围外）, untestable: 不可测词族数 }
 import { readFileSync, writeFileSync } from "node:fs";
+import { sortKey } from "./freq-mode.mjs"; // FREQ=us/uk/avg 选级内排序用哪套词频（默认 us = 原来的做法）
 const root = new URL("../", import.meta.url);
 const src = process.argv[2]; if (!src || src.startsWith("--")) { console.error("用法：node build-families.mjs 原表.json [--report 报告.md]"); process.exit(1); }
 const B = JSON.parse(readFileSync(src));
@@ -65,12 +66,12 @@ for (let lv = 1; lv <= 25; lv++) {
     const t = trow.get(head);
     if (!t || names.has(head)) { untestable++; noHead++; continue; }
     // 题源里有这一行的词族都算「可测词族」（进每级的总数 levelN、按级外推用）；出不了题的（范围外、补写释义未审、没有短句）进 oos，只在模拟里算真值
-    const fq0 = t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7;
+    const fq0 = sortKey(t[cFrq], t[cBnc]);
     // 有 scope 列时 scope = 1 就是教研复核过、要出题的（含补写释义的行）；没有时 src=ai 的行要 --allow-ai 才出题
     let why = !inScope(head, t) ? "scope" : cScope < 0 && t[cSrc] === "ai" && !allowAI ? "ai" : needSent && !t[cSent] ? "sent" : "";
     if (why) { untestable++; if (why === "scope") noScope++; else if (why === "ai") noAI++; else noSent++; lvl.push({ rep: t[cW], head, fq: fq0, oos: true }); continue; }
     const inEn = [head, ...mem.map(lc)].filter((w, i, a) => a.indexOf(w) === i && row.has(w) && !names.has(w) && where.get(w)?.head === head);
-    const fq = t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7;
+    const fq = sortKey(t[cFrq], t[cBnc]);
     lvl.push({ rep: t[cW], head, inEn, fq, t });
   }
   lvl.sort((a, b) => a.fq - b.fq || (a.rep < b.rep ? -1 : 1));

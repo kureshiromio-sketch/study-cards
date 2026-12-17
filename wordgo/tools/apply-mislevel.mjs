@@ -9,7 +9,8 @@
 //   0 人名、外语词、品牌名、拼写不规范（创始人 2026-12-17 定这些不出题）：只在题库删掉，不出题、不算进每级词数；en.json 里归它的词不再有题
 // 一个词同时在第 1 类和第 2/3 类时只按第 1 类处理。题库每级词数（levelN）跟着变：删掉的减掉，挪走 / 挪进的加减。
 // 题库第 2 类的干扰项：从题库里同词性、级别相近的其他词的释义里按词抽（固定种子），去掉和正确释义或彼此之间有相同汉字的。
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { FREQ, sortKey, bookKey } from "./freq-mode.mjs"; // 英语词频三选一：FREQ=us/uk/avg（默认 us = 原来的做法）
 const root = new URL("../", import.meta.url);
 const src = process.argv[2]; if (!src) { console.error("用法：node apply-mislevel.mjs 题源en-test.json"); process.exit(1); }
 const rd = p => JSON.parse(readFileSync(new URL(p, root)));
@@ -19,9 +20,12 @@ if (F.mislevel || B.mislevel) { console.error("已经处理过（有 mislevel �
 const T = JSON.parse(readFileSync(src)); const ci = n => T.cols.indexOf(n);
 const [cW, cOf, cFrq, cBnc] = ["w", "of", "frq", "bnc"].map(ci);
 const trow = new Map(); for (const r of T.rows) if (!r[cOf]) trow.set(r[cW], r); for (const r of T.rows) if (r[cOf] && !trow.has(r[cOf])) trow.set(r[cOf], r);
-const fqOf = head => { const t = trow.get(head); return !t ? 1e7 : t[cFrq] > 0 ? t[cFrq] : t[cBnc] > 0 ? t[cBnc] + 1e6 : 1e7; }; // 同 build-families.mjs 的级内排序
-const rkOf = head => { const t = trow.get(head); return (t && (t[cFrq] || t[cBnc])) || 1e6; }; // 同 build-fam-books.mjs
+const fqOf = head => { const t = trow.get(head); return !t ? 1e7 : sortKey(t[cFrq], t[cBnc]); }; // 同 build-families.mjs 的级内排序
+const rkOf = head => { const t = trow.get(head); return t ? bookKey(t[cFrq], t[cBnc]) : 1e6; }; // 同 build-fam-books.mjs
 const L = readFileSync(new URL("tools/en_mislevel.tsv", root), "utf8").split("\n").filter(l => l && !l.startsWith("#")).map(l => l.split("\t"));
+// 排太后的常用词（第 3 类）按所选词频判（创始人 2026-12-17）：设了 FREQ 时用 tools/en_move.<FREQ>.tsv（每行 3<Tab>词<Tab>在哪<Tab>新级别），清单里原来的第 3 类不用
+const moveFile = new URL(`tools/en_move.${FREQ}.tsv`, root);
+if (process.env.FREQ) { if (!existsSync(moveFile)) { console.error("没有 " + moveFile.pathname); process.exit(1); } L.splice(0, L.length, ...L.filter(r => r[0] !== "3"), ...readFileSync(moveFile, "utf8").split("\n").filter(l => l && !l.startsWith("#")).map(l => l.split("\t"))); }
 const famW = new Set(F.fam.map(f => f[0])); // 创始人 2026-12-17 定所有词都出题以后，原来只在词频表处理的词（「词」）如果在题库里也一样处理
 const inBank = r => r[2] !== "词" || famW.has(r[1]), inBook = r => r[2] !== "题";
 const oneW = new Set(L.filter(r => r[0] === "1").map(r => r[1]));
@@ -81,7 +85,7 @@ for (const lv of touched) {
   rows.forEach((x, i) => { const r = (lv - 1) * 1000 + (n > 1000 ? Math.floor(i * 1000 / n) + 1 : i + 1); if (x.f) x.f[1] = r; else x.o[1] = r; });
 }
 F.fam.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)); O.oos.sort((a, b) => a[1] - b[1]);
-F.mislevel = { by: "wordgo/tools/apply-mislevel.mjs", zero: n0, one: n1, two: two.length, three: THREE.filter(inBank).length };
+F.mislevel = { by: "wordgo/tools/apply-mislevel.mjs", ...(process.env.FREQ ? { freq: FREQ } : {}), zero: n0, one: n1, two: two.length, three: THREE.filter(inBank).length };
 
 // ===== 词频表 =====
 const row = new Map(B.rows.map(r => [r[0], r]));
@@ -109,7 +113,7 @@ for (const [, w, , base] of ONE.filter(inBook)) {
 B.rows = B.rows.filter(r => !dead.has(r[0]));
 for (const [, w, , lv] of THREE.filter(inBook)) { const r = row.get(w); if (!r) throw new Error("词频表里没有 " + w); if (!(+lv >= 1 && +lv < r[1])) throw new Error(w + " 新级别不对"); r[1] = +lv; key.get(r).lv = +lv; b3++; }
 B.rows.sort((a, b) => { const x = key.get(a), y = key.get(b); return x.lv - y.lv || x.rk - y.rk || (x.w < y.w ? -1 : 1); });
-B.mislevel = { by: "wordgo/tools/apply-mislevel.mjs", one: b1, two: b2, three: b3 };
+B.mislevel = { by: "wordgo/tools/apply-mislevel.mjs", ...(process.env.FREQ ? { freq: FREQ } : {}), one: b1, two: b2, three: b3 };
 
 writeFileSync(new URL("data/en-families.json", root), JSON.stringify(F));
 writeFileSync(new URL("data/en-families-oos.json", root), JSON.stringify(O));

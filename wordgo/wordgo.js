@@ -321,6 +321,12 @@ function conf(L = curLang) {
 }
 // 每日新词上限（#73）：默认不限。新字段 dailyCap（空 = 不限），旧字段 dailyMax 不再读，这样已有用户也都变成不限，旧版本照常读 dailyMax
 const dayCap = c => (c.dailyCap > 0 ? c.dailyCap : Infinity);
+// 英语词频标准（创始人 2026-12-17）：英国（BNC）/ 美国（COCA）/ 英美平均。只有英语有；存在 wgconf.freq，跟账号同步。
+// 选哪种就读哪一套数据：学习词典的名次 en-rank.json 的那一列，题库 en-families.<f>.json、en-families-oos.<f>.json，词频表 en-fam.<f>.json（数据线程生成）
+const FREQS = ["uk", "us", "avg"], FREQ_DEF = "avg";
+const FREQ_NAME = { uk: $t("FREQ_NAME.uk"), us: $t("FREQ_NAME.us"), avg: $t("FREQ_NAME.avg") }; // 设置页的分段按钮
+const FREQ_ONB = { uk: [$t("FREQ_ONB.uk"), "BNC"], us: [$t("FREQ_ONB.us"), "COCA"], avg: [$t("FREQ_ONB.avg"), "BNC + COCA"] }; // 新语言引导的选项
+const freqNow = () => (FREQS.includes(conf("en").freq) ? conf("en").freq : FREQ_DEF);
 // 自适应学习强度：一轮新词中「不认识」的比例达到该值就停止（「模糊」算半个），且至少 2 个不认识
 const MODES = { low: $t("MODES.k1kffm"), mid: $t("MODES.k0b7cu"), high: $t("MODES.k0pk6g") };
 const STOP_AT = { low: 0.2, mid: 0.3, high: 0.5 };
@@ -358,10 +364,14 @@ const dictPromises = {};
 function loadDict(L = curLang) {
   const dict = dicts[L] ||= newDict();
   return dictPromises[L] ||= (async () => {
+    const F = L === "en" ? (dict.freq = freqNow()) : null;
     const get404 = r => { if (r.status === 404) return null; if (!r.ok) throw new Error($t("get404.k1xsl7") + r.status + "）"); return r.json(); };
-    const [d, f, fm] = await Promise.all([fetch(`data/${L}.json`).then(get404), fetch(`data/${L}-fake.json`).then(get404), L === "en" ? fetch("data/en-fam.json").then(get404).catch(() => null) : null]);
+    const [d, f, fm] = await Promise.all([fetch(`data/${L}.json`).then(get404), fetch(`data/${L}-fake.json`).then(get404), L === "en" ? fetch(`data/en-fam.${F}.json`).then(get404).catch(() => null) : null]);
+    const rk = L === "en" && d ? await fetch("data/en-rank.json").then(get404) : null; // 三种词频的名次，行顺序同 en.json
     if (!d) { Object.assign(dict, { missing: true, ready: true, pools: C.BANDS.map(() => []), pop: V2.population(C.BANDS.map(() => [])) }); return; }
-    for (const [w, ph, mean, tags, rank, pos, forms, hz] of d.rows) {
+    const rc = rk ? rk.cols.indexOf(F) : -1; if (rk && (rc < 0 || rk.rows.length !== d.rows.length)) throw new Error($t("loadDict.rank"));
+    for (const [i, [w, ph, mean, tags, rank0, pos, forms, hz]] of d.rows.entries()) {
+      const rank = rk ? rk.rows[i][rc] || rank0 : rank0;
       const e = { w, ph, mean: C.normPos(mean).replace(/\.{3,}/g, "…"), tags, rank, pos, forms: forms ? forms.split(" ") : [], hz: hz || "" };
       dict.byWord.set(w, e); dict.list.push(e);
       for (const fm of e.forms) { if (!dict.forms.has(fm)) dict.forms.set(fm, []); dict.forms.get(fm).push(w); }
@@ -383,6 +393,13 @@ function loadDict(L = curLang) {
     dict.ready = true;
   })().catch(e => { delete dictPromises[L]; throw e; });
 }
+// 换了词频（本机设置里改的，或别的设备同步来的）：英语词库、题库按新词频重新读
+function freqReset() {
+  delete dictPromises.en; delete bankPromises.en; delete banks.en;
+  dicts.en = newDict(); if (curLang === "en") dict = dicts.en;
+  knownCache = null; wordsCache.clear();
+}
+const freqStale = () => !!dicts.en?.freq && dicts.en.freq !== freqNow();
 // 词库外的词、短语：用单词本里写的释义 / 刷题 App 单词本里的释义 / 例句里 AI 给的意思
 function customMeaning(w) {
   for (const c of wgcList()) { const m = c.data.m || {}; for (const k in m) if (normWord(k) === w && m[k]) return m[k]; }
@@ -1741,6 +1758,7 @@ function needOnboard(L = curLang) {
   return true;
 }
 const onb = { step: 0, a: null, stop: null };
+const onbSteps = L => (L === "en" ? 5 : 4);
 // 考试选项的编号：不用显示文字拼（显示文字随界面语言变，存下的回答会对不上）；日语三个 N3 靠第 3 项区分，其余日语编号本来就不随语言变
 const exId = (L, x) => x[2] || (L === "ja" ? x[0] + x[1] : x[0]);
 // 日语界面不出中国的考试（创始人 2026-12-17 卡片定）
@@ -1910,18 +1928,20 @@ function onbView(g) {
   document.body.dataset.page = onb.step === 0 ? "hello" : "onb"; applyChrome();
   if (onb.step === 0) { helloView(g); return; }
   const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEFG"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
-  const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="${$t("head.k0hk66")}">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 25}%"></div></div><button class="ghost small onb-skip">${$t("head.k0gce9")}</button></div>`;
+  const N = onbSteps(L); // 英语多一题：词频标准（创始人 2026-12-17）
+  const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="${$t("head.k0hk66")}">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 100 / N}%"></div></div><button class="ghost small onb-skip">${$t("head.k0gce9")}</button></div>`;
   let body = "";
   if (onb.step === 1) body = `<h2>${$t("onbView.k04rgm", { Lz })}</h2>${ONB_LEVELS.map(([t, s], i) => opt(i, t, typeof s === "string" ? s : s[L], A.level === i)).join("")}`;
   else if (onb.step === 2) body = `<h2>${$t("onbView.k0v9zs", { Lz })}</h2><p class="muted small">${$t("onbView.k0pw0g")}</p>${ONB_GOALS.map(([k, t, s], i) => opt(i, t, s, A.goals.includes(k)) + (k === "exam" && A.goals.includes("exam") ? `<div class="onb-exams">${onbExams(L).map(x => { const id = exId(L, x); return `<button class="chip${A.exams.includes(id) ? " on" : ""}" data-ex="${esc(id)}">${esc(x[1])}</button>`; }).join("")}</div>` : "")).join("")}<button id="onb-next" class="big">${$t("onbView.k04nmr")}</button>`;
   else if (onb.step === 3) body = `<h2>${$t("onbView.k0chxb")}</h2>${ONB_TIME.map(([n, t, s], i) => opt(i, t, s, A.time === n)).join("")}`;
-  else body = `<h2>${$t("onbView.k1dh5q")}</h2>${ONB_STAGE.map((t, i) => opt(i, t, "", A.stage === i)).join("")}`;
+  else if (onb.step === 4) body = `<h2>${$t("onbView.k1dh5q")}</h2>${ONB_STAGE.map((t, i) => opt(i, t, "", A.stage === i)).join("")}`;
+  else body = `<h2>${$t("onbView.freq")}</h2>${FREQS.map((k, i) => opt(i, FREQ_ONB[k][0], FREQ_ONB[k][1], A.freq === k)).join("")}`;
   // 每题最后一项「以后再说」：不回答这一题，直接到下一题（#121）
-  const later = opt(onb.step === 1 ? ONB_LEVELS.length : onb.step === 2 ? ONB_GOALS.length : onb.step === 3 ? ONB_TIME.length : ONB_STAGE.length, $t("later.k0cots"), "", false, "data-later").replace('class="onb-opt', 'class="onb-opt onb-later');
+  const later = opt(onb.step === 1 ? ONB_LEVELS.length : onb.step === 2 ? ONB_GOALS.length : onb.step === 3 ? ONB_TIME.length : onb.step === 4 ? ONB_STAGE.length : FREQS.length, $t("later.k0cots"), "", false, "data-later").replace('class="onb-opt', 'class="onb-opt onb-later');
   if (onb.step === 2) body = body.replace('<button id="onb-next"', later + '<button id="onb-next"'); else body += later;
   V().innerHTML = `<div class="onb">${head}${body}</div>`;
-  const next = () => { if (onb.step >= 4) return onbFinish(g); onb.step++; onbView(g); };
-  const clear = () => { if (onb.step === 1) A.level = null; if (onb.step === 2) { A.goals = []; A.exams = []; } if (onb.step === 3) A.time = null; if (onb.step === 4) A.stage = null; };
+  const next = () => { if (onb.step >= N) return onbFinish(g); onb.step++; onbView(g); };
+  const clear = () => { if (onb.step === 1) A.level = null; if (onb.step === 2) { A.goals = []; A.exams = []; } if (onb.step === 3) A.time = null; if (onb.step === 4) A.stage = null; if (onb.step === 5) A.freq = null; };
   // 右上「跳过」：跳过全部问题，直接进主页（已答的照用，没答的按默认）
   $(".onb-skip").onclick = () => onbFinish(g);
   $(".onb-back")?.addEventListener("click", () => { onb.step--; onbView(g); });
@@ -1932,7 +1952,8 @@ function onbView(g) {
     if (onb.step === 1) { A.level = i; setTimeout(next, 120); }
     else if (onb.step === 2) { const k = ONB_GOALS[i][0]; A.goals = A.goals.includes(k) ? A.goals.filter(x => x !== k) : [...A.goals, k]; if (k === "exam" && !A.goals.includes("exam")) A.exams = []; onbView(g); }
     else if (onb.step === 3) { A.time = ONB_TIME[i][0]; setTimeout(next, 120); }
-    else { A.stage = i; setTimeout(next, 120); }
+    else if (onb.step === 4) { A.stage = i; setTimeout(next, 120); }
+    else { A.freq = FREQS[i]; setTimeout(next, 120); }
     b.classList.add("on");
   };
   $("#onb-next")?.addEventListener("click", next);
@@ -1944,7 +1965,9 @@ function onbFinish(g) {
   const tag = exam || (A.level != null ? ONB_LEVEL_BOOK[L][A.level] : null);
   const rec = !!tag || A.time != null;
   const book = bookById("tag:" + (tag || ONB_DEFAULT_BOOK[L])) ? "tag:" + (tag || ONB_DEFAULT_BOOK[L]) : DEF_BOOK[L];
-  setConf({ book, round: A.time || 10, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, rec, at: Date.now() } });
+  const freq = L === "en" && A.freq ? { freq: A.freq } : {}; // 没选（以后再说、跳过）不写，按默认 FREQ_DEF
+  setConf({ book, round: A.time || 10, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, rec, at: Date.now() } });
+  if (freq.freq && freqStale()) freqReset();
   onb.a = null; onb.step = 0;
   if (g === view.gen) replaceHash("#/");
 }
@@ -2081,7 +2104,7 @@ function loadBank(L = curLang) {
     const dict = await loadDict(L).then(() => dicts[L]);
     let items, rep = null, levelN = null;
     if (L === "en") {
-      const r = await fetch("data/en-families.json"); if (!r.ok) throw new Error($t("loadBank.k08yrp") + r.status + "）");
+      const r = await fetch(`data/en-families.${dict.freq}.json`); if (!r.ok) throw new Error($t("loadBank.k08yrp") + r.status + "）");
       const F = await r.json(); rep = F.rep || {}; levelN = F.levelN || null;
       items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0 }));
     } else {
@@ -2092,6 +2115,7 @@ function loadBank(L = curLang) {
     if (!items.length) throw new Error($t("loadBank.k18whj"));
     const bank = V21.makeBank(items, levelN); bank.hash = fnv(items.map(x => x.w + ":" + x.r).join("|"));
     bank.itemOf = L === "en" ? (w => bank.by.get(rep[w] || w) || null) : (w => bank.by.get(w) || null);
+    if (dicts[L] !== dict) return bank; // 下载期间换了词频：这份题库不留
     return (banks[L] = bank);
   })().catch(e => { delete bankPromises[L]; throw e; });
 }
@@ -2099,7 +2123,8 @@ const bankNow = () => banks[curLang] || null;
 // 「按教育体系分段」：词所在的最低一级考试标签（没有标签的排最后）
 const eduGroup = w => { const t = dict.byWord.get(w)?.tags || 0; for (let i = 0; i < 16; i++) if (t & (1 << i)) return i; return 99; };
 // 记录（wgv v:3）
-const v3Tests = (L = curLang) => { const pre = idOf("wgv", L, ""); return all("wgv").filter(it => it.id.startsWith(pre) && it.data?.v === 3 && Number.isFinite(it.data.est)).map(it => it.data).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0) || String(b.testId).localeCompare(String(a.testId))); };
+// 英语只算当前词频下的记录（换词频后重新摸底，创始人 2026-12-17）；加这个选项之前的记录算默认的英美平均
+const v3Tests = (L = curLang) => { const pre = idOf("wgv", L, ""), f = L === "en" ? freqNow() : null; return all("wgv").filter(it => it.id.startsWith(pre) && it.data?.v === 3 && Number.isFinite(it.data.est) && (!f || (it.data.freq || FREQ_DEF) === f)).map(it => it.data).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0) || String(b.testId).localeCompare(String(a.testId))); };
 const bookHash = id => fnv(bookWords(id).join("\n"));
 // 记录 → scorer 用的完整结果（段的范围、词库测试的单位归属按当前词库重算；词库变了就不能用）
 function recFull(rec, anyBank = false) {
@@ -2127,7 +2152,7 @@ function basisFor(bookId) {
 }
 function testRec(cur, res) {
   const ri = V21.reuseInfo(cur.T), line = ([w, o, t]) => w + "\t" + o + "\t" + t; // 进阶算进了基础测试的题：obs 只存进阶自己出的题，基础的那些另存 pre（不在作答情况里显示）
-  return { ...(ri ? { pv: ri, base: cur.baseId || null, pre: V21.preLog(cur.T).map(line).join("\n") } : {}), v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
+  return { ...(ri ? { pv: ri, base: cur.baseId || null, pre: V21.preLog(cur.T).map(line).join("\n") } : {}), v: 3, testId: cur.testId, kind: cur.kind, alg: V21.ALGORITHM, bank: cur.bank.hash, ...(curLang === "en" ? { freq: freqNow() } : {}), book: cur.book || null, bh: cur.book ? bookHash(cur.book) : null, grouped: !!cur.grouped,
     startedAt: cur.startedAt, completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total,
     segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]) /* 第 5 项 = 这一级出过几题（0 = 推算；旧记录没有这一项） */, units: res.units ? res.units.map(u => [u.last, u.N, u.p]) : null, th: res.th, cv: res.cv,
     guess: res.guess, fast: res.fastShare, n: res.n, used: res.used, unsure: res.unsure, sec: res.sec,
@@ -2920,7 +2945,7 @@ const TIER_DESC = { 保守: $t("TIER_DESC.k1ru2e"), 均衡: $t("TIER_DESC.k1uk0k
 // 仅在英语去除页有题库外的词时加载。首次离线缺表时仍可使用原题库，下次进来重试。
 async function loadRemovalLookup(bank, members) {
   if (!bank.removalLookup) {
-    const r = await fetch("data/en-families-oos.json");
+    const r = await fetch(`data/en-families-oos.${dicts.en.freq}.json`);
     if (!r.ok) throw new Error($t("loadRemovalLookup.k1jdhr"));
     const { oos } = await r.json();
     if (!Array.isArray(oos)) throw new Error($t("loadRemovalLookup.k0nj45"));
@@ -3296,6 +3321,11 @@ const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_KEEP = 800;
 const goKey = (L = curLang) => lsKey("wg_go", L, ownerKey());
 let go = null;
 function goSave() { if (go) writeLS(goKey(go.lang), go); }
+// 换了词频：摸底和估词汇量从头来，以前那套词频下的作答不再用来算词汇量（创始人 2026-12-17 卡片）；学过的词、错词复习照旧
+function goFreqCheck() {
+  if (go.lang !== "en" || (go.freq || FREQ_DEF) === freqNow()) return;
+  Object.assign(go, { freq: freqNow(), phase: null, elog: [], alog: [], sinceEval: 0, evalN: 0, prm: null, baseId: null, phaseAt: null }); go.T = null; go.Tfor = null; goSave();
+}
 function goLoad() {
   const s = readLS(goKey());
   if (!s.v || s.owner !== ownerKey() || s.lang !== curLang) return { v: 1, owner: ownerKey(), lang: curLang, seed: (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.random() * 2 ** 32) >>> 0, phase: null, elog: [], alog: [], seen: {}, wrong: {}, gno: 0, grp: null, sinceEval: 0, ansX: {} };
@@ -3409,6 +3439,7 @@ async function goView(g) {
   const bank = bankNow();
   if (!go || go.owner !== ownerKey() || go.lang !== curLang) go = goLoad();
   if (go.bank && go.bank !== bank.hash && (go.phase === "basic" || go.phase === "adv")) { go.phase = null; go.elog = []; go.T = null; } // 题库换了：摸底做到一半的那一步重来；已经摸完底的不重新摸底（曲线用最近一条记录的，见 goCurve）
+  goFreqCheck();
   go.bank = bank.hash;
   Object.defineProperty(go, "r", { value: C.rng((go.seed ^ (go.alog.length * 2654435761)) >>> 0 || 1), enumerable: false, writable: true, configurable: true });
   if (!go.phase) { go.phaseAt = Date.now(); go.phase = goRecent("adv", bank) ? "edge" : goRecent("basic", bank) ? "adv" : "basic"; goParams(bank); goSave(); }
@@ -3650,7 +3681,8 @@ async function settingsView(g, sub) {
   const c = conf();
   const aiReset = () => { gen.err = ""; gen.noKey = false; gen.failed.clear(); zh.failed.clear(); notes.failed.clear(); };
   if (sub === "study") {
-    V().innerHTML = `<div class="card">\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k18uwz")}</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>\n      <label>${$t("settingsView.k1bt8b")}</label>\n      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}\n      <label>${$t("settingsView.k1vdkx")}</label>\n      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>\n      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>${$t("settingsView.k15ree")}</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}\n    </div>\n    <div class="card">\n      <label>${$t("settingsView.k1x51k")}</label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k11ml0")}</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k1wm6z")}</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>\n      <label>${$t("settingsView.k091cj")}</label>\n      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}\n    </div>`;
+    const freqCard = curLang === "en" ? `<div class="card plan"><div class="ui-field"><div class="ui-field-label">${$t("settingsView.freq")}</div>${segHTML("st-freq", freqNow(), FREQS.map(k => [k, FREQ_NAME[k]]), $t("settingsView.freq"))}</div></div>` : "";
+    V().innerHTML = `${freqCard}<div class="card">\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k18uwz")}</span><input type="checkbox" role="switch" id="ai-on" ${settings.keyMode !== "off" ? "checked" : ""}></label>\n      <label>${$t("settingsView.k1bt8b")}</label>\n      ${qtypeKeys().map(k => [k, QTYPES[k]]).map(([k, q]) => `<label class="chk" data-press="switch"><span>${esc(q.name)}</span><input type="checkbox" role="switch" data-q="${k}" ${c.qtypes?.[k] !== false ? "checked" : ""}></label>`).join("")}\n      <label>${$t("settingsView.k1vdkx")}</label>\n      <select id="maxextra">${[0, 1, 2].map(v => `<option value="${v}" ${c.maxExtra === v ? "selected" : ""}>${v}</option>`).join("")}</select>\n      ${knownInfo().idx ? "" : `<label class="chk" data-press="switch"><span>${$t("settingsView.k15ree")}</span><input type="checkbox" role="switch" id="skipinf" ${c.skipInferred ? "checked" : ""}></label>`}\n    </div>\n    <div class="card">\n      <label>${$t("settingsView.k1x51k")}</label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k11ml0")}</span><input type="checkbox" role="switch" id="st-zh" ${settings.showZh !== false ? "checked" : ""}></label>\n      <label class="chk" data-press="switch"><span>${$t("settingsView.k1wm6z")}</span><input type="checkbox" role="switch" id="st-gloss" ${settings.showGloss !== false ? "checked" : ""}></label>\n      <label>${$t("settingsView.k091cj")}</label>\n      ${CARD_PARTS.map(([k, t]) => `<label class="chk" data-press="switch"><span>${esc(t)}</span><input type="checkbox" role="switch" data-show="${k}" ${settings["show" + k] !== false ? "checked" : ""}></label>`).join("")}\n    </div>`;
     $$("input[data-q]").forEach(i => i.onchange = () => {
       const q = { ...(conf().qtypes || {}) }; $$("input[data-q]").forEach(j => { q[j.dataset.q] = j.checked; });
       if (!qtypeKeys().some(k => q[k] !== false)) { toast($t("onchange.k14awr")); i.checked = true; return; }
@@ -3659,6 +3691,7 @@ async function settingsView(g, sub) {
     on("#ai-on", "onchange", e => { settings.keyMode = e.target.checked ? "inherit" : "off"; saveSettings(); aiReset(); if (e.target.checked) topUp(); });
     on("#maxextra", "onchange", e => setConf({ maxExtra: +e.target.value }));
     on("#skipinf", "onchange", e => setConf({ skipInferred: e.target.checked }));
+    if ($("#st-freq")) bindSeg($("#st-freq"), v => { if (v === freqNow()) return; setConf({ freq: v }); freqReset(); });
     const setS = patch => { Object.assign(settings, patch); saveSettings(); applyDisplay(); };
     on("#st-zh", "onchange", e => { setS({ showZh: e.target.checked }); if (e.target.checked) fillZh(); });
     on("#st-gloss", "onchange", e => setS({ showGloss: e.target.checked }));
@@ -3730,6 +3763,7 @@ async function route() {
   const dec = s => { try { return decodeURIComponent(s); } catch { return s; } };
   try {
     if (!booted) { setTop(null); loading(); return; }
+    if (freqStale()) freqReset();
     if (locked && !(view.name === "settings" && (!arg || arg === "account"))) { lockedView(); return; }
     switch (view.name) {
       case "test": await testView(g, arg); break;
