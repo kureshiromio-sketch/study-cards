@@ -102,15 +102,21 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
 { const first = sampleCells(2, l => (l < 5 ? 0 : 3), 41); const { items } = play(first, 10, w => (lv(w) < 5 ? 0 : 3), 42); const learn = items.filter(x => !x.probe);
   const order = learn.every((x, i) => { const prev = learn.slice(0, i).filter(y => cellOf(y.w) === cellOf(x.w) && y.cl === x.cl).at(-1); return !prev || rk(prev.w) < rk(x.w); });
   ok("G21 学习词在一格里从最常用的没出过的词往下出", order && learn.length > 60); }
-{ const first = sampleCells(2, l => (l < 5 ? 0 : 3), 51); const S = A.build(bank, first); const r = C.rng(5); const g = { k: 6, bad: 5, probeAt: [7, 8] }; const xs = []; for (let k = 6; k < 10; k++) { g.k = k; xs.push(A.pick(S, g, r)); }
+{ // 学习词是过了最初 200 道题才出的（不到 200 道时那一段全是边界题），所以这几项用已有 288 道的作答查
+  const four = (S, seed) => { const r = C.rng(seed), g = { k: 6, bad: 5, probeAt: [7, 8] }, xs = []; for (let k = 6; k < 10; k++) { g.k = k; xs.push(A.pick(S, g, r)); } return xs; };
+  const first = sampleCells(3, l => (l < 5 ? 0 : 3), 51); const S = A.build(bank, first), xs = four(S, 5);
   const l0 = Math.floor(S.est * A.GO.skip / CELL); // 学习词跳过的格子数：词汇量 × GO.skip，按格往下取整（这里词汇量将近 5,000，跳过前 1,000 名）
-  ok("G22 一组里没答对的已经到 5 个：剩下的不出边界题，出基本都认识的词；从跳过的那一截后面第一格里最常用的没出过的词出，不出 the、and 这种最前面的词", l0 >= 4 && xs.every(x => x && !x.probe && cellOf(x.w) === l0 && x.w === S.at(l0, 0).open[0]), `跳过前 ${l0 * CELL} 名；出的 ${xs.map(x => `${x.w} ${rk(x.w)}${x.probe ? "边" : ""}`).join()}`);
+  // 把「摸底那一段全部测词汇量」关掉（probeFill: false）、还不到 200 道时：到了 5 个，原来定好的边界题位置（第 8、9 个）也不出边界题
+  const S2 = A.build(bank, sampleCells(2, l => (l < 5 ? 0 : 3), 51), { prm: { ...A.GO, probeFill: false } }), ys = four(S2, 5), l2 = Math.floor(S2.est * A.GO.skip / CELL);
+  const notFull = A.pick(S2, { k: 7, bad: 0, probeAt: [7, 8] }, C.rng(5)); // 同一个位置，没到 5 个时是边界题
+  ok("G22 一组里没答对的已经到 5 个：剩下的出基本都认识的词；从跳过的那一截后面第一格里最常用的没出过的词出，不出 the、and 这种最前面的词（「全部测词汇量」关掉、不到 200 道时，到了 5 个也不再出边界题）", first.size >= 206 && l0 >= 4 && xs.every(x => x && !x.probe && x.t === A.GO.tMin && cellOf(x.w) === l0 && x.w === S.at(l0, 0).open[0])
+    && S2.first.size + 3 <= A.GO.probeUntil && notFull && notFull.probe === 1 && l2 >= 4 && ys.every(x => x && !x.probe && cellOf(x.w) === l2 && x.w === S2.at(l2, 0).open[0]), `跳过前 ${l0 * CELL} 名；出的 ${xs.map(x => `${x.w} ${rk(x.w)}${x.probe ? "边" : ""}`).join()}；关掉时 ${ys.map(x => `${x.w} ${rk(x.w)}${x.probe ? "边" : ""}`).join()}`);
   // 跳过的那一截以外都出完了：回头出前面的；词汇量很小的人不跳
   const done = new Map(first); for (const it of bank.list) if (rk(it.w) > 500 && !done.has(it.w)) done.set(it.w, lv(it.w) < 5 ? 0 : 3);
   const back = A.pick(A.build(bank, done), { k: 9, bad: 5, probeAt: [] }, C.rng(5));
-  const weak = A.build(bank, sampleCells(2, (l, w) => (rk(w) <= 500 ? 0 : 3), 52)), y = A.pick(weak, { k: 9, bad: 5, probeAt: [] }, C.rng(5));
+  const weak = A.build(bank, sampleCells(3, (l, w) => (rk(w) <= 500 ? 0 : 3), 52)), y = A.pick(weak, { k: 9, bad: 5, probeAt: [] }, C.rng(5));
   ok("G28 跳过的那一截以外都出完了：回头出前面的；词汇量只有几百的人不跳，从最常用的词出", back && !back.probe && rk(back.w) <= 500 && y && !y.probe && Math.floor(weak.est * A.GO.skip / CELL) === 0 && cellOf(y.w) === 0, `${back ? back.w + " " + rk(back.w) : "没出"}；词汇量 ${Math.round(weak.est)} 的人出 ${y ? y.w + " " + rk(y.w) : "没出"}`); }
-{ const first = sampleCells(2, l => (l < 5 ? 0 : 3), 61); const S = A.build(bank, first); const x = A.pick(S, { k: 8, bad: 0, probeAt: [] }, C.rng(6));
+{ const first = sampleCells(3, l => (l < 5 ? 0 : 3), 61); const S = A.build(bank, first); const x = A.pick(S, { k: 8, bad: 0, probeAt: [] }, C.rng(6));
   ok("G23 做到后面一个没答对的都没有：换到更靠后的词（不认识的可能更大）", x && !x.probe && x.lv >= 5, `${x.lv + 1} 级`); }
 { const first = sampleCells(2, (l, w, r) => (r() < Math.max(0, 0.95 - l * 0.09) ? 0 : 3), 71); const S = A.build(bank, first); const r = C.rng(7); const hit = {}; for (let i = 0; i < 400; i++) { const x = A.pick(S, { k: 0, bad: 0, probeAt: [0] }, r); hit[x.lv] = (hit[x.lv] || 0) + 1; }
   const lvls = Object.keys(hit).map(Number);
@@ -120,22 +126,48 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
   const a = A.startGroup(wide, C.rng(1)), b = A.startGroup(narrow, C.rng(1)), c = A.startGroup(one, C.rng(1));
   ok("G25 边界题一组 2 道，位置在 0～9、不重复；「范围收窄后减到 1 道」这个开关现在没开，打开后才减", a.length === 2 && b.length === 2 && c.length === 1 && A.estimate(narrow).hw <= 500 && [...a, ...b, ...c].every(i => i >= 0 && i < 10) && new Set(a).size === 2, `${A.estimate(wide).hw} / ${A.estimate(narrow).hw}`); }
 { // 边界题只在最初 200 道题里出（创始人 2026-12-18，GO.probeUntil）：题数 = 已有的第一次作答数；这一组第 j 个新词是第「已有 + j + 1」道
-  const base = [...sampleCells(3, l => (l < 5 ? 0 : 3), 91)], at = n => A.build(bank, new Map(base.slice(0, n)));
+  // 这一项查的是把「摸底那一段全部测词汇量」关掉（probeFill: false）时的出法 = 2026-12-18 04:42 那一版：最初 200 道题里一组 2 道边界题。现在用的规则在 G33
+  const oldP = { ...A.GO, probeFill: false };
+  const base = [...sampleCells(3, l => (l < 5 ? 0 : 3), 91)], at = n => A.build(bank, new Map(base.slice(0, n)), { prm: oldP });
   const many = (S, k = 0) => { const out = []; for (let sd = 1; sd <= 60; sd++) out.push(A.startGroup(S, C.rng(sd), k)); return out; };
   const p150 = many(at(150)), p190 = many(at(190)), p195 = many(at(195)), p199 = many(at(199)), p200 = many(at(200)), p260 = many(at(260)), mid = many(at(195), 3), late = many(at(203), 5);
   const two = xs => xs.every(a => a.length === 2 && a[0] < a[1]), below = (xs, n) => xs.every(a => a.every(i => i >= 0 && i < n)), reach = (xs, i) => xs.some(a => a.includes(i));
   const S260 = at(260), x = A.pick(S260, { k: 0, bad: 0, probeAt: A.startGroup(S260, C.rng(1)) }, C.rng(2));
-  const off = many(A.build(bank, new Map(base.slice(0, 260)), { prm: { ...A.GO, probeUntil: 0 } }));
+  const off = many(A.build(bank, new Map(base.slice(0, 260)), { prm: { ...oldP, probeUntil: 0 } }));
   // 位置是以前定的（一组做到一半才换上这条规则）：出题时再把一道关，排到第 200 道以后的位置出学习词
-  const stale = A.pick(S260, { k: 0, bad: 0, probeAt: [0, 5] }, C.rng(3)), S193 = at(195), in1 = A.pick(S193, { k: 2, bad: 0, probeAt: [2, 9] }, C.rng(3)), S202 = at(202), out1 = A.pick(S202, { k: 7, bad: 0, probeAt: [2, 7] }, C.rng(3)), offP = A.pick(A.build(bank, new Map(base.slice(0, 260)), { prm: { ...A.GO, probeUntil: 0 } }), { k: 0, bad: 0, probeAt: [0, 5] }, C.rng(3));
-  ok("G30 边界题只在最初 200 道题里出：已有 150、190 道时一组 2 道、位置 0～9；195 道时 2 道都在前 5 个位置；199 道时只剩 1 道、在第 1 个；200 道起一道都不出，学习词瞄准的「不认识的可能」是 0.4；摸底在一组中间做完（这一组已答 k 个）时位置照整道题数算；以前定的位置排到第 200 道以后的，出题时改出学习词；开关写 0 = 不限",
+  const stale = A.pick(S260, { k: 0, bad: 0, probeAt: [0, 5] }, C.rng(3)), S193 = at(195), in1 = A.pick(S193, { k: 2, bad: 0, probeAt: [2, 9] }, C.rng(3)), S202 = at(202), out1 = A.pick(S202, { k: 7, bad: 0, probeAt: [2, 7] }, C.rng(3)), offP = A.pick(A.build(bank, new Map(base.slice(0, 260)), { prm: { ...oldP, probeUntil: 0 } }), { k: 0, bad: 0, probeAt: [0, 5] }, C.rng(3));
+  const learn150 = A.pick(at(150), { k: 3, bad: 0, probeAt: [2, 7] }, C.rng(3)); // 关掉时：不到 200 道、不在定好的位置上 → 学习词
+  ok("G30 「全部测词汇量」关掉时（probeFill: false）照原来的出法：已有 150、190 道时一组 2 道、位置 0～9；195 道时 2 道都在前 5 个位置；199 道时只剩 1 道、在第 1 个；200 道起一道都不出，学习词瞄准的「不认识的可能」是 0.4；摸底在一组中间做完（这一组已答 k 个）时位置照整道题数算；以前定的位置排到第 200 道以后的，出题时改出学习词；开关写 0 = 不限",
     A.GO.probeUntil === 200 && two(p150) && below(p150, 10) && reach(p150, 9) && two(p190) && below(p190, 10) && reach(p190, 9) && two(p195) && below(p195, 5) && reach(p195, 4) && p199.every(a => a.length === 1 && a[0] === 0) && p200.every(a => !a.length) && p260.every(a => !a.length)
     && two(mid) && below(mid, 8) && reach(mid, 7) && two(late) && below(late, 2) && x && !x.probe && x.t === 0.4 && two(off) && reach(off, 9)
-    && stale && !stale.probe && stale.t === 0.4 && in1 && in1.probe === 1 && out1 && !out1.probe && offP && offP.probe === 1, `195 道：${JSON.stringify(p195.slice(0, 4))}，199 道：${JSON.stringify(p199[0])}，260 道后学习词瞄准 ${x?.t}`); }
-{ // 从一道题都没答过开始连做 26 组：边界题全部落在最初 200 道题里
+    && stale && !stale.probe && stale.t === 0.4 && in1 && in1.probe === 1 && out1 && !out1.probe && offP && offP.probe === 1 && learn150 && !learn150.probe, `195 道：${JSON.stringify(p195.slice(0, 4))}，199 道：${JSON.stringify(p199[0])}，260 道后学习词瞄准 ${x?.t}`); }
+{ // 摸底那一段全部用来测词汇量（创始人 2026-12-18 卡片选「全部用来测词汇量」，GO.probeFill）：最初 200 道题以内的位置全是边界题，过了才出学习词
+  const base = [...sampleCells(3, l => (l < 5 ? 0 : 3), 91)], at = n => A.build(bank, new Map(base.slice(0, n)));
+  const noRnd = () => { throw new Error("定位置不该用随机数"); }, seq = n => Array.from({ length: n }, (_, i) => i), eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const sg = (n, k = 0) => A.startGroup(at(n), noRnd, k);
+  // 位置：已有 150、190 道 → 10 个全是；195 道 → 头 5 个；199 道 → 头 1 个；200 道起没有；摸底在一组中间做完（这一组已答 k 个）时照整道题数算
+  const posOk = eq(sg(0), seq(10)) && eq(sg(150), seq(10)) && eq(sg(190), seq(10)) && eq(sg(195), seq(5)) && eq(sg(199), [0]) && eq(sg(200), []) && eq(sg(260), []) && eq(sg(195, 3), seq(8)) && eq(sg(203, 5), seq(2)) && eq(sg(207, 7), []);
+  // 出题：还在最初 200 道以内的位置一定是边界题，不看传进来的位置（做到一半才换上这条规则时，原来定的是 2 个位置），也不看这一组已经错了几个
+  const S150 = at(150); let allP = true, nP = 0;
+  for (const k of [0, 3, 6, 9]) for (const bad of [0, 5, 9]) for (const probeAt of [[], [2, 7], seq(10)]) { const x = A.pick(S150, { k, bad, probeAt }, C.rng(1 + k * 7 + bad)); nP++; if (!x || x.probe !== 1) allP = false; }
+  // 跨过第 200 道的那一组（已有 195 道）：头 5 个是边界题，后 5 个是学习词
+  const first = new Map(base.slice(0, 195)), r = C.rng(8), g = { k: 0, bad: 0, probeAt: A.startGroup(at(195), noRnd) }, flags = [];
+  for (let k = 0; k < 10; k++) { g.k = k; const x = A.pick(A.build(bank, first), g, r); flags.push(x.probe ? 1 : 0); const o = lv(x.w) < 5 ? 0 : 3; first.set(x.w, o); if (o) g.bad++; }
+  // 这一组后面的学习词照整组「没答对的 3～5 个」来调：前面的边界题已经错了 5 个 → 出基本都认识的词；一个都没错 → 出难一些的
+  const S200 = at(200), easy = A.pick(S200, { k: 5, bad: 5, probeAt: [] }, C.rng(4)), hard = A.pick(S200, { k: 5, bad: 0, probeAt: [] }, C.rng(4));
+  // 过了 200 道：以前定的位置不算数，10 个全是学习词，瞄准的「不认识的可能」是 0.4
+  const S260 = at(260), after = [[0, 0], [5, 2], [9, 4]].map(([k, bad]) => A.pick(S260, { k, bad, probeAt: [0, 5, 9] }, C.rng(3)));
+  // 「只在最初 200 道题出」写 0（不限）时这个开关不起作用：照一组 2 道
+  const noCut = A.startGroup(A.build(bank, new Map(base.slice(0, 150)), { prm: { ...A.GO, probeUntil: 0 } }), C.rng(1));
+  ok("G33 摸底那一段全部用来测词汇量：最初 200 道题以内的位置全是边界题（已有 150、190 道时 10 个，195 道时头 5 个，199 道时头 1 个，摸底在一组中间做完时照整道题数算），不看原来定的位置，也不看这一组已经错了几个；跨过第 200 道的那一组后面出学习词，照整组 3～5 个没答对来调；200 道起一道边界题都不出",
+    A.GO.probeFill === true && A.GO.probeUntil === 200 && posOk && allP && nP === 36 && flags.join("") === "1111100000"
+    && easy && !easy.probe && easy.t === A.GO.tMin && hard && !hard.probe && hard.t >= 0.6 && hard.t <= A.GO.tMax
+    && after.every(x => x && !x.probe && x.t === 0.4) && noCut.length === 2,
+    `位置 ${posOk}，${nP} 次出题全是边界题 ${allP}，跨 200 道的一组 ${flags.join("")}，后面的学习词瞄准 ${easy?.t} / ${hard?.t}，过了 200 道 ${after.map(x => x?.t).join()}`); }
+{ // 从一道题都没答过开始连做 26 组：前 200 道全是边界题，第 201 道起全是学习词
   const know = w => Math.max(0.02, 1 / (1 + Math.exp((rk(w) - 5200) / 900))); const { items, bads } = play(new Map(), 26, (w, r) => (r() < know(w) ? 0 : 3), 95);
-  const pr = items.map((x, i) => (x.probe ? i : -1)).filter(i => i >= 0), early = items.slice(0, 200).filter(x => x.probe).length;
-  ok("G31 从头开始连做 26 组：边界题全在前 200 道里（前 20 组每组最多 2 道），第 21 组起一道都没有", items.length === 260 && pr.length > 20 && pr.length <= 40 && pr.every(i => i < 200) && early === pr.length && items.slice(200).every(x => !x.probe), `边界题 ${pr.length} 道，最后一道是第 ${pr.at(-1) + 1} 道题；各组没答对 ${bads.join("")}`); }
+  const pr = items.map((x, i) => (x.probe ? i : -1)).filter(i => i >= 0), tail = bads.slice(20), mTail = tail.reduce((t, b) => t + b, 0) / tail.length;
+  ok("G31 从头开始连做 26 组：前 200 道（前 20 组）全是边界题，第 21 组起一道都没有，全是学习词，没答对的平均回到 3～5 个", items.length === 260 && pr.length === 200 && pr.every((i, j) => i === j) && items.slice(200).every(x => !x.probe && x.t > 0) && new Set(items.map(x => x.w)).size === 260 && mTail >= 3 && mTail <= 5, `边界题 ${pr.length} 道，最后一道是第 ${pr.at(-1) + 1} 道题；各组没答对 ${bads.join("")}，后 6 组平均 ${mTail.toFixed(2)}`); }
 { // 边界题不加限制（创始人 2026-12-18 卡片选第二项，GO.farShare = 0）。开关还留着：写 0.2 时，认识不到四分之一的地方（GO.far）边界题合起来最多占两成。5,000 名以前全对，5,001～9,000 名四成对，9,001～11,000 名全不认识，再往后没出过题
   const first = new Map([...sampleCells(3, (l, w, r) => (l < 5 ? 0 : l < 9 ? (r() < 0.4 ? 0 : 3) : 3), 91)].filter(([w]) => lv(w) < 11));
   const share = (S, n = 1500) => { const r = C.rng(5); let far = 0; for (let i = 0; i < n; i++) { const x = A.pick(S, { k: 0, bad: 0, probeAt: [0] }, r); if (x.probe && rate(S, rk(x.w), x.cl) < A.GO.far) far++; } return far / n; };
@@ -154,18 +186,19 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
       for (let k = 0; k < A.GO.group; k++) { g.k = k; const x = A.pick(S, g, r); if (!x) { items.push(null); break; } const o = ans(x.w, r); items.push({ ...x, o, r: rk(x.w) }); first.set(x.w, o); if (o !== 0 && o !== 4) g.bad++; S = A.build(bank, first, opt); } }
     return items; };
   const same = (a, b) => a.length === b.length && a.every((x, i) => (x === null ? b[i] === null : b[i] && x.w === b[i].w && x.probe === b[i].probe && x.t === b[i].t));
-  // 1) 不传、null、0：出的词一个不差（三种开头：过了 200 道的、不到 200 道带边界题的、分两类的）
-  const strong = sampleCells(3, l => (l < 14 ? 0 : 3)), mid = sampleCells(1, (l, w, r) => (r() < Math.max(0.02, 1 - l / 8) ? 0 : 3), 7);
+  // 1) 不传、null、0：出的词一个不差（三种开头：过了 200 道的、不到 200 道全是边界题的、做着做着过了 200 道又分两类的）
+  const midF = (l, w, r) => (r() < Math.max(0.02, 1 - l / 8) ? 0 : 3);
+  const strong = sampleCells(3, l => (l < 14 ? 0 : 3)), mid = sampleCells(1, midF, 7), mid2 = sampleCells(2, midF, 7), mid3 = sampleCells(3, midF, 7);
   const ansS = w => (rk(w) <= 14000 ? 0 : 3), ansM = (w, r) => (r() < Math.max(0.02, 1 - lv(w) / 8) ? 0 : 3);
   let idem = true, nId = 0;
-  for (const [first, ans, opt] of [[strong, ansS, {}], [mid, ansM, {}], [mid, ansM, { cls }]]) for (const seed of [3, 11]) { const base = run(first, 6, ans, seed, {}, opt); nId += base.length; for (const ex of [{ maxRank: null }, { maxRank: 0 }, { maxRank: undefined }]) if (!same(base, run(first, 6, ans, seed, ex, opt))) idem = false; }
+  for (const [first, ans, opt] of [[strong, ansS, {}], [mid, ansM, {}], [mid2, ansM, { cls }]]) for (const seed of [3, 11]) { const base = run(first, 6, ans, seed, {}, opt); nId += base.length; for (const ex of [{ maxRank: null }, { maxRank: 0 }, { maxRank: undefined }]) if (!same(base, run(first, 6, ans, seed, ex, opt))) idem = false; }
   // 2) 前 14,000 名都认识的人（已有 300 道，不出边界题）：不限时会出到 10,000 名以后；限 10,000 / 9,900 时学习词全在上限以内，照样一组 10 个
   const free = run(strong, 6, ansS, 5, {}), c10 = run(strong, 6, ansS, 5, { maxRank: 10000 }), c99 = run(strong, 6, ansS, 5, { maxRank: 9900 });
   const beyond = free.filter(x => x && x.r > 10000).length;
   const in10 = c10.length === 60 && c10.every(x => x && !x.probe && x.r <= 10000), in99 = c99.length === 60 && c99.every(x => x && !x.probe && x.r <= 9900);
-  // 3) 边界题不受限：不到 200 道、10 个位置全是边界题、上限 2,000 → 照样抽到 2,000 名以后的词；同一个开头的学习词在 2,000 名以内
-  const pr = run(mid, 3, () => 0, 9, { maxRank: 2000 }, {}, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), ln = run(mid, 3, () => 0, 9, { maxRank: 2000 }, {}, []);
-  const prOk = mid.size < 200 && pr.length === 30 && pr.every(x => x && x.probe === 1) && pr.some(x => x.r > 2000), lnOk = ln.length === 30 && ln.every(x => x && !x.probe && x.r <= 2000);
+  // 3) 边界题不受限：不到 200 道（10 个全是边界题）、上限 2,000 → 照样抽到 2,000 名以后的词；同样答法、过了 200 道的开头，学习词在 2,000 名以内
+  const pr = run(mid, 3, () => 0, 9, { maxRank: 2000 }), ln = run(mid3, 3, () => 0, 9, { maxRank: 2000 });
+  const prOk = mid.size < 170 && pr.length === 30 && pr.every(x => x && x.probe === 1) && pr.some(x => x.r > 2000), lnOk = mid3.size >= 200 && ln.length === 30 && ln.every(x => x && !x.probe && x.r <= 2000);
   // 4) 上限以内没有词可出：返回 null，不往上限以外找；不限时有词
   const far = { can: it => !it.leak && it.r > 3000 }, S4 = A.build(bank, strong, far), g4 = { k: 0, bad: 0, probeAt: [] };
   const none = A.pick(S4, { ...g4, maxRank: 3000 }, C.rng(1)) === null, some = A.pick(S4, g4, C.rng(1)), edge = A.pick(S4, { ...g4, maxRank: 3001 }, C.rng(1));
