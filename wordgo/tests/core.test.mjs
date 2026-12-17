@@ -37,7 +37,8 @@ ok("T09 不足 3 个时如实返回（调用方换题型）", C.pickDistractors(
 
 // ---------- T06 复习 ----------
 let p = C.nextProg(null, 3, 0); ok("T06 第一次认识：间隔 1 天", p.iv === 1 && p.n === 1);
-p = C.nextProg(p, 3, 1); ok("T06 第二次认识：间隔 3 天", p.iv === 3);
+p = C.nextProg(p, 3, 1); ok("T06 第二次认识：复习节点第 1→2 天，间隔 1 天", p.iv === 1 && p.st === 1);
+{ let q = p; for (const iv of [2, 3, 8, 15]) { q = C.nextProg(q, 3, 2); ok(`T06 复习节点：下一间隔 ${iv} 天`, q.iv === iv && !q.ms, JSON.stringify(q)); } q = C.nextProg(q, 3, 3); ok("T06 第 30 天也答对：已掌握", q.ms === 1, JSON.stringify(q)); }
 p = C.nextProg(p, 1, 2); ok("T06 忘了：间隔归零、忘记次数+1", p.iv === 0 && p.lap === 1 && p.due === 2 + 600000);
 
 // ---------- T13 词汇量测验模拟 ----------
