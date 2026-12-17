@@ -7,7 +7,8 @@ let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " + name); } else { fail++; console.log("FAIL " + name + (info ? " — " + info : "")); } };
 const root = new URL("../", import.meta.url);
 const F = JSON.parse(readFileSync(new URL("data/en-families.json", root)));
-const bank = E.makeBank(F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10]] : null, leak: f[11] ? 1 : 0 })), F.levelN);
+const bank = E.makeBank(F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0 })), F.levelN); // 和 wordgo.js 的 loadBank 一样（第 13 列是多出的干扰项）
+const TOP8 = bank.segs.slice(0, 8).reduce((t, s) => t + s.full, 0); // 「前 8,000 名都认识」的人的对照数 = 前 8 级的词族数相加（题库的词族数变了，对照数跟着变，不写死）
 const itemOf = w => bank.by.get(F.rep[w] || w) || null;
 // 模拟作答：前 V 个词族认识（答对），其余按 mode 作答
 function run(kind, seed, V, mode = "honest", opts = {}) {
@@ -146,7 +147,7 @@ const upProbe = (seed, f, opts = {}) => { const T = E.newTest(bank, "basic", { s
   const ra = E.result(bank, a), rb = E.result(bank, b), rc = E.result(bank, c);
   ok("V38 进阶新出法：全对接近上限、全点不认识接近 0、乱点 < 3,000；都不超过 120 题", ra.est > 0.95 * ra.total && rb.est < 100 && rc.est < 3000 && [a, b, c].every(T => T.used <= 120 && E.status(T) === "ok"), `${ra.est} ${rb.est} ${rc.est} | ${[a, b, c].map(T => T.used).join()}`); }
 { const T = runBy("adv", 360, L => (L <= 8 ? 0 : 3), { midEst: 8100, startLv: 5 }); const R = E.result(bank, T), G = T.vst.m.groups;
-  ok("V39 宽段：段里各级用整段合起来的认识率，n = 这一段出过的题数；没有作废重测的级", G.length >= 1 && G.every(ls => new Set(ls.map(l => R.segs[l - 1].p)).size === 1 && new Set(ls.map(l => R.segs[l - 1].n)).size === 1) && T.segs.every(u => !u.re) && Math.abs(R.est - 7900) < 300, `${JSON.stringify(G)} ${R.est}`); }
+  ok("V39 宽段：段里各级用整段合起来的认识率，n = 这一段出过的题数；没有作废重测的级", G.length >= 1 && G.every(ls => new Set(ls.map(l => R.segs[l - 1].p)).size === 1 && new Set(ls.map(l => R.segs[l - 1].n)).size === 1) && T.segs.every(u => !u.re) && Math.abs(R.est - TOP8) < 300, `${JSON.stringify(G)} ${R.est} 对照 ${TOP8}`); }
 { const T = E.newTest(bank, "adv", { seed: 370, midEst: 6400, startLv: 3 }); const r = C.rng(379); let it, pp = 0, back = 0, bad = 0, n = 0; // 进度条：界面每题走掉「剩下的 ÷ 预计还剩几题」，预计题数必须 ≥ 1 且不超过离上限的题数
   while ((it = E.next(bank, T)) && n++ < 500) { const left = E.vstLeft(T, bank); if (!(left >= 1 && left <= 120 - T.used)) bad++; const p2 = pp + (100 - pp) / (1 + left); if (p2 < pp) back++; pp = p2; E.answer(bank, T, it, half(Math.ceil(it.r / 1000), r), 3); }
   ok("V40 进阶新出法的进度条：预计还剩的题数一直在 1 和「离 120 题还差几题」之间，进度不回退、最后到 90% 以上", !bad && !back && pp > 90, `${T.used} 题 ${pp.toFixed(1)}% bad=${bad}`); }
@@ -161,9 +162,9 @@ const ownAt = T => { const m = {}; for (const [w] of E.ownLog(T)) { const l = Ma
   const G = new Set(M.groups.flat()), far = T.segs.map((u, i) => i + 1).filter(l => !M.solo.has(l - 1) && !G.has(l));
   ok("V43 没有逐级测的级（宽段和更外面）只按进阶自己出的题算：每级题数 n = 进阶在这一级出的题数（宽段 = 整段出的题数）", far.every(l => R.segs[l - 1].n === (o[l] || 0)) && M.groups.every(ls => ls.every(l => R.segs[l - 1].n === ls.reduce((t, x) => t + (o[x] || 0), 0))), `${far.filter(l => R.segs[l - 1].n !== (o[l] || 0)).join()}`); }
 { const rs = [[410, () => 3], [411, (L, r) => (r() < 0.25 ? 0 : 1)], [412, () => 0]].map(([s, fb]) => reuse(s, fb, sharp8));
-  ok("V44 保护：基础整场点不认识 / 乱点 / 全对，进阶认真答（前 8,000 会）→ 不用基础的题，上限回到 120，结果在 7,900 上下 300 以内，基础的词仍不再出", rs.every(({ Tb, T, R }) => { const bw = new Set(Tb.log.map(x => x[0])); return T.pv.dropped && !T.pv.on && E.preLog(T).length === 0 && E.ownLog(T).length === T.used && T.log.length === T.used && T.n === T.used && T.used <= 120 && Math.abs(R.est - 7900) < 300 && T.log.every(([w]) => !bw.has(w)) && E.reuseInfo(T)[0] === 0; }), rs.map(({ T, R }) => `${T.used} 题 ${R.est} z=${T.pv.z.map(z => z.toFixed(1)).join("/")}`).join(" | ")); }
+  ok("V44 保护：基础整场点不认识 / 乱点 / 全对，进阶认真答（前 8,000 会）→ 不用基础的题，上限回到 120，结果在对照数（前 8 级词族数相加）上下 300 以内，基础的词仍不再出", rs.every(({ Tb, T, R }) => { const bw = new Set(Tb.log.map(x => x[0])); return T.pv.dropped && !T.pv.on && E.preLog(T).length === 0 && E.ownLog(T).length === T.used && T.log.length === T.used && T.n === T.used && T.used <= 120 && Math.abs(R.est - TOP8) < 300 && T.log.every(([w]) => !bw.has(w)) && E.reuseInfo(T)[0] === 0; }), rs.map(({ T, R }) => `${T.used} 题 ${R.est} z=${T.pv.z.map(z => z.toFixed(1)).join("/")}`).join(" | ")); }
 { const rs = []; for (let s = 0; s < 6; s++) rs.push(reuse(420 + s * 2, sharp8, sharp8));
-  ok("V45 基础和进阶答得一致（前 8,000 会）：基础的题照用，进阶 80 题以内，结果在 7,900 上下 300 以内", rs.every(({ T, R }) => T.pv.on && T.used <= 80 && Math.abs(R.est - 7900) < 300), rs.map(({ T, R }) => `${T.used} 题 ${R.est}`).join(" | ")); }
+  ok("V45 基础和进阶答得一致（前 8,000 会）：基础的题照用，进阶 80 题以内，结果在对照数（前 8 级词族数相加）上下 300 以内", rs.every(({ T, R }) => T.pv.on && T.used <= 80 && Math.abs(R.est - TOP8) < 300), rs.map(({ T, R }) => `${T.used} 题 ${R.est}`).join(" | ")); }
 { const Tb = runBy("basic", 430, half), T = E.newTest(bank, "adv", { seed: 431, prev: Tb });
   ok("V46 没有基础结果定中间位置时不沿用作答（照原来从第 1 级逐级测）", !T.pv && T.ans.size === 0 && !T.vst.m && E.reuseInfo(T) === null && E.ownLog(T) === T.log); }
 { const Tb = runBy("basic", 440, half), est = E.result(bank, Tb).est, T = E.newTest(bank, "adv", { seed: 441, midEst: est, prev: Tb }); const r = C.rng(449); let it, pp = 0, back = 0, bad = 0, n = 0;
