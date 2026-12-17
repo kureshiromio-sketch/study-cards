@@ -1509,8 +1509,6 @@ export default {
   "goCards.k0lu2y": "错词",
   // wordgo.js:3465
   "goCards.k0jz65": "继续下一组",
-  // wordgo.js:3443
-  "goSummary.k1p73b": "第 {no} 组答对（共 {length} 题）",
   // wordgo.js:3486
   "draw.k1f421": "错题清单",
   // wordgo.js:3487
@@ -1553,4 +1551,8 @@ export default {
   "info.k108q8": "今天连续答对 {vbOk} / {VB_DAY_OK}",
   // wordgo.js:3672
   "settingsView.k0krld": "学习计划",
+  // wordgo.js:3527
+  "goSummary.k10iej": "第 {no} 组",
+  // wordgo.js:3527
+  "goSummary.k1ote3": "答错 {length} 个",
 };
