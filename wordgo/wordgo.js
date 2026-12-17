@@ -3583,8 +3583,10 @@ function goSummary() {
   doneBurst($(".done-num"), ok); // 只数绿色的答对数
   // 错词右边 ×：点一下变成方框 ×，再点一下移出学习中、不看它的卡；往左滑也直接移出（创始人 2026-12-17）
   const drop = r => { const w = r.dataset.k; remove(vocabCardsOf(w).map(c => c.id)); const k = bad.indexOf(w); if (k >= 0) bad.splice(k, 1);
-    r.style.height = r.offsetHeight + "px"; r.classList.add("gone"); requestAnimationFrame(() => { r.style.height = "0px"; });
-    setTimeout(() => { r.remove(); $$(".go-list .go-i").forEach((x, i) => { x.textContent = i + 1; }); if (!bad.length) $(".go-list")?.remove(); }, 260);
+    // 先 260ms 匀速滑出，再 240ms 收起高度（试玩页定稿，创始人 2026-12-18）
+    r.style.transition = "transform 260ms linear"; r.style.transform = "translateX(-100%)";
+    setTimeout(() => { r.style.transition = ""; r.style.height = r.offsetHeight + "px"; r.classList.add("gone"); requestAnimationFrame(() => { r.style.height = "0px"; }); }, 260);
+    setTimeout(() => { r.remove(); $$(".go-list .go-i").forEach((x, i) => { x.textContent = i + 1; }); if (!bad.length) $(".go-list")?.remove(); }, 520);
     const h = $(".go-bad-h"); if (h) h.textContent = $t("goSummary.k1ote3", { length: bad.length }); }; // 「加入学习中 N 个」跟着移出变少（创始人 2026-12-17）
   const disarm = () => $$(".go-x.armed").forEach(x => { x.classList.remove("armed"); x.closest(".rl-row")?.classList.remove("armed"); x.setAttribute("aria-label", $t("disarm.k0xc1d")); });
   V().onclick = ev => { if (ev.target.closest(".go-x")) { ev.stopPropagation(); return; } // × 的点按在 pointerup 里处理（规格第 6 条）
@@ -3610,14 +3612,14 @@ function goSummary() {
     r.addEventListener("pointermove", e => { if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
       if (!dir) { if (Math.hypot(mx, my) < 8) return; dir = Math.abs(mx) > Math.abs(my) ? "h" : "v"; if (dir === "h") { others(r); r.classList.add("drag"); try { r.setPointerCapture(e.pointerId); } catch {} } }
       if (dir !== "h") return; dx = mx;
-      if (was && dx < 0) { r.style.transform = `translateX(${dx}px)`; vx = (e.clientX - lx) / Math.max(1, e.timeStamp - lt); lx = e.clientX; lt = e.timeStamp; return; } // 保险栓已解开：整行跟手
+      if (was && dx < 0) { r.style.transform = `translateX(${dx}px)`; vx = .6 * ((e.clientX - lx) / Math.max(1, e.timeStamp - lt)) + .4 * vx; lx = e.clientX; lt = e.timeStamp; return; } // 保险栓已解开：整行跟手
       r.style.transform = "";
       const u = (was ? PD : 0) - dx; // 已展开的从「满」开始算
       if (u <= 0) morph(r, 0); else if (u < PD) { morph(r, u / PD); buzz = false; } else { if (!buzz) { buzz = true; try { navigator.vibrate?.(8); } catch {} } morph(r, 1, rubber(u - PD)); } });
     const end = e => { if (x0 === null) return; x0 = null;
       if (!dir) { if (e.type === "pointerup" && onX) { r.dataset.swiped = "1"; setTimeout(() => delete r.dataset.swiped, 50); if (r.classList.contains("armed")) { sfx("click"); drop(r); } else { others(r); settle(r, true); } } return; }
       r.dataset.swiped = "1"; setTimeout(() => delete r.dataset.swiped, 50); r.classList.remove("drag"); if (dir !== "h") return;
-      if (was && dx < 0) { if (-dx > r.offsetWidth * 0.2 || vx < -0.3) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); } else r.style.transform = ""; return; }
+      if (was && dx < 0) { const v = e.timeStamp - lt > 100 ? 0 : vx; if (v < -0.3) { sfx("click"); drop(r); } else r.style.transform = ""; return; } // 只看松手速度，慢拖一半松手弹回
       settle(r, (was ? PD : 0) - dx >= PD * 0.6); };
     r.addEventListener("pointerup", end); r.addEventListener("pointercancel", end); });
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
