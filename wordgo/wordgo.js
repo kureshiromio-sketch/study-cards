@@ -1372,6 +1372,7 @@ const QTYPES = {
     },
   },
   rate: {
+    off: true, // 「认识 / 模糊 / 不认识」自评题暂停（创始人 2026-12-17），只出四选一；代码留着
     name: $t("QTYPES.k1yqt3"),
     render(ctx) {
       ctx.el.innerHTML = `<div class="rate3"><button data-g="3" class="ok">${$t("render.k1bws9")}</button><button data-g="2" class="secondary">${$t("render.k1img9")}</button><button data-g="1" class="danger">${$t("render.k046iw")}</button></div>\n        <div class="row qx"><button class="ghost small" data-x="skip">${$t("render.k0gce9")}</button></div>`;
@@ -1386,10 +1387,10 @@ const QTYPES = {
   },
 };
 // 题型可以只给某些语言（langs）；不属于当前语言的不出、设置里也不列
-const qtypeKeys = () => Object.keys(QTYPES).filter(k => !QTYPES[k].langs || QTYPES[k].langs.includes(curLang));
+const qtypeKeys = () => Object.keys(QTYPES).filter(k => !QTYPES[k].off && (!QTYPES[k].langs || QTYPES[k].langs.includes(curLang)));
 function qtypeOrder() {
   const keys = qtypeKeys(), on = keys.filter(k => conf().qtypes?.[k] !== false);
-  return shuffle(on.length ? on : ["rate"]).concat(keys.filter(k => !on.includes(k)));
+  return shuffle(on.length ? on : keys).concat(keys.filter(k => !on.includes(k)));
 }
 
 // ---------- 朗读 ----------
@@ -3151,7 +3152,7 @@ function showQuiz() {
   { const se = $(".sent-card .sent-en"); se.onclick = () => { if (!$(".sent-card.hide-rt")) say(s ? s.en : x.w, false, se); }; }
   $("#retry-gen")?.addEventListener("click", () => { retryGen(x.w); showCard(); });
   const ctx = { w: x.w, s, el: $("#qbox"), done: (gr, objective, pick) => answered(x, gr, objective, s, my, pick), skip: () => skipWord(x, my) };
-  for (const k of qtypeOrder()) { if (QTYPES[k].render(ctx) !== false) break; }
+  if (!qtypeOrder().some(k => QTYPES[k].render(ctx) !== false)) { ctx.skip(); return; } // 出不了四选一的词这次跳过（自评题已停用）
   if (settings.autoSay && !ctx.noSay) say(s ? s.en : x.w, true);
   // 例句还在生成：先显示单词和题目，生成完且还没作答时换成例句
   const again = () => waitGen().then(() => {
