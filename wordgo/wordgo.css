@@ -1317,3 +1317,37 @@ html[data-theme="dark"] .wv-w .fq { color: #8FB8FF; background: rgba(143,184,255
 .ch-rs .rb .ghost { background: #fff; color: #0F52BA; border: 1.5px solid rgba(20,80,200,.35); }
 .ch-rs .cf { position: absolute; width: 9px; height: 12px; border-radius: 2px; pointer-events: none; z-index: 3; }
 @media (prefers-reduced-motion: reduce) { .ch-rs.go * { animation-duration: 1ms !important; animation-delay: 0s !important; } }
+
+/* 查单词（设计规格 查单词搜索栏/）：主页搜索栏入口 + 全屏搜索层 */
+.est-card.ht2 .ht-search { display: flex; align-items: center; gap: 8px; height: 44px; margin-top: 10px; padding: 0 14px; border-radius: 22px; background: var(--ht-glass); color: var(--ht-s); font-size: 15px; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; transition: background-color 220ms ease-out, transform 220ms ease-out; }
+.est-card.ht2 .ht-search svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.est-card.ht2 .ht-search.is-pressed { background: var(--ht-glass-on); transform: scale(.98); transition-duration: 70ms; transition-timing-function: ease-out; }
+.est-card.ht2 .ht-search + .ht-box { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .est-card.ht2 .ht-search.is-pressed { transform: none; } }
+.wsl { position: fixed; inset: 0; z-index: 25; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: env(safe-area-inset-bottom); animation: wsl-in 200ms ease-out; }
+.wsl.wsl-out { opacity: 0; transition: opacity 200ms ease-out; pointer-events: none; }
+@keyframes wsl-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes wsl-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wsl { animation: wsl-fade 200ms ease-out; } }
+.wsl-top { display: flex; align-items: center; gap: 8px; max-width: 640px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+.wsl-back { flex: none; width: 40px; height: 40px; min-height: 0; margin: 0; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); box-shadow: 0 2px 8px rgba(0,35,102,.12); color: var(--accent); font-size: 28px; line-height: 1; display: grid; place-items: center; }
+html[data-theme="dark"] .wsl-back { box-shadow: none; background: #143A80; color: #fff; }
+.wsl-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px 0 14px; border-radius: 22px; background: var(--card); border: 1.5px solid var(--line); color: var(--muted); box-sizing: border-box; }
+.wsl-box:focus-within { border-color: #1E90FF; }
+.wsl-box svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.wsl-box input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.wsl-box input::-webkit-search-cancel-button { display: none; }
+.wsl-x { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0 0 2px; border: 0; border-radius: 50%; background: var(--line); color: #fff; font-size: 17px; line-height: 1; display: grid; place-items: center; box-shadow: none; }
+.wsl-x[hidden] { display: none; }
+.wsl-list { max-width: 608px; margin: 0 auto; }
+.wsl-list.wsl-has { margin: 12px 16px 16px; background: var(--card); border-radius: 20px; box-shadow: 0 2px 10px rgba(0,35,102,.08); overflow: hidden; }
+@media (min-width: 640px) { .wsl-list.wsl-has { margin-left: auto; margin-right: auto; } }
+html[data-theme="dark"] .wsl-list.wsl-has { box-shadow: none; }
+.wsl-row { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 8px 16px; box-sizing: border-box; border-top: 1px solid var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.wsl-row:first-child { border-top: 0; }
+.wsl-w { font-size: 17px; font-weight: 700; color: var(--text); }
+.wsl-w rt { font-size: 10px; font-weight: 400; color: var(--muted); }
+.wsl-m { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wsl-none { margin-top: 24px; text-align: center; font-size: 14px; color: var(--muted); }
+html[data-skin][data-theme="light"] body[data-page="home"]:has(.est-card.ht2 .ht-search)::before { height: calc(304px + env(safe-area-inset-top)); } /* 主页顶区 252px + 搜索栏 44 + 间距（10，词汇量框上边距 12→10）共 52px：蓝色顶区跟着加高，词汇量框不压到波浪 */
+.wsl .wsl-box input { background: none; border: 0; box-shadow: none; }
