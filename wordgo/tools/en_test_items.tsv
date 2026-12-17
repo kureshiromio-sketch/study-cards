@@ -28,7 +28,7 @@ by	It was done by them.	0	prep. 在…之中|prep. 在…之间|prep. 没有|pre
 she	She is my friend.	0	pron. 他|pron. 他们|pron. 我们|pron. 它|pron. 这，这个|pron. 另一个|pron. 谁|pron. 每个，各自|pron. 没有人|pron. 那，那个
 or	Is it this or that?	0	conj. 但是|conj. 比|conj. 像…一样，按照|conj. 和|conj. 然而|conj. 也不|conj. 如果|conj. 除非|conj. 虽然，尽管|conj. 是否
 as	He did it as I did.	0	conj. 因为，由于|conj. 当…时，每当|conj. 在…之前|conj. 随后，在…后|conj. 如果，假如|conj. 虽然，尽管|conj. 除非，若不|conj. 自从，既然|conj. 直到…才|conj. 无论何处
-what	I asked what they saw.	0	pron. 谁|pron. 哪个|pron. 某些|pron. 某人|pron. 每个人|pron. 我自己|pron. 他们自己|pron. 她|pron. 它|pron. 我们
+what	I asked what they saw.	1	pron. 谁|pron. 哪个|pron. 某些|pron. 某人|pron. 每个人|pron. 我自己|pron. 他们自己|pron. 她|pron. 它|pron. 我们
 go	They will go now.	0	v. 反应|v. 滴下|v. 放弃，抛弃|v. 争夺，攀爬|v. 布道，说教|v. 理解，有共鸣|v. 享受，喜欢|v. 往往，倾向|v. 原谅|v. 奉献，题献
 can	He can do it.	0	aux. 必须|aux. 应该|aux. 敢|aux. 将，要不要|v. 妨碍|v. 担心|aux. 可以，可能|aux. 需要|v. 想要|v. 试图
 who	I know who it is.	0	pron. 什么|pron. 哪一个|pron. 那，那个|pron. 全部，一切|pron. 这，这个|pron. 另一个|pron. 一些|pron. 许多|pron. 很少数|pron. 几个
@@ -45,8 +45,8 @@ one	I have one of them.	0	num. 七|num. 四|num. 三|num. 二|num. 五|num. 六|
 time	What time is it?	0	n. 颜色|n. 大小，尺寸|n. 性别|n. 语言|n. 材料|n. 类型|n. 角色，作用|n. 例子，实例|n. 力量|n. 惊喜，惊奇
 there	He was there all day.	0	adv. 昨天|adv. 常常|adv. 曾经|adv. 还，尚未|adv. 作为替代|adv. 几乎|adv. 外出，在外|adv. 离开，脱下|adv. 一起|adv. 在旁边
 year	It was one year.	0	n. 小时|n. 分钟|n. 公里|n. 英寸|n. 英镑|n. 米|n. 英亩|n. 加仑|n. 美元（口语）|n. 一步，步骤
-so	It was so big.	0	adv. 几乎，差不多|adv. 依旧，照旧|adv. 已经，早已|adv. 终于，最后|adv. 通常，往往|adv. 猛地，倏地|adv. 明显，清楚|adv. 只是，仅仅|adv. 一直，始终|adv. 同样，也
-think	We think it works.	0	v. 知道，了解|v. 希望，期望|v. 说，讲|v. 担心，害怕|v. 听说，听到|v. 发现，找到|v. 同意，赞成|v. 看见，看到|v. 发誓，保证|v. 假装，装作
+so	It was so big.	1	adv. 几乎，差不多|adv. 依旧，照旧|adv. 已经，早已|adv. 终于，最后|adv. 通常，往往|adv. 猛地，倏地|adv. 明显，清楚|adv. 只是，仅仅|adv. 一直，始终|adv. 同样，也
+think	We think it works.	1	v. 知道，了解|v. 希望，期望|v. 说，讲|v. 担心，害怕|v. 听说，听到|v. 发现，找到|v. 同意，赞成|v. 看见，看到|v. 发誓，保证|v. 假装，装作
 when	We left when it ended.	0	conj. 虽然|conj. 如果|conj. 直到|conj. 自…以来|conj. 但是|conj. 因为|conj. 以免，唯恐|conj. 除非|conj. 或者|conj. 和
 which	They asked about which.	0	pron. 这，这个|pron. 那，那个|pron. 每个，各自|pron. 另一个|pron. 一个也没有|pron. 任何，一些|pron. 她|pron. 你，你们|pron. 他|pron. 没有人
 some	They had some more.	0	pron. 很少数|pron. 许多|pron. 没有东西|pron. 没有人|pron. 一个也没有|pron. 另一个|pron. 什么|pron. 哪一个|pron. 两者都|pron. 这，这个
@@ -59,10 +59,10 @@ see	They will see the house.	0	v. 毁坏|v. 翻新|v. 装饰|v. 进入|v. 评估
 come	The people began to come.	0	v. 迁徙，移居|v. 祈祷|v. 逃跑|v. 聚集|v. 喊叫|v. 逗留，徘徊|v. 受苦，遭受|v. 笑|v. 挨饿|v. 希望
 could	He said we could.	0	aux. 可能|aux. 将，会|aux. 应该|aux. 敢|aux. 必须|aux. 需要|v. 拒绝|v. 试图|v. 假装|v. 打算
 now	We can do it now.	0	adv. 仍然|adv. 较少|adv. 足够地|adv. 一起|adv. 最终|adv. 在这里|adv. 快地|adv. 今晚|adv. 已经|adv. 正确地
-than	She came earlier than he did.	0	conj. 因为|conj. 如果|conj. 虽然|conj. 除非|conj. 当…时|conj. 自从|conj. 既然|conj. 只要|conj. 一旦|conj. 而
+than	She came earlier than he did.	1	conj. 因为|conj. 如果|conj. 虽然|conj. 除非|conj. 当…时|conj. 自从|conj. 既然|conj. 只要|conj. 一旦|conj. 而
 like	It was like him.	0	prep. 在…上方|prep. 在…周围|prep. 在…下面|prep. 在…旁边|prep. 在…里面|prep. 在…后面|prep. 靠近|prep. 在…下方|prep. 没有|prep. 和…一起
 other	He took the other.	0	pron. 全部，一切|pron. 两者都|pron. 那，那个|pron. 这，这个|pron. 很少数|pron. 许多|pron. 每个，各自|pron. 没有东西|pron. 几个|pron. 哪一个
-how	I do not know how.	0	adv. 何时，几时|adv. 在哪里，哪儿|adv. 为什么，缘何|adv. 从何处，自何处|adv. 那时，当时|adv. 每当，每逢|adv. 处处，到处|adv. 究竟，到底|adv. 因而，故而|adv. 然而，不过
+how	I do not know how.	1	adv. 何时，几时|adv. 在哪里，哪儿|adv. 为什么，缘何|adv. 从何处，自何处|adv. 那时，当时|adv. 每当，每逢|adv. 处处，到处|adv. 究竟，到底|adv. 因而，故而|adv. 然而，不过
 then	We did it then.	0	adv. 一起|adv. 独自地|adv. 正确地|adv. 现在|adv. 最终|adv. 不久，很快|adv. 也|adv. 相当|adv. 足够地|adv. 因此
 two	I have two of them.	0	num. 三|num. 四|num. 五|num. 六|num. 七|num. 八|num. 十|num. 九|num. 二十|num. 十二
 more	He did it more.	0	adv. 快地|adv. 很好地|adv. 独自地|adv. 直接地|adv. 完全地|adv. 足够地|adv. 一起|adv. 太|adv. 然后|adv. 尤其
@@ -121,12 +121,12 @@ most	She was most kind.	0	adv. 较少|adv. 相当|adv. 更多|adv. 不|adv. 几�
 another	I would like another.	0	pron. 一些|pron. 那，那个|pron. 许多|pron. 它|pron. 两者都|pron. 每个，各自|pron. 哪一个|pron. 全部，一切|pron. 没有东西|pron. 一个也没有
 much	I did not like it much.	0	adv. 完全地，彻底|adv. 当时，那时|adv. 以前，从前|adv. 也，同样|adv. 不过，可是|adv. 一直，始终|adv. 立刻，马上|adv. 起初，一开始|adv. 稍后，随后|adv. 一点也，丝毫
 family	He had a family.	0	n. 王冠|n. 玩具|n. 自行车|n. 腰带|n. 钥匙|n. 面具，口罩|n. 动机|n. 刀|n. 香肠|n. 创伤
-own	It was her own.	0	pron. 别的，其他的|pron. 每个，每人|pron. 全部，所有|pron. 许多，大量|pron. 一些，若干|pron. 几个，数个|pron. 两者都|pron. 任何，随便|pron. 大多数|pron. 没有，毫无
+own	It was her own.	1	pron. 别的，其他的|pron. 每个，每人|pron. 全部，所有|pron. 许多，大量|pron. 一些，若干|pron. 几个，数个|pron. 两者都|pron. 任何，随便|pron. 大多数|pron. 没有，毫无
 leave	They will leave soon.	0	v. 攀登，爬|v. 碰撞|v. 和解，调和|v. 联合|v. 猜|v. 改善，提高|v. 聊天|v. 升起，上升|v. 跳|v. 替换
 put	They will put it.	0	v. 煮沸|v. 打破，弄坏|v. 拖|v. 包，裹|v. 建造，竖立|v. 吹|v. 恢复，修复|v. 切，割|v. 递送|v. 抢夺
 old	He was very old.	0	adj. 暴力的|adj. 著名的|adj. 强大的|adj. 不耐烦的|adj. 生病的|adj. 活跃的|adj. 胖的|adj. 痛苦的，悲惨的|adj. 明智的|adj. 自豪的
 while	We talked while they worked.	0	conj. 在…之前|conj. 一旦，只要|conj. 因为，由于|conj. 直到|conj. 虽然，尽管|conj. 但是，然而|conj. 以便，为了|conj. 或者，要不|conj. 于是，所以|conj. 除非
-mean	She did not mean it.	0	v. 看见|v. 偷走|v. 听见|v. 触摸|v. 写下|v. 读过|v. 画出|v. 拿走|v. 做过|v. 发现
+mean	She did not mean it.	1	v. 看见|v. 偷走|v. 听见|v. 触摸|v. 写下|v. 读过|v. 画出|v. 拿走|v. 做过|v. 发现
 keep	She will keep the money.	0	v. 准予，同意给予|v. 偿还，报答|v. 藏|v. 寻求|v. 拒绝|v. 获得|v. 拿，取|v. 闻到|v. 倚靠|v. 烧
 student	We talked about the student.	0	n. 图画|n. 冲突|n. 蛋糕|n. 梦|n. 入侵|n. 租约|n. 修辞，花言巧语|n. 困境，两难|n. 离婚|n. 现象
 why	Why did you go?	0	adv. 何时|adv. 在哪里|adv. 如何|adv. 每当|adv. 处处|adv. 不知怎地|adv. 从何处|adv. 向何处|adv. 究竟，到底|adv. 不管怎样
@@ -143,7 +143,7 @@ talk	The children began to talk.	0	v. 玩|v. 跑|v. 尖叫|v. 拍手，鼓掌|v.
 where	He asked where it was.	0	adv. 何时，几时|adv. 怎样，如何|adv. 为什么，缘何|adv. 是否，是不是|adv. 究竟，到底|adv. 多久，多长|adv. 多远，多遥远|adv. 多大，多少|adv. 多快，多迅速|adv. 多高，多高大
 turn	It began to turn.	0	v. 爬行，悄悄移动|v. 繁荣，茁壮成长|v. 退休|v. 拆下，使分离|v. 解决|v. 同时发生，一致|v. 撤回，取出|v. 结合|v. 巩固，合并|v. 擦亮
 problem	It was a big problem.	0	n. 房子|n. 惊喜|n. 城市|n. 机会|n. 变化|n. 成功|n. 家庭|n. 差异|n. 损失|n. 晚会
-every	They came every day.	0	art. 这，此|art. 那，彼|art. 某，某些|art. 另外，其他|art. 任何，任意|art. 次，下|art. 同，同样|art. 首，头|art. 末，最后|art. 前，先前
+every	They came every day.	1	art. 这，此|art. 那，彼|art. 某，某些|art. 另外，其他|art. 任何，任意|art. 次，下|art. 同，同样|art. 首，头|art. 末，最后|art. 前，先前
 start	He will start the work.	0	v. 继续|v. 庆祝|v. 得到|v. 登记，注册|v. 宣布|v. 怀疑，猜想|v. 拥抱，欣然接受|v. 分享|v. 分析|v. 抓住，没收
 hand	We looked at the hand.	0	n. 蝴蝶|n. 棺材|n. 武器|n. 别墅|n. 厨房|n. 蛋|n. 橙子|n. 架子|n. 门|n. 圆顶
 might	I might go there.	0	aux. 必须，一定|aux. 应该，应当|aux. 将要，将会|aux. 能，能够|aux. 最好，不妨|aux. 不得不，只好|aux. 不必，用不着|aux. 过去常常|aux. 宁愿，宁可|aux. 敢，胆敢
@@ -203,7 +203,7 @@ book	She had a book.	0	n. 裙子|n. 柠檬|n. 气球|n. 毛巾|n. 篮子|n. 洋�
 eye	He hurt his eye.	0	n. 下巴，颌|n. 耳朵|n. 手指|n. 脚|n. 手臂|n. 脖子|n. 胸部|n. 大腿|n. 胃，肚子|n. 肩膀
 job	We talked about the job.	0	n. 天气，气候|n. 比赛，竞赛|n. 价格，价钱|n. 新闻，消息|n. 假期，休假|n. 食物，饭菜|n. 房子，住宅|n. 政治，政局|n. 音乐，乐曲|n. 健康，保健
 word	It was a word.	0	n. 技能|n. 感觉，轰动|n. 规则|n. 阶段|n. 命令|n. 策略，战术|n. 冲动|n. 例外|n. 调查|n. 零
-though	It was good, though small.	0	conj. 和|conj. 而|conj. 如果|conj. 因为|conj. 当…时|conj. 除非|conj. 只要|conj. 或者|conj. 所以|conj. 既然
+though	It was good, though small.	1	conj. 和|conj. 而|conj. 如果|conj. 因为|conj. 当…时|conj. 除非|conj. 只要|conj. 或者|conj. 所以|conj. 既然
 business	He had a business.	0	n. 家庭|n. 报纸|n. 步枪|n. 钢笔，笔|n. 肿瘤|n. 王冠|n. 球棒，蝙蝠|n. 滑雪板|n. 动机|n. 创伤
 four	I have four of them.	0	num. 三|num. 六|num. 九|num. 八|num. 十|num. 五|num. 二|num. 七|num. 一|num. 三十
 issue	It was a big issue.	0	n. 进步，前进|n. 震惊|n. 家庭，一家人|n. 帝国|n. 费用，开支|n. 基础|n. 损失|n. 事件，活动|n. 蒸汽|n. 图画
@@ -233,12 +233,12 @@ often	It was often good.	0	adv. 非常|adv. 相当|adv. 最少，最不|adv. 也
 yet	Have you finished yet?	0	adv. 已经，早已|adv. 终于，最后|adv. 再次，又|adv. 刚刚，方才|adv. 那么，那样|adv. 完全，彻底|adv. 很快，不久|adv. 独自，单独|adv. 今天，今日|adv. 一起，共同
 line	We looked at the line.	0	n. 菜单|n. 洋葱|n. 专辑，相册|n. 海豚|n. 牛|n. 公寓|n. 香蕉|n. 坑|n. 圆顶|n. 信
 end	It was the end.	0	n. 开始，起点|n. 顶部，山顶|n. 底部，底层|n. 中间，当中|n. 故事，传说|n. 原因，理由|n. 问题，难题|n. 一半，半数|n. 整体，全部|n. 答案，回答
-among	It was among the others.	0	prep. 除…以外|prep. 没有…|prep. 反对…|prep. 超过…|prep. 靠近…|prep. 和…一起|prep. 像…|prep. 高于…|prep. 沿着…|prep. 朝向…
+among	It was among the others.	1	prep. 除…以外|prep. 没有…|prep. 反对…|prep. 超过…|prep. 靠近…|prep. 和…一起|prep. 像…|prep. 高于…|prep. 沿着…|prep. 朝向…
 ever	Did they ever go there?	0	adv. 已经|adv. 不久，很快|adv. 一起|adv. 仍然|adv. 几乎|adv. 也许|adv. 现在|adv. 常常|adv. 也|adv. 非常
 stand	He had to stand all day.	0	v. 等|v. 说话，谈话|v. 漂浮|v. 交流，沟通|v. 下沉|v. 询问，打听|v. 读|v. 挣扎，奋斗|v. 煮沸|v. 摇动，颤抖
 bad	It was very bad.	0	adj. 硬的，难的|adj. 便宜的|adj. 干的|adj. 受欢迎的|adj. 活泼的，生动的|adj. 脆的|adj. 微弱的，模糊的|adj. 现代的|adj. 随便的，休闲的|adj. 珍贵的
 lose	They will lose the money.	0	v. 预期，期待|v. 花费|v. 找到，发现|v. 隐藏|v. 添加|v. 需要|v. 分配|v. 扣除|v. 抓住，没收|v. 返回，归还
-however	It was old. However, it was good.	0	adv. 因此|adv. 此外|adv. 例如|adv. 同样|adv. 否则|adv. 总之|adv. 也许|adv. 事实上|adv. 最终|adv. 于是
+however	It was old. However, it was good.	1	adv. 因此|adv. 此外|adv. 例如|adv. 同样|adv. 否则|adv. 总之|adv. 也许|adv. 事实上|adv. 最终|adv. 于是
 member	He was a member.	0	n. 公爵|n. 反叛者|n. 官僚|n. 人质|n. 教练|n. 战士，勇士|n. 乘客|n. 对手|n. 迷，爱好者|n. 魔鬼
 pay	We will pay the man.	0	v. 赞助，发起|v. 救|v. 回答|v. 释放|v. 支持，赞同|v. 批准，赞成|v. 允许|v. 提名|v. 打猎|v. 检查
 law	It was the law.	0	n. 猎物|n. 情况|n. 部门|n. 结论|n. 后者|n. 基础|n. 边缘|n. 轮子|n. 手套|n. 外套
@@ -264,16 +264,16 @@ idea	It was a good idea.	0	n. 选择|n. 尝试|n. 机会|n. 经历|n. 决定|n. 
 kid	He was a kid.	0	n. 天才|n. 王子|n. 战士，勇士|n. 矿工|n. 伯爵|n. 圣人|n. 外交官|n. 奴隶|n. 乘客|n. 上校
 body	We talked about the body.	0	n. 法庭，裁判所|n. 灾难|n. 音乐会|n. 重量|n. 建筑，建筑学|n. 计划，方案|n. 惩罚，罚款|n. 悖论，矛盾|n. 工业，行业|n. 人口普查
 nothing	He had nothing then.	0	pron. 这，这个|pron. 那，那个|pron. 全部，一切|pron. 它|pron. 很少数|pron. 另一个|pron. 两者都|pron. 什么|pron. 每个，各自|pron. 一些
-ago	She left two days ago.	0	adv. 之后，随后|adv. 现在，目前|adv. 最近，近来|adv. 很快，不久|adv. 终于，最后|adv. 已经，早已|adv. 仍然，依旧|adv. 从未，绝不|adv. 经常，常常|adv. 偶尔，有时
+ago	She left two days ago.	1	adv. 之后，随后|adv. 现在，目前|adv. 最近，近来|adv. 很快，不久|adv. 终于，最后|adv. 已经，早已|adv. 仍然，依旧|adv. 从未，绝不|adv. 经常，常常|adv. 偶尔，有时
 lead	They will lead us.	0	v. 监控，监测|v. 疏散，撤离|v. 指责，控告|v. 保护，遮挡|v. 护送，陪同|v. 登记，注册|v. 感染，传染|v. 警告|v. 喂|v. 任命
 understand	She will understand the problem.	0	v. 解决|v. 突出，强调|v. 重复|v. 克服，战胜|v. 控制，阻止|v. 宣布|v. 改变，改造|v. 练习|v. 连接，联系|v. 反射，反映
-whether	We will see whether it works.	0	conj. 一旦|conj. 直到|conj. 每当|conj. 只要|conj. 既然|conj. 除非|conj. 万一|conj. 虽然|conj. 因为|conj. 以便
+whether	We will see whether it works.	1	conj. 一旦|conj. 直到|conj. 每当|conj. 只要|conj. 既然|conj. 除非|conj. 万一|conj. 虽然|conj. 因为|conj. 以便
 watch	Do not watch it.	0	v. 打开|v. 打碎|v. 拉|v. 扔|v. 撕破|v. 提到|v. 踢|v. 锁上|v. 弄弯，弯曲|v. 破坏，宠坏
-together	They both went together.	0	adv. 迅速地|adv. 缓慢地|adv. 悄悄地|adv. 独自地|adv. 稍后|adv. 先前|adv. 徒步地|adv. 匆匆地|adv. 欣然地|adv. 私下地
+together	They both went together.	1	adv. 迅速地|adv. 缓慢地|adv. 悄悄地|adv. 独自地|adv. 稍后|adv. 先前|adv. 徒步地|adv. 匆匆地|adv. 欣然地|adv. 私下地
 follow	They will follow him.	0	v. 教育|v. 给…洗澡，沐浴|v. 逃脱|v. 克服，战胜|v. 剃（须）|v. 说服|v. 使气馁，劝阻|v. 听|v. 商议，协商|v. 油漆，粉刷
 parent	She is a parent.	0	n. 同事|n. 建筑师|n. 会计师|n. 兽医|n. 教授|n. 运动员|n. 名人|n. 乐观主义者|n. 捐赠者|n. 寡妇
 stop	Please stop it now.	0	v. 数，计算|v. 擦掉，抹去|v. 解释|v. 惩罚|v. 系牢，扣紧|v. 油炸，煎|v. 打破，弄坏|v. 扩大，膨胀|v. 舔|v. 提到
-face	She had a face.	0	n. 手|n. 嘴|n. 鼻子|n. 心|n. 耳朵|n. 眼睛|n. 肩膀|n. 牙齿|n. 头发|n. 手臂
+face	She had a face.	1	n. 手|n. 嘴|n. 鼻子|n. 心|n. 耳朵|n. 眼睛|n. 肩膀|n. 牙齿|n. 头发|n. 手臂
 public	It was a public one.	0	adj. 过去的|adj. 温暖的|adj. 身体的|adj. 无聊的|adj. 有效的|adj. 确定的|adj. 谦虚的，适度的|adj. 松的，宽松的|adj. 硬的，僵硬的|adj. 具体的，特定的
 already	He has already left.	0	adv. 刚刚|adv. 终于|adv. 最近|adv. 大概|adv. 突然|adv. 悄悄地|adv. 永远|adv. 再次|adv. 匆忙地|adv. 偶尔
 speak	The man began to speak.	0	v. 跳舞|v. 哭泣|v. 咳嗽|v. 微笑|v. 唱歌|v. 呼吸|v. 睡觉|v. 奔跑|v. 站起|v. 叹气
@@ -325,13 +325,13 @@ appear	The man did not appear.	0	v. 行动|v. 呼吸|v. 读|v. 进餐|v. 爱|v. 
 buy	He tried to buy the house.	0	v. 看，观看|v. 藏|v. 翻新，整修|v. 卖|v. 想象|v. 抓住，领会|v. 使隔热，使绝缘|v. 逮捕|v. 赞助，发起|v. 强加，征收
 probably	He will probably come.	0	adv. 不久，很快|adv. 总是|adv. 今天|adv. 仍然|adv. 尤其|adv. 轻轻地|adv. 正确地|adv. 明天|adv. 最终|adv. 已经
 human	It was a human problem.	0	adj. 公司的|adj. 军事的|adj. 财政的|adj. 当地的|adj. 遗传的，基因的|adj. 生态的|adj. 慢性的，长期的|adj. 审美的，美学的|adj. 轻微的|adj. 视觉的
-wait	Please wait for me here.	0	v. 祈祷|v. 工作|v. 做饭|v. 投票|v. 唱歌|v. 跳舞|v. 微笑|v. 鼓掌|v. 哭泣|v. 开门
+wait	Please wait for me here.	1	v. 祈祷|v. 工作|v. 做饭|v. 投票|v. 唱歌|v. 跳舞|v. 微笑|v. 鼓掌|v. 哭泣|v. 开门
 serve	They will serve it.	0	v. 煮，烹饪|v. 吃，食用|v. 买，购买|v. 卖，出售|v. 洗，清洗|v. 切，切开|v. 烤，烘焙|v. 保存，保留|v. 分享，共享|v. 打开，开启
 market	We talked about the market.	0	n. 气候|n. 离婚|n. 营救|n. 鬼|n. 毒药|n. 大学|n. 网络|n. 比率|n. 飓风|n. 议程
 die	It began to die.	0	v. 微笑|v. 烧|v. 吹|v. 繁荣，茂盛|v. 组装，集合|v. 继续|v. 取消|v. 鞭打|v. 救|v. 说话
 send	He will send the money.	0	v. 借|v. 得到|v. 放弃|v. 买得起|v. 看|v. 钦佩，欣赏|v. 欺骗，作弊|v. 取来|v. 背叛，出卖|v. 建立
 expect	They will expect the money.	0	v. 需要|v. 隐藏|v. 找到，发现|v. 花费|v. 添加|v. 返回，归还|v. 扣除|v. 分配|v. 抓住，没收|v. 丢失
-sense	She had some sense.	0	n. 耐心，忍耐|n. 勇气，胆量|n. 幽默，诙谐|n. 才能，天赋|n. 力量，权力|n. 机会，时机|n. 自尊，尊严|n. 希望，期望|n. 经验，经历|n. 抱负，志向
+sense	She had some sense.	1	n. 耐心，忍耐|n. 勇气，胆量|n. 幽默，诙谐|n. 才能，天赋|n. 力量，权力|n. 机会，时机|n. 自尊，尊严|n. 希望，期望|n. 经验，经历|n. 抱负，志向
 build	The town will build it soon.	0	v. 拆除|v. 修理|v. 购买|v. 出售|v. 租用|v. 关闭|v. 拥有|v. 检查|v. 清理|v. 毁坏
 stay	They will all stay.	0	v. 爆炸|v. 出现，发生|v. 消失|v. 干预，介入|v. 后悔|v. 拜访，参观|v. 幸存|v. 摆姿势|v. 传播，蔓延|v. 回响，回荡
 fall	The old man began to fall.	0	v. 飞|v. 咕哝，含糊地说|v. 轻声笑|v. 呻吟，抱怨|v. 叹气|v. 沉思|v. 源自|v. 布道，说教|v. 停留，待|v. 增加，繁殖，乘
@@ -357,7 +357,7 @@ perhaps	Perhaps it was him.	0	adv. 然而|adv. 最终|adv. 然后|adv. 现在|ad
 late	It was very late.	0	adj. 严峻的，冷酷的|adj. 相似的|adj. 傻的|adj. 朴素的，简单的|adj. 浅的，肤浅的|adj. 农村的|adj. 大声的|adj. 潮湿的|adj. 便宜的|adj. 现代的
 hard	It was quite hard.	0	adj. 窄的|adj. 热的|adj. 非凡的，特别的|adj. 昂贵的|adj. 严峻的，冷酷的|adj. 敌对的，有敌意的|adj. 污秽的，恶臭的|adj. 美味的|adj. 荒唐的|adj. 苦的
 field	We went to the field.	0	n. 大教堂|n. 法院|n. 博物馆|n. 水池，游泳池|n. 校园|n. 城镇|n. 度假胜地|n. 酒吧|n. 车站|n. 食品杂货店
-else	Let us go somewhere else.	0	adv. 附近，近旁|adv. 远处，遥远|adv. 外面，户外|adv. 里面，室内|adv. 楼上，往楼上|adv. 楼下，往楼下|adv. 国外，海外|adv. 前面，向前|adv. 后面，向后|adv. 对面，那边
+else	Let us go somewhere else.	1	adv. 附近，近旁|adv. 远处，遥远|adv. 外面，户外|adv. 里面，室内|adv. 楼上，往楼上|adv. 楼下，往楼下|adv. 国外，海外|adv. 前面，向前|adv. 后面，向后|adv. 对面，那边
 pass	They will pass the house.	0	v. 给…保险|v. 装饰|v. 做广告|v. 翻新|v. 毁坏|v. 看见|v. 进入|v. 忽视，疏忽|v. 包围|v. 偷
 sell	He tried to sell the house.	0	v. 买|v. 修理|v. 投资|v. 翻新，整修|v. 包围|v. 使隔热，使绝缘|v. 想象|v. 爱|v. 借|v. 修改
 major	It was a major one.	0	adj. 浅的，肤浅的|adj. 松的，宽松的|adj. 兼容的，合得来的|adj. 谦虚的，适度的|adj. 壮丽的，宏大的|adj. 明显的，不同的|adj. 骇人的，糟透的|adj. 密集的，浓密的|adj. 无罪的，天真的|adj. 闲置的，懒惰的
@@ -373,7 +373,7 @@ drug	They talked about drugs.	0	n. 策略，战略|n. 荣誉，荣幸|n. 妥协�
 light	We looked at the light.	0	n. 云，云彩|n. 地图，图表|n. 星星，明星|n. 雨，雨水|n. 灰尘，尘土|n. 影子，阴影|n. 山峰，山顶|n. 河流，溪水|n. 钟，时钟|n. 画，画像
 voice	It was his voice.	0	n. 责任，职责|n. 最喜爱的人或物|n. 证词|n. 配偶|n. 职业，使命感|n. 遗产|n. 意图|n. 名字|n. 堂兄弟姐妹，表亲|n. 命运
 wife	This is my wife.	0	n. 姐妹|n. 女儿|n. 丈夫|n. 爸爸|n. 儿子|n. 兄弟|n. 叔叔，舅舅|n. 祖父，外祖父|n. 阿姨，姑妈|n. 母亲
-whole	She ate the whole thing.	0	adj. 剩余的|adj. 最后的|adj. 同样的|adj. 奇怪的|adj. 唯一的|adj. 巨大的|adj. 昂贵的|adj. 美味的|adj. 可疑的|adj. 腐烂的
+whole	She ate the whole thing.	1	adj. 剩余的|adj. 最后的|adj. 同样的|adj. 奇怪的|adj. 唯一的|adj. 巨大的|adj. 昂贵的|adj. 美味的|adj. 可疑的|adj. 腐烂的
 police	We talked about the police.	0	n. 小偷|n. 国王|n. 法庭，裁判所|n. 温度|n. 事件|n. 工作|n. 离婚|n. 周年纪念日|n. 税|n. 手册，说明书
 mind	They talked about the mind.	0	n. 命运|n. 冒险|n. 议会|n. 混乱|n. 立场，站姿|n. 战斗|n. 期刊，日志|n. 总理，大臣，校长|n. 段落，通道|n. 山顶，顶峰
 pull	Do not pull it.	0	v. 踢|v. 抓，挠|v. 擦，揉|v. 撕破|v. 弄弯，弯曲|v. 打开|v. 打碎|v. 锁上|v. 扔|v. 允许
@@ -399,7 +399,7 @@ join	They will join the group.	0	v. 通知|v. 问候，迎接|v. 教|v. 赞助�
 tax	We talked about the tax.	0	n. 红利，股息|n. 工业，行业|n. 人口|n. 一餐，饭|n. 爱好|n. 影响，效果|n. 小山|n. 学者|n. 冲突|n. 间谍
 position	It was a good position.	0	n. 比赛，竞赛|n. 代理人，特工|n. 设备|n. 账户|n. 体育场|n. 假期|n. 测试|n. 代码，密码|n. 调查|n. 评论，话
 agree	We began to agree.	0	v. 繁荣，茂盛|v. 喊叫|v. 减少|v. 滑动|v. 散步，闲逛|v. 夸大，夸张|v. 重叠|v. 说谎|v. 拖，拉|v. 关上
-especially	I like it, especially in summer.	0	adv. 只是|adv. 至少|adv. 通常|adv. 一直|adv. 仍然|adv. 偶尔|adv. 或许|adv. 大约|adv. 同样|adv. 当然
+especially	I like it, especially in summer.	1	adv. 只是|adv. 至少|adv. 通常|adv. 一直|adv. 仍然|adv. 偶尔|adv. 或许|adv. 大约|adv. 同样|adv. 当然
 record	We looked at the record.	0	n. 骨头|n. 岩石|n. 形状|n. 车库|n. 悬崖|n. 小径，踪迹|n. 吉他|n. 烤箱|n. 海豚|n. 别墅
 pick	He will pick a new name.	0	v. 推荐|v. 修改，复习|v. 分析|v. 讲述，叙述|v. 构成，组成|v. 概述，勾勒|v. 离开，出发|v. 粉碎，破碎|v. 问|v. 继承
 wear	They will wear it.	0	v. 吸引，使参与|v. 坚称，断言|v. 欢呼|v. 修剪|v. 反驳，与…矛盾|v. 消除，淘汰|v. 激励，刺激|v. 促进，使便利|v. 传达，表达|v. 分发，分配
@@ -425,7 +425,7 @@ easy	It was quite easy.	0	adj. 黑暗的|adj. 陡峭的，极薄的|adj. 易碎�
 cost	It was a high cost.	0	n. 温度，体温|n. 速度，速率|n. 标准，水准|n. 收入，进项|n. 噪音，嘈杂|n. 优点，长处|n. 山峰，顶峰|n. 压力，气压|n. 成绩，分数|n. 风险，危险
 figure	What was the figure?	0	n. 危机|n. 结果|n. 理由，原因|n. 目的|n. 动作|n. 费用，代价|n. 速度|n. 甲板|n. 软件|n. 主意，想法
 street	We looked at the street.	0	n. 草坪|n. 地板|n. 港口|n. 太阳|n. 瓶子|n. 潮汐|n. 蛇|n. 坟墓|n. 窗户|n. 宫殿
-either	You can take either one.	0	adj. 每个的|adj. 另外的|adj. 这个的|adj. 那样的|adj. 某些的|adj. 仅有的|adj. 相同的|adj. 哪种的|adj. 没有的|adj. 首位的
+either	You can take either one.	1	adj. 每个的|adj. 另外的|adj. 这个的|adj. 那样的|adj. 某些的|adj. 仅有的|adj. 相同的|adj. 哪种的|adj. 没有的|adj. 首位的
 cover	Please cover it up.	0	v. 挂|v. 砍，切碎|v. 装满|v. 系，捆|v. 扫|v. 撕破|v. 停止|v. 忘记|v. 扔|v. 叫醒，醒来
 quite	It was quite good.	0	adv. 几乎不|adv. 总是|adv. 从不|adv. 然而|adv. 足够地|adv. 一起|adv. 很少|adv. 轻轻地|adv. 太|adv. 刚刚
 picture	We talked about the picture.	0	n. 舞台|n. 行星|n. 目标|n. 逻辑|n. 气味|n. 间谍|n. 气候|n. 线索|n. 餐馆|n. 事故
@@ -448,7 +448,7 @@ draw	They will draw it.	0	v. 抵消，弥补|v. 履行，实现|v. 证明|v. 收
 film	We saw a film.	0	n. 山羊|n. 桥|n. 船|n. 鱼|n. 河|n. 原木|n. 火花|n. 波浪|n. 火车|n. 出租车
 tree	We saw a tree.	0	n. 船|n. 人|n. 马|n. 鱼|n. 鹰|n. 老虎|n. 货车，厢式车|n. 火花|n. 电影|n. 河
 red	She had a red car.	0	adj. 浪漫的|adj. 关闭的|adj. 难以置信的|adj. 国际的|adj. 灵活的，柔韧的|adj. 非常漂亮的|adj. 国内的，家庭的|adj. 双重的|adj. 成熟的|adj. 最近的
-choose	She will choose the red one.	0	v. 购买|v. 出售|v. 清洗|v. 丢掉|v. 偷走|v. 吃掉|v. 画出|v. 修理|v. 借用|v. 涂抹
+choose	She will choose the red one.	1	v. 购买|v. 出售|v. 清洗|v. 丢掉|v. 偷走|v. 吃掉|v. 画出|v. 修理|v. 借用|v. 涂抹
 cause	They will cause it.	0	v. 保护，保存|v. 诊断|v. 承认|v. 欺骗，作弊|v. 谈判，协商|v. 诱惑|v. 混合|v. 编辑|v. 想象|v. 确认，证实
 hair	She had some hair.	0	n. 化妆品，组成|n. 信任，信念|n. 专门知识，技能|n. 优雅|n. 建议，忠告|n. 蔑视|n. 同情|n. 便条，笔记|n. 麻烦|n. 歌词
 window	We looked at the window.	0	n. 树篱|n. 太阳|n. 吉他|n. 蛇|n. 狮子|n. 菜单|n. 手稿|n. 云|n. 信封|n. 渡船
@@ -571,7 +571,7 @@ rock	We looked at the rock.	0	n. 楼梯|n. 礼物|n. 鹿|n. 伤口|n. 票|n. 公
 forget	They will forget the story.	0	v. 传播，蔓延|v. 漏，泄露|v. 收到|v. 享受，喜欢|v. 批准，赞成|v. 指示，教|v. 镇压，抑制|v. 修剪|v. 修改，复习|v. 起诉
 enjoy	They will enjoy the story.	0	v. 购买|v. 宣布|v. 漏，泄露|v. 传播，蔓延|v. 忘记|v. 镇压，抑制|v. 轻拍|v. 包含|v. 停止|v. 讨厌
 cold	It was quite cold.	0	adj. 昂贵的|adj. 奇怪的|adj. 容易的|adj. 热的|adj. 安全的，牢固的|adj. 紧急的|adj. 适当的|adj. 窄的|adj. 甜的|adj. 满的
-final	It was the final day.	0	adj. 第一的|adj. 第二的|adj. 中间的|adj. 唯一的|adj. 特殊的|adj. 重要的|adj. 忙碌的|adj. 漫长的|adj. 寒冷的|adj. 艰难的
+final	It was the final day.	1	adj. 第一的|adj. 第二的|adj. 中间的|adj. 唯一的|adj. 特殊的|adj. 重要的|adj. 忙碌的|adj. 漫长的|adj. 寒冷的|adj. 艰难的
 main	It was the main one.	0	adj. 唯一的|adj. 最好的|adj. 新的|adj. 其他的|adj. 第一的|adj. 便宜的|adj. 旧的|adj. 小的|adj. 同样的|adj. 错误的
 science	She likes science a lot.	0	n. 历史|n. 艺术|n. 运动|n. 戏剧|n. 时尚|n. 演讲|n. 策略，战术|n. 聚会|n. 魅力|n. 力量
 green	The door was green.	0	adj. 窄的|adj. 内部的|adj. 公共的|adj. 关闭的|adj. 当地的|adj. 共同的，联合的|adj. 审美的，美学的|adj. 令人惊异的|adj. 纯的|adj. 异国的，奇异的
@@ -592,7 +592,7 @@ pain	He had some pain.	0	n. 杜松子酒|n. 药|n. 怀疑|n. 尊重|n. 压力|n.
 wide	It was very wide.	0	adj. 大声的|adj. 低的|adj. 陡峭的|adj. 农村的|adj. 快速的|adj. 新鲜的|adj. 重的|adj. 严峻的，冷酷的|adj. 突然的，唐突的|adj. 安全的
 shake	The house began to shake.	0	v. 倒塌，崩溃|v. 熊熊燃烧，闪耀|v. 相信|v. 解释，口译|v. 做饭，烹调|v. 烧|v. 变模糊|v. 游泳|v. 离开|v. 移动
 fly	They began to fly.	0	v. 补偿，赔偿|v. 限制|v. 陪伴|v. 扫描，浏览|v. 骚扰，烦扰|v. 发光，照耀|v. 滚动|v. 居住于，栖息于|v. 油炸，煎|v. 忘记
-manage	He tried to manage it.	0	v. 避免，防止|v. 拒绝，推辞|v. 隐瞒，掩盖|v. 修理，修补|v. 欺骗，蒙骗|v. 忘记，遗忘|v. 忍受，容忍|v. 否认，否定|v. 停止，终止|v. 推迟，延迟
+manage	He tried to manage it.	1	v. 避免，防止|v. 拒绝，推辞|v. 隐瞒，掩盖|v. 修理，修补|v. 欺骗，蒙骗|v. 忘记，遗忘|v. 忍受，容忍|v. 否认，否定|v. 停止，终止|v. 推迟，延迟
 chair	She looked at the chair.	0	n. 页|n. 牙齿|n. 橱柜，内阁|n. 脚踝|n. 脸|n. 目录|n. 杂草|n. 船，容器，血管|n. 箭，箭头|n. 锚
 fish	We saw a fish.	0	n. 马|n. 鸟|n. 牛|n. 羊|n. 猪|n. 狗|n. 猫|n. 熊|n. 鸡|n. 蛇
 particular	It was a particular one.	0	adj. 民族的，种族的|adj. 精神的，心理的|adj. 遗传的，基因的|adj. 公民的，市政的|adj. 神的，神圣的|adj. 真正的，真诚的|adj. 壮丽的，宏伟的|adj. 有效的，合理的|adj. 适度的，中等的|adj. 相互的，共同的
@@ -630,9 +630,9 @@ yard	It was in the yard.	0	n. 咖啡馆|n. 角落|n. 诊所|n. 丛林|n. 监狱|
 beat	They will beat them.	0	v. 鼓励|v. 吻|v. 拥抱，欣然接受|v. 租用|v. 限制，禁闭|v. 赠送，呈现|v. 组织|v. 递送|v. 推荐|v. 捐赠
 total	It was a total one.	0	adj. 干的|adj. 经典的|adj. 新的|adj. 灰色的|adj. 甜的|adj. 安全的|adj. 分开的|adj. 北方的|adj. 中立的|adj. 小的
 tend	They tend to do it.	0	v. 希望，期望|v. 决定，决心|v. 需要，必须|v. 打算，计划|v. 同意，答应|v. 拒绝，不肯|v. 设法，勉强做成|v. 假装，装作|v. 承诺，保证|v. 试图，尝试
-finger	He hurt his finger.	0	n. 脖子|n. 膝盖|n. 耳朵|n. 嘴唇|n. 眉毛|n. 额头|n. 肩膀|n. 脚趾|n. 下巴|n. 胸口
+finger	He hurt his finger.	1	n. 脖子|n. 膝盖|n. 耳朵|n. 嘴唇|n. 眉毛|n. 额头|n. 肩膀|n. 脚趾|n. 下巴|n. 胸口
 garden	They have a garden.	0	n. 长凳|n. 小狗，幼崽|n. 猫|n. 乐器，仪器|n. 饼干|n. 基金，资金|n. 授权令，搜查令|n. 垫子|n. 防御，保卫|n. 船
-notice	Did you notice it?	0	v. 弄坏|v. 买下|v. 改变|v. 偷走|v. 触摸|v. 避开|v. 烧掉|v. 拍下|v. 复制|v. 带走
+notice	Did you notice it?	1	v. 弄坏|v. 买下|v. 改变|v. 偷走|v. 触摸|v. 避开|v. 烧掉|v. 拍下|v. 复制|v. 带走
 kitchen	We looked at the kitchen.	0	n. 狮子|n. 橙子|n. 窗户|n. 三明治|n. 信|n. 街道|n. 火，火灾|n. 楼梯|n. 直升机|n. 海洋
 wish	They will wish it.	0	v. 接受，收下|v. 拒绝，回绝|v. 忘记，遗忘|v. 失去，丢掉|v. 买下，购买|v. 卖掉，出售|v. 修理，修补|v. 保留，保存|v. 偷走，窃取|v. 带来，拿来
 safe	It was very safe.	0	adj. 小的|adj. 长的|adj. 昏暗的，模糊的|adj. 滑稽的，喜剧的|adj. 黑色的|adj. 密集的，浓密的|adj. 优雅的|adj. 坏的|adj. 重的|adj. 污秽的，恶臭的
@@ -649,7 +649,7 @@ admit	The man will not admit it.	0	v. 扫描，浏览|v. 反射，反映|v. 剥�
 wind	We talked about the wind.	0	n. 梦|n. 魅力|n. 聚会|n. 候选人|n. 职业|n. 人们|n. 电子|n. 星系|n. 比率|n. 质地，纹理
 key	He had a key.	0	n. 钱包，皮夹|n. 手表，腕表|n. 雨伞，阳伞|n. 帽子，礼帽|n. 地图，海图|n. 钢笔，笔|n. 绳子，绳索|n. 锤子，榔头|n. 宝剑，长剑|n. 小刀，刀子
 fast	They did it fast.	0	adv. 一起|adv. 常常|adv. 直接地|adv. 从不|adv. 现在|adv. 然后|adv. 几乎不|adv. 有点|adv. 也许|adv. 已经
-alone	He did it alone.	0	adv. 迅速地|adv. 缓慢地|adv. 小心地|adv. 轻易地|adv. 勇敢地|adv. 秘密地|adv. 愤怒地|adv. 公开地|adv. 匆忙地|adv. 熟练地
+alone	He did it alone.	1	adv. 迅速地|adv. 缓慢地|adv. 小心地|adv. 轻易地|adv. 勇敢地|adv. 秘密地|adv. 愤怒地|adv. 公开地|adv. 匆忙地|adv. 熟练地
 fresh	It was very fresh.	0	adj. 长的|adj. 大的|adj. 安全的|adj. 松的，宽松的|adj. 慢的|adj. 准确的|adj. 壮丽的，宏大的|adj. 坚固的，固体的|adj. 僵硬的，死板的|adj. 有毒的
 forest	We went to the forest.	0	n. 教堂|n. 酒吧，酒馆|n. 庄园，地产|n. 校园|n. 学校|n. 岛|n. 讲座，演讲|n. 歌剧|n. 葬礼|n. 舞会，跳舞
 video	We saw the video.	0	n. 军队|n. 游行|n. 火箭|n. 城堡|n. 救护车|n. 公鸡|n. 土地，陆地|n. 光辉，红光|n. 香蕉|n. 子弹
@@ -667,7 +667,7 @@ nine	I have nine of them.	0	num. 十|num. 四|num. 五|num. 六|num. 三|num. �
 perfect	It was a perfect day.	0	adj. 平常的，通常的|adj. 神圣的|adj. 第二的|adj. 粉红色的|adj. 难以置信的|adj. 史诗般的|adj. 当前的|adj. 嫩的，温柔的|adj. 太阳的|adj. 不断的
 conversation	There was a conversation.	0	n. 雾|n. 比赛，竞争|n. 请愿书|n. 微风|n. 延误，耽搁|n. 繁荣，隆隆声|n. 斜坡|n. 人群|n. 抗议|n. 费用
 touch	The child tried to touch it.	0	v. 收集|v. 嗅，闻|v. 吞咽|v. 啪地折断|v. 编辑|v. 收到|v. 雇用|v. 抢夺|v. 油漆，粉刷|v. 捆，绑
-please	Wait here for me, please.	0	adv. 然后|adv. 一起|adv. 马上|adv. 当然|adv. 稍后|adv. 永远|adv. 今天|adv. 首先|adv. 也是|adv. 总是
+please	Wait here for me, please.	1	adv. 然后|adv. 一起|adv. 马上|adv. 当然|adv. 稍后|adv. 永远|adv. 今天|adv. 首先|adv. 也是|adv. 总是
 sleep	The child could not sleep.	0	v. 笑|v. 画|v. 后悔|v. 伸展，拉长|v. 轻拍|v. 回应，回答|v. 站立|v. 颤抖|v. 隐藏|v. 漂浮
 press	They talked about the press.	0	n. 剧院|n. 天气|n. 未来|n. 危机|n. 诗人|n. 联赛，联盟|n. 奇迹|n. 政策|n. 赤字，逆差|n. 革命
 camp	We went to the camp.	0	n. 庄园，地产|n. 寺庙|n. 俱乐部|n. 车站|n. 体育场|n. 大教堂|n. 岛|n. 舞会，跳舞|n. 讲座，演讲|n. 歌剧
@@ -744,7 +744,7 @@ below	It was just below.	0	adv. 大概|adv. 在这里|adv. 独自地|adv. 很好
 cool	It was quite cool.	0	adj. 苦的|adj. 甜的|adj. 灰色的|adj. 窄的|adj. 困难的|adj. 异国的，奇异的|adj. 有效的，合理的|adj. 逐渐的|adj. 荒唐的|adj. 粗鲁的
 bus	We talked about the bus.	0	n. 目标|n. 宇宙|n. 基因|n. 护士|n. 惩罚，罚款|n. 胜利，成功|n. 商人|n. 政变|n. 章|n. 行星
 hell	They talked about hell.	0	n. 锻炼，练习|n. 高尔夫球|n. 爵士乐|n. 手术，外科|n. 大理石|n. 文学|n. 钱|n. 妥协，折中|n. 劳动|n. 年龄
-depend	It will all depend on him.	0	v. 专注，集中|v. 坚持，坚决|v. 赞同，同意|v. 评论，议论|v. 着手，从事|v. 拜访，呼吁|v. 监视，窥探|v. 打赌，下注|v. 皱眉，不赞成|v. 选定，挑选
+depend	It will all depend on him.	1	v. 专注，集中|v. 坚持，坚决|v. 赞同，同意|v. 评论，议论|v. 着手，从事|v. 拜访，呼吁|v. 监视，窥探|v. 打赌，下注|v. 皱眉，不赞成|v. 选定，挑选
 photograph	It was a photograph.	0	n. 共和国|n. 句子|n. 课|n. 细节|n. 阶段|n. 机器人|n. 策略，战术|n. 理论|n. 混合物|n. 病毒
 fair	It was very fair.	0	adj. 宽的|adj. 长的|adj. 黑色的|adj. 傻的|adj. 野生的，狂野的|adj. 罕见的|adj. 疼痛的|adj. 复杂的|adj. 浅的，肤浅的|adj. 污秽的，恶臭的
 pair	It was a good pair.	0	n. 球队，团队|n. 交易，买卖|n. 选择，抉择|n. 习惯，惯例|n. 计划，方案|n. 想法，主意|n. 玩笑，笑话|n. 家庭，家人|n. 机会，时机|n. 礼物，赠品
@@ -797,7 +797,7 @@ beauty	We talked about beauty.	0	n. 化学|n. 贫穷|n. 宗教|n. 酒精，酒|n
 nose	He hurt his nose.	0	n. 脖子|n. 胃，肚子|n. 肩膀|n. 手臂|n. 手指|n. 脚|n. 脊柱|n. 胸部|n. 嘴唇|n. 大腿
 actual	It was the actual one.	0	adj. 过去的|adj. 小的|adj. 随机的，随意的|adj. 相同的|adj. 谨慎的|adj. 可能的|adj. 深的|adj. 棕色的|adj. 极端的|adj. 新鲜的
 bottle	We looked at the bottle.	0	n. 门|n. 海报|n. 骨头|n. 松树|n. 飞机，航空器|n. 屋顶|n. 专辑，相册|n. 烤箱|n. 堡垒|n. 武器
-hardly	He could hardly see it.	0	adv. 清楚地|adv. 轻易地|adv. 立刻|adv. 终于|adv. 依旧|adv. 完全|adv. 刚好|adv. 确实|adv. 远远地|adv. 从未
+hardly	He could hardly see it.	1	adv. 清楚地|adv. 轻易地|adv. 立刻|adv. 终于|adv. 依旧|adv. 完全|adv. 刚好|adv. 确实|adv. 远远地|adv. 从未
 sick	He was very sick.	0	adj. 富有的|adj. 懒惰的|adj. 自豪的|adj. 著名的|adj. 惭愧的|adj. 谨慎的|adj. 成熟的|adj. 正统的，传统的|adj. 贫穷的|adj. 真正的，真诚的
 ought	You ought to go now.	0	aux. 必须|aux. 需要|aux. 不得不|aux. 敢|aux. 将|aux. 想要|aux. 愿意|aux. 最好|aux. 能|aux. 过去常常
 slow	It was very slow.	0	adj. 光滑的|adj. 潮湿的|adj. 脏的|adj. 深的|adj. 方便的|adj. 遥远的，偏僻的|adj. 非正式的|adj. 熟悉的|adj. 壮观的|adj. 有毒的
@@ -842,7 +842,7 @@ hat	He had a hat.	0	n. 腰带|n. 钥匙|n. 玩具|n. 剑|n. 工具|n. 绳子|n. 
 taste	It had a taste.	0	n. 条纹|n. 范围|n. 补丁，小片|n. 纽扣，按钮|n. 裂缝|n. 鞋底，脚底|n. 封条，印章|n. 虫子，故障|n. 魅力|n. 评论，话
 milk	We had some milk.	0	n. 三文鱼，鲑鱼|n. 肉|n. 水|n. 葡萄酒|n. 果汁|n. 运气|n. 米饭，大米|n. 吐司，烤面包|n. 空闲，闲暇|n. 乐趣
 plenty	We had plenty of it.	0	n. 一半，半数|n. 少许，一点|n. 多数，居多|n. 三分之一|n. 全部，总和|n. 若干，几个|n. 两倍，加倍|n. 缺乏，缺少|n. 剩余，其余|n. 一部分
-proper	It was a proper one.	0	adj. 昂贵的，贵重的|adj. 古老的，古代的|adj. 危险的，不安全的|adj. 简单的，朴素的|adj. 巨大的，庞大的|adj. 稀有的，罕见的|adj. 新鲜的，清新的|adj. 私人的，私有的|adj. 严肃的，认真的|adj. 免费的，无偿的
+proper	It was a proper one.	1	adj. 昂贵的，贵重的|adj. 古老的，古代的|adj. 危险的，不安全的|adj. 简单的，朴素的|adj. 巨大的，庞大的|adj. 稀有的，罕见的|adj. 新鲜的，清新的|adj. 私人的，私有的|adj. 严肃的，认真的|adj. 免费的，无偿的
 plus	It was ten plus tax.	0	prep. 减去|prep. 为，给|prep. 每|prep. 尽管|prep. 没有|prep. 在…之前|prep. 在|prep. 关于|prep. 在…之后|prep. 和…一起
 king	We talked about the king.	0	n. 紧急情况|n. 实验|n. 气体|n. 气候|n. 悲剧|n. 毒药|n. 发烧|n. 自我，自尊心|n. 原子|n. 联盟
 twenty	There were twenty of them.	0	num. 三十|num. 十|num. 十二|num. 十三|num. 百|num. 八|num. 十一|num. 九|num. 二|num. 四
@@ -858,7 +858,7 @@ suppose	They will suppose it.	0	v. 想念，错过|v. 省略，遗漏|v. 建造�
 self	We talked about the self.	0	n. 身体|n. 小山|n. 一天，白天|n. 保姆|n. 腐烂，衰退|n. 比率|n. 立法机关|n. 餐馆|n. 长度|n. 梦
 tea	There was some tea.	0	n. 现金|n. 霜|n. 煤|n. 汤|n. 麻烦|n. 空间|n. 雷声|n. 财宝，宝藏|n. 面粉|n. 消息，新闻
 inform	They will inform the group.	0	v. 加入|v. 迫害|v. 欢迎|v. 组织|v. 教|v. 赞助，发起|v. 毁坏|v. 需要|v. 停止，使停止|v. 救
-bother	It did not bother him.	0	v. 伤害，损害|v. 感动，触动|v. 吓到，惊吓|v. 打败，击败|v. 帮助，协助|v. 满足，使满意|v. 吸引，诱惑|v. 说服，劝服|v. 提醒，使想起|v. 欺骗，蒙骗
+bother	It did not bother him.	1	v. 伤害，损害|v. 感动，触动|v. 吓到，惊吓|v. 打败，击败|v. 帮助，协助|v. 满足，使满意|v. 吸引，诱惑|v. 说服，劝服|v. 提醒，使想起|v. 欺骗，蒙骗
 shall	We shall go now.	0	aux. 应该|aux. 能，会|aux. 可能|aux. 必须|aux. 敢|aux. 需要|v. 拒绝|v. 试图|v. 假装|v. 打算
 double	It was a double one.	0	adj. 罕见的|adj. 北方的|adj. 暂时的，临时的|adj. 天主教的|adj. 普遍的，流行的|adj. 少年的，幼稚的|adj. 污秽的，恶臭的|adj. 惊人的|adj. 文学的|adj. 每年的
 arrange	They will arrange it.	0	v. 监督，管理|v. 雇用|v. 违反，侵犯|v. 比较|v. 鼓励|v. 打碎|v. 拒绝|v. 维持，支撑|v. 切，割|v. 使丢脸，羞辱
@@ -929,7 +929,7 @@ excuse	They will excuse the boy.	0	v. 调查|v. 踢|v. 惩罚|v. 开除，驱逐
 hurry	They began to hurry.	0	v. 崩溃，碎裂|v. 合作|v. 干预，介入|v. 看，观看|v. 消失|v. 跳|v. 打猎|v. 申请|v. 自夸|v. 猛撞
 web	He saw a web.	0	n. 街道|n. 魔鬼|n. 恐龙|n. 窗帘，幕布|n. 饼干|n. 幽灵，阴影|n. 勺子|n. 河|n. 罐子，广口瓶|n. 月
 govern	They will govern the town.	0	v. 保护，保卫|v. 摧毁，破坏|v. 建造，建设|v. 拜访，参观|v. 攻击，进攻|v. 离开，撤离|v. 购买，买下|v. 占领，占据|v. 清扫，打扫|v. 搬迁，移动
-horrible	It was really horrible.	0	adj. 无聊的，乏味的|adj. 愚蠢的，笨的|adj. 肮脏的，污秽的|adj. 吵闹的，喧嚣的|adj. 痛苦的，疼痛的|adj. 困难的，艰巨的|adj. 悲伤的，难过的|adj. 贫穷的，穷困的|adj. 无礼的，粗鲁的|adj. 疲惫的，劳累的
+horrible	It was really horrible.	1	adj. 无聊的，乏味的|adj. 愚蠢的，笨的|adj. 肮脏的，污秽的|adj. 吵闹的，喧嚣的|adj. 痛苦的，疼痛的|adj. 困难的，艰巨的|adj. 悲伤的，难过的|adj. 贫穷的，穷困的|adj. 无礼的，粗鲁的|adj. 疲惫的，劳累的
 scare	Do not scare me.	0	v. 使失望|v. 责备|v. 使尴尬|v. 推|v. 移除，去掉|v. 挂|v. 问|v. 叫喊|v. 抓住|v. 给…留下印象
 bath	She had a bath.	0	n. 盘子，菜肴|n. 考试|n. 问题|n. 奖品，奖|n. 外套|n. 职业，生涯|n. 饼干|n. 书|n. 土豆|n. 蜡烛
 silly	It was very silly.	0	adj. 小的|adj. 公平的|adj. 脏的|adj. 乏味的，钝的|adj. 壮观的|adj. 深刻的|adj. 方便的|adj. 农村的|adj. 可能的|adj. 亲密的
@@ -983,7 +983,7 @@ penny	We looked at the penny.	0	n. 影子|n. 桌子|n. 草坪|n. 楼梯|n. 牛|n
 provide	They will provide the money.	0	v. 抓住，没收|v. 添加|v. 转移，使改道|v. 撤回，取出|v. 隐藏|v. 扣除|v. 花费|v. 返回，归还|v. 丢失|v. 需要
 include	The plan will include the children.	0	v. 反对|v. 具体说明，指定|v. 唤起，引起|v. 停止|v. 加强，巩固|v. 闻到|v. 赞成，偏爱|v. 增加，繁殖，乘|v. 提名|v. 使疲倦
 community	We talked about the community.	0	n. 屏幕|n. 绰号|n. 农民|n. 原子|n. 政变|n. 道歉|n. 行星|n. 捐赠者|n. 沙子|n. 演讲
-president	He was the president.	0	n. 将军，上将|n. 大使，使节|n. 法官，裁判|n. 教练，指导|n. 舵手，飞行员|n. 医生，博士|n. 导演，主任|n. 老板，雇主|n. 编辑，主笔|n. 律师，辩护人
+president	He was the president.	1	n. 将军，上将|n. 大使，使节|n. 法官，裁判|n. 教练，指导|n. 舵手，飞行员|n. 医生，博士|n. 导演，主任|n. 老板，雇主|n. 编辑，主笔|n. 律师，辩护人
 social	It was a social problem.	0	adj. 身体的|adj. 种族的|adj. 全球的|adj. 精神的，心理的|adj. 财政的|adj. 视觉的|adj. 婚姻的|adj. 较小的，次要的|adj. 慢性的，长期的|adj. 当地的
 create	They will create it.	0	v. 看，观看|v. 擦，揉|v. 走私，偷运|v. 拥抱，欣然接受|v. 使康复，修复|v. 取来|v. 阻碍|v. 起诉|v. 限制，禁闭|v. 描述
 result	What was the result?	0	n. 价格|n. 速度|n. 得分|n. 目的|n. 数字|n. 理由，原因|n. 需求，要求|n. 信|n. 游戏，比赛|n. 酒吧，酒馆
@@ -1033,7 +1033,7 @@ current	It was a current problem.	0	adj. 主要的，重大的|adj. 公司的|ad
 future	They talked about the future.	0	n. 技巧，技术|n. 朝圣者|n. 新闻界|n. 女巫|n. 天气|n. 杀虫剂|n. 决议，决心|n. 情节，阴谋|n. 诗人|n. 心情
 increase	They will increase the price.	0	v. 编辑|v. 赠送，呈现|v. 赞成，偏爱|v. 注意到|v. 管理，实施|v. 欢迎|v. 付钱|v. 控制，阻止|v. 揭露，暴露|v. 拒绝
 seek	They will seek it.	0	v. 尊敬，崇敬|v. 劈，砍，黑客入侵|v. 评估|v. 用力拉|v. 认出|v. 审查，删改|v. 对…感到惊奇|v. 批准，赞成|v. 到达|v. 埋
-per	It cost two dollars per day.	0	prep. 在…期间|prep. 低于|prep. 在…之前|prep. 在…之后|prep. 在…之上|prep. 在…附近|prep. 穿过|prep. 对于|prep. 至于|prep. 有关
+per	It cost two dollars per day.	1	prep. 在…期间|prep. 低于|prep. 在…之前|prep. 在…之后|prep. 在…之上|prep. 在…附近|prep. 穿过|prep. 对于|prep. 至于|prep. 有关
 private	It was a private house.	0	adj. 流行的|adj. 热的|adj. 苦的|adj. 巨大的|adj. 农村的|adj. 丑陋的，可怕的|adj. 精致的，精美的|adj. 壮丽的，宏伟的|adj. 空着的|adj. 像样的，体面的
 goal	It was his goal.	0	n. 名字|n. 爸爸|n. 性情|n. 心脏，心|n. 姿势|n. 下巴|n. 髋部，臀部|n. 职业|n. 堂兄弟姐妹，表亲|n. 遗产
 represent	They will represent the town.	0	v. 绕过|v. 拜访，参观|v. 污染|v. 解放|v. 遮蔽，笼罩|v. 横穿，穿过|v. 投降，交出|v. 占领，占用|v. 尊敬，崇敬|v. 疏散，撤离
@@ -1059,9 +1059,9 @@ determine	We must determine it.	0	v. 追求，追赶|v. 声称，指控|v. 统�
 disease	He had a disease.	0	n. 骨折，断裂|n. 步枪|n. 夹克|n. 球棒，蝙蝠|n. 链子|n. 钱包|n. 动机|n. 品脱|n. 徽章|n. 玩具
 success	We talked about the success.	0	n. 困境，两难|n. 图画|n. 谜，神秘|n. 计划，方案|n. 错误|n. 世界|n. 噪音，响声|n. 山顶，顶峰|n. 基因|n. 周年纪念日
 argue	The children began to argue.	0	v. 尖叫|v. 听|v. 跑|v. 玩|v. 拍手，鼓掌|v. 漫游，闲逛|v. 划桨|v. 皱眉|v. 轻声笑|v. 攀登，爬
-recognize	He did not recognize it.	0	v. 相信|v. 理解|v. 听见|v. 喜欢|v. 需要|v. 想要|v. 使用|v. 触摸|v. 接受|v. 同意
+recognize	He did not recognize it.	1	v. 相信|v. 理解|v. 听见|v. 喜欢|v. 需要|v. 想要|v. 使用|v. 触摸|v. 接受|v. 同意
 staff	We talked about the staff.	0	n. 偏见|n. 审计|n. 水坝|n. 联盟|n. 发烧|n. 风|n. 远征，探险|n. 鸡尾酒|n. 英雄|n. 道歉
-indicate	It may indicate that.	0	v. 要求，需求|v. 导致，造成|v. 禁止，阻止|v. 假定，假设|v. 保证，担保|v. 否认，否定|v. 声称，宣称|v. 预言，预测|v. 假装，伪装|v. 感觉，觉得
+indicate	It may indicate that.	1	v. 要求，需求|v. 导致，造成|v. 禁止，阻止|v. 假定，假设|v. 保证，担保|v. 否认，否定|v. 声称，宣称|v. 预言，预测|v. 假装，伪装|v. 感觉，觉得
 character	They talked about the character.	0	n. 结果，成绩|n. 事件，事故|n. 位置，地点|n. 环境，周围|n. 形势，局面|n. 目的，目标|n. 习惯，惯例|n. 传统，习俗|n. 数量，数目|n. 机会，时机
 loss	It was a big loss.	0	n. 家庭，一家人|n. 障碍，跨栏|n. 挑战|n. 进步，前进|n. 优势，好处|n. 帝国|n. 费用，开支|n. 问题|n. 事件，活动|n. 震惊
 attack	There was an attack.	0	n. 人群|n. 微风|n. 比赛，竞赛|n. 延误，耽搁|n. 丑闻|n. 火焰|n. 激增，涌动|n. 薄雾|n. 香味，气味|n. 公告，简报
@@ -1130,7 +1130,7 @@ modern	It was very modern.	0	adj. 奢华的，慷慨的|adj. 琐碎的，不重�
 partner	He had a partner.	0	n. 继承人|n. 威胁|n. 魅力|n. 阴谋|n. 意见，看法|n. 产品|n. 羽毛|n. 肚子，腹部|n. 钢琴|n. 激励，动机
 positive	She was very positive.	0	adj. 害怕的|adj. 苗条的，微小的|adj. 感激的|adj. 独立的|adj. 宗教的，虔诚的|adj. 悲伤的|adj. 苍白的，憔悴的|adj. 嫉妒的|adj. 平静的|adj. 不情愿的
 capital	We went to the capital.	0	n. 大教堂|n. 大学，学院|n. 购物中心|n. 修道院|n. 山谷|n. 海岸|n. 水族馆|n. 大牧场|n. 电影院|n. 营地
-nor	He was not rich nor famous.	0	conj. 或者|conj. 但是|conj. 而且|conj. 以及|conj. 而是|conj. 同时|conj. 虽然|conj. 即使|conj. 因为|conj. 除非
+nor	He was not rich nor famous.	1	conj. 或者|conj. 但是|conj. 而且|conj. 以及|conj. 而是|conj. 同时|conj. 虽然|conj. 即使|conj. 因为|conj. 除非
 victim	He was the victim.	0	n. 作者|n. 冠军|n. 主人|n. 被告|n. 信使，送信人|n. 受益人|n. 领主，贵族|n. 牧师|n. 管家，乘务员|n. 总理，首相
 newspaper	He had a newspaper.	0	n. 可乐|n. 钥匙|n. 套装，西装|n. 自行车|n. 玩具|n. 刀|n. 小号，喇叭|n. 调制解调器|n. 腰带|n. 徽章
 threat	We talked about the threat.	0	n. 长篇小说|n. 离婚|n. 道歉|n. 比例|n. 框架|n. 学说，教义|n. 争端，争论|n. 分类|n. 手艺，工艺|n. 孤儿
@@ -1180,7 +1180,7 @@ fan	He was a fan.	0	n. 战士，勇士|n. 圣人|n. 寄宿生，寄宿者|n. 公
 scale	They talked about the scale.	0	n. 宗教|n. 术语|n. 联邦|n. 财富|n. 形成，队形|n. 阴谋|n. 标志，迹象|n. 联系|n. 底部|n. 高兴，乐事
 introduce	She will introduce him.	0	v. 分类|v. 加入|v. 问|v. 原谅|v. 覆盖，盖上|v. 祝贺|v. 谈判，协商|v. 失败|v. 使有资格|v. 分发，分配
 attempt	It was a good attempt.	0	n. 选择|n. 计划|n. 决定|n. 经历|n. 机会|n. 措施，量度|n. 一点|n. 鞋|n. 频率|n. 循环，周期
-lack	There was a lack of it.	0	n. 过剩，过量|n. 浪费，耗费|n. 证据，证明|n. 需求，需要|n. 尊重，敬意|n. 混乱，无序|n. 兴趣，爱好|n. 信任，信赖|n. 选择，挑选|n. 变化，变动
+lack	There was a lack of it.	1	n. 过剩，过量|n. 浪费，耗费|n. 证据，证明|n. 需求，需要|n. 尊重，敬意|n. 混乱，无序|n. 兴趣，爱好|n. 信任，信赖|n. 选择，挑选|n. 变化，变动
 distance	It was a long distance.	0	n. 季节，赛季|n. 长篇故事，传奇|n. 战斗，战役|n. 时期|n. 夜晚|n. 系列|n. 包围，围攻|n. 航行，航程|n. 审判，试验|n. 搜寻
 truck	He has a truck.	0	n. 伤疤|n. 食欲，欲望|n. 宅邸，大厦|n. 鼓|n. 执照，许可证|n. 养老金|n. 药片，平板电脑|n. 抽屉|n. 胶带，磁带|n. 钟
 tradition	It is a tradition.	0	n. 资源|n. 假设，假说|n. 危险，危害|n. 原则，原理|n. 隐喻，比喻|n. 生物，有机体|n. 浪费|n. 捕食者|n. 矿物|n. 爪
@@ -1270,7 +1270,7 @@ plastic	It was made of plastic.	0	n. 象牙|n. 稻草，吸管|n. 铁|n. 蜡|n. 
 plate	It was on the plate.	0	n. 小地毯|n. 枕头|n. 垫子|n. 露台，梯田|n. 公路|n. 楼梯|n. 书桌|n. 山脊，脊|n. 柜台|n. 钩子
 otherwise	He did it otherwise.	0	adv. 今天|adv. 昨天|adv. 在这里|adv. 直接地|adv. 在那里|adv. 正确地|adv. 完全地|adv. 轻轻地|adv. 一起|adv. 远地
 male	He was the only male student.	0	adj. 年轻的，年少的|adj. 外国的，外来的|adj. 优秀的，杰出的|adj. 最后的，最终的|adj. 聪明的，机灵的|adj. 勤奋的，刻苦的|adj. 本地的，当地的|adj. 贫穷的，贫困的|adj. 害羞的，腼腆的|adj. 残疾的，伤残的
-alive	He was still alive.	0	adj. 受伤的|adj. 孤独的|adj. 沉默的|adj. 在场的|adj. 年轻的|adj. 自由的|adj. 警觉的|adj. 有钱的|adj. 生病的|adj. 愤怒的
+alive	He was still alive.	1	adj. 受伤的|adj. 孤独的|adj. 沉默的|adj. 在场的|adj. 年轻的|adj. 自由的|adj. 警觉的|adj. 有钱的|adj. 生病的|adj. 愤怒的
 intend	What do you intend?	0	v. 画|v. 提供|v. 确保|v. 建议，提议|v. 踢|v. 谴责|v. 想，认为|v. 讨厌，恨|v. 承认，让步|v. 改变
 army	We saw the army.	0	n. 火箭|n. 闪电|n. 金字塔|n. 城堡|n. 救护车|n. 公鸡|n. 礁石|n. 日食，月食|n. 钥匙|n. 黄油
 map	He looked at the map.	0	n. 天空|n. 枕头|n. 钟|n. 轮子|n. 星星|n. 月亮|n. 管子|n. 大门|n. 舌头|n. 泵，打气筒
@@ -1305,7 +1305,7 @@ storm	We talked about the storm.	0	n. 离婚|n. 农民|n. 国家|n. 前景，可
 union	We talked about the union.	0	n. 鬼|n. 卡路里|n. 歌曲|n. 悲剧|n. 法官|n. 手册，说明书|n. 悖论，矛盾|n. 总数，合计|n. 收获，收成|n. 地址
 desk	It was on the desk.	0	n. 炉子|n. 阳台|n. 枕头|n. 公路|n. 小地毯|n. 柜台|n. 外围，边缘|n. 碎石|n. 钩子|n. 甲板
 fruit	We had some fruit.	0	n. 早餐|n. 咖啡|n. 吐司，烤面包|n. 猪肉|n. 米饭，大米|n. 牛奶|n. 乐趣|n. 休息|n. 运气|n. 联系
-prime	It was the prime one.	0	adj. 最后的，末尾的|adj. 唯一的，独有的|adj. 附属的，下级的|adj. 新颖的，新奇的|adj. 额外的，附加的|adj. 相似的，类似的|adj. 完整的，完全的|adj. 稀有的，罕见的|adj. 古老的，古代的|adj. 明显的，显然的
+prime	It was the prime one.	1	adj. 最后的，末尾的|adj. 唯一的，独有的|adj. 附属的，下级的|adj. 新颖的，新奇的|adj. 额外的，附加的|adj. 相似的，类似的|adj. 完整的，完全的|adj. 稀有的，罕见的|adj. 古老的，古代的|adj. 明显的，显然的
 shadow	We looked at the shadow.	0	n. 地毯|n. 钻石|n. 抽屉|n. 头盔|n. 菜单|n. 栅栏|n. 笼子|n. 站台，平台|n. 屋顶|n. 雨伞
 struggle	He began to struggle.	0	v. 微笑，含笑|v. 哭泣，流泪|v. 叹息，哀叹|v. 喘气，喘息|v. 呻吟，哼哼|v. 打鼾，打呼|v. 脸红，发窘|v. 出汗，流汗|v. 打盹，小睡|v. 咳嗽，干咳
 shift	They will shift it.	0	v. 拆除，拆卸|v. 赠送，呈现|v. 探索，探究|v. 辨别，看出|v. 创作，作曲|v. 加强，巩固|v. 征服，战胜|v. 压缩，浓缩|v. 扣留，拒给|v. 浸没，使沉浸
@@ -1333,10 +1333,10 @@ estate	We went to the estate.	0	n. 葬礼|n. 电影院|n. 水族馆|n. 修道院
 guide	She was a guide.	0	n. 仙女|n. 修女|n. 目击者，证人|n. 参与者|n. 女仆|n. 志愿者|n. 小偷|n. 先驱，开拓者|n. 代表|n. 亲爱的，宝贝
 circumstance	It was a strange circumstance.	0	n. 图像，形象|n. 食谱|n. 谜，神秘|n. 物体|n. 生物，动物|n. 代码，密码|n. 电子邮件|n. 汽车|n. 笑话，玩笑|n. 闪耀，光彩
 meat	We had some meat.	0	n. 布丁|n. 米饭，大米|n. 比萨饼|n. 水果|n. 蜂蜜|n. 咖啡|n. 库存，股票|n. 空闲，闲暇|n. 乐趣|n. 联系
-neither	He did not go, neither did she.	0	adv. 因此|adv. 随后|adv. 仍然|adv. 然后|adv. 于是|adv. 同时|adv. 为何|adv. 立即|adv. 此后|adv. 显然
+neither	He did not go, neither did she.	1	adv. 因此|adv. 随后|adv. 仍然|adv. 然后|adv. 于是|adv. 同时|adv. 为何|adv. 立即|adv. 此后|adv. 显然
 soil	We looked at the soil.	0	n. 影子|n. 景色，视野|n. 钻石|n. 腿|n. 信封|n. 专辑，相册|n. 站台，平台|n. 街区，大楼|n. 窗户|n. 石头
 correct	It was quite correct.	0	adj. 温暖的|adj. 美味的|adj. 困难的|adj. 昂贵的|adj. 苦的|adj. 容易的|adj. 粗鲁的|adj. 疯狂的|adj. 异国的，奇异的|adj. 黑暗的
-due	It was due then, I think.	0	adj. 空闲的，免费的|adj. 合适的，恰当的|adj. 缺失的，失踪的|adj. 有效的，生效的|adj. 完成的，结束的|adj. 紧急的，迫切的|adj. 安全的，稳妥的|adj. 拥挤的，繁忙的|adj. 公开的，公共的|adj. 合法的，法定的
+due	It was due then, I think.	1	adj. 空闲的，免费的|adj. 合适的，恰当的|adj. 缺失的，失踪的|adj. 有效的，生效的|adj. 完成的，结束的|adj. 紧急的，迫切的|adj. 安全的，稳妥的|adj. 拥挤的，繁忙的|adj. 公开的，公共的|adj. 合法的，法定的
 blame	Do not blame me.	0	v. 钦佩，欣赏|v. 使尴尬|v. 使失望|v. 推，猛推|v. 保护，保存|v. 惊吓|v. 暂停，使停职，悬挂|v. 猜|v. 提到|v. 吐露，信任
 basketball	We talked about basketball.	0	n. 芭蕾舞|n. 烟草|n. 隐私|n. 铀|n. 学费，教学|n. 扭矩|n. 小心，照料|n. 重力，引力|n. 饥饿|n. 感激
 golf	They talked about golf.	0	n. 面包|n. 恐惧，恐怖|n. 研究|n. 大理石|n. 新闻业|n. 虾|n. 战争|n. 妥协，折中|n. 满意，满足|n. 朋友
@@ -1538,7 +1538,7 @@ council	They talked about the council.	0	n. 掌声|n. 经济|n. 环境|n. 刀刃
 classic	It was a classic story.	0	adj. 悲伤的|adj. 真实的|adj. 简短的|adj. 离奇的|adj. 感人的|adj. 有趣的|adj. 虚构的|adj. 漫长的|adj. 浪漫的|adj. 恐怖的
 heaven	They talked about heaven.	0	n. 信心|n. 共产主义|n. 曲棍球，冰球|n. 研究|n. 电视|n. 大理石|n. 货物，货运|n. 流言，闲话|n. 糖果|n. 技术
 yell	The man began to yell.	0	v. 挖|v. 眨眼，使眼色|v. 跪下|v. 蹲下|v. 皱眉|v. 嘀咕，喃喃自语|v. 遵守，服从|v. 剃（须）|v. 流血|v. 跛行
-pregnant	She was pregnant at the time.	0	adj. 单身的|adj. 已婚的|adj. 失业的|adj. 贫穷的|adj. 受伤的|adj. 生病的|adj. 醉酒的|adj. 失明的|adj. 饥饿的|adj. 孤独的
+pregnant	She was pregnant at the time.	1	adj. 单身的|adj. 已婚的|adj. 失业的|adj. 贫穷的|adj. 受伤的|adj. 生病的|adj. 醉酒的|adj. 失明的|adj. 饥饿的|adj. 孤独的
 drama	She likes drama a lot.	0	n. 科学|n. 数学|n. 历史|n. 运动|n. 时尚|n. 柠檬|n. 奖金|n. 移民入境|n. 智力，情报|n. 自由
 chocolate	They found some chocolate.	0	n. 羊毛|n. 珠宝首饰|n. 水泥|n. 家具|n. 灰，灰烬|n. 染料|n. 垃圾|n. 燃料|n. 蛋白质|n. 头发
 sweep	Please sweep it up.	0	v. 挂|v. 系，捆|v. 覆盖，盖上|v. 拉上拉链|v. 装满|v. 砍，切碎|v. 嗅，闻|v. 纪念|v. 喂|v. 责备
@@ -1558,7 +1558,7 @@ electric	It was an electric one.	0	adj. 原始的|adj. 脆弱的，易受伤害�
 fortune	He made a fortune.	0	n. 演讲|n. 拳头|n. 呼吁，恳求|n. 出价|n. 模型|n. 手势，姿态|n. 法令|n. 评论|n. 营救|n. 聚会
 wipe	She will wipe it.	0	v. 蹲下|v. 铺路|v. 放弃，抛弃|v. 游泳|v. 扩大，膨胀|v. 结冰，冻结|v. 声称，主张|v. 发芽|v. 出版|v. 打败
 cousin	It was his cousin.	0	n. 气质，性情|n. 任务，使命|n. 前任，前夫或前妻|n. 目标，进球|n. 责任，职责|n. 回忆录|n. 腹部|n. 姿势|n. 独奏，独唱|n. 领域
-blind	The man was blind.	0	adj. 聋的，失聪的|adj. 哑的，无言的|adj. 瘸的，跛脚的|adj. 醉的，酒醉的|adj. 疯的，发疯的|adj. 瘫痪的，麻痹的|adj. 驼背的，弯腰的|adj. 秃顶的，光头的|adj. 矮小的，个矮的|adj. 肥胖的，臃肿的
+blind	The man was blind.	1	adj. 聋的，失聪的|adj. 哑的，无言的|adj. 瘸的，跛脚的|adj. 醉的，酒醉的|adj. 疯的，发疯的|adj. 瘫痪的，麻痹的|adj. 驼背的，弯腰的|adj. 秃顶的，光头的|adj. 矮小的，个矮的|adj. 肥胖的，臃肿的
 port	We looked at the port.	0	n. 土壤|n. 备忘录|n. 门|n. 抽屉|n. 鳟鱼|n. 牛|n. 原型|n. 烟囱|n. 电缆|n. 礼物
 slave	He was a slave.	0	n. 教练|n. 海盗|n. 圣人|n. 王子|n. 爱国者|n. 行人|n. 红衣主教|n. 矿工|n. 地方法官|n. 观众
 whereas	I stayed, whereas he left.	0	conj. 当…的时候|conj. 直到|conj. 因为|conj. 除非|conj. 以免，唯恐|conj. 如果|conj. 自…以来|conj. 比|conj. 或者|conj. 和
@@ -1631,7 +1631,7 @@ nerve	He had a nerve.	0	n. 耐心，忍耐|n. 好运，运气|n. 野心，抱负
 desperate	She was quite desperate.	0	adj. 道德的，伦理的|adj. 免费的，自由的|adj. 荒凉的，暗淡的|adj. 谨慎的，明智的|adj. 彻底的，仔细的|adj. 特定的，特别的|adj. 疼痛的|adj. 惭愧的|adj. 神志正常的|adj. 兼容的，合得来的
 stroke	He had a stroke.	0	n. 骨折，断裂|n. 感冒，着凉|n. 发烧，发热|n. 晕倒，昏厥|n. 癫痫，羊痫|n. 咳嗽，咳声|n. 过敏，反感|n. 灼伤，烫伤|n. 炎症，红肿|n. 痉挛，抽筋
 curious	She was very curious.	0	adj. 温和的|adj. 苗条的，细长的|adj. 害羞的|adj. 有雄心的|adj. 平静的|adj. 害怕的|adj. 母亲的，母性的|adj. 苍白的，憔悴的|adj. 感激的|adj. 宗教的，虔诚的
-laboratory	She was in the laboratory.	0	n. 图书馆|n. 餐厅|n. 医院|n. 工厂|n. 车库|n. 邮局|n. 厨房|n. 剧院|n. 银行|n. 阳台
+laboratory	She was in the laboratory.	1	n. 图书馆|n. 餐厅|n. 医院|n. 工厂|n. 车库|n. 邮局|n. 厨房|n. 剧院|n. 银行|n. 阳台
 cotton	It was all cotton.	0	n. 垃圾|n. 外套|n. 草地|n. 货物|n. 水|n. 箔，锡纸|n. 配件，饰品|n. 树叶，枝叶|n. 狂喜|n. 恶意，怨恨
 motor	It had a motor.	0	n. 封条，印章|n. 记号，痕迹|n. 条纹|n. 虫子，故障|n. 缺点，瑕疵|n. 鞋底，脚底|n. 裂缝|n. 釉，光滑层|n. 补丁，小片|n. 插座，窝
 float	The box began to float.	0	v. 滚动|v. 振动|v. 发出哐啷声|v. 旋转，轮换|v. 嗡嗡作响|v. 滴下|v. 发出咔嗒声|v. 经过，通过|v. 哭|v. 表现，守规矩
@@ -1667,7 +1667,7 @@ chase	Do not chase it.	0	v. 踢|v. 锁上|v. 拖|v. 看，观看|v. 撕破|v. �
 brick	He found a brick.	0	n. 邮票|n. 豆子|n. 坚果|n. 别针，大头针|n. 钉子，指甲|n. 球|n. 目标，靶子|n. 祖先|n. 拇指|n. 期刊，日志
 patch	It had a patch.	0	n. 鞋底，脚底|n. 传感器|n. 纽扣，按钮|n. 条纹|n. 兜帽|n. 封条，印章|n. 根，根源|n. 裂缝|n. 缺点，瑕疵|n. 边缘
 pie	She made a pie.	0	n. 投诉，抱怨|n. 结|n. 冲刺，破折号|n. 素描，草图|n. 连衣裙|n. 笑话，玩笑|n. 请求|n. 鞠躬|n. 肾|n. 花
-sake	Do it for his sake.	0	n. 利益|n. 荣誉|n. 健康|n. 安全|n. 幸福|n. 记忆|n. 愿望|n. 声誉|n. 信任|n. 自由
+sake	Do it for his sake.	1	n. 利益|n. 荣誉|n. 健康|n. 安全|n. 幸福|n. 记忆|n. 愿望|n. 声誉|n. 信任|n. 自由
 swear	He began to swear.	0	v. 倒塌，崩溃|v. 变异|v. 融化|v. 反应|v. 弹起，弹跳|v. 爆炸|v. 同时发生，一致|v. 跛行|v. 偏离|v. 嚎叫，呼啸
 clue	We talked about the clue.	0	n. 故事|n. 谎言|n. 传说|n. 笑话|n. 秘密|n. 奇迹|n. 错误|n. 计划|n. 梦境|n. 预言
 coal	There was some coal.	0	n. 污水|n. 现金|n. 霜|n. 援助，帮助|n. 沉默，寂静|n. 硬纸板|n. 压力|n. 羞耻|n. 甜点|n. 空间
@@ -1685,7 +1685,7 @@ log	We saw a log.	0	n. 鲨鱼|n. 鹰|n. 河|n. 老虎|n. 山羊|n. 出租车|n. 
 bare	It looked very bare.	0	adj. 激进的，根本的|adj. 沮丧的，失意的|adj. 灵活的，柔韧的|adj. 野蛮的，凶残的|adj. 僵硬的，死板的|adj. 渴望的，热切的|adj. 生动的，图形的|adj. 头晕的|adj. 自豪的|adj. 强大的
 pump	He looked at the pump.	0	n. 月亮|n. 地图|n. 天空|n. 星星|n. 钟|n. 轮子|n. 本质，精髓|n. 特权，荣幸|n. 迷，爱好者|n. 市长
 evil	We talked about evil.	0	n. 精神病学|n. 足球|n. 饥饿|n. 害怕|n. 芭蕾舞|n. 和平|n. 团结，统一|n. 小说，虚构|n. 同意，许可|n. 钠
-beg	They began to beg.	0	v. 争吵，争论|v. 抱怨，发牢骚|v. 欢呼，喝彩|v. 逃跑，逃离|v. 哭泣，啜泣|v. 战斗，打斗|v. 咆哮，怒吼|v. 欢笑，大笑|v. 跳舞，舞蹈|v. 挣扎，奋斗
+beg	They began to beg.	1	v. 争吵，争论|v. 抱怨，发牢骚|v. 欢呼，喝彩|v. 逃跑，逃离|v. 哭泣，啜泣|v. 战斗，打斗|v. 咆哮，怒吼|v. 欢笑，大笑|v. 跳舞，舞蹈|v. 挣扎，奋斗
 melt	The thing began to melt.	0	v. 发芽|v. 闪烁，摇曳|v. 粉碎，破碎|v. 弹起，弹跳|v. 旋转|v. 收缩，缩小|v. 猛拉，抽动|v. 发嘶嘶声|v. 变异|v. 增加
 snake	We looked at the snake.	0	n. 窗户|n. 头盔|n. 蝴蝶|n. 影子|n. 瓶子|n. 海报|n. 刹车|n. 公式，配方|n. 坑|n. 皮带，牵绳
 march	We met in March.	0	n. 一月|n. 八月|n. 七月|n. 十月|n. 九月|n. 春天|n. 大部分|n. 呼吸，一口气|n. 全体，合奏组|n. 冬天
@@ -1731,7 +1731,7 @@ pleasant	It was very pleasant.	0	adj. 坚固的，固体的|adj. 遥远的，偏
 pension	He has a pension.	0	n. 鼓|n. 宅邸，大厦|n. 伤疤|n. 部落|n. 卡车|n. 食欲，欲望|n. 执照，许可证|n. 良心|n. 抽筋|n. 橙子
 hook	It was on the hook.	0	n. 阳台|n. 枕头|n. 甲板|n. 柜台|n. 炉子|n. 楼梯|n. 碎石|n. 边缘，刘海|n. 门槛，阈值|n. 山脊，脊
 bounce	The thing began to bounce.	0	v. 闪烁，摇曳|v. 粉碎，破碎|v. 融化|v. 滑行，滑翔|v. 旋转|v. 收缩，缩小|v. 发嘶嘶声|v. 变异|v. 发芽|v. 尖叫
-altogether	It was altogether new.	0	adv. 比较地|adv. 稍微地|adv. 显然地|adv. 真正地|adv. 异常地|adv. 逐渐地|adv. 惊人地|adv. 部分地|adv. 相对地|adv. 普遍地
+altogether	It was altogether new.	1	adv. 比较地|adv. 稍微地|adv. 显然地|adv. 真正地|adv. 异常地|adv. 逐渐地|adv. 惊人地|adv. 部分地|adv. 相对地|adv. 普遍地
 doll	She had a doll.	0	n. 蜡烛|n. 书|n. 叉子|n. 护照|n. 裙子|n. 葡萄|n. 贷款|n. 缎带，丝带|n. 奖杯|n. 收据
 anxious	She was very anxious.	0	adj. 嫉妒的|adj. 感激的|adj. 悲伤的|adj. 头晕的|adj. 苗条的，细长的|adj. 热情的|adj. 温和的|adj. 有雄心的|adj. 分析的|adj. 宗教的，虔诚的
 crawl	The man began to crawl.	0	v. 流血|v. 布道，说教|v. 射击|v. 跪下|v. 点头|v. 赌博|v. 夸大，夸张|v. 恢复，康复|v. 说话|v. 回应，回答
@@ -1774,7 +1774,7 @@ accent	We talked about the accent.	0	n. 海军|n. 雪|n. 地震|n. 孤儿|n. 绰
 cage	We looked at the cage.	0	n. 雨伞|n. 架子|n. 专辑，相册|n. 票|n. 鲸|n. 地下室|n. 瓶子|n. 礼物|n. 凳子|n. 大门
 unite	They will unite soon.	0	v. 碰撞|v. 加速|v. 离开|v. 爆裂|v. 上船，着手|v. 回响，回荡|v. 听到|v. 射击|v. 死亡|v. 挑选
 wolf	They saw a wolf.	0	n. 熊|n. 狐狸|n. 鹿|n. 狮子|n. 老虎|n. 豹|n. 鹰|n. 蛇|n. 猴子|n. 驴
-grin	They began to grin.	0	v. 眨眼|v. 叹气|v. 皱眉|v. 点头|v. 挥手|v. 耸肩|v. 颤抖|v. 尖叫|v. 打哈欠|v. 鞠躬
+grin	They began to grin.	1	v. 眨眼|v. 叹气|v. 皱眉|v. 点头|v. 挥手|v. 耸肩|v. 颤抖|v. 尖叫|v. 打哈欠|v. 鞠躬
 bug	It was a bug.	0	n. 比赛|n. 公司|n. 乐队|n. 动词|n. 命令|n. 课|n. 机器人|n. 长方形|n. 罪，罪孽|n. 告别
 bless	They will bless him.	0	v. 部署|v. 克服，战胜|v. 牵涉，使必需|v. 追赶|v. 背叛，出卖|v. 提到|v. 给…洗澡，沐浴|v. 绑架|v. 认出，识别|v. 替换
 calm	She was very calm.	0	adj. 头晕的|adj. 害羞的|adj. 焦虑的|adj. 忙碌的|adj. 感激的|adj. 悲伤的|adj. 嫉妒的|adj. 大胆的|adj. 聪明的|adj. 害怕的
@@ -1923,7 +1923,7 @@ biscuit	She had a biscuit.	0	n. 花|n. 勺子|n. 洋娃娃|n. 气球|n. 便条�
 inch	It was one inch.	0	n. 克|n. 分钟|n. 年|n. 小时|n. 加仑|n. 毫升|n. 英亩|n. 剂量|n. 英镑|n. 一张，床单
 disappoint	Do not disappoint me.	0	v. 使尴尬|v. 推，猛推|v. 惊吓|v. 责备|v. 使吃惊|v. 赞成，偏爱|v. 偷|v. 警告|v. 包围|v. 护送，陪同
 cricket	They talked about cricket.	0	n. 家禽|n. 乐趣，荣幸|n. 运输，经过|n. 节俭|n. 利润|n. 尊重，敬重|n. 高尔夫球|n. 音乐|n. 雨|n. 排球
-knit	My mother likes to knit.	0	v. 做饭|v. 唱歌|v. 画画|v. 跳舞|v. 读书|v. 钓鱼|v. 种花|v. 游泳|v. 旅行|v. 打牌
+knit	My mother likes to knit.	1	v. 做饭|v. 唱歌|v. 画画|v. 跳舞|v. 读书|v. 钓鱼|v. 种花|v. 游泳|v. 旅行|v. 打牌
 cape	She had a cape.	0	n. 奖杯|n. 柠檬|n. 勺子|n. 长袜|n. 碗|n. 葡萄|n. 洋娃娃|n. 护照|n. 篮子|n. 小提琴
 pudding	We had some pudding.	0	n. 果酱|n. 鸡肉，鸡|n. 奶酪|n. 比萨饼|n. 米饭，大米|n. 猪肉|n. 咖啡|n. 肉|n. 水|n. 三文鱼，鲑鱼
 reckon	We all reckon that.	0	v. 同意|v. 担心|v. 希望|v. 知道|v. 保证|v. 记得|v. 梦见|v. 怀疑|v. 发现|v. 发誓
@@ -2022,7 +2022,7 @@ potential	It was a potential problem.	0	adj. 牙齿的|adj. 道德的|adj. 相�
 target	We looked at the target.	0	n. 垃圾箱|n. 猫头鹰|n. 头盔|n. 港口|n. 太阳|n. 云|n. 袋子，包|n. 车库|n. 游艇|n. 凳子
 text	We looked at the text.	0	n. 障碍，屏障|n. 游艇|n. 彗星|n. 公寓|n. 化石|n. 配件，饰品|n. 建筑，建筑学|n. 财宝，宝藏|n. 裂缝|n. 蝴蝶
 facility	We looked at the facility.	0	n. 索引，指数|n. 电路|n. 草坪|n. 小册子|n. 圆顶|n. 公式，配方|n. 字母表|n. 围巾|n. 狮子|n. 直升机
-emerge	It began to emerge.	0	v. 消失，消散|v. 增长，增加|v. 减少，缩小|v. 崩溃，瓦解|v. 结束，终止|v. 恶化，变糟|v. 复苏，恢复|v. 蔓延，扩散|v. 摇晃，震动|v. 衰退，衰落
+emerge	It began to emerge.	1	v. 消失，消散|v. 增长，增加|v. 减少，缩小|v. 崩溃，瓦解|v. 结束，终止|v. 恶化，变糟|v. 复苏，恢复|v. 蔓延，扩散|v. 摇晃，震动|v. 衰退，衰落
 sample	We talked about the sample.	0	n. 海拔，高度|n. 运动，活动|n. 条款，从句|n. 主意，想法|n. 皇帝|n. 过敏|n. 父亲|n. 镜子|n. 侮辱|n. 学徒
 promote	They will promote the woman.	0	v. 安慰|v. 骚扰，烦扰|v. 邀请|v. 感谢|v. 询问|v. 协助|v. 称赞，表扬|v. 诱捕，困住|v. 没收|v. 损坏，毁损
 technique	They talked about the technique.	0	n. 危险|n. 革命|n. 奇迹|n. 故事|n. 未来|n. 危机|n. 截止日期|n. 山|n. 美元|n. 龙
@@ -2190,8 +2190,8 @@ territory	We went to the territory.	0	n. 车站|n. 教堂|n. 博物馆|n. 俱乐
 opponent	He was my opponent.	0	n. 前任|n. 导师|n. 偶像|n. 祖先|n. 同志，战友|n. 原告|n. 帖子|n. 激情，热爱|n. 植物|n. 沙拉
 abandon	They will abandon the plan.	0	v. 批准，赞成|v. 宣布|v. 支持|v. 考虑|v. 缩减，限制|v. 宣传|v. 伪装，掩饰|v. 修改，复习|v. 谴责|v. 讨论
 transform	It will transform the town.	0	v. 复制|v. 借|v. 使瘫痪|v. 维持，支撑|v. 欠|v. 赠送，呈现|v. 离开，出发|v. 计算|v. 注意到|v. 逃跑
-consist	It should consist of that.	0	v. 梦见|v. 赞同|v. 听闻|v. 谈及|v. 想起|v. 厌倦|v. 自夸|v. 警惕|v. 治愈|v. 死于
-enable	It will enable him to go.	0	v. 训练|v. 劝说|v. 邀请|v. 鼓励|v. 命令|v. 提醒|v. 警告|v. 禁止|v. 引导|v. 诱惑
+consist	It should consist of that.	1	v. 梦见|v. 赞同|v. 听闻|v. 谈及|v. 想起|v. 厌倦|v. 自夸|v. 警惕|v. 治愈|v. 死于
+enable	It will enable him to go.	1	v. 训练|v. 劝说|v. 邀请|v. 鼓励|v. 命令|v. 提醒|v. 警告|v. 禁止|v. 引导|v. 诱惑
 error	We talked about the error.	0	n. 绰号|n. 补贴|n. 章|n. 租约|n. 地址|n. 笑声|n. 气候|n. 远足，郊游|n. 图画|n. 目的地
 preserve	They will preserve it.	0	v. 利用，剥削|v. 扩大，膨胀|v. 回想起|v. 递送|v. 拜访，参观|v. 使恶化，激怒|v. 侵犯，违反|v. 超越|v. 覆盖，盖上|v. 定做，使适应
 passage	She read the passage.	0	n. 小说，故事|n. 信件，书信|n. 报纸，报刊|n. 标签，标识|n. 菜单，菜谱|n. 说明，指南|n. 诗歌，诗篇|n. 日记，日志|n. 地图，图表|n. 合同，协议
@@ -2354,7 +2354,7 @@ revolution	They talked about the revolution.	0	n. 经济|n. 美元|n. 故事|n. 
 interpret	She will interpret the letter.	0	v. 折叠|v. 略读，撇去|v. 检查|v. 背诵|v. 转录，抄写|v. 取回，检索|v. 登记，注册|v. 堵，塞|v. 缝|v. 申请
 tournament	We went to the tournament.	0	n. 研讨会|n. 赌场|n. 招待会，接待|n. 度假胜地|n. 电影院|n. 岛|n. 购物中心|n. 清真寺|n. 车站|n. 宿舍
 fiction	We talked about fiction.	0	n. 人类学|n. 纪律|n. 生物学|n. 地理|n. 神学|n. 进步，进展|n. 几何学|n. 足球|n. 贫穷|n. 钙
-tremendous	It was a tremendous change.	0	adj. 突然的|adj. 彻底的|adj. 逐渐的|adj. 积极的|adj. 永久的|adj. 暂时的|adj. 必要的|adj. 不幸的|adj. 有益的|adj. 微小的
+tremendous	It was a tremendous change.	1	adj. 突然的|adj. 彻底的|adj. 逐渐的|adj. 积极的|adj. 永久的|adj. 暂时的|adj. 必要的|adj. 不幸的|adj. 有益的|adj. 微小的
 boundary	We looked at the boundary.	0	n. 观众，听众|n. 橱柜|n. 膝盖|n. 吉他|n. 汉堡包|n. 车库|n. 苹果|n. 冰箱|n. 孔雀|n. 别墅
 remote	It was very remote.	0	adj. 滑稽的，喜剧的|adj. 节日的，喜庆的|adj. 密集的，浓密的|adj. 明显的，鲜明的|adj. 慢性的，长期的|adj. 沮丧的，失意的|adj. 精致的，脆弱的，微妙的|adj. 反常的，故意作对的|adj. 贫穷的|adj. 紧张的
 satisfaction	They talked about satisfaction.	0	n. 营养|n. 和谐，融洽|n. 尊重，敬重|n. 本能，直觉|n. 优点，价值|n. 注意|n. 工资|n. 民主|n. 自然|n. 空气
@@ -2378,7 +2378,7 @@ treaty	We talked about the treaty.	0	n. 文化|n. 英雄|n. 栖息地|n. 塔|n. 
 craft	We talked about the craft.	0	n. 撞车，碰撞|n. 音乐会|n. 气体|n. 离婚|n. 线索|n. 空缺，空房|n. 账户|n. 父亲|n. 肺|n. 金额，总数
 insight	We talked about the insight.	0	n. 马赛克，镶嵌图案|n. 突袭，搜查|n. 异常，反常现象|n. 总数，合计|n. 峰会，顶峰|n. 讽刺，反语|n. 小山|n. 暴乱|n. 晚饭|n. 雷达
 extensive	It was very extensive.	0	adj. 尴尬的，笨拙的|adj. 低的|adj. 纯的|adj. 亲密的|adj. 典型的|adj. 紧凑的，小巧的|adj. 遥远的|adj. 愚蠢的|adj. 悲惨的|adj. 有毒的
-episode	We talked about the episode.	0	n. 地点，场所|n. 原因，理由|n. 角色，人物|n. 问题，疑问|n. 计划，打算|n. 机会，时机|n. 差异，区别|n. 结论，推论|n. 声明，陈述|n. 规则，规定
+episode	We talked about the episode.	1	n. 地点，场所|n. 原因，理由|n. 角色，人物|n. 问题，疑问|n. 计划，打算|n. 机会，时机|n. 差异，区别|n. 结论，推论|n. 声明，陈述|n. 规则，规定
 considerable	It was a considerable problem.	0	adj. 心脏的|adj. 意识形态的|adj. 货币的|adj. 国内的，家庭的|adj. 生态的|adj. 内部的|adj. 遗传的，基因的|adj. 审美的，美学的|adj. 认知的|adj. 语言的
 prior	It was a prior one.	0	adj. 粗糙的|adj. 宽容的|adj. 快的|adj. 激烈的，严厉的|adj. 重的|adj. 焦虑的|adj. 淫秽的，下流的|adj. 古怪的|adj. 容易的|adj. 幸运的
 intellectual	He was very intellectual.	0	adj. 肌肉发达的|adj. 富有的|adj. 懒惰的|adj. 狡猾的|adj. 好斗的，有进取心的|adj. 活跃的|adj. 痛苦的，悲惨的|adj. 胖的|adj. 幸运的|adj. 惭愧的
@@ -2389,7 +2389,7 @@ confident	He was quite confident.	0	adj. 麻木的|adj. 级别低的，年少的
 headquarters	It was at the headquarters.	0	n. 仓库，车站|n. 航站楼，终端|n. 音乐会|n. 前面|n. 边缘|n. 码头|n. 出口|n. 底部，基础|n. 托儿所，育儿室|n. 晚上
 controversy	They talked about the controversy.	0	n. 服务|n. 女巫|n. 政策|n. 专家|n. 饥荒|n. 天使|n. 山|n. 美元|n. 奇迹|n. 剧院
 entrance	We looked at the entrance.	0	n. 地窖，地下室|n. 窗户|n. 别墅|n. 祭坛|n. 日记|n. 石头|n. 灌木丛|n. 云|n. 起重机，鹤|n. 手
-fade	It began to fade.	0	v. 膨胀，肿胀|v. 破裂，裂开|v. 融化，熔化|v. 闪烁，闪耀|v. 摇晃，颤动|v. 旋转，打转|v. 生锈，腐蚀|v. 变干，干燥|v. 增长，增大|v. 倾斜，歪斜
+fade	It began to fade.	1	v. 膨胀，肿胀|v. 破裂，裂开|v. 融化，熔化|v. 闪烁，闪耀|v. 摇晃，颤动|v. 旋转，打转|v. 生锈，腐蚀|v. 变干，干燥|v. 增长，增大|v. 倾斜，歪斜
 tragedy	We talked about the tragedy.	0	n. 努力|n. 音乐会|n. 壮举，功绩|n. 谜，神秘|n. 审计|n. 文化|n. 比赛，竞赛|n. 维度，尺寸|n. 礼貌，礼节|n. 谨慎，小心
 net	She looked at the net.	0	n. 盆，盆地|n. 柳树|n. 珊瑚|n. 扶手椅|n. 床垫|n. 踏板|n. 锚|n. 长凳|n. 蕨类植物|n. 翅膀
 funeral	We went to the funeral.	0	n. 节日|n. 寺庙|n. 酒吧，酒馆|n. 水池，游泳池|n. 酒店，旅馆|n. 大学，学院|n. 营地|n. 体育场|n. 水族馆|n. 城市
@@ -2444,7 +2444,7 @@ proportion	We talked about the proportion.	0	n. 魅力|n. 目的地|n. 孤儿|n.
 guideline	We looked at the guideline.	0	n. 仓库|n. 王座|n. 信封|n. 栅栏|n. 奇观，景象|n. 手稿|n. 渡船|n. 圆顶|n. 火山|n. 香蕉
 organic	It was all organic.	0	adj. 人造的，假的|adj. 自愿的|adj. 看得见的|adj. 当前的|adj. 累积的|adj. 机密的|adj. 安静的|adj. 困难的|adj. 自信的|adj. 贫穷的
 myth	It was a myth.	0	n. 法令，条例|n. 帮派，一伙|n. 冒号，结肠|n. 角度，角|n. 队伍，行列|n. 单元，单位|n. 集会|n. 大陆，洲|n. 通风口|n. 任期，终身职位
-sophisticated	It was quite sophisticated.	0	adj. 简陋的，粗糙的|adj. 昂贵的，贵重的|adj. 危险的，不安全的|adj. 古老的，陈旧的|adj. 荒谬的，可笑的|adj. 美味的，可口的|adj. 明亮的，鲜艳的|adj. 脆弱的，易碎的|adj. 幸运的，侥幸的|adj. 平静的，宁静的
+sophisticated	It was quite sophisticated.	1	adj. 简陋的，粗糙的|adj. 昂贵的，贵重的|adj. 危险的，不安全的|adj. 古老的，陈旧的|adj. 荒谬的，可笑的|adj. 美味的，可口的|adj. 明亮的，鲜艳的|adj. 脆弱的，易碎的|adj. 幸运的，侥幸的|adj. 平静的，宁静的
 tennis	We talked about tennis.	0	n. 篮球|n. 农业|n. 宗教|n. 生态学|n. 卫生|n. 读写能力|n. 钙|n. 人类学|n. 烟草|n. 臭氧
 menu	We looked at the menu.	0	n. 壁橱|n. 彗星|n. 水壶|n. 烤箱|n. 阁楼|n. 预算|n. 手|n. 猫头鹰|n. 谷仓|n. 直升机
 ratio	We talked about the ratio.	0	n. 热，高温|n. 国家|n. 晚饭|n. 风|n. 分类|n. 溃疡|n. 小山|n. 轶事|n. 干旱|n. 看守人，典狱长
@@ -2512,7 +2512,7 @@ concrete	It was quite concrete.	0	adj. 简单的|adj. 临时的|adj. 大胆的|a
 recruit	They will recruit the man.	0	v. 逮捕|v. 敬礼，致敬|v. 遇见，见面|v. 谴责|v. 认出，识别|v. 取消资格|v. 刺，戳|v. 建议，劝告|v. 用拳猛击|v. 降级，贬谪
 horror	We talked about the horror.	0	n. 地球|n. 交易，协议|n. 皇帝|n. 强调，重点|n. 偏见|n. 轶事|n. 医院|n. 激光|n. 语气，音调|n. 悖论，矛盾
 courage	They talked about courage.	0	n. 营养|n. 高尔夫球|n. 利润|n. 共产主义|n. 爵士乐|n. 哮喘|n. 药，毒品|n. 财务，金融|n. 音乐|n. 虾
-defeat	The team will defeat them.	0	v. 帮助|v. 欢迎|v. 跟随|v. 拜访|v. 陪伴|v. 警告|v. 模仿|v. 雇用|v. 责备|v. 赞扬
+defeat	The team will defeat them.	1	v. 帮助|v. 欢迎|v. 跟随|v. 拜访|v. 陪伴|v. 警告|v. 模仿|v. 雇用|v. 责备|v. 赞扬
 gaze	It was his gaze.	0	n. 智力|n. 命运|n. 气质，性情|n. 姿势|n. 领域|n. 职业|n. 抱负，野心|n. 词汇量，词汇|n. 氏族，家族|n. 名字
 reinforce	They will reinforce it.	0	v. 偷|v. 终止|v. 欢迎|v. 增至三倍|v. 取来|v. 想念，错过|v. 穿透，渗透|v. 耗尽|v. 油漆，粉刷|v. 拉
 slice	She had a slice.	0	n. 桃子|n. 土豆|n. 淋浴|n. 洗澡|n. 奖品，奖|n. 便条，笔记|n. 面纱|n. 软管|n. 钱包|n. 蜡烛
@@ -2551,7 +2551,7 @@ echo	It began to echo.	0	v. 闪光，闪烁|v. 颤抖，震动|v. 消失，消�
 compound	It was a compound.	0	n. 类比，相似|n. 冒号，结肠|n. 篮板球，反弹|n. 奢侈，奢侈品|n. 游戏，比赛|n. 音节|n. 机器人|n. 感觉，轰动|n. 三角形|n. 动词
 integrate	They will integrate it.	0	v. 夸大，夸张|v. 避免，防止|v. 看|v. 歧视，区别|v. 扔|v. 删除|v. 使自动化|v. 压垮，使不知所措|v. 涂抹，诽谤|v. 保护，保存
 slope	We looked at the slope.	0	n. 门|n. 边界|n. 桌子|n. 站台，平台|n. 底部|n. 地窖，地下室|n. 信|n. 灌木丛|n. 彗星|n. 雨伞
-subtle	It was quite subtle.	0	adj. 平凡的，普通的|adj. 巨大的，庞大的|adj. 激烈的，强烈的|adj. 突然的，意外的|adj. 古老的，古代的|adj. 稀少的，罕见的|adj. 严重的，严峻的|adj. 孤独的，寂寞的|adj. 愚蠢的，傻的|adj. 复杂的，错综的
+subtle	It was quite subtle.	1	adj. 平凡的，普通的|adj. 巨大的，庞大的|adj. 激烈的，强烈的|adj. 突然的，意外的|adj. 古老的，古代的|adj. 稀少的，罕见的|adj. 严重的，严峻的|adj. 孤独的，寂寞的|adj. 愚蠢的，傻的|adj. 复杂的，错综的
 bishop	She saw a bishop.	0	n. 骆驼|n. 母鸡|n. 鸽子|n. 青蛙|n. 螃蟹|n. 驴|n. 乌鸦|n. 蜜蜂|n. 鹅|n. 蜥蜴
 sponsor	They will sponsor it.	0	v. 跳过，略过|v. 怒视，皱眉|v. 减轻，缓和|v. 吐露，信任|v. 数，计算|v. 摇动，颤抖|v. 握紧，咬紧|v. 切，割|v. 缝|v. 竞争，比赛
 export	We talked about the export.	0	n. 神话，谬论|n. 宇宙|n. 质量|n. 文件|n. 方法|n. 谜，神秘|n. 农民|n. 爆炸|n. 父亲|n. 蛋糕
@@ -2563,7 +2563,7 @@ exclude	They will exclude the man.	0	v. 遇见，见面|v. 逮捕|v. 敬礼，�
 harsh	He was very harsh.	0	adj. 雄辩的，有说服力的|adj. 肌肉发达的|adj. 不诚实的|adj. 活跃的|adj. 整洁的|adj. 胖的|adj. 能干的，胜任的|adj. 可爱的|adj. 适当的，像样的|adj. 快活的
 closet	We looked at the closet.	0	n. 鱼雷|n. 文身|n. 菠萝|n. 货摊|n. 通风口|n. 人工制品，文物|n. 手稿|n. 石头|n. 王座|n. 火山
 corridor	It was in the corridor.	0	n. 角落|n. 池塘|n. 托儿所，育儿室|n. 沟渠|n. 桶，浴缸|n. 小教堂|n. 咖啡馆|n. 海峡|n. 丛林|n. 沙漠
-greet	They will greet the people.	0	v. 雇用，聘用|v. 逮捕，拘留|v. 追随，跟从|v. 欺骗，愚弄|v. 提醒，警告|v. 治疗，医治|v. 喂养，供养|v. 审问，盘问|v. 保护，保卫|v. 计数，清点
+greet	They will greet the people.	1	v. 雇用，聘用|v. 逮捕，拘留|v. 追随，跟从|v. 欺骗，愚弄|v. 提醒，警告|v. 治疗，医治|v. 喂养，供养|v. 审问，盘问|v. 保护，保卫|v. 计数，清点
 interior	We looked at the interior.	0	n. 地窖，地下室|n. 形状|n. 街道|n. 窗帘，幕布|n. 昆虫|n. 牛|n. 鹿|n. 微波炉|n. 海|n. 直升机
 retail	What is the retail price?	0	adj. 最终的|adj. 总的|adj. 平均的|adj. 固定的|adj. 合理的|adj. 标准的|adj. 官方的|adj. 实际的|adj. 最低的|adj. 额外的
 reverse	He will reverse it.	0	v. 延迟，推迟|v. 修理，修补|v. 扩大，扩展|v. 加速，加快|v. 复制，仿造|v. 打破，破坏|v. 缩短，缩减|v. 转移，转让|v. 检查，核对|v. 隐藏，掩盖
@@ -2573,7 +2573,7 @@ dose	It was one dose.	0	n. 小时|n. 英里|n. 英亩|n. 英镑|n. 年|n. 方面
 initiate	He will initiate it.	0	v. 略读，撇去|v. 举起，抬起|v. 建造|v. 引诱|v. 审查，删改|v. 吸入|v. 停泊，系泊|v. 挠痒|v. 鄙视|v. 撕碎，切碎
 lecture	They went to the lecture.	0	n. 葬礼，丧礼|n. 婚礼，婚宴|n. 展览，展会|n. 音乐会，演唱会|n. 比赛，竞赛|n. 集市，市集|n. 审判，庭审|n. 聚会，派对|n. 电影，影片|n. 节日，庆典
 suburb	It was in the suburb.	0	n. 工厂|n. 沼泽|n. 病房|n. 小巷|n. 荒野|n. 地下室，金库|n. 海峡|n. 套房|n. 研究所，学院|n. 竞技场，舞台
-render	They will render the service.	0	v. 取消，终止|v. 改进，改善|v. 扩大，扩展|v. 限制，约束|v. 监督，监管|v. 评估，评价|v. 购买，订购|v. 维护，保养|v. 宣布，宣告|v. 推广，宣传
+render	They will render the service.	1	v. 取消，终止|v. 改进，改善|v. 扩大，扩展|v. 限制，约束|v. 监督，监管|v. 评估，评价|v. 购买，订购|v. 维护，保养|v. 宣布，宣告|v. 推广，宣传
 restrict	They will restrict the number.	0	v. 捐赠|v. 分享|v. 确认，证实|v. 借给|v. 任命|v. 把…奉献给|v. 介绍|v. 突出，强调|v. 引用|v. 打破，弄坏
 enforce	They will enforce it.	0	v. 抢夺|v. 承办酒席，迎合|v. 偿还，报销|v. 抵消，弥补|v. 放大，增强|v. 拔，摘|v. 澄清，阐明|v. 感激，欣赏|v. 胡言乱语，热烈赞扬|v. 切断
 companion	He had a companion.	0	n. 拖拉机|n. 步枪|n. 夹克|n. 小睡|n. 桶|n. 怨恨|n. 背心|n. 胶囊，太空舱|n. 钱包|n. 铁锹，铲子
@@ -2669,7 +2669,7 @@ silk	It was made of silk.	0	n. 铜|n. 象牙|n. 玻璃|n. 黄金|n. 橡胶，橡
 alien	We talked about the alien.	0	n. 发烧|n. 动物园|n. 镜子|n. 爆炸|n. 山顶，顶峰|n. 牺牲|n. 医生，内科医生|n. 学者|n. 间谍|n. 晚饭
 equation	We looked at the equation.	0	n. 灌木丛|n. 小瀑布，一连串|n. 残骸，失事|n. 边界|n. 顺序，序列|n. 舰队，车队|n. 信|n. 围裙|n. 伤口|n. 车库
 rage	He was in a rage.	0	n. 一批|n. 队|n. 状态，状况|n. 阳台|n. 披风，海角|n. 不情愿|n. 大洞穴|n. 抽屉|n. 窗户|n. 旅程
-prohibit	The law will prohibit it.	0	v. 允许|v. 要求|v. 鼓励|v. 保护|v. 改变|v. 支持|v. 惩罚|v. 简化|v. 扩大|v. 承认
+prohibit	The law will prohibit it.	1	v. 允许|v. 要求|v. 鼓励|v. 保护|v. 改变|v. 支持|v. 惩罚|v. 简化|v. 扩大|v. 承认
 descend	The road began to descend.	0	v. 争夺，攀爬|v. 闪烁，闪闪发光|v. 失败|v. 倒退，退化|v. 来|v. 打碎|v. 吱吱叫|v. 生长|v. 赶快|v. 逃脱
 abstract	It was very abstract.	0	adj. 任意的，武断的|adj. 迅速的|adj. 小的|adj. 松的，宽松的|adj. 粗糙的|adj. 原始的|adj. 厚的|adj. 重要的|adj. 新鲜的|adj. 安全的
 cooperate	The two men began to cooperate.	0	v. 慢跑|v. 拳击练习，争论|v. 发出隆隆声|v. 狙击，抨击|v. 移动，转移|v. 减少，减弱|v. 大量存在|v. 分歧，分岔|v. 呕吐|v. 失败
@@ -2686,13 +2686,13 @@ treasure	There was some treasure.	0	n. 污水|n. 麻烦|n. 交通，车流|n. �
 output	They talked about the output.	0	n. 意见，看法|n. 所有者，业主|n. 接收器，听筒|n. 版本，版次|n. 争斗，竞争|n. 疏忽，失察|n. 政策|n. 危机|n. 争议|n. 奇迹
 donate	She will donate the house.	0	v. 保留|v. 继承|v. 烧|v. 破坏，宠坏|v. 利用|v. 拥抱|v. 忘记|v. 关上|v. 用力扔|v. 系，捆
 tackle	They will tackle it.	0	v. 讨论，辩论|v. 检查，测试|v. 避免，回避|v. 接受，采纳|v. 拒绝，否决|v. 支持，资助|v. 改变，修改|v. 承认，坦白|v. 忽视，忽略|v. 比较，对照
-input	They had some input.	0	n. 困难，麻烦|n. 疑问，疑虑|n. 怨言，抱怨|n. 消息，新闻|n. 命令，指令|n. 好处，益处|n. 利润，盈利|n. 问题，难题|n. 经验，阅历|n. 运气，好运
+input	They had some input.	1	n. 困难，麻烦|n. 疑问，疑虑|n. 怨言，抱怨|n. 消息，新闻|n. 命令，指令|n. 好处，益处|n. 利润，盈利|n. 问题，难题|n. 经验，阅历|n. 运气，好运
 condemn	They will condemn the plan.	0	v. 讨论|v. 修改，复习|v. 尝试|v. 执行，处决|v. 宣传|v. 放弃，抛弃|v. 取消|v. 改变|v. 考虑|v. 赠送，呈现
 statute	It was a statute.	0	n. 颂歌|n. 乐队|n. 比赛|n. 动词|n. 和弦|n. 石头|n. 生物，动物|n. 综合征|n. 碎片，小块|n. 军队，一群
 hostile	It was very hostile.	0	adj. 可怕的，糟糕的|adj. 虚弱的，脆弱的|adj. 突然的，唐突的|adj. 第三级的，高等的|adj. 彻底的，仔细的|adj. 疲倦的，厌倦的|adj. 强有力的，有效的|adj. 灵活的，柔韧的|adj. 真正的，可信的|adj. 古代的，古老的
 agriculture	We talked about agriculture.	0	n. 国籍|n. 星期日|n. 臭氧|n. 正义，公正|n. 隐私|n. 说唱乐|n. 商业|n. 新陈代谢|n. 网球|n. 卫生
 conceive	They will conceive a new plan.	0	v. 放弃，抛弃|v. 修改，调整|v. 推迟，延期|v. 执行，实施|v. 批准，通过|v. 取消，撤销|v. 公布，宣布|v. 接受，采纳|v. 讨论，商议|v. 提交，呈递
-grasp	He tried to grasp the idea.	0	v. 拒绝，驳回|v. 解释，说明|v. 修改，修订|v. 批评，评论|v. 反对，抗议|v. 采纳，收养|v. 传播，散布|v. 简化，使简单|v. 翻译，转化|v. 发明，创造
+grasp	He tried to grasp the idea.	1	v. 拒绝，驳回|v. 解释，说明|v. 修改，修订|v. 批评，评论|v. 反对，抗议|v. 采纳，收养|v. 传播，散布|v. 简化，使简单|v. 翻译，转化|v. 发明，创造
 immune	He was very immune.	0	adj. 宗教的，虔诚的|adj. 天真的，幼稚的|adj. 直立的，正直的|adj. 激进的，根本的|adj. 本土的，土著的|adj. 简朴的，严厉的|adj. 恼怒的，气急败坏的|adj. 能干的，有能力的|adj. 庄严的，严肃的|adj. 沉默的，安静的
 intimate	It was very intimate.	0	adj. 生动的，图形的|adj. 现代的|adj. 丑陋的|adj. 酸的|adj. 复杂的|adj. 正式的|adj. 愚蠢的|adj. 干的|adj. 错误的|adj. 高的
 neutral	He was quite neutral.	0	adj. 紧张的|adj. 自信的|adj. 英俊的|adj. 聋的|adj. 顽皮的|adj. 傲慢的|adj. 高的|adj. 勇敢的|adj. 快乐的|adj. 年轻的
@@ -2837,11 +2837,11 @@ excess	There was some excess.	0	n. 茶|n. 面粉|n. 现金|n. 蒸气|n. 泡沫|n
 competent	He was quite competent.	0	adj. 友好的，亲切的|adj. 诚实的，正直的|adj. 谦虚的，朴素的|adj. 勇敢的，无畏的|adj. 幸运的，走运的|adj. 慷慨的，大方的|adj. 温和的，温柔的|adj. 好奇的，求知的|adj. 冷静的，镇定的|adj. 乐观的，积极的
 revise	They will revise the plan.	0	v. 执行，处决|v. 考虑|v. 支持，赞同|v. 放弃，抛弃|v. 谴责|v. 允许|v. 吹捧，兜售|v. 厌恶|v. 缩减，限制|v. 尝试
 parallel	It was a parallel one.	0	adj. 美味的|adj. 歇斯底里的|adj. 审美的，美学的|adj. 丰富的，大量的|adj. 干的|adj. 无菌的，不育的|adj. 便宜的|adj. 蓝色的|adj. 热的|adj. 快活的
-fulfil	She will fulfil it.	0	v. 破坏，毁坏|v. 放弃，抛弃|v. 忘记，遗忘|v. 推迟，延期|v. 否认，否定|v. 拒绝，回绝|v. 取消，撤销|v. 修改，修订|v. 隐瞒，掩盖|v. 重复，重做
+fulfil	She will fulfil it.	1	v. 破坏，毁坏|v. 放弃，抛弃|v. 忘记，遗忘|v. 推迟，延期|v. 否认，否定|v. 拒绝，回绝|v. 取消，撤销|v. 修改，修订|v. 隐瞒，掩盖|v. 重复，重做
 corrupt	He was very corrupt.	0	adj. 火暴的，火热的|adj. 明智的|adj. 直率的，钝的|adj. 极瘦的|adj. 笨拙的|adj. 活跃的|adj. 老的，旧的|adj. 苍白的|adj. 虚弱的|adj. 快乐的
 thorough	It was quite thorough.	0	adj. 昂贵的，贵重的|adj. 古老的，陈旧的|adj. 简陋的，粗糙的|adj. 脆弱的，易碎的|adj. 普通的，平凡的|adj. 笨拙的，不灵活的|adj. 宽敞的，宽阔的|adj. 肮脏的，污秽的|adj. 明亮的，鲜艳的|adj. 安静的，沉寂的
 thrill	It was a thrill.	0	n. 冲动|n. 遗憾，同情|n. 比赛|n. 课|n. 过渡，转变|n. 句子|n. 千克|n. 三角形|n. 贝壳，壳|n. 堡垒，要塞
-respective	They took their respective ones.	0	adj. 其他的|adj. 原来的|adj. 相同的|adj. 额外的|adj. 全部的|adj. 较早的|adj. 首选的|adj. 现有的|adj. 较大的|adj. 较小的
+respective	They took their respective ones.	1	adj. 其他的|adj. 原来的|adj. 相同的|adj. 额外的|adj. 全部的|adj. 较早的|adj. 首选的|adj. 现有的|adj. 较大的|adj. 较小的
 circulate	It began to circulate.	0	v. 结冰，冻结|v. 踉跄，眩晕|v. 落后|v. 加标点，不时打断|v. 繁荣，茂盛|v. 横穿，穿过|v. 减轻，缓解|v. 猛增，高飞|v. 尖叫|v. 工作
 forecast	We looked at the forecast.	0	n. 专辑，相册|n. 日记|n. 字母表|n. 公式，配方|n. 文章，短文|n. 墙|n. 鹿|n. 化石|n. 拱，拱门|n. 海豚
 paragraph	She read the paragraph.	0	n. 传单|n. 剧本，脚本|n. 备忘录|n. 诗句，韵文|n. 自传|n. 小报|n. 鲸|n. 武器|n. 版本|n. 侧面，侧翼
@@ -2892,7 +2892,7 @@ archaeology	We talked about archaeology.	0	n. 碳|n. 神话|n. 植物学|n. 卫�
 radiation	We talked about radiation.	0	n. 牡蛎|n. 硬件，五金|n. 疫苗|n. 时间表|n. 过渡，转变|n. 量子|n. 门槛，阈值|n. 财团，企业联合|n. 职业，使命感|n. 论述，话语
 simultaneous	It was quite simultaneous.	0	adj. 满的|adj. 正确的|adj. 容易的|adj. 可爱的，美好的|adj. 潮湿的|adj. 奇怪的|adj. 昂贵的|adj. 足够的|adj. 温暖的|adj. 紧急的
 inflation	They talked about inflation.	0	n. 海湾，鸿沟|n. 平衡|n. 情况，环境|n. 丑闻|n. 考试|n. 联盟，联合政府|n. 公式，配方|n. 分开，部门，除法|n. 攻击|n. 边界
-mortal	It was a mortal one.	0	adj. 微小的，细小的|adj. 神圣的，庄重的|adj. 短暂的，暂时的|adj. 荒谬的，可笑的|adj. 沉重的，繁重的|adj. 古怪的，奇特的|adj. 公开的，公共的|adj. 严厉的，苛刻的|adj. 幸运的，吉利的|adj. 孤独的，寂寞的
+mortal	It was a mortal one.	1	adj. 微小的，细小的|adj. 神圣的，庄重的|adj. 短暂的，暂时的|adj. 荒谬的，可笑的|adj. 沉重的，繁重的|adj. 古怪的，奇特的|adj. 公开的，公共的|adj. 严厉的，苛刻的|adj. 幸运的，吉利的|adj. 孤独的，寂寞的
 vice	It was his vice.	0	n. 财产|n. 抱负，野心|n. 名字|n. 配偶|n. 姿势|n. 蜜月|n. 任务，使命|n. 肠，肚子|n. 命运|n. 词汇量，词汇
 psychiatry	We talked about psychiatry.	0	n. 地理|n. 氮|n. 重力，引力|n. 物流，后勤|n. 术语|n. 和平|n. 足球|n. 商业|n. 报仇|n. 宗教
 behaviour	They talked about behaviour.	0	n. 板球，蟋蟀|n. 氧气|n. 财务，金融|n. 糖果|n. 柴油|n. 哲学|n. 怀疑|n. 地狱|n. 年龄|n. 名声
@@ -3066,7 +3066,7 @@ precious	It was very precious.	0	adj. 邪恶的，不祥的|adj. 令人兴奋的
 stumble	The woman began to stumble.	0	v. 犹豫|v. 咳嗽|v. 尖叫|v. 微笑|v. 喘气，倒抽气|v. 低语，耳语|v. 恸哭，哀号|v. 哼唱，嗡嗡响|v. 摆姿势|v. 战栗，发抖
 artificial	It was quite artificial.	0	adj. 普通的，平均的|adj. 可行的|adj. 正确的|adj. 温暖的|adj. 宁静的|adj. 湿的|adj. 足够的|adj. 窄的|adj. 困难的|adj. 黑暗的
 automobile	She looked at the automobile.	0	n. 刀刃，叶片|n. 杂草|n. 橱柜，内阁|n. 椅子|n. 树干|n. 页|n. 带子|n. 桶|n. 喙|n. 网
-romance	She had a romance.	0	n. 冒险，奇遇|n. 争吵，吵闹|n. 手术，开刀|n. 事故，意外|n. 美梦，梦想|n. 秘密，隐情|n. 假期，休假|n. 事业，职业|n. 疾病，病症|n. 惊吓，惊恐
+romance	She had a romance.	1	n. 冒险，奇遇|n. 争吵，吵闹|n. 手术，开刀|n. 事故，意外|n. 美梦，梦想|n. 秘密，隐情|n. 假期，休假|n. 事业，职业|n. 疾病，病症|n. 惊吓，惊恐
 pillow	It was on the pillow.	0	n. 梳妆台，碗柜|n. 炉子|n. 书桌|n. 半岛|n. 高尔夫球道|n. 小地毯|n. 柜台|n. 盘子|n. 门槛，阈值|n. 甲板
 kit	She has a kit.	0	n. 望远镜|n. 学位|n. 戒指，环|n. 自行车|n. 证书|n. 专利|n. 婴儿|n. 植物|n. 圣经|n. 披风，海角
 hardware	They had some hardware.	0	n. 壁球，南瓜|n. 淀粉|n. 资源|n. 羽毛，一缕|n. 靴子|n. 创新，革新|n. 名单，值班表|n. 氖，霓虹灯|n. 狂热，风尚|n. 码头
@@ -3216,7 +3216,7 @@ fame	They talked about fame.	0	n. 士气|n. 利润|n. 怀疑|n. 法西斯主义|
 cling	The child began to cling.	0	v. 打哈欠|v. 尖叫|v. 颤抖|v. 写|v. 小跑|v. 假装|v. 窒息，噎住|v. 跳跃|v. 呕吐|v. 眨眼
 squad	He was in the squad.	0	n. 黑手党|n. 行会，协会|n. 营房|n. 地堡，沙坑|n. 沟，战壕|n. 驾驶舱|n. 突出的平台，壁架|n. 托儿所，育儿室|n. 科学|n. 航空
 blink	The child began to blink.	0	v. 皱眉|v. 点头|v. 耸肩|v. 叹气|v. 打喷嚏|v. 咳嗽|v. 傻笑|v. 打哈欠|v. 凝视|v. 抽泣
-eligible	He was not eligible.	0	adj. 无辜的|adj. 诚实的|adj. 成熟的|adj. 富裕的|adj. 残疾的|adj. 忠诚的|adj. 健康的|adj. 自由的|adj. 聪明的|adj. 友好的
+eligible	He was not eligible.	1	adj. 无辜的|adj. 诚实的|adj. 成熟的|adj. 富裕的|adj. 残疾的|adj. 忠诚的|adj. 健康的|adj. 自由的|adj. 聪明的|adj. 友好的
 plunge	The price began to plunge.	0	v. 暴涨，飙升|v. 回升，反弹|v. 停滞，不动|v. 波动，起伏|v. 攀爬，攀登|v. 蔓延，扩散|v. 翻倍，加倍|v. 趋稳，稳固|v. 徘徊，游荡|v. 突破，冲破
 steer	He will steer it.	0	v. 分，分开|v. 拒绝|v. 回响|v. 毁坏|v. 嗅，闻|v. 摆脱，除去|v. 停止|v. 说服|v. 投资|v. 洗
 outlet	We talked about the outlet.	0	n. 长期不和，世仇|n. 条款，从句|n. 神话，谬论|n. 陷阱，隐患|n. 马赛克，镶嵌图案|n. 顺序，次序|n. 全体教员，能力|n. 气味|n. 人们|n. 记忆
@@ -3227,7 +3227,7 @@ auction	We went to the auction.	0	n. 大教堂|n. 庄园，地产|n. 田地|n. �
 comply	The man began to comply.	0	v. 自夸|v. 挣扎，奋斗|v. 喝|v. 流血|v. 吐唾沫|v. 射击|v. 点头|v. 打鼾|v. 皱眉|v. 剃（须）
 conscience	He has a conscience.	0	n. 伤疤|n. 养老金|n. 卡车|n. 执照，许可证|n. 食欲，欲望|n. 雨伞|n. 鼓|n. 三明治|n. 机器|n. 门闩，螺栓
 interval	We talked about the interval.	0	n. 悲剧|n. 审计|n. 习语，成语|n. 海拔，高度|n. 聚会|n. 质地，纹理|n. 诊断|n. 小偷|n. 餐馆|n. 照片
-jurisdiction	They talked about the jurisdiction.	0	n. 责任，义务|n. 预算，经费|n. 立场，态度|n. 声誉，名声|n. 传统，惯例|n. 政策，方针|n. 影响，势力|n. 身份，地位|n. 计划，方案|n. 竞争，对抗
+jurisdiction	They talked about the jurisdiction.	1	n. 责任，义务|n. 预算，经费|n. 立场，态度|n. 声誉，名声|n. 传统，惯例|n. 政策，方针|n. 影响，势力|n. 身份，地位|n. 计划，方案|n. 竞争，对抗
 expedition	It was an expedition.	0	n. 委员会|n. 毛孔，小孔|n. 溶剂|n. 色素，颜料|n. 贫民窟|n. 诡计，把戏|n. 和弦|n. 奢侈，奢侈品|n. 堡垒，要塞|n. 寓言
 bulk	They talked about the bulk.	0	n. 世纪|n. 特点，特征|n. 测验，问答比赛|n. 标题，头衔|n. 过错|n. 功劳，信用|n. 选择|n. 寓言|n. 幻想|n. 贿赂
 conversion	They talked about the conversion.	0	n. 政策|n. 失败|n. 功劳，信用|n. 费用，开支|n. 选择|n. 全体教员，能力|n. 证词，沉积|n. 使节，特使|n. 内容|n. 小心，照料
@@ -3309,7 +3309,7 @@ laundry	She had some laundry.	0	n. 作业，功课|n. 烹饪，做饭|n. 垃圾�
 retrieve	She will retrieve the letter.	0	v. 寄出，邮寄|v. 撕毁，撕碎|v. 拆开，启封|v. 烧毁，焚烧|v. 签署，签名|v. 藏匿，隐藏|v. 偷看，窥探|v. 翻译，译成|v. 起草，拟稿|v. 折叠，叠起
 tribute	It was a tribute.	0	n. 负担|n. 赞美诗|n. 罪，罪孽|n. 病毒|n. 信念，信仰|n. 主食，主要产品|n. 圣礼|n. 策略，战术|n. 技能|n. 三角形
 bizarre	It was quite bizarre.	0	adj. 可怕的，吓人的|adj. 悲惨的，可怜的|adj. 平凡的，普通的|adj. 惊人的，了不起的|adj. 迷人的，有魅力的|adj. 愚蠢的，糊涂的|adj. 精彩的，出色的|adj. 痛苦的，难受的|adj. 严厉的，严格的|adj. 神圣的，庄严的
-devise	They will devise it.	0	v. 摧毁，破坏|v. 修改，更改|v. 隐藏，隐瞒|v. 出售，贩卖|v. 复制，仿造|v. 测试，试验|v. 保存，保管|v. 发布，公布|v. 偷窃，盗取|v. 资助，赞助
+devise	They will devise it.	1	v. 摧毁，破坏|v. 修改，更改|v. 隐藏，隐瞒|v. 出售，贩卖|v. 复制，仿造|v. 测试，试验|v. 保存，保管|v. 发布，公布|v. 偷窃，盗取|v. 资助，赞助
 anchor	She looked at the anchor.	0	n. 灌木|n. 嘴|n. 期刊，日志|n. 杂草|n. 铰链|n. 袖子|n. 垫子，便笺本|n. 柳树|n. 榆树|n. 虫，蠕虫
 scrutiny	There was some scrutiny.	0	n. 援助，帮助|n. 动荡，湍流|n. 香水|n. 威士忌酒|n. 交通，车流|n. 锈|n. 沉默，寂静|n. 钢|n. 霜|n. 茶
 suppress	They will suppress the story.	0	v. 传播，蔓延|v. 证实|v. 漏，泄露|v. 不相信|v. 歪曲，败坏|v. 忘记|v. 保护|v. 污染|v. 伪装，掩饰|v. 推进，驱使
@@ -3400,7 +3400,7 @@ courtesy	They talked about courtesy.	0	n. 治疗，疗法|n. 流产，堕胎|n. 
 subway	We took the subway.	0	n. 班车，穿梭机|n. 自动扶梯|n. 汽船，蒸锅|n. 小型公共汽车|n. 收费公路|n. 小艇|n. 装置，设备|n. 膝盖|n. 袖口|n. 手指
 transplant	He had a transplant.	0	n. 疾病|n. 复发，故态复萌|n. 锻炼|n. 演出，临时工作|n. 同伴|n. 杯子|n. 王冠|n. 绷带|n. 卡片|n. 步枪
 illuminate	They will illuminate it.	0	v. 进入|v. 责骂|v. 尝试|v. 拖|v. 毁坏|v. 排练|v. 拿着，握住|v. 减去|v. 准备|v. 结束，推断出
-venue	It was the venue.	0	n. 日期，日子|n. 主题，题目|n. 预算，经费|n. 嘉宾，来宾|n. 价格，价钱|n. 议程，日程|n. 结果，成绩|n. 原因，理由|n. 目标，目的|n. 口号，标语
+venue	It was the venue.	1	n. 日期，日子|n. 主题，题目|n. 预算，经费|n. 嘉宾，来宾|n. 价格，价钱|n. 议程，日程|n. 结果，成绩|n. 原因，理由|n. 目标，目的|n. 口号，标语
 penetrate	It will penetrate them.	0	v. 花费，消耗|v. 猛砍，大幅削减|v. 部署|v. 诱惑|v. 保护，保存|v. 踩，踏|v. 限制|v. 猜|v. 骚扰，烦扰|v. 浏览
 canal	We looked at the canal.	0	n. 骨骼，骨架|n. 设计|n. 土壤|n. 仓库|n. 悬崖|n. 农作物|n. 烟囱|n. 蜘蛛|n. 影子|n. 字母表
 grill	She looked at the grill.	0	n. 栏杆，铁轨|n. 盆，盆地|n. 橱柜，内阁|n. 蕨类植物|n. 小册子|n. 键盘|n. 树干|n. 椅子|n. 衣服|n. 车辆
@@ -3698,7 +3698,7 @@ ranger	He is a ranger.	0	n. 经纪人|n. 食品杂货商|n. 服务员|n. 化学�
 arrogant	He was quite arrogant.	0	adj. 迟缓的，懒散的|adj. 嘶哑的|adj. 抱歉的|adj. 紧张的|adj. 勇敢的|adj. 强壮的|adj. 年轻的|adj. 准备好的|adj. 快乐的|adj. 高的
 premier	He was the premier.	0	n. 对手，反派|n. 罪犯，罪魁祸首|n. 受害者|n. 信使，送信人|n. 作者|n. 主角|n. 管家，乘务员|n. 被告|n. 受益人|n. 冠军
 bruise	We looked at the bruise.	0	n. 猫头鹰|n. 鹿|n. 土壤|n. 刹车|n. 烤箱|n. 谷仓|n. 毛衣|n. 坟墓|n. 柠檬|n. 铭文，题字
-reign	They talked about the reign.	0	n. 战争，战斗|n. 革命，变革|n. 瘟疫，疫病|n. 起义，叛乱|n. 繁荣，昌盛|n. 衰落，衰退|n. 征服，占领|n. 联盟，同盟|n. 条约，协定|n. 遗产，传统
+reign	They talked about the reign.	1	n. 战争，战斗|n. 革命，变革|n. 瘟疫，疫病|n. 起义，叛乱|n. 繁荣，昌盛|n. 衰落，衰退|n. 征服，占领|n. 联盟，同盟|n. 条约，协定|n. 遗产，传统
 roast	The man will roast it.	0	v. 发酵|v. 刺破|v. 凿，雕刻|v. 激活，启动|v. 堵，塞|v. 调音|v. 熄灭|v. 否认|v. 驯服|v. 滚动
 foul	It was very foul.	0	adj. 耐用的|adj. 优雅的|adj. 易变的，不稳定的|adj. 傻的|adj. 艰难的，坚韧的|adj. 密集的，浓密的|adj. 微妙的，细微的|adj. 遥远的，偏僻的|adj. 早的|adj. 世界性的，国际化的
 stagger	He began to stagger.	0	v. 咳嗽，干咳|v. 哭泣，抽泣|v. 叹息，哀叹|v. 喘气，喘息|v. 呻吟，哼哼|v. 微笑，含笑|v. 打鼾，打呼|v. 脸红，发窘|v. 出汗，流汗|v. 打盹，小睡
@@ -3778,7 +3778,7 @@ obstruct	It will obstruct the work.	0	v. 变化，不同|v. 构成…的基础|v
 censor	They will censor it.	0	v. 刷洗，培养|v. 捕获，夺取|v. 配音，给…起绰号|v. 分类|v. 绕过|v. 推荐|v. 踢|v. 积累|v. 修理|v. 核实，证实
 rehabilitate	They will rehabilitate the man.	0	v. 咨询，请教|v. 谴责|v. 引诱|v. 遇见，见面|v. 审问|v. 逮捕|v. 尊敬，崇敬|v. 刺，戳|v. 选择|v. 使分心
 deduct	They will deduct the money.	0	v. 丢失|v. 需要|v. 花费|v. 找到，发现|v. 添加|v. 分发，分配|v. 注射，注入|v. 隐藏|v. 预期，期待|v. 放大
-chancellor	He was the chancellor.	0	n. 主教，教长|n. 水手，舵手|n. 法官，审判员|n. 医生，医师|n. 将军，统帅|n. 厨师，烹饪师|n. 律师，辩护士|n. 编辑，主笔|n. 会计，出纳|n. 议员，代表
+chancellor	He was the chancellor.	1	n. 主教，教长|n. 水手，舵手|n. 法官，审判员|n. 医生，医师|n. 将军，统帅|n. 厨师，烹饪师|n. 律师，辩护士|n. 编辑，主笔|n. 会计，出纳|n. 议员，代表
 axe	We looked at the axe.	0	n. 电路|n. 橙子|n. 垃圾箱|n. 悬崖|n. 洋葱|n. 厕所|n. 大门|n. 风筝|n. 牛|n. 指南针
 geology	They talked about geology.	0	n. 极乐，福气|n. 策略，战略|n. 散文|n. 流产，堕胎|n. 音乐|n. 锻炼，练习|n. 工资|n. 虾|n. 垒球|n. 天堂
 appalling	It was quite appalling.	0	adj. 安全的，牢固的|adj. 临时的，过渡的|adj. 相当大的|adj. 微妙的，细微的|adj. 间歇的，断断续续的|adj. 破烂的，参差不齐的|adj. 松的，宽松的|adj. 明显的，鲜明的|adj. 适度的，中等的|adj. 优雅的
@@ -3789,7 +3789,7 @@ optimist	He was an optimist.	0	n. 公爵|n. 导游，向导|n. 地方法官|n. �
 brute	He was a brute.	0	n. 官僚|n. 领事|n. 赛马骑师|n. 新手|n. 成员|n. 骑士|n. 圣人，智者|n. 大亨，巨头|n. 矿工|n. 行人
 ram	The man will ram it.	0	v. 凿，雕刻|v. 烧灼，烤焦|v. 调音|v. 激活，启动|v. 蚀刻，铭刻|v. 熄灭|v. 否认|v. 享受，喜欢|v. 建造，构造|v. 撤回，取出
 animate	The news will animate the group.	0	v. 定义，界定|v. 支配，主导|v. 护送，陪同|v. 刺，蜇，刺痛|v. 阻塞，妨碍|v. 降级，贬谪|v. 告诉|v. 修改|v. 打破，弄坏|v. 捆绑
-congregation	We saw the congregation.	0	n. 裁判，评委|n. 陪审团|n. 旅客|n. 士兵|n. 囚犯|n. 乡亲|n. 难民|n. 工人|n. 学徒|n. 医生
+congregation	We saw the congregation.	1	n. 裁判，评委|n. 陪审团|n. 旅客|n. 士兵|n. 囚犯|n. 乡亲|n. 难民|n. 工人|n. 学徒|n. 医生
 astonishing	It was very astonishing.	0	adj. 壮丽的，宏大的|adj. 奇怪的|adj. 悲惨的|adj. 糟糕的|adj. 丑陋的|adj. 优雅的|adj. 简短的|adj. 明亮的|adj. 紧张的|adj. 严重的，严厉的
 incline	There was an incline.	0	n. 狭缝，裂口|n. 凹痕|n. 微风|n. 投票|n. 信号|n. 洞|n. 蚊子|n. 丑闻|n. 谈话|n. 折扣
 recurring	It is a recurring one.	0	adj. 干的|adj. 空着的|adj. 邪恶的，不祥的|adj. 军事的|adj. 成熟的|adj. 精确的|adj. 基本的，根本的|adj. 强制的，义务的|adj. 占优势的，主导的|adj. 琐碎的，小气的
@@ -3807,7 +3807,7 @@ lyric	It was a lyric.	0	n. 好处，利益|n. 接力赛，中继|n. 耻辱|n. �
 regress	The child began to regress.	0	v. 学习|v. 咀嚼|v. 打哈欠|v. 单脚跳|v. 尖叫|v. 假装|v. 颤抖|v. 呼吸|v. 盯着看|v. 交流，沟通
 plural	It was quite plural.	0	adj. 生动的，鲜艳的|adj. 湿的|adj. 适当的|adj. 愤世嫉俗的|adj. 离奇的，异常的|adj. 陡峭的，极薄的|adj. 窄的|adj. 温暖舒适的|adj. 崎岖的，粗犷的|adj. 干净的
 demographic	It was a demographic one.	0	adj. 异国的，奇异的|adj. 模棱两可的|adj. 人道主义的|adj. 匿名的|adj. 慈善的，宽厚的|adj. 内在的，固有的|adj. 本国的，出生地的|adj. 负有责任的|adj. 一致同意的|adj. 正统的，传统的
-mould	We found some mould.	0	n. 铁锈，锈迹|n. 蛛网，蛛丝|n. 白蚁，蚂蚁|n. 蜂蜜，蜜糖|n. 煤炭，煤块|n. 化石，遗骸|n. 泥土，污泥|n. 食盐，海盐|n. 种子，籽粒|n. 虫子，害虫
+mould	We found some mould.	1	n. 铁锈，锈迹|n. 蛛网，蛛丝|n. 白蚁，蚂蚁|n. 蜂蜜，蜜糖|n. 煤炭，煤块|n. 化石，遗骸|n. 泥土，污泥|n. 食盐，海盐|n. 种子，籽粒|n. 虫子，害虫
 graph	She looked at the graph.	0	n. 镜头，透镜|n. 标签|n. 阀门，瓣膜|n. 污渍|n. 期刊，日志|n. 锚|n. 珊瑚|n. 橱柜，内阁|n. 牙齿|n. 脚踝
 endeavour	They talked about the endeavour.	0	n. 提议，主张|n. 模仿，戏仿|n. 征服|n. 权力，当局|n. 增量，增加|n. 披风，海角|n. 财团，企业联合|n. 化验，分析|n. 呼吁，恳求|n. 创新，革新
 aluminium	It was made of aluminium.	0	n. 毛皮|n. 牛仔布|n. 青铜|n. 竹子|n. 稻草，吸管|n. 布|n. 象牙|n. 蜡|n. 花岗岩|n. 纸
@@ -3915,7 +3915,7 @@ revenge	We talked about revenge.	0	n. 重力，引力|n. 忠诚，保真度|n. �
 sour	It was very sour.	0	adj. 紧凑的，小巧的|adj. 浑浊的，昏暗的|adj. 透明的|adj. 硬的，僵硬的|adj. 丰盛的，热情的|adj. 浅的，肤浅的|adj. 精确的|adj. 粗俗的|adj. 琐碎的，不重要的|adj. 农村的
 lure	They tried to lure the man.	0	v. 诋毁，诽谤|v. 安抚，绥靖|v. 使苏醒，复苏|v. 移开，驱逐|v. 激励，刺激|v. 强迫|v. 抢劫|v. 使豁免|v. 使吓一跳|v. 雇用，租用
 witch	They talked about the witch.	0	n. 长者，前辈|n. 龙|n. 诗人|n. 企业家|n. 土著居民|n. 奇迹|n. 赤字，逆差|n. 美元|n. 心情|n. 联赛，联盟
-cane	He had a cane.	0	n. 雨伞|n. 眼镜|n. 烟斗|n. 铁锹|n. 帽子|n. 公文包|n. 怀表|n. 背包|n. 口哨|n. 弓箭
+cane	He had a cane.	1	n. 雨伞|n. 眼镜|n. 烟斗|n. 铁锹|n. 帽子|n. 公文包|n. 怀表|n. 背包|n. 口哨|n. 弓箭
 dinosaur	He saw a dinosaur.	0	n. 怪物|n. 矮人，侏儒|n. 记者|n. 大蒜|n. 魔鬼|n. 幽灵，阴影|n. 小巷|n. 树篱|n. 沙子|n. 无人机，嗡嗡声
 banner	We looked at the banner.	0	n. 棺材|n. 目标，靶子|n. 菜单|n. 风筝|n. 彩虹|n. 斧头|n. 海滨步道，散步|n. 水龙头|n. 海豚|n. 凳子
 drought	We talked about the drought.	0	n. 赎金|n. 狂欢节，嘉年华|n. 洪水|n. 溃疡|n. 行程，旅行计划|n. 突袭，搜查|n. 宇航员|n. 卡路里|n. 课程|n. 冒险
@@ -3947,7 +3947,7 @@ axis	We looked at the axis.	0	n. 眼镜蛇|n. 入口|n. 厕所|n. 钟摆|n. 烟�
 applause	They talked about the applause.	0	n. 危机|n. 宿醉|n. 饥荒|n. 联赛，联盟|n. 斗殴，争吵|n. 奇迹|n. 环境|n. 年金|n. 政策|n. 加冕礼
 quantum	It was a quantum.	0	n. 称赞，恭维|n. 法令，条例|n. 接力赛，中继|n. 惨败|n. 特权，荣幸|n. 剧团，表演团|n. 罪，罪孽|n. 垄断|n. 动词|n. 凤凰
 picnic	We talked about the picnic.	0	n. 肝脏|n. 雇佣兵|n. 单调|n. 困境|n. 事故|n. 英雄|n. 议程|n. 产量，输出|n. 气候|n. 温度
-eternal	She believes in eternal life.	0	adj. 现代的|adj. 日常的|adj. 健康的|adj. 简朴的|adj. 平静的|adj. 公共的|adj. 精神的|adj. 私人的|adj. 家庭的|adj. 幸福的
+eternal	She believes in eternal life.	1	adj. 现代的|adj. 日常的|adj. 健康的|adj. 简朴的|adj. 平静的|adj. 公共的|adj. 精神的|adj. 私人的|adj. 家庭的|adj. 幸福的
 collision	There was a collision.	0	n. 信号|n. 延误，耽搁|n. 折痕，皱痕|n. 共识|n. 暂停，延期|n. 请愿书|n. 大风|n. 香气|n. 队列|n. 折扣
 encompass	It will encompass it.	0	v. 赞扬|v. 绑架|v. 询问|v. 擦亮|v. 借|v. 抢劫|v. 略读，撇去|v. 翻译|v. 进化，演变|v. 漂浮
 clan	It was his clan.	0	n. 责任，职责|n. 意图|n. 信条，教义|n. 词汇，词典|n. 特权|n. 遗产|n. 独奏，独唱|n. 预后，预测|n. 生计|n. 消遣
@@ -4022,7 +4022,7 @@ nickname	We talked about the nickname.	0	n. 事故|n. 记忆|n. 诊断|n. 律师
 ramp	There was a ramp.	0	n. 契约，盟约|n. 水坑|n. 禁令|n. 通知|n. 羽毛，一缕|n. 故事|n. 赏金，慷慨|n. 香味，气味|n. 大风|n. 延误，耽搁
 mug	We looked at the mug.	0	n. 斧头|n. 洋葱|n. 手帕|n. 暖气片，散热器|n. 宫殿|n. 猿|n. 膝盖|n. 峭壁|n. 橡子|n. 水龙头
 hail	They will hail him.	0	v. 申请|v. 违抗，蔑视|v. 皱眉|v. 鞭打|v. 浸泡|v. 啃，咬|v. 没收|v. 培养，耕种|v. 压垮，使不知所措|v. 需要
-whatsoever	He had no time whatsoever.	0	adv. 几乎，差不多|adv. 完全，彻底|adv. 大约，大概|adv. 特别，尤其|adv. 显然，明显|adv. 偶尔，有时|adv. 立即，马上|adv. 相当，颇|adv. 大体上，基本|adv. 真正地，确实
+whatsoever	He had no time whatsoever.	1	adv. 几乎，差不多|adv. 完全，彻底|adv. 大约，大概|adv. 特别，尤其|adv. 显然，明显|adv. 偶尔，有时|adv. 立即，马上|adv. 相当，颇|adv. 大体上，基本|adv. 真正地，确实
 notify	They will notify the family.	0	v. 嘲弄，奚落|v. 驱逐|v. 使惊骇|v. 使疏远|v. 评估|v. 连根拔起，使离开家园|v. 剥夺|v. 保证|v. 调解|v. 巩固，合并
 garment	She looked at the garment.	0	n. 蕨类植物|n. 铰链|n. 过滤器|n. 柳树|n. 烤架|n. 管子|n. 锚|n. 报纸|n. 骆驼|n. 喙
 naive	He was very naive.	0	adj. 有礼貌的|adj. 杰出的，著名的|adj. 凶猛的，激烈的|adj. 多疑的，偏执的|adj. 固执的|adj. 孤独的，独居的|adj. 肥胖的|adj. 严厉的，刺耳的|adj. 疲倦的，厌倦的|adj. 残忍的
@@ -4036,7 +4036,7 @@ velvet	It was made of velvet.	0	n. 象牙|n. 珐琅，搪瓷|n. 树脂|n. 柳条
 compost	They found some compost.	0	n. 巧克力|n. 睡衣裤|n. 螺丝|n. 杏仁|n. 硬币|n. 弹药|n. 胰岛素|n. 银|n. 染料|n. 电线，金属丝
 stereo	He had a stereo.	0	n. 桶|n. 腰带|n. 二轮战车|n. 左轮手枪|n. 降落伞|n. 徽章|n. 夹克|n. 手杖|n. 同伴|n. 玩具
 lethal	It can be lethal.	0	adj. 诱人的|adj. 难忘的|adj. 黏的|adj. 模棱两可的|adj. 肤浅的，表面的|adj. 轻快的|adj. 医疗的，医学的|adj. 经常的，规则的|adj. 公共的，共用的|adj. 浪漫的
-entail	The job will entail travel.	0	v. 阻止，妨碍|v. 预示，预兆|v. 避免，回避|v. 替代，取代|v. 超越，超过|v. 挽救，拯救|v. 排除，排斥|v. 证明，证实|v. 反映，反射|v. 限制，约束
+entail	The job will entail travel.	1	v. 阻止，妨碍|v. 预示，预兆|v. 避免，回避|v. 替代，取代|v. 超越，超过|v. 挽救，拯救|v. 排除，排斥|v. 证明，证实|v. 反映，反射|v. 限制，约束
 swirl	The water began to swirl.	0	v. 辐射，散发|v. 炖，慢煮|v. 后退，减弱|v. 升起，上升|v. 结冰，冻结|v. 渗透，渗滤|v. 咯咯地笑|v. 轻拍|v. 获胜，盛行|v. 调整
 ham	They had some ham.	0	n. 输入，投入，意见|n. 融洽关系|n. 需求，要求|n. 泥|n. 红利，股息|n. 专门知识，技能|n. 叛国罪|n. 最大努力|n. 姿势|n. 沉默寡言，含蓄
 roam	The children began to roam.	0	v. 争夺，攀爬|v. 挤在一起|v. 大声咀嚼|v. 坐立不安|v. 争论，争吵|v. 拍手，鼓掌|v. 参加|v. 适应|v. 证明|v. 投降，交出
@@ -4237,7 +4237,7 @@ torch	He had a torch.	0	n. 雨伞，阳伞|n. 哨子，口哨|n. 拐杖，助行
 lurk	He began to lurk.	0	v. 受苦，遭受|v. 激怒|v. 挠痒|v. 推，猛推|v. 后悔|v. 跳跃|v. 提升，抬高|v. 咯咯地笑|v. 计算|v. 安慰
 hay	There was some hay.	0	n. 尿|n. 泡沫|n. 焦油，柏油|n. 骚动，喧嚣|n. 甜点|n. 糖霜|n. 沉默，寂静|n. 钢|n. 贸易|n. 现金
 mistress	We talked about the mistress.	0	n. 联络，联络人|n. 求助，依靠|n. 运动，十字军东征|n. 帮派，一伙|n. 任期，终身职位|n. 远征，探险|n. 马赛克，镶嵌图案|n. 动荡，湍流|n. 财富，运气|n. 汽船，蒸锅
-probation	He had probation last year.	0	n. 罚款，罚金|n. 休假，度假|n. 升职，晋升|n. 加薪，涨薪|n. 判决，裁决|n. 培训，训练|n. 退休，退职|n. 面试，面谈|n. 失业，下岗|n. 拘留，扣押
+probation	He had probation last year.	1	n. 罚款，罚金|n. 休假，度假|n. 升职，晋升|n. 加薪，涨薪|n. 判决，裁决|n. 培训，训练|n. 退休，退职|n. 面试，面谈|n. 失业，下岗|n. 拘留，扣押
 smack	She will smack him.	0	v. 抵抗，忍住|v. 落后|v. 逗留，徘徊|v. 赞美|v. 观察，注意到|v. 招手示意|v. 拦截|v. 保护，保存|v. 监督|v. 遵守，服从
 pirate	He was a pirate.	0	n. 爱国者|n. 执事|n. 官僚|n. 俘虏|n. 伪君子|n. 侯爵|n. 新手|n. 赛马骑师|n. 观众|n. 隐士
 sewage	There was some sewage.	0	n. 露水|n. 黏合剂|n. 势头，动量|n. 淀粉|n. 差异，不符|n. 悲伤|n. 藻类|n. 干草|n. 香水|n. 苔藓
@@ -4292,7 +4292,7 @@ orphan	We talked about the orphan.	0	n. 星系|n. 方舟|n. 笑话，噱头|n. �
 reel	The man began to reel.	0	v. 猛烈扭动，痛打|v. 怒视，皱眉|v. 布道，说教|v. 做鬼脸，面部扭曲|v. 自夸|v. 淹死|v. 打扰，闯入|v. 上升，登上|v. 回应，回答|v. 赌博
 escalate	The problem began to escalate.	0	v. 堵塞|v. 减轻，缓解|v. 发酵|v. 妨碍|v. 减少，减弱|v. 复发，再现|v. 装饰，点缀|v. 逐渐变细|v. 展示，陈列|v. 压缩，浓缩
 arbitrary	It was quite arbitrary.	0	adj. 刺鼻的，辛辣的|adj. 微薄的，贫乏的|adj. 过早的，早产的|adj. 足够的|adj. 风景如画的|adj. 崎岖的，粗犷的|adj. 不新鲜的|adj. 宁静的|adj. 沙哑的|adj. 轻快的
-scrub	She will scrub the floor.	0	v. 铺设|v. 修理|v. 铲平|v. 粉刷|v. 拆除|v. 踩踏|v. 锯开|v. 抛光|v. 搬动|v. 挖掘
+scrub	She will scrub the floor.	1	v. 铺设|v. 修理|v. 铲平|v. 粉刷|v. 拆除|v. 踩踏|v. 锯开|v. 抛光|v. 搬动|v. 挖掘
 stubborn	He was very stubborn.	0	adj. 易怒的|adj. 虔诚的|adj. 虚弱的，无力的|adj. 浪漫的|adj. 精明的|adj. 无知的|adj. 笨拙的|adj. 小心的，警惕的|adj. 成熟的|adj. 自豪的
 compliment	It was a compliment.	0	n. 罪，罪孽|n. 感觉，轰动|n. 音节|n. 寓言|n. 劣势，缺点|n. 小亭，售货亭|n. 提议，主张|n. 细节|n. 努力，尝试|n. 遗憾，同情
 pedestrian	He was a pedestrian.	0	n. 男巫|n. 恃强凌弱者|n. 陪审员|n. 弓箭手|n. 文具商|n. 男管家|n. 天才|n. 懦夫|n. 上校|n. 青少年
@@ -4311,7 +4311,7 @@ symphony	We heard the symphony.	0	n. 广播|n. 警报|n. 铃，钟|n. 口哨|n. 
 cellar	We looked at the cellar.	0	n. 地毯|n. 脚手架|n. 直升机|n. 投影仪|n. 蜂房|n. 票|n. 猫头鹰|n. 围裙|n. 斧头|n. 数据
 lust	They talked about lust.	0	n. 复仇|n. 节食，饮食|n. 利润|n. 直觉|n. 诽谤|n. 劳动|n. 占星术|n. 手术，外科|n. 财务，金融|n. 哲学
 culminate	It began to culminate.	0	v. 减弱，减退|v. 增长，增多|v. 恶化，变糟|v. 分裂，瓦解|v. 重现，复发|v. 消散，消失|v. 加速，提速|v. 转变，转型|v. 好转，复苏|v. 稳定，平稳
-adore	They all adore him.	0	v. 憎恨，厌恶|v. 嫉妒，羡慕|v. 害怕，畏惧|v. 信任，信赖|v. 尊敬，敬重|v. 同情，怜悯|v. 模仿，仿效|v. 嘲笑，取笑|v. 追随，跟随|v. 忽视，忽略
+adore	They all adore him.	1	v. 憎恨，厌恶|v. 嫉妒，羡慕|v. 害怕，畏惧|v. 信任，信赖|v. 尊敬，敬重|v. 同情，怜悯|v. 模仿，仿效|v. 嘲笑，取笑|v. 追随，跟随|v. 忽视，忽略
 splendid	It was really splendid.	0	adj. 安静的，宁静的|adj. 温暖的，暖和的|adj. 友好的，亲切的|adj. 干净的，整洁的|adj. 舒适的，安逸的|adj. 安全的，稳妥的|adj. 有趣的，滑稽的|adj. 诚实的，正直的|adj. 简单的，容易的|adj. 新鲜的，清新的
 discern	She tried to discern it.	0	v. 抵制，抗拒|v. 修订，校正|v. 改善，提升|v. 模仿，仿效|v. 夸大，夸张|v. 拖延，推迟|v. 消灭，根除|v. 说服，劝说|v. 恢复，复原|v. 驱逐，赶走
 tentative	It was only tentative.	0	adj. 道歉的|adj. 焦点的，中心的|adj. 古董的，古老的|adj. 微薄的，贫乏的|adj. 间歇的，断断续续的|adj. 迅速的|adj. 专制的，独裁的|adj. 整洁的|adj. 无可挑剔的|adj. 直言不讳的
@@ -4389,7 +4389,7 @@ cassette	She found a cassette.	0	n. 羽毛|n. 药丸|n. 盖子|n. 食谱|n. 茶�
 hack	The boy tried to hack it.	0	v. 撬开，撬动|v. 修理，修补|v. 拆卸，拆开|v. 擦洗，刷洗|v. 弯曲，折弯|v. 磨碎，研磨|v. 挖掘，开凿|v. 推动，推开|v. 投掷，扔出|v. 焊接，熔接
 clamp	They will clamp the two pieces.	0	v. 切开，劈开|v. 粘合，黏贴|v. 磨光，抛光|v. 钻孔，打洞|v. 涂漆，上色|v. 打包，包装|v. 弯曲，折弯|v. 焊接，熔接|v. 拆卸，拆开|v. 测量，量度
 hinder	It will hinder the work.	0	v. 鼓掌，称赞|v. 纠正，补救|v. 触发，引起|v. 哀叹，悲痛|v. 支持，拥护|v. 连接，联系|v. 对…感到惊奇|v. 插入|v. 扔，挂|v. 撒，洒
-plaster	They found some plaster.	0	n. 钢铁，钢材|n. 黏土，陶土|n. 玻璃，玻璃杯|n. 橡胶，橡皮|n. 塑料，塑胶|n. 铜，铜币|n. 煤，煤炭|n. 砖，砖块|n. 铅，铅笔芯|n. 银，银器
+plaster	They found some plaster.	1	n. 钢铁，钢材|n. 黏土，陶土|n. 玻璃，玻璃杯|n. 橡胶，橡皮|n. 塑料，塑胶|n. 铜，铜币|n. 煤，煤炭|n. 砖，砖块|n. 铅，铅笔芯|n. 银，银器
 plasma	We talked about plasma.	0	n. 新陈代谢|n. 打击乐器|n. 重力，引力|n. 独立|n. 国籍|n. 社会|n. 正义，公正|n. 语法|n. 保守主义|n. 贫穷
 tread	He began to tread.	0	v. 使满意|v. 逃脱|v. 分歧，分岔|v. 激起，点燃|v. 珍爱，珍惜|v. 争吵，争论|v. 打破，弄坏|v. 安抚，绥靖|v. 促使，提示|v. 把…奉献给
 superficial	It was only superficial.	0	adj. 暂时的，临时的|adj. 偶然的，意外的|adj. 部分的，偏爱的|adj. 名义上的，有名无实的|adj. 理论的，假设的|adj. 初步的，预备的|adj. 次要的，副的|adj. 口头的，言语的|adj. 形式上的，正式的|adj. 必要的，必需的
@@ -4558,7 +4558,7 @@ obscene	It was quite obscene.	0	adj. 冗长乏味的|adj. 风景如画的|adj. �
 aggravate	It will aggravate them.	0	v. 维持，支撑|v. 逃避，规避|v. 嘲笑|v. 传播，繁殖|v. 保护，保存|v. 调制，编造|v. 培育，养育|v. 批准，赞成|v. 溅，泼|v. 污染
 query	He had a query then.	0	n. 分水岭，转折点|n. 交换|n. 专栏，柱子|n. 独立|n. 马鞍，车座|n. 大门|n. 纵火|n. 航站楼，终端|n. 排水沟|n. 高原，平稳期
 tidy	He was very tidy.	0	adj. 古怪的|adj. 宽大的，宽容的|adj. 矮胖的，结实的|adj. 严格的|adj. 自负的，徒劳的|adj. 保守的|adj. 狡猾的|adj. 快活的|adj. 神经质的|adj. 笨拙的
-flatter	He tried to flatter the woman.	0	v. 欺骗，诱骗|v. 追求，求爱|v. 取笑，嘲弄|v. 拥抱，搂抱|v. 邀请，约请|v. 贿赂，收买|v. 吓唬，惊吓|v. 安慰，抚慰|v. 劝告，规劝|v. 模仿，仿效
+flatter	He tried to flatter the woman.	1	v. 欺骗，诱骗|v. 追求，求爱|v. 取笑，嘲弄|v. 拥抱，搂抱|v. 邀请，约请|v. 贿赂，收买|v. 吓唬，惊吓|v. 安慰，抚慰|v. 劝告，规劝|v. 模仿，仿效
 lapse	It was a lapse.	0	n. 一时的风尚|n. 评论，复审|n. 负担|n. 一批|n. 对话|n. 催化剂|n. 约会，会面地点|n. 高兴，乐事|n. 冲动|n. 序曲，主动示好
 thump	He began to thump.	0	v. 创作，作曲|v. 抓，挠|v. 脸红，冲洗|v. 跳水，潜水|v. 辞去，停止|v. 不同|v. 背诵|v. 散开，撒|v. 作证，证明|v. 吱吱叫
 tack	She will tack it.	0	v. 复制，重复|v. 刮，擦|v. 强调，突出|v. 埋|v. 查明，确定|v. 培养，寄养|v. 消除，淘汰|v. 用力拉|v. 制造，生产|v. 补水，使水合
@@ -4614,7 +4614,7 @@ apprehend	They will apprehend the man.	0	v. 为…报仇|v. 嘲笑|v. 祝贺|v. 
 intestine	It was in the intestine.	0	n. 咖啡馆|n. 衣柜|n. 文件夹|n. 过道|n. 省|n. 洞穴|n. 海峡|n. 小床，行军床|n. 牧场|n. 沟渠
 elastic	It was very elastic.	0	adj. 豪华的|adj. 稀少的，缺乏的|adj. 特有的，古怪的|adj. 破旧的，受虐待的|adj. 复杂的|adj. 坚固的，固体的|adj. 壮观的|adj. 频繁的|adj. 抽象的|adj. 酸的
 glitter	There was some glitter.	0	n. 硬纸板|n. 黏合剂|n. 面粉|n. 保密，秘密|n. 虔诚|n. 悲伤|n. 香水|n. 推动力|n. 蒸气|n. 交通，车流
-torment	They began to torment the boy.	0	v. 教育|v. 训练|v. 营救|v. 抚养|v. 照料|v. 跟踪|v. 雇用|v. 保护|v. 引导|v. 审问
+torment	They began to torment the boy.	1	v. 教育|v. 训练|v. 营救|v. 抚养|v. 照料|v. 跟踪|v. 雇用|v. 保护|v. 引导|v. 审问
 retaliate	The group began to retaliate.	0	v. 低语，咕哝|v. 离开，出发|v. 即兴创作，临时做|v. 徒步旅行|v. 商议，协商|v. 集思广益|v. 重叠|v. 耸肩|v. 放松|v. 获胜，盛行
 analytic	She was very analytic.	0	adj. 讽刺的|adj. 丰满的，胖乎乎的|adj. 宽容的|adj. 流利的|adj. 好奇的|adj. 天真的，幼稚的|adj. 焦虑的|adj. 慈善的，宽厚的|adj. 感激的|adj. 女性的，女子气的
 agitate	It will agitate him.	0	v. 使愉快，取悦|v. 使疲惫，耗尽|v. 使窘迫，难堪|v. 使入迷，吸引|v. 使放心，安慰|v. 使无聊，厌烦|v. 使屈辱，贬低|v. 使失望，扫兴|v. 使感动，触动|v. 使警觉，提醒
@@ -4643,7 +4643,7 @@ dole	They talked about the dole.	0	n. 专家|n. 财团，联合体|n. 环境|n. 
 leaflet	She read the leaflet.	0	n. 参考书目|n. 诗句，韵文|n. 自传|n. 铭文，题字|n. 论文，论点|n. 剧本，脚本|n. 文字记录，成绩单|n. 段落|n. 短语，词组|n. 说明文字，字幕
 condense	They will condense the story.	0	v. 歪曲，败坏|v. 传播，蔓延|v. 忘记|v. 证实|v. 漏，泄露|v. 详细解释|v. 兜售|v. 假定|v. 放弃|v. 后悔
 reminisce	The old man began to reminisce.	0	v. 眯眼看|v. 喘息|v. 拖着脚走，洗牌|v. 轻声笑|v. 弯腰|v. 打瞌睡|v. 咕哝，含糊地说|v. 叹气|v. 粗声地说，锉|v. 漫步，闲聊
-embroidered	She wore an embroidered dress.	0	adj. 破旧的|adj. 条纹的|adj. 丝质的|adj. 华丽的|adj. 宽松的|adj. 紧身的|adj. 褪色的|adj. 起皱的|adj. 肮脏的|adj. 干净的
+embroidered	She wore an embroidered dress.	1	adj. 破旧的|adj. 条纹的|adj. 丝质的|adj. 华丽的|adj. 宽松的|adj. 紧身的|adj. 褪色的|adj. 起皱的|adj. 肮脏的|adj. 干净的
 deviate	It began to deviate.	0	v. 下沉|v. 随后发生|v. 密谋，共谋|v. 互动，相互作用|v. 坐立不安|v. 烦恼，焦虑|v. 吠叫|v. 张口结舌地看，裂开|v. 调解|v. 落后
 diverge	They began to diverge.	0	v. 聚集，汇集|v. 消退，减弱|v. 加速，提速|v. 停顿，暂停|v. 重叠，交叠|v. 旋转，转动|v. 摇晃，颤动|v. 漂移，漂流|v. 下降，下跌|v. 膨胀，扩张
 negligent	He was very negligent.	0	adj. 大男子气的|adj. 神经质的|adj. 不耐烦的|adj. 真诚的|adj. 严厉的，刺耳的|adj. 多疑的，偏执的|adj. 孤独的，独居的|adj. 谦虚的，适度的|adj. 好斗的|adj. 杰出的，著名的
@@ -4836,7 +4836,7 @@ recess	We had a recess.	0	n. 测试|n. 辩论|n. 篝火|n. 短途旅行|n. 盛�
 saga	It was a saga.	0	n. 局，回合|n. 包围，围攻|n. 求爱，求爱期|n. 假设，假说|n. 创新，革新|n. 楔子|n. 节奏|n. 评估，估价|n. 高超技艺，英勇|n. 纪念碑
 exemplify	It will exemplify it.	0	v. 继承|v. 推断|v. 切断|v. 打破，弄坏|v. 评估|v. 截肢|v. 吞没|v. 废除|v. 舔|v. 入侵
 gigantic	It was a gigantic house.	0	adj. 极小的|adj. 私人的|adj. 破旧的，衰老的|adj. 精致的，精美的|adj. 丑陋的，可怕的|adj. 废弃的|adj. 原始的，最初的|adj. 试探性的，暂定的|adj. 滑稽的，喜剧的|adj. 多样的
-repertoire	It was his repertoire.	0	n. 秘密，机密|n. 遗愿，遗言|n. 使命，职责|n. 绰号，外号|n. 弱点，软肋|n. 理想，梦想|n. 宿敌，仇人|n. 荣誉，名誉|n. 财产，家当|n. 家乡，故土
+repertoire	It was his repertoire.	1	n. 秘密，机密|n. 遗愿，遗言|n. 使命，职责|n. 绰号，外号|n. 弱点，软肋|n. 理想，梦想|n. 宿敌，仇人|n. 荣誉，名誉|n. 财产，家当|n. 家乡，故土
 loft	We looked at the loft.	0	n. 兰花|n. 鬃毛|n. 车头灯|n. 旅行拖车，商队|n. 地标，里程碑|n. 备忘录|n. 宣誓书|n. 百科全书|n. 绿洲|n. 蜂房
 crate	It was in a crate.	0	n. 角落|n. 茧|n. 裂缝|n. 圆括号，插入语|n. 协议，礼仪|n. 仇恨|n. 小隔间|n. 船体，外壳|n. 螺旋|n. 皮卡，接人
 uranium	We talked about uranium.	0	n. 棒球|n. 芭蕾舞|n. 对称|n. 国籍|n. 一夫一妻制|n. 地理|n. 进化，演变|n. 贫穷|n. 自杀|n. 圣经，经文
@@ -4902,7 +4902,7 @@ excursion	We talked about the excursion.	0	n. 尸检|n. 谜语|n. 发烧|n. 水�
 asphalt	It was made of asphalt.	0	n. 尼龙|n. 花岗岩|n. 桃花心木|n. 铂，白金|n. 法兰绒，毛巾|n. 珐琅，搪瓷|n. 铝|n. 象牙|n. 黏土|n. 橡胶，橡皮
 impending	It was an impending problem.	0	adj. 短暂的|adj. 财政的|adj. 遗传的，世袭的|adj. 种族的|adj. 管理的，行政的|adj. 先天的|adj. 语言的|adj. 相互的，共同的|adj. 汽车的|adj. 审美的，美学的
 bloc	It was a big bloc.	0	n. 事件，活动|n. 障碍，跨栏|n. 损失|n. 进步，前进|n. 狂热，风尚|n. 项目，计划|n. 液体|n. 诱饵|n. 玩笑|n. 峡谷
-ledge	It was a ledge.	0	n. 洞穴，洞窟|n. 山谷，峡谷|n. 悬崖，峭壁|n. 瀑布，急流|n. 沼泽，湿地|n. 隧道，地道|n. 池塘，水塘|n. 海湾，港湾|n. 草原，牧场|n. 沙丘，沙堆
+ledge	It was a ledge.	1	n. 洞穴，洞窟|n. 山谷，峡谷|n. 悬崖，峭壁|n. 瀑布，急流|n. 沼泽，湿地|n. 隧道，地道|n. 池塘，水塘|n. 海湾，港湾|n. 草原，牧场|n. 沙丘，沙堆
 aroma	There was an aroma.	0	n. 地震|n. 喧闹声|n. 喷射，迸发|n. 冲突|n. 激增，涌动|n. 故障|n. 通行费，伤亡人数|n. 隔墙，分割|n. 丑闻|n. 水坑
 groove	It had a groove.	0	n. 舵柄|n. 传感器|n. 蛋黄|n. 保修单，担保|n. 百叶窗，快门|n. 格栅|n. 缺点|n. 尖牙|n. 徽章|n. 鞋底，脚底
 thwart	They will thwart the plan.	0	v. 证实，使生效|v. 执行，处决|v. 制定，颁布|v. 描述，勾画|v. 提炼，改进|v. 采用，收养|v. 具体说明，指定|v. 允许|v. 支持，赞同|v. 嘲笑
@@ -4953,7 +4953,7 @@ duct	It was in the duct.	0	n. 竞技场，舞台|n. 档案，档案馆|n. 工厂
 woo	They will woo the people.	0	v. 问候，迎接|v. 压迫|v. 教育|v. 动员|v. 劝诫，敦促|v. 利用，剥削|v. 征服，压制|v. 使震惊|v. 审问|v. 颠覆
 seep	It began to seep.	0	v. 砰地关上|v. 源自|v. 合并|v. 呼气|v. 逐步升级|v. 同意|v. 自夸|v. 招手示意|v. 呼呼作响|v. 布道，说教
 cherish	They all cherish it.	0	v. 崇拜，敬仰|v. 保存，保留|v. 追求，追逐|v. 怀疑，质疑|v. 憎恨，厌恶|v. 嫉妒，羡慕|v. 忍受，容忍|v. 渴望，向往|v. 担心，担忧|v. 拒绝，抵制
-unravel	The plan began to unravel.	0	v. 奏效，见效|v. 改变，变更|v. 拖延，延误|v. 扩展，扩大|v. 成熟，成形|v. 加快，加速|v. 暴露，泄露|v. 流传，传开|v. 完成，结束|v. 复苏，复兴
+unravel	The plan began to unravel.	1	v. 奏效，见效|v. 改变，变更|v. 拖延，延误|v. 扩展，扩大|v. 成熟，成形|v. 加快，加速|v. 暴露，泄露|v. 流传，传开|v. 完成，结束|v. 复苏，复兴
 commonplace	It was quite commonplace.	0	adj. 稀少的，罕见的|adj. 奇特的，怪异的|adj. 昂贵的，贵重的|adj. 危险的，冒险的|adj. 神秘的，隐秘的|adj. 美丽的，迷人的|adj. 过时的，陈旧的|adj. 精致的，细腻的|adj. 重要的，关键的|adj. 巨大的，庞大的
 emanate	It began to emanate.	0	v. 争夺，攀爬|v. 刺痛|v. 苦干，辛劳|v. 嘲笑|v. 倾斜|v. 旋转|v. 逐步升级|v. 猛拉，抽动|v. 减半|v. 连接，联系
 contraction	She had a contraction.	0	n. 按摩|n. 柠檬|n. 假发|n. 奖品，奖|n. 小提琴|n. 被子|n. 小马驹|n. 奶奶，外婆|n. 蜡烛|n. 木偶，傀儡
@@ -4995,7 +4995,7 @@ bun	She had a bun.	0	n. 桃子|n. 黄瓜|n. 海绵|n. 假发|n. 奖牌|n. 斗篷
 freak	She was a freak.	0	n. 出庭律师|n. 剧作家|n. 收银员，出纳员|n. 修女|n. 参与者|n. 代表|n. 女仆|n. 先驱，开拓者|n. 在职者，现任者|n. 女主人，情妇
 fern	She looked at the fern.	0	n. 锚|n. 桶|n. 键盘|n. 床垫|n. 衣领，项圈|n. 楼梯扶手|n. 牌匾，斑块|n. 小册子|n. 期刊，日志|n. 橱柜，内阁
 inscription	It had an inscription.	0	n. 裂缝，裂纹|n. 图案，花样|n. 污点，污渍|n. 刻度，标尺|n. 把手，手柄|n. 缺口，缺陷|n. 凸起，肿块|n. 条纹，线条|n. 商标，品牌|n. 孔洞，窟窿
-swarm	They began to swarm.	0	v. 四散，逃散|v. 排队，列队|v. 争吵，吵闹|v. 游行，示威|v. 欢呼，喝彩|v. 狂奔，奔跑|v. 祈祷，祷告|v. 战斗，交战|v. 撤退，后撤|v. 抱怨，诉苦
+swarm	They began to swarm.	1	v. 四散，逃散|v. 排队，列队|v. 争吵，吵闹|v. 游行，示威|v. 欢呼，喝彩|v. 狂奔，奔跑|v. 祈祷，祷告|v. 战斗，交战|v. 撤退，后撤|v. 抱怨，诉苦
 unrest	There was some unrest.	0	n. 团结|n. 甜点|n. 恐惧|n. 仔细审查|n. 自命不凡，自负|n. 黏合剂|n. 露水|n. 蒸气|n. 石英|n. 汗水
 shutter	It had a shutter.	0	n. 扭结|n. 尖牙|n. 驼峰，隆起|n. 读者群|n. 弹头|n. 口套，枪口|n. 蛋黄|n. 犁沟，皱纹|n. 魅力，诱惑|n. 缺点
 despise	The woman will despise him.	0	v. 赞扬，提升|v. 支持，拥护|v. 使分心|v. 召集，集合|v. 告诫，责备|v. 互补，补充|v. 限制，禁闭|v. 探索，探究|v. 旋转，打旋|v. 掴，拍打
@@ -5300,7 +5300,7 @@ accrue	It began to accrue.	0	v. 损害，削弱|v. 投掷，连续击打|v. 规�
 proliferate	It began to proliferate.	0	v. 萎缩，收缩|v. 消失，隐没|v. 下沉，下陷|v. 凝固，结块|v. 腐烂，变质|v. 闪烁，闪光|v. 沸腾，翻滚|v. 蒸发，挥发|v. 褪色，变淡|v. 破裂，爆裂
 concurrent	It was quite concurrent.	0	adj. 赚钱的|adj. 轻快的|adj. 可怕的，糟透的|adj. 复杂的，老练的|adj. 温暖舒适的|adj. 陡峭的，极薄的|adj. 冗长乏味的|adj. 自命不凡的|adj. 可行的|adj. 崇高的，绝妙的
 intermittent	It was only intermittent.	0	adj. 理论的|adj. 肤浅的，表面的|adj. 名义上的|adj. 假设的|adj. 可察觉的|adj. 附带的，次要的|adj. 电子的|adj. 农村的|adj. 敌对的，有敌意的|adj. 史诗般的
-squeak	The door began to squeak.	0	v. 摇晃，震动|v. 裂开，破裂|v. 下垂，松弛|v. 颤抖，发抖|v. 生锈，腐蚀|v. 发光，闪耀|v. 打开，开启|v. 变形，扭曲|v. 倾斜，倾倒|v. 冒烟，冒气
+squeak	The door began to squeak.	1	v. 摇晃，震动|v. 裂开，破裂|v. 下垂，松弛|v. 颤抖，发抖|v. 生锈，腐蚀|v. 发光，闪耀|v. 打开，开启|v. 变形，扭曲|v. 倾斜，倾倒|v. 冒烟，冒气
 wry	He was quite wry.	0	adj. 聋的|adj. 胆小的，羞怯的|adj. 神志正常的|adj. 迟缓的，懒散的|adj. 慷慨的|adj. 忧虑的|adj. 英俊的|adj. 矮小的，微小的|adj. 傲慢的|adj. 勤奋的
 bellow	The man began to bellow.	0	v. 打鼾|v. 点头|v. 反省，内省|v. 窒息|v. 沉重地走|v. 发牢骚|v. 痊愈，治愈|v. 脸红，冲洗|v. 导航，航行|v. 玩杂耍，尽力兼顾
 snarl	He began to snarl.	0	v. 呕吐|v. 赌博|v. 粉碎，破碎|v. 爆发，喷发|v. 欢欣，高兴|v. 打瞌睡|v. 弯腰|v. 收缩，缩小|v. 弓背，耸肩|v. 潜行，徘徊
@@ -5362,7 +5362,7 @@ gape	The people began to gape.	0	v. 混合，交往|v. 迁徙，移居|v. 反复
 detriment	It was a detriment.	0	n. 歧义，含糊|n. 高超技艺，英勇|n. 幻想，遐想|n. 赞助人，顾客|n. 学说，教义|n. 一片混乱|n. 动荡，湍流|n. 摘要，概要|n. 质地，纹理|n. 本质，精髓
 choreography	We liked the choreography.	0	n. 灯光，照明|n. 服装，戏服|n. 布景，场景|n. 剧本，脚本|n. 配乐，伴奏|n. 结局，收场|n. 摄影，拍摄|n. 对白，台词|n. 特效，特技|n. 道具，器材
 deride	They will deride the plan.	0	v. 采用，收养|v. 发起，开始|v. 修改，复习|v. 承保，承担费用|v. 重新调整|v. 伪装，掩饰|v. 取消|v. 具体说明，指定|v. 执行，处决|v. 制定，颁布
-maiden	It was her maiden name.	0	adj. 真实的|adj. 正式的|adj. 完整的|adj. 著名的|adj. 虚假的|adj. 普通的|adj. 古怪的|adj. 独特的|adj. 全新的|adj. 简短的
+maiden	It was her maiden name.	1	adj. 真实的|adj. 正式的|adj. 完整的|adj. 著名的|adj. 虚假的|adj. 普通的|adj. 古怪的|adj. 独特的|adj. 全新的|adj. 简短的
 shimmer	It began to shimmer.	0	v. 颤抖，发抖|v. 冒烟，冒气|v. 嗡嗡响，轰鸣|v. 旋转，打转|v. 下沉，沉没|v. 冒泡，起泡|v. 摇晃，摆动|v. 冻结，结冰|v. 融化，熔化|v. 膨胀，胀大
 complacent	He was very complacent.	0	adj. 精明的|adj. 无能的，笨拙的|adj. 多疑的，偏执的|adj. 苍白的|adj. 英勇的|adj. 清醒的，未醉的|adj. 男性的，阳刚的|adj. 多才多艺的，多用途的|adj. 高尚的，贵族的|adj. 忠诚的
 hare	We saw a hare.	0	n. 火花|n. 平房|n. 驳船|n. 浮标|n. 沙丘|n. 大炮|n. 冰川|n. 卡车|n. 纪录片|n. 城堡
@@ -5416,7 +5416,7 @@ corrosion	They found some corrosion.	0	n. 动物群|n. 橡胶，橡皮|n. 成套
 incinerator	They built an incinerator.	0	n. 网络|n. 满足，喜悦|n. 同盟者，同伙|n. 一大群|n. 场所，现场|n. 小册子|n. 神|n. 花岗岩|n. 宅邸，大厦|n. 图表
 malignant	It was a malignant one.	0	adj. 激烈的，强烈的|adj. 自发的，自然的|adj. 核的，核能的|adj. 离奇的，异常的|adj. 就职的，首次的|adj. 间接的，斜的|adj. 强制的，必修的|adj. 全部的，总体的|adj. 微薄的，贫乏的|adj. 痛苦的，悲惨的
 incarnation	It was the incarnation.	0	n. 无政府状态，混乱|n. 统治，领土|n. 一阵剧痛|n. 词汇量，词汇|n. 同等，平等|n. 喷射，迸发|n. 首字母缩略词|n. 过多，过剩|n. 地标，里程碑|n. 肖像，画像
-unequivocally	He answered unequivocally.	0	adv. 缓慢地，慢慢地|adv. 礼貌地，客气地|adv. 勉强地，不情愿地|adv. 愤怒地，气愤地|adv. 轻声地，低声地|adv. 犹豫地，迟疑地|adv. 傲慢地，无礼地|adv. 随意地，漫不经心地|adv. 机智地，聪明地|adv. 悲伤地，哀伤地
+unequivocally	He answered unequivocally.	1	adv. 缓慢地，慢慢地|adv. 礼貌地，客气地|adv. 勉强地，不情愿地|adv. 愤怒地，气愤地|adv. 轻声地，低声地|adv. 犹豫地，迟疑地|adv. 傲慢地，无礼地|adv. 随意地，漫不经心地|adv. 机智地，聪明地|adv. 悲伤地，哀伤地
 cleave	He tried to cleave it.	0	v. 使断奶，使戒除|v. 扔，抛|v. 汇款，免除|v. 迷住，吸引|v. 确认，证实|v. 憎恶|v. 使转向，转移|v. 复制，重复|v. 浸没，淹没|v. 供应，供给
 ostensibly	He came, ostensibly to help.	0	adv. 偶然地，碰巧|adv. 秘密地，暗中|adv. 特意地，专程|adv. 勉强地，不情愿地|adv. 迅速地，立刻|adv. 热情地，热心地|adv. 匆忙地，仓促地|adv. 悄悄地，静静地|adv. 单独地，独自|adv. 公开地，公然
 trinity	We talked about the trinity.	0	n. 大灾难|n. 小行星|n. 华尔兹|n. 联邦|n. 补贴|n. 总统职位|n. 煎蛋卷|n. 同位素|n. 移民，外来移民|n. 替罪羊
@@ -5463,7 +5463,7 @@ facade	We talked about the facade.	0	n. 工头，领班|n. 火山口，弹坑|n.
 playwright	She was a playwright.	0	n. 女高音|n. 花商|n. 修女|n. 助产士|n. 女仆|n. 收银员，出纳员|n. 女主人，情妇|n. 出庭律师|n. 先驱，开拓者|n. 势利小人
 infamous	He was an infamous man.	0	adj. 圣公会的|adj. 倒霉的|adj. 德高望重的|adj. 醉酒的|adj. 戴眼镜的|adj. 文学的|adj. 热情的，热切的|adj. 自满的|adj. 结实的，坚固的|adj. 平淡的，乏味的
 plummet	It began to plummet.	0	v. 呼呼作响|v. 粘附，遵守|v. 猛增，高飞|v. 屈服|v. 畏缩，感到难堪|v. 烧灼，烤焦|v. 排练|v. 乱挥，胡乱摆动|v. 小修补，摆弄|v. 喘气，倒抽气
-watershed	We talked about the watershed.	0	n. 灾难，灾祸|n. 失败，惨败|n. 奇迹，奇观|n. 悲剧，惨剧|n. 丑闻，丑事|n. 危机，危难|n. 胜利，成功|n. 骗局，诡计|n. 事故，意外|n. 盛会，盛事
+watershed	We talked about the watershed.	1	n. 灾难，灾祸|n. 失败，惨败|n. 奇迹，奇观|n. 悲剧，惨剧|n. 丑闻，丑事|n. 危机，危难|n. 胜利，成功|n. 骗局，诡计|n. 事故，意外|n. 盛会，盛事
 nasal	It was a nasal one.	0	adj. 苗条的，细长的|adj. 勤勉的|adj. 温和的，温带的|adj. 明显的，可触知的|adj. 透明的|adj. 准时的|adj. 拉紧的|adj. 极小的|adj. 爱交际的，群居的|adj. 可塑的，有延展性的
 trajectory	We looked at the trajectory.	0	n. 界面，接口|n. 经度|n. 暖气片，散热器|n. 小胡子|n. 小册子|n. 山墙|n. 火山|n. 残骸，失事|n. 橱柜|n. 毛衣
 culinary	It was a culinary one.	0	adj. 临时的，过渡的|adj. 极小的|adj. 虚幻的|adj. 田园诗般的|adj. 无效的|adj. 可怕的，令人毛骨悚然的|adj. 中产阶级的|adj. 庄严的，严肃的|adj. 线性的，直线的|adj. 过时的，陈旧的
@@ -5521,7 +5521,7 @@ disparate	It was quite disparate.	0	adj. 拉紧的|adj. 荒谬的|adj. 沉闷的
 vantage	It was a vantage.	0	n. 序幕，前奏|n. 幽灵，鬼魂|n. 音节|n. 仪式|n. 谬误，谬论|n. 伪装，字谜游戏|n. 安慰|n. 漫画，讽刺画|n. 迷宫|n. 计策，手段
 puddle	There was a puddle.	0	n. 大石头|n. 嗖的一声|n. 碎屑|n. 恶臭|n. 赏金，慷慨|n. 通知|n. 分裂|n. 蚊子|n. 颠簸，震动|n. 决斗
 motto	We talked about the motto.	0	n. 混合曲，大杂烩|n. 叛徒|n. 支出，费用|n. 马戏团|n. 孤儿|n. 胎儿|n. 暗指，影射|n. 不和，纷争|n. 解毒剂，矫正方法|n. 封锁
-phenomenal	It was a phenomenal year.	0	adj. 平静的，安宁的|adj. 幸运的，走运的|adj. 愉快的，快乐的|adj. 丰收的，多产的|adj. 繁忙的，忙碌的|adj. 稳定的，稳固的|adj. 顺利的，通畅的|adj. 安全的，稳妥的|adj. 和平的，和睦的|adj. 温暖的，暖和的
+phenomenal	It was a phenomenal year.	1	adj. 平静的，安宁的|adj. 幸运的，走运的|adj. 愉快的，快乐的|adj. 丰收的，多产的|adj. 繁忙的，忙碌的|adj. 稳定的，稳固的|adj. 顺利的，通畅的|adj. 安全的，稳妥的|adj. 和平的，和睦的|adj. 温暖的，暖和的
 murky	It was very murky.	0	adj. 宽大的，卷帙浩繁的|adj. 炫耀的，铺张的|adj. 适用的|adj. 方便的|adj. 治疗的，有益健康的|adj. 酸的|adj. 恐怖的，令人毛骨悚然的|adj. 简洁的|adj. 公平的|adj. 强健的，结实的
 pineapple	We looked at the pineapple.	0	n. 手枪|n. 旅行拖车，商队|n. 风筝|n. 仓鼠|n. 游艇|n. 项链|n. 天线，触角|n. 海市蜃楼，幻想|n. 峭壁|n. 画架
 bouquet	She had a bouquet.	0	n. 大浅盘|n. 优惠券|n. 嫁妆|n. 假发|n. 被子|n. 手镯|n. 奖杯|n. 小提琴|n. 蜡烛|n. 雀斑
@@ -5667,7 +5667,7 @@ rebate	They had a rebate.	0	n. 军火库，武器库|n. 全体会议|n. 热线|n
 delineate	They will delineate the plan.	0	v. 提炼，改进|v. 缩减，限制|v. 承保，承担费用|v. 颠覆|v. 终止|v. 定做，使适应|v. 拒绝，唾弃|v. 吹捧，兜售|v. 厌恶|v. 渴望，思念
 reptile	It was a reptile.	0	n. 害虫，讨厌的人|n. 人形机器人|n. 啮齿动物|n. 旋风|n. 剧团，表演团|n. 催化剂|n. 约会，会面地点|n. 主食，主要产品|n. 三角形|n. 化验，分析
 majestic	It was very majestic.	0	adj. 刺耳的，不协调的|adj. 晦涩难懂的|adj. 湿润的|adj. 剧毒的，恶毒的|adj. 黏稠的|adj. 触觉的|adj. 无计划的，随意的|adj. 摇摇欲坠的|adj. 琐碎的，小气的|adj. 平凡的，常见的
-confound	The problem will confound him.	0	v. 激怒|v. 鼓励|v. 说服|v. 打动|v. 吸引|v. 取悦|v. 惊吓|v. 逗乐|v. 欺骗|v. 安慰
+confound	The problem will confound him.	1	v. 激怒|v. 鼓励|v. 说服|v. 打动|v. 吸引|v. 取悦|v. 惊吓|v. 逗乐|v. 欺骗|v. 安慰
 hydraulic	It was a hydraulic one.	0	adj. 生动的，鲜艳的|adj. 迂回的，拐弯抹角的|adj. 违法的，不正当的|adj. 崭新的，原始的|adj. 无表情的，冷漠的|adj. 严峻的，冷酷的|adj. 女性的，女子气的|adj. 愚蠢的|adj. 摇晃的，不牢的|adj. 光滑的，有光泽的
 guise	It was a guise.	0	n. 征服|n. 白蚁|n. 让步，特许权|n. 万花筒|n. 膜|n. 四重奏，四人组|n. 小亭，售货亭|n. 赔偿，保障|n. 迷宫|n. 剧团，表演团
 electrode	It was an electrode.	0	n. 邪教，崇拜|n. 母羊|n. 小器具，小玩意|n. 大汤匙|n. 筋斗|n. 蛇|n. 垄断|n. 疯狂|n. 僵局|n. 大都市
@@ -5697,7 +5697,7 @@ righteous	He was very righteous.	0	adj. 好奇的，好问的|adj. 清醒的，�
 demolition	We talked about the demolition.	0	n. 人口普查|n. 目的地|n. 华尔兹|n. 骨髓|n. 情节剧|n. 海拔，高度|n. 狂欢节，嘉年华|n. 小酒馆|n. 过敏|n. 蓝图
 accentuate	They will accentuate the change.	0	v. 阻碍，阻止|v. 隐瞒，掩盖|v. 推迟，延缓|v. 扭转，逆转|v. 抵制，反对|v. 预测，预言|v. 记录，登记|v. 庆祝，庆贺|v. 限制，限定|v. 监督，监控
 propensity	He had a propensity.	0	n. 小睡|n. 绷带|n. 传票|n. 调制解调器|n. 指挥棒，接力棒|n. 高脚杯|n. 铁锹，铲子|n. 帆布背包|n. 骨折，断裂|n. 胡须
-uncanny	It was quite uncanny.	0	adj. 愉快的，惬意的|adj. 乏味的，无聊的|adj. 可怜的，悲惨的|adj. 可疑的，靠不住的|adj. 尴尬的，笨拙的|adj. 危险的，不安全的|adj. 荒谬的，可笑的|adj. 重要的，关键的|adj. 麻烦的，费事的|adj. 昂贵的，奢华的
+uncanny	It was quite uncanny.	1	adj. 愉快的，惬意的|adj. 乏味的，无聊的|adj. 可怜的，悲惨的|adj. 可疑的，靠不住的|adj. 尴尬的，笨拙的|adj. 危险的，不安全的|adj. 荒谬的，可笑的|adj. 重要的，关键的|adj. 麻烦的，费事的|adj. 昂贵的，奢华的
 pane	We looked at the pane.	0	n. 喷嘴|n. 牛油果|n. 门廊|n. 牡蛎|n. 昆虫|n. 百科全书|n. 印记，痕迹|n. 奇观，景象|n. 钟摆|n. 直升机
 smother	They tried to smother the man.	0	v. 激励，刺激|v. 抢劫|v. 诱捕，使陷入|v. 安抚，绥靖|v. 强迫|v. 使丧失信誉|v. 诋毁，诽谤|v. 移开，驱逐|v. 使苏醒，复苏|v. 雕刻
 eject	They will eject the man.	0	v. 鞭打|v. 赞扬，提升|v. 祝贺|v. 使恢复原职|v. 斩首|v. 尊敬，崇敬|v. 审问|v. 宣判无罪|v. 欺骗|v. 嘲笑
@@ -5748,7 +5748,7 @@ doze	He began to doze.	0	v. 漫步，闲聊|v. 呻吟，抱怨|v. 恢复健康�
 recourse	They had no recourse.	0	n. 变幻莫测|n. 好客，款待|n. 忧郁，昏暗|n. 封锁|n. 微风|n. 暂缓，喘息|n. 仔细审查|n. 崇拜，礼拜|n. 胰岛素|n. 胶水
 incite	They will incite him.	0	v. 歪曲，败坏|v. 滋养|v. 装饰|v. 避免，防止|v. 篡夺|v. 加快，促进|v. 发掘，发现|v. 拔，摘|v. 给…洗澡，沐浴|v. 毁坏，蹂躏
 primate	It was a primate.	0	n. 赔偿，保障|n. 污染物|n. 努力，尝试|n. 气压计，晴雨表|n. 咏叹调|n. 音节|n. 小圈子，派系|n. 剧团，表演团|n. 马拉松|n. 异端邪说
-picturesque	It was quite picturesque.	0	adj. 热闹的，繁华的|adj. 古老的，陈旧的|adj. 简朴的，朴素的|adj. 宏伟的，庄严的|adj. 整洁的，干净的|adj. 舒适的，惬意的|adj. 豪华的，富丽的|adj. 偏远的，僻静的|adj. 宽敞的，开阔的|adj. 安全的，稳妥的
+picturesque	It was quite picturesque.	1	adj. 热闹的，繁华的|adj. 古老的，陈旧的|adj. 简朴的，朴素的|adj. 宏伟的，庄严的|adj. 整洁的，干净的|adj. 舒适的，惬意的|adj. 豪华的，富丽的|adj. 偏远的，僻静的|adj. 宽敞的，开阔的|adj. 安全的，稳妥的
 arithmetic	We talked about arithmetic.	0	n. 宇宙论|n. 炼金术|n. 神学|n. 足球|n. 化学|n. 国际象棋|n. 暴政，专制|n. 园艺|n. 物流，后勤|n. 骑士精神
 hive	We looked at the hive.	0	n. 眼镜蛇|n. 车辙，老套|n. 通风口|n. 围裙|n. 长牙，獠牙|n. 文身|n. 涟漪，波纹|n. 圆顶|n. 王座|n. 拇指
 porter	We talked about the porter.	0	n. 暴发户，新贵|n. 厨师|n. 男高音|n. 激素|n. 小行星|n. 直径|n. 诡计，技巧|n. 政变|n. 离子|n. 棚屋
@@ -5930,7 +5930,7 @@ fervent	She was very fervent.	0	adj. 流利的|adj. 丰满的，胖乎乎的|adj
 elm	She looked at the elm.	0	n. 标志，商标|n. 插座，窝|n. 马鞍，车座|n. 手风琴|n. 轮廓|n. 扶手椅|n. 小册子|n. 锚|n. 袖子|n. 盆，盆地
 agile	She was very agile.	0	adj. 愠怒的，阴沉的|adj. 娇小的|adj. 嫉妒的，羡慕的|adj. 含泪的|adj. 天真的，幼稚的|adj. 爱打听的|adj. 拘谨的，一本正经的|adj. 头晕的|adj. 贞洁的|adj. 苍白的，憔悴的
 supersede	It will supersede it.	0	v. 避开，戒绝|v. 理解，解释|v. 用力扔|v. 弥漫，充满|v. 使气馁，劝阻|v. 搜集（信息）|v. 觊觎，渴望|v. 引诱|v. 驱逐出境|v. 安抚，平息
-avail	It was of no avail.	0	n. 重要，要紧|n. 兴趣，趣味|n. 后果，影响|n. 关联，相关|n. 担忧，关心|n. 分量，重量|n. 目的，意图|n. 魅力，美感|n. 地位，身份|n. 危险，危害
+avail	It was of no avail.	1	n. 重要，要紧|n. 兴趣，趣味|n. 后果，影响|n. 关联，相关|n. 担忧，关心|n. 分量，重量|n. 目的，意图|n. 魅力，美感|n. 地位，身份|n. 危险，危害
 ingest	Do not ingest it.	0	v. 夸大|v. 剽窃，抄袭|v. 放错地方|v. 弄乱，弄皱|v. 承认，让步|v. 说出，发出|v. 骚扰，干扰|v. 包住，围住|v. 扩散，传播|v. 伪装，掩饰
 exposition	It was an exposition.	0	n. 咏叹调|n. 毛孔，小孔|n. 毫克|n. 五边形|n. 垄断|n. 月桂树，荣誉|n. 横冲直撞，狂暴|n. 气压计，晴雨表|n. 凤凰|n. 耻辱
 raven	We saw a raven.	0	n. 鸸鹋|n. 蝎子|n. 鲨鱼|n. 雄鹿|n. 大猩猩|n. 天鹅|n. 灯塔，信号灯|n. 城堡|n. 拖拉机|n. 龙卷风
@@ -6071,7 +6071,7 @@ ferret	She had a ferret.	0	n. 大浅盘|n. 瓜，甜瓜|n. 女式衬衫|n. 斗�
 transgress	He began to transgress.	0	v. 重击，砰砰地跳|v. 偷猎，水煮|v. 草草记下|v. 烧焦|v. 溶解，解散|v. 浪费，挥霍|v. 放大，增强|v. 拖着脚走，洗牌|v. 用力举起，拖拉|v. 散发，流露
 mutilate	They will mutilate it.	0	v. 使摆脱，救出|v. 使幻想破灭|v. 划定界限|v. 崇敬|v. 模仿|v. 使慌乱|v. 鼓起，召集|v. 推迟|v. 强调，突出|v. 护送，陪同
 roe	We had some roe.	0	n. 蛋黄酱|n. 酸奶|n. 鱿鱼|n. 炖菜|n. 龙虾|n. 芦笋|n. 猪肉|n. 甜菜|n. 香槟酒|n. 小麦
-neurological	He has a neurological problem.	0	adj. 财政的|adj. 法律的|adj. 情感的|adj. 语言的|adj. 技术的|adj. 家庭的|adj. 环境的|adj. 道德的|adj. 社会的|adj. 个人的
+neurological	He has a neurological problem.	1	adj. 财政的|adj. 法律的|adj. 情感的|adj. 语言的|adj. 技术的|adj. 家庭的|adj. 环境的|adj. 道德的|adj. 社会的|adj. 个人的
 badger	They will badger him.	0	v. 使吓一跳|v. 容忍|v. 驱逐出境|v. 降低，减损|v. 捐赠，赋予|v. 使残废|v. 灌输，洗脑|v. 抛弃，放弃|v. 推翻|v. 使摆脱，救出
 prickly	It was very prickly.	0	adj. 胖乎乎的|adj. 奇异的，古怪的|adj. 陡峭的|adj. 雄辩的，有说服力的|adj. 明显的，鲜明的|adj. 顽强的|adj. 强有力的，有效的|adj. 沉闷的，笨重的|adj. 公然的，明目张胆的|adj. 无忧无虑的，漫不经心的
 brook	We walked to the brook.	0	n. 水库|n. 岬角|n. 果园|n. 小海湾|n. 采石场|n. 沙砾，勇气|n. 遮阳篷|n. 注射器|n. 背心|n. 气旋，旋风
@@ -6089,7 +6089,7 @@ profusely	He thanked us profusely.	0	adv. 头朝前地，鲁莽地|adv. 很少|a
 burgeoning	It was clearly burgeoning.	0	adj. 有毒的，有害的|adj. 肤浅的，表面的|adj. 教条的，武断的|adj. 相邻的，毗连的|adj. 剧毒的，恶毒的|adj. 离题的，东拉西扯的|adj. 憔悴的，瘦削的|adj. 谦逊的，卑微的|adj. 不透明的|adj. 无忧无虑的，漫不经心的
 fledged	It was quite fledged.	0	adj. 无表情的，冷漠的|adj. 暗中为害的，阴险的|adj. 荒凉的，暗淡的|adj. 专横的，傲慢的|adj. 闲置的，懒惰的|adj. 异常的，离经叛道的|adj. 炫耀的，艳丽的|adj. 腐蚀性的，尖刻的|adj. 贫瘠的，不育的|adj. 稀疏的
 remit	They will remit it.	0	v. 使呆住，刺穿|v. 烧灼，烤焦|v. 隔离，分开|v. 浸没，淹没|v. 同化，吸收|v. 爱抚|v. 刺痛|v. 打耳光，拍|v. 围攻|v. 审查，删改
-secluded	We found a secluded beach.	0	adj. 拥挤的，繁忙的|adj. 多石的，石头多的|adj. 肮脏的，污秽的|adj. 狭窄的，狭长的|adj. 陡峭的，险峻的|adj. 平坦的，平缓的|adj. 危险的，不安全的|adj. 漂亮的，迷人的|adj. 宽阔的，广阔的|adj. 受欢迎的，流行的
+secluded	We found a secluded beach.	1	adj. 拥挤的，繁忙的|adj. 多石的，石头多的|adj. 肮脏的，污秽的|adj. 狭窄的，狭长的|adj. 陡峭的，险峻的|adj. 平坦的，平缓的|adj. 危险的，不安全的|adj. 漂亮的，迷人的|adj. 宽阔的，广阔的|adj. 受欢迎的，流行的
 canvass	They canvassed every house.	0	v. 搜查，搜索|v. 粉刷，刷漆|v. 清扫，打扫|v. 检查，视察|v. 包围，围住|v. 监视，监控|v. 翻新，装修|v. 烧毁，焚烧|v. 抢劫，洗劫|v. 测量，丈量
 estranged	She felt quite estranged.	0	adj. 腼腆的，忸怩的|adj. 清楚的，头脑清醒的|adj. 雄辩的，有说服力的|adj. 傲慢无礼的，莽撞的|adj. 谦逊的，卑微的|adj. 丑陋的，可怕的|adj. 柔软的，灵活的|adj. 自满的|adj. 忧虑的|adj. 昏昏欲睡的
 transfusion	He needed a transfusion.	0	n. 恋爱，浪漫史|n. 类比，相似|n. 围巾|n. 石油|n. 宝石，珠宝|n. 蝴蝶|n. 配偶|n. 间歇，暂停|n. 绿洲|n. 斑点
@@ -6171,7 +6171,7 @@ abstinence	We talked about abstinence.	0	n. 书法|n. 航空|n. 慈善事业|n. 
 ancestry	They talked about his ancestry.	0	n. 习惯动作，怪癖|n. 错觉，妄想|n. 远景，展望|n. 学费，教学|n. 预兆|n. 兄弟会，友爱|n. 沼泽|n. 毒素|n. 偏僻落后之地|n. 定量，配给量
 frivolous	It was very frivolous.	0	adj. 凶猛的|adj. 复杂的|adj. 繁重的|adj. 狭隘的，教区的|adj. 简朴的，严厉的|adj. 破烂的，参差不齐的|adj. 甘美的，诱人的|adj. 荒凉的，暗淡的|adj. 雄伟的，庄严的|adj. 充满活力的
 baton	He had a baton.	0	n. 皮鞭，鞭子|n. 拐杖，手杖|n. 号角，喇叭|n. 盾牌，护盾|n. 长矛，标枪|n. 钥匙，要诀|n. 绳索，缆绳|n. 镜子，反光镜|n. 铃铛，铃|n. 旗帜，旗子
-genus	It is a genus.	0	n. 化石|n. 基因|n. 寄生虫|n. 孢子|n. 酶|n. 杂种|n. 幼虫|n. 染色体|n. 触角|n. 花粉
+genus	It is a genus.	1	n. 化石|n. 基因|n. 寄生虫|n. 孢子|n. 酶|n. 杂种|n. 幼虫|n. 染色体|n. 触角|n. 花粉
 gobble	The children will gobble it.	0	v. 吹捧，兜售|v. 获得，采购|v. 践踏|v. 分配，分摊|v. 重申|v. 贬低，轻视|v. 划定界限|v. 浇灭，浇湿|v. 授予，赠予|v. 扣住
 devout	He was very devout.	0	adj. 固执的|adj. 偷偷摸摸的|adj. 博学的|adj. 狡猾的，巧妙的|adj. 值得信赖的|adj. 敏感的，易怒的|adj. 好斗的|adj. 厌倦的，疲惫的|adj. 虚弱的，无力的|adj. 专制的，独裁的
 strife	There was some strife.	0	n. 同意，赞成|n. 协同作用|n. 糖霜|n. 沮丧，惊愕|n. 惶恐，忧虑|n. 保密，秘密|n. 暂缓，喘息|n. 沉积物|n. 石英|n. 可可
@@ -6274,7 +6274,7 @@ reconnaissance	We talked about reconnaissance.	0	n. 分类学|n. 瑜伽|n. 浪�
 leopard	We saw a leopard.	0	n. 河马|n. 鲨鱼|n. 郊狼|n. 雄鹿|n. 野猪，公猪|n. 蚱蜢|n. 蟾蜍|n. 卡车|n. 鸵鸟|n. 城堡
 circumvent	They will circumvent the problem.	0	v. 低估|v. 预料，预期|v. 诊断|v. 解剖，剖析|v. 量化|v. 准确找到，查明|v. 严厉批评|v. 使自动化|v. 争夺，竞争|v. 追求，争取
 flannel	It was made of flannel.	0	n. 牛仔布|n. 雪松|n. 象牙|n. 花岗岩|n. 柳条|n. 乙烯基，黑胶唱片|n. 石墨|n. 镍，五分镍币|n. 珐琅，搪瓷|n. 树脂
-tamper	Do not tamper with it.	0	v. 玩耍，嬉戏|v. 争吵，吵架|v. 交谈，聊天|v. 争论，辩论|v. 合作，协作|v. 竞争，较量|v. 打交道，应付|v. 同意，赞同|v. 混合，搀和|v. 冒险，赌博
+tamper	Do not tamper with it.	1	v. 玩耍，嬉戏|v. 争吵，吵架|v. 交谈，聊天|v. 争论，辩论|v. 合作，协作|v. 竞争，较量|v. 打交道，应付|v. 同意，赞同|v. 混合，搀和|v. 冒险，赌博
 compulsive	He was very compulsive.	0	adj. 疏忽的|adj. 虚弱的，无力的|adj. 悔恨的|adj. 愚蠢的，哑的|adj. 宽大的，宽容的|adj. 杰出的，著名的|adj. 雄辩的，有说服力的|adj. 阴郁的|adj. 无能的，笨拙的|adj. 肥胖的
 plush	It was very plush.	0	adj. 恶意的|adj. 易碎的|adj. 令人厌恶的|adj. 细长的|adj. 有弹性的|adj. 平等主义的|adj. 轻浮的，琐碎的|adj. 友好的|adj. 单调的，暗淡的|adj. 严格的
 figurative	It was a figurative one.	0	adj. 模态的，情态的|adj. 大脑的，理智的|adj. 本体论的|adj. 辅助的|adj. 琐碎的，不重要的|adj. 无关的，外来的|adj. 简明的|adj. 唤起回忆的|adj. 断断续续的|adj. 精神错乱的
@@ -6283,7 +6283,7 @@ disarray	It was in disarray.	0	n. 废弃，不用|n. 停滞|n. 搁置，中止|n
 whiff	It was a whiff.	0	n. 圣歌，赞美诗|n. 咆哮，激昂的长篇大论|n. 芽，花蕾|n. 渐变，等级|n. 雪貂|n. 矿渣，熔渣|n. 轨迹，弹道|n. 代币，象征|n. 协奏曲|n. 狭缝，裂口
 hangar	It was in the hangar.	0	n. 窑|n. 船上厨房|n. 沟渠|n. 畜栏|n. 管道|n. 户外厕所，外屋|n. 牧场|n. 监狱|n. 门厅|n. 衣柜
 pervade	It began to pervade them.	0	v. 困扰，折磨|v. 感染，传染|v. 诱惑，吸引|v. 威胁，恫吓|v. 激怒，惹恼|v. 欺骗，蒙蔽|v. 压迫，压制|v. 激励，鼓舞|v. 取代，接替|v. 惊吓，吓唬
-suspense	There was some suspense.	0	n. 犹豫，迟疑|n. 恐惧，惧怕|n. 愤怒，怒气|n. 嫉妒，妒忌|n. 怜悯，同情|n. 惊讶，惊奇|n. 失望，沮丧|n. 敌意，仇恨|n. 尴尬，难堪|n. 怀疑，疑虑
+suspense	There was some suspense.	1	n. 犹豫，迟疑|n. 恐惧，惧怕|n. 愤怒，怒气|n. 嫉妒，妒忌|n. 怜悯，同情|n. 惊讶，惊奇|n. 失望，沮丧|n. 敌意，仇恨|n. 尴尬，难堪|n. 怀疑，疑虑
 endemic	It was quite endemic.	0	adj. 严酷的|adj. 多余的，被裁员的|adj. 老套的，陈腐的|adj. 可食用的|adj. 无法抗拒的|adj. 肮脏的|adj. 宁静的|adj. 可行的|adj. 拉紧的|adj. 风景如画的
 rapport	They had some rapport.	0	n. 穿堂风，气流|n. 苔藓|n. 混合物，汞合金|n. 癫痫|n. 玉米|n. 输入，投入，意见|n. 薄雾，霾|n. 怀疑，不相信|n. 讽刺|n. 最后通牒
 supplant	They will supplant him.	0	v. 歪曲，败坏|v. 安慰，缓和|v. 担保，保证|v. 宣判无罪|v. 颂扬|v. 复制，重复|v. 教唆，怂恿|v. 捆绑|v. 题写，雕刻|v. 窒息
@@ -6319,8 +6319,8 @@ fiasco	It was a fiasco.	0	n. 天堂|n. 称赞，恭维|n. 骗局，恶作剧|n. 
 tundra	We went to the tundra.	0	n. 种植园|n. 广场|n. 水族馆|n. 自助餐厅|n. 集市|n. 汽车旅馆|n. 迪斯科舞厅|n. 体育馆，健身房|n. 清真寺|n. 购物中心
 pounce	He began to pounce.	0	v. 吸入|v. 遮蔽，笼罩|v. 倒置，颠倒|v. 摇摇欲坠，摇晃|v. 吹毛求疵，争论小事|v. 纠正|v. 打听，刺探|v. 收缩，束紧|v. 加强，筑防御工事|v. 漫游，闲逛
 duel	There was a duel.	0	n. 碰撞|n. 全民公投|n. 恶臭|n. 积压的工作|n. 契约，盟约|n. 队列|n. 一阵强风|n. 差距，不同|n. 禁令|n. 喧闹，叫嚷
-tantrum	She had a tantrum.	0	n. 恐慌，惊慌|n. 狂笑，大笑|n. 昏厥，晕倒|n. 争执，口角|n. 噩梦，梦魇|n. 懊悔，悔恨|n. 抽搐，痉挛|n. 失眠，不眠|n. 狂欢，狂喜|n. 打嗝，呃逆
-aloft	It was held aloft.	0	adv. 紧紧地|adv. 轻轻地|adv. 松散地|adv. 小心地|adv. 随意地|adv. 公开地|adv. 秘密地|adv. 笔直地|adv. 整齐地|adv. 倒转地
+tantrum	She had a tantrum.	1	n. 恐慌，惊慌|n. 狂笑，大笑|n. 昏厥，晕倒|n. 争执，口角|n. 噩梦，梦魇|n. 懊悔，悔恨|n. 抽搐，痉挛|n. 失眠，不眠|n. 狂欢，狂喜|n. 打嗝，呃逆
+aloft	It was held aloft.	1	adv. 紧紧地|adv. 轻轻地|adv. 松散地|adv. 小心地|adv. 随意地|adv. 公开地|adv. 秘密地|adv. 笔直地|adv. 整齐地|adv. 倒转地
 placid	He was very placid.	0	adj. 唐突的，生硬的|adj. 雄辩的，有说服力的|adj. 整洁的|adj. 狡猾的|adj. 报复性的，怀恨的|adj. 专制的，独裁的|adj. 堕落的|adj. 孤独的，独居的|adj. 多才多艺的，多用途的|adj. 顽强的
 aperture	It had an aperture.	0	n. 把手，手柄|n. 盖子，盖帽|n. 标签，标牌|n. 铰链，合页|n. 刻度，标尺|n. 按钮，纽扣|n. 弹簧，发条|n. 开关，闸门|n. 螺丝，螺钉|n. 轮子，滚轮
 pinnacle	It was the pinnacle.	0	n. 起点|n. 终点|n. 中心|n. 低谷|n. 结局|n. 源头|n. 失败|n. 转折|n. 基础|n. 目标
@@ -6367,7 +6367,7 @@ pungent	It was quite pungent.	0	adj. 轻快的|adj. 有益健康的|adj. 良性�
 transistor	It had a transistor.	0	n. 节流阀，油门|n. 龙骨|n. 褶|n. 饰面薄板，虚饰|n. 外壳，包装|n. 铜锈，光泽|n. 保修单，担保|n. 驼峰，隆起|n. 序言|n. 轮胎
 scapegoat	We talked about the scapegoat.	0	n. 理发师|n. 宇航员|n. 无神论者|n. 看守人，典狱长|n. 算法|n. 暴风，狂风|n. 动物园|n. 早午餐|n. 杂技演员|n. 同位素
 topography	We looked at the topography.	0	n. 植被，植物|n. 轨迹，弹道|n. 边缘|n. 地下室，地穴|n. 塔楼，炮塔|n. 备忘录|n. 窗玻璃|n. 皮带，牵绳|n. 长颈鹿|n. 绿宝石
-diva	She is a diva.	0	n. 护士，看护|n. 老师，教书匠|n. 厨师，伙夫|n. 飞行员，领航员|n. 裁缝，成衣匠|n. 侦探，密探|n. 作家，写手|n. 雕刻工，石匠|n. 会计，出纳|n. 法官，审判官
+diva	She is a diva.	1	n. 护士，看护|n. 老师，教书匠|n. 厨师，伙夫|n. 飞行员，领航员|n. 裁缝，成衣匠|n. 侦探，密探|n. 作家，写手|n. 雕刻工，石匠|n. 会计，出纳|n. 法官，审判官
 courier	He was a courier.	0	n. 水管工，管道工|n. 理发师，美发师|n. 裁缝，成衣匠|n. 屠夫，肉贩|n. 渔夫，渔民|n. 园丁，花匠|n. 厨师，炊事|n. 牧羊人，牧民|n. 铁匠，锻工|n. 看门人，门卫
 astute	He was very astute.	0	adj. 神经质的|adj. 阴郁的|adj. 自满的|adj. 粗暴的，粗哑的|adj. 快活的|adj. 中产阶级的|adj. 肥胖的|adj. 虔诚的|adj. 孤独的，独居的|adj. 虚弱的，无力的
 archaic	It was very archaic.	0	adj. 明目张胆的|adj. 单调的，暗淡的|adj. 有争议的|adj. 摇晃的，不牢的|adj. 简明的|adj. 感官上的，愉悦感官的|adj. 崇高的，高耸的|adj. 湿润的|adj. 酸的|adj. 华丽的，红润的
@@ -6436,7 +6436,7 @@ turquoise	It was made of turquoise.	0	n. 牛仔布|n. 花岗岩|n. 象牙|n. 缎
 codify	They will codify the law.	0	v. 废除|v. 执行，实施|v. 维护，支持|v. 抵消，否定|v. 服从|v. 颁布，传播|v. 抢劫，掠夺|v. 使神圣|v. 假装|v. 欺骗
 flask	He had a flask.	0	n. 军刀|n. 铁锹|n. 帽檐，面罩|n. 指挥棒，接力棒|n. 小睡|n. 公牛|n. 痂，工贼|n. 定量，配给量|n. 疑问，询问|n. 官员，职员
 meek	She was very meek.	0	adj. 勤劳的|adj. 分析的|adj. 认真负责的|adj. 帝王般的，庄严的|adj. 冒失的，活泼的|adj. 无畏的|adj. 矛盾的|adj. 反复无常的|adj. 流利的|adj. 有洞察力的
-fidget	The children began to fidget.	0	v. 咯咯笑|v. 低声耳语|v. 打哈欠|v. 排队|v. 跳舞|v. 唱歌|v. 尖叫|v. 鼓掌|v. 睡觉|v. 做鬼脸
+fidget	The children began to fidget.	1	v. 咯咯笑|v. 低声耳语|v. 打哈欠|v. 排队|v. 跳舞|v. 唱歌|v. 尖叫|v. 鼓掌|v. 睡觉|v. 做鬼脸
 slither	The thing began to slither.	0	v. 跳跃，蹦跳|v. 飞翔，翱翔|v. 奔跑，疾驰|v. 滚动，翻滚|v. 攀登，攀爬|v. 漂浮，漂流|v. 摇摆，晃荡|v. 潜水，下潜|v. 颤抖，发抖|v. 旋转，打转
 ghastly	It was quite ghastly.	0	adj. 美味的，可爱的|adj. 宁静的|adj. 别致的，时髦的|adj. 平淡的，乏味的|adj. 湿透的|adj. 寒冷的，冷淡的|adj. 赚钱的|adj. 断断续续的|adj. 明显的，可触知的|adj. 有说服力的
 cranky	He was quite cranky.	0	adj. 乐观的，积极的|adj. 悲观的，消极的|adj. 诚实的，坦率的|adj. 虔诚的，笃信的|adj. 勤劳的，勤奋的|adj. 忠诚的，忠实的|adj. 健谈的，话多的|adj. 迷信的，盲信的|adj. 孤僻的，离群的|adj. 迟钝的，愚钝的
@@ -6565,7 +6565,7 @@ croak	The man began to croak.	0	v. 嚎叫，呼啸|v. 得意地笑，假笑|v. �
 abhor	The people will abhor it.	0	v. 涉猎，浅尝|v. 高估|v. 查明，确定|v. 嘲笑|v. 遗赠|v. 提供，提出|v. 禁止|v. 证明|v. 施加，造成|v. 弄混
 catapult	The film will catapult him.	0	v. 使丧失亲人|v. 使兴奋|v. 连根拔起，使离开家园|v. 撕伤，粗暴对待|v. 毁坏，蹂躏|v. 喷出，驱逐|v. 抢到，钩住|v. 使摆脱，救出|v. 赦免，免除|v. 使复活，复兴
 glut	There was a glut.	0	n. 复苏，再起|n. 空虚，空白|n. 争球，混乱的人群|n. 大屠杀|n. 路障|n. 中断，间断|n. 地震|n. 公告，简报|n. 宴会|n. 水坑
-elapse	It began to elapse.	0	v. 拖延，耽搁|v. 累计，积累|v. 缩短，缩减|v. 重复，反复|v. 耗尽，用完|v. 延长，拉长|v. 停滞，停顿|v. 加速，加快|v. 倒退，后退|v. 凝固，冻结
+elapse	It began to elapse.	1	v. 拖延，耽搁|v. 累计，积累|v. 缩短，缩减|v. 重复，反复|v. 耗尽，用完|v. 延长，拉长|v. 停滞，停顿|v. 加速，加快|v. 倒退，后退|v. 凝固，冻结
 latte	We talked about the latte.	0	n. 快板|n. 醉鬼|n. 清唱剧|n. 伐木工|n. 车身|n. 巴基球|n. 短途旅行|n. 棚屋|n. 禁忌|n. 协议，一致
 bigot	He was a bigot.	0	n. 突击队员|n. 单身汉，学士|n. 鉴赏家，行家|n. 流浪汉|n. 男巫|n. 贵族|n. 赛马骑师|n. 使节，特使|n. 官员，职员|n. 大亨，巨头
 pronoun	It is a pronoun.	0	n. 副词|n. 元音|n. 同义词|n. 巨噬细胞|n. 甲壳动物|n. 营养物|n. 多边形|n. 公理，格言|n. （生物）属|n. 碱
@@ -6685,7 +6685,7 @@ nil	It was one nil.	0	n. 一英镑|n. 先令|n. 瓦特|n. 分贝|n. 公顷|n. �
 auspices	It was under his auspices.	0	n. 监督，监管|n. 指挥，领导|n. 管辖，裁判权|n. 统治，支配|n. 命令，指示|n. 影响，势力|n. 担保，保证|n. 责任，职责|n. 名义，名称|n. 看管，监护
 ox	He had an ox.	0	n. 手推车|n. 长矛|n. 皮划艇|n. 立体声音响|n. 大头棒|n. 骡子|n. 蜡笔|n. 神经症|n. 降落伞|n. 背心
 shoal	She saw a shoal.	0	n. 隼，猎鹰|n. 黑猩猩|n. 甲虫|n. 美洲豹|n. 知更鸟|n. 野兔|n. 独角兽|n. 驴|n. 骆驼|n. 母鸡
-beleaguer	They were beleaguered by it.	0	v. 吸引，迷住|v. 激怒，惹火|v. 感动，打动|v. 吓坏，惊吓|v. 打败，战胜|v. 驱逐，赶走|v. 训练，培训|v. 保护，庇护|v. 惩罚，责罚|v. 欺骗，愚弄
+beleaguer	They were beleaguered by it.	1	v. 吸引，迷住|v. 激怒，惹火|v. 感动，打动|v. 吓坏，惊吓|v. 打败，战胜|v. 驱逐，赶走|v. 训练，培训|v. 保护，庇护|v. 惩罚，责罚|v. 欺骗，愚弄
 disaffect	He was quite disaffected.	0	adj. 蓬乱的，不整洁的|adj. 杰出的，著名的|adj. 暴躁的，古怪的|adj. 胆小的，羞怯的|adj. 体弱的|adj. 节俭的|adj. 和蔼可亲的|adj. 一丝不苟的|adj. 勤奋的|adj. 胖乎乎的
 napkin	She used a napkin.	0	n. 温度计|n. 漏斗|n. 棉签，拭子|n. 止血带|n. 模板，镂花版|n. 同义词词典|n. 笔名，假名|n. 发票，账单|n. 长柄平底锅|n. 浮标
 nebula	It was a nebula.	0	n. 重击|n. 小妖精|n. 押韵，韵文|n. 摇篮曲|n. 三柱门，小门|n. 大部头书|n. 寓言|n. 腺|n. 针叶树|n. 寡头政治
@@ -6712,7 +6712,7 @@ frigid	It was quite frigid.	0	adj. 浮华的，俗艳的|adj. 古色古香的，
 caveat	There was a caveat.	0	n. 延误，耽搁|n. 误会，误解|n. 争吵，争论|n. 混乱，骚动|n. 空缺，缺额|n. 泄漏，渗漏|n. 间歇，暂停|n. 疏忽，失误|n. 巧合，偶合|n. 冲突，抵触
 ravine	We talked about the ravine.	0	n. 论文|n. 摘录，节选|n. 伯爵夫人|n. 讣告|n. 质子|n. 三位一体|n. 药剂师|n. 煎蛋卷|n. 国库，财政部|n. 分类账
 penchant	He had a penchant.	0	n. 天赋，才华|n. 偏见，成见|n. 恐惧，惧怕|n. 疑虑，疑心|n. 野心，抱负|n. 秘密，隐情|n. 弱点，缺点|n. 胆量，勇气|n. 嫉妒，妒忌|n. 遗憾，悔意
-teeter	The box began to teeter.	0	v. 滑动，滑行|v. 下沉，下陷|v. 裂开，开裂|v. 燃烧，着火|v. 融化，熔化|v. 漂浮，漂流|v. 膨胀，鼓起|v. 收缩，萎缩|v. 生锈，锈蚀|v. 发光，闪烁
+teeter	The box began to teeter.	1	v. 滑动，滑行|v. 下沉，下陷|v. 裂开，开裂|v. 燃烧，着火|v. 融化，熔化|v. 漂浮，漂流|v. 膨胀，鼓起|v. 收缩，萎缩|v. 生锈，锈蚀|v. 发光，闪烁
 carnage	There was some carnage.	0	n. 怀旧|n. 暂缓，喘息|n. 不对称|n. 烟雾|n. 五彩纸屑|n. 共鸣|n. 同意，赞成|n. 瘫痪，麻痹|n. 藻类|n. 消毒剂，抗菌剂
 juncture	It was a juncture.	0	n. 巧合，凑巧|n. 悲剧，惨剧|n. 骗局，圈套|n. 错误，失误|n. 谜团，谜题|n. 胜利，成功|n. 事故，意外|n. 奇迹，奇观|n. 冒险，奇遇|n. 笑话，玩笑
 contagious	It was very contagious.	0	adj. 摇晃的，不牢的|adj. 邪恶的，不祥的|adj. 光滑的，有光泽的|adj. 吉利的|adj. 高雅的|adj. 肮脏的|adj. 令人心酸的|adj. 乏味的，难消化的|adj. 平等主义的|adj. 简洁的
@@ -6738,7 +6738,7 @@ puberty	They talked about puberty.	0	n. 过时，淘汰|n. 奴役，束缚|n. �
 soggy	It was quite soggy.	0	adj. 风景如画的|adj. 闷热的，不通风的|adj. 沙哑的|adj. 颤抖的|adj. 寒冷的，冷淡的|adj. 便携的|adj. 自命不凡的|adj. 应受谴责的|adj. 巧妙的，有独创性的|adj. 古色古香的，奇特的
 sheath	It had a sheath.	0	n. 血统，家谱|n. 龙骨|n. 毛刺，芒刺|n. 尖牙|n. 轮胎|n. 徽章|n. 护城河|n. 犁沟，皱纹|n. 连字符|n. 百叶窗，快门
 veal	They found some veal.	0	n. 杏仁|n. 矿石|n. 镉|n. 香菜|n. 羊绒|n. 树苗|n. 织锦|n. 行李|n. 木炭|n. 胰岛素
-nook	It was in a nook.	0	n. 山洞|n. 阁楼|n. 地窖|n. 池塘|n. 峡谷|n. 沟渠|n. 篱笆|n. 码头|n. 废墟|n. 草坪
+nook	It was in a nook.	1	n. 山洞|n. 阁楼|n. 地窖|n. 池塘|n. 峡谷|n. 沟渠|n. 篱笆|n. 码头|n. 废墟|n. 草坪
 utensil	She found a utensil.	0	n. 钥匙，关键|n. 硬币，钱币|n. 戒指，指环|n. 信件，书信|n. 地图，图纸|n. 手套，拳套|n. 绳索，缆绳|n. 种子，起因|n. 贝壳，甲壳|n. 骨头，骸骨
 impasse	We talked about the impasse.	0	n. 协议，一致|n. 闹剧|n. 借口|n. 菊花|n. 颂歌，颂诗|n. 尸检|n. 间歇泉|n. 顶篷，树冠层|n. 行程，旅行计划|n. 质子
 coalesce	The groups began to coalesce.	0	v. 消散，驱散|v. 扭动，翻滚|v. 努力解决，搏斗|v. 强烈反对，谴责|v. 缓慢滚动|v. 脱口说出|v. 运球，流口水|v. 沉重地走|v. 抱怨，发牢骚|v. 闪烁，闪闪发光
@@ -6800,7 +6800,7 @@ brandish	He tried to brandish the paper.	0	v. 包裹|v. 划破|v. 毁伤，残�
 brat	He was a brat.	0	n. 清教徒，禁欲者|n. 美食家|n. 专职司机|n. 奴才，爪牙|n. 偷窥者|n. 大亨，巨头|n. 哨兵|n. 工匠|n. 代理人，代理|n. 诉讼当事人
 coffer	It filled the state coffers.	0	n. 贡多拉，吊舱|n. 桶板，五线谱|n. 葡萄柚，西柚|n. 人造黄油|n. 钩针编织|n. 要点，大意|n. 伪证|n. 大火灾|n. 焦油，柏油|n. 违禁品
 brunt	He felt the brunt of it.	0	n. 求爱，求爱期|n. 安慰剂|n. 体操|n. 人群|n. 喜爱，亲近感|n. 天赋，才能|n. 香|n. 自负|n. 碘，碘酒|n. 火山口，弹坑
-impenetrable	It was an impenetrable wall.	0	adj. 古老的，古旧的|adj. 高大的，高耸的|adj. 粗糙的，毛糙的|adj. 光滑的，平滑的|adj. 潮湿的，湿润的|adj. 倾斜的，歪斜的|adj. 残破的，破败的|adj. 华丽的，雅致的|adj. 低矮的，矮小的|adj. 洁白的，雪白的
+impenetrable	It was an impenetrable wall.	1	adj. 古老的，古旧的|adj. 高大的，高耸的|adj. 粗糙的，毛糙的|adj. 光滑的，平滑的|adj. 潮湿的，湿润的|adj. 倾斜的，歪斜的|adj. 残破的，破败的|adj. 华丽的，雅致的|adj. 低矮的，矮小的|adj. 洁白的，雪白的
 divulge	She will divulge the plan.	0	v. 细读，研读|v. 改造，改建|v. 考虑，沉思|v. 贬低，降低身份|v. 回避，躲开|v. 征用，霸占|v. 厌恶|v. 等同|v. 割让，放弃|v. 强调，加下划线
 implore	They will implore the man.	0	v. 多付钱|v. 赞扬，提升|v. 赦免，免除|v. 委派|v. 提审|v. 引渡|v. 训斥|v. 冷落，怠慢|v. 征服，击败|v. 欺骗
 sedentary	He was quite sedentary.	0	adj. 矮小的，微小的|adj. 嘶哑的|adj. 傲慢的|adj. 愤怒的|adj. 胆小的，羞怯的|adj. 红润的|adj. 愿意接受的|adj. 勤奋的|adj. 一丝不苟的|adj. 精明的
@@ -6973,7 +6973,7 @@ illusory	His power was illusory.	0	adj. 炫耀的，艳丽的|adj. 可观的，�
 forestall	They tried to forestall the plan.	0	v. 调制，编造|v. 证实|v. 使相形见绌|v. 资金投入不足|v. 使神圣，奉献|v. 断然拒绝|v. 弄混|v. 装饰，润色|v. 收割，获得|v. 撕伤，粗暴对待
 sordid	It was very sordid.	0	adj. 辛辣开胃的|adj. 豪华的，富裕的|adj. 乏味的，淡而无味的|adj. 平凡的，常见的|adj. 离题的，东拉西扯的|adj. 沉闷的，笨重的|adj. 无害的|adj. 发光的|adj. 细长的|adj. 宽大的，卷帙浩繁的
 superfluous	The rest was superfluous.	0	adj. 有缺陷的|adj. 过时的|adj. 肤浅的|adj. 可疑的|adj. 含糊的|adj. 琐碎的|adj. 平庸的|adj. 荒谬的|adj. 虚假的|adj. 乏味的
-congenial	It was quite congenial.	0	adj. 刺激的，惊险的|adj. 隆重的，盛大的|adj. 优雅的，高雅的|adj. 豪华的，奢华的|adj. 宽敞的，开阔的|adj. 新颖的，新奇的|adj. 热闹的，繁华的|adj. 精致的，精美的|adj. 神圣的，庄严的|adj. 整洁的，干净的
+congenial	It was quite congenial.	1	adj. 刺激的，惊险的|adj. 隆重的，盛大的|adj. 优雅的，高雅的|adj. 豪华的，奢华的|adj. 宽敞的，开阔的|adj. 新颖的，新奇的|adj. 热闹的，繁华的|adj. 精致的，精美的|adj. 神圣的，庄严的|adj. 整洁的，干净的
 affable	He was quite affable.	0	adj. 忧虑的|adj. 吝啬的|adj. 专横的|adj. 精明的|adj. 微醉的|adj. 苍白的|adj. 不稳定的，反复无常的|adj. 愤怒的|adj. 衰老的，老糊涂的|adj. 笨拙的
 enterprising	She was very enterprising.	0	adj. 易受惊的|adj. 惆怅的，渴望的|adj. 丰满的，胖乎乎的|adj. 平静的，温和的|adj. 亲切的，和蔼的|adj. 怀旧的|adj. 无忧无虑的，漫不经心的|adj. 讽刺的|adj. 虚弱的，脆弱的|adj. 矛盾的
 outstrip	They will outstrip it.	0	v. 啄|v. 切割，雕刻|v. 欺骗|v. 妨碍|v. 消散，驱散|v. 折磨，使痛苦|v. 调制，编造|v. 安抚，绥靖|v. 玷污，弄脏|v. 使负罪，连累
@@ -7017,7 +7017,7 @@ dainty	It was very dainty.	0	adj. 洪亮的，共鸣的|adj. 有争议的|adj. �
 haggle	The woman began to haggle.	0	v. 喘气，发怒|v. 斜倚，靠|v. 出汗|v. 窥探|v. 打扮，梳理羽毛|v. 招手示意|v. 表示异议|v. 尖叫|v. 康复，休养|v. 潦草地写
 maim	It may maim you.	0	v. 使喝醉，使陶醉|v. 使羞辱，使难堪|v. 剥夺|v. 使便秘|v. 夹，咬|v. 降临，发生于|v. 使充满，灌输|v. 征求，恳求|v. 使迷恋|v. 狼吞虎咽，吞没
 moat	It had a moat.	0	n. 百叶窗，快门|n. 神秘感|n. 口套，枪口|n. 字母组合图案|n. 尖牙|n. 驼峰，隆起|n. 大修，彻底检查|n. 坡度，梯度|n. 序言|n. 保修单，担保
-enunciate	He will enunciate it.	0	v. 否认，否定|v. 隐瞒，掩盖|v. 修改，修订|v. 签署，签字|v. 抄写，誊写|v. 翻译，转译|v. 猜测，推测|v. 模仿，仿效|v. 禁止，查禁|v. 批评，评论
+enunciate	He will enunciate it.	1	v. 否认，否定|v. 隐瞒，掩盖|v. 修改，修订|v. 签署，签字|v. 抄写，誊写|v. 翻译，转译|v. 猜测，推测|v. 模仿，仿效|v. 禁止，查禁|v. 批评，评论
 interminable	It was quite interminable.	0	adj. 发霉的|adj. 无法抗拒的|adj. 明显的，可触知的|adj. 温暖宜人的|adj. 自命不凡的|adj. 肮脏的|adj. 庄严的，宏伟的|adj. 潮湿的|adj. 颤抖的|adj. 不得体的
 reprieve	It was a reprieve.	0	n. 圣礼|n. 摹本，传真|n. 补药，提神物|n. 长篇激烈演说|n. 哑剧|n. 歌剧剧本|n. 舰队|n. 美味佳肴，精致|n. 迷宫|n. 合金
 circumscribe	They will circumscribe it.	0	v. 诱骗，迷住|v. 清除，清洗|v. 断然拒绝|v. 激起，点燃|v. 烤|v. 贬低|v. 压印浮雕|v. 捣碎|v. 分泌|v. 责骂
@@ -7075,7 +7075,7 @@ inoculate	They will inoculate the children.	0	v. 与…交朋友|v. 激怒|v. �
 whir	The machine began to whir.	0	v. 过热|v. 发出叮当声|v. 摇摇欲坠，摇晃|v. 腾出，搬出|v. 拍打|v. 发出嘟嘟声|v. 使变形，嬗变|v. 默许，勉强同意|v. 泄露|v. 没精打采地坐，耷拉
 repulse	It will repulse him.	0	v. 使迷惑|v. 使幻想破灭|v. 低估|v. 使偏离主题|v. 使难堪|v. 启迪|v. 刺，扎|v. 传授，告知|v. 淹没，使应接不暇|v. 猛扭，扭伤
 demote	They will demote him.	0	v. 夹，咬|v. 拴住|v. 吞没|v. 强烈反对，谴责|v. 规避，绕过|v. 勒索|v. 使怨恨|v. 回报，报答|v. 安抚，绥靖|v. 溺爱
-capitulate	They will not capitulate.	0	v. 反抗，抵抗|v. 道歉，认错|v. 争吵，争辩|v. 逃跑，逃走|v. 罢工，停工|v. 辞职，退出|v. 竞选，参选|v. 报复，复仇|v. 抗议，示威|v. 宣战，开战
+capitulate	They will not capitulate.	1	v. 反抗，抵抗|v. 道歉，认错|v. 争吵，争辩|v. 逃跑，逃走|v. 罢工，停工|v. 辞职，退出|v. 竞选，参选|v. 报复，复仇|v. 抗议，示威|v. 宣战，开战
 stricture	It was a stricture.	0	n. 层压板|n. 螨，小不点|n. 幽灵，鬼魂|n. 约会，会面地点|n. 星云|n. 哑剧|n. 大都市|n. 大灾难，剧变|n. 怪癖，特质|n. 宿怨，血仇
 devious	He was very devious.	0	adj. 沉静的，稳重的|adj. 杰出的，著名的|adj. 利他的，无私的|adj. 很棒的，令人敬畏的|adj. 平庸的，陈腐的|adj. 易受骗的|adj. 悔恨的|adj. 虔诚的|adj. 宽宏大量的|adj. 博学的
 crypt	We looked at the crypt.	0	n. 阁楼，顶楼|n. 屋顶，房顶|n. 阳台，露台|n. 烟囱，烟道|n. 走廊，过道|n. 门廊，玄关|n. 围墙，院墙|n. 楼梯，阶梯|n. 窗户，窗口|n. 大门，门口
@@ -7265,7 +7265,7 @@ tenacity	They talked about tenacity.	0	n. 谦逊，谦虚|n. 慷慨，大方|n. 
 noose	We saw a noose.	0	n. 蟑螂|n. 野马|n. 灯塔，信号灯|n. 城堡|n. 小舰队|n. 企鹅|n. 消防栓|n. 雪橇|n. 电缆塔，标塔|n. 蜻蜓
 cinder	There was a cinder.	0	n. 休战|n. 故障|n. 路障|n. 砰的一声|n. 暗流，潜流|n. 返场表演，再来一个|n. 小冲突|n. 水坑|n. 一阵强风|n. 齐射，截击
 fraternal	It was a fraternal letter.	0	adj. 冷酷无情的|adj. 令人痛苦的|adj. 兴高采烈的|adj. 鬼鬼祟祟的|adj. 平静的，温和的|adj. 前面的|adj. 权威的，经典的|adj. 生硬的|adj. 专横的，傲慢的|adj. 讥讽的，冷笑的
-awry	Things went awry again today.	0	adv. 顺利地，平稳地|adv. 迅速地，飞快地|adv. 安静地，悄悄地|adv. 缓慢地，渐渐地|adv. 完美地，极好地|adv. 平静地，安详地|adv. 愉快地，高兴地|adv. 突然地，忽然|adv. 严重地，严厉地|adv. 疯狂地，狂野地
+awry	Things went awry again today.	1	adv. 顺利地，平稳地|adv. 迅速地，飞快地|adv. 安静地，悄悄地|adv. 缓慢地，渐渐地|adv. 完美地，极好地|adv. 平静地，安详地|adv. 愉快地，高兴地|adv. 突然地，忽然|adv. 严重地，严厉地|adv. 疯狂地，狂野地
 throes	It was in the throes.	0	n. 先锋|n. 方言，本地话|n. 船上厨房|n. 地牢|n. 门厅|n. 灌木丛|n. 编年史，史册|n. 太平间|n. 林间空地|n. 窑
 epithet	He had an epithet.	0	n. 谚语，格言|n. 诅咒，咒骂|n. 口号，标语|n. 缩写，缩略语|n. 签名，签字|n. 谣言，传闻|n. 暗示，提示|n. 口音，腔调|n. 评论，意见|n. 谎言，假话
 escalator	We looked at the escalator.	0	n. 有轨电车|n. 高速公路|n. 之字形路|n. 小艇|n. 压舱物|n. 畜栏|n. 枝形吊灯|n. 地峡|n. 树苗|n. 潟湖
@@ -7588,7 +7588,7 @@ dispassionate	He was very dispassionate.	0	adj. 久坐的，不爱活动的|adj.
 guillotine	They talked about the guillotine.	0	n. 水手|n. 根状茎|n. 交响乐团|n. 夸克|n. 毛毛雨|n. 暴君，专制者|n. 表皮|n. 不在场证明|n. 抛物线|n. 奢侈，铺张
 transverse	It is a transverse line.	0	adj. 陡峭的，急剧的|adj. 测地线的|adj. 昏暗的，脏兮兮的|adj. 鳞状的|adj. 古老的，过时的|adj. 休耕的|adj. 静止的|adj. 淡褐色的|adj. 彩虹色的，晕彩的|adj. 迟来的
 loiter	The man began to loiter.	0	v. 叽里呱啦地说|v. 流口水|v. 打嗝|v. 打手势|v. 下马，下车|v. 卑躬屈膝|v. 窒息|v. 咯咯笑|v. 发牢骚|v. 康复，休养
-sundry	We had sundry things.	0	adj. 昂贵的，贵重的|adj. 重要的，主要的|adj. 私人的，私有的|adj. 简单的，简易的|adj. 奇怪的，古怪的|adj. 危险的，有害的|adj. 稀有的，罕见的|adj. 日常的，平常的|adj. 陈旧的，破旧的|adj. 美味的，可口的
+sundry	We had sundry things.	1	adj. 昂贵的，贵重的|adj. 重要的，主要的|adj. 私人的，私有的|adj. 简单的，简易的|adj. 奇怪的，古怪的|adj. 危险的，有害的|adj. 稀有的，罕见的|adj. 日常的，平常的|adj. 陈旧的，破旧的|adj. 美味的，可口的
 prance	The child began to prance.	0	v. 撅嘴|v. 呜咽|v. 打喷嚏|v. 偷看|v. 畏缩|v. 涂鸦，乱画|v. 胡言乱语，咿呀学语|v. 结结巴巴地说|v. 大哭，大叫|v. 康复，休养
 terminus	We went to the terminus.	0	n. 集市|n. 研讨会|n. 疗养院|n. 树木园|n. 汽车旅馆|n. 棚屋|n. 鸟舍|n. 广场|n. 食堂，水壶|n. 要人，名人
 senile	He was very senile.	0	adj. 任性的，故意的|adj. 唐突的，生硬的|adj. 不正当的，狡诈的|adj. 贪赃枉法的|adj. 多产的|adj. 冲动的，鲁莽的|adj. 阴郁的|adj. 熟练的|adj. 顽强的|adj. 教条的，武断的
@@ -7604,7 +7604,7 @@ prostrate	He was quite prostrate.	0	adj. 胖乎乎的|adj. 一丝不苟的|adj. 
 manifold	It was a manifold one.	0	adj. 贫困的|adj. 不受限制的，自由的|adj. 愚蠢的，空洞的|adj. 倒退的|adj. 不间断的|adj. 休耕的|adj. 崭新的，原始的|adj. 雄伟的，庄严的|adj. 褐红色的|adj. 即兴的
 fitful	It was quite fitful.	0	adj. 闷热的|adj. 多汁的|adj. 古色古香的，奇特的|adj. 欢乐友好的|adj. 俗艳的，花哨的|adj. 寒冷的，冷淡的|adj. 微薄的，贫乏的|adj. 半透明的|adj. 别致的，时髦的|adj. 宏大的，浮夸的
 morose	He was very morose.	0	adj. 躁狂的，狂乱的|adj. 满不在乎的|adj. 无礼的|adj. 仁慈的|adj. 坚定的|adj. 挑剔的|adj. 熟练的|adj. 吝啬的|adj. 宽大的，宽容的|adj. 昏昏欲睡的
-maul	It tried to maul him.	0	v. 追逐，追赶|v. 吓唬，惊吓|v. 拥抱，搂抱|v. 取悦，逗乐|v. 保护，守卫|v. 警告，提醒|v. 绊倒，跌倒|v. 躲避，闪避|v. 引诱，诱骗|v. 安慰，抚慰
+maul	It tried to maul him.	1	v. 追逐，追赶|v. 吓唬，惊吓|v. 拥抱，搂抱|v. 取悦，逗乐|v. 保护，守卫|v. 警告，提醒|v. 绊倒，跌倒|v. 躲避，闪避|v. 引诱，诱骗|v. 安慰，抚慰
 pauper	She was a pauper.	0	n. 过分拘谨的人|n. 剧作家|n. 出庭律师|n. 仙女，若虫|n. 收银员，出纳员|n. 民谣，情歌|n. 看门人，清洁工|n. 绰号，称号|n. 峭壁|n. 方言，本地话
 contrite	He was very contrite.	0	adj. 有远见的，节俭的|adj. 矮壮的|adj. 暴躁的|adj. 坚定的|adj. 慈祥长辈般的|adj. 虔诚的|adj. 善变的|adj. 沉默寡言的|adj. 久坐的，不爱活动的|adj. 贪婪的
 xenophobia	They talked about xenophobia.	0	n. 同志情谊|n. 不平衡|n. 一夫多妻制|n. 肿瘤学|n. 银屑病|n. 体面，可敬|n. 代数|n. 施舍物|n. 失眠|n. 节俭
@@ -7752,7 +7752,7 @@ rote	They talked about rote.	0	n. 拉格泰姆音乐|n. 细胞学|n. 微积分|n
 raze	They will raze the town.	0	v. 颂扬|v. 废除种族隔离|v. 使中产阶级化|v. 围攻|v. 横穿，穿过|v. 传福音|v. 安顿，安置|v. 迷住，吸引|v. 减轻，平息|v. 训斥
 parlance	They talked about the parlance.	0	n. 习惯，风俗|n. 口音，腔调|n. 传闻，谣言|n. 笑话，趣闻|n. 秘密，机密|n. 历史，往事|n. 规则，章程|n. 政策，方针|n. 新闻，消息|n. 预算，开支
 rile	It will rile the people.	0	v. 迷住，吸引|v. 使满足，使高兴|v. 启迪|v. 训斥|v. 胜过，使逊色|v. 使士气低落|v. 概括|v. 反驳|v. 打屁股|v. 冷落，怠慢
-fro	He walked to and fro.	0	adv. 往前，朝前|adv. 往上，朝上|adv. 往下，朝下|adv. 往外，朝外|adv. 往左，朝左|adv. 往右，朝右|adv. 往东，朝东|adv. 往里，朝里|adv. 横着，斜着|adv. 远去，离去
+fro	He walked to and fro.	1	adv. 往前，朝前|adv. 往上，朝上|adv. 往下，朝下|adv. 往外，朝外|adv. 往左，朝左|adv. 往右，朝右|adv. 往东，朝东|adv. 往里，朝里|adv. 横着，斜着|adv. 远去，离去
 decorum	There was some decorum.	0	n. 骚动，喧嚣|n. 消耗，磨损|n. 纪念品|n. 尖刻，激烈的言辞|n. 常春藤|n. 糊状物|n. 矿渣，熔渣|n. 萎缩|n. 悬念，焦虑|n. 石英
 thermos	We looked at the thermos.	0	n. 斗牛犬|n. 手镯|n. 选集|n. 山毛榉|n. 对虾，大虾|n. 听诊器|n. 蕨叶，棕榈叶|n. 深渊|n. 小溪|n. 桨
 tribulation	It was a tribulation.	0	n. 佯攻，假动作|n. 论文，专著|n. 简陋小屋|n. 预制房屋|n. 正手|n. 恶搞，讽刺作品|n. 格子，格架|n. 恩惠，益处|n. 病原体|n. 委婉语
@@ -7944,7 +7944,7 @@ topographical	It was a topographical one.	0	adj. 破旧的|adj. 华丽的，红�
 ultrasonic	It was an ultrasonic one.	0	adj. 田园诗般的|adj. 粗鲁无礼的，脾气坏的|adj. 柔韧的|adj. 短暂的|adj. 沉思的|adj. 笨拙的|adj. 极小的|adj. 敏捷的|adj. 精明的|adj. 有教养的，文雅的
 doodle	The child began to doodle.	0	v. 哭闹，吵闹|v. 打滚，翻滚|v. 傻笑，咯咯笑|v. 哼唱，哼歌|v. 爬行，爬动|v. 踢腿，蹬腿|v. 打盹，瞌睡|v. 捣乱，淘气|v. 蹲下，下蹲|v. 躲藏，藏匿
 abrogate	They will abrogate the law.	0	v. 注释，评注|v. 颁布，传播|v. 编纂，整理成法典|v. 挡开，回避|v. 以策略胜过|v. 使充满，灌输|v. 质疑，抨击|v. 深入探究|v. 给予，分配|v. 孕育，酝酿
-oblong	It was an oblong box.	0	adj. 椭圆的|adj. 三角的|adj. 弯曲的|adj. 扁平的|adj. 空心的|adj. 沉重的|adj. 透明的|adj. 破旧的|adj. 光滑的|adj. 锋利的
+oblong	It was an oblong box.	1	adj. 椭圆的|adj. 三角的|adj. 弯曲的|adj. 扁平的|adj. 空心的|adj. 沉重的|adj. 透明的|adj. 破旧的|adj. 光滑的|adj. 锋利的
 charlatan	He was a charlatan.	0	n. 鉴赏家，行家|n. 快递员，信使|n. 巨头，大亨|n. 书呆子，学究|n. 被遗弃的人|n. 隐居者|n. 准男爵|n. 自耕农|n. 教区牧师|n. 哨兵
 stupendous	It was quite stupendous.	0	adj. 荒谬的，荒唐的|adj. 乏味的，单调的|adj. 平凡的，普通的|adj. 优雅的，雅致的|adj. 可疑的，蹊跷的|adj. 愚蠢的，愚笨的|adj. 舒适的，惬意的|adj. 凄凉的，萧条的|adj. 神圣的，庄严的|adj. 虚假的，伪造的
 pylon	We saw a pylon.	0	n. 鸵鸟|n. 美洲狮|n. 小舰队|n. 城堡|n. 椋鸟|n. 蝰蛇，毒蛇|n. 消防栓|n. 小圆丘|n. 蜻蜓|n. 大猩猩
@@ -8272,7 +8272,7 @@ tremulous	It was quite tremulous.	0	adj. 宽敞的|adj. 浮华的，俗艳的|ad
 grovel	The man began to grovel.	0	v. 咆哮，怒吼|v. 吹嘘，自夸|v. 抱怨，发牢骚|v. 哭泣，流泪|v. 颤抖，发抖|v. 争辩，辩论|v. 大笑，狂笑|v. 祈祷，祷告|v. 叹息，叹气|v. 冷笑，嘲笑
 rabble	There was a rabble.	0	n. 回头浪，暗流|n. 嗖的一声|n. 供应过剩|n. 和解，恢复邦交|n. 交通长龙|n. 附加费|n. 洪水，暴雨|n. 瘴气|n. 星号|n. 警告，附加说明
 vestment	He had a vestment.	0	n. 图章|n. 卡钳|n. 秒表|n. 曼陀林|n. 小木槌|n. 长手套，挑战|n. 剑鞘|n. 杂种狗|n. 一阵刺痛|n. 帆布背包
-propound	He will propound a new idea.	0	v. 驳斥|v. 剽窃|v. 否决|v. 兜售|v. 扼杀|v. 嘲弄|v. 赞同|v. 灌输|v. 篡改|v. 预示
+propound	He will propound a new idea.	1	v. 驳斥|v. 剽窃|v. 否决|v. 兜售|v. 扼杀|v. 嘲弄|v. 赞同|v. 灌输|v. 篡改|v. 预示
 tardy	He was very tardy.	0	adj. 挑剔的，讲究的|adj. 滑稽的|adj. 讨人喜欢的|adj. 温文尔雅的|adj. 热情洋溢的|adj. 贪婪的|adj. 好斗的|adj. 宽宏大量的|adj. 黝黑的|adj. 沮丧的
 granary	They talked about the granary.	0	n. 比萨饼店|n. 冰斗|n. 温控器|n. 河口沼泽|n. 冰碛|n. 八边形|n. 小艇|n. 雪橇|n. 听诊器|n. 方尖碑
 desultory	It was very desultory.	0	adj. 炎热的，激烈的|adj. 田园的|adj. 自虐的|adj. 重大的，沉重的|adj. 辛辣的，刺鼻的|adj. 传染性的|adj. 令人厌恶的|adj. 小巧精致的|adj. 吉利的|adj. 细长的
@@ -8510,7 +8510,7 @@ rotund	He was quite rotund.	0	adj. 笨拙的|adj. 精明的|adj. 爱开玩笑的
 bombastic	He was very bombastic.	0	adj. 贪婪的|adj. 瘦而结实的|adj. 缺乏自信的|adj. 邋遢的|adj. 享乐主义的|adj. 不表态的
 tempestuous	It was very tempestuous.	0	adj. 细长的|adj. 愚钝的，粗俗的|adj. 豪华的|adj. 甘美的，诱人的|adj. 蜿蜒的|adj. 端庄得体的
 jabber	The man began to jabber.	0	v. 减压，放松|v. 窒息|v. 重步走|v. 探寻水源|v. 喝酒，吸收|v. 鸣笛
-leaven	A few jokes leavened the speech.	0	v. 搁置，推迟|v. 打断，扰乱|v. 抄袭，剽窃|v. 贬低，诋毁|v. 掩盖，粉饰|v. 逃避，规避
+leaven	A few jokes leavened the speech.	1	v. 搁置，推迟|v. 打断，扰乱|v. 抄袭，剽窃|v. 贬低，诋毁|v. 掩盖，粉饰|v. 逃避，规避
 vestigial	It was quite vestigial.	0	adj. 美味的，可爱的|adj. 俗艳的，花哨的|adj. 肆意的，恶意的|adj. 坦率的，预付的|adj. 古怪的，奇异的|adj. 严酷的
 humdrum	It was very humdrum.	0	adj. 缥缈的，轻盈的|adj. 时代错误的，过时的|adj. 似是而非的|adj. 炎热的，激烈的|adj. 猫的，像猫的|adj. 陡峭的，急剧的
 malcontent	He was a malcontent.	0	n. 宇航员|n. 自耕农|n. 亲英派|n. 宪兵|n. 喇嘛|n. 旅馆侍者
@@ -8613,7 +8613,7 @@ prevaricate	The man began to prevaricate.	0	v. 窒息|v. 打手势|v. 漱口|v. 
 wilful	He was very wilful.	0	adj. 懒散的，拖沓的|adj. 暴躁的，易怒的|adj. 害羞的，腼腆的|adj. 谦逊的，温顺的|adj. 吝啬的，小气的|adj. 狂热的，热情的
 hale	He was a hale old man.	0	adj. 潇洒的|adj. 昏昏沉沉的|adj. 鲁莽的|adj. 干瘪的|adj. 迟钝的|adj. 悲哀的
 centigrade	It was a centigrade one.	0	adj. 苍白的|adj. 沉思的|adj. 好战的|adj. 腐臭的|adj. 欢欣鼓舞的|adj. 宽敞的
-miff	It will miff him.	0	v. 吓唬|v. 难住|v. 愚弄|v. 羞辱|v. 纠缠|v. 嘲笑
+miff	It will miff him.	1	v. 吓唬|v. 难住|v. 愚弄|v. 羞辱|v. 纠缠|v. 嘲笑
 lank	It was very lank.	0	adj. 秀丽的|adj. 生硬的|adj. 曲折的，拐弯抹角的|adj. 无忧无虑的，漫不经心的|adj. 愚钝的，粗俗的|adj. 有害的，敌意的
 bleacher	We went to the bleacher.	0	n. 广场|n. 大墓地|n. 疗养院|n. 树木园|n. 大型聚会|n. 鸟舍
 inebriate	He was very inebriated.	0	adj. 暴躁的|adj. 吝啬的|adj. 忧郁的|adj. 狡猾的|adj. 傲慢的|adj. 无精打采的
@@ -8667,7 +8667,7 @@ pliant	It was very pliant.	0	adj. 诽谤的|adj. 空洞的|adj. 有鳞的|adj. �
 bedlam	It was all bedlam.	0	n. 废话|n. 贪婪|n. 媚俗之作|n. 美味佳肴|n. 强硬手段|n. 渣滓
 flaccid	It was very flaccid.	0	adj. 灵巧的，精巧的|adj. 恰当的|adj. 炎热的，激烈的|adj. 浑浊的|adj. 血腥的|adj. 隐晦难懂的
 aorta	We talked about the aorta.	0	n. 挽歌|n. 人体模型|n. 瓢虫|n. 周长，腰围|n. 绰号|n. 轻子
-asunder	The paper was torn asunder.	0	adv. 彻底地|adv. 突然地|adv. 轻易地|adv. 粗暴地|adv. 意外地|adv. 无声地
+asunder	The paper was torn asunder.	1	adv. 彻底地|adv. 突然地|adv. 轻易地|adv. 粗暴地|adv. 意外地|adv. 无声地
 bravura	They talked about bravura.	0	n. 足病学|n. 音色|n. 氯仿|n. 单宁|n. 本体论|n. 扭转
 hillbilly	We talked about the hillbilly.	0	n. 里程表|n. 泰加林|n. 女低音|n. 尸体|n. 赞美诗|n. 脉轮
 mien	He had a mien.	0	n. 胡须，胡子|n. 绰号，外号|n. 口音，腔调|n. 怪癖，癖好|n. 伤疤，疤痕|n. 天赋，才能
@@ -8703,7 +8703,7 @@ crestfallen	He was very crestfallen.	0	adj. 好斗的|adj. 苍白的|adj. 爱管
 rakish	He was quite rakish.	0	adj. 易怒的|adj. 吝啬的|adj. 矮胖的|adj. 一丝不苟的|adj. 苍白的|adj. 喋喋不休的
 cumulus	We saw a cumulus.	0	n. 雪橇|n. 消防栓|n. 小圆丘|n. 电缆塔，标塔|n. 李属植物|n. 海象
 recumbent	He was quite recumbent.	0	adj. 恶心的|adj. 笨拙的|adj. 不讨人喜欢的|adj. 易怒的|adj. 圆胖的|adj. 潇洒的
-feint	It was only a feint.	0	n. 埋伏，伏击|n. 撤退，退却|n. 包围，围困|n. 防守，守卫|n. 投降，屈服|n. 停火，休战
+feint	It was only a feint.	1	n. 埋伏，伏击|n. 撤退，退却|n. 包围，围困|n. 防守，守卫|n. 投降，屈服|n. 停火，休战
 gentility	They talked about gentility.	0	n. 百日咳|n. 葡萄糖|n. 柔道|n. 双陆棋|n. 活体解剖|n. 形态发生
 drivel	There was some drivel.	0	n. 浓缩咖啡|n. 德国酸菜|n. 太妃糖|n. 金属箔装饰|n. 爽身粉|n. 渎职，不法行为
 torpor	There was some torpor.	0	n. 活力，魅力|n. 胡说|n. 争论|n. 余地，回旋空间|n. 逼真|n. 过度生长
@@ -8809,12 +8809,12 @@ simper	He began to simper.	0	v. 用颤音唱|v. 漱口|v. 告状|v. 涂鸦，乱
 ruck	It began to ruck.	0	v. 撕裂，裂开|v. 磨损，磨破|v. 褪色，变淡|v. 污染，沾污|v. 松开，变松|v. 剥落，脱皮
 testator	He was the testator.	0	n. 军需官|n. 助理牧师|n. 舵手|n. 监考人|n. 教堂司事|n. 提词员
 debar	They will debar the man.	0	v. 提审|v. 定型角色|v. 宣福|v. 多付钱|v. 赔偿|v. 逮住，抓住
-teetotal	His father was teetotal.	0	adj. 烟瘾很大的|adj. 严格素食的|adj. 郁郁寡欢的|adj. 白手起家的|adj. 极度吝啬的|adj. 沉默寡言的
+teetotal	His father was teetotal.	1	adj. 烟瘾很大的|adj. 严格素食的|adj. 郁郁寡欢的|adj. 白手起家的|adj. 极度吝啬的|adj. 沉默寡言的
 ohm	It was one ohm.	0	n. 里拉|n. 克拉|n. 尔格|n. 弗隆，长度单位|n. 孕期三个月|n. 法新
 inclement	It was quite inclement.	0	adj. 松弛的|adj. 紧张不安的|adj. 很酷的|adj. 太平的，美好的|adj. 陈腐的|adj. 肮脏的
 noncommittal	He was very noncommittal.	0	adj. 精神矍铄的|adj. 骨瘦如柴的|adj. 博学的|adj. 苍白的|adj. 慈祥长辈般的|adj. 宽宏大量的
 perambulate	The couple began to perambulate.	0	v. 乳化|v. 号叫|v. 大声咀嚼|v. 街头卖艺|v. 亲善，交往|v. 抽鼻子，嗅
-agglomerate	It was an agglomerate.	0	n. 碎片|n. 沉淀物|n. 薄膜|n. 结晶|n. 粉末|n. 漩涡
+agglomerate	It was an agglomerate.	1	n. 碎片|n. 沉淀物|n. 薄膜|n. 结晶|n. 粉末|n. 漩涡
 concatenate	They will concatenate the lines.	0	v. 校准|v. 揭穿|v. 嵌入|v. 烧灼|v. 定型角色|v. 堵塞，挡住
 superannuate	They will superannuate him.	0	v. 给予，分配|v. 严厉批评|v. 使满足|v. 启迪|v. 撕裂，使分裂|v. 嫉妒，不情愿给
 courtly	He was quite courtly.	0	adj. 放荡不羁的|adj. 识数的|adj. 笨拙的|adj. 话多的|adj. 紧张不安的|adj. 圆胖的
@@ -8893,7 +8893,7 @@ duffer	He was a duffer.	0	n. 巡演工作人员|n. 线人|n. 蹄铁匠|n. 蛙人
 aesthete	He was an aesthete.	0	n. 车轮修造工|n. 诺斯替教徒|n. 侦探|n. 使节|n. 还原论者|n. 严格执行纪律者
 gratis	He did it gratis.	0	adv. 怀疑地，斜眼|adv. 成碎片地|adv. 迷路，误入歧途|adv. 头朝前地，鲁莽地|adv. 向后，回来|adv. 逐字地
 exactitude	We talked about exactitude.	0	n. 唯科学主义|n. 自然神论|n. 预防|n. 动物标本剥制|n. 社会生物学|n. 无烟火药
-quintessence	It was the quintessence.	0	n. 借口，托词|n. 讽刺，反讽|n. 异常，反常|n. 遗物，遗迹|n. 先驱，前身|n. 矛盾，悖论
+quintessence	It was the quintessence.	1	n. 借口，托词|n. 讽刺，反讽|n. 异常，反常|n. 遗物，遗迹|n. 先驱，前身|n. 矛盾，悖论
 abstruse	It was very abstruse.	0	adj. 简化的，还原的|adj. 令人烦恼的|adj. 哀伤的|adj. 冗长的|adj. 动荡的|adj. 甜腻的
 inveigh	He began to inveigh.	0	v. 流口水|v. 逃避|v. 吐出，涌出|v. 大口喝|v. 使稀薄|v. 贬低
 upbraid	She will upbraid him.	0	v. 奖励|v. 拥抱|v. 感谢|v. 欺骗|v. 安慰|v. 追赶
@@ -8983,7 +8983,7 @@ protuberant	It was quite protuberant.	0	adj. 粗俗下流的|adj. 诙谐的|adj.
 tipple	He had some tipple.	0	n. 点心，小吃|n. 烟草，香烟|n. 药物，药品|n. 肉汤，清汤|n. 蛋糕，饼干|n. 蜂蜜，糖浆
 equilibrate	They will equilibrate it.	0	v. 提出|v. 质疑，抨击|v. 使落叶|v. 使稀薄|v. 偷窃|v. 预示
 radiometer	She looked at the radiometer.	0	n. 鹿皮鞋|n. 牵线木偶|n. 圣物箱|n. 量角器|n. 岩钉|n. 锥子
-indubitable	His point was indubitable.	0	adj. 荒谬的|adj. 含糊的|adj. 武断的|adj. 冗长的|adj. 巧妙的|adj. 乏味的
+indubitable	His point was indubitable.	1	adj. 荒谬的|adj. 含糊的|adj. 武断的|adj. 冗长的|adj. 巧妙的|adj. 乏味的
 electrophysiological	It was an electrophysiological study.	0	adj. 胚胎学的|adj. 水文的|adj. 心理语言学的|adj. 病因学的|adj. 流体动力的|adj. 类型学的
 seismology	They talked about seismology.	0	n. 有袋动物|n. 摇摆舞|n. 生物反馈|n. 妇科学|n. 丁烷|n. 茴芹
 equable	She was very equable.	0	adj. 敏锐的|adj. 古怪的|adj. 傲慢的|adj. 健谈的|adj. 爱窥探的|adj. 好斗的，活泼的
@@ -8992,7 +8992,7 @@ emend	He will emend it.	0	v. 惹恼|v. 使慌乱|v. 剥夺选举权|v. 使堕落
 demeanour	It was his demeanour.	0	n. 业余爱好|n. 遗产|n. 个人简历|n. 作品|n. 无能|n. 信条
 florin	It cost one florin.	0	n. 泰铢|n. 兹罗提|n. 比塞塔|n. 谢克尔|n. 戈比|n. 兰特
 intestate	He was quite intestate.	0	adj. 衰弱的，柔弱的|adj. 湿透脏乱的|adj. 圆胖的|adj. 恶心的|adj. 瘦长的|adj. 爱开玩笑的
-celsius	It was ten degrees celsius.	0	adj. 华氏的|adj. 倾斜的|adj. 偏心的|adj. 锐角的|adj. 绝对的|adj. 垂直的
+celsius	It was ten degrees celsius.	1	adj. 华氏的|adj. 倾斜的|adj. 偏心的|adj. 锐角的|adj. 绝对的|adj. 垂直的
 interstice	It was in the interstice.	0	n. 半影|n. 舱底|n. 髓质|n. 阁楼|n. 盲肠|n. 电离层
 aquiline	It was a very aquiline one.	0	adj. 奴颜婢膝的|adj. 通俗的|adj. 收敛的，尖刻的|adj. 陈腐的|adj. 不得体的|adj. 太平的，美好的
 cygnet	We looked at the cygnet.	0	n. 狐獴|n. 蝰蛇|n. 卷尾猴|n. 平底雪橇|n. 龙门架|n. 石山
@@ -9384,7 +9384,7 @@ hodgepodge	It was a hodgepodge.	0	n. 落木陷阱|n. 粪坑|n. 小玩意儿|n. �
 arroyo	We saw an arroyo.	0	n. 牛轭湖|n. 土拨鼠|n. 三桅小帆船|n. 天然石灰岩井|n. 蜉蝣|n. 金链花
 kudzu	It was all kudzu.	0	n. 软骨|n. 渣滓|n. 迷彩服|n. 青色|n. 劣质品|n. 官样文章
 gulch	We saw a gulch.	0	n. 小丘|n. 蓝鳃太阳鱼|n. 小羊驼|n. 三体船|n. 龙胆|n. 驴骡
-campy	It was very campy.	0	adj. 阴森恐怖的|adj. 乏味无聊的|adj. 温馨感人的|adj. 粗俗下流的|adj. 严肃庄重的|adj. 朴素无华的
+campy	It was very campy.	1	adj. 阴森恐怖的|adj. 乏味无聊的|adj. 温馨感人的|adj. 粗俗下流的|adj. 严肃庄重的|adj. 朴素无华的
 petroglyph	We saw a petroglyph.	0	n. 海角，前陆|n. 飞艇|n. 曼巴蛇|n. 风铃草|n. 巨柱仙人掌|n. 麂
 bluefish	We had some bluefish.	0	n. 鲍鱼|n. 小龙虾|n. 荞麦|n. 白鲑|n. 豆焖肉|n. 沙爹
 yarmulke	He had a yarmulke.	0	n. 高帮工作靴|n. 根付（日本坠饰）|n. 雪茄保湿盒|n. 男用假发|n. 长木杆|n. 剂量计
@@ -9578,7 +9578,7 @@ icky	It was very icky.	0	adj. 幼稚的|adj. 错综复杂的|adj. 不稳定的|a
 zine	She made a zine.	0	n. 纸袋灯笼|n. 初步模型|n. 针绣|n. 魔药|n. 鼓形烤菜|n. 肉卷，蛋糕卷
 contrail	We looked at the contrail.	0	n. 卫矛|n. 碰碰车|n. 鸭绒被|n. 画谜|n. 幼崽|n. 提灯
 geode	We looked at the geode.	0	n. 山坡|n. 神仙鱼|n. 帆布便鞋|n. 小溪|n. 航空邮简|n. 餐巾
-bugaboo	We talked about the bugaboo.	0	n. 难忘的回忆|n. 荒唐的闹剧|n. 滑稽的笑话|n. 离奇的传说|n. 无聊的闲谈|n. 惊人的发现
+bugaboo	We talked about the bugaboo.	1	n. 难忘的回忆|n. 荒唐的闹剧|n. 滑稽的笑话|n. 离奇的传说|n. 无聊的闲谈|n. 惊人的发现
 photosphere	We talked about the photosphere.	0	n. 工薪阶层|n. 预感|n. 秘方，妙方|n. 焦耳|n. 三百周年|n. 远郊
 greenhorn	They talked about the greenhorn.	0	n. 菩萨|n. 小贩|n. 斑驴|n. 日本黑帮|n. 无舵雪橇|n. 补选
 moxie	He had some moxie.	0	n. 耐心|n. 幽默|n. 天赋|n. 魅力|n. 财富|n. 野心
@@ -9954,7 +9954,7 @@ ziti	She made some ziti.	0	n. 天妇罗|n. 什锦饭|n. 意式烤面包片|n. �
 ancho	She bought some ancho.	0	n. 桂皮|n. 芳提娜奶酪|n. 罗甘莓|n. 紫菜，海苔|n. 蜂胶|n. 响板
 fontina	She bought some fontina.	0	n. 安丘辣椒|n. 宽叶苦苣|n. 圆叶葡萄|n. 狗粮，粗粒|n. 紫菜，海苔|n. 罗甘莓
 carabiner	We looked at the carabiner.	0	n. 雨伞|n. 缓冲器|n. 家猫|n. 海湾，湾状地|n. 百子莲|n. 小公共汽车
-hellacious	It was a hellacious one.	0	adj. 懒洋洋的，倦怠的|adj. 反复无常的，任性的|adj. 吝啬的，小气的|adj. 好斗的，爱争吵的|adj. 谦逊的，温顺的|adj. 空洞的，空虚的
+hellacious	It was a hellacious one.	1	adj. 懒洋洋的，倦怠的|adj. 反复无常的，任性的|adj. 吝啬的，小气的|adj. 好斗的，爱争吵的|adj. 谦逊的，温顺的|adj. 空洞的，空虚的
 peacenik	She was a peacenik.	0	n. 游荡者|n. 圣职申请者|n. 汽车餐厅服务员|n. 无与伦比的人|n. 工薪阶层|n. 地主阶级
 kielbasa	He had some kielbasa.	0	n. 苹果白兰地|n. 花生|n. 复方樟脑酊|n. 透热疗法|n. 药物疗法|n. 呼吸困难
 schnitzel	He had a schnitzel.	0	n. 文达卢咖喱|n. 血肿|n. 廉价雪茄|n. 海泡石烟斗|n. 肠扭转|n. 通关单
@@ -10075,7 +10075,7 @@ compendious	It was very compendious.	0	adj. 陈腐的|adj. 笨重的|adj. 可疑
 conventicle	They held a conventicle.	0	n. 马术比赛会|n. 夸富宴|n. 民谣演唱会|n. 家庭音乐会|n. 接见大典|n. 祈祷
 cootie	He had a cootie.	0	n. 大疱|n. 痈|n. 廉价雪茄|n. 大硬糖|n. 葫芦|n. 廓尔喀弯刀
 culex	It is a culex.	0	n. 甲藻|n. 背斜|n. 梨果|n. 孢子体|n. 隐花植物|n. 互助会，兄弟会
-cumber	It will cumber him.	0	v. 斥责，责骂|v. 嘲弄，戏弄|v. 欺压，压迫|v. 贿赂，收买|v. 逼迫，强迫|v. 诱骗，哄骗
+cumber	It will cumber him.	1	v. 斥责，责骂|v. 嘲弄，戏弄|v. 欺压，压迫|v. 贿赂，收买|v. 逼迫，强迫|v. 诱骗，哄骗
 despond	We must not despond now.	0	v. 辛苦劳作|v. 抱怨|v. 喧闹作乐|v. 胡乱修补|v. 妨碍，拖累|v. 恳求，命令
 diamine	It is a diamine.	0	n. 氯酸盐|n. 圆环|n. 骨针|n. 扬扬格|n. 本轮|n. 氮化物
 dragoman	He was a dragoman.	0	n. 街头小贩|n. 海军学员|n. 富农|n. 诡辩家|n. 私家侦探|n. 理事，市政官
@@ -10433,7 +10433,7 @@ embrocation	She used an embrocation.	0	n. 血压计|n. 滴定管|n. 刮匙|n. �
 eucalypt	We saw a eucalypt.	0	n. 合趾猿|n. 雨蛙|n. 大闪蝶|n. 金丝燕|n. 史前巨石|n. 漆树
 exequy	It was the exequy.	0	n. 婚庆|n. 加冕|n. 阅兵式|n. 游行|n. 狂欢节|n. 盛宴
 farina	We had some farina.	0	n. 什锦干果|n. 蛋奶酒|n. 芝麻|n. 天使细面|n. 日式年糕|n. 亚力酒
-fatuity	It was a fatuity.	0	n. 傲慢|n. 贪婪|n. 狡猾|n. 懒惰|n. 虚荣|n. 懦弱
+fatuity	It was a fatuity.	1	n. 傲慢|n. 贪婪|n. 狡猾|n. 懒惰|n. 虚荣|n. 懦弱
 firman	It was a firman.	0	n. 负担|n. 重估|n. 特大交易|n. 宅院|n. 互助会，团体|n. 五角星
 fistic	It was quite fistic.	0	adj. 骗钱的|adj. 华丽的|adj. 伪善的|adj. 冷淡的|adj. 欢乐的|adj. 矮壮的
 fluorspar	There was some fluorspar.	0	n. 皂石|n. 铁氧体|n. 白霜|n. 凡士林|n. 福尔马林|n. 皮屑
@@ -10771,7 +10771,7 @@ chirography	We talked about the chirography.	0	n. 地名|n. 远征|n. 知识阶�
 chlortetracycline	They talked about chlortetracycline.	0	n. 香豆素|n. 环孢素|n. 氟西汀|n. 尿苷|n. 碎石术|n. 乳房炎
 chowchow	We had some chowchow.	0	n. 印度炸菜团|n. 小种红茶|n. 人造黄油|n. 印度扁豆糊|n. 小鲱鱼|n. 宽面条
 chrestomathy	It was a chrestomathy.	0	n. 告诫|n. 绸布店|n. 小贩船|n. 小赠品|n. 宅院|n. 百磅
-chuckhole	There was a chuckhole.	0	n. 涵洞|n. 土墩|n. 碎石|n. 护栏|n. 岔口|n. 界碑
+chuckhole	There was a chuckhole.	1	n. 涵洞|n. 土墩|n. 碎石|n. 护栏|n. 岔口|n. 界碑
 chuckwalla	We saw the chuckwalla.	0	n. 白喉林莺|n. 防波堤|n. 交趾鸡|n. 红门兰|n. 被囊动物|n. 鹿角兔
 chylous	It looked chylous to me.	0	adj. 发绀的|adj. 干酪样的|adj. 炭化的|adj. 大理石般的|adj. 油滑的|adj. 透亮的
 cincture	We looked at the cincture.	0	n. 鬣羊|n. 缓冲器|n. 松鸡|n. 美西螈|n. 乳晕|n. 轮辋
