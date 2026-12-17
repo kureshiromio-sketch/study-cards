@@ -2903,8 +2903,8 @@ async function lexView(g) {
   const cur = bookById(conf().book)?.id;
   // 最上面单独一块「当前词库」（使用中），下面「其他词库」（选择）；不再有「详情」页（创始人 2026-12-16，#126）
   // 词库卡（创始人 2026-12-17 定稿）：左边书封面（叠层卡片，只写简称）、名字、未学 / 总数（只有数字）+ 进度条（已掌握 + 已去除）、右边方形按钮；当前词库的书是黄色
-  const row = b => { const st = bookStats(b.id), on = b.id === cur, short = String(b.name).replace(/词汇$/, ""), cjk = /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
-    return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${esc(short)}</b></span></div>
+  const row = b => { const st = bookStats(b.id), on = b.id === cur, short = String(b.name).replace(/词汇$/, ""), half = b.fam && /^([A-D]\d)(.)$/.exec(short), cjk = !half && /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
+    return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${half ? `${esc(half[1])}<span class="hl">${esc(half[2])}</span>` : esc(short)}</b></span></div>
       <div class="grow"><h3>${esc(b.name)}</h3><div class="bk-line"><div class="stats bk-st"><span><b>${Math.max(0, st.total - st.mastered - st.removed)} / ${st.total}</b></span></div><div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div></div>
       ${on ? `<button class="small bk-pick" disabled>${$t("row.k0kr2h")}</button>` : `<button class="ghost small bk-pick">${$t("row.k0qlsw")}</button>`}</div>`; };
   const bs = books(), curB = bs.find(b => b.id === cur);
