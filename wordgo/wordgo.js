@@ -2619,6 +2619,7 @@ async function booksView(g) {
 // ---------- 单词卡片（学习段、单词本里点开一个词，用同一张卡）：读音、音标、词性与释义、词根与词源、例句 ----------
 // 图标（线条，颜色随 currentColor）
 const ICON = {
+  goX: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>`,
   say: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>`,
   eyeOn: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
   prev: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`,
@@ -2651,6 +2652,8 @@ function kanjiHTML(w) {
   return rows ? `<div class="wsec ws-kanji">${rows}</div>` : "";
 }
 // 读音行：英语音标 /…/；日语读音已注在词上方，不另写；韩语写标准发音（和拼写不同时才有）[…]
+// 单词卡写这个词在当前词频里排第几位（创始人 2026-12-17）
+const rankHTML = e => Number.isFinite(e?.rank) && e.rank > 0 && e.rank < 1e6 ? `<div class="ws-rank">${$t("rankHTML.k1fcw6", { p: e.rank.toLocaleString("en-US") })}</div>` : "";
 const phHTML = e => !e.ph || curLang === "ja" ? "" : curLang === "ko" ? `<span class="ph ws-ph">[${esc(e.ph)}]</span>` : `<span class="ph ws-ph">/${esc(e.ph)}/</span>`;
 // 第 1 栏（卡片 v3）：首行本句释义（学习段没有本句时用最常用释义），右侧眼睛展开词典释义；眼睛全局记住（settings.meanOpen）
 const firstSense = mean => String(mean || "").split("\n")[0].replace(/^(?:[a-z]+\.\s*)+/, "").split(/[，；,;]/)[0].trim();
@@ -2695,7 +2698,7 @@ function famHTML(w) {
 }
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
-  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>
+  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>${rankHTML(e)}
     ${acts ? `<div class="word-acts">${acts}</div>` : ""}
     <div class="wgrp">
       ${meanSecHTML(e, o)}
@@ -3154,7 +3157,9 @@ function showQuiz() {
   const total = sess.words.length, done = Object.keys(sess.res).length;
   // 学习中的词：左上角写「复习第一次 / 第二次 / 第三次」（今天连续答对几次 + 1，创始人 2026-12-17）
   const vbRound = vbOn() && vocabCardOf(x.w) ? Math.min(VB_DAY_OK, ((p => (p?.dc?.[0] === dayKey() ? p.dc[1] : 0))(progOf(x.w))) + 1) : 0;
-  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span><span class="muted">${done} / ${total}</span></div>
+  // 按间隔回来复习的词：写「第 1 / 3 / 8 / 19 / 47 天复习」（这次复习距上次的间隔天数，创始人 2026-12-17）
+  const revDay = !x.isNew && !vbRound ? ((p => (p?.n > 0 && p.iv > 0 ? p.iv : 0))(progOf(x.w))) : 0;
+  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : revDay ? $t("showQuiz.k11iwa", { revDay }) : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span><span class="muted">${done} / ${total}</span></div>
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en" role="button">${ICON.pdot}${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
@@ -3543,10 +3548,25 @@ function goSummary() {
   if (rm) { G.shownEval = G.evalN; goSave(); }
   wantSentences(bad); topUp();
   if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (view.name === "go" && $(".go-list")) $$(".go-list .rl-row").forEach(r => { $(".rl-s", r).textContent = listMean(r.dataset.k); }); });
-  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<button class="rl-row" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(listMean(w))}</span></button>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="nav-space"></div>
+  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<div class="rl-row go-sw" role="button" tabindex="0" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(listMean(w))}</span><button class="go-x" aria-label="${$t("goSummary.k0xc1d")}"><span class="go-xb">${ICON.goX}</span></button></div>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="nav-space"></div>
     <div class="study-nav rl-nav"><button id="go-next" class="big">${$t("goSummary.k0vcbb")}</button></div>`;
   doneBurst($(".done-num"), ok); // 只数绿色的答对数
-  V().onclick = ev => { const r = ev.target.closest(".rl-row"); if (r) openWordSheet(r); };
+  // 错词右边 ×：点一下变成方框 ×，再点一下移出学习中、不看它的卡；往左滑也直接移出（创始人 2026-12-17）
+  const drop = r => { const w = r.dataset.k; remove(vocabCardsOf(w).map(c => c.id)); const k = bad.indexOf(w); if (k >= 0) bad.splice(k, 1);
+    r.style.height = r.offsetHeight + "px"; r.classList.add("gone"); requestAnimationFrame(() => { r.style.height = "0px"; });
+    setTimeout(() => { r.remove(); $$(".go-list .go-i").forEach((x, i) => { x.textContent = i + 1; }); if (!bad.length) $(".go-list")?.remove(); }, 260); };
+  const disarm = () => $$(".go-x.armed").forEach(x => { x.classList.remove("armed"); x.setAttribute("aria-label", $t("disarm.k0xc1d")); });
+  V().onclick = ev => { const x = ev.target.closest(".go-x"); if (x) { ev.stopPropagation(); const r = x.closest(".rl-row");
+      if (x.classList.contains("armed")) { sfx("click"); drop(r); } else { disarm(); x.classList.add("armed"); x.setAttribute("aria-label", $t("onclick.k10i5i")); } return; }
+    disarm(); const r = ev.target.closest(".rl-row"); if (r && !r.dataset.swiped) openWordSheet(r); };
+  $$(".go-list .go-sw").forEach(r => { let x0 = null, y0 = 0, dx = 0, h = false;
+    r.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dx = 0; h = false; delete r.dataset.swiped; });
+    r.addEventListener("pointermove", e => { if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
+      if (!h) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.5 && mx < 0) { h = true; r.setPointerCapture(e.pointerId); r.classList.add("drag"); } else if (Math.abs(my) > 10) { x0 = null; return; } else return; }
+      dx = Math.min(0, mx); r.style.transform = `translateX(${dx}px)`; });
+    const end = () => { if (x0 === null) return; x0 = null; if (!h) return; r.dataset.swiped = "1"; r.classList.remove("drag");
+      if (-dx > r.offsetWidth * 0.35) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); } else r.style.transform = ""; setTimeout(() => delete r.dataset.swiped, 50); };
+    r.addEventListener("pointerup", end); r.addEventListener("pointercancel", end); });
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
   // 只留「继续」（创始人 2026-12-17）：有错词先逐张看单词卡（右上角可跳过），再进下一组；要结束点左上角返回 → 错题清单
   $("#go-next").onclick = () => { sfx("click"); if (bad.length) { V().onclick = null; goCards(bad, 0, nextGrp); } else nextGrp(); };

@@ -1549,4 +1549,14 @@ export default {
   "showQuiz.k0rnt5": "一二三",
   // wordgo.js:3157
   "showQuiz.k1q4tw": "复习第{p}次",
+  // wordgo.js:2655
+  "rankHTML.k1fcw6": "词频第 {p} 位",
+  // wordgo.js:3161
+  "showQuiz.k11iwa": "第 {revDay} 天复习",
+  // wordgo.js:3551
+  "goSummary.k0xc1d": "移出学习中",
+  // wordgo.js:3558
+  "disarm.k0xc1d": "移出学习中",
+  // wordgo.js:3560
+  "onclick.k10i5i": "确认移出学习中",
 };
