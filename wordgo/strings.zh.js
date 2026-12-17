@@ -249,10 +249,6 @@ export default {
   "homeView.k10r6y": "当前词库{p}",
   // wordgo.js:1507
   "homeView.k08fha": "更换",
-  // wordgo.js:1514
-  "homeView.k049q6": "学推荐",
-  // wordgo.js:1507
-  "homeView.k06a5c": "更多",
   // wordgo.js:1507
   "homeView.k15d0j": "总数 <b>{total}</b>",
   // wordgo.js:1507
@@ -266,15 +262,11 @@ export default {
   // wordgo.js:1507
   "homeView.k0bvtx": "待复习 <b>{due}</b>",
   // wordgo.js:1507
-  "homeView.k1bzc4": "今日新词 <b>{fresh}</b>",
-  // wordgo.js:1507
   "homeView.k1qq8o": "每轮 <b>{round}</b>",
   // wordgo.js:1521
   "homeView.k1ndas": "继续学习（剩余 {length}）",
   // wordgo.js:1521
   "homeView.k0chpg": "开始学习",
-  // wordgo.js:1521
-  "homeView.k0nfb8": "今日新词已达每日上限",
   // wordgo.js:1590
   "LIST_TITLE.k0y3xx": "待复习",
   // wordgo.js:1590
@@ -1529,4 +1521,18 @@ export default {
   "draw.k08cfj": "完成",
   // wordgo.js:3498
   "onclick.k19f7g": "已加入学习中 {n} 个",
+  // wordgo.js:1511
+  "homeView.k1yzy1": "学习中 <b>{vbN}</b>",
+  // wordgo.js:1511
+  "homeView.k1qbxk": "继续学词库（剩余 {length}）",
+  // wordgo.js:1511
+  "homeView.k1tbv7": "学词库",
+  // wordgo.js:3014
+  "learnView.k01d4e": "学习中暂无单词，也没有到期复习的单词",
+  // wordgo.js:3163
+  "answered.k1advx": "已学会，移出学习中",
+  // wordgo.js:3194
+  "info.k108q8": "今天连续答对 {vbOk} / {VB_DAY_OK}",
+  // wordgo.js:3672
+  "settingsView.k0krld": "学习计划",
 };

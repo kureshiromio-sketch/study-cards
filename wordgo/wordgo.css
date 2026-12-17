@@ -847,6 +847,8 @@ body[data-page="home"] .go-card { margin-bottom: 0; }
 body[data-page="home"] .go-card button.big { min-height: 44px; }
 body[data-page="home"] main, body[data-page="home"] #view { padding-bottom: 0; }
 body[data-page="home"] .go-card button.big { height: 44px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+body[data-page="home"] .go-card.vb-card { margin-bottom: 12px; }
+body[data-page="home"] .book-card { margin-bottom: 0; }
 
 /* #135 推荐词库、分册「学习」、主页词库名旁「更换」「学推荐」 */
 .band-row.band-fam, .band-table:has(.band-fam) .band-th { grid-template-columns: minmax(0, 2fr) minmax(0, .65fr) minmax(0, .85fr) auto; }
