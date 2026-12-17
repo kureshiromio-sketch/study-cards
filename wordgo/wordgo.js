@@ -3718,6 +3718,21 @@ function goCards(ws, i, then, plain) {
   if (!plain) goBackToEnd();
   $("#st-next").onclick = () => { sfx("click"); if (last) then(); else { slideIn = "next"; goCards(ws, i + 1, then, plain); } };
   if (slideIn) { $(".study-card").classList.add("in-" + slideIn); slideIn = ""; }
+  // 左滑下一张、右滑上一张（和学习段卡片一致，创始人 2026-12-11 定、12-18 报这里没有）：卡片跟手，拖过卡宽 25%（至少 60px）就飞出，否则弹回
+  { const c = $(".study-card"); let t0 = null;
+    c.addEventListener("touchstart", ev => { const t = ev.touches[0]; t0 = ev.touches.length === 1 && !ev.target.closest("input, textarea, select") ? { x: t.clientX, y: t.clientY, h: false, dx: 0 } : null; }, { passive: true });
+    c.addEventListener("touchmove", ev => {
+      if (!t0) return; const t = ev.touches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+      if (!t0.h && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) t0.h = true;
+      if (!t0.h) return; const x = dx > 0 && !i ? dx / 4 : dx; t0.dx = x; c.style.transition = "none"; c.style.transform = `translateX(${x}px) rotate(${x * 0.03}deg)`;
+    }, { passive: true });
+    c.addEventListener("touchend", () => {
+      if (!t0) return; const { h, dx } = t0; t0 = null; if (!h) return;
+      const far = Math.abs(dx) >= Math.max(60, c.offsetWidth * 0.25);
+      if (far && dx < 0) { flyCard(c, 1, dx); c.style.visibility = "hidden"; if (last) then(); else { slideIn = "next"; goCards(ws, i + 1, then, plain); } }
+      else if (far && dx > 0 && i) { flyCard(c, -1, dx); c.style.visibility = "hidden"; slideIn = "prev"; goCards(ws, i - 1, then, plain); }
+      else { c.style.transition = "transform 320ms cubic-bezier(.3,1.5,.5,1)"; c.style.transform = ""; }
+    }, { passive: true }); }
   bindVbBtn(w);
   renderSentList(w, null, () => view.name === "go" || view.name === "vbcards", true);
   refreshNotes();
