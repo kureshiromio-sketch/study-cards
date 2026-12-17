@@ -458,7 +458,7 @@ function bandP(rank) { for (const b of knownInfo().bands) if (rank >= b.a && ran
 // V2.1 档案的打分器（题库下载好之后才有；题库或档案变了就重建）
 function v3Scorer() {
   const K = knownInfo(); const bank = bankNow(); if (!K.v3 || !bank) return null;
-  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }) : recFull(K.v3); if (f) K.sc = V21.scorer(f, bank.itemOf); }
+  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }, true) : recFull(K.v3, true); if (f) K.sc = V21.scorer(f, bank.itemOf); }
   return K.sc;
 }
 function knowledge(w) {
@@ -985,7 +985,9 @@ function claimInflight(words, L) {
   writeLS(INFLIGHT, m); return mine;
 }
 function releaseInflight(words, L) { const m = readLS(INFLIGHT); for (const w of words) delete m[inflightKey(L, w)]; writeLS(INFLIGHT, m); }
-const needsGen = w => { const d = wgsOf(w); return validSentences(w).length < sentTarget(w) && !(d.short && d.shortMax === conf().maxExtra); };
+// SHORT_SINCE 之前记下的「暂无符合难度要求的例句」不算数：2026-12-17 换题库后测试记录被当成不能用，例句难度误判，那段时间的这条标记要重新生成
+const SHORT_SINCE = Date.UTC(2026, 11, 17, 13, 0);
+const needsGen = w => { const d = wgsOf(w); return validSentences(w).length < sentTarget(w) && !(d.short && d.shortMax === conf().maxExtra && (d.at || 0) >= SHORT_SINCE); };
 // 给用户看的错误：去掉服务商返回的英文原文（如「AI 服务错误 429（请求过于频繁或额度不足）：rate limited」只留前半句）
 const errText = e => String(e?.message || e || "").replace(/^(AI 服务错误 \d+(?:（[^）]*）)?)：.*$/s, "$1");
 const genFailed = w => (gen.failed.get(w)?.at || 0) > Date.now() - 300000;
@@ -2097,8 +2099,8 @@ const eduGroup = w => { const t = dict.byWord.get(w)?.tags || 0; for (let i = 0;
 const v3Tests = (L = curLang) => { const pre = idOf("wgv", L, ""); return all("wgv").filter(it => it.id.startsWith(pre) && it.data?.v === 3 && Number.isFinite(it.data.est)).map(it => it.data).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0) || String(b.testId).localeCompare(String(a.testId))); };
 const bookHash = id => fnv(bookWords(id).join("\n"));
 // 记录 → scorer 用的完整结果（段的范围、词库测试的单位归属按当前词库重算；词库变了就不能用）
-function recFull(rec) {
-  const bank = bankNow(); if (!bank || rec.bank !== bank.hash) return null;
+function recFull(rec, anyBank = false) {
+  const bank = bankNow(); if (!bank || (rec.bank !== bank.hash && !(anyBank && rec.kind !== "book"))) return null; // anyBank：题库换过也沿用（只用于判断认识哪些词：每级的认识率新旧题库对得上；词库测试按具体词分组，不能沿用）
   const rows = t => String(t || "").split("\n").filter(Boolean).map(l => { const [w, o, t] = l.split("\t"); return [w, +o, +t]; });
   const out = { ...rec, segs: rec.segs.map(([N, p, sd], i) => ({ a: i * V21.SEG + 1, b: (i + 1) * V21.SEG, N, p, sd })), log: [...rows(rec.pre), ...rows(rec.obs)] }; // pre = 进阶算进来的基础测试作答（结果是连它们一起算的）
   if (rec.kind === "book") {
