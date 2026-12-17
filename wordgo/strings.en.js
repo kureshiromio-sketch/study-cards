@@ -131,7 +131,7 @@ export default {
   // wordgo.js:1060
   "FAM_STAGES.k1oty7": "Foundation",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "Intermediate",
+  "FAM_STAGES.k1gwn8": "Practical",
   // wordgo.js:1060
   "FAM_STAGES.k15ufc": "Advanced",
   // wordgo.js:1060

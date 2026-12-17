@@ -131,9 +131,9 @@ export default {
   // wordgo.js:1060
   "FAM_STAGES.k1oty7": "基礎",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "発展",
+  "FAM_STAGES.k1gwn8": "実用",
   // wordgo.js:1060
-  "FAM_STAGES.k15ufc": "上級",
+  "FAM_STAGES.k15ufc": "発展",
   // wordgo.js:1060
   "FAM_STAGES.k02nk1": "最上級",
   // wordgo.js:1061
