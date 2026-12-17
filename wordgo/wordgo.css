@@ -1183,3 +1183,5 @@ html[data-theme="dark"] .wv-w .fq { color: #8FB8FF; background: rgba(143,184,255
 .wv-m { flex: 1; text-align: right; font-size: 13px; color: var(--c-sub, #3B5A8C); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .study-nav.wv-acts { display: flex; gap: 10px; }
 .study-nav.wv-acts button { flex: 1; height: 50px; border-radius: 25px; font-size: 17px; font-weight: 700; margin: 0; }
+.go-ring.is-pressed .c { transform: scale(.92); transition-duration: 80ms; }
+@media (prefers-reduced-motion: reduce) { .go-ring.is-pressed .c { transform: none; } }
