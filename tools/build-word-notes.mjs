@@ -3,7 +3,7 @@
 //       node tools/build-word-notes.mjs --check 只检查是否和 handler.js 一致（测试用）
 // 拼进来的几段都原样取自别的文件，不复制代码：
 //   shared/ai-call.js 整个文件（请求组装和响应读取，和 App、learn-gen 同一份）；
-//   wordgo/core.js「词性缩写」到「词根词源指令结束」一节（释义整理和 AI 指令，和 App 同一份）；
+//   wordgo/core.js 整个文件，包在 C 命名空间里（释义整理、AI 指令、例句检查，和 App 同一份）；
 //   shared/i18n.js 整个文件（指令里的语言名 langName，和 App 同一份）；
 //   ai-proxy/handler.js 的「登录凭证的快速检查」quickTokenCheck；
 //   shared/ai.js 的 PROVIDERS（设置里列出的服务商和型号：只有这些型号生成的才进共用表）。
@@ -14,7 +14,7 @@ const dir = new URL("../supabase/functions/word-notes/", import.meta.url);
 const read = p => readFileSync(new URL(p, import.meta.url), "utf8");
 const die = m => { console.error(m); process.exit(1); };
 const IMPORT_AI = 'import { aiRequest, aiResult, aiStopError } from "../../../shared/ai-call.js";';
-const IMPORT_CORE = 'import { normPos, noteMean, notesPrompt, notesMaxTokens, parseNotes, noteSys } from "../../../wordgo/core.js";';
+const IMPORT_CORE = 'import * as C from "../../../wordgo/core.js";';
 const IMPORT_I18N = 'import { langName } from "../../../shared/i18n.js";';
 const handlerSrc = readFileSync(new URL("handler.js", dir), "utf8");
 for (const l of [IMPORT_AI, IMPORT_CORE, IMPORT_I18N]) if (handlerSrc.split(l).length !== 2) die("word-notes/handler.js 里找不到（或不止一处）这一行：" + l);
@@ -22,12 +22,14 @@ for (const l of [IMPORT_AI, IMPORT_CORE, IMPORT_I18N]) if (handlerSrc.split(l).l
 const aiCall = read("../shared/ai-call.js").replace(/^export /gm, "").trimEnd();
 for (const name of ["function aiRequest", "function aiResult", "function aiStopError"]) if (!aiCall.includes(name)) die("shared/ai-call.js 里缺少 " + name);
 
-const core = read("../wordgo/core.js");
-const CS = "// ---------- 词性缩写：", CE = "// ---------- 词根词源指令结束 ----------";
-const cs = core.indexOf(CS), ce = cs < 0 ? -1 : core.indexOf(CE, cs);
-if (cs < 0 || ce < 0) die("wordgo/core.js 里找不到词根词源指令一节的起止标记");
-const coreSec = core.slice(cs, ce + CE.length).replace(/^export /gm, "").trimEnd();
-for (const name of ["const POS_MAP", "const POS_HEAD", "function normPos", "const noteSys", "const noteMean", "const notesMaxTokens", "function notesPrompt", "function parseNotes"]) if (!coreSec.includes(name)) die("wordgo/core.js 的词根词源指令一节里缺少 " + name);
+// wordgo/core.js 整个文件（纯逻辑，没有 import）包进一个 C 命名空间：释义整理、词根词源和例句的指令、例句检查，和 App 同一份
+// core.js 只为界面提示文字引入了 $t（./t.js）：云端函数用不到界面文字，换成原样返回键的占位；还有别的 import 就失败
+const T_IMPORT = 'import { $t } from "./t.js";';
+const core = read("../wordgo/core.js").replace(T_IMPORT, () => "const $t = k => k; // 云端函数不显示界面文字（构建脚本换掉了 ./t.js 的引入）");
+if (/^import /m.test(core)) die("wordgo/core.js 里有别的 import，不能原样内联");
+const coreNames = [...core.matchAll(/^export (?:const|function|let) (\w+)/gm)].map(m => m[1]);
+for (const name of ["normPos", "noteMean", "noteSys", "notesPrompt", "notesMaxTokens", "parseNotes", "lexFromRows", "sentPromptEn", "SENT_SYS_EN", "TR_SYS", "trPrompt", "checkSentence", "posGroup", "VALIDATOR_VERSION", "IRREG"]) if (!coreNames.includes(name)) die("wordgo/core.js 里缺少 " + name);
+const coreSec = "const C = (() => {\n" + core.replace(/^export /gm, "").trimEnd() + "\nreturn { " + coreNames.join(", ") + " };\n})();";
 
 const i18n = read("../shared/i18n.js").replace(/^export /gm, "").trimEnd();
 for (const name of ["const NAMES", "const langName", "DEFAULT_CONTENT_LANG"]) if (!i18n.includes(name)) die("shared/i18n.js 里缺少 " + name);
@@ -43,12 +45,12 @@ const known = Object.fromEntries(Object.entries(PROVIDERS).filter(([p]) => p !==
 if (!Object.keys(known).length || Object.values(known).some(k => !k.models.length)) die("shared/ai.js 的 PROVIDERS 里没有可用的服务商和型号");
 
 const handler = handlerSrc
-  .replace(IMPORT_AI, "// ---- 以下一节由构建脚本从 shared/ai-call.js 原样复制 ----\n" + aiCall + "\n// ---- 复制结束 ----")
-  .replace(IMPORT_CORE, "// ---- 以下一节由构建脚本从 wordgo/core.js 原样复制 ----\n" + coreSec + "\n// ---- 复制结束 ----")
-  .replace(IMPORT_I18N, "// ---- 以下一节由构建脚本从 shared/i18n.js 原样复制 ----\n" + i18n + "\n// ---- 复制结束 ----")
+  .replace(IMPORT_AI, () => "// ---- 以下一节由构建脚本从 shared/ai-call.js 原样复制 ----\n" + aiCall + "\n// ---- 复制结束 ----")
+  .replace(IMPORT_CORE, () => "// ---- 以下一节由构建脚本从 wordgo/core.js 原样复制 ----\n" + coreSec + "\n// ---- 复制结束 ----")
+  .replace(IMPORT_I18N, () => "// ---- 以下一节由构建脚本从 shared/i18n.js 原样复制 ----\n" + i18n + "\n// ---- 复制结束 ----")
   .replace(/^export /gm, "");
 const out = `// 由 tools/build-word-notes.mjs 从 handler.js 生成，不要直接改这个文件。
-// Supabase Edge Function「word-notes」：单词go 词根与词源全站共用（#146）。需要先执行迁移 005-word-notes.sql。
+// Supabase Edge Function「word-notes」：单词go 词根与词源、英语例句全站共用（#146）。需要先执行迁移 005-word-notes.sql、006-word-sents.sql。
 // 需要的环境变量：SUPABASE_URL、SUPABASE_SECRET_KEYS 或 SUPABASE_SERVICE_ROLE_KEY（Supabase 自动提供）；
 //   WORDGO_DATA_URL（词库所在网址，Demo 项目设成 https://kureshiromio-sketch.github.io/study-cards/demo/wordgo/data/；不设时用正式版网址）；
 //   ALLOWED_ORIGINS（可选，逗号分隔，默认 App 网址）。部署时关闭「Verify JWT」：本函数自己核对登录。

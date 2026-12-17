@@ -136,6 +136,18 @@ async function wordNotes(st, req, url, sub) {
     getUser: async () => (sub ? { id: sub } : null),
     rpc: async (fn, a) => {
       if (fn === 'word_notes_get') return { data: a.p_words.slice(0, 8).map(w => st.wordNotes.get(`${a.p_lang}|${w}|${a.p_hl}`)).filter(Boolean).map(r => ({ ...r })), error: null };
+      // 英语例句共用表（006）：st.wordSents（Map 键「语言|词|内容语言」→ 句子数组）
+      if (fn === 'word_sents_get') return { data: a.p_words.slice(0, 8).filter(w => st.wordSents?.has(`${a.p_lang}|${w}|${a.p_hl}`)).map(w => ({ word: w, sents: st.wordSents.get(`${a.p_lang}|${w}|${a.p_hl}`).map(x => ({ ...x })) })), error: null };
+      if (fn === 'word_sents_add') {
+        st.wordSents ||= new Map(); const k = `${a.p_lang}|${a.p_word}|${a.p_hl}`; const cur = st.wordSents.get(k) || [];
+        for (const e of a.p_sents) if (cur.length < Math.min(a.p_max, 8) && typeof e.en === 'string' && !cur.some(c => c.en.toLowerCase() === e.en.toLowerCase())) cur.push(e);
+        st.wordSents.set(k, cur); (st.wordSentsLog ||= []).push(k); return { data: [{ word: a.p_word, sents: cur.map(x => ({ ...x })) }], error: null };
+      }
+      if (fn === 'word_sents_zh') {
+        const k = `${a.p_lang}|${a.p_word}|${a.p_hl}`; const cur = st.wordSents?.get(k); if (!cur) return { data: [], error: null };
+        for (const it of a.p_items) { const s = cur.find(c => c.en === it.en); if (s && !s.zh) s.zh = it.zh; }
+        return { data: [{ word: a.p_word, sents: cur.map(x => ({ ...x })) }], error: null };
+      }
       if (fn === 'word_notes_put') { const k = `${a.p_lang}|${a.p_word}|${a.p_hl}`; if (!st.wordNotes.has(k)) st.wordNotes.set(k, { lang: a.p_lang, word: a.p_word, hl: a.p_hl, root: a.p_root, ety: a.p_ety, model: a.p_model }); st.wordNotesLog.push(k); return { data: [{ ...st.wordNotes.get(k) }], error: null }; }
       return base(fn, a);
     },
@@ -199,7 +211,8 @@ async function install(context, st) {
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     if (url.pathname.startsWith('/functions/v1/word-notes')) {
       if (!st.wordNotes) return json(404, { code: 'NOT_FOUND', message: 'Requested function was not found' });
-      st.wordNotesCalls = (st.wordNotesCalls || 0) + 1;
+      if (!body?.kind || body.kind === 'notes') st.wordNotesCalls = (st.wordNotesCalls || 0) + 1; // 词源
+      else (st.wordSentsCalls ||= {})[body.kind] = (st.wordSentsCalls[body.kind] || 0) + 1; // 例句 sents、译文 zh
       const r = await wordNotes(st, req, url, sub);
       return route.fulfill({ status: r.status, headers: { ...r.headers, 'access-control-allow-origin': '*' }, body: r.body });
     }
@@ -210,6 +223,15 @@ async function install(context, st) {
       st.wordNotesReads = (st.wordNotesReads || 0) + 1;
       const fs = [...url.searchParams].filter(([k]) => !['select', 'order', 'limit'].includes(k)).map(([k, v]) => cond(k + '.' + v));
       return json(200, [...st.wordNotes.values()].filter(r => fs.every(f => f(r))).map(r => ({ word: r.word, root: r.root, ety: r.ety, model: r.model })));
+    }
+    if (url.pathname === '/rest/v1/word_sents') { // 英语例句共用表：登录用户只读（模拟 006 的 RLS）
+      if (!st.wordSents) return json(404, { code: '42P01', message: 'relation "public.word_sents" does not exist' });
+      if (!sub) return json(401, { code: '42501', message: 'permission denied for table word_sents' });
+      if (method !== 'GET') return json(403, { code: '42501', message: 'permission denied for table word_sents' });
+      st.wordSentsReads = (st.wordSentsReads || 0) + 1;
+      const rows = [...st.wordSents].map(([k, sents]) => { const [lang, word, hl] = k.split('|'); return { lang, word, hl, sents }; });
+      const fs = [...url.searchParams].filter(([k]) => !['select', 'order', 'limit'].includes(k)).map(([k, v]) => cond(k + '.' + v));
+      return json(200, rows.filter(r => fs.every(f => f(r))).map(r => ({ word: r.word, sents: r.sents })));
     }
     if (url.pathname.startsWith('/functions/v1/ai-proxy')) {
       st.ai.proxyCalls = (st.ai.proxyCalls || 0) + 1;
