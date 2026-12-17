@@ -1506,8 +1506,6 @@ export default {
   // wordgo.js:1511
   "homeView.k1yzy1": "学习中 <b>{vbN}</b>",
   // wordgo.js:1511
-  "homeView.k1qbxk": "继续学词库（剩余 {length}）",
-  // wordgo.js:1511
   "homeView.k1tbv7": "学词库",
   // wordgo.js:3014
   "learnView.k01d4e": "学习中暂无单词，也没有到期复习的单词",
