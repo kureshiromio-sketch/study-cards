@@ -354,9 +354,7 @@ function setConf(patch, L = curLang) {
 // ---------- 词库 ----------
 // data/en.json 来自 ECDICT（MIT）：每行 [词, 音标, 中文释义, 考试标签位, 词频排名, 词性, 变形]
 const TAGS = [["zk", $t("TAGS.k1kk26")], ["gk", $t("TAGS.k1b52r")], ["cet4", $t("TAGS.k07g0q")], ["cet6", $t("TAGS.k1834r")], ["ky", $t("TAGS.k1u0jq")], ["toefl", $t("TAGS.k157cn")], ["ielts", $t("TAGS.k10rzh")], ["gre", "GRE"]];
-const IRREG = { am: "be", are: "be", is: "be", was: "be", were: "be", been: "be", being: "be", has: "have", had: "have", does: "do", did: "do", done: "do",
-  me: "i", my: "i", mine: "i", us: "we", our: "we", ours: "we", him: "he", his: "he", her: "she", hers: "she", them: "they", their: "they", theirs: "they", its: "it",
-  an: "a", children: "child", men: "man", women: "woman", people: "person", feet: "foot", teeth: "tooth", mice: "mouse", better: "good", best: "good", worse: "bad", worst: "bad" };
+const IRREG = C.IRREG; // 不规则变形：移到 core.js，云端函数 word-notes 检查例句时用同一份（#146）
 // 各语言的词库各下载一次，切换回来不重新下载；dict 指向当前语言的词库（只在 switchLang 里换）
 // 词库文件 data/<语言>.json 和 data/<语言>-fake.json；还没有词库的语言（服务器返回 404）记为 missing，首页显示「暂无词库」
 const newDict = () => ({ ready: false, missing: false, byWord: new Map(), list: [], forms: new Map(), fakes: [], pools: null, pop: null, byHead: new Map(), fam: null });
@@ -593,7 +591,16 @@ function boldTarget(text, target, s) {
   return html + esc(text.slice(last));
 }
 const glossOf = l => { const e = dict.byWord.get(l); return [l, e ? shortMean(e).replace(/^(?:[a-z]+\.\s*)+/, "").split("，").slice(0, 2).join("，") : $t("glossOf.k0aj4g")]; };
-const sentencesOf = (w, L = curLang) => wgsOf(w, L).s || [];
+// 英语例句全站共用（迁移 006，创始人 2026-12-18 定）：共用表 word_sents 里读到的句子存在本机 wgp（local，不上传成个人记录）。
+// 个人记录 wgs 照旧存自己的句子和每个人的状态（出现次数 u、学习段展示过的 st、退役的 hidden、多要的 more）；
+// 显示用的句子 = 自己的 + 共用的（去掉退役的、和自己重复的）。共用的句子也照自己的设置重新校验（validSentences）
+const sharedOf = (w, L = curLang) => { if (L !== "en") return null; const p = get(idOf("wgp", L, w))?.data; return p && p.hl === contentLang() && Array.isArray(p.s) ? p : null; };
+const sentencesOf = (w, L = curLang) => {
+  const d = wgsOf(w, L), own = d.s || [], p = sharedOf(w, L);
+  if (!p) return own;
+  const hidden = new Set(d.hidden || []), mine = new Set(own.map(t => t.en.toLowerCase()));
+  return [...own, ...p.s.filter(t => t && typeof t.en === "string" && !hidden.has(t.en) && !mine.has(t.en.toLowerCase())).map(t => ({ ...t, sh: true }))];
+};
 // 读取时按当前掌握情况和难度设置重新校验：变难了的句子不再当作合格句显示（不会自动去重新生成整库）
 function validSentences(w, L = curLang) {
   return sentencesOf(w, L).map(s => { const c = sentenceOk(s, w, conf(L).maxExtra); return c ? { ...s, x: [...c.unknown.map(glossOf), ...c.names.map(n => [n, $t("validSentences.k0q9dw")])] } : null; }).filter(Boolean);
@@ -672,7 +679,7 @@ async function callAI(system, user, maxTokens = 2500, onText) {
 
 // ---------- 例句：AI 只写英文 → 逐词检查 → 只补不合格的句数（最多 3 轮），始终不超过设置的生词数 ----------
 // 指令里的语言（学习者母语、释义和译文用的语言）都取「内容语言」（#145，现在固定简体中文，文字和以前一样）
-const SENT_SYS = () => `You write example sentences for an English vocabulary app. The learner's native language is ${langName(contentLang(), "enShort")}. Reply with JSON only.`;
+const SENT_SYS = () => C.SENT_SYS_EN(langName(contentLang(), "enShort")); // 文字在 core.js，云端函数共用
 const levelWords = () => { const e = estimate(); return e < 1500 ? 1000 : Math.round(e / 500) * 500; };
 // 日语、韩语（#62/#63）：句子字段 t；目标词用词键标出，回答里的 word 照抄词键
 const SENT_SYS_L = L => `You write example sentences for a ${L === "ja" ? "Japanese" : "Korean"} vocabulary app. The learner's native language is ${langName(contentLang(), "enShort")}. Reply with JSON only.`;
@@ -697,17 +704,7 @@ Targets:
 ${list.map((x, i) => { const e = entry(x.w); const rd = L === "ja" && e.ph && e.ph !== headOf(x.w) ? `（${e.ph}）` : ""; return `${i + 1}. ${headOf(x.w)}${rd}${shortMean(e) ? ` — ${shortMean(e)}` : ""} [id: ${x.w}] (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.map(headOf).join("、")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning or usage: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`; }).join("\n")}`;
 }
 function sentPrompt(list) {
-  return `The learner knows about ${estimate() || 2000} English words — roughly only the ${levelWords()} most frequent words.
-For each target, write the number of different example sentences given in brackets:
-- use the target (any inflected form is fine); cover its common meanings across the sentences, one clear meaning per sentence;
-- 6 to 14 words, natural and everyday, concrete situations, each sentence in a different context;
-- every other word must be a very common word the learner surely knows; avoid rare words, idioms, slang and names of people or places;
-- "m": the short ${langName(contentLang(), "enShort")} meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
-- "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
-Return {"items":[{"word":"...","s":[{"en":"...","m":"...","p":"..."}]}]}
-
-Targets:
-${list.map((x, i) => `${i + 1}. ${x.w}${shortMean(entry(x.w)) ? ` — ${shortMean(entry(x.w))}` : ""} (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
+  return C.sentPromptEn(list.map(x => ({ ...x, mean: shortMean(entry(x.w)) })), { known: estimate() || 2000, level: levelWords(), lang: langName(contentLang(), "enShort") });
 }
 // 日语句子收下时就分好词（分词库在 genFor 开始前已载入）
 let jaTok = null, jaTokWait = false;
@@ -771,6 +768,7 @@ async function genFor(words) {
     if (ep !== epoch) return;
   } // 日语：先载入分词库（第一次约 18MB），失败时抛出「日语词典加载失败」，可重试
   const max = conf(L).maxExtra;
+  if (L === "en") { await sharedSentences(words, L, ep); if (ep !== epoch) return; words = words.filter(w => validSentences(w, L).length < sentTarget(w, L)); if (!words.length) return; }
   const pool = new Map(words.map(w => [w, validSentences(w, L).map(s => ({ ...s, c: sentenceOk(s, w, max) }))]));
   const target = new Map(words.map(w => [w, sentTarget(w, L)]));
   const tooHard = new Map(words.map(w => [w, new Set()]));
@@ -788,11 +786,11 @@ async function genFor(words) {
   const save = (w, final) => {
     const old = wgsOf(w, L);
     const zhNow = new Map((old.s || []).filter(t => t.zh).map(t => [t.en, t.zh]));
-    const list = pool.get(w).filter(t => !(old.hidden || []).includes(t.en));
+    const list = pool.get(w).filter(t => !t.sh && !(old.hidden || []).includes(t.en)); // 共用的句子不存进个人记录
     const keep = new Set([...list].sort((a, b) => a.c.extra - b.c.extra).slice(0, KEEP_MAX + (old.more || 0)));
     const s = list.filter(t => keep.has(t)).map(t => (zhNow.has(t.en) ? { ...t, zh: zhNow.get(t.en) } : t));
     const data = { s: s.map(t => toStored(t, L)), at: Date.now(), ...(old.hidden ? { hidden: old.hidden } : {}), ...(old.u ? { u: old.u } : {}), ...(old.st ? { st: old.st } : {}), ...(old.more ? { more: old.more } : {}) };
-    if (final && s.length < target.get(w)) Object.assign(data, { short: $t("save.k0r0ll"), shortMax: max });
+    if (final && s.length + pool.get(w).filter(t => t.sh).length < target.get(w)) Object.assign(data, { short: $t("save.k0r0ll"), shortMax: max });
     put("wgs", idOf("wgs", L, w), data, 8000); // 已经是存储格式
   };
   const live = (w, s) => { if (ep === epoch && pool.has(w) && take(w, s)) { save(w, false); genProgress(); } };
@@ -820,7 +818,7 @@ async function genFor(words) {
 
 // ---------- 例句译文：和生成分开，显示时才翻译（开着「例句翻译」时自动，关着时不请求）；结果写回 wgs 并同步 ----------
 // 云端代理提供机器翻译接口（ai.translate）时用它；还没有时退回用 AI 翻译
-const TR_SYS = () => `You translate sentences into natural ${langName(contentLang())}. Reply with JSON only.`;
+const TR_SYS = () => C.TR_SYS(langName(contentLang()));
 const zh = { queue: new Map(), busy: new Set(), failed: new Map(), mem: new Map(), timer: 0 }; // queue: 句子 → 词
 // 云端机器翻译不可用（云端函数没有 /translate，或服务器没配翻译密钥）时是否改用 AI 翻译。创始人已定（R25-7）：先上线，译文用 AI 翻译
 const TR_AI_FALLBACK = true;
@@ -843,7 +841,7 @@ async function translateTexts(texts) {
       trUnavailable = true; // 其他错误（额度、登录、网络）照常显示，不改用 AI
     }
   }
-  const { text } = await callAI(TR_SYS(), `Translate each sentence below. Return {"t":["..."]} with one translation per sentence, in the same order.\n\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`, 200 + 80 * texts.length);
+  const { text } = await callAI(TR_SYS(), C.trPrompt(texts), 200 + 80 * texts.length);
   const j = extractJSON(text);
   return Array.isArray(j?.t) ? j.t : [];
 }
@@ -856,19 +854,27 @@ async function flushZh() {
   const batch = [...zh.queue].slice(0, 40); if (!batch.length) return;
   for (const [en] of batch) { zh.queue.delete(en); zh.busy.add(en); }
   const ep = epoch, L = curLang;
-  let got = [], err = null;
-  try { got = await translateTexts(batch.map(b => b[0])); } catch (e) { err = e; }
+  // 共用句子：先交云端函数翻译一次存进共用表（所有人共用这份译文）；不能共用的（自定义接口等）和失败的照旧自己翻译
+  const done = new Map(); let err = null;
+  try { for (const [en, t] of await sharedZh(batch, L, ep)) done.set(en, t); } catch (e) { err = e; }
   if (ep !== epoch) return;
+  const rest = err ? [] : batch.filter(([en]) => !done.has(en));
+  let got = [];
+  if (rest.length) { try { got = await translateTexts(rest.map(b => b[0])); } catch (e) { err = e; } }
+  if (ep !== epoch) return;
+  rest.forEach(([en], i) => { const t = typeof got[i] === "string" ? got[i].trim().slice(0, 300) : ""; if (t) done.set(en, t); });
   const byWord = new Map();
-  batch.forEach(([en, w], i) => {
+  batch.forEach(([en, w]) => {
     zh.busy.delete(en);
-    const t = typeof got[i] === "string" ? got[i].trim().slice(0, 300) : "";
+    const t = done.get(en) || "";
     if (t) { zh.mem.set(en, t); if (!byWord.has(w)) byWord.set(w, new Map()); byWord.get(w).set(en, t); }
     else if (!err?.cancelled) zh.failed.set(en, err ? errText(err) : $t("flushZh.k0k7ud"));
   });
   for (const [w, m] of byWord) {
-    const d = wgsOf(w, L); if (!d.s) continue;
-    putWgs(L, w, { ...d, s: d.s.map(s => (m.has(s.en) && !s.zh ? { ...s, zh: m.get(s.en) } : s)) }, 8000);
+    const d = wgsOf(w, L);
+    if (d.s?.some(s => m.has(s.en) && !s.zh)) putWgs(L, w, { ...d, s: d.s.map(s => (m.has(s.en) && !s.zh ? { ...s, zh: m.get(s.en) } : s)) }, 8000);
+    const p = sharedOf(w, L); // 共用句子自己翻译的译文只存在本机
+    if (p?.s.some(s => m.has(s.en) && !s.zh)) saveShared(L, w, p.s.map(s => (m.has(s.en) && !s.zh ? { ...s, zh: m.get(s.en) } : s)));
   }
   if (err && !err.cancelled) console.error(err);
   fillZh();
@@ -879,7 +885,7 @@ const zhHTML = (w, s, tag = "span", cls = "") => s.zh ? `<${tag} class="zh ${cls
 function fillZh() {
   for (const el of $$(".zh-wait")) {
     const w = el.dataset.w, en = el.dataset.en;
-    const s = (wgsOf(w).s || []).find(t => t.en === en);
+    const s = sentencesOf(w).find(t => t.en === en);
     const z = s?.zh || zh.mem.get(en); // mem：刚翻译完、但这句已退役不在记录里（答题后本题句可能刚出满次数），不再重复请求
     if (z) { el.textContent = z; el.classList.remove("zh-wait", "zh-fail"); continue; }
     if (el.closest("[hidden]")) continue; // 例句栏收起时不请求，点眼睛展开后才请求
@@ -999,6 +1005,94 @@ function refreshNotes() {
   }
 }
 
+
+// ---------- 英语例句全站共用（迁移 006）----------
+// 登录后：①先读共用表 word_sents（所有登录用户可读，没设 AI 也能看到表里已有的）；②还不够的词交给云端函数 word-notes（kind "sents"）
+// 生成，写进共用表（每词最多 8 句，统一难度：除目标词外都在最常用 2,000 词里、每句最多 1 个生词）；③还不够的（表满了、照自己设置太难、
+// 自定义接口、函数出错）照旧自己请 AI，存进个人记录。没登录不读表（照旧提示登录）
+const shp = { busy: new Set(), seen: new Map(), asked: new Set(), q: new Set(), timer: 0, waiters: [] }; // seen：查过表的词 → 时间；asked：这次打开 App 已请函数生成过的词
+const SHARED_TTL = 600000; // 10 分钟内查过的词不再查（别人可能刚补了句子）
+function saveShared(L, w, sents) {
+  if (locked) return;
+  store.put("wgp", idOf("wgp", L, w), { s: sents.filter(t => t && typeof t.en === "string" && t.en.trim()), hl: contentLang(), at: Date.now() }, { local: true, ctx: opCtx || undefined });
+}
+const sharedOn = L => L === "en" && !!sb && !!sbUser;
+// 读共用表（一次最多 100 词）；读到的存本机。返回读到了的词
+async function readShared(words, L, ep) {
+  const got = new Set();
+  for (let i = 0; i < words.length; i += 100) {
+    const part = words.slice(i, i + 100);
+    try {
+      const { data, error } = await sb.from("word_sents").select("word,sents").eq("lang", L).eq("hl", contentLang()).in("word", part.map(nfc));
+      if (ep !== epoch) return got;
+      if (error || !Array.isArray(data)) continue;
+      const now = Date.now(); part.forEach(w => shp.seen.set(L + ":" + w, now));
+      for (const r of data) if (r && typeof r.word === "string" && Array.isArray(r.sents)) { saveShared(L, r.word, r.sents); got.add(r.word); }
+    } catch (e) { console.error(e); }
+  }
+  return got;
+}
+const sharedFresh = (w, L) => (shp.seen.get(L + ":" + w) || 0) > Date.now() - SHARED_TTL;
+// 只读表（不生成）：缓冲区、没设 AI 的登录用户用。合并成一批，查完叫醒等着的界面
+function prefetchShared(words) {
+  const L = curLang; if (!sharedOn(L)) return;
+  for (const w of words) if (!sharedFresh(w, L) && !shp.busy.has(w) && validSentences(w).length < sentTarget(w)) { shp.q.add(w); shp.busy.add(w); }
+  if (!shp.q.size) return;
+  clearTimeout(shp.timer);
+  shp.timer = setTimeout(async () => {
+    const batch = [...shp.q]; shp.q.clear(); const ep = epoch;
+    try { await readShared(batch, L, ep); }
+    finally { batch.forEach(w => shp.busy.delete(w)); if (ep === epoch) genProgress(); } // 叫醒等着的例句栏
+  }, 50);
+}
+// 云端函数 word-notes：没部署、服务器出错、网络不通时返回 null（调用方退回自己请 AI）；额度、登录、格式错误照常报错
+async function sentsFn(body, A) {
+  const auth = await ai.headers();
+  const ac = new AbortController(); aborters.add(ac);
+  const timer = setTimeout(() => { ac.timedOut = true; ac.abort(); }, 120000);
+  let res;
+  try { res = await fetch(sbUrl().replace(/\/+$/, "") + "/functions/v1/word-notes", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", ...auth }, body: JSON.stringify({ ...body, lang: "en", hl: contentLang(), provider: A.p, model: A.model }) }); }
+  catch (e) { if (ac.signal.aborted && !ac.timedOut) throw Object.assign(new Error($t("notesFn.k1d8x3")), { cancelled: true }); return null; }
+  finally { clearTimeout(timer); aborters.delete(ac); }
+  if (res.status === 400 || res.status === 401 || res.status === 429) throw await aiError(res);
+  if (!res.ok) return null;
+  try { const j = await res.json(); return Array.isArray(j?.items) ? j : null; } catch { return null; }
+}
+// genFor 的第一步：读表，不够的交函数生成（每批最多 4 词，每词 n = 还差几句，最多 4）。之后 genFor 用自己的 AI 补剩下的
+async function sharedSentences(words, L, ep) {
+  if (!sharedOn(L)) return;
+  const stale = words.filter(w => !sharedFresh(w, L));
+  if (stale.length) { await readShared(stale, L, ep); if (ep !== epoch) return; }
+  const A = aiConf();
+  if (A.off || A.why || !notesShareable(A)) return;
+  const need = words.filter(w => !shp.asked.has(L + ":" + w) && dict.byWord.has(w) && (sharedOf(w, L)?.s.length || 0) < 8).map(w => ({ w: nfc(w), n: Math.min(4, sentTarget(w, L) - validSentences(w, L).length) })).filter(x => x.n > 0);
+  if (!need.length) return;
+  const ask = need.slice(0, 4); ask.forEach(x => shp.asked.add(L + ":" + x.w));
+  const r = await sentsFn({ kind: "sents", words: ask }, A);
+  if (ep !== epoch || !r) return;
+  for (const it of r.items) if (it && typeof it.word === "string" && Array.isArray(it.sents)) { saveShared(L, it.word, it.sents); shp.seen.set(L + ":" + it.word, Date.now()); }
+}
+// 共用句子的译文：交函数翻译并存进共用表。返回 Map(句子 → 译文)；不能共用、没登录时返回空（调用方自己翻译）
+async function sharedZh(batch, L, ep) {
+  const out = new Map();
+  const A = aiConf();
+  if (!sharedOn(L) || A.off || A.why || !notesShareable(A)) return out;
+  const byWord = new Map();
+  for (const [en, w] of batch) if (sharedOf(w, L)?.s.some(t => t.en === en)) { if (!byWord.has(w)) byWord.set(w, []); if (byWord.get(w).length < 8) byWord.get(w).push(en); }
+  const items = [...byWord].map(([word, ens]) => ({ word: nfc(word), ens }));
+  for (let i = 0; i < items.length; i += 10) {
+    const r = await sentsFn({ kind: "zh", items: items.slice(i, i + 10) }, A);
+    if (ep !== epoch || !r || r.personal) return out;
+    for (const it of r.items) {
+      if (!it || typeof it.word !== "string" || !Array.isArray(it.sents)) continue;
+      const old = sharedOf(it.word, L)?.s || [];
+      saveShared(L, it.word, it.sents.map(t => (t && !t.zh ? { ...t, zh: old.find(o => o.en === t.en)?.zh } : t)));
+      for (const t of it.sents) if (t?.zh && byWord.get(it.word)?.includes(t.en)) out.set(t.en, String(t.zh));
+    }
+  }
+  return out;
+}
+
 // ---------- 例句缓冲区 ----------
 // 永远为接下来要学的新词备好例句：备量 = max(10, 每轮词数)；备好的少于一半时补满；当天到期的复习词也提前备好。
 // 后台最多同时两路请求：一路按批（每批最多 4 个词）补缓冲区，一路只管正在看的那个词（单独请求，不排队）。同一个词同时只生成一次（跨标签也去重）
@@ -1020,9 +1114,9 @@ const needsGen = w => { const d = wgsOf(w); return validSentences(w).length < se
 const errText = e => String(e?.message || e || "").replace(/^(AI 服务错误 \d+(?:（[^）]*）)?)：.*$/s, "$1");
 const genFailed = w => (gen.failed.get(w)?.at || 0) > Date.now() - 300000;
 const aiUsable = () => { const A = aiConf(); return !A.off && !A.why && !gen.noKey; };
-const genPending = w => gen.busy.has(w) || gen.want.includes(w);
+const genPending = w => gen.busy.has(w) || gen.want.includes(w) || shp.busy.has(w);
 function wantSentences(words, first = false) {
-  if (!aiUsable()) return;
+  if (!aiUsable()) { prefetchShared(words); return; } // 没设 AI 的登录用户：只读共用表
   if (first) { // 插到队首，按给的顺序（刷词：这一组先备好，2026-12-17）
     const add = words.filter(w => needsGen(w) && !gen.busy.has(w) && !genFailed(w));
     gen.want = [...add, ...gen.want.filter(w => !add.includes(w))];
@@ -1053,7 +1147,8 @@ async function genLoop() {
 }
 // 正在看的词：不排队，单独请求
 function urgentSentences(w) {
-  if (!aiUsable() || !needsGen(w) || gen.busy.has(w) || genFailed(w)) return;
+  if (!aiUsable()) { prefetchShared([w]); return; }
+  if (!needsGen(w) || gen.busy.has(w) || genFailed(w)) return;
   gen.want = gen.want.filter(x => x !== w);
   const mine = claimInflight([w]);
   if (mine.length) runBatch(mine); else wantSentences([w]);
@@ -1065,7 +1160,7 @@ function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.b
 const BRUSH_PRE = 12;
 const BUFFER = () => Math.max(10, conf().round | 0);
 function topUp() {
-  if (!booted || !dict.ready || locked || !testReady() || !aiUsable()) return;
+  if (!booted || !dict.ready || locked || !testReady() || (!aiUsable() && !sharedOn(curLang))) return;
   const B = BUFFER();
   const cur = sess ? sess.q.map(x => x.w) : [];
   const next = [...new Set([...cur, ...freshWords(B)])].slice(0, Math.max(B, cur.length));
@@ -2858,7 +2953,7 @@ function studySents(w) {
   const out = ss.filter(s => st.includes(s.en)).slice(0, N);
   for (const s of ss.filter(s => !st.includes(s.en)).sort((a, b) => (uses[a.en] || 0) - (uses[b.en] || 0))) { if (out.length >= N) break; out.push(s); }
   const now = out.map(s => s.en);
-  if (d.s && (now.length !== st.length || now.some(en => !st.includes(en)))) putWgs(curLang, w, { ...d, st: now }, 8000);
+  if ((d.s || now.length) && (now.length !== st.length || now.some(en => !st.includes(en)))) putWgs(curLang, w, { ...d, st: now }, 8000);
   return out;
 }
 // 未登录（AI 要登录才能用）：写明显示不了的是什么，整行可点，去账号页登录；返回回到原来的页面（#122）
@@ -2887,7 +2982,7 @@ function renderSentList(w, cur, alive, study) {
     // 答题后：第 1 句是本题句子（可能刚出满次数退役，照样显示），再加另外 2 句（优先学习段展示过的、出现次数少的）
     const d = wgsOf(w); const st = d.st || [], uses = d.u || {};
     const others = validSentences(w).filter(t => t.en !== curEn).sort((a, b) => (st.includes(b.en) - st.includes(a.en)) || ((uses[a.en] || 0) - (uses[b.en] || 0)));
-    ss = [...(cur ? [(d.s || []).find(t => t.en === curEn) || cur] : []), ...others].slice(0, 3 + (d.more || 0));
+    ss = [...(cur ? [sentencesOf(w).find(t => t.en === curEn) || cur] : []), ...others].slice(0, 3 + (d.more || 0));
   }
   const pending = needsGen(w) && genPending(w) && ss.length < 3;
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
@@ -2923,6 +3018,7 @@ function moreSentences(w) {
   if (!aiUsable() || gen.busy.has(w)) return;
   const L = curLang, d = wgsOf(w, L); const { short, shortMax, ...rest } = d;
   putWgs(L, w, { ...rest, more: (d.more || 0) + 3 });
+  shp.asked.delete(L + ":" + w); // 多要的句子也先交函数补进共用表（满 8 句后才存个人的）
   gen.failed.delete(w); gen.want = gen.want.filter(x => x !== w);
   const mine = claimInflight([w], L); if (mine.length) runBatch(mine, L);
 }
@@ -3462,17 +3558,21 @@ function answered(x, g, objective, s, my, pick) {
 }
 // 例句出现满 RETIRE_AT 次就退役（移入 hidden，不再出现也不会再生成），合格句不足时在后台补新句，学习时不用等
 const RETIRE_AT = 3;
+// 共用的句子退役时只记进个人的 hidden（共用表不动）
 function useSentence(w, en) {
-  const d = wgsOf(w); if (!d.s) return;
+  const d = wgsOf(w); const all = sentencesOf(w); if (!all.some(t => t.en === en)) return;
   const u = { ...(d.u || {}) }; u[en] = (u[en] || 0) + 1;
-  let ns = d.s, hidden = d.hidden || [];
-  if (u[en] >= RETIRE_AT && validSentences(w).length > 1) { ns = d.s.filter(t => t.en !== en); hidden = [...hidden, en].slice(-20); delete u[en]; }
-  for (const k of Object.keys(u)) if (!ns.some(t => t.en === k)) delete u[k];
-  const data = { ...d, s: ns, hidden, u };
-  if (d.st) data.st = d.st.filter(k => ns.some(t => t.en === k));
-  if (ns.length !== d.s.length) { delete data.short; delete data.shortMax; } // 退役后重新允许补句
+  const own = d.s || []; let ns = own, hidden = d.hidden || [];
+  const retire = u[en] >= RETIRE_AT && validSentences(w).length > 1;
+  if (retire) { ns = own.filter(t => t.en !== en); hidden = [...hidden, en].slice(-20); delete u[en]; }
+  const live = new Set(all.map(t => t.en)); if (retire) live.delete(en);
+  for (const k of Object.keys(u)) if (!live.has(k)) delete u[k];
+  const data = { ...d, hidden, u };
+  if (d.s) data.s = ns;
+  if (d.st) data.st = d.st.filter(k => live.has(k));
+  if (retire) { delete data.short; delete data.shortMax; } // 退役后重新允许补句
   putWgs(curLang, w, data, 8000);
-  if (ns.length !== d.s.length) wantSentences([w]);
+  if (retire) wantSentences([w]);
 }
 // ---------- 刷词（#134）：快速过一遍当前词库里没学过的词，会的标已掌握，不会的排到学新词最前 ----------
 // 词：没学过（没有学习记录）、没掌握、没去除、不是推测已掌握；顺序同学新词（#75）。一组 50 个，不保留进度
