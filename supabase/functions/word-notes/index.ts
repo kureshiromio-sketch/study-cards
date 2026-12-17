@@ -718,6 +718,7 @@ function dictFromJSON(j) {
   const meanOf = new Map();
   return { ...lex, mean: w => { if (!meanOf.has(w)) meanOf.set(w, C.noteMean(C.normPos(lex.get(w)?.mean))); return meanOf.get(w); } };
 }
+const cut300 = x => Array.from(String(x).trim()).slice(0, 300).join(""); // 按字符截，不切开四字节字符
 const scrub = (text, key) => { let s = String(text ?? ""); if (key) s = s.split(key).join("（已隐藏）"); return s.replace(/Bearer\s+\S+/gi, "Bearer （已隐藏）"); };
 async function sha256Hex(s) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -879,7 +880,7 @@ function createHandler(deps) {
         const add = [], seen = new Set(cur.get(w).map(s => String(s.en).toLowerCase()));
         for (const s of ss) {
           if (!s || typeof s.en !== "string") continue;
-          const en = s.en.trim().slice(0, 300); if (!en || seen.has(en.toLowerCase())) continue;
+          const en = cut300(s.en); if (!en || seen.has(en.toLowerCase())) continue;
           const chk = C.checkSentence(en, w, dict, knownOk);
           if (!chk.hit) continue;
           if (chk.extra > SENT_EXTRA) { chk.unknown.forEach(x => avoid.get(w).add(x)); chk.names.forEach(x => avoid.get(w).add(x)); continue; }
@@ -916,9 +917,10 @@ function createHandler(deps) {
     if (todo.length) {
       if (!shareable(provider, model)) return json(c, 200, { items: [...byWord].map(([word, sents]) => ({ word, sents })), personal: true });
       const j = await askAI(user, provider, model, { system: C.TR_SYS(langName(hl)), prompt: C.trPrompt(todo.map(x => x.en)), maxTokens: 200 + 80 * todo.length });
-      const t = Array.isArray(j?.t) ? j.t : [];
+      // 译文按位置对应：条数和请求的不一样时整批不写（防止错位的译文留在共用表里）
+      const t = Array.isArray(j?.t) && j.t.length === todo.length ? j.t : [];
       const per = new Map();
-      todo.forEach((x, i) => { const z = typeof t[i] === "string" ? t[i].trim().slice(0, 300) : ""; if (z) { if (!per.has(x.w)) per.set(x.w, []); per.get(x.w).push({ en: x.en, zh: z }); } });
+      todo.forEach((x, i) => { const z = typeof t[i] === "string" ? cut300(t[i]) : ""; if (z) { if (!per.has(x.w)) per.set(x.w, []); per.get(x.w).push({ en: x.en, zh: z }); } });
       for (const [w, items] of per) {
         const { data: saved, error: e2 } = await deps.rpc("word_sents_zh", { p_lang: lang, p_word: w, p_hl: hl, p_items: items });
         const r = one(saved);

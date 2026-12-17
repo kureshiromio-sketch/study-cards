@@ -96,5 +96,17 @@ const GOOD = [{ en: "She will run to the park every day.", m: "跑", p: "v" }, {
   ok("ZH5 格式不对 400", (await s.req({ ...base, kind: "zh", items: [{ word: "run", ens: "A" }] })).status === 400);
   ok("ZH6 不认识的 kind 400", (await s.req({ ...base, kind: "hack", words: ["run"] })).status === 400);
 }
+// 译文条数对不上：整批不写（防止错位）；按字符截断，不切开四字节字符
+{
+  const s = setup({ reply: () => ({ t: ["只有一条"] }) });
+  s.db.sents.set("en|run|zh-CN", { lang: "en", word: "run", hl: "zh-CN", sents: [{ en: "A run.", m: "跑" }, { en: "B run.", m: "跑" }] });
+  await s.req({ ...base, kind: "zh", items: [{ word: "run", ens: ["A run.", "B run."] }] });
+  ok("ZH7 AI 少给一条：整批不写进表", s.db.sents.get("en|run|zh-CN").sents.every(x => !x.zh), JSON.stringify(s.db.sents.get("en|run|zh-CN").sents));
+  const s2 = setup({ reply: () => ({ t: ["字".repeat(299) + "😀😀"] }) });
+  s2.db.sents.set("en|run|zh-CN", { lang: "en", word: "run", hl: "zh-CN", sents: [{ en: "A run.", m: "跑" }] });
+  await s2.req({ ...base, kind: "zh", items: [{ word: "run", ens: ["A run."] }] });
+  const z = s2.db.sents.get("en|run|zh-CN").sents[0].zh || "";
+  ok("ZH8 译文按字符截到 300 个，不切开表情符号", Array.from(z).length === 300 && z.endsWith("😀") && !/[\uD800-\uDBFF]$/.test(z), Array.from(z).length);
+}
 console.log(`word-notes sents: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
