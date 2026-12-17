@@ -243,12 +243,6 @@ export default {
   "homeView.k1gtge": "还未测试",
   // wordgo.js:1510
   "homeView.k03byy": "可信度低",
-  // wordgo.js:1513
-  "homeView.k0nyr8": "按你的回答推荐",
-  // wordgo.js:1507
-  "homeView.k10r6y": "当前词库{p}",
-  // wordgo.js:1507
-  "homeView.k08fha": "更换",
   // wordgo.js:1507
   "homeView.k15d0j": "总数 <b>{total}</b>",
   // wordgo.js:1507
@@ -261,8 +255,6 @@ export default {
   "homeView.k06559": "已去除 <b>{removed}</b>",
   // wordgo.js:1507
   "homeView.k0bvtx": "待复习 <b>{due}</b>",
-  // wordgo.js:1507
-  "homeView.k1qq8o": "每轮 <b>{round}</b>",
   // wordgo.js:1590
   "LIST_TITLE.k0y3xx": "待复习",
   // wordgo.js:1590
@@ -363,10 +355,6 @@ export default {
   "onclick.k0ur91": "已恢复",
   // wordgo.js:1724
   "onclick.k0smvw": "已更新",
-  // wordgo.js:1733
-  "i.k0koio": "每轮新词数",
-  // wordgo.js:1733
-  "i.k1qcfp": "{n}（当前）",
   // wordgo.js:1741
   "LANG_ZH.k1ahhu": "英语",
   // wordgo.js:1741
@@ -1579,4 +1567,24 @@ export default {
   "lexView.k1dwap": "几本一起学：新词按词频从这几本里一起出，重复的词只学一次",
   // wordgo.js:2935
   "onclick.k0alej": "已加入，一起学",
+  // wordgo.js:1534
+  "openBooksBox.k11c1v": "已选择的词库",
+  // wordgo.js:1534
+  "openBooksBox.k1t5ig": "未学 {p} / {total}",
+  // wordgo.js:1534
+  "openBooksBox.k0t3v0": "更换词库",
+  // wordgo.js:1568
+  "homeView.k0gy2z": "每轮",
+  // wordgo.js:1568
+  "homeView.k0mc19": "每轮数量：{round}",
+  // wordgo.js:1568
+  "homeView.k0t3v0": "更换词库",
+  // wordgo.js:1778
+  "editRound.k0ztmo": "每轮数量",
+  // wordgo.js:1778
+  "editRound.k0ougz": "自定义",
+  // wordgo.js:1778
+  "editRound.k0r7xf": "确定",
+  // wordgo.js:1783
+  "okC.k0gqby": "请输入 5～50",
 };
