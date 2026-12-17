@@ -3560,13 +3560,16 @@ function goSummary() {
   V().onclick = ev => { const x = ev.target.closest(".go-x"); if (x) { ev.stopPropagation(); const r = x.closest(".rl-row");
       if (x.classList.contains("armed")) { sfx("click"); drop(r); } else { disarm(); x.classList.add("armed"); r.classList.add("armed"); x.setAttribute("aria-label", $t("onclick.k10i5i")); } return; }
     disarm(); const r = ev.target.closest(".rl-row"); if (r && !r.dataset.swiped) openWordSheet(r); };
+  // 左滑要滑到底（超过 80%）才移出，不到就弹回；往右滑收回已点出的方框 ×（创始人 2026-12-17）
   $$(".go-list .go-sw").forEach(r => { let x0 = null, y0 = 0, dx = 0, h = false;
     r.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dx = 0; h = false; delete r.dataset.swiped; });
     r.addEventListener("pointermove", e => { if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
-      if (!h) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.5 && mx < 0) { h = true; r.setPointerCapture(e.pointerId); r.classList.add("drag"); } else if (Math.abs(my) > 10) { x0 = null; return; } else return; }
-      dx = Math.min(0, mx); r.style.transform = `translateX(${dx}px)`; });
+      if (!h) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.5 && (mx < 0 || r.classList.contains("armed"))) { h = true; r.setPointerCapture(e.pointerId); r.classList.add("drag"); } else if (Math.abs(my) > 10) { x0 = null; return; } else return; }
+      dx = mx < 0 ? mx : Math.min(40, mx * 0.35); r.style.transform = `translateX(${dx}px)`; });
     const end = () => { if (x0 === null) return; x0 = null; if (!h) return; r.dataset.swiped = "1"; r.classList.remove("drag");
-      if (-dx > r.offsetWidth * 0.35) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); } else r.style.transform = ""; setTimeout(() => delete r.dataset.swiped, 50); };
+      if (-dx > r.offsetWidth * 0.8) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); }
+      else { r.style.transform = ""; if (dx > 14) disarm(); }
+      setTimeout(() => delete r.dataset.swiped, 50); };
     r.addEventListener("pointerup", end); r.addEventListener("pointercancel", end); });
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
   // 只留「继续」（创始人 2026-12-17）：有错词先逐张看单词卡（右上角可跳过），再进下一组；要结束点左上角返回 → 错题清单
