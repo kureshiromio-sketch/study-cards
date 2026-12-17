@@ -65,11 +65,11 @@ export default {
   "TAGS_KO.k0dmqq": "중급",
   "TAGS_KO.k01gmd": "고급",
   "FAM_STAGES.k1oty7": "기초",
-  "FAM_STAGES.k1gwn8": "중급",
-  "FAM_STAGES.k15ufc": "고급",
+  "FAM_STAGES.k1gwn8": "실용",
+  "FAM_STAGES.k15ufc": "심화",
   "FAM_STAGES.k02nk1": "최상급",
-  "top.k127k4": "{st} 단계 {p}",
-  "top.k1kdh6": "{st} 단계",
+  "top.k127k4": "{st}{p}",
+  "top.k1kdh6": "{st}",
   "top.k1qfrr": "빈도 {p}~{p2}위 단어족",
   "out.k1xf8m": "어휘",
   "books.k1x8xa": "상용 {p}단어",
@@ -752,4 +752,22 @@ export default {
   "TIER_NAME.k0pwi3": "보수적",
   "TIER_NAME.k1cezw": "균형",
   "TIER_NAME.k11adc": "적극적",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.uk": "영국",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.us": "미국",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.avg": "영미 평균",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.uk": "영국 빈도",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.us": "미국 빈도",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.avg": "영미 평균 빈도",
+  // wordgo.js 英语词频标准
+  "settingsView.freq": "빈도 기준",
+  // wordgo.js 英语词频标准
+  "onbView.freq": "어떤 빈도를 기준으로 학습하시겠습니까?",
+  // wordgo.js 英语词频标准
+  "loadDict.rank": "빈도 데이터를 불러오지 못했습니다",
 };

@@ -131,15 +131,15 @@ export default {
   // wordgo.js:1060
   "FAM_STAGES.k1oty7": "基礎",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "発展",
+  "FAM_STAGES.k1gwn8": "実用",
   // wordgo.js:1060
-  "FAM_STAGES.k15ufc": "上級",
+  "FAM_STAGES.k15ufc": "発展",
   // wordgo.js:1060
   "FAM_STAGES.k02nk1": "最上級",
   // wordgo.js:1061
-  "top.k127k4": "{st}段階 {p}",
+  "top.k127k4": "{st}{p}",
   // wordgo.js:1061
-  "top.k1kdh6": "{st}段階",
+  "top.k1kdh6": "{st}",
   // wordgo.js:1061
   "top.k1qfrr": "頻度順位{p}～{p2}のワードファミリー",
   // wordgo.js:1075
@@ -1504,4 +1504,22 @@ export default {
   "TIER_NAME.k1cezw": "標準",
   // wordgo.js:2904
   "TIER_NAME.k11adc": "積極的",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.uk": "英国",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.us": "米国",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.avg": "英米平均",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.uk": "英国の頻度",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.us": "米国の頻度",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.avg": "英米平均の頻度",
+  // wordgo.js 英语词频标准
+  "settingsView.freq": "頻度の基準",
+  // wordgo.js 英语词频标准
+  "onbView.freq": "どの頻度を基準に学習しますか？",
+  // wordgo.js 英语词频标准
+  "loadDict.rank": "頻度データを読み込めませんでした",
 };

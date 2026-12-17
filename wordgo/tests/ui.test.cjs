@@ -1840,6 +1840,48 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T99b 学习计划页（主页词库卡「⋯」）：删除自建词库，回到默认词库', !(await p.$('#pl-del')) && cf.book !== 'wgc_z1' && /四级|中考/.test(await p.textContent('.plan-book .book-name')), JSON.stringify({ left, book: cf.book }));
     ok('T99b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T151 几本词库一起学：选择词库页「加入」留在本页、当前几本都列在上面、每本「移出」（至少留一本）；主页名字合起来、总数去重；学新词从合起来的词池出；点「选择」照旧只学这一本并回主页
+  { const { c, p } = await ctx({ items: base([], 5), settings: { keyMode: 'off' } });
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow');
+    const tot = id => p.$eval(`.bookrow[data-id="${id}"] .bk-st b`, e => +e.textContent.split('/')[1]);
+    const t4 = await tot('tag:cet4'), tz = await tot('tag:zk');
+    await p.click('.bookrow[data-id="tag:zk"] .bk-add'); await p.waitForTimeout(300);
+    const L = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id), outs: document.querySelectorAll('.bookrow.cur .bk-out').length, hash: location.hash }));
+    ok('T151 点「加入」：留在选择词库页，四级、中考都列在「当前词库」，各有「移出」', L.cur.join() === 'tag:cet4,tag:zk' && L.outs === 2 && L.hash === '#/lex', JSON.stringify(L));
+    await p.goto(BASE); await p.waitForSelector('.bk2 .bk-cover');
+    const H = await p.evaluate(() => ({ name: [...document.querySelectorAll('.bk2 .bk-cover')].map(e => e.getAttribute('aria-label')).join(' + '), total: +(/总数\s*(\d+)/.exec(document.querySelector('.book-card').innerText) || [])[1] }));
+    ok('T151 主页排出四级、中考两本封面，总数是两本去重后的数', H.name === '四级词汇 + 中考词汇' && H.total >= Math.max(t4, tz) && H.total <= t4 + tz, JSON.stringify({ H, t4, tz }));
+    { // 主页词库卡头部（2026-12-18 设计定稿）：封面 + 小箭头 + 学词库（不换行）；多本点封面出已选清单，点一本打开这本的单词清单
+      const hd = await p.evaluate(() => { const b = document.querySelector('#bk-learn'); return { n: document.querySelectorAll('.bk2 .bk-cover').length, h: Math.round(b.getBoundingClientRect().height), down: !!document.querySelector('.bk2 #bk-change'), cur: !/当前词库/.test(document.querySelector('.book-card').textContent) }; });
+      ok('T151 词库卡头部：两本封面、更换箭头、学词库一行高 40、没有「当前词库」字样', hd.n === 2 && hd.h === 40 && hd.down && hd.cur, JSON.stringify(hd));
+      await p.click('.bk2 .bk-cover'); await p.waitForSelector('.bks-row'); await p.waitForTimeout(300);
+      const rows = await p.$$eval('.bks-row', es => es.map(e => e.dataset.id).join());
+      await p.click('.bks-row[data-id="tag:zk"]'); await p.waitForSelector('.lsheet .ls-chips'); await p.waitForTimeout(300);
+      const ttl = await p.textContent('.lsheet .vb-head b');
+      ok('T151 点封面：列出已选的两本；点中考打开中考的单词清单', rows === 'tag:cet4,tag:zk' && ttl === '中考词汇', JSON.stringify({ rows, ttl }));
+      await p.goto(BASE); await p.waitForSelector('#round-edit'); await p.waitForTimeout(300);
+      await p.click('#round-edit'); await p.waitForSelector('.rd-grid'); await p.waitForTimeout(300);
+      await p.click('.rd-grid button[data-v="c"]'); await p.fill('#rd-in', '60'); await p.click('#rd-ok'); await p.waitForTimeout(200);
+      const err = await p.textContent('.rd-err');
+      await p.fill('#rd-in', '17'); await p.click('#rd-ok'); await p.waitForTimeout(700);
+      const rv = await p.evaluate(() => ({ chip: document.querySelector('#round-edit').textContent.trim(), menu: !!document.querySelector('.rd-box') }));
+      ok('T151 每轮：自定义超出 5～50 提示，输入 17 后变成 17', /5～50/.test(err) && rv.chip === '17' && !rv.menu, JSON.stringify({ err, rv }));
+      await p.click('#round-edit'); await p.waitForSelector('.rd-grid'); await p.waitForTimeout(300); await p.click('.rd-grid button[data-v="5"]'); await p.waitForTimeout(700);
+    }
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card, #qbox', { timeout: 20000 });
+    const S = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('wg_sess_')).map(k => [k, JSON.parse(localStorage.getItem(k)).words.length]));
+    ok('T151 学新词：这一轮按合起来的词库保存（5 个新词）', S.some(([k, n]) => /mix/.test(decodeURIComponent(k)) && n === 5), JSON.stringify(S));
+    await p.goto(BASE); await p.waitForSelector('#bk-learn');
+    ok('T151 学到一半：按钮仍只写「学词库」（创始人 2026-12-18 定）', (await p.textContent('#bk-learn')).trim() === '学词库', await p.textContent('#bk-learn'));
+    await p.goto(BASE + '#/lex'); await p.waitForSelector('.bookrow .bk-out');
+    await p.click('.bookrow[data-id="tag:cet4"] .bk-out'); await p.waitForTimeout(300);
+    const O = await p.evaluate(() => ({ cur: [...document.querySelectorAll('.bookrow.cur')].map(r => r.dataset.id), outs: document.querySelectorAll('.bk-out').length, used: !!document.querySelector('.bookrow.cur .bk-pick[disabled]') }));
+    ok('T151 「移出」四级：只剩中考，回到单本（「使用中」，没有「移出」）', O.cur.join() === 'tag:zk' && O.outs === 0 && O.used, JSON.stringify(O));
+    await p.click('.bookrow[data-id="tag:gre"] .bk-add'); await p.waitForTimeout(300);
+    await p.click('.bookrow[data-id="tag:cet4"]'); await p.waitForSelector('.bk2 .bk-cover');
+    ok('T151 点一本（「选择」）：照旧只学这一本，回主页', await p.$$eval('.bk2 .bk-cover', es => es.map(e => e.getAttribute('aria-label')).join()) === '四级词汇');
+    ok('T151 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T137 本轮清单：一轮 = 新词 + 到期复习；先出清单（例句 + 单词，复习标「复习」），点行看单词卡片；「逐个学习」/「直接做题」；刷词卡片有例句
   { const { c, p } = await ctx({ roundList: true, items: base([item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 3) });
     await p.goto(BASE); await p.waitForSelector('#go-learn');
@@ -2758,6 +2800,49 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close();
   }
 
+  // T150 英语词频三选一（创始人 2026-12-17）：新语言引导第 5 题选词频；学习设置里可改，改后读对应那套文件；老用户默认英美平均
+  { const { c, p } = await ctx({ items: [], settings: { keyMode: 'off' }, mobile: 390 });
+    const got = []; p.on('request', r => { const m = /\/data\/(en-[a-z-]+(?:\.[a-z]+)?\.json)/.exec(r.url()); if (m) got.push(m[1]); });
+    await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 });
+    await p.click('#hello-start'); await p.waitForSelector('.onb h2');
+    for (let i = 0; i < 4; i++) { const h = await p.textContent('.onb h2'); await p.click('.onb-later'); await p.waitForFunction(h => document.querySelector('.onb h2')?.textContent !== h, h); }
+    const q5 = await p.evaluate(() => ({ h: document.querySelector('.onb h2').textContent, opts: [...document.querySelectorAll('.onb-opt:not(.onb-later) b')].map(x => x.textContent), later: !!document.querySelector('.onb-later'), bar: document.querySelector('.onb-bar div').style.width }));
+    await p.screenshot({ path: '/tmp/wordgo-onb-freq.png' });
+    ok('T150 英语引导第 5 题：词频标准三选一 + 「以后再说」，进度条满', /词频/.test(q5.h) && q5.opts.join() === '英国词频,美国词频,英美平均词频' && q5.later && q5.bar === '100%', JSON.stringify(q5));
+    await p.click('.onb-opt[data-i="0"]'); await p.waitForSelector('.est-card', { timeout: 20000 });
+    const cf = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T150 选英国 → wgconf.freq = uk，读英国那套词频表和名次', cf?.freq === 'uk' && cf.onb?.freq === 'uk' && got.includes('en-fam.uk.json') && got.includes('en-rank.json') && !got.includes('en-fam.json'), JSON.stringify({ freq: cf?.freq, got }));
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-freq');
+    const seg = await p.$$eval('#st-freq button', a => a.map(b => b.textContent + (b.classList.contains('on') ? '*' : '')));
+    await p.screenshot({ path: '/tmp/wordgo-set-freq.png' });
+    await p.click('#st-freq button[data-v="us"]'); await p.waitForTimeout(200);
+    got.length = 0; await p.goto(BASE + '#/'); await p.waitForSelector('.est-card', { timeout: 20000 }); await p.waitForTimeout(300);
+    const cf2 = (await idbAll(p)).find(x => x.id === 'wgconf')?.data;
+    ok('T150 学习设置：词频标准 英国/美国/英美平均，改成美国后存下并改读美国那套', seg.join() === '英国*,美国,英美平均' && cf2?.freq === 'us' && got.includes('en-fam.us.json'), JSON.stringify({ seg, freq: cf2?.freq, got }));
+    ok('T150 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
+  { const { c, p } = await ctx({ items: base() });
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-freq');
+    const on = await p.$eval('#st-freq button.on', b => b.dataset.v);
+    await p.evaluate(() => localStorage.setItem('wg_lang', 'ja')); await p.goto(BASE + 'tests/blank.html'); await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#maxextra');
+    ok('T150 老用户（没选过）默认英美平均；日语没有词频标准', on === 'avg' && !(await p.$('#st-freq')), on);
+    await c.close(); }
+  // T150 换词频后单词go 重新摸底（创始人 2026-12-17 卡片）：本机摸完底的进度清掉，学过的词不动；当前词频下的记录才算
+  { const UIDK = '11111111-1111-4111-8111-111111111111';
+    const goSt = { v: 1, owner: UIDK, lang: 'en', seed: 1, phase: 'edge', elog: [], alog: [['make', 1, 2, 1]], seen: { make: 1 }, wrong: {}, gno: 3, grp: null, sinceEval: 5, ansX: {} };
+    const rec = { v: 3, testId: 't1', kind: 'adv', bank: 'x', est: 6000, lo: 5500, hi: 6500, segs: [], completedAt: Date.now() };
+    const { c, p } = await ctx({ items: [...base(), item('wgv', 'wgv_t1', rec)] });
+    await p.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), ['wg_go_' + UIDK, goSt]);
+    await p.goto(BASE + '#/settings/study'); await p.waitForSelector('#st-freq');
+    const recsAvg = await p.evaluate(() => document.querySelector('#st-freq button.on').dataset.v);
+    await p.click('#st-freq button[data-v="uk"]'); await p.waitForTimeout(200);
+    const got = []; p.on('request', r => { const m = /\/data\/(en-families[a-z-]*\.[a-z]+\.json)/.exec(r.url()); if (m) got.push(m[1]); });
+    await p.goto(BASE + '#/go'); await p.waitForSelector('.test-card, .go-card, #qbox, .opt', { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(500);
+    const g = await p.evaluate(k => JSON.parse(localStorage.getItem(k)), 'wg_go_' + UIDK);
+    ok('T150 换成英国后打开单词go：读英国题库，摸底从头来（alog 清空、phase 不是 edge），已出过的词记录保留', got.includes('en-families.uk.json') && g.freq === 'uk' && g.phase !== 'edge' && !g.alog.length && g.seen.make === 1 && recsAvg === 'avg', JSON.stringify({ got, phase: g.phase, alog: g.alog.length, freq: g.freq, seen: g.seen, gno: g.gno, recsAvg }));
+    ok('T150 单词go 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();

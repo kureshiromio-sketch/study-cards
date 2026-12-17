@@ -131,13 +131,13 @@ export default {
   // wordgo.js:1060
   "FAM_STAGES.k1oty7": "Foundation",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "Intermediate",
+  "FAM_STAGES.k1gwn8": "Practical",
   // wordgo.js:1060
   "FAM_STAGES.k15ufc": "Advanced",
   // wordgo.js:1060
   "FAM_STAGES.k02nk1": "Expert",
   // wordgo.js:1061
-  "top.k127k4": "{st} {p}",
+  "top.k127k4": "{st}{p}",
   // wordgo.js:1061
   "top.k1kdh6": "{st}",
   // wordgo.js:1061
@@ -1504,4 +1504,22 @@ export default {
   "TIER_NAME.k1cezw": "Balanced",
   // wordgo.js:2904
   "TIER_NAME.k11adc": "Aggressive",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.uk": "UK",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.us": "US",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.avg": "UK–US average",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.uk": "British English frequency",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.us": "American English frequency",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.avg": "UK–US average frequency",
+  // wordgo.js 英语词频标准
+  "settingsView.freq": "Word frequency standard",
+  // wordgo.js 英语词频标准
+  "onbView.freq": "Which word frequency would you like to follow?",
+  // wordgo.js 英语词频标准
+  "loadDict.rank": "Could not load frequency data",
 };

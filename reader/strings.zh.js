@@ -312,15 +312,15 @@ export default {
   // reader.js:1036
   "onTokFail.k1khxj": "，点按重试",
   // reader.js:1091
-  "VOCAB_BOOKS.k0w7hn": "日语单词本",
+  "VOCAB_BOOKS.k0w7hn": "学习中（日语）",
   // reader.js:1091
-  "VOCAB_BOOKS.k0yt9d": "韩语单词本",
+  "VOCAB_BOOKS.k0yt9d": "学习中（韩语）",
   // reader.js:1092
-  "VOCAB_DEFAULT.k0d9f3": "单词本",
+  "VOCAB_DEFAULT.k0d9f3": "学习中",
   // reader.js:1104
   "addVocab.k1vk8b": "无法加入该词",
   // reader.js:1106
-  "addVocab.k0hl2x": "已在单词本中",
+  "addVocab.k0hl2x": "已在学习中",
   // reader.js:1108
   "addVocab.k1xf8m": "词汇",
   // reader.js:1112
@@ -328,11 +328,11 @@ export default {
   // reader.js:1114
   "addVocab.k1gdwg": "已加入",
   // reader.js:1115
-  "addVocab.k155jm": "已加入单词本",
+  "addVocab.k155jm": "已加入学习中",
   // reader.js:1120
   "glossHTML.k1gdwg": "已加入",
   // reader.js:1120
-  "glossHTML.k0bfj8": "加入单词本",
+  "glossHTML.k0bfj8": "加入学习中",
   // reader.js:1122
   "glossHTML.k02k6b": "查询中…",
   // reader.js:1157

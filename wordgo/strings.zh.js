@@ -118,11 +118,11 @@ export default {
   // wordgo.js:1024
   "paintGen.k0ytef": "例句生成失败：",
   // wordgo.js:1041
-  "VB.k0d9f3": "单词本",
+  "VB.k0d9f3": "学习中",
   // wordgo.js:1041
-  "VB.k0w7hn": "日语单词本",
+  "VB.k0w7hn": "学习中（日语）",
   // wordgo.js:1041
-  "VB.k0yt9d": "韩语单词本",
+  "VB.k0yt9d": "学习中（韩语）",
   // wordgo.js:1051
   "TAGS_KO.k01vd2": "初级",
   // wordgo.js:1051
@@ -132,15 +132,15 @@ export default {
   // wordgo.js:1060
   "FAM_STAGES.k1oty7": "基础",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "进阶",
+  "FAM_STAGES.k1gwn8": "实用",
   // wordgo.js:1060
-  "FAM_STAGES.k15ufc": "高阶",
+  "FAM_STAGES.k15ufc": "进阶",
   // wordgo.js:1060
   "FAM_STAGES.k02nk1": "超高手",
   // wordgo.js:1061
-  "top.k127k4": "{st}阶段 {p}",
+  "top.k127k4": "{st}{p}",
   // wordgo.js:1061
-  "top.k1kdh6": "{st}阶段",
+  "top.k1kdh6": "{st}",
   // wordgo.js:1061
   "top.k1qfrr": "词频第 {p}–{p2} 个词族",
   // wordgo.js:1075
@@ -148,25 +148,25 @@ export default {
   // wordgo.js:1076
   "books.k1x8xa": "常用 {p} 词",
   // wordgo.js:1078
-  "books.k09abj": "我的单词本",
+  "books.k09abj": "学习中",
   // wordgo.js:1129
-  "addToVocabBook.k1wtxu": "已在单词本",
+  "addToVocabBook.k1wtxu": "已在学习中",
   // wordgo.js:1131
   "addToVocabBook.k1xf8m": "词汇",
   // wordgo.js:1133
-  "addToVocabBook.k1q7or": "已自动加入单词本",
+  "addToVocabBook.k1q7or": "已自动加入学习中",
   // wordgo.js:1133
-  "addToVocabBook.k155jm": "已加入单词本",
+  "addToVocabBook.k155jm": "已加入学习中",
   // wordgo.js:1136
-  "vbBtn.k1sx1p": "移出单词本",
+  "vbBtn.k1sx1p": "移出学习中",
   // wordgo.js:1136
-  "vbBtn.k0bfj8": "加入单词本",
+  "vbBtn.k0bfj8": "加入学习中",
   // wordgo.js:1141
-  "onclick.k101da": "已移出单词本",
+  "onclick.k101da": "已移出学习中",
   // wordgo.js:1143
-  "onclick.k1sx1p": "移出单词本",
+  "onclick.k1sx1p": "移出学习中",
   // wordgo.js:1143
-  "onclick.k0bfj8": "加入单词本",
+  "onclick.k0bfj8": "加入学习中",
   // wordgo.js:1282
   "QTYPES.k01j4x": "选择释义",
   // wordgo.js:1299
@@ -243,20 +243,10 @@ export default {
   "homeView.k1gtge": "还未测试",
   // wordgo.js:1510
   "homeView.k03byy": "可信度低",
-  // wordgo.js:1513
-  "homeView.k0nyr8": "按你的回答推荐",
-  // wordgo.js:1507
-  "homeView.k10r6y": "当前词库{p}",
-  // wordgo.js:1507
-  "homeView.k08fha": "更换",
-  // wordgo.js:1514
-  "homeView.k049q6": "学推荐",
-  // wordgo.js:1507
-  "homeView.k06a5c": "更多",
   // wordgo.js:1507
   "homeView.k15d0j": "总数 <b>{total}</b>",
   // wordgo.js:1507
-  "homeView.k04c2m": "学习中 <b>{learning}</b>",
+  "homeView.k04c2m": "在学 <b>{learning}</b>",
   // wordgo.js:1507
   "homeView.k0yfeo": "已掌握 <b>{mastered}</b>",
   // wordgo.js:1507
@@ -265,16 +255,6 @@ export default {
   "homeView.k06559": "已去除 <b>{removed}</b>",
   // wordgo.js:1507
   "homeView.k0bvtx": "待复习 <b>{due}</b>",
-  // wordgo.js:1507
-  "homeView.k1bzc4": "今日新词 <b>{fresh}</b>",
-  // wordgo.js:1507
-  "homeView.k1qq8o": "每轮 <b>{round}</b>",
-  // wordgo.js:1521
-  "homeView.k1ndas": "继续学习（剩余 {length}）",
-  // wordgo.js:1521
-  "homeView.k0chpg": "开始学习",
-  // wordgo.js:1521
-  "homeView.k0nfb8": "今日新词已达每日上限",
   // wordgo.js:1590
   "LIST_TITLE.k0y3xx": "待复习",
   // wordgo.js:1590
@@ -282,7 +262,7 @@ export default {
   // wordgo.js:1590
   "LIST_TITLE.k0jc8l": "总数",
   // wordgo.js:1590
-  "LIST_TITLE.k1emap": "学习中",
+  "LIST_TITLE.k1emap": "在学",
   // wordgo.js:1590
   "LIST_TITLE.k1mc8y": "已掌握",
   // wordgo.js:1590
@@ -375,10 +355,6 @@ export default {
   "onclick.k0ur91": "已恢复",
   // wordgo.js:1724
   "onclick.k0smvw": "已更新",
-  // wordgo.js:1733
-  "i.k0koio": "每轮新词数",
-  // wordgo.js:1733
-  "i.k1qcfp": "{n}（当前）",
   // wordgo.js:1741
   "LANG_ZH.k1ahhu": "英语",
   // wordgo.js:1741
@@ -606,9 +582,9 @@ export default {
   // wordgo.js:1990
   "VT_PAGES.k1b70m": "日常交流基本没有障碍",
   // wordgo.js:1990
-  "VT_PAGES.k0mjgl": "＋ 加入单词本",
+  "VT_PAGES.k0mjgl": "＋ 加入学习中",
   // wordgo.js:1991
-  "VT_PAGES.k1vhjr": "作答情况：各词频段的题数和正确率，可查看每个词，答错和没有把握的词可一键加入单词本。",
+  "VT_PAGES.k1vhjr": "作答情况：各词频段的题数和正确率，可查看每个词，答错和没有把握的词可一键加入学习中。",
   // wordgo.js:1991
   "VT_PAGES.k072dw": "词汇量：附水平解读，包括能做到什么、对应的学段和考试、相当于母语者的水平。",
   // wordgo.js:1991
@@ -712,13 +688,13 @@ export default {
   // wordgo.js:2353
   "answersView.k0s9uu": "这次测试没有作答记录",
   // wordgo.js:2354
-  "answersView.k1k078": "把答错和不认识的词加入单词本（{length} 个）",
+  "answersView.k1k078": "把答错和不认识的词加入学习中（{length} 个）",
   // wordgo.js:2351
   "answersView.k04nmr": "下一步",
   // wordgo.js:2360
   "answersView.k0usw3": "已加入 {n} 个",
   // wordgo.js:2361
-  "answersView.k1sx1p": "移出单词本",
+  "answersView.k1sx1p": "移出学习中",
   // wordgo.js:2368
   "testLabel.k0wfde": "旧版测试",
   // wordgo.js:2372
@@ -1012,7 +988,7 @@ export default {
   // wordgo.js:2575
   "booksView.k1yb2s": "全选",
   // wordgo.js:2575
-  "booksView.k0j3zr": "移出单词本（{size}）",
+  "booksView.k0j3zr": "移出学习中（{size}）",
   // wordgo.js:2578
   "booksView.k0s0ym": "显示全部释义",
   // wordgo.js:2578
@@ -1022,7 +998,7 @@ export default {
   // wordgo.js:2579
   "booksView.k0aj4g": "（无释义）",
   // wordgo.js:2586
-  "onclick.k06k1m": "确定将选中的 {size} 个单词移出单词本？",
+  "onclick.k06k1m": "确定将选中的 {size} 个单词移出学习中？",
   // wordgo.js:2586
   "onclick.k0ycmy": "移出",
   // wordgo.js:2590
@@ -1079,16 +1055,6 @@ export default {
   "wordView.k0524r": "✓ 标记为已掌握",
   // wordgo.js:2861
   "lexView.k17b8o": "选择词库",
-  // wordgo.js:2865
-  "row.k15d0j": "总数 <b>{total}</b>",
-  // wordgo.js:2865
-  "row.k04c2m": "学习中 <b>{learning}</b>",
-  // wordgo.js:2865
-  "row.k0yfeo": "已掌握 <b>{mastered}</b>",
-  // wordgo.js:2865
-  "row.k0mct1": "未学习 <b>{p}</b>",
-  // wordgo.js:2867
-  "row.k06559": "已去除 <b>{removed}</b>",
   // wordgo.js:2868
   "row.k0kr2h": "使用中",
   // wordgo.js:2868
@@ -1099,8 +1065,6 @@ export default {
   "lexView.k15cib": "词频背单词",
   // wordgo.js:2876
   "lexView.k1cj30": "当前词库",
-  // wordgo.js:2877
-  "list.k0czrv": "阶段",
   // wordgo.js:2877
   "lexView.k1kdh6": "{st}阶段",
   // wordgo.js:2877
@@ -1128,7 +1092,7 @@ export default {
   // wordgo.js:2904
   "STATUS_NAME.k15y4i": "未学习",
   // wordgo.js:2904
-  "STATUS_NAME.k1emap": "学习中",
+  "STATUS_NAME.k1emap": "在学",
   // wordgo.js:2904
   "STATUS_NAME.k0y3xx": "待复习",
   // wordgo.js:2904
@@ -1140,7 +1104,7 @@ export default {
   // wordgo.js:2905
   "GROUPS.k15y4i": "未学习",
   // wordgo.js:2905
-  "GROUPS.k1emap": "学习中",
+  "GROUPS.k1emap": "在学",
   // wordgo.js:2905
   "GROUPS.k1mc8y": "已掌握",
   // wordgo.js:2905
@@ -1478,7 +1442,7 @@ export default {
   // index.html
   "index.k1kdo4": "学习",
   // index.html
-  "index.k0d9f3": "单词本",
+  "index.k0d9f3": "学习中",
   // index.html
   "index.k1vmub": "设置",
   // index.html
@@ -1507,26 +1471,118 @@ export default {
   "goSummary.k0jfkn": "去除当前词书里已认识的词",
   // wordgo.js:3446
   "goSummary.k05iof": "本组全部答对",
-  // wordgo.js:3448
-  "goSummary.k0h7mk": "查看单词卡",
-  // wordgo.js:3448
-  "goSummary.k0jz65": "继续下一组",
-  // wordgo.js:3448
-  "goSummary.k08893": "结束",
   // wordgo.js:3461
   "goCards.k0lu2y": "错词",
   // wordgo.js:3465
   "goCards.k0jz65": "继续下一组",
-  // wordgo.js:3443
-  "goSummary.k1p73b": "第 {no} 组答对（共 {length} 题）",
   // wordgo.js:3486
   "draw.k1f421": "错题清单",
   // wordgo.js:3487
-  "draw.k1t2vi": "删除",
-  // wordgo.js:3487
   "draw.k13bnw": "恢复",
-  // wordgo.js:3486
-  "draw.k09hw9": "加入待复习（{length}）",
   // wordgo.js:3494
-  "onclick.k12s20": "已加入待复习 {length} 个",
+  "draw.k1riq6": "去除",
+  // wordgo.js:3493
+  "draw.k08cfj": "完成",
+  // wordgo.js:3498
+  "onclick.k19f7g": "已加入学习中 {n} 个",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.uk": "英国",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.us": "美国",
+  // wordgo.js 英语词频标准
+  "FREQ_NAME.avg": "英美平均",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.uk": "英国词频",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.us": "美国词频",
+  // wordgo.js 英语词频标准
+  "FREQ_ONB.avg": "英美平均词频",
+  // wordgo.js 英语词频标准
+  "settingsView.freq": "词频标准",
+  // wordgo.js 英语词频标准
+  "onbView.freq": "你想按哪种词频学习？",
+  // wordgo.js 英语词频标准
+  "loadDict.rank": "词频数据加载失败",
+  // wordgo.js:1511
+  "homeView.k1yzy1": "学习中 <b>{vbN}</b>",
+  // wordgo.js:1511
+  "homeView.k1tbv7": "学词库",
+  // wordgo.js:3014
+  "learnView.k01d4e": "学习中暂无单词，也没有到期复习的单词",
+  // wordgo.js:3163
+  "answered.k1advx": "今日已学会，明天开始按间隔复习",
+  // wordgo.js:3194
+  "info.k108q8": "今天连续答对 {vbOk} / {VB_DAY_OK}",
+  // wordgo.js:3672
+  "settingsView.k0krld": "学习计划",
+  // wordgo.js:3527
+  "goSummary.k10iej": "第 {no} 组",
+  // wordgo.js:3527
+  "goSummary.k1ote3": "加入学习 {length} 个",
+  // wordgo.js:3527
+  "goSummary.k0vcbb": "继续",
+  // wordgo.js:3557
+  "goCards.k0gce9": "跳过",
+  // wordgo.js:1530
+  "homeView.k0p447": "继续刷题",
+  // wordgo.js:1530
+  "homeView.k1kdo4": "学习",
+  // wordgo.js:3576
+  "vbCardsView.k1vbh2": "学习中暂无单词",
+  // wordgo.js:3585
+  "goCards.k1emap": "学习中",
+  // wordgo.js:3157
+  "showQuiz.k0rnt5": "一二三",
+  // wordgo.js:3157
+  "showQuiz.k1q4tw": "复习第{p}次",
+  // wordgo.js:2655
+  "rankHTML.k1fcw6": "第 {p} 位",
+  // wordgo.js:3161
+  "showQuiz.k11iwa": "第 {revDay} 天复习",
+  // wordgo.js:3551
+  "goSummary.k0xc1d": "移出学习中",
+  // wordgo.js:3558
+  "disarm.k0xc1d": "移出学习中",
+  // wordgo.js:3560
+  "onclick.k10i5i": "确认移出学习中",
+  // wordgo.js:2781
+  "moreSentHTML.k1bz15": "未登录，无法生成例句",
+  // wordgo.js:2784
+  "moreSentHTML.k0q5u1": "正在生成…",
+  // wordgo.js:2784
+  "moreSentHTML.k1hjob": "{plus}生成更多例句",
+  // wordgo.js:2795
+  "step.k12fax": "生成失败，点按重试",
+  // wordgo.js:1102
+  "top.k049mr": "上",
+  // wordgo.js:1102
+  "top.k03zn6": "下",
+  // wordgo.js:2919
+  "row.k0ycmy": "移出",
+  // wordgo.js:2919
+  "row.k1s2t8": "加入",
+  // wordgo.js:2927
+  "lexView.k1dwap": "几本一起学：新词按词频从这几本里一起出，重复的词只学一次",
+  // wordgo.js:2935
+  "onclick.k0alej": "已加入，一起学",
+  // wordgo.js:1534
+  "openBooksBox.k11c1v": "已选择的词库",
+  // wordgo.js:1534
+  "openBooksBox.k1t5ig": "未学 {p} / {total}",
+  // wordgo.js:1534
+  "openBooksBox.k0t3v0": "更换词库",
+  // wordgo.js:1568
+  "homeView.k0gy2z": "每轮",
+  // wordgo.js:1568
+  "homeView.k0mc19": "每轮数量：{round}",
+  // wordgo.js:1568
+  "homeView.k0t3v0": "更换词库",
+  // wordgo.js:1778
+  "editRound.k0ztmo": "每轮数量",
+  // wordgo.js:1778
+  "editRound.k0ougz": "自定义",
+  // wordgo.js:1778
+  "editRound.k0r7xf": "确定",
+  // wordgo.js:1783
+  "okC.k0gqby": "请输入 5～50",
 };
