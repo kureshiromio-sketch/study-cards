@@ -1009,7 +1009,7 @@ body[data-page="home"] .vb-card .vb-study { width: 100%; height: 46px; min-heigh
 html[data-theme="dark"] body[data-page="home"] .vb-card .vb-study { background: transparent; border-color: rgba(143, 184, 255, .45); color: #8FB8FF; }
 .word-card .ws-rank { font-size: 13px; color: var(--c-sub); margin: 2px 0 0; padding-left: 40px; }
 /* 一组做完页错词：右边 ×，点一下变方框 ×（再点移出学习中），往左滑直接移出（创始人 2026-12-17） */
-.go-list .go-sw { touch-action: pan-y; transition: transform 200ms ease-out, height 240ms ease, opacity 200ms; }
+.go-list .go-sw { touch-action: pan-y; transition: transform 220ms ease-out, height 240ms ease, opacity 200ms; }
 .go-list.rl-card { overflow: hidden; }
 .go-list .go-sw.gone { overflow: clip; }
 .go-list .go-sw .rl-s { transition: padding-right 220ms cubic-bezier(.2,.8,.2,1); }
