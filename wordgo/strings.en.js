@@ -1498,4 +1498,10 @@ export default {
   "index.k0omyt": "Back",
   // index.html
   "index.k1yyx3": "Menu",
+  // wordgo.js:2904
+  "TIER_NAME.k0pwi3": "Conservative",
+  // wordgo.js:2904
+  "TIER_NAME.k1cezw": "Balanced",
+  // wordgo.js:2904
+  "TIER_NAME.k11adc": "Aggressive",
 };
