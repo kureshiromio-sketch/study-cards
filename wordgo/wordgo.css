@@ -28,6 +28,7 @@ button.ok { background: var(--ok-soft); color: var(--ok); }
 .opt { text-align: left; }
 
 .meta-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.meta-row .tag { white-space: nowrap; flex: none; }
 .sent-card { position: relative; padding: 22px 16px 18px 16px; }
 .sent-card .sent-en { cursor: pointer; }
 .sent-en.speaking { background: var(--c-chip); border-radius: 8px; }

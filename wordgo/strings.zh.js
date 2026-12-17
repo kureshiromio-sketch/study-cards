@@ -1524,7 +1524,7 @@ export default {
   // wordgo.js:3014
   "learnView.k01d4e": "学习中暂无单词，也没有到期复习的单词",
   // wordgo.js:3163
-  "answered.k1advx": "已学会，移出学习中",
+  "answered.k1advx": "今日已学会，明天开始按间隔复习",
   // wordgo.js:3194
   "info.k108q8": "今天连续答对 {vbOk} / {VB_DAY_OK}",
   // wordgo.js:3672
@@ -1545,4 +1545,8 @@ export default {
   "vbCardsView.k1vbh2": "学习中暂无单词",
   // wordgo.js:3585
   "goCards.k1emap": "学习中",
+  // wordgo.js:3157
+  "showQuiz.k0rnt5": "一二三",
+  // wordgo.js:3157
+  "showQuiz.k1q4tw": "复习第{p}次",
 };
