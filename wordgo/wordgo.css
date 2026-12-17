@@ -985,3 +985,9 @@ html[data-theme="dark"] .go-score .go-ok { color: #4CD89A; }
 .bookrow .bk-prog { flex: 0 0 100%; margin: 10px 0 0; height: 6px; border-radius: 3px; }
 .bookrow .stats.bk-st { display: flex; gap: 28px; }
 .bookrow .stats.bk-st > span { white-space: nowrap; }
+/* 词频词库卡（创始人 2026-12-17）：词库名稍大，词频范围在名字右下；整体更扁 */
+.bookrow.fam-row { padding-top: 12px; padding-bottom: 12px; }
+.bookrow.fam-row h3 { display: flex; align-items: baseline; gap: 10px; font-size: 20px; margin-bottom: 2px; }
+.bookrow.fam-row h3 .bk-range { font-size: 12px; font-weight: 400; }
+.bookrow.fam-row .stats.bk-st { margin-top: 0; }
+.bookrow.fam-row .bk-prog { margin-top: 8px; }

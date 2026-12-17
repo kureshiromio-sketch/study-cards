@@ -130,13 +130,13 @@ export default {
   // wordgo.js:1051
   "TAGS_KO.k01gmd": "高级",
   // wordgo.js:1060
-  "FAM_STAGES.k1oty7": "A",
+  "FAM_STAGES.k1oty7": "基础",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "B",
+  "FAM_STAGES.k1gwn8": "进阶",
   // wordgo.js:1060
-  "FAM_STAGES.k15ufc": "C",
+  "FAM_STAGES.k15ufc": "高阶",
   // wordgo.js:1060
-  "FAM_STAGES.k02nk1": "D",
+  "FAM_STAGES.k02nk1": "超高手",
   // wordgo.js:1061
   "top.k127k4": "{st}{p}",
   // wordgo.js:1061
@@ -1084,7 +1084,7 @@ export default {
   // wordgo.js:2876
   "lexView.k1cj30": "当前词库",
   // wordgo.js:2877
-  "lexView.k1kdh6": "{st}",
+  "lexView.k1kdh6": "{st}阶段",
   // wordgo.js:2877
   "lexView.k1dxvd": "按 BNC/COCA 词族表（Nation, 2017）的词频排列，一个词族一张卡",
   // wordgo.js:2878

@@ -1092,7 +1092,8 @@ const EN_EXCL = { cet6: 0b111, ky: 0b11, toefl: 0b11, ielts: 0b11, gre: 0b11 };
 // 词频背单词（#130）：BNC/COCA 词族表 1～14 级（data/en-fam.json，wordgo/tools/build-fam-books.mjs 生成），一个词族一张卡（词头），按级别、词频排。
 // 四个阶段 13 册：基础 1～3 级 2 册、进阶 4～6 级 4 册、高阶 7～10 级 5 册、超高手 11～14 级 2 册；同一阶段里的词族平均分到各册。
 // 词头不在 en.json 的（friday、north 等）用题库的释义补进 byWord（不进 dict.list，不改变词汇量测试的总体）
-const FAM_STAGES = [[$t("FAM_STAGES.k1oty7"), 1, 3, 2], [$t("FAM_STAGES.k1gwn8"), 4, 6, 4], [$t("FAM_STAGES.k15ufc"), 7, 10, 5], [$t("FAM_STAGES.k02nk1"), 11, 14, 2]];
+// 第 1 项是词库名的字母（A1、B2…，创始人 2026-12-17），第 5 项是阶段名（分组标题，保留基础 / 进阶 / 高阶 / 超高手）
+const FAM_STAGES = [["A", 1, 3, 2, $t("FAM_STAGES.k1oty7")], ["B", 4, 6, 4, $t("FAM_STAGES.k1gwn8")], ["C", 7, 10, 5, $t("FAM_STAGES.k15ufc")], ["D", 11, 14, 2, $t("FAM_STAGES.k02nk1")]];
 const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n; for (let i = 0; i < n; i++) FAM_BOOKS.push({ id: "fam:" + ++k, name: n > 1 ? $t("top.k127k4", { st, p: i + 1 }) : $t("top.k1kdh6", { st }), fam: { a, b, n, i }, range: $t("top.k1qfrr", { p: ((a - 1) * 1000 + i * per + 1).toLocaleString(), p2: ((a - 1) * 1000 + (i + 1) * per).toLocaleString() }) }); } }
 function loadFam(d, fm) {
   const rows = [], members = new Map();
@@ -2865,10 +2866,10 @@ async function lexView(g) {
   const hasFam = bs.some(b => b.fam);
   if (!hasFam) lexTab = "exam"; else if (!lexTab) lexTab = isFamBook(cur) ? "fam" : "exam";
   const others = bs.filter(b => b.id !== cur && (!hasFam || (lexTab === "fam") === !!b.fam));
-  const famRow = b => row(b).replace("</h3>", `</h3><div class="muted bk-range">${esc(b.range)}</div>`);
+  const famRow = b => row(b).replace("</h3>", `<span class="muted bk-range">${esc(b.range)}</span></h3>`).replace('class="card bookrow', 'class="card bookrow fam-row'); // 词频范围放在词库名右下（创始人 2026-12-17）
   V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">${$t("lexView.k0nyhs")}</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">${$t("lexView.k15cib")}</button></div>` : ""}
     ${curB ? `<div class="section-title">${$t("lexView.k1cj30")}</div>${curB.fam ? famRow(curB) : row(curB)}` : ""}
-    ${lexTab === "fam" ? FAM_STAGES.map(([st]) => { const list = others.filter(b => b.fam && b.name.startsWith(st)); return list.length ? `<div class="section-title">${$t("lexView.k1kdh6", { st })}</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
+    ${lexTab === "fam" ? FAM_STAGES.map(([L, , , , st]) => { const list = others.filter(b => b.fam && b.name.startsWith(L)); return list.length ? `<div class="section-title">${$t("lexView.k1kdh6", { st })}</div>${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
       : `<div class="section-title">${$t("lexView.k1xvqk")}</div>${others.map(row).join("")}\n    <div class="section-title">${$t("lexView.k0kkaz")}</div>\n    <div class="card"><label>${$t("lexView.k0hzx9")}</label><input id="cb-name">\n      <label>${$t("lexView.k0xvz5")}</label><textarea id="cb-words" rows="5" placeholder="${$t("lexView.k188td")}"></textarea>\n      <button id="cb-add" style="width:100%;margin-top:10px">${$t("lexView.k0khvw")}</button><p class="muted" id="cb-msg"></p></div>`}`;
   $$(".lex-tabs button").forEach(t => t.onclick = () => { if (lexTab === t.dataset.t) return; lexTab = t.dataset.t; lexView(g); });
   V().onclick = ev => {
