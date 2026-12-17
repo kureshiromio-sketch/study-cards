@@ -159,7 +159,7 @@ export default {
   // learn.js:664
   "pg.k163le": "コースを読み込む",
   // learn.js:678
-  "pg.k1lwkg": "サンプルコースを追加",
+  "pg.k1lwkg": "サンプルを追加",
   // learn.js:679
   "name.k1vfwp": "学習コース名",
   // learn.js:682
