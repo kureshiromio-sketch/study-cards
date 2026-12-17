@@ -3515,6 +3515,8 @@ function goShowItem() {
   card.onclick = ev => { const b = ev.target.closest("button[data-i],button[data-o]"); if (!b) return; answerIt(b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1, b, ev); };
 }
 // 一组做完：列出这一组错了的词（含复习又错的），逐个看单词卡，再进下一组
+// 清单里的释义：英语用浓缩释义（#143，去掉 ** 加粗），没有时用最常用释义
+const listMean = w => { const t = curLang === "en" && enBrief?.[w]; return t ? t.replace(/\*\*/g, "") : shortMean(entry(w)); };
 function goSummary() {
   const G = go, g = G.grp; document.body.classList.add("studying");
   const bad = [...new Set(g.res.filter(r => r[1] !== 0).map(r => r[0]))].filter(w => entry(w));
@@ -3524,7 +3526,8 @@ function goSummary() {
   const rm = G.phase === "edge" && est?.go && G.evalN && b && curLang !== "ja" && G.shownEval !== G.evalN; // 刚重新估过：提示按结果去除当前词书里大概率认识的词
   if (rm) { G.shownEval = G.evalN; goSave(); }
   wantSentences(bad); topUp();
-  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<button class="rl-row" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span></button>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="go-acts rl-nav"><button id="go-next" class="big">${$t("goSummary.k0vcbb")}</button></div>`;
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (view.name === "go" && $(".go-list")) $$(".go-list .rl-row").forEach(r => { $(".rl-s", r).textContent = listMean(r.dataset.k); }); });
+  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<button class="rl-row" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(listMean(w))}</span></button>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="go-acts rl-nav"><button id="go-next" class="big">${$t("goSummary.k0vcbb")}</button></div>`;
   doneBurst($(".done-num"), ok); // 只数绿色的答对数
   V().onclick = ev => { const r = ev.target.closest(".rl-row"); if (r) openWordSheet(r); };
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
@@ -3539,9 +3542,10 @@ function goEndList() {
   if (!ws.length) { G.endW = {}; goSave(); goBack("#/"); return; }
   document.body.classList.add("studying"); window.scrollTo(0, 0); setTop("#/");
   const on = w => !!vocabCardOf(w);
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (view.name === "go" && $("#go-done")) draw(); });
   const draw = () => {
     const left = ws.filter(on);
-    V().innerHTML = `<div class="meta-row"><span class="tag">${$t("draw.k1f421")}</span><span class="muted">${left.length}</span></div>\n      <div class="card rl-card">${ws.map(w => `<div class="rl-row go-end-row${on(w) ? "" : " off"}" data-k="${esc(w)}"><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span><button class="icon-btn go-del" data-w="${esc(w)}" aria-label="${on(w) ? $t("draw.k1riq6") : $t("draw.k13bnw")}">${on(w) ? "×" : "↺"}</button></div>`).join("")}</div>\n      <div class="go-acts rl-nav"><button id="go-done" class="big">${$t("draw.k08cfj")}</button></div>`;
+    V().innerHTML = `<div class="meta-row"><span class="tag">${$t("draw.k1f421")}</span><span class="muted">${left.length}</span></div>\n      <div class="card rl-card">${ws.map(w => `<div class="rl-row go-end-row${on(w) ? "" : " off"}" data-k="${esc(w)}"><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(listMean(w))}</span><button class="icon-btn go-del" data-w="${esc(w)}" aria-label="${on(w) ? $t("draw.k1riq6") : $t("draw.k13bnw")}">${on(w) ? "×" : "↺"}</button></div>`).join("")}</div>\n      <div class="go-acts rl-nav"><button id="go-done" class="big">${$t("draw.k08cfj")}</button></div>`;
     V().onclick = ev => { const d = ev.target.closest(".go-del"); if (!d) return; ev.stopPropagation(); const w = d.dataset.w; sfx("click");
       if (on(w)) remove(vocabCardsOf(w).map(c => c.id)); else addToVocabBook(w, true, true); draw(); };
     $("#go-done").onclick = () => { sfx("click"); const n = ws.filter(on).length; G.endW = {}; goSave(); V().onclick = null; toast($t("onclick.k19f7g", { n })); goBack("#/"); };
