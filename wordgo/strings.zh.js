@@ -263,10 +263,6 @@ export default {
   "homeView.k0bvtx": "待复习 <b>{due}</b>",
   // wordgo.js:1507
   "homeView.k1qq8o": "每轮 <b>{round}</b>",
-  // wordgo.js:1521
-  "homeView.k1ndas": "继续学习（剩余 {length}）",
-  // wordgo.js:1521
-  "homeView.k0chpg": "开始学习",
   // wordgo.js:1590
   "LIST_TITLE.k0y3xx": "待复习",
   // wordgo.js:1590
@@ -1541,4 +1537,12 @@ export default {
   "goSummary.k0vcbb": "继续",
   // wordgo.js:3557
   "goCards.k0gce9": "跳过",
+  // wordgo.js:1530
+  "homeView.k0p447": "继续刷题",
+  // wordgo.js:1530
+  "homeView.k1kdo4": "学习",
+  // wordgo.js:3576
+  "vbCardsView.k1vbh2": "学习中暂无单词",
+  // wordgo.js:3585
+  "goCards.k1emap": "学习中",
 };
