@@ -74,8 +74,6 @@ export default {
   "inputHTML.k04hqu": "借方",
   // learn.js:420
   "inputHTML.k1g2ei": "貸方",
-  // learn.js:421
-  "inputHTML.k05bd7": "＋ 行を追加",
   // learn.js:428
   "inputHTML.k1wgqs": "解答を表示",
   // learn.js:433
@@ -92,8 +90,6 @@ export default {
   "head.k1u2ph": "自己採点：正解",
   // learn.js:441
   "head.k1c1xf": "正解です",
-  // learn.js:441
-  "head.k0voa4": "△ 部分正解（{p}%）",
   // learn.js:441
   "head.k17oqe": "自己採点：不正解",
   // learn.js:441
@@ -218,8 +214,6 @@ export default {
   "pg.k164km": "次の章：{title} ›",
   // learn.js:731
   "pg.k0aqli": "目次に戻る",
-  // learn.js:732
-  "pg.k0p4af": "＋ 学習ポイントを追加",
   // learn.js:732
   "pg.k14mv3": "章末問題を編集",
   // learn.js:732
@@ -389,19 +383,11 @@ export default {
   // learn.js:1018
   "pg.k0ddq7": "学習ポイントを見る",
   // learn.js:1023
-  "pg.k0yvd2": "★ お気に入り",
-  // learn.js:1023
-  "pg.k0dw3t": "☆ お気に入りに追加",
-  // learn.js:1023
   "pg.k0ycmy": "外す",
   // learn.js:1024
   "pg.k169q7": "お気に入りはありません",
   // learn.js:1024
   "pg.k0yyfm": "間違えた問題はありません",
-  // learn.js:1026
-  "onclick.k0yvd2": "★ お気に入り",
-  // learn.js:1026
-  "onclick.k0dw3t": "☆ お気に入りに追加",
   // learn.js:1039
   "projectMenuView.k155wd": "コース設定",
   // learn.js:1041
@@ -540,8 +526,6 @@ export default {
   "editorPage.k08arn": "保存されていない変更があります。下書きはこの端末に残ります。",
   // learn.js:1198
   "pg.k0k0hc": "{label}（{length}問）",
-  // learn.js:1198
-  "pg.k1cvsd": "＋ 問題を追加",
   // learn.js:1198
   "pg.k1wttq": "破棄",
   // learn.js:1214
@@ -1114,4 +1098,20 @@ export default {
   "draw.k1np5i": "推定 約{calls}回のリクエスト",
   // learn.js:1576
   "use.k0tfo2": "推定 約{calls}回のリクエスト（実際の使用量に応じて課金されます）。",
+  // learn.js:433
+  "inputHTML.k1t8co": "{plus}行を追加",
+  // learn.js:452
+  "head.k14jst": "{tri} 部分正解（{p}%）",
+  // learn.js:743
+  "pg.k1ud6k": "{plus}学習ポイントを追加",
+  // learn.js:992
+  "pg.k041h0": "{starOn1}お気に入り",
+  // learn.js:992
+  "pg.k0wn55": "{star1}お気に入りに追加",
+  // learn.js:995
+  "onclick.k041h0": "{starOn1}お気に入り",
+  // learn.js:995
+  "onclick.k0wn55": "{star1}お気に入りに追加",
+  // learn.js:1133
+  "pg.k0edw0": "{plus}問題を追加",
 };
