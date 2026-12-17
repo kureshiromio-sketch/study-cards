@@ -1498,4 +1498,10 @@ export default {
   "index.k0omyt": "戻る",
   // index.html
   "index.k1yyx3": "メニュー",
+  // wordgo.js:2904
+  "TIER_NAME.k0pwi3": "控えめ",
+  // wordgo.js:2904
+  "TIER_NAME.k1cezw": "標準",
+  // wordgo.js:2904
+  "TIER_NAME.k11adc": "積極的",
 };
