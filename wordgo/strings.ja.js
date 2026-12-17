@@ -129,17 +129,17 @@ export default {
   // wordgo.js:1051
   "TAGS_KO.k01gmd": "上級",
   // wordgo.js:1060
-  "FAM_STAGES.k1oty7": "基礎",
+  "FAM_STAGES.k1oty7": "A",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "発展",
+  "FAM_STAGES.k1gwn8": "B",
   // wordgo.js:1060
-  "FAM_STAGES.k15ufc": "上級",
+  "FAM_STAGES.k15ufc": "C",
   // wordgo.js:1060
-  "FAM_STAGES.k02nk1": "最上級",
+  "FAM_STAGES.k02nk1": "D",
   // wordgo.js:1061
-  "top.k127k4": "{st}段階 {p}",
+  "top.k127k4": "{st}{p}",
   // wordgo.js:1061
-  "top.k1kdh6": "{st}段階",
+  "top.k1kdh6": "{st}",
   // wordgo.js:1061
   "top.k1qfrr": "頻度順位{p}～{p2}のワードファミリー",
   // wordgo.js:1075
@@ -1107,7 +1107,7 @@ export default {
   // wordgo.js:2877
   "list.k0czrv": "段階",
   // wordgo.js:2877
-  "lexView.k1kdh6": "{st}段階",
+  "lexView.k1kdh6": "{st}",
   // wordgo.js:2877
   "lexView.k1dxvd": "BNC/COCAワードファミリーリスト（Nation, 2017）の頻度順に並べています。1ワードファミリーにつきカード1枚です",
   // wordgo.js:2878

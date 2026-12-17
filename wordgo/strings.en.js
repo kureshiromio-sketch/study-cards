@@ -129,15 +129,15 @@ export default {
   // wordgo.js:1051
   "TAGS_KO.k01gmd": "Advanced",
   // wordgo.js:1060
-  "FAM_STAGES.k1oty7": "Foundation",
+  "FAM_STAGES.k1oty7": "A",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "Intermediate",
+  "FAM_STAGES.k1gwn8": "B",
   // wordgo.js:1060
-  "FAM_STAGES.k15ufc": "Advanced",
+  "FAM_STAGES.k15ufc": "C",
   // wordgo.js:1060
-  "FAM_STAGES.k02nk1": "Expert",
+  "FAM_STAGES.k02nk1": "D",
   // wordgo.js:1061
-  "top.k127k4": "{st} {p}",
+  "top.k127k4": "{st}{p}",
   // wordgo.js:1061
   "top.k1kdh6": "{st}",
   // wordgo.js:1061
