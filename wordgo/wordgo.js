@@ -3306,7 +3306,10 @@ function goEngine(bank) {
   else { const bs = goRecent("basic", bank), pre = bs ? recFull(bs) : null;
     T = V21.newTest(bank, "adv", { seed: G.seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, midEst: bs ? bs.est : null, prev: pre?.log.length ? prevFrom(pre, bank) : null });
     if (pre?.log.length) G.baseId = bs.testId; }
-  for (const [w, o, sec] of G.elog) { const it = bank.by.get(w); if (it) V21.answer(bank, T, it, o, sec); }
+  // 出题状态（找边界的阶梯、逐级测、随机数）在 V21.next 里推进：每条记录先 next 到记下的那个词（现场跳过的同样 skip），再 answer（测试算法线程 2026-12-17 指出只重放 answer 回不到现场）
+  const upTo = w => { for (let k = 0; k < 500; k++) { const it = V21.next(bank, T); if (!it) return null; if (it.w === w) return it; V21.skip(T, it); } return null; };
+  for (const [w, o, sec] of G.elog) { const it = upTo(w) || bank.by.get(w); if (it) V21.answer(bank, T, it, o, sec); }
+  const g = G.grp, x = g && g.items[g.i]; if (x?.eng && !G.seen[x.w]) upTo(x.w); // 已经出了还没答的那一题：也要先 next 到它
   Object.defineProperty(G, "T", { value: T, enumerable: false, writable: true, configurable: true }); // 不写进本机存档
   G.Tfor = G.phase; return T;
 }
@@ -3319,7 +3322,7 @@ function goFinishPhase(bank) {
     const rec = { ...testRec(cur, res), go: 1 };
     put("wgv", idOf("wgv", curLang, rec.testId), rec); knownCache = null;
   }
-  G.phase = G.phase === "basic" ? "adv" : "edge"; G.elog = []; G.baseId = null; G.phaseAt = Date.now(); G.T = null; G.Tfor = null;
+  G.phase = G.phase === "basic" ? "adv" : "edge"; G.elog = []; G.sinceEval = 0; G.baseId = null; G.phaseAt = Date.now(); G.T = null; G.Tfor = null;
   if (G.phase === "adv" && goRecent("adv", bank)) G.phase = "edge";
 }
 // 重新估一次：用最近 GO_KEEP 个第一次作答，按进阶测试的算法算各级认识率，存一条进阶记录（go: 1）
@@ -3358,9 +3361,8 @@ function goNextItem(bank) {
   if (g.i < g.items.length) return bank.by.get(g.items[g.i].w) || null;
   if (g.nNew >= GO_GRP) return null;
   for (let k = 0; k < 3 && (G.phase === "basic" || G.phase === "adv"); k++) { // 摸底：测验引擎出题；它停了就存结果、换下一步
-    const T = goEngine(bank); const it = V21.status(T) ? null : V21.next(bank, T);
-    if (it && !G.seen[it.w]) { g.items.push({ w: it.w, eng: 1 }); return it; }
-    if (it) { V21.skip(T, it); continue; }
+    const T = goEngine(bank);
+    for (let n = 0; n < 500; n++) { const it = V21.status(T) ? null : V21.next(bank, T); if (!it) break; if (!G.seen[it.w]) { g.items.push({ w: it.w, eng: 1 }); return it; } V21.skip(T, it); } // 已经答过的词跳过
     goFinishPhase(bank);
   }
   const it = goEdgePick(bank, g.nNew >= GO_GRP - GO_EASY && G.phase === "edge");
