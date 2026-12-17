@@ -1663,8 +1663,6 @@ export default {
   "chHome.k1aoxk": "今天",
   // wordgo.js:1852
   "chHome.k0939s": "接下来 {n} 天",
-  // wordgo.js:1852
-  "chHome.k09n6q": "每天多 {k} 个",
   // wordgo.js:1854
   "onclick.k1d5vw": "已补到今天",
   // wordgo.js:1854
@@ -1777,4 +1775,6 @@ export default {
   "chResultView.k0co8t": "个单词",
   // wordgo.js:1987
   "onclick.k06ff5": "挑战开始",
+  // wordgo.js:1853
+  "chHome.k16ddb": "每天约 {m} 分钟",
 };
