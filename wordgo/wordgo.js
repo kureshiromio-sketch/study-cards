@@ -4087,13 +4087,27 @@ function goShowItem() {
   // 只出句子、单词在句子里加粗（创始人 2026-12-17：看整句帮助在语境里记，不把单词当孤立的个体记）；句子里找不到这个词时照旧单词在上、句子在下
   const sh = it.sent ? sentHTML(it.sent, it.w) : "";
   V().innerHTML = `<div class="meta-row"><span class="tag">${x.rev ? $t("goShowItem.k1ibdn") : $t("goShowItem.k10iej", { no: g.no })}</span><span class="muted">${at + 1} / ${tot}</span></div><div class="progress"><div style="width:${(at / tot * 100).toFixed(1)}%"></div></div>
-    <div class="card test-card">${sh.includes("<b>") ? `<div class="go-sent">${sh}</div>` : `<div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sh}</div>` : ""}`}
+    <div class="card test-card">${sh.includes("<b>") ? `<div class="go-sent">${sh}</div>` : `<div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sh}</div>` : ""}`}<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-rip" cx="18" cy="18" r="15"/><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
       <div class="rate2"><button data-o="2" class="ghost">${$t("showTestItem.k11xa5")}</button><button data-o="3" class="ghost">${$t("showTestItem.k046iw")}</button></div></div>`;
   const t0 = performance.now(), card = $(".test-card");
-  const answerIt = (o, b, ev) => {
+  // 每题 TEST_LIMIT 秒倒计时（创始人 2026-12-18 卡片「每题都加 6.5 秒」，同词汇量测试）：时间到记「不认识」；切后台不计时
+  const fg = $(".tt-fg", card), rip = $(".tt-rip", card), tm = { left: TEST_LIMIT * 1000, last: performance.now(), raf: 0 };
+  fg.style.stroke = ttColAt(0);
+  const ripple = (dr, op, ms, f) => { if (!rip.animate || reduceMotion()) return; rip.style.stroke = ttColAt(f); rip.animate([{ r: 15, opacity: op, strokeWidth: 2.5 }, { r: 15 + dr, opacity: 0, strokeWidth: 1 }], { duration: ms, easing: "cubic-bezier(.2,.8,.2,1)" }); };
+  const tick = () => {
+    if (card.dataset.done || !card.isConnected || go !== G) return;
+    const now = performance.now(), d = now - tm.last; tm.last = now; if (!document.hidden && d < 250) tm.left -= d;
+    const f = 1 - Math.max(0, tm.left) / (TEST_LIMIT * 1000); fg.style.strokeDashoffset = String(100 * (1 - f)); fg.style.stroke = ttColAt(f);
+    if (!tm.warned && tm.left <= 1500 && tm.left > 0) { tm.warned = true; ripple(4, 0.45, 600, f); }
+    if (tm.left <= 0) return answerIt(3, null, null, true);
+    tm.raf = requestAnimationFrame(tick);
+  };
+  const answerIt = (o, b, ev, timeout = false) => {
     if (card.dataset.done || go !== G || g.items[g.i] !== x) return; card.dataset.done = 1;
-    const sec = Math.round((performance.now() - t0) / 100) / 10;
+    cancelAnimationFrame(tm.raf); card.classList.toggle("t-out", timeout);
+    if (timeout) { fg.style.strokeDashoffset = "0"; fg.style.stroke = ttColAt(1); ripple(6, 0.6, 700, 1); }
+    const sec = timeout ? TEST_LIMIT : Math.round((performance.now() - t0) / 100) / 10;
     if (!x.rev) { // 第一次作答：算进词汇量，记学习进度
       G.seen[it.w] = 1; G.alog.push(x.eng || x.probe ? [it.w, o, sec] : [it.w, o, sec, 0]); // 第 4 项 0 = 学词题（按词频挑的，不算进重新估词汇量）；全部保留，不截断（测试算法线程的新算法要全部第一次作答）
       G.ansX[it.w] = { m: C.stripPos(q.field === "sense" ? q.right : it.sense || ""), c: o === 1 ? q.opts[+b.dataset.i] : "", r: it.r };
@@ -4114,6 +4128,7 @@ function goShowItem() {
     setTimeout(adv, o === 0 ? 800 : 1500);
   };
   card.onclick = ev => { const b = ev.target.closest("button[data-i],button[data-o]"); if (!b) return; answerIt(b.dataset.o ? +b.dataset.o : q.opts[+b.dataset.i] === q.right ? 0 : 1, b, ev); };
+  tm.raf = requestAnimationFrame(tick);
 }
 // 一组做完：列出这一组错了的词（含复习又错的），逐个看单词卡，再进下一组
 // 清单里的释义：英语用浓缩释义（#143，去掉 ** 加粗），没有时用最常用释义
