@@ -92,7 +92,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForFunction(() => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').getAll(); q.onsuccess = () => res(q.result.filter(x => x.kind === 'wgs' && x.data.s.length >= 4).length >= 10); }; }), null, { timeout: 30000 }).catch(() => {});
     await p.waitForTimeout(1500);
     const n = await wgsCount(p);
-    ok('T12 打开首页：后台为接下来 10 个新词备好例句（每词至少 4 句）', n === 10, `wgs=${n} calls=${st.calls}`);
+    ok('T12 打开首页：后台为接下来 10 个新词备好例句，另给刷词下一组前 12 个词备好（每词至少 4 句）', n === 12, `wgs=${n} calls=${st.calls}`);
     ok('T12 按批请求（每批最多 4 个词），只要英文例句，不要求译文', st.calls >= 3 && st.bodies.every(b => (b.messages[1].content.match(/^\d+\. /gm) || []).length <= 4 && !/"zh"/.test(b.messages[1].content) && /Do not translate/.test(b.messages[1].content)), `calls=${st.calls}`);
     const saved = (await idbAll(p)).find(x => x.kind === 'wgs');
     ok('T12 存下来的例句没有译文字段（显示时才翻译）', saved.data.s.every(x => x.zh === undefined), JSON.stringify(saved.data.s[0]));

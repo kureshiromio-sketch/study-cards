@@ -991,9 +991,12 @@ const errText = e => String(e?.message || e || "").replace(/^(AI 服务错误 \d
 const genFailed = w => (gen.failed.get(w)?.at || 0) > Date.now() - 300000;
 const aiUsable = () => { const A = aiConf(); return !A.off && !A.why && !gen.noKey; };
 const genPending = w => gen.busy.has(w) || gen.want.includes(w);
-function wantSentences(words) {
+function wantSentences(words, first = false) {
   if (!aiUsable()) return;
-  for (const w of words) if (needsGen(w) && !genPending(w) && !genFailed(w)) gen.want.push(w);
+  if (first) { // 插到队首，按给的顺序（刷词：这一组先备好，2026-12-17）
+    const add = words.filter(w => needsGen(w) && !gen.busy.has(w) && !genFailed(w));
+    gen.want = [...add, ...gen.want.filter(w => !add.includes(w))];
+  } else for (const w of words) if (needsGen(w) && !genPending(w) && !genFailed(w)) gen.want.push(w);
   genLoop();
 }
 async function runBatch(batch, L) {
@@ -1002,16 +1005,19 @@ async function runBatch(batch, L) {
   catch (e) { if (!e.cancelled) { console.error(e); const msg = errText(e); gen.err = msg; gen.noKey = !!e.noKey || !!e.budget; batch.forEach(w => gen.failed.set(w, { at: Date.now(), msg })); gen.want = []; } }
   finally { batch.forEach(w => gen.busy.delete(w)); releaseInflight(batch, L); gen.waiters.splice(0).forEach(f => f()); paintGen(); }
 }
+const GEN_PAR = 3;
 async function genLoop() {
   if (gen.running) return; gen.running = true;
   const ep = epoch, L = curLang;
   try {
-    let waited = 0;
-    while (gen.want.length && ep === epoch && !gen.noKey) {
+    // 同时最多 GEN_PAR 个请求（每个 4 词），按队列顺序取（2026-12-17：刷词一组要尽快备齐）
+    let waited = 0; const live = new Set();
+    while ((gen.want.length || live.size) && ep === epoch && !gen.noKey) {
+      if (live.size >= GEN_PAR || !gen.want.length) { await Promise.race(live); continue; }
       const batch = claimInflight(gen.want.filter(w => needsGen(w) && !gen.busy.has(w)).slice(0, 4), L);
       gen.want = gen.want.filter(w => !batch.includes(w) && needsGen(w) && !gen.busy.has(w));
-      if (!batch.length) { if (gen.want.length && waited++ < 30) { await sleep(3000); continue; } break; } // 别的标签在生成：等它写进来
-      await runBatch(batch, L);
+      if (!batch.length) { if (live.size) { await Promise.race(live); continue; } if (gen.want.length && waited++ < 30) { await sleep(3000); continue; } break; } // 别的标签在生成：等它写进来
+      const pr = runBatch(batch, L).finally(() => live.delete(pr)); live.add(pr);
     }
   } finally { gen.running = false; gen.waiters.splice(0).forEach(f => f()); paintGen(); }
 }
@@ -1026,6 +1032,7 @@ const waitGen = () => new Promise(r => gen.waiters.push(r));
 // 流式生成中每多一句：叫醒等着的界面（它们重画后如果还缺句子会再等）
 const genProgress = () => gen.waiters.splice(0).forEach(f => f());
 function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.busy.size ? $t("paintGen.k09gda") : gen.err ? $t("paintGen.k0ytef") + gen.err : ""; }
+const BRUSH_PRE = 12;
 const BUFFER = () => Math.max(10, conf().round | 0);
 function topUp() {
   if (!booted || !dict.ready || locked || !testReady() || !aiUsable()) return;
@@ -1035,6 +1042,8 @@ function topUp() {
   const ready = next.filter(w => !needsGen(w)).length;
   const want = ready < B / 2 || cur.some(needsGen) ? next.filter(needsGen) : [];
   want.push(...dueWords().slice(0, 30).filter(needsGen));
+  // 刷词：主页「刷词」可用时提前给下一组前 BRUSH_PRE 个词备好（刷完一组接着备下一组）
+  if (!brush) { const bk = bookById(conf().book); if (bk) want.push(...brushPool(bk.id, BRUSH_PRE).filter(needsGen)); }
   if (want.length) wantSentences(want);
 }
 
@@ -3223,7 +3232,7 @@ function showBrush() {
   const B = brush; if (!B || view.name !== "brush") return;
   const w = B.q[B.i], e = entry(w), n = B.q.length;
   // 例句（#137）：一句，目标词加粗；还没有就先只显示单词，生成好了补上
-  wantSentences(B.q.slice(B.i, B.i + 5)); topUp();
+  wantSentences(B.q.slice(B.i), true); topUp(); // 这一组剩下的词全部排在最前面，按顺序
   const brSt = () => studySents(w)[0] || validSentences(w)[0];
   const brSent = () => { const st = brSt(); return st ? listSentHTML(st.en, w) : ""; };
   const s0 = brSent();
@@ -3232,7 +3241,8 @@ function showBrush() {
   const c = $(".brush-card"), sw = $(".say-w", c);
   // 到下一个词自动念例句（创始人 2026-12-17，跟「自动朗读」开关）；例句后补上时，还在这张卡上就补念
   if (s0 && settings.autoSay) say(brSt().en, true);
-  if (!s0 && needsGen(w)) waitGen().then(() => { const el = $(".br-sent", c); if (!el || !c.isConnected || brush !== B || B.q[B.i] !== w) return; const h = brSent(); if (h) { el.innerHTML = h; el.hidden = false; if (settings.autoSay) say(brSt().en, true); } });
+  const fill = () => waitGen().then(() => { const el = $(".br-sent", c); if (!el || !c.isConnected || brush !== B || B.q[B.i] !== w) return; const h = brSent(); if (h) { el.innerHTML = h; el.hidden = false; if (settings.autoSay) say(brSt().en, true); } else if (needsGen(w) && !genFailed(w)) fill(); }); // 别的词先生成好时也会叫醒：还没轮到就接着等
+  if (!s0 && needsGen(w)) fill();
   sw.onclick = ev => { ev.stopPropagation(); say(w, false, sw); };
   c.onclick = () => { const m = $(".br-mean", c); if (!m.hidden) return; m.hidden = false; c.classList.add("flipped"); };
   $("#br-yes").onclick = () => brushPick(1);
