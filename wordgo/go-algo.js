@@ -6,7 +6,8 @@
 //   const first = firstAnswers(测试记录, go.alog); 每个词的第一次作答（摸底的题也算，复习不算）：Map 词 → o
 //   const S = build(bank, first, { cls, can });
 //   const probeAt = startGroup(S, rnd, k);        一组开始时定：这一组第几个新词是边界题（从 0 数）；过了最初 GO.probeUntil 道题返回 []
-//   const x = pick(S, { k, bad, probeAt }, rnd);  k = 这一组已经答了几个新词，bad = 其中没答对的个数；返回 { w, probe, lv, cl } 或 null（没有词可出）
+//   const x = pick(S, { k, bad, probeAt, maxRank }, rnd);  k = 这一组已经答了几个新词，bad = 其中没答对的个数；返回 { w, probe, lv, cl } 或 null（没有词可出）
+//     maxRank（可不传）：大于 0 时学习词只出名次在它以内的词（单词挑战「一年万词」传 10000，只学前 10,000 名）；边界题是量词汇量用的，不受它限制
 //   const r = estimate(S, { known });             { est, lo, hi, total, segs, cv, blocks }，字段和 vocab-test-v21.js 的 result 对得上
 // o：0 答对 / 1 答错 / 2 不确定 / 3 不认识 / 4 太简单（算认识）
 // cls(词) → 0 考试词表里的词 / 1 词表以外的词，两类分开算认识率；不传 = 全部当一类
@@ -167,7 +168,7 @@ export function startGroup(S, rnd, k = 0) {
   const a = new Set(); while (a.size < n) a.add(Math.floor(rnd() * room));
   return [...a].sort((x, y) => x - y);
 }
-// 下一个新词。g = { k: 这一组已答几个新词, bad: 其中没答对的个数, probeAt: startGroup 给的位置 }
+// 下一个新词。g = { k: 这一组已答几个新词, bad: 其中没答对的个数, probeAt: startGroup 给的位置, maxRank: 学习词的名次上限（可不传，0 或不传 = 不限） }
 export function pick(S, g, rnd) {
   const prm = S.prm, loads = probeLoads(S), W = loads.reduce((t, x) => t + x.w, 0);
   const lvOf = w => Math.floor((S.bank.by.get(w).r - 1) / SEG);
@@ -186,12 +187,14 @@ export function pick(S, g, rnd) {
   const proj = g.bad + pr * eP + ls * t0; // 照平时出下去，这一组预计几个没答对
   const t = clamp(proj > prm.hi ? (prm.hi - g.bad - pr * eP) / ls : proj < prm.lo ? (prm.lo - g.bad - pr * eP) / ls : t0, prm.tMin, prm.tMax);
   // 能出学习词的格子：跳过最前面几乎都认识的那一截（都出完了才回头出）
+  // g.maxRank 大于 0 时只算名次在它以内的词：一格里出的是最常用的那个没出过的词（open[0]），它超了这一格就不出；上限以内没有词可出就返回 null，不往上限以外找
+  const r0 = x => S.bank.by.get(x.open[0]).r;
+  const cap = g.maxRank > 0 ? g.maxRank : Infinity, has = x => x.open.length > 0 && r0(x) <= cap;
   const l0 = Math.floor(S.est * prm.skip / prm.cell);
-  let cs = S.cells.filter(x => x.open.length && x.l >= l0);
-  if (!cs.length) cs = S.cells.filter(x => x.open.length);
+  let cs = S.cells.filter(x => has(x) && x.l >= l0);
+  if (!cs.length) cs = S.cells.filter(has);
   if (!cs.length) return null;
   // 找「不认识的可能」最接近的格子；差不多接近的取名次最靠前的，出它里面最常用的没出过的词
-  const r0 = x => S.bank.by.get(x.open[0]).r;
   let dmin = Infinity; for (const x of cs) dmin = Math.min(dmin, Math.abs(1 - x.q - t));
   let best = null;
   for (const x of cs) if (Math.abs(1 - x.q - t) <= dmin + prm.near && (!best || r0(x) < r0(best))) best = x;

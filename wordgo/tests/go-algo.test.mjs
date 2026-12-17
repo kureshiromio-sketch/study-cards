@@ -147,5 +147,31 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
 { const recs = [{ completedAt: 200, obs: "b\t1\t2\nc\t0\t3", pre: "a\t0\t1" }, { completedAt: 100, obs: "a\t3\t1\nb\t0\t2\t释义\t\t123" }]; const m = A.firstAnswers(recs, [["c", 3, 1], ["d", 2, 1, 0], ["d", 0, 1]]);
   ok("G26 第一次作答表：同一个词只留最早的一次（记录按做完的时间排，单词go 自己记的排后面）", m.size === 4 && m.get("a") === 3 && m.get("b") === 0 && m.get("c") === 0 && m.get("d") === 2, JSON.stringify([...m])); }
 
+// ---- 学习词的名次上限（单词挑战「一年万词」只学前 10,000 名；单词go 刷题线程 2026-12-18 要的开关，不传就和原来一样） ----
+{ // 做 n 组，g 里带 extra（maxRank 等）；at = 指定边界题位置（不给就用 startGroup 的）
+  const run = (first, n, ans, seed, extra, opt = {}, at = null) => { const r = C.rng(seed), items = []; first = new Map(first);
+    for (let gi = 0; gi < n; gi++) { let S = A.build(bank, first, opt); const g = { k: 0, bad: 0, probeAt: at || A.startGroup(S, r), ...extra };
+      for (let k = 0; k < A.GO.group; k++) { g.k = k; const x = A.pick(S, g, r); if (!x) { items.push(null); break; } const o = ans(x.w, r); items.push({ ...x, o, r: rk(x.w) }); first.set(x.w, o); if (o !== 0 && o !== 4) g.bad++; S = A.build(bank, first, opt); } }
+    return items; };
+  const same = (a, b) => a.length === b.length && a.every((x, i) => (x === null ? b[i] === null : b[i] && x.w === b[i].w && x.probe === b[i].probe && x.t === b[i].t));
+  // 1) 不传、null、0：出的词一个不差（三种开头：过了 200 道的、不到 200 道带边界题的、分两类的）
+  const strong = sampleCells(3, l => (l < 14 ? 0 : 3)), mid = sampleCells(1, (l, w, r) => (r() < Math.max(0.02, 1 - l / 8) ? 0 : 3), 7);
+  const ansS = w => (rk(w) <= 14000 ? 0 : 3), ansM = (w, r) => (r() < Math.max(0.02, 1 - lv(w) / 8) ? 0 : 3);
+  let idem = true, nId = 0;
+  for (const [first, ans, opt] of [[strong, ansS, {}], [mid, ansM, {}], [mid, ansM, { cls }]]) for (const seed of [3, 11]) { const base = run(first, 6, ans, seed, {}, opt); nId += base.length; for (const ex of [{ maxRank: null }, { maxRank: 0 }, { maxRank: undefined }]) if (!same(base, run(first, 6, ans, seed, ex, opt))) idem = false; }
+  // 2) 前 14,000 名都认识的人（已有 300 道，不出边界题）：不限时会出到 10,000 名以后；限 10,000 / 9,900 时学习词全在上限以内，照样一组 10 个
+  const free = run(strong, 6, ansS, 5, {}), c10 = run(strong, 6, ansS, 5, { maxRank: 10000 }), c99 = run(strong, 6, ansS, 5, { maxRank: 9900 });
+  const beyond = free.filter(x => x && x.r > 10000).length;
+  const in10 = c10.length === 60 && c10.every(x => x && !x.probe && x.r <= 10000), in99 = c99.length === 60 && c99.every(x => x && !x.probe && x.r <= 9900);
+  // 3) 边界题不受限：不到 200 道、10 个位置全是边界题、上限 2,000 → 照样抽到 2,000 名以后的词；同一个开头的学习词在 2,000 名以内
+  const pr = run(mid, 3, () => 0, 9, { maxRank: 2000 }, {}, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), ln = run(mid, 3, () => 0, 9, { maxRank: 2000 }, {}, []);
+  const prOk = mid.size < 200 && pr.length === 30 && pr.every(x => x && x.probe === 1) && pr.some(x => x.r > 2000), lnOk = ln.length === 30 && ln.every(x => x && !x.probe && x.r <= 2000);
+  // 4) 上限以内没有词可出：返回 null，不往上限以外找；不限时有词
+  const far = { can: it => !it.leak && it.r > 3000 }, S4 = A.build(bank, strong, far), g4 = { k: 0, bad: 0, probeAt: [] };
+  const none = A.pick(S4, { ...g4, maxRank: 3000 }, C.rng(1)) === null, some = A.pick(S4, g4, C.rng(1)), edge = A.pick(S4, { ...g4, maxRank: 3001 }, C.rng(1));
+  ok("G32 学习词的名次上限 maxRank：不传 / null / 0 时出的词和原来一个不差；限 10,000、9,900 时学习词全在上限以内（不限时会出到 10,000 名以后）；边界题不受限；上限以内没词可出返回 null",
+    idem && nId >= 300 && beyond > 0 && in10 && in99 && prOk && lnOk && none && !!some && rk(some.w) > 3000 && !!edge && rk(edge.w) === 3001,
+    `对比 ${nId} 题 一样 ${idem}；不限时 10,000 名以后 ${beyond} 个；限 10,000 最靠后 ${Math.max(...c10.filter(Boolean).map(x => x.r))}，限 9,900 最靠后 ${Math.max(...c99.filter(Boolean).map(x => x.r))}；边界题 2,000 名以后 ${pr.filter(x => x && x.r > 2000).length}/30，学习词最靠后 ${Math.max(...ln.filter(Boolean).map(x => x.r))}；没词 ${none}，不限 ${some && rk(some.w)}，限 3,001 → ${edge && rk(edge.w)}`); }
+
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) process.exit(1);
