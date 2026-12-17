@@ -102,7 +102,6 @@ export default {
   "pg.k0ifye": "생성 중…",
   "pg.k1k6iq": "개념이 없습니다",
   "pg.k0bjj2": "확인 문제 다시 풀기",
-  "pg.k1mwh7": "✓ 완료",
   "pg.k1kz8q": "완료로 표시",
   "pg.k0ir2g": "연습 문제({length}문제)",
   "pg.k164km": "다음 장: {title} ›",
@@ -557,4 +556,5 @@ export default {
   "onclick.k041h0": "{starOn1}즐겨찾기됨",
   "onclick.k0wn55": "{star1}즐겨찾기",
   "pg.k0edw0": "{plus}문제 추가",
+  "pg.k10ha3": "{ok}완료",
 };
