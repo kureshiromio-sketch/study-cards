@@ -28,7 +28,7 @@ const rows = list => list.filter(x => x && x[1]);
 
 // ---------- 英语界面（英语-中国内容替换清单） ----------
 const EN_CAM = ["Below A2 Key", "A2 Key", "B1 Preliminary", "B2 First", "B2 First – C1 Advanced", "C1 Advanced", "C2 Proficiency", "C2 Proficiency"];
-const EN_TOEIC = ["120–220", "225–545", "550–780", "785–940", "785 or above", "945 or above", "945 or above (TOEIC only goes up to C1)", "945 or above (TOEIC only goes up to C1)"];
+const EN_TOEIC = ["120–220", "225–545", "550–780", "785–940", "785 or higher", "945 or higher", "945 or higher (the TOEIC mapping stops at C1)", "945 or higher (the TOEIC mapping stops at C1)"];
 const EN_TOEIC_SHORT = ["120–220", "225–545", "550–780", "785–940", "785+", "945+", "945+", "945+"];
 const EN_REFS = [
   { t: 'Cambridge University Press & Assessment. <i>Cambridge English Qualifications: General and higher education</i> (A2 Key, B1 Preliminary, B2 First, C1 Advanced, C2 Proficiency). https://www.cambridgeenglish.org/exams-and-tests/qualifications/general/',
@@ -36,7 +36,7 @@ const EN_REFS = [
     n: "Cambridge English and TOEIC levels are matched through the CEFR, so they are approximate." },
   { t: 'ETS. <i>Mapping the TOEIC® tests on the Common European Framework of Reference for Languages</i>. https://www.ets.org/pdfs/toeic/toeic-mapping-cefr-reference.pdf',
     b: "Official minimum Listening + Reading scores for each CEFR level: A1 60+60=120, A2 110+115=225, B1 275+275=550, B2 400+385=785, C1 490+455=945. The upper end of each range is the next level's minimum minus 5.",
-    n: "For Reading C1 (455), 45% of the experts agreed; for the other levels, two thirds. TOEIC only goes up to C1." },
+    n: "For Reading C1 (455), 45% of the experts agreed; for the other levels, two thirds. The TOEIC mapping stops at C1." },
 ];
 const EN_EN = base => swapEn(base, {
   note: "Counted in word families, as in the test. Exam scores, native-speaker ages and Cambridge English levels are approximate comparisons.",
