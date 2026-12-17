@@ -578,7 +578,7 @@ export function learnOrder(rec, words, itemOf, tier = "适中") {
 }
 
 // ---------- 出题：四个选项（正确项 + 3 个干扰项）----------
-// 英语：用题库的固定干扰项（item.d）；日语、韩语没有固定干扰项，按下面的规则现抽
+// 英语：从题库的干扰项池（item.d）里随机抽；日语、韩语没有固定干扰项，按下面的规则现抽
 // 干扰项（教研 2026-12-13）：同一句式（frame）、同词性、上下 3 级（段）以内的其他项的 sense；不够 6 个候选放宽到 5 级；再凑不齐用同词性、上下 5 级的
 // 都要和正确项、彼此之间不重叠（core.overlaps：义项有包含关系算重叠），和正确项完全相同的不要
 // field = "sense"（意思题）或 "read"（日语读音题）。返回 { opts:[4 个], right } 或 null（凑不齐）
@@ -586,12 +586,16 @@ export function learnOrder(rec, words, itemOf, tier = "适中") {
 export const noPos = x => (typeof x === "string" ? x.replace(/^[a-z]+\.(\s*&\s*[a-z]+\.)?\s*/, "") : x);
 export function options(bank, item, r, field = "sense") {
   const right0 = item[field]; if (!right0) return null; const right = field === "sense" ? noPos(right0) : right0;
-  // 题库给了固定的两组干扰项（d1/d2，教研复核过）：每次随机用一组，这组不合格（不满 3 个、重复、和正确项相同或重叠）用另一组，两组都不行这题跳过
+  // 题库给的干扰项池（item.d = [d1, d2, 补充]，合起来 6～10 个，创始人 2026-12-17 定：每题固定 10 个，排名 12,000 以后 6 个）：
+  // 每次从池里随机抽 3 个，不再固定成两组；抽到不合格的（去掉词性后和正确项相同或重叠、和已抽到的相同或重叠）跳过换下一个，凑不满 3 个这题跳过
   if (field === "sense" && item.d) {
-    const gs = r() < 0.5 ? [item.d[0], item.d[1]] : [item.d[1], item.d[0]];
-    for (const g0 of gs) { if (!Array.isArray(g0) || g0.length !== 3) continue; const g = g0.map(noPos); // 去掉词性后再查：彼此不同、和正确项不同也不重叠
-      if (new Set(g).size !== 3 || g.some(x => !x || x === right || overlaps(right, x))) continue; return { opts: shuffle([right, ...g], r), right, group: g0 === item.d[0] ? 1 : 2 }; }
-    return null;
+    const ds = [];
+    for (const x of shuffle(item.d.flat().filter(Boolean), r)) {
+      const v = noPos(x); if (!v || v === right || overlaps(right, v) || ds.some(d => d === v || overlaps(d, v))) continue;
+      ds.push(v); if (ds.length === 3) break;
+    }
+    if (ds.length < 3) return null;
+    return { opts: shuffle([right, ...ds], r), right };
   }
   const s0 = segOf(item.r); const ds = [];
   const val = x => (field === "sense" ? noPos(x[field]) : x[field]);

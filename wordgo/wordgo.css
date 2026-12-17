@@ -955,3 +955,12 @@ html body .est-card .est b.est-none { font-size: 40px !important; white-space: n
 html[data-theme="dark"] .go-main { color: #CFE3FB; box-shadow: none; }
 html[data-theme="dark"] .go-main .go-ic { background: rgba(58, 160, 255, .18); color: #8CC8FF; }
 .go-acts { margin: 14px 0 24px; }
+/* 单词go 做题：只出句子，单词加粗（创始人 2026-12-17） */
+.go-sent { font-size: calc(24px * var(--fs, 1)); line-height: 1.5; margin: 4px 0 26px; color: var(--text, inherit); }
+.go-sent b { color: #1F7AE0; font-weight: 700; }
+html[data-theme="dark"] .go-sent b { color: #8CC8FF; }
+.go-end-row { flex-direction: row; align-items: center; gap: 10px; }
+.go-end-row .rl-w { min-width: 30%; }
+.go-end-row .rl-s { flex: 1; }
+.go-end-row.off { opacity: .4; }
+.go-end-row.off b { text-decoration: line-through; }

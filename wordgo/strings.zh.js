@@ -1497,14 +1497,10 @@ export default {
   "testLabel.k0qfy1": "单词go",
   // wordgo.js:2938
   "removeView.k0qfy1": "单词go",
-  // wordgo.js:3372
-  "goView.k0qfy1": "单词go",
   // wordgo.js:3401
   "goShowItem.k1ibdn": "复习",
   // wordgo.js:3401
   "goShowItem.k10iej": "第 {no} 组",
-  // wordgo.js:3406
-  "goShowItem.k08893": "结束",
   // wordgo.js:3445
   "goSummary.k1v3k5": "词汇量已更新为 {p}",
   // wordgo.js:3445
@@ -1523,4 +1519,14 @@ export default {
   "goCards.k0jz65": "继续下一组",
   // wordgo.js:3443
   "goSummary.k1p73b": "第 {no} 组答对（共 {length} 题）",
+  // wordgo.js:3486
+  "draw.k1f421": "错题清单",
+  // wordgo.js:3487
+  "draw.k1t2vi": "删除",
+  // wordgo.js:3487
+  "draw.k13bnw": "恢复",
+  // wordgo.js:3486
+  "draw.k09hw9": "加入待复习（{length}）",
+  // wordgo.js:3494
+  "onclick.k12s20": "已加入待复习 {length} 个",
 };
