@@ -3568,7 +3568,7 @@ function goSummary() {
       if (!h) { if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2) { h = true; try { r.setPointerCapture(e.pointerId); } catch {} r.classList.add("drag"); } else if (Math.abs(my) > 10) { x0 = null; return; } else return; }
       const on = r.classList.contains("armed");
       dx = mx < 0 ? (on ? mx : Math.max(-r.offsetWidth * 0.4, mx * 0.6)) : Math.min(48, mx * 0.4); r.style.transform = `translateX(${dx}px)`;
-      if (!on && mx < -r.offsetWidth * 0.25) arm(r); else if (on && mx > 30) disarm(); });
+      if (!on && dx < -r.offsetWidth * 0.25) arm(r); else if (on && dx > 12) disarm(); });
     const end = () => { if (x0 === null) return; x0 = null; if (!h) return; r.dataset.swiped = "1"; r.classList.remove("drag");
       if (r.classList.contains("armed") && -dx > r.offsetWidth * 0.8) { r.style.transform = "translateX(-100%)"; sfx("click"); drop(r); }
       else r.style.transform = "";
