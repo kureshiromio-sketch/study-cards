@@ -3302,8 +3302,9 @@ const goRecent = (kind, bank) => v3Tests().find(r => r.kind === kind && r.bank =
 function goEngine(bank) {
   const G = go; if (G.T && G.Tfor === G.phase) return G.T;
   let T;
-  if (G.phase === "basic") { const last = v3Tests().find(r => (r.kind === "basic" || r.kind === "adv") && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT); T = V21.newTest(bank, "basic", { seed: G.seed, priorEst: last ? last.est : null }); }
-  else { const bs = goRecent("basic", bank), pre = bs ? recFull(bs) : null;
+  if (!G.prm || G.prm.phase !== G.phase) goParams(bank); // 重建用这一步开始时记下的参数，不现查（刚存的记录、别的设备同步来的记录会换掉参数）
+  if (G.phase === "basic") T = V21.newTest(bank, "basic", { seed: G.seed, priorEst: G.prm.priorEst });
+  else { const bs = G.prm.baseId ? v3Tests().find(r => r.testId === G.prm.baseId) || null : null, pre = bs ? recFull(bs) : null;
     T = V21.newTest(bank, "adv", { seed: G.seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, midEst: bs ? bs.est : null, prev: pre?.log.length ? prevFrom(pre, bank) : null });
     if (pre?.log.length) G.baseId = bs.testId; }
   // 出题状态（找边界的阶梯、逐级测、随机数）在 V21.next 里推进：每条记录先 next 到记下的那个词（现场跳过的同样 skip），再 answer（测试算法线程 2026-12-17 指出只重放 answer 回不到现场）
@@ -3312,6 +3313,13 @@ function goEngine(bank) {
   const g = G.grp, x = g && g.items[g.i]; if (x?.eng && !G.seen[x.w]) upTo(x.w); // 已经出了还没答的那一题：也要先 next 到它
   Object.defineProperty(G, "T", { value: T, enumerable: false, writable: true, configurable: true }); // 不写进本机存档
   G.Tfor = G.phase; return T;
+}
+// 摸底每一步开始时记下重建要用的参数：基础 = 上次结果，进阶 = 接着的那条基础记录
+function goParams(bank) {
+  const G = go;
+  if (G.phase === "basic") { const last = v3Tests().find(r => (r.kind === "basic" || r.kind === "adv") && r.bank === bank.hash && Date.now() - (r.completedAt || 0) <= RECENT); G.prm = { phase: "basic", priorEst: last ? last.est : null }; }
+  else if (G.phase === "adv") { const bs = goRecent("basic", bank); G.prm = { phase: "adv", baseId: bs?.testId || null }; }
+  else G.prm = { phase: G.phase };
 }
 // 摸底的一种测试做完：存记录，进下一步
 function goFinishPhase(bank) {
@@ -3324,6 +3332,7 @@ function goFinishPhase(bank) {
   }
   G.phase = G.phase === "basic" ? "adv" : "edge"; G.elog = []; G.sinceEval = 0; G.baseId = null; G.phaseAt = Date.now(); G.T = null; G.Tfor = null;
   if (G.phase === "adv" && goRecent("adv", bank)) G.phase = "edge";
+  goParams(bank); goSave(); // 马上存进度：否则重开会再收尾一次、多存一条记录
 }
 // 重新估一次：用最近 GO_KEEP 个第一次作答，按进阶测试的算法算各级认识率，存一条进阶记录（go: 1）
 function goEval(bank) {
@@ -3379,7 +3388,7 @@ async function goView(g) {
   if (go.bank && go.bank !== bank.hash) { go.phase = null; go.elog = []; go.T = null; } // 题库换了：摸底重来（已答过的词照旧不再出）
   go.bank = bank.hash;
   Object.defineProperty(go, "r", { value: C.rng((go.seed ^ (go.alog.length * 2654435761)) >>> 0 || 1), enumerable: false, writable: true, configurable: true });
-  if (!go.phase) { go.phaseAt = Date.now(); go.phase = goRecent("adv", bank) ? "edge" : goRecent("basic", bank) ? "adv" : "basic"; }
+  if (!go.phase) { go.phaseAt = Date.now(); go.phase = goRecent("adv", bank) ? "edge" : goRecent("basic", bank) ? "adv" : "basic"; goParams(bank); goSave(); }
   if (!go.grp) goNewGroup();
   document.body.classList.add("studying");
   if (go.grp.done) return goSummary();
