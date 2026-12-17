@@ -1,7 +1,7 @@
 // 单词go 的离线缓存（只管 wordgo- 开头的缓存，不动其他 App 的）
 const CACHE = "wordgo-0.01"; // 跟 wordgo.js 的 VERSION 一起改
 const DATA = "wordgo-data-v1"; // 词库：大文件，下载一次就一直用缓存（词库更新时改这里的版本）
-const SHELL = ["./", "index.html", "wordgo.css", "wordgo.js", "t.js", "strings.zh.js", "demo-reset.js", "core.js", "vocab-test-v2.js", "vocab-test-v21.js", "vocab-profile.js", "manifest.webmanifest", "manifest-dog.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/gull/icon.svg", "icons/gull/mascot.svg", "icons/gull/icon-180.png", "icons/gull/icon-192.png", "icons/gull/icon-512.png", "icons/gull/icon-512-maskable.png", "icons/dog/icon.svg", "icons/dog/mascot.svg", "icons/dog/icon-180.png", "icons/dog/icon-192.png", "icons/dog/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js", "../shared/ai-call.js", "../shared/kuromoji.js", "../shared/press.js", "../shared/press.css", "../shared/ui.js", "../shared/i18n.js", "../shared/t.js", "../shared/strings.zh.js", "../shared/layer.js", "../shared/ui.css"];
+const SHELL = ["./", "index.html", "wordgo.css", "wordgo.js", "t.js", "strings.zh.js", "demo-reset.js", "core.js", "vocab-test-v2.js", "vocab-test-v21.js", "vocab-profile.js", "lv-local.js", "manifest.webmanifest", "manifest-dog.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/gull/icon.svg", "icons/gull/mascot.svg", "icons/gull/icon-180.png", "icons/gull/icon-192.png", "icons/gull/icon-512.png", "icons/gull/icon-512-maskable.png", "icons/dog/icon.svg", "icons/dog/mascot.svg", "icons/dog/icon-180.png", "icons/dog/icon-192.png", "icons/dog/icon-512.png", "../style.css", "../config.js", "../vendor/supabase.js", "../shared/db-guard.js", "../shared/store.js", "../shared/account.js", "../shared/ai.js", "../shared/ai-call.js", "../shared/kuromoji.js", "../shared/press.js", "../shared/press.css", "../shared/ui.js", "../shared/i18n.js", "../shared/t.js", "../shared/strings.zh.js", "../shared/layer.js", "../shared/ui.css"];
 // ---- 共用的日语分词库缓存：这一段在 reader/sw.js 和 wordgo/sw.js 里必须逐字相同（tests/integration/vendor.test.cjs 会核对）----
 // 日语分词库和词典在根目录 vendor/kuromoji/（约 18 MB），书读和单词go 共用同一份缓存：下载一次就一直用，不随 App 版本删除。
 // 缓存名不能以任何 App 的缓存前缀（study-cards- shudu- wordgo- zhiwanwu-）开头，否则会被各自的清理删掉。
@@ -36,7 +36,7 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c =>
 // ja：1.05 时日语只对内部测试开放，1.06 正式开放并换了词库（词键、释义都有变化）
 // en-brief：英语浓缩释义（#143），内容更新时把 v 加一
 // en-families：词汇量测试 V2.1 的英语题库（BNC/COCA 词族 + 短句），题库更新时把 v 加一
-const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ }, enfam: { v: "2", re: /\/wordgo\/data\/en-families(-oos)?\.json$/ }, enbrief: { v: "1", re: /\/wordgo\/data\/en-brief\.json$/ } };
+const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ }, enfam: { v: "2", re: /\/wordgo\/data\/en-families(-oos)?\.json$/ }, enbrief: { v: "1", re: /\/wordgo\/data\/en-brief\.json$/ }, gloss: { v: "1", re: /\/wordgo\/data\/gloss-[a-z]+\.[a-z]+\.json$/ } };
 async function refreshData() {
   try {
     const c = await caches.open(DATA); const mark = new URL("data/.rev", self.location).href;

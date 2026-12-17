@@ -26,7 +26,8 @@ import { contentLang, langName, hlOf } from "../shared/i18n.js";
 import { installPress, pressedRecently } from "../shared/press.js";
 import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
 import { $t } from "./t.js";
-import { applyI18n } from "../shared/i18n.js";
+import { applyI18n, uiLang } from "../shared/i18n.js";
+import * as LVL from "./lv-local.js?v=0.01";
 applyI18n($t); // index.html 里写死的文字（底部标签、返回和菜单按钮）换成文字表里的，和 HTML 原文相同（#144）
 const VERSION = "0.01";
 const SUPABASE_ESM = "../vendor/supabase.js";
@@ -2416,7 +2417,8 @@ const LV_LANGS = {
   ko: { bands: LV_KO_BANDS, refs: LV_KO_REFS, note: $t("LV_LANGS.k0hs30"),
     res: b => [[$t("res.k1ce9o"), $t("res.k01huz", { topik: b.topik })]], det: b => [["TOPIK", b.topik, [1]]], sayR: () => [2] },
 };
-const lvL = () => LV_LANGS[curLang] || LV_LANGS.en;
+// 非中文界面（只在 Demo 能切）：中国学段换成当地对照（#148，wordgo/lv-local.js）；中文界面照旧
+const lvL = () => { const base = LV_LANGS[curLang] || LV_LANGS.en, f = LVL.LV_LOCAL[uiLang()]?.[LV_LANGS[curLang] ? curLang : "en"]; return f ? f(base) : base; };
 const lvBandOf = v => lvL().bands.findIndex(b => v >= b.lo && v < b.hi);
 const lvVal = r => r.lo != null && r.hi != null && rangeOnly(r) ? (r.lo + r.hi) / 2 : r.est; // 只显示范围时用中间值落档
 function lvCardHTML(r) {
@@ -2607,15 +2609,28 @@ const firstSense = mean => String(mean || "").split("\n")[0].replace(/^(?:[a-z]+
 // 英语浓缩释义（#143）：data/en-brief.json，{rows: {词: 文字}}；**…** 是加粗的核心字。没有本句释义时首行显示它，没有这个词或还没下载完时照旧显示最常用释义
 let enBrief = null, enBriefP = null;
 function loadEnBrief() { return (enBriefP ||= fetch("data/en-brief.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { enBrief = j.rows || {}; refreshBrief(); }).catch(() => { enBriefP = null; })); }
-const refreshBrief = () => $$(".ws-mean[data-brief]").forEach(el => { const t = enBrief?.[el.dataset.brief], f = $(".mean-first", el); if (t && f) { f.classList.add("mean-brief"); f.innerHTML = briefHTML(t); } el.removeAttribute("data-brief"); });
+const refreshBrief = () => $$(".ws-mean[data-brief]").forEach(el => { const t = enBrief?.[el.dataset.brief], f = $(".mean-first", el); if (t && f && !f.dataset.g) { f.classList.add("mean-brief"); f.innerHTML = briefHTML(t); } el.removeAttribute("data-brief"); });
 const briefHTML = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+// 非中文界面（只在 Demo 能切，#148）：首行用翻译线程交的 data/gloss-<学习语言>.<界面语言>.json（格式同 en-brief），
+// 没有这个文件或这个词时照旧显示中文；文件下载失败或没有，本次打开 App 不再重试。中文界面不走这里
+const glossKey = () => uiLang() === "zh-CN" ? "" : `${curLang}.${uiLang()}`;
+const gloss = {}, glossP = {};
+function loadGloss(k) { return (glossP[k] ||= fetch(`data/gloss-${k}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { gloss[k] = j.rows || {}; }).catch(() => { gloss[k] = {}; }).then(() => refreshGloss(k))); }
+const refreshGloss = k => $$(`.ws-mean[data-gloss="${k}"]`).forEach(el => { const t = gloss[k]?.[el.dataset.w], f = $(".mean-first", el); if (t && f) { f.className = "mean-first mean-brief"; f.dataset.g = "1"; f.innerHTML = briefHTML(t); } delete el.dataset.gloss; });
 function meanSecHTML(e, o = {}) {
+  const gk = !e.virtual ? glossKey() : "";
+  if (gk && !gloss[gk]) loadGloss(gk);
+  const gl = gk ? gloss[gk]?.[e.w] : "";
+  if (gl) return meanSecOut(e, o, "", gl);
   const useBrief = !o.cur && curLang === "en" && !e.virtual;
   if (useBrief && !enBrief) loadEnBrief();
   const brief = useBrief ? enBrief?.[e.w] : "";
+  return meanSecOut(e, o, (useBrief && !enBrief ? ` data-brief="${esc(e.w)}"` : "") + (gk && !gloss[gk] ? ` data-gloss="${gk}" data-w="${esc(e.w)}"` : ""), brief);
+}
+function meanSecOut(e, o, attr, brief) {
   const first = o.cur || firstSense(e.mean), open = !!settings.meanOpen;
   if (!first && !brief) return `<div class="wsec ws-mean"><div class="mean-first muted">${$t("meanSecHTML.k0aj4g")}</div></div>`;
-  return `<div class="wsec ws-mean"${useBrief && !enBrief ? ` data-brief="${esc(e.w)}"` : ""}><div class="ety-row"><div class="mean-first${brief ? " mean-brief" : ""}">${brief ? briefHTML(brief) : esc(first)}</div><button class="icon-btn s-btn mean-eye" aria-label="${open ? $t("meanSecHTML.k02bms") : $t("meanSecHTML.k0y5ju")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button></div>
+  return `<div class="wsec ws-mean"${attr}><div class="ety-row"><div class="mean-first${brief ? " mean-brief" : ""}">${brief ? briefHTML(brief) : esc(first)}</div><button class="icon-btn s-btn mean-eye" aria-label="${open ? $t("meanSecHTML.k02bms") : $t("meanSecHTML.k0y5ju")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button></div>
     <div class="wbody mean mean-more"${open ? "" : " hidden"}>${meanHTML(e.mean, o.right)}</div></div>`;
 }
 document.addEventListener("click", ev => {
