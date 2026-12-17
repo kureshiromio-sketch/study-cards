@@ -1640,8 +1640,6 @@ export default {
   // wordgo.js:1573
   "goDailySheet.k1b9fz": "每日新词目标",
   // wordgo.js:1573
-  "goDailySheet.k04gr6": "暂时休息",
-  // wordgo.js:1573
   "goDailySheet.k0r7xf": "确定",
   // wordgo.js:1592
   "goSetSheet.k1dof0": "刷题模式设置",
@@ -2066,4 +2064,14 @@ export default {
   "end.k1gcmj": "点下面的按钮，查看这一阶段答错的单词，再选出要加入「学习中」的词。",
   // wordgo.js:1263
   "FAM_STAGES.k1ybwx": "母语者",
+  // wordgo.js:1592
+  "lab.k0oj8u": "1年",
+  // wordgo.js:1592
+  "lab.k04gr6": "暂时休息",
+  // wordgo.js:1594
+  "goDailySheet.k0kch9": "目标天数",
+  // wordgo.js:1594
+  "goDailySheet.k0cj6a": "每日新词",
+  // wordgo.js:1594
+  "goDailySheet.k14ias": "目标生词量",
 };

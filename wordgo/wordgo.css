@@ -1721,3 +1721,12 @@ html[data-theme="dark"] .ct-dd{background:rgba(11,31,77,.12)}
 .gd .hole.pulse:after{content:"";position:absolute;inset:-4px;border-radius:inherit;border:2px solid #fff;opacity:.9;animation:gdpulse 1.6s infinite}
 .gd .gd-tap{position:absolute;background:transparent;border:0;box-shadow:none;margin:0;padding:0;min-height:0;border-radius:999px;cursor:pointer}
 .gd .tip .ft[hidden]{display:none}
+/* 每日新词目标：三列联动滚轮（创始人 2026-12-18） */
+.gd-h { display: flex; margin: 4px -16px 0; font-size: 13px; color: var(--c-sub, #3B5A8C); font-weight: 600; } .gd-h span { flex: 1; text-align: center; }
+.gd-w.gd-w3 { display: flex; }
+.gd-w3 .gd-col { position: relative; inset: auto; flex: 1; height: 280px; }
+.gd-w3 .gd-col > div { font-size: 22px; } .gd-w3 .gd-col > div.cur { font-size: 30px; }
+.gd-w3 .gd-col .rest { font-size: 16px; } .gd-w3 .gd-col .rest.cur { font-size: 20px; }
+.gd-col.off > div { opacity: .35; }
+.gd-col.flash > div.cur { animation: gd-fl .5s; }
+@keyframes gd-fl { 0% { color: #1E90FF; } 100% { color: var(--ink, #002366); } }

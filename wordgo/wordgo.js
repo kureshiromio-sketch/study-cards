@@ -314,7 +314,7 @@ const scheduleSync = delay => store.schedule(delay);
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
 const DEF_BOOK = { en: "tag:cet4", ja: "tag:n5", ko: "tag:beg" };
-const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap"];
+const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap", "goDays"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
   const shared = get("wgconf")?.data || {};
@@ -1749,26 +1749,59 @@ function goRingBind() {
       if (an) an.onfinish = () => e.remove(); else e.remove(); }
     try { navigator.vibrate?.([12, 60, 18]); } catch {} }, 1150);
 }
-// 点圆环：底部弹层「每日新词目标」，一列上下滑的滚轮（暂时休息、5…200、∞），点「确定」才生效
+// 点圆环：底部弹层「每日新词目标」，三列联动滚轮（目标天数 / 每日新词 / 目标生词量，创始人 2026-12-18 定稿）。
+// 拖完一列，另外两列里最早改过的那一列按 天数 × 每日 = 总量 重算并闪一下；每日 0 = 暂时休息、∞ = 不设上限；点「确定」才生效
+const GW_H = 56;
+const GW_DAILY = [0, ...Array.from({ length: 40 }, (_, i) => (i + 1) * 5), Infinity];
+const GW_DAYS = [...Array.from({ length: 52 }, (_, i) => (i + 1) * 7), 365];
+const gwRng = (a, b, st) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const GW_TOT = [...gwRng(300, 1000, 50), ...gwRng(1100, 3000, 100), ...gwRng(3200, 5000, 200), ...gwRng(5500, 10000, 500), Infinity];
 function goDailySheet() {
-  const vals = [0, ...Array.from({ length: 40 }, (_, i) => (i + 1) * 5), -1];
-  const cur = conf().goDaily ?? 20; let k = vals.indexOf(cur); if (k < 0) k = vals.indexOf(Math.min(200, Math.max(5, Math.round(cur / 5) * 5)));
+  const lab = (v, days) => days && v === 365 ? $t("lab.k0oj8u") : v === 0 ? $t("lab.k04gr6") : v === Infinity ? "∞" : String(v);
   const m = document.createElement("div"); m.className = "gd-mask";
-  m.innerHTML = `<div class="gd-sheet" role="dialog" aria-label="${$t("goDailySheet.k1b9fz")}"><div class="gd-bar"></div><div class="gd-t">${$t("goDailySheet.k1b9fz")}</div><div class="gd-w"><div class="gd-band"></div><div class="gd-col"><div class="pad"></div>${vals.map(v => `<div class="${v === 0 ? "rest" : v < 0 ? "infi" : ""}">${v === 0 ? $t("goDailySheet.k04gr6") : v < 0 ? "∞" : v}</div>`).join("")}<div class="pad"></div></div></div>${chEntryHTML()}<button class="gd-ok">${$t("goDailySheet.k0r7xf")}</button></div>`;
+  m.innerHTML = `<div class="gd-sheet" role="dialog" aria-label="${$t("goDailySheet.k1b9fz")}"><div class="gd-bar"></div><div class="gd-t">${$t("goDailySheet.k1b9fz")}</div><div class="gd-h"><span>${$t("goDailySheet.k0kch9")}</span><span>${$t("goDailySheet.k0cj6a")}</span><span>${$t("goDailySheet.k14ias")}</span></div><div class="gd-w gd-w3"><div class="gd-band"></div><div class="gd-col" data-k="days"></div><div class="gd-col" data-k="daily"></div><div class="gd-col" data-k="total"></div></div>${chEntryHTML()}<button class="gd-ok">${$t("goDailySheet.k0r7xf")}</button></div>`;
   document.body.appendChild(m);
-  const col = $(".gd-col", m), bits = $$(".gd-col > div:not(.pad)", m); let bl = -1;
-  const mark = i => { if (i === bl) return; if (bl >= 0) bits[bl].classList.remove("cur"); bits[i].classList.add("cur"); bl = i; };
-  col.scrollTop = k * 56; mark(k);
-  col.addEventListener("scroll", () => { const i = Math.max(0, Math.min(bits.length - 1, Math.round(col.scrollTop / 56))); if (i !== bl) { mark(i); try { navigator.vibrate?.(3); } catch {} } }, { passive: true });
-  bits.forEach((d, j) => { d.onclick = () => col.scrollTo({ top: j * 56, behavior: "smooth" }); });
+  const near = (vals, x) => { let b = 0; vals.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(vals[b] - x)) b = i; }); return b; };
+  const nearT = x => x > 10000 ? GW_TOT.length - 1 : near(GW_TOT.slice(0, -1), x);
+  const WH = {}, mod = { days: 1, total: 0, daily: 2 }; let clk = 3;
+  const wheel = (el, vals, onUser) => {
+    el.innerHTML = '<div class="pad"></div>' + vals.map(v => `<div class="${v === 0 || (vals === GW_DAYS && v === 365) ? "rest" : v === Infinity ? "infi" : ""}">${lab(v, vals === GW_DAYS)}</div>`).join("") + '<div class="pad"></div>';
+    const its = $$(":scope > div:not(.pad)", el), w = { el, vals, i: -1, user: false }; let t;
+    w.mark = i => { if (i === w.i) return; if (w.i >= 0) its[w.i].classList.remove("cur"); its[i].classList.add("cur"); w.i = i; };
+    w.set = (i, flash) => { w.user = false; el.scrollTop = i * GW_H; w.mark(i); if (flash) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } };
+    const touch = () => { w.user = true; }; ["pointerdown", "touchstart", "wheel"].forEach(e => el.addEventListener(e, touch, { passive: true }));
+    el.addEventListener("scroll", () => { const i = Math.max(0, Math.min(vals.length - 1, Math.round(el.scrollTop / GW_H))); if (i !== w.i) { w.mark(i); if (w.user) { try { navigator.vibrate?.(3); } catch {} } } clearTimeout(t); t = setTimeout(() => { if (w.user) { w.user = false; onUser(w); } }, 140); }, { passive: true });
+    its.forEach((d, j) => { d.onclick = () => { w.user = true; el.scrollTo({ top: j * GW_H, behavior: "smooth" }); }; });
+    return w;
+  };
+  const dim = () => { const d = GW_DAILY[WH.daily.i], sp = d === 0 || d === Infinity; WH.days.el.classList.toggle("off", sp); WH.total.el.classList.toggle("off", d === 0); };
+  const changed = k => { mod[k] = clk++; const d = GW_DAILY[WH.daily.i], tt = GW_TOT[WH.total.i], dy = GW_DAYS[WH.days.i];
+    if (k === "daily" && d === Infinity) { WH.total.set(GW_TOT.length - 1, true); return dim(); }
+    if (k === "total" && tt === Infinity) { WH.daily.set(GW_DAILY.length - 1, true); return dim(); }
+    if (d === 0) return dim();
+    const others = ["days", "daily", "total"].filter(x => x !== k), tgt = mod[others[0]] < mod[others[1]] ? others[0] : others[1];
+    if (d === Infinity && tgt !== "daily") return dim();
+    if (tt === Infinity) { WH.total.set(nearT(dy * d), true); return dim(); }
+    if (tgt === "total") WH.total.set(nearT(dy * d), true);
+    else if (tgt === "days") WH.days.set(near(GW_DAYS, tt / d), true);
+    else { const v = Math.max(5, Math.min(200, Math.round(tt / dy / 5) * 5)); WH.daily.set(GW_DAILY.indexOf(v), true); }
+    dim(); };
+  const col = k => $(`.gd-col[data-k="${k}"]`, m);
+  WH.days = wheel(col("days"), GW_DAYS, () => changed("days"));
+  WH.daily = wheel(col("daily"), GW_DAILY, () => changed("daily"));
+  WH.total = wheel(col("total"), GW_TOT, () => changed("total"));
+  const c0 = conf(), goal = goDaily(c0), gDays = c0.goDays > 0 ? c0.goDays : 28;
+  const k0 = GW_DAILY.indexOf(goal);
+  WH.daily.set(k0 < 0 ? near(GW_DAILY.slice(0, -1), goal) : k0); WH.days.set(near(GW_DAYS, gDays));
+  WH.total.set(goal === Infinity ? GW_TOT.length - 1 : goal === 0 ? 0 : nearT(gDays * goal)); dim();
   requestAnimationFrame(() => m.classList.add("on"));
   let rel = null, shut = false;
   const close = (v, popped) => { if (shut) return; shut = true; m.classList.remove("on"); setTimeout(() => m.remove(), 280); if (!popped) rel?.();
-    if (v != null && v !== (conf().goDaily ?? 20)) { setConf({ goDaily: v }); if (view.name === "home") homeView(view.gen); } };
+    if (v) { setConf(v); if (view.name === "home") homeView(view.gen); } };
   rel = trackSheet(() => close(null, true));
   chEntryBind(m, close);
   m.onclick = e => { if (e.target === m) close(null); };
-  $(".gd-ok", m).onclick = () => { sfx("click"); close(vals[bl]); };
+  $(".gd-ok", m).onclick = () => { sfx("click"); const d = GW_DAILY[WH.daily.i]; close({ goDaily: d === Infinity ? -1 : d, goDays: GW_DAYS[WH.days.i] }); };
 }
 // 「学新词」横条左边的设置图标：底部弹层「刷题模式设置」（学习强度、学新词难度，和学习计划页同样的设置）
 function goSetSheet() {
