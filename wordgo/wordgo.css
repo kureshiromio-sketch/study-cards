@@ -966,3 +966,14 @@ html[data-theme="dark"] .go-sent b { color: #8CC8FF; }
 .go-end-row .rl-s { flex: 1; }
 .go-end-row.off { opacity: .4; }
 .go-end-row.off b { text-decoration: line-through; }
+/* 单词go 一组做完：答对数 / 题数（答对数绿色）；错词一行一个：序号、单词、释义靠右 */
+.go-score .go-frac { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.go-score .go-ok { color: #1FA971; }
+.go-score .go-sl, .go-score .go-all { font-size: 40px; font-weight: 800; color: var(--muted); }
+html[data-theme="dark"] .go-score .go-ok { color: #4CD89A; }
+.go-bad-h { font-size: 14px; margin: 4px 4px 6px; }
+.go-list .rl-row { flex-direction: row; align-items: center; gap: 10px; padding: 9px 0; }
+.go-list .go-i { flex: none; width: 1.6em; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.go-list .rl-w { flex: none; max-width: 48%; }
+.go-list .rl-w b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.go-list .rl-s { flex: 1; min-width: 0; text-align: right; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
