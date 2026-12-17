@@ -3524,20 +3524,20 @@ function goSummary() {
   const rm = G.phase === "edge" && est?.go && G.evalN && b && curLang !== "ja" && G.shownEval !== G.evalN; // 刚重新估过：提示按结果去除当前词书里大概率认识的词
   if (rm) { G.shownEval = G.evalN; goSave(); }
   wantSentences(bad); topUp();
-  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<button class="rl-row" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span></button>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="go-acts rl-nav">${bad.length ? `<button id="go-cards" class="big">${$t("goSummary.k0h7mk")}</button><button id="go-next" class="ghost">${$t("goSummary.k0jz65")}</button>` : `<button id="go-next" class="big">${$t("goSummary.k0jz65")}</button>`}<button id="go-home" class="ghost">${$t("goSummary.k08893")}</button></div>`;
+  V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    ${bad.length ? `<div class="go-bad-h muted">${$t("goSummary.k1ote3", { length: bad.length })}</div><div class="card rl-card go-list">${bad.map((w, i) => `<button class="rl-row" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b></span><span class="rl-s muted">${esc(shortMean(entry(w)))}</span></button>`).join("")}</div>` : `<div class="card center">${$t("goSummary.k05iof")}</div>`}\n    <div class="go-acts rl-nav"><button id="go-next" class="big">${$t("goSummary.k0vcbb")}</button></div>`;
   doneBurst($(".done-num"), ok); // 只数绿色的答对数
   V().onclick = ev => { const r = ev.target.closest(".rl-row"); if (r) openWordSheet(r); };
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
-  $("#go-next").onclick = () => { sfx("click"); nextGrp(); };
-  $("#go-home").onclick = () => { sfx("click"); goEndList(); };
+  // 只留「继续」（创始人 2026-12-17）：有错词先逐张看单词卡（右上角可跳过），再进下一组；要结束点左上角返回 → 错题清单
+  $("#go-next").onclick = () => { sfx("click"); if (bad.length) { V().onclick = null; goCards(bad, 0, nextGrp); } else nextGrp(); };
+  goBackToEnd();
   $("#go-rm")?.addEventListener("click", () => { location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
-  $("#go-cards")?.addEventListener("click", () => { V().onclick = null; goCards(bad, 0, nextGrp); });
 }
 // 结束：列出这次刷过的所有错题（创始人 2026-12-17）。做错时已经加进单词本，默认全部留着；点 × 把不要的从单词本去除（↺ 再加回）
 function goEndList() {
   const G = go; const ws = Object.keys(G.endW || {}).filter(w => entry(w));
   if (!ws.length) { G.endW = {}; goSave(); goBack("#/"); return; }
-  document.body.classList.add("studying"); window.scrollTo(0, 0);
+  document.body.classList.add("studying"); window.scrollTo(0, 0); setTop("#/");
   const on = w => !!vocabCardOf(w);
   const draw = () => {
     const left = ws.filter(on);
@@ -3549,16 +3549,16 @@ function goEndList() {
   draw();
 }
 // 错词逐个看单词卡（同学习段的卡片）
+// 一组做完页、错词卡上的左上角返回：结束这次单词go，列出错题清单
+function goBackToEnd() { const b = $("#back"); if (b) b.onclick = () => { sfx("click"); goEndList(); }; }
 function goCards(ws, i, then) {
   const w = ws[i], n = ws.length, last = i === n - 1;
   urgentSentences(w); topUp(); genNotes(ws.slice(i, i + 4));
-  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("goCards.k0lu2y")}</span><span class="muted">${i + 1} / ${n}</span></div>
-    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>
-    <div class="card word-card study-card">${wordCardHTML(w)}</div>
-    <div class="nav-space"></div>
-    <div class="study-nav"><div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("goCards.k0jz65") : $t("showStudy.k0keuq")}">${last ? $t("goCards.k0jz65") : ICON.next}</button></div></div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("goCards.k0lu2y")}</span><span class="muted">${i + 1} / ${n}</span><button id="go-skip" class="ghost small go-skip">${$t("goCards.k0gce9")}</button></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav"><div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("goCards.k0jz65") : $t("showStudy.k0keuq")}">${last ? $t("goCards.k0jz65") : ICON.next}</button></div></div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => { if (i) { slideIn = "prev"; goCards(ws, i - 1, then); } };
+  $("#go-skip").onclick = () => { sfx("click"); then(); }; // 跳过剩下的单词卡，直接下一组
+  goBackToEnd();
   $("#st-next").onclick = () => { sfx("click"); if (last) then(); else { slideIn = "next"; goCards(ws, i + 1, then); } };
   if (slideIn) { $(".study-card").classList.add("in-" + slideIn); slideIn = ""; }
   bindVbBtn(w);
