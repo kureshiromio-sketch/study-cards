@@ -118,11 +118,11 @@ export default {
   // wordgo.js:1024
   "paintGen.k0ytef": "例句生成失败：",
   // wordgo.js:1041
-  "VB.k0d9f3": "单词本",
+  "VB.k0d9f3": "学习中",
   // wordgo.js:1041
-  "VB.k0w7hn": "日语单词本",
+  "VB.k0w7hn": "学习中（日语）",
   // wordgo.js:1041
-  "VB.k0yt9d": "韩语单词本",
+  "VB.k0yt9d": "学习中（韩语）",
   // wordgo.js:1051
   "TAGS_KO.k01vd2": "初级",
   // wordgo.js:1051
@@ -148,25 +148,25 @@ export default {
   // wordgo.js:1076
   "books.k1x8xa": "常用 {p} 词",
   // wordgo.js:1078
-  "books.k09abj": "我的单词本",
+  "books.k09abj": "学习中",
   // wordgo.js:1129
-  "addToVocabBook.k1wtxu": "已在单词本",
+  "addToVocabBook.k1wtxu": "已在学习中",
   // wordgo.js:1131
   "addToVocabBook.k1xf8m": "词汇",
   // wordgo.js:1133
-  "addToVocabBook.k1q7or": "已自动加入单词本",
+  "addToVocabBook.k1q7or": "已自动加入学习中",
   // wordgo.js:1133
-  "addToVocabBook.k155jm": "已加入单词本",
+  "addToVocabBook.k155jm": "已加入学习中",
   // wordgo.js:1136
-  "vbBtn.k1sx1p": "移出单词本",
+  "vbBtn.k1sx1p": "移出学习中",
   // wordgo.js:1136
-  "vbBtn.k0bfj8": "加入单词本",
+  "vbBtn.k0bfj8": "加入学习中",
   // wordgo.js:1141
-  "onclick.k101da": "已移出单词本",
+  "onclick.k101da": "已移出学习中",
   // wordgo.js:1143
-  "onclick.k1sx1p": "移出单词本",
+  "onclick.k1sx1p": "移出学习中",
   // wordgo.js:1143
-  "onclick.k0bfj8": "加入单词本",
+  "onclick.k0bfj8": "加入学习中",
   // wordgo.js:1282
   "QTYPES.k01j4x": "选择释义",
   // wordgo.js:1299
@@ -256,7 +256,7 @@ export default {
   // wordgo.js:1507
   "homeView.k15d0j": "总数 <b>{total}</b>",
   // wordgo.js:1507
-  "homeView.k04c2m": "学习中 <b>{learning}</b>",
+  "homeView.k04c2m": "在学 <b>{learning}</b>",
   // wordgo.js:1507
   "homeView.k0yfeo": "已掌握 <b>{mastered}</b>",
   // wordgo.js:1507
@@ -282,7 +282,7 @@ export default {
   // wordgo.js:1590
   "LIST_TITLE.k0jc8l": "总数",
   // wordgo.js:1590
-  "LIST_TITLE.k1emap": "学习中",
+  "LIST_TITLE.k1emap": "在学",
   // wordgo.js:1590
   "LIST_TITLE.k1mc8y": "已掌握",
   // wordgo.js:1590
@@ -606,9 +606,9 @@ export default {
   // wordgo.js:1990
   "VT_PAGES.k1b70m": "日常交流基本没有障碍",
   // wordgo.js:1990
-  "VT_PAGES.k0mjgl": "＋ 加入单词本",
+  "VT_PAGES.k0mjgl": "＋ 加入学习中",
   // wordgo.js:1991
-  "VT_PAGES.k1vhjr": "作答情况：各词频段的题数和正确率，可查看每个词，答错和没有把握的词可一键加入单词本。",
+  "VT_PAGES.k1vhjr": "作答情况：各词频段的题数和正确率，可查看每个词，答错和没有把握的词可一键加入学习中。",
   // wordgo.js:1991
   "VT_PAGES.k072dw": "词汇量：附水平解读，包括能做到什么、对应的学段和考试、相当于母语者的水平。",
   // wordgo.js:1991
@@ -712,13 +712,13 @@ export default {
   // wordgo.js:2353
   "answersView.k0s9uu": "这次测试没有作答记录",
   // wordgo.js:2354
-  "answersView.k1k078": "把答错和不认识的词加入单词本（{length} 个）",
+  "answersView.k1k078": "把答错和不认识的词加入学习中（{length} 个）",
   // wordgo.js:2351
   "answersView.k04nmr": "下一步",
   // wordgo.js:2360
   "answersView.k0usw3": "已加入 {n} 个",
   // wordgo.js:2361
-  "answersView.k1sx1p": "移出单词本",
+  "answersView.k1sx1p": "移出学习中",
   // wordgo.js:2368
   "testLabel.k0wfde": "旧版测试",
   // wordgo.js:2372
@@ -1012,7 +1012,7 @@ export default {
   // wordgo.js:2575
   "booksView.k1yb2s": "全选",
   // wordgo.js:2575
-  "booksView.k0j3zr": "移出单词本（{size}）",
+  "booksView.k0j3zr": "移出学习中（{size}）",
   // wordgo.js:2578
   "booksView.k0s0ym": "显示全部释义",
   // wordgo.js:2578
@@ -1022,7 +1022,7 @@ export default {
   // wordgo.js:2579
   "booksView.k0aj4g": "（无释义）",
   // wordgo.js:2586
-  "onclick.k06k1m": "确定将选中的 {size} 个单词移出单词本？",
+  "onclick.k06k1m": "确定将选中的 {size} 个单词移出学习中？",
   // wordgo.js:2586
   "onclick.k0ycmy": "移出",
   // wordgo.js:2590
@@ -1082,7 +1082,7 @@ export default {
   // wordgo.js:2865
   "row.k15d0j": "总数 <b>{total}</b>",
   // wordgo.js:2865
-  "row.k04c2m": "学习中 <b>{learning}</b>",
+  "row.k04c2m": "在学 <b>{learning}</b>",
   // wordgo.js:2865
   "row.k0yfeo": "已掌握 <b>{mastered}</b>",
   // wordgo.js:2865
@@ -1128,7 +1128,7 @@ export default {
   // wordgo.js:2904
   "STATUS_NAME.k15y4i": "未学习",
   // wordgo.js:2904
-  "STATUS_NAME.k1emap": "学习中",
+  "STATUS_NAME.k1emap": "在学",
   // wordgo.js:2904
   "STATUS_NAME.k0y3xx": "待复习",
   // wordgo.js:2904
@@ -1140,7 +1140,7 @@ export default {
   // wordgo.js:2905
   "GROUPS.k15y4i": "未学习",
   // wordgo.js:2905
-  "GROUPS.k1emap": "学习中",
+  "GROUPS.k1emap": "在学",
   // wordgo.js:2905
   "GROUPS.k1mc8y": "已掌握",
   // wordgo.js:2905
@@ -1478,7 +1478,7 @@ export default {
   // index.html
   "index.k1kdo4": "学习",
   // index.html
-  "index.k0d9f3": "单词本",
+  "index.k0d9f3": "学习中",
   // index.html
   "index.k1vmub": "设置",
   // index.html
@@ -1528,5 +1528,5 @@ export default {
   // wordgo.js:3493
   "draw.k08cfj": "完成",
   // wordgo.js:3498
-  "onclick.k19f7g": "已加入单词本 {n} 个",
+  "onclick.k19f7g": "已加入学习中 {n} 个",
 };
