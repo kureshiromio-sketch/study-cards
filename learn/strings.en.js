@@ -74,8 +74,6 @@ export default {
   "inputHTML.k04hqu": "Debit",
   // learn.js:420
   "inputHTML.k1g2ei": "Credit",
-  // learn.js:421
-  "inputHTML.k05bd7": "＋ Add row",
   // learn.js:428
   "inputHTML.k1wgqs": "Show answer",
   // learn.js:433
@@ -92,8 +90,6 @@ export default {
   "head.k1u2ph": "Self-graded: correct",
   // learn.js:441
   "head.k1c1xf": "Correct",
-  // learn.js:441
-  "head.k0voa4": "△ Partially correct ({p}%)",
   // learn.js:441
   "head.k17oqe": "Self-graded: incorrect",
   // learn.js:441
@@ -218,8 +214,6 @@ export default {
   "pg.k164km": "Next chapter: {title} ›",
   // learn.js:731
   "pg.k0aqli": "Back to chapters",
-  // learn.js:732
-  "pg.k0p4af": "＋ Add lesson",
   // learn.js:732
   "pg.k14mv3": "Edit chapter practice",
   // learn.js:732
@@ -389,19 +383,11 @@ export default {
   // learn.js:1018
   "pg.k0ddq7": "View lesson",
   // learn.js:1023
-  "pg.k0yvd2": "★ In favorites",
-  // learn.js:1023
-  "pg.k0dw3t": "☆ Add to favorites",
-  // learn.js:1023
   "pg.k0ycmy": "Remove",
   // learn.js:1024
   "pg.k169q7": "No favorites yet",
   // learn.js:1024
   "pg.k0yyfm": "No mistakes yet",
-  // learn.js:1026
-  "onclick.k0yvd2": "★ In favorites",
-  // learn.js:1026
-  "onclick.k0dw3t": "☆ Add to favorites",
   // learn.js:1039
   "projectMenuView.k155wd": "Course settings",
   // learn.js:1041
@@ -540,8 +526,6 @@ export default {
   "editorPage.k08arn": "You have unsaved changes. The draft will be kept on this device.",
   // learn.js:1198
   "pg.k0k0hc": {"one":"{label} ({length} question)","other":"{label} ({length} questions)","_n":"length"},
-  // learn.js:1198
-  "pg.k1cvsd": "＋ Add question",
   // learn.js:1198
   "pg.k1wttq": "Discard",
   // learn.js:1214
@@ -1114,4 +1098,20 @@ export default {
   "draw.k1np5i": {"one":"Estimated about {calls} request","other":"Estimated about {calls} requests","_n":"calls"},
   // learn.js:1576
   "use.k0tfo2": {"one":"Estimated about {calls} request (billed by actual usage).","other":"Estimated about {calls} requests (billed by actual usage).","_n":"calls"},
+  // learn.js:433
+  "inputHTML.k1t8co": "{plus}Add row",
+  // learn.js:452
+  "head.k14jst": "{tri} Partially correct ({p}%)",
+  // learn.js:743
+  "pg.k1ud6k": "{plus}Add lesson",
+  // learn.js:992
+  "pg.k041h0": "{starOn1}In favorites",
+  // learn.js:992
+  "pg.k0wn55": "{star1}Add to favorites",
+  // learn.js:995
+  "onclick.k041h0": "{starOn1}In favorites",
+  // learn.js:995
+  "onclick.k0wn55": "{star1}Add to favorites",
+  // learn.js:1133
+  "pg.k0edw0": "{plus}Add question",
 };
