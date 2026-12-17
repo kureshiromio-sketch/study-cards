@@ -23,6 +23,8 @@ jobs:
   build:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
+    outputs:
+      demo: ${{ steps.built.outputs.demo }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: main, path: main }
@@ -45,6 +47,10 @@ jobs:
           pip install --quiet pillow
           node main/tools/demo/build-site.mjs --main main --demo demo --out-demo _demo
           mv _demo _site/demo
+      - name: 记下这次 Demo 的提交（部署后核对用）
+        id: built
+        run: |
+          if [ -f _site/demo/versions.json ]; then echo "demo=$(node -p 'require("./_site/demo/versions.json").commit')" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
   deploy:
@@ -53,6 +59,38 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    # GitHub Pages 偶尔报部署成功、网站却没换上新内容（2026-12-17 两次 Demo 更新）。所以部署后到网站上核对 Demo 的
+    # versions.json 里的提交，没换上就重新部署，最多 3 次，仍不对就让这次运行失败（标红）。
+    # 部署编号（pages_build_version，deploy-pages 取 GITHUB_SHA）原来每次都是 main 的提交号，Demo 更新时不变；改成每次不同。
+    env:
+      EXPECT: ${{ needs.build.outputs.demo }}
+      URL: https://kureshiromio-sketch.github.io/study-cards/demo/versions.json
+      CHECK: |
+        [ -z "$EXPECT" ] && { echo "这次没有 Demo 版，不核对"; exit 0; }
+        for i in $(seq 1 12); do
+          got=$(curl -fsS -H 'Cache-Control: no-cache' "$URL?t=$(date +%s%N)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).commit||"")}catch{console.log("")}})' || true)
+          [ "$got" = "$EXPECT" ] && { echo "线上 Demo 已是 $EXPECT"; exit 0; }
+          echo "第 $i 次核对：线上 ${got:-读不到}，应为 $EXPECT"; sleep 10
+        done
+        exit 1
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+        env: { GITHUB_SHA: "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-1" }
+      - id: check1
+        continue-on-error: true
+        run: bash -c "$CHECK"
+      - id: deploy2
+        if: steps.check1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        env: { GITHUB_SHA: "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-2" }
+      - id: check2
+        if: steps.check1.outcome == 'failure'
+        continue-on-error: true
+        run: bash -c "$CHECK"
+      - id: deploy3
+        if: steps.check2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        env: { GITHUB_SHA: "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-3" }
+      - if: steps.check2.outcome == 'failure'
+        run: bash -c "$CHECK"
