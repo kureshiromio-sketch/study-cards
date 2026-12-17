@@ -981,3 +981,7 @@ html[data-theme="dark"] .go-score .go-ok { color: #4CD89A; }
 .go-list .rl-w b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .go-list .rl-s { flex: 1; min-width: 0; text-align: right; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta-row .go-skip { margin: 0 0 0 auto; min-height: 30px; padding: 2px 14px; font-size: 13px; width: auto; }
+.bookrow:has(.bk-prog) { flex-wrap: wrap; }
+.bookrow .bk-prog { flex: 0 0 100%; margin: 10px 0 0; height: 6px; border-radius: 3px; }
+.bookrow .stats.bk-st { display: flex; gap: 28px; }
+.bookrow .stats.bk-st > span { white-space: nowrap; }

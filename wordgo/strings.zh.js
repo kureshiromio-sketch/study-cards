@@ -130,17 +130,17 @@ export default {
   // wordgo.js:1051
   "TAGS_KO.k01gmd": "高级",
   // wordgo.js:1060
-  "FAM_STAGES.k1oty7": "基础",
+  "FAM_STAGES.k1oty7": "A",
   // wordgo.js:1060
-  "FAM_STAGES.k1gwn8": "进阶",
+  "FAM_STAGES.k1gwn8": "B",
   // wordgo.js:1060
-  "FAM_STAGES.k15ufc": "高阶",
+  "FAM_STAGES.k15ufc": "C",
   // wordgo.js:1060
-  "FAM_STAGES.k02nk1": "超高手",
+  "FAM_STAGES.k02nk1": "D",
   // wordgo.js:1061
-  "top.k127k4": "{st}阶段 {p}",
+  "top.k127k4": "{st}{p}",
   // wordgo.js:1061
-  "top.k1kdh6": "{st}阶段",
+  "top.k1kdh6": "{st}",
   // wordgo.js:1061
   "top.k1qfrr": "词频第 {p}–{p2} 个词族",
   // wordgo.js:1075
@@ -1072,15 +1072,7 @@ export default {
   // wordgo.js:2861
   "lexView.k17b8o": "选择词库",
   // wordgo.js:2865
-  "row.k15d0j": "总数 <b>{total}</b>",
-  // wordgo.js:2865
-  "row.k04c2m": "在学 <b>{learning}</b>",
-  // wordgo.js:2865
   "row.k0yfeo": "已掌握 <b>{mastered}</b>",
-  // wordgo.js:2865
-  "row.k0mct1": "未学习 <b>{p}</b>",
-  // wordgo.js:2867
-  "row.k06559": "已去除 <b>{removed}</b>",
   // wordgo.js:2868
   "row.k0kr2h": "使用中",
   // wordgo.js:2868
@@ -1092,9 +1084,7 @@ export default {
   // wordgo.js:2876
   "lexView.k1cj30": "当前词库",
   // wordgo.js:2877
-  "list.k0czrv": "阶段",
-  // wordgo.js:2877
-  "lexView.k1kdh6": "{st}阶段",
+  "lexView.k1kdh6": "{st}",
   // wordgo.js:2877
   "lexView.k1dxvd": "按 BNC/COCA 词族表（Nation, 2017）的词频排列，一个词族一张卡",
   // wordgo.js:2878
@@ -1553,4 +1543,6 @@ export default {
   "goSummary.k0vcbb": "继续",
   // wordgo.js:3557
   "goCards.k0gce9": "跳过",
+  // wordgo.js:2862
+  "row.k0kt0z": "未学 / 总数 <b>{p} / {total}</b>",
 };
