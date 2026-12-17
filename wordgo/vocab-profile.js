@@ -10,7 +10,7 @@
 //        { v:1, words:[词], at }。整条记录以最后一次操作为准（和其他 kind 一样按 updated_at 后写胜出）。
 //        去除的词不算已掌握、不进学习统计、不影响词汇量；不在词库里的词忽略。
 //   模型不会自己去除任何词（教研 #76 退回方案 A）。
-import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=0.01";
+import { ALGORITHM_VERSION, BANDS } from "./vocab-test-v2.js?v=0.02";
 
 export const KEEP_TESTS = 20; // 每种语言每种模式保留最近几次测验（当前档案不删）
 

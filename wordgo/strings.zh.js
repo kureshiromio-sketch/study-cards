@@ -243,8 +243,6 @@ export default {
   "homeView.k1gtge": "还未测试",
   // wordgo.js:1510
   "homeView.k03byy": "可信度低",
-  // wordgo.js:1511
-  "homeView.k0b8on": "重新测试",
   // wordgo.js:1513
   "homeView.k0nyr8": "按你的回答推荐",
   // wordgo.js:1507
@@ -277,10 +275,6 @@ export default {
   "homeView.k0chpg": "开始学习",
   // wordgo.js:1521
   "homeView.k0nfb8": "今日新词已达每日上限",
-  // wordgo.js:1522
-  "homeView.k0zy07": "刷词",
-  // wordgo.js:1522
-  "homeView.k0yduy": "刷词（已全部过完）",
   // wordgo.js:1590
   "LIST_TITLE.k0y3xx": "待复习",
   // wordgo.js:1590
@@ -1201,14 +1195,8 @@ export default {
   "removeView.k1ay89": "正在下载题库…",
   // wordgo.js:2974
   "eduRow.k1wbq5": "按教育体系分段",
-  // wordgo.js:2975
-  "bookBtn.k1svkw": "词库测试",
-  // wordgo.js:2975
-  "bookBtn.k1jl09": "约 {p} 分钟，结果更准确",
   // wordgo.js:2977
   "removeView.k1yvhg": "请先完成进阶测试",
-  // wordgo.js:2977
-  "removeView.k0idg1": "进阶测试",
   // wordgo.js:2983
   "removeView.k0l2g3": "暂时无法加载补充词频排名，题库外的词将保留。联网后可重新打开此页。",
   // wordgo.js:2990
@@ -1453,8 +1441,6 @@ export default {
   "settingsView.k1wm6z": "生词释义",
   // wordgo.js:3506
   "settingsView.k091cj": "单词卡片",
-  // wordgo.js:3506
-  "settingsView.k1nzwh": "重新测试词汇量",
   // wordgo.js:3524
   "onchange.k14awr": "请至少选择一种题型",
   // wordgo.js:3538
@@ -1505,4 +1491,36 @@ export default {
   "TIER_NAME.k1cezw": "均衡",
   // wordgo.js:2904
   "TIER_NAME.k11adc": "激进",
+  // wordgo.js:1505
+  "homeView.k0qfy1": "单词go",
+  // wordgo.js:2340
+  "testLabel.k0qfy1": "单词go",
+  // wordgo.js:2938
+  "removeView.k0qfy1": "单词go",
+  // wordgo.js:3372
+  "goView.k0qfy1": "单词go",
+  // wordgo.js:3401
+  "goShowItem.k1ibdn": "复习",
+  // wordgo.js:3401
+  "goShowItem.k10iej": "第 {no} 组",
+  // wordgo.js:3406
+  "goShowItem.k08893": "结束",
+  // wordgo.js:3445
+  "goSummary.k1v3k5": "词汇量已更新为 {p}",
+  // wordgo.js:3445
+  "goSummary.k0jfkn": "去除当前词书里已认识的词",
+  // wordgo.js:3446
+  "goSummary.k05iof": "本组全部答对",
+  // wordgo.js:3448
+  "goSummary.k0h7mk": "查看单词卡",
+  // wordgo.js:3448
+  "goSummary.k0jz65": "继续下一组",
+  // wordgo.js:3448
+  "goSummary.k08893": "结束",
+  // wordgo.js:3461
+  "goCards.k0lu2y": "错词",
+  // wordgo.js:3465
+  "goCards.k0jz65": "继续下一组",
+  // wordgo.js:3443
+  "goSummary.k1p73b": "第 {no} 组答对（共 {length} 题）",
 };
