@@ -33,10 +33,11 @@ const POS = { n: "n", v: "v", a: "adj" };
 const T = JSON.parse(readFileSync(new URL("data/en-test.json", root)));
 const ci = n => T.cols.indexOf(n);
 const [cW, cLv, cPos, cShort, cFrq, cBnc, cForms, cOf, cSrc, cSent, cSense, cFrame, cScope, cD1, cD2, cLeak] = ["w", "lv", "pos", "short", "frq", "bnc", "forms", "of", "src", "sent", "sense", "frame", "scope", "d1", "d2", "leak"].map(ci);
-// 题库范围（创始人 2026-12-16 定：内置词库用到的词族 + 15～25 级每级补到 200 族）。题源有 scope 列就用它；否则可用 --scope 词头列表文件（每行「词头<Tab>级别」）；都没有时不限
+// 题库范围：原来（创始人 2026-12-16 定）只出内置词库用到的词族 + 15～25 级每级补到 200 族（题源 scope 列）；--scope 词头列表文件（每行「词头<Tab>级别」）可以限范围
 const si = process.argv.indexOf("--scope");
-const scopeSet = cScope < 0 && si > 0 ? new Set(readFileSync(process.argv[si + 1], "utf8").split("\n").map(l => l.split("\t")[0].trim().toLowerCase()).filter(Boolean)) : null;
-const inScope = (head, t) => (cScope >= 0 ? !!t[cScope] : scopeSet ? scopeSet.has(head) : true);
+const scopeSet = si > 0 ? new Set(readFileSync(process.argv[si + 1], "utf8").split("\n").map(l => l.split("\t")[0].trim().toLowerCase()).filter(Boolean)) : null;
+// 创始人 2026-12-17 定：所有词都要能出题（以后别的功能也要用），不再按 scope 限范围；--scope 文件仍可用来限范围（试验用）
+const inScope = (head, t) => (scopeSet ? scopeSet.has(head) : true);
 const allowAI = process.argv.includes("--allow-ai"); // src=ai 的补写释义要教研审过才出题，默认不用
 const needSent = cSent >= 0; // 有短句列以后，没写短句的词不出题
 const trow = new Map(); for (const r of T.rows) if (!r[cOf]) trow.set(r[cW], r); for (const r of T.rows) if (r[cOf] && !trow.has(r[cOf])) trow.set(r[cOf], r);
