@@ -1092,3 +1092,94 @@ html[data-theme="dark"] .bk2 .bk-cover .fg, html[data-theme="dark"] .bks-row .bk
 .bks-row .t { flex: 1; min-width: 0; } .bks-row .t b { display: block; font-size: 16px; } .bks-row .t span { font-size: 13px; color: var(--muted); }
 .bks-chg { width: 100%; margin-top: 12px; height: 46px; min-height: 0; border-radius: 23px; }
 @media (max-width: 359px) { .bk2 .bk-cover, .bks-row .bk-cover { width: 40px; height: 40px; } .bk2 .bk-cover b, .bks-row .bk-cover b { font-size: 13px !important; } .bk-cvs { gap: 4px; } .book-head.bk2 { gap: 4px; } .bk-down { width: 22px; } .bk-learn2 { padding: 0 12px 0 10px; } }
+/* 当前词库为空（创始人 2026-12-18）：主页词库卡写「尚未选择词库」，点了去选择词库页；选择词库页「当前词库」区同样提示 */
+.book-card.bk-none { display: flex; align-items: center; justify-content: space-between; min-height: 64px; cursor: pointer; color: var(--muted); font-weight: 700; }
+.book-card.bk-none svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); }
+.book-card.bk-none:active { transform: scale(.98); }
+.lex-none { text-align: center; padding: 18px 12px; }
+/* 选择词库页分组标题：左阶段名、右词频范围（创始人 2026-12-18） */
+.section-title.st-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.section-title.st-head .st-rng { font-size: 12px; font-weight: 400; white-space: nowrap; }
+
+/* 主页「今日新词」圆环、学新词横条、每日新词目标滚轮、精准学习波次首页（创始人 2026-12-18 定稿，设计稿 主页圆环和精准学习-2026-12-18/） */
+.ht-box .ht-lrn { margin-top: 8px; font-size: 13px; color: var(--ht-s, #CFE3FB); }
+.ht-box .ht-lrn b { display: inline !important; font-size: 13px !important; font-weight: 700; letter-spacing: 0 !important; color: var(--ht-t, #fff) !important; margin: 0 3px; }
+.go-ring { flex: none; width: 80px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; color: var(--ht-t, #fff); }
+.go-ring .c { position: relative; width: 76px; height: 76px; transition: transform .2s; }
+.go-ring svg { width: 76px; height: 76px; transform: rotate(-90deg); overflow: visible; }
+.go-ring .tr { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 8; }
+.go-ring .pg { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1), stroke .3s; }
+.go-ring .n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.go-ring .n small { font-size: 12px; font-weight: 600; color: var(--ht-s, #CFE3FB); margin-left: 1px; }
+.go-ring .lb { font-size: 12px; color: var(--ht-s, #CFE3FB); font-weight: 600; }
+.go-ring.done .n { color: #2BD18A; }
+.go-ring .infr { position: absolute; inset: 0; border-radius: 50%; opacity: 0; pointer-events: none; background: conic-gradient(from 0deg, #1E90FF, #6FE7FF, #FFC531, #FF7AA8, #8B7CFF, #1E90FF); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7.5px)); filter: drop-shadow(0 0 6px rgba(111,231,255,.55)); }
+.go-ring.inf .infr { opacity: 1; animation: gr-spin 3.2s linear infinite; }
+.go-ring.inf .pg, .go-ring.inf .tr { opacity: 0; }
+.go-ring.inf .n { font-size: 22px; background: linear-gradient(90deg, #fff, #BDF4FF, #FFE08A, #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gr-shine 2.4s linear infinite; }
+@keyframes gr-spin { to { transform: rotate(360deg); } }
+@keyframes gr-shine { to { background-position: -200% 0; } }
+.go-ring.rst .pg { opacity: 0; }
+.go-ring.rst .n { font-size: 15px; color: var(--ht-s, #CFE3FB); }
+.go-ring .rip { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #2BD18A; opacity: 0; pointer-events: none; }
+.go-ring .gl { position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(circle, rgba(43,209,138,.45), rgba(43,209,138,0) 70%); opacity: 0; pointer-events: none; }
+.go-ring .cf { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 2px; pointer-events: none; opacity: 0; }
+.go-ring.pop .c { animation: gr-pop 700ms cubic-bezier(.3,1.6,.5,1); }
+.go-ring.pop .rip { animation: gr-rip 900ms ease-out 120ms; }
+.go-ring.pop .n { animation: gr-npop 600ms cubic-bezier(.3,1.6,.5,1) 200ms both; }
+.go-ring.pop .gl { animation: gr-gl 1200ms ease-out; }
+@keyframes gr-pop { 0% { transform: scale(1); } 35% { transform: scale(1.16); } 100% { transform: scale(1); } }
+@keyframes gr-rip { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes gr-npop { 0% { transform: scale(.6); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes gr-gl { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .go-ring.inf .infr, .go-ring.inf .n, .go-ring.pop .c, .go-ring.pop .rip, .go-ring.pop .n, .go-ring.pop .gl { animation: none; } }
+/* 学新词横条：左设置图标、中间「学新词」、右 GO；达标 / 休息时整条变灰（设置图标仍可点） */
+.go-main { position: relative; min-height: 66px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.go-main .go-set { flex: none; width: 40px; height: 40px; margin: -3px 0 -3px -6px; border-radius: 50%; display: grid; place-items: center; color: #1F7AE0; transition: transform .12s, background .12s; position: relative; z-index: 1; }
+.go-main .go-set svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+.go-main .go-set:active { transform: scale(.9); background: #E8F2FF; }
+.go-main .go-tx { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+.go-main .go-ic { margin-left: auto; }
+.go-main.off { border-color: #D6E0EE; color: #8A9AB8; box-shadow: none; background: #F7F9FD; cursor: default; }
+.go-main.off .go-ic { background: #EDF1F7; color: #9AA8C0; }
+.go-main.off .go-set { color: #9AA8C0; }
+html[data-theme="dark"] .go-main .go-set { color: #8CC8FF; }
+html[data-theme="dark"] .go-main.off { border-color: #2A3B5C; color: #6F82A8; background: #16264A; }
+html[data-theme="dark"] .go-main.off .go-ic, html[data-theme="dark"] .go-main.off .go-set { background: transparent; color: #5E7099; }
+/* 底部弹层：每日新词目标滚轮、刷题模式设置 */
+.gd-mask { position: fixed; inset: 0; z-index: 60; background: rgba(11,31,77,.35); opacity: 0; transition: opacity .2s; }
+.gd-mask.on { opacity: 1; }
+.gd-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; background: var(--card, #fff); border-radius: 22px 22px 0 0; padding: 10px 16px calc(24px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+.gd-mask.on .gd-sheet { transform: none; }
+.gd-bar { width: 36px; height: 4px; border-radius: 2px; background: var(--line, #D6E7FB); margin: 0 auto 12px; }
+.gd-t { font-weight: 700; margin: 0 4px 12px; }
+.gd-l { font-size: 14px; color: var(--c-sub, #3B5A8C); margin: 14px 4px 8px; }
+.gd-seg + .gd-seg { margin-top: 8px; }
+.gd-w { position: relative; height: 280px; margin: 0 -16px; }
+.gd-band { position: absolute; left: 0; right: 0; top: 112px; height: 56px; background: #EAF4FF; pointer-events: none; }
+html[data-theme="dark"] .gd-band { background: rgba(143,184,255,.12); }
+.gd-col { position: absolute; inset: 0; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.gd-col::-webkit-scrollbar { display: none; }
+.gd-col > div { height: 56px; line-height: 56px; text-align: center; font-size: 22px; color: #A7B3C9; scroll-snap-align: center; font-variant-numeric: tabular-nums; transition: color .1s, font-size .1s; }
+.gd-col > div.cur { font-size: 30px; font-weight: 700; color: var(--ink, #002366); }
+html[data-theme="dark"] .gd-col > div.cur { color: #EAF4FF; }
+.gd-col > .pad { height: 112px; scroll-snap-align: none; }
+.gd-col .rest { font-size: 18px; } .gd-col .rest.cur { font-size: 24px; }
+.gd-col .infi { font-size: 30px; } .gd-col .infi.cur { font-size: 40px; }
+.gd-ok { display: block; width: 100%; margin-top: 14px; font-size: 17px; font-weight: 700; height: 52px; border: 0; border-radius: 26px; background: #1E90FF; color: #fff; }
+/* 精准学习波次首页 */
+.wv-t { padding: 4px 2px 6px; } .wv-t b { display: block; font-size: 20px; font-weight: 800; }
+.wv-dots { display: flex; gap: 5px; margin: 6px 0 12px; }
+.wv-dots i { flex: 1; height: 6px; border-radius: 3px; background: #DCEBFF; }
+.wv-dots i.d { background: #7CBCFF; } .wv-dots i.c { background: #1E90FF; } .wv-dots i.last { flex: 1.4; }
+html[data-theme="dark"] .wv-dots i { background: #1B3566; } html[data-theme="dark"] .wv-dots i.d { background: #3F6FB8; }
+.card.wv-list { padding: 4px 14px 4px 0; }
+.wv-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line, #D6E7FB); cursor: pointer; }
+.wv-row:last-child { border-bottom: 0; }
+.wv-i { flex: none; align-self: stretch; width: 2.6em; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--line, #D6E7FB); font-size: 12px; color: var(--c-sub, #3B5A8C); font-variant-numeric: tabular-nums; }
+.wv-w { flex: none; max-width: 48%; font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.wv-w .fq { font-size: 11px; font-weight: 700; color: #0F52BA; background: rgba(20,80,200,.07); border-radius: 5px; padding: 1px 5px; }
+html[data-theme="dark"] .wv-w .fq { color: #8FB8FF; background: rgba(143,184,255,.12); }
+.wv-m { flex: 1; text-align: right; font-size: 13px; color: var(--c-sub, #3B5A8C); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.study-nav.wv-acts { display: flex; gap: 10px; }
+.study-nav.wv-acts button { flex: 1; height: 50px; border-radius: 25px; font-size: 17px; font-weight: 700; margin: 0; }

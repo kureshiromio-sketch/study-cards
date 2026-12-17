@@ -241,8 +241,6 @@ export default {
   "homeView.k191z2": "词汇量",
   // wordgo.js:1509
   "homeView.k1gtge": "还未测试",
-  // wordgo.js:1510
-  "homeView.k03byy": "可信度低",
   // wordgo.js:1507
   "homeView.k15d0j": "总数 <b>{total}</b>",
   // wordgo.js:1507
@@ -1055,18 +1053,12 @@ export default {
   "wordView.k0524r": "✓ 标记为已掌握",
   // wordgo.js:2861
   "lexView.k17b8o": "选择词库",
-  // wordgo.js:2868
-  "row.k0kr2h": "使用中",
-  // wordgo.js:2868
-  "row.k0qlsw": "选择",
   // wordgo.js:2875
   "lexView.k0nyhs": "考试背单词",
   // wordgo.js:2875
   "lexView.k15cib": "词频背单词",
   // wordgo.js:2876
   "lexView.k1cj30": "当前词库",
-  // wordgo.js:2877
-  "lexView.k1kdh6": "{st}阶段",
   // wordgo.js:2877
   "lexView.k1dxvd": "按 BNC/COCA 词族表（Nation, 2017）的词频排列，一个词族一张卡",
   // wordgo.js:2878
@@ -1455,8 +1447,6 @@ export default {
   "TIER_NAME.k1cezw": "均衡",
   // wordgo.js:2904
   "TIER_NAME.k11adc": "激进",
-  // wordgo.js:1505
-  "homeView.k0qfy1": "单词go",
   // wordgo.js:2340
   "testLabel.k0qfy1": "单词go",
   // wordgo.js:2938
@@ -1568,8 +1558,6 @@ export default {
   // wordgo.js:1534
   "openBooksBox.k11c1v": "已选择的词库",
   // wordgo.js:1534
-  "openBooksBox.k1t5ig": "未学 {p} / {total}",
-  // wordgo.js:1534
   "openBooksBox.k0t3v0": "更换词库",
   // wordgo.js:1568
   "homeView.k0gy2z": "每轮",
@@ -1585,4 +1573,56 @@ export default {
   "editRound.k0r7xf": "确定",
   // wordgo.js:1783
   "okC.k0gqby": "请输入 5～50",
+  // wordgo.js:1569
+  "homeView.k0m2bg": "尚未选择词库",
+  // wordgo.js:2962
+  "lexView.k0m2bg": "尚未选择词库",
+  // wordgo.js:1535
+  "openBooksBox.k0rrsz": "已学 {p} / {total}",
+  // wordgo.js:3175
+  "showRoundList.k16g70": "今日错词练习",
+  // wordgo.js:3175
+  "showRoundList.k0f8uz": "第 {wave} 组",
+  // wordgo.js:3175
+  "showRoundList.k1wv3x": "{length} 个",
+  // wordgo.js:3176
+  "showRoundList.k1kdo4": "学习",
+  // wordgo.js:3176
+  "showRoundList.k0tqxl": "做题",
+  // wordgo.js:3595
+  "goView.k0yz97": "今日新词已完成",
+  // wordgo.js:3660
+  "goSummary.k04nmr": "下一步",
+  // wordgo.js:1547
+  "goRingHTML.k1bhrd": "今日新词",
+  // wordgo.js:1550
+  "goRingHTML.k1b9fz": "每日新词目标",
+  // wordgo.js:1550
+  "goRingHTML.k1rn0z": "休息",
+  // wordgo.js:1573
+  "goDailySheet.k1b9fz": "每日新词目标",
+  // wordgo.js:1573
+  "goDailySheet.k04gr6": "暂时休息",
+  // wordgo.js:1573
+  "goDailySheet.k0r7xf": "确定",
+  // wordgo.js:1592
+  "goSetSheet.k1dof0": "刷题模式设置",
+  // wordgo.js:1643
+  "homeView.k0ioe8": "已学 <b>{p}</b> 生词",
+  // wordgo.js:1643
+  "homeView.k1dof0": "刷题模式设置",
+  // wordgo.js:1643
+  "homeView.k0obf3": "学新词",
+  // wordgo.js:3247
+  "CN_NUM.k08wa5": "一二三四五六七八九十",
+  // wordgo.js:3248
+  "cnNum.k1ih9k": "十",
+  // wordgo.js:3255
+  "showWaveList.k0lbgg": "总复习",
+  // wordgo.js:3255
+  "showWaveList.k1g0az": "第{wave}波",
+  // wordgo.js:3255
+  "showWaveList.k1kdo4": "学习",
+  // wordgo.js:3255
+  "showWaveList.k0tqxl": "做题",
 };

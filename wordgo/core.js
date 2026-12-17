@@ -173,6 +173,9 @@ export function estimate(T) {
 
 // ---------- 间隔复习（简化 SM-2）----------
 export const DAY = 86400000;
+export const REV_NODES = [1, 2, 4, 7, 15, 30];
+// 旧记录（按倍数算的间隔）换成节点：间隔落在哪一段就算到哪一节点
+export const stageOf = iv => { for (let i = 1; i < REV_NODES.length; i++) if ((iv || 0) <= REV_NODES[i] - REV_NODES[i - 1]) return i; return REV_NODES.length - 1; };
 export function nextProg(p0, g, now) { // g: 1 不会/答错  2 模糊  3 认识/答对
   const p = Object.assign({ n: 0, iv: 0, ef: 2.5, lap: 0, first: now }, p0 || {});
   delete p.want;
@@ -180,8 +183,13 @@ export function nextProg(p0, g, now) { // g: 1 不会/答错  2 模糊  3 认识
   if (g === 1) { p.cw = (p.cw || 0) + 1; p.cr = 0; p.wr = (p.wr || 0) + 1; } else if (g === 3) { p.cr = (p.cr || 0) + 1; p.cw = 0; } else { p.cw = 0; p.cr = 0; }
   if (g === 1) { if (p.n) p.lap++; p.n = 0; p.iv = 0; p.ef = Math.max(1.3, p.ef - 0.2); p.due = now + 10 * 60000; }
   else {
-    if (g === 2) { p.iv = p.n ? Math.max(1, Math.round(p.iv * 1.2)) : 1; p.ef = Math.max(1.3, p.ef - 0.15); }
-    else p.iv = p.n === 0 ? 1 : p.n === 1 ? 3 : Math.round(p.iv * p.ef);
+    // 复习节点（创始人 2026-12-18）：学会后第 1、2、4、7、15、30 天复习；第 30 天那次也答对 = 已掌握（ms），不再复习。「模糊」重复这一次的间隔
+    if (p.n === 0) { p.st = 0; p.iv = 1; }
+    else {
+      if (p.st == null) p.st = stageOf(p.iv);
+      if (g === 3) { if (p.st >= REV_NODES.length - 1) { p.ms = 1; p.iv = 3650; } else { p.st++; p.iv = REV_NODES[p.st] - REV_NODES[p.st - 1]; } }
+      else p.iv = p.st ? REV_NODES[p.st] - REV_NODES[p.st - 1] : 1;
+    }
     p.n++; p.due = now + p.iv * DAY - 2 * 3600000;
   }
   p.last = now;
