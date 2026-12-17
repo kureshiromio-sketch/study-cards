@@ -1562,7 +1562,7 @@ const goCelKey = () => lsKey("wg_gocel", curLang, ownerKey());
 function goRingHTML() {
   const n = goTodayWords().length, d = goDaily(), inf = d === Infinity, rst = d === 0, f = inf ? 0 : rst ? 0 : Math.min(1, n / d);
   const col = n >= d ? "#2BD18A" : n * 2 < d ? "#FF6B6B" : "#FFC531";
-  const cel = !inf && !rst && n >= d && readLS(goCelKey()).d !== dayKey(); // 今天第一次达标：放一次完成动画
+  const cel = !inf && !rst && n >= d && readLS(goCelKey()).d !== goDayKey(); // 今天第一次达标：放一次完成动画
   return `<div data-press="ring" class="go-ring${inf ? " inf" : ""}${rst ? " rst" : ""}${!inf && !rst && n >= d ? " done" : ""}" role="button" tabindex="0" aria-label="${$t("goRingHTML.k1b9fz")}" data-cel="${cel ? 1 : ""}"><div class="c"><span class="infr"></span><span class="gl"></span><span class="rip"></span><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="tr" cx="38" cy="38" r="33"/><circle class="pg" cx="38" cy="38" r="33" style="stroke-dasharray:${GR_C.toFixed(1)};stroke-dashoffset:${(GR_C * (1 - (cel ? Math.max(0, (n - 1) / d) : f))).toFixed(1)};stroke:${cel ? "#FFC531" : col}${n || inf ? "" : ";opacity:0"}"/></svg><div class="n">${rst ? $t("goRingHTML.k1rn0z") : inf ? n : `${Math.min(n, d)}<small>/${d}</small>`}</div></div><div class="lb">${$t("goRingHTML.k1bhrd")}</div></div>`;
 }
 function goRingBind() {
@@ -1570,7 +1570,7 @@ function goRingBind() {
   const open = e => { e.stopPropagation(); goDailySheet(); };
   r.onclick = open; r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } };
   if (!r.dataset.cel) return;
-  writeLS(goCelKey(), { d: dayKey() });
+  writeLS(goCelKey(), { d: goDayKey() });
   const pg = $(".pg", r);
   requestAnimationFrame(() => requestAnimationFrame(() => { pg.style.strokeDashoffset = "0"; pg.style.stroke = "#2BD18A"; r.classList.add("done"); }));
   if (reduceMotion()) return;
@@ -3568,8 +3568,11 @@ const goKey = (L = curLang) => lsKey("wg_go", L, ownerKey());
 let go = null;
 function goSave() { if (go) writeLS(goKey(go.lang), go); }
 // 今天做错、新加进学习中的词（只算本来不在学习中的；在清单里去掉的不算）。第二天重新数
-const goDayOf = G => { const d = dayKey(); if (G.day?.d !== d) G.day = { d, ws: [] }; return G.day; };
-const goTodayWords = () => { const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey()); return G?.day?.d === dayKey() && G.owner === ownerKey() ? G.day.ws : []; };
+// 每日新词按当地时间凌晨 5:00 换天（创始人 2026-12-18）；其他「今天」照旧按 0:00
+const goDayKey = () => dayKey(Date.now() - 5 * 3600000);
+const goDayFix = G => { if (G?.day && G.day.d === dayKey() && G.day.d !== goDayKey()) G.day.d = goDayKey(); }; // 改规则前（0:00～5:00）记下的今天：算到前一天
+const goDayOf = G => { goDayFix(G); const d = goDayKey(); if (G.day?.d !== d) G.day = { d, ws: [] }; return G.day; };
+const goTodayWords = () => { const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey()); goDayFix(G); return G?.day?.d === goDayKey() && G.owner === ownerKey() ? G.day.ws : []; };
 const goReached = () => goTodayWords().length >= goDaily();
 const goUncount = w => { if (!go) return; const D = goDayOf(go); D.ws = D.ws.filter(x => x !== w); };
 // 换了词频：摸底和估词汇量从头来，以前那套词频下的作答不再用来算词汇量（创始人 2026-12-17 卡片）；学过的词、错词复习照旧
