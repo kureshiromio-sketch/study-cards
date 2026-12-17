@@ -23,9 +23,10 @@ assert.equal(lookup("unranked phrase"), null);
 assert.equal(lookup("nostalgia"), bank.itemOf("nostalgia"));
 assert.equal(E.bookCover(words, bank.itemOf), 4); // 所有词都出题以后 lavender、north 也在题库里
 assert.equal(E.bookUnits(words, bank.itemOf).has("lavender"), true);
-// 第三类归错级别的词（apply-mislevel.mjs）在题库里挪了级，词频背单词的词表没跟着挪，这些词不比
-const moved = new Set(readFileSync(new URL("../tools/en_mislevel.tsv", import.meta.url), "utf8").split("\n").filter(l => l.startsWith("3\t")).map(l => l.split("\t")[1]));
-for (const [w, lv] of rows) if (!moved.has(F.rep[w] || w)) assert.equal(Math.ceil(lookup(w).r / E.SEG), lv, w);
+// 第三类归错级别的词（apply-mislevel.mjs）在题库里挪了级，词频背单词的词表没跟着挪，这些词不比；
+// 只在题库删掉的派生词、人名外语词（清单里第 1 / 0 类写「题」的）词频表还留着卡，也不比
+const moved = new Set(readFileSync(new URL("../tools/en_mislevel.tsv", import.meta.url), "utf8").split("\n").map(l => l.split("\t")).filter(c => c[0] === "3" || ((c[0] === "1" || c[0] === "0") && c[2] === "题")).map(c => c[1]));
+for (const [w, lv] of rows) if (!moved.has(w) && !moved.has(F.rep[w] || w)) assert.equal(Math.ceil(lookup(w).r / E.SEG), lv, w);
 for (const [w, r] of oos) assert.equal(lookup(w).r, r, w);
 
 for (const tier of Object.keys(E.TIERS)) {
