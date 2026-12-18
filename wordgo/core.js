@@ -173,6 +173,9 @@ export function estimate(T) {
 
 // ---------- 间隔复习（简化 SM-2）----------
 export const DAY = 86400000;
+export const REV_NODES = [1, 2, 4, 7, 15, 30];
+// 旧记录（按倍数算的间隔）换成节点：间隔落在哪一段就算到哪一节点
+export const stageOf = iv => { for (let i = 1; i < REV_NODES.length; i++) if ((iv || 0) <= REV_NODES[i] - REV_NODES[i - 1]) return i; return REV_NODES.length - 1; };
 export function nextProg(p0, g, now) { // g: 1 不会/答错  2 模糊  3 认识/答对
   const p = Object.assign({ n: 0, iv: 0, ef: 2.5, lap: 0, first: now }, p0 || {});
   delete p.want;
@@ -180,8 +183,13 @@ export function nextProg(p0, g, now) { // g: 1 不会/答错  2 模糊  3 认识
   if (g === 1) { p.cw = (p.cw || 0) + 1; p.cr = 0; p.wr = (p.wr || 0) + 1; } else if (g === 3) { p.cr = (p.cr || 0) + 1; p.cw = 0; } else { p.cw = 0; p.cr = 0; }
   if (g === 1) { if (p.n) p.lap++; p.n = 0; p.iv = 0; p.ef = Math.max(1.3, p.ef - 0.2); p.due = now + 10 * 60000; }
   else {
-    if (g === 2) { p.iv = p.n ? Math.max(1, Math.round(p.iv * 1.2)) : 1; p.ef = Math.max(1.3, p.ef - 0.15); }
-    else p.iv = p.n === 0 ? 1 : p.n === 1 ? 3 : Math.round(p.iv * p.ef);
+    // 复习节点（创始人 2026-12-18）：学会后第 1、2、4、7、15、30 天复习；第 30 天那次也答对 = 已掌握（ms），不再复习。「模糊」重复这一次的间隔
+    if (p.n === 0) { p.st = 0; p.iv = 1; }
+    else {
+      if (p.st == null) p.st = stageOf(p.iv);
+      if (g === 3) { if (p.st >= REV_NODES.length - 1) { p.ms = 1; p.iv = 3650; } else { p.st++; p.iv = REV_NODES[p.st] - REV_NODES[p.st - 1]; } }
+      else p.iv = p.st ? REV_NODES[p.st] - REV_NODES[p.st - 1] : 1;
+    }
     p.n++; p.due = now + p.iv * DAY - 2 * 3600000;
   }
   p.last = now;
@@ -467,3 +475,37 @@ export function jaReadingVariants(head, right, readingsOf, bad = new Set(), n = 
   }
   return shuffle([...out], rand).slice(0, n);
 }
+
+// ---------- 英语例句：指令和词库（App 自己生成和云端函数 word-notes 生成全站共用的例句用同一份，#146） ----------
+export const IRREG = { am: "be", are: "be", is: "be", was: "be", were: "be", been: "be", being: "be", has: "have", had: "have", does: "do", did: "do", done: "do",
+  me: "i", my: "i", mine: "i", us: "we", our: "we", ours: "we", him: "he", his: "he", her: "she", hers: "she", them: "they", their: "they", theirs: "they", its: "it",
+  an: "a", children: "child", men: "man", women: "woman", people: "person", feet: "foot", teeth: "tooth", mice: "mouse", better: "good", best: "good", worse: "bad", worst: "bad" };
+// 词库行 [词, 音标, 释义, 标签, 词频排名, 词性, 变形] → 检查例句用的 lex（has / forms）和词频排名
+export function lexFromRows(rows) {
+  const byWord = new Map(), forms = new Map();
+  for (const r of rows) {
+    if (!Array.isArray(r) || typeof r[0] !== "string") continue;
+    byWord.set(r[0], { mean: r[2], rank: Number(r[4]) || 1e6 });
+    for (const fm of r[6] ? String(r[6]).split(" ") : []) { if (!forms.has(fm)) forms.set(fm, []); forms.get(fm).push(r[0]); }
+  }
+  for (const [fm, w] of Object.entries(IRREG)) { if (!forms.has(fm)) forms.set(fm, []); forms.get(fm).unshift(w); }
+  return { has: w => byWord.has(w), forms: w => forms.get(w) || [], get: w => byWord.get(w), size: byWord.size };
+}
+// list：[{ w, mean, n, avoid?, old? }]；known：学习者认识的词数；level：只用最常见的多少个词；lang：学习者母语（英文简称）
+export function sentPromptEn(list, { known, level, lang = "Chinese" }) {
+  return `The learner knows about ${known} English words — roughly only the ${level} most frequent words.
+For each target, write the number of different example sentences given in brackets:
+- use the target (any inflected form is fine); cover its common meanings across the sentences, one clear meaning per sentence;
+- 6 to 14 words, natural and everyday, concrete situations, each sentence in a different context;
+- every other word must be a very common word the learner surely knows; avoid rare words, idioms, slang and names of people or places;
+- "m": the short ${lang} meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
+- "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
+Return {"items":[{"word":"...","s":[{"en":"...","m":"...","p":"..."}]}]}
+
+Targets:
+${list.map((x, i) => `${i + 1}. ${x.w}${x.mean ? ` — ${x.mean}` : ""} (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
+}
+export const SENT_SYS_EN = lang => `You write example sentences for an English vocabulary app. The learner's native language is ${lang}. Reply with JSON only.`;
+export const TR_SYS = langFull => `You translate sentences into natural ${langFull}. Reply with JSON only.`;
+export const trPrompt = texts => `Translate each sentence below. Return {"t":["..."]} with one translation per sentence, in the same order.\n\n${texts.map((t, i) => `${i + 1}. ${t}`).join("\n")}`;
+// ---------- 英语例句指令结束 ----------

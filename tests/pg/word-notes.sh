@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 在真实 PostgreSQL 上验证 supabase/migrations/005-word-notes.sql（单词go 词根词源全站共用，#146）。
+# 在真实 PostgreSQL 上验证 supabase/migrations/005-word-notes.sql（单词go 词根词源全站共用，#146）和 006-word-sents.sql（英语例句全站共用）。
 # 用法：PSQL="psql -h /tmp/pg -p 5433 -U postgres -d sc_test" bash tests/pg/word-notes.sh
 # 需要先执行过 tests/pg/supabase-shim.sql；本脚本会执行 vault-shim（建 service_role）、005、005 回滚、再执行 005。
 # 用 authenticated / anon / service_role 角色模拟 PostgREST 调用。不能代替真实 Supabase（网关、Edge Function）。
@@ -72,6 +72,40 @@ mig 005-word-notes.rollback.sql && expect B1 "0" "$($P -qAt -c "select count(*) 
 expect B2 "0" "$($P -qAt -c "select count(*) from pg_proc where proname like 'word_notes_%'")" "回滚后函数已删除"
 expect B3 "$before" "$($P -qAt -c "select count(*) from public.items")" "回滚不影响 items"
 mig 005-word-notes.sql && expect B4 "0" "$($P -qAt -c "select count(*) from public.word_notes")" "回滚后重新执行 005 正常" || no B4 "重新执行失败"
+
+# ---------- 006 英语例句共用表 ----------
+mig 006-word-sents.sql || { echo "迁移 006 执行失败"; exit 1; }
+mig 006-word-sents.sql || { echo "迁移 006 重复执行失败"; exit 1; }
+$P -q -c "delete from public.word_sents" >/dev/null
+add() { as svc "select jsonb_array_length(sents) || '|' || coalesce(sents->0->>'en', '') from public.word_sents_add($1);"; }
+S1='[{"en":"I run every day.","m":"跑","p":"v","hl":"zh-CN","v":2,"src":"m"},{"en":"She runs fast.","m":"跑","p":"v"}]'
+expect S1 "2|I run every day." "$(add "'en', 'run', 'zh-CN', '$S1'::jsonb")" "云端函数能写入例句"
+expect S2 "3|I run every day." "$(add "'en', 'run', 'zh-CN', '[{\"en\":\"i run EVERY day.\"},{\"en\":\"We run home.\"}]'::jsonb")" "同一句（不分大小写）不重复，新句追加在后面，旧句不变"
+big=$(python3 -c "import json;print(json.dumps([{'en':'Sentence %d here.'%i} for i in range(20)]))")
+expect S3 "8|I run every day." "$(add "'en', 'run', 'zh-CN', '$big'::jsonb")" "一个词最多 8 句"
+expect S4 "8|*" "$(add "'en', 'run', 'zh-CN', '[{\"en\":\"More one.\"}]'::jsonb")" "满了不再加"
+expect S5 "0|" "$(add "'en', 'bad', 'zh-CN', '[{\"en\":\"\"},{\"en\":5},{\"m\":\"x\"},{\"en\":\"ok\",\"m\":\"$(printf 'x%.0s' {1..30})\"},\"str\"]'::jsonb")" "格式不对的句子（空句、不是文字、意思超长）不收"
+expect S6 "ERR:*" "$(add "'en', 'run', 'zh-CN', '{\"en\":\"x\"}'::jsonb")" "不是数组被拒绝"
+expect S7 "ERR:*" "$(add "'ja', 'ねこ', 'zh-CN', '[]'::jsonb")" "现在只收英语"
+expect S8 "ERR:*" "$(add "'en', ' run', 'zh-CN', '[]'::jsonb")" "前后带空格的词被拒绝"
+zh() { as svc "select sents->0->>'zh' || '|' || coalesce(sents->1->>'zh', '-') from public.word_sents_zh($1);"; }
+expect Z1 "我每天跑步。|-" "$(zh "'en', 'run', 'zh-CN', '[{\"en\":\"I run every day.\",\"zh\":\" 我每天跑步。 \"}]'::jsonb")" "补译文（去空白）"
+expect Z2 "我每天跑步。|-" "$(zh "'en', 'run', 'zh-CN', '[{\"en\":\"I run every day.\",\"zh\":\"改掉\"}]'::jsonb")" "已有译文不覆盖"
+expect Z3 "" "$(zh "'en', 'nothere', 'zh-CN', '[]'::jsonb")" "没有这个词时什么都不做"
+expect R3 "8" "$(as $A "select jsonb_array_length(sents) from public.word_sents where word = 'run';")" "登录用户能读例句共用表"
+expect R4 "ERR:*" "$(as anon "select count(*) from public.word_sents;")" "未登录不能读例句共用表"
+expect U10 "ERR:*" "$(as $A "insert into public.word_sents(lang, word, sents) values ('en', 'hack', '[]');")" "登录用户直接插入例句被拒绝"
+expect U11 "ERR:*" "$(as $A "update public.word_sents set sents = '[]' where word = 'run';")" "登录用户直接改例句被拒绝"
+expect U12 "ERR:*" "$(as $A "delete from public.word_sents;")" "登录用户直接删例句被拒绝"
+expect U13 "ERR:*" "$(as $A "select * from public.word_sents_add('en', 'hack', 'zh-CN', '[{\"en\":\"x\"}]'::jsonb);")" "登录用户调用写入函数被拒绝"
+expect U14 "ERR:*" "$(as $A "select * from public.word_sents_zh('en', 'run', 'zh-CN', '[]'::jsonb);")" "登录用户调用补译文函数被拒绝"
+expect U15 "ERR:*" "$(as anon "select * from public.word_sents_add('en', 'hack', 'zh-CN', '[{\"en\":\"x\"}]'::jsonb);")" "未登录调用写入函数被拒绝"
+expect U16 "8" "$($P -qAt -c "select jsonb_array_length(sents) from public.word_sents where word = 'run'")" "以上尝试之后内容没变"
+expect G4 "run" "$(as svc "select word from public.word_sents_get('en', 'zh-CN', array['run', 'nothere']);")" "服务器端查表"
+expect C1 "ERR:*" "$({ $P -qAt -v ON_ERROR_STOP=1 -c "update public.word_sents set sents = (select jsonb_agg(x) from generate_series(1, 9) x) where word = 'run'" 2>&1 || true; } | grep -q 'violates check constraint' && echo ERR:x)" "表上限制：超过 8 句写不进去"
+mig 006-word-sents.rollback.sql && expect B5 "0" "$($P -qAt -c "select count(*) from pg_class where relname = 'word_sents'")" "回滚 006 后例句共用表已删除" || no B5 "回滚 006 失败"
+expect B6 "1" "$($P -qAt -c "select count(*) from pg_class where relname = 'word_notes'")" "回滚 006 不影响词源共用表"
+mig 006-word-sents.sql && ok B7 "回滚后重新执行 006 正常" || no B7 "重新执行 006 失败"
 
 echo "word-notes: $pass passed, $fail failed"
 [ $fail -eq 0 ]
