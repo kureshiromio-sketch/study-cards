@@ -35,8 +35,12 @@ for (const f of F.fam.filter(f => f[2] >= MIN_LV).sort((a, b) => a[2] - b[2] || 
   add.push(row); have.add(w); members.forEach(m => have.add(m));
 }
 B.rows.push(...add);
+// 不在学习词典里的词头：释义用单词go 浓缩释义（创始人 2026-12-18 定单词卡和出题都用浓缩释义；en-brief.json 里补写了这些词）
+const BR = rd("data/en-brief.json").rows; let nb = 0;
+for (const r of B.rows) if (r.length > 3 && BR[r[0]]) { r[4] = BR[r[0]]; nb++; }
+if (!B.src.includes("浓缩释义")) B.src += "；不在学习词典里的词头释义为单词go 浓缩释义（创始人 2026-12-18）";
 B.native = { by: "wordgo/tools/add-native-books.mjs", from: MIN_LV, n: add.length };
 B.src = B.src.replace("只取 1～14 级", "取 1～25 级");
 writeFileSync(P("data/en-fam.json"), JSON.stringify(B));
 const per = {}; for (const r of add) per[r[1]] = (per[r[1]] || 0) + 1;
-console.log(`母语者：加了 ${add.length} 个词族（${add.filter(r => r.length > 3).length} 个词头不在 en.json，其中没有音标 ${add.filter(r => r.length > 3 && !r[3]).length}）；各级：${JSON.stringify(per)}；题库第 ${MIN_LV} 级以后共 ${F.fam.filter(f => f[2] >= MIN_LV).length}`);
+console.log(`母语者：加了 ${add.length} 个词族（${add.filter(r => r.length > 3).length} 个词头不在 en.json，其中没有音标 ${add.filter(r => r.length > 3 && !r[3]).length}；换成浓缩释义的词头共 ${nb}）；各级：${JSON.stringify(per)}；题库第 ${MIN_LV} 级以后共 ${F.fam.filter(f => f[2] >= MIN_LV).length}`);
