@@ -4277,6 +4277,21 @@ function goShowItem() {
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
   // 只出句子、单词在句子里加粗（创始人 2026-12-17：看整句帮助在语境里记，不把单词当孤立的个体记）；句子里找不到这个词时照旧单词在上、句子在下
   const sh = it.sent ? sentHTML(it.sent, it.w) : "";
+  // 第一次摸底：用原来基础测试、进阶测试的界面（创始人 2026-12-18 10:12）：顶上不分组，进度条走这一段；基础测试顶上显示实时预计词汇量；大单词 + 下面例句 +「请选择意思」
+  if (pbOn() && !x.rev) {
+    const TT = `<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-rip" cx="18" cy="18" r="15"/><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>`;
+    let pct, est = "";
+    if (G.phase === "basic" || G.phase === "adv") {
+      const T = goEngine(bank); if (!G.pbPct || G.pbPct.T !== T) Object.defineProperty(G, "pbPct", { value: { T, kind: G.phase, bank }, enumerable: false, writable: true, configurable: true });
+      pct = testPct(G.pbPct);
+      if (G.phase === "basic") { const lr = V21.liveRange(bank, T); est = `<div class="test-est">${lr ? $t("showTestItem.k0v9ex", { lo: lr.lo, hi: lr.hi }) : $t("showTestItem.k0oe1p")}</div>`; }
+    } else { const P = G.pb, a0 = P.a[2] || 0, n = goState(bank).first.size; pct = Math.min(98, Math.round(Math.max(0, n - a0) / Math.max(1, PB_N() - a0) * 100)); }
+    V().innerHTML = `${est}<div class="progress"><div style="width:${pct}%"></div></div>
+    <div class="card test-card"><div class="test-word">${head}</div>${TT}${it.sent ? `<div class="test-sent">${sh}</div>` : ""}
+      <div class="ask">${q.field === "read" ? $t("showTestItem.k0v94x") : $t("showTestItem.k19jpl")}</div>
+      <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
+      <div class="rate2"><button data-o="2" class="ghost">${$t("showTestItem.k11xa5")}</button><button data-o="3" class="ghost">${$t("showTestItem.k046iw")}</button></div></div>`;
+  } else
   V().innerHTML = `<div class="meta-row"><span class="tag">${x.rev ? $t("goShowItem.k1ibdn") : $t("goShowItem.k10iej", { no: g.no })}</span><span class="muted">${at + 1} / ${tot}</span></div><div class="progress"><div style="width:${(at / tot * 100).toFixed(1)}%"></div></div>
     <div class="card test-card">${sh.includes("<b>") ? `<div class="go-sent">${sh}</div>` : `<div class="test-word">${head}</div>${it.sent ? `<div class="test-sent">${sh}</div>` : ""}`}<svg class="t-timer" viewBox="0 0 36 36" aria-hidden="true"><circle class="tt-rip" cx="18" cy="18" r="15"/><circle class="tt-bg" cx="18" cy="18" r="15"/><circle class="tt-fg" cx="18" cy="18" r="15" pathLength="100"/></svg>
       <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><span>${esc(o)}</span></button>`).join("")}</div>
