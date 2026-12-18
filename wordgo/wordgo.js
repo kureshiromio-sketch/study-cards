@@ -2418,7 +2418,8 @@ function helloLogin(L, next) {
   const close = (popped) => { if (shut) return Promise.resolve(); shut = true; m.classList.remove("on"); setTimeout(() => m.remove(), 300); return popped || !rel ? Promise.resolve() : rel(); };
   const go = () => close().then(() => { writeLS(HELLO_LOGIN, null); next(); });
   rel = trackSheet(() => close(true));
-  m.onclick = e => { if (e.target === m) close(); };
+  const t0 = Date.now(); // Start 是松手就触发的：同一次触摸随后补发的 click 会落在遮罩上，开头 500ms 不算点遮罩（安卓上弹层一出来就收回）
+  m.onclick = e => { if (e.target === m && Date.now() - t0 > 500) close(); };
   const sh = $(".lg-sheet", m); let y0 = null, dy = 0;
   sh.addEventListener("touchstart", e => { if (e.target.closest("input,button,a")) return; y0 = e.touches[0].clientY; dy = 0; sh.style.transition = "none"; }, { passive: true });
   sh.addEventListener("touchmove", e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = `translateY(${dy}px)`; }, { passive: true });

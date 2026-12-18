@@ -1719,6 +1719,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.screenshot({ path: `/tmp/shots/login-sheet-${theme}.png` });
     ok(`T153 ${theme} 没登录点 Start：弹出「登录」弹层（Google、邮箱密码），最下面「以游客身份使用」`, s1.t === '登录' && s1.g && s1.em && s1.guest === '以游客身份使用' && s1.hello, JSON.stringify(s1));
     if (theme === 'light') {
+      // 真实触摸点 Start（松手就触发，随后补发的 click 落在遮罩上）：弹层不能马上收回
+      await p.mouse.click(195, 40); await p.waitForTimeout(500);
+      const tb = await p.$eval('#hello-start', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      const cdp = await p.context().newCDPSession(p); const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await T('touchStart', tb[0], tb[1]); await p.waitForTimeout(80); await T('touchEnd'); await p.waitForTimeout(900);
+      ok('T153 手机触摸点 Start：弹层留着，不会一出来就收回', !!(await p.$('.lg-mask.on')));
       await p.mouse.click(195, 40); await p.waitForTimeout(500);
       ok('T153 点遮罩关掉：回到欢迎页，还没进问题页', !(await p.$('.lg-mask')) && !!(await p.$('.hello')) && !(await p.$('.onb')));
       await p.click('#hello-start'); await p.waitForSelector('.lg-guest'); await p.waitForTimeout(400); await p.click('.lg-guest'); await p.waitForSelector('.onb h2', { timeout: 10000 });
