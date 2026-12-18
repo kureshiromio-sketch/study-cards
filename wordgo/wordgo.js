@@ -4410,8 +4410,8 @@ const capPos = i => ((i + 0.5) / (CAPS.length - 0.5) * 100) + "%";
 const TIER_SC = [[$t("TIER_SC.k1e6nh"), "1.5～2", "12～33", "225～545"], ["4.5～5", "2～3", "24～57", "550～780"], ["4.5～5", "2.5～3", "34～57", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5.5", "3.5～4", "58～78", "785～940"], ["6～6.5", "4～4.5", "72～93", "785～940"], ["6.5～7", "4.5～5", "86～101", "785～940"], ["7", "5", "95～101", $t("TIER_SC.k09nu1")], ["7～7.5", "5～5.5", "95～109", $t("TIER_SC.k09nu1")], ["7.5～8", "5.5", "107～113", $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")]].map(([ielts, toeflN, toeflO, toeic]) => ({ ielts, toeflN, toeflO, toeic }));
 const EXAMS = [["ielts", $t("EXAMS.k10rzh")], ["toeflN", $t("EXAMS.k0jqjg")], ["toeflO", $t("EXAMS.k0daym")], ["toeic", $t("EXAMS.k0bjbx")]];
 const CN_EX = [["gk", $t("CN_EX.k1b52r")], ["cet4", $t("CN_EX.k07g0q")], ["cet6", $t("CN_EX.k1834r")], ["tem8", $t("CN_EX.k1id9w")]];
-const CN_LV = { gk: [1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], cet4: [0, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], cet6: [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3], tem8: [0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3] };
-const CN_TX = () => [$t("CN_TX.k1wtt4"), $t("CN_TX.k1n0zv"), $t("CN_TX.k1c79j"), $t("CN_TX.k1a62m")];
+const CN_LV = { gk: [0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet4: [0, 0, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet6: [0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4], tem8: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4] }; // 五档（规格第 7 节第 4 条）：按每档覆盖该考试大纲词族的比例 80/90/98/99%
+const CN_TX = () => [$t("CN_TX.k1wtt4"), $t("CN_TX.k1n0zv"), $t("CN_TX.k1c79j"), $t("CN_TX.k0pstt"), $t("CN_TX.k1a62m")];
 const LV_ROWS = () => [
   { k: "A", n: $t("LV_ROWS.k1oty7"), rg: "1～3,000", cn: $t("LV_ROWS.k17nra"), ielts: "4～5", toeflO: $t("LV_ROWS.k0bk4h"), toeflN: "1～2", toeic: $t("LV_ROWS.k1k5mg"), nat: $t("LV_ROWS.k0w1gf") },
   { k: "B", n: $t("LV_ROWS.k1qp2w"), rg: "3,001～6,000", cn: $t("LV_ROWS.k02swr"), ielts: "5～5.5", toeflO: "34～57", toeflN: "2.5～3", toeic: "550～780", nat: $t("LV_ROWS.k1i4nq") },
@@ -4550,35 +4550,62 @@ function pbList() {
 const PB_GUIDES = () => ({
   s: [[".pb-step", $t("PB_GUIDES.k1jp6o"), $t("PB_GUIDES.k1exl8")],
       [".pb-hero", $t("PB_GUIDES.k1nyjb"), $t("PB_GUIDES.k1grld")],
+      [".pb-hero", $t("PB_GUIDES.k0hbxx"), $t("PB_GUIDES.k0lye5")], // 她 12-18 11:41 加，12:08 给定文字
       [".pb-hero", $t("PB_GUIDES.k1i2vj"), $t("PB_GUIDES.k1ihvl")]],
   l: [[".bl-h", $t("PB_GUIDES.k071qm"), $t("PB_GUIDES.k01322")],
       [".cap-card", $t("PB_GUIDES.k0paw7"), $t("PB_GUIDES.k0t8qf")],
-      [".cap-card .cap-slw", $t("PB_GUIDES.k1grcm"), () => [`<table class="gd-lv fx">${LV_COLS}${lvHead()}<tbody>${lvRows(LV_ROWS().slice(0, 2))}</tbody></table>`, `<table class="gd-lv fx">${LV_COLS}<tbody>${lvRows(LV_ROWS().slice(2))}</tbody></table>`], true],
+      [".cap-card .cap-slw", $t("PB_GUIDES.k1grcm"), () => `<table class="gd-lv fx">${LV_COLS}${lvHead()}<tbody>${lvRows(LV_ROWS())}</tbody></table>`, true], // 她 11:43：不再上下分开，滑条下面一张表
       [".study-nav", $t("PB_GUIDES.k1gzpb"), $t("PB_GUIDES.k0vd5q")]] });
+// 引导浮现音（规格第 7 节第 5 条，A 套）：带通噪声往上 + 落定一声小铃，增益 0.68；音量跟设置、后台不出声
+function pbGdIn() {
+  try {
+    if (document.hidden) return; const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext; if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => { if (!sfxLim) { sfxLim = audioCtx.createDynamicsCompressor(); sfxLim.threshold.value = -6; sfxLim.knee.value = 6; sfxLim.ratio.value = 12; sfxLim.attack.value = 0.002; sfxLim.release.value = 0.12; sfxLim.connect(audioCtx.destination); }
+      const out = audioCtx.createGain(); out.gain.value = vol * 0.68; out.connect(sfxLim); hiNz(audioCtx, out, "bandpass", 1300, 1.2, 0, 0.30, 0.11, 2800, 0.12); hiBell(audioCtx, out, 1568, 0.26, 0.32, 0.12); (window.__hiSnd ||= []).push("gdIn"); };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 function pbGuide(t) {
   const P = go.pb, GD = PB_GUIDES()[t]; P.gd[t] = 1; goSave();
-  let k = 0; const g = document.createElement("div"); g.className = "gd";
-  g.innerHTML = `<div class="hole"></div><div class="tip"><h4></h4><p></p><div class="ft"><div class="dots">${GD.map(() => "<i></i>").join("")}</div><div class="bt"><button class="skip">${$t("pbGuide.k0gce9")}</button><button class="nx big">${$t("pbGuide.k04nmr")}</button></div></div></div><div class="tip tip2" hidden><p></p></div>`;
+  let k = 0; const g = document.createElement("div"); g.className = "gd gd-pre";
+  g.innerHTML = `<div class="hole"></div><div class="tip"><h4></h4><p></p><div class="ft"><div class="dots">${GD.map(() => "<i></i>").join("")}</div><div class="bt"><button class="skip">${$t("pbGuide.k0gce9")}</button><button class="pv">${$t("pbGuide.k0iorj")}</button><button class="nx big">${$t("pbGuide.k04nmr")}</button></div></div></div><div class="tip tip2" hidden><p></p></div>`;
   document.body.appendChild(g); document.body.classList.add("gd-on");
-  const stop = e => { if (!e.target.closest(".tip button")) { e.preventDefault(); e.stopPropagation(); } };
+  const stop = e => { if (!e.target.closest(".tip button, .gd-tap")) { e.preventDefault(); e.stopPropagation(); } };
   ["click", "pointerdown", "touchmove", "wheel"].forEach(ty => g.addEventListener(ty, stop, { passive: false }));
-  const end = () => { g.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", end); };
-  addEventListener("hashchange", end);
-  const show = () => { const [sel, h, p, isH] = GD[k], el = $(sel); if (!el) return end(); el.scrollIntoView({ block: "center", behavior: "instant" }); $$(".cap-body").forEach(b => b.scrollTop = 0);
+  const close = () => { g.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", close); };
+  addEventListener("hashchange", close);
+  // 结算引导结束（知道了或跳过）后不关遮罩：亮框滑到底部「看答错的词」，说明卡挪到按钮上方；点亮框里的按钮进清单（她 12:06）
+  const end = () => { const b = $("#pb-next"); if (t !== "s" || !b) return close();
+    const r = b.getBoundingClientRect(), pad = 6, hole = $(".hole", g), tip = $(".tip", g);
+    $(".tip2", g).hidden = true; tip.classList.remove("wide"); tip.style.transition = "opacity 140ms"; tip.style.opacity = 0;
+    hole.classList.add("pulse"); Object.assign(hole.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px", borderRadius: (r.height / 2 + pad) + "px" });
+    pbGdIn();
+    setTimeout(() => { $("h4", tip).textContent = $t("end.k05o9g"); const p = $("p", tip); p.hidden = false; p.textContent = $t("end.k1gcmj"); $(".ft", tip).hidden = true;
+      tip.style.top = Math.max(10, r.top - pad - 14 - tip.offsetHeight) + "px"; tip.style.transition = ""; tip.style.opacity = 1; }, 300);
+    const tap = document.createElement("button"); tap.className = "gd-tap"; tap.setAttribute("aria-label", b.textContent);
+    Object.assign(tap.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+    g.appendChild(tap); tap.onclick = () => { close(); b.click(); }; };
+  let first = true; // 第一次出现：遮罩渐暗、亮框从外圈收拢、说明卡上浮淡入，配浮现音；之后步骤切换照旧滑动、不响
+  const show = () => { const [sel, h, p, isH] = GD[k], el = $(sel); if (!el) return close(); el.scrollIntoView({ block: "center", behavior: "instant" }); $$(".cap-body").forEach(b => b.scrollTop = 0);
     setTimeout(() => { const r = el.getBoundingClientRect(), pad = 6, px = sel.includes("cap-slw") ? 14 : 6, H = innerHeight, hole = $(".hole", g);
-      Object.assign(hole.style, { left: r.left - px + "px", top: r.top - pad + "px", width: r.width + px * 2 + "px", height: r.height + pad * 2 + "px" });
+      const tgt = { left: r.left - px + "px", top: r.top - pad + "px", width: r.width + px * 2 + "px", height: r.height + pad * 2 + "px" };
+      if (first && !reduceMotion()) { const E = 28; Object.assign(hole.style, { transition: "none", left: r.left - px - E + "px", top: r.top - pad - E + "px", width: r.width + (px + E) * 2 + "px", height: r.height + (pad + E) * 2 + "px" }); void hole.offsetWidth; hole.style.transition = ""; }
+      Object.assign(hole.style, tgt);
       let pv = typeof p === "function" ? p() : p; const tip = $(".tip", g), tip2 = $(".tip2", g), ft = $(".ft", g), split = Array.isArray(pv);
       tip2.hidden = !split; (split ? tip2 : tip).appendChild(ft); if (split) { $("p", tip2).innerHTML = pv[1]; pv = pv[0]; }
       $("h4", g).textContent = h; if (isH) $("p", tip).innerHTML = pv; else $("p", tip).textContent = pv; $("p", tip).hidden = !pv; tip2.classList.toggle("wide", split); tip.classList.toggle("wide", !!isH);
-      $$(".dots i", g).forEach((d, i) => d.classList.toggle("on", i === k)); $(".nx", g).textContent = k === GD.length - 1 ? $t("show.k15pls") : $t("show.k04nmr"); $(".skip", g).style.visibility = k === GD.length - 1 ? "hidden" : "";
+      $$(".dots i", g).forEach((d, i) => d.classList.toggle("on", i === k)); $(".nx", g).textContent = k === GD.length - 1 ? $t("show.k15pls") : $t("show.k04nmr"); $(".skip", g).style.visibility = k === GD.length - 1 ? "hidden" : ""; $(".pv", g).hidden = k === 0;
       const th = tip.offsetHeight;
       if (split) { tip.style.top = Math.max(10, r.top - pad - 10 - th) + "px"; tip2.style.top = (r.bottom + pad + 10) + "px"; }
       else if (r.bottom + 14 + th < H - 10) tip.style.top = r.bottom + 14 + "px";
       else if (r.top - 14 - th > 10) tip.style.top = r.top - 14 - th + "px";
-      else { scrollBy(0, r.top - Math.max(70, H - th - 24 - r.height - pad)); const r2 = el.getBoundingClientRect(); hole.style.top = r2.top - pad + "px"; tip.style.top = r2.bottom + 14 + "px"; } }, 30); };
+      else { scrollBy(0, r.top - Math.max(70, H - th - 24 - r.height - pad)); const r2 = el.getBoundingClientRect(); hole.style.top = r2.top - pad + "px"; tip.style.top = Math.max(10, Math.min(r2.bottom + 14, H - th - 10)) + "px"; } // 矮屏：贴底放，可以盖住亮框下沿，不出屏
+      if (first) { first = false; requestAnimationFrame(() => { g.classList.remove("gd-pre"); g.classList.add("gd-in"); pbGdIn(); }); } }, 30); };
   $(".nx", g).onclick = () => { if (++k >= GD.length) return end(); show(); };
   $(".skip", g).onclick = end;
-  g.addEventListener("click", e => { lvDDClick(e, g, () => { const v = GD[k][2]; if (typeof v !== "function") return; const x = v(); $(".tip p", g).innerHTML = x[0]; $(".tip2 p", g).innerHTML = x[1]; }); }, true);
+  $(".pv", g).onclick = () => { if (k > 0) { k--; show(); } };
+  g.addEventListener("click", e => { lvDDClick(e, g, () => { const v = GD[k][2]; if (typeof v !== "function") return; $(".tip p", g).innerHTML = v(); }); }, true);
   show();
 }
 // 以后每组的清单：右上「上限 C2 ›」胶囊 → 词频上限弹层；关掉弹层后这一组的错词重新筛

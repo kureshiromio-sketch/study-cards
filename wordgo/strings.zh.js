@@ -1912,7 +1912,7 @@ export default {
   // wordgo.js:4437
   "names.k1oty7": "基础",
   // wordgo.js:4437
-  "names.k1gwn8": "进阶",
+  "names.k1gwn8": "精确",
   // wordgo.js:4437
   "names.k1nybo": "修正",
   // wordgo.js:4446
@@ -1932,7 +1932,7 @@ export default {
   // wordgo.js:4496
   "PB_GUIDES.k1jp6o": "测试流程",
   // wordgo.js:4496
-  "PB_GUIDES.k1exl8": "共两百题\n分为基础，进阶，修正\n每阶段结算一次",
+  "PB_GUIDES.k1exl8": "共两百题\n分为基础，精确，修正\n每阶段结算一次",
   // wordgo.js:4497
   "PB_GUIDES.k1nyjb": "测试原理",
   // wordgo.js:4497
@@ -2052,4 +2052,16 @@ export default {
   "homeFocusGo.k0cots": "以后再说",
   // wordgo.js:4615
   "homeFocusGo.k1qjr5": "开始摸底",
+  // wordgo.js:4414
+  "CN_TX.k0pstt": "完全覆盖",
+  // wordgo.js:4553
+  "PB_GUIDES.k0hbxx": "按词族计数",
+  // wordgo.js:4553
+  "PB_GUIDES.k0lye5": "本测试按词族计数，同一词根不会重复计算，结果更精确。\n常见词汇量测试多按词条计数。\n挤去水分的词汇量可能会低 20%～30%。",
+  // wordgo.js:4572
+  "pbGuide.k0iorj": "上一步",
+  // wordgo.js:4584
+  "end.k05o9g": "看看答错的词",
+  // wordgo.js:4584
+  "end.k1gcmj": "点下面的按钮，查看这一阶段答错的单词，再选出要加入「学习中」的词。",
 };

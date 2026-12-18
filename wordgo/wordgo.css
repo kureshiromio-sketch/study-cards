@@ -1708,3 +1708,16 @@ html[data-theme="dark"] .ct-dd{background:rgba(11,31,77,.12)}
 /* 介绍卡收拢成聚焦气泡（规格第 7 节）：收拢期间洞的白线脉冲先停 */
 .gf .hole.still:after{animation:none;opacity:0}
 .gf-ghost{position:fixed;pointer-events:none}
+/* 第一次摸底引导第二批（规格第 7 节）：浮现动画、上一步、结算引导结束后聚焦底部按钮 */
+.gd .hole{transition:left .42s cubic-bezier(.2,.8,.2,1),top .42s cubic-bezier(.2,.8,.2,1),width .42s cubic-bezier(.2,.8,.2,1),height .42s cubic-bezier(.2,.8,.2,1),box-shadow .26s ease-out}
+.gd.gd-pre .hole{box-shadow:0 0 0 9999px rgba(0,20,60,0)}
+.gd.gd-pre .tip{opacity:0;transform:translateY(12px) scale(.97)}
+.gd .tip{transform-origin:50% 0;transition:top .35s cubic-bezier(.2,.8,.2,1),opacity .32s ease-out .12s,transform .32s cubic-bezier(.2,.8,.2,1) .12s}
+.gd.gd-in .tip{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.gd .hole,.gd .tip{transition:opacity .2s,box-shadow .2s}.gd.gd-pre .tip{transform:none}}
+.gd .tip .pv{min-height:38px;height:38px;padding:0 14px;border-radius:19px;font-size:14px;font-weight:600;margin:0;background:none;box-shadow:none;border:1.5px solid var(--line);color:var(--text);white-space:nowrap}
+.gd .tip .pv[hidden]{display:none}
+.gd .tip .bt{gap:6px}
+.gd .hole.pulse:after{content:"";position:absolute;inset:-4px;border-radius:inherit;border:2px solid #fff;opacity:.9;animation:gdpulse 1.6s infinite}
+.gd .gd-tap{position:absolute;background:transparent;border:0;box-shadow:none;margin:0;padding:0;min-height:0;border-radius:999px;cursor:pointer}
+.gd .tip .ft[hidden]{display:none}
