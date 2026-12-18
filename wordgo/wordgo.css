@@ -1326,3 +1326,38 @@ html[data-theme="dark"] .wv-w .fq { color: #8FB8FF; background: rgba(143,184,255
 .ch-rs .rb .ghost { background: #fff; color: #0F52BA; border: 1.5px solid rgba(20,80,200,.35); }
 .ch-rs .cf { position: absolute; width: 9px; height: 12px; border-radius: 2px; pointer-events: none; z-index: 3; }
 @media (prefers-reduced-motion: reduce) { .ch-rs.go * { animation-duration: 1ms !important; animation-delay: 0s !important; } }
+/* 挑战详情一屏固定（创始人 2026-12-18，设计规格 挑战详情-一屏/规格.md，照试玩页 add.css「整理后」） */
+body.ch-fix, html:has(body.ch-fix) { overflow: hidden; height: 100%; overscroll-behavior: none; }
+body.ch-fix main { height: 100dvh; box-sizing: border-box; padding-bottom: calc(90px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+.ch-det.v2 { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.ch-det.v2 > * { flex: none; margin: 0; }
+.ch-det.v2 .dhero { padding: 18px 20px; gap: 18px; border-radius: 22px; }
+.ch-det.v2 .info b { font-size: 20px; }
+.ch-det.v2 .card { border-radius: 18px; padding: 14px 16px; }
+.ch-det.v2 .tl .hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.ch-det.v2 .tl .hd .t { margin: 0; }
+.ch-det.v2 .tll { margin: 0; font-size: 11.5px; }
+.ch-det.v2 .tll span { margin: 0 0 0 10px; gap: 4px; }
+.ch-det.v2 .tlb { margin-bottom: 22px; }
+.ch-det.v2 .tlb .now.l::after { left: -1px; transform: none; }
+.ch-det.v2 .tlb .now.r::after { left: auto; right: -1px; transform: none; }
+.ch-det.v2 .sg2 { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
+.ch-det.v2 .sg2 .c { padding: 12px 16px 13px; }
+.ch-det.v2 .sg2 .c:nth-child(odd) { border-right: 1px solid var(--line); }
+.ch-det.v2 .sg2 .c:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+.ch-det.v2 .sg2 span { display: block; font-size: 12px; color: var(--muted); }
+.ch-det.v2 .sg2 b { display: block; margin-top: 2px; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.ch-det.v2 .sg2 b small { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 0 3px 0 2px; }
+.ch-det.v2 .ms .t { margin-bottom: 10px; }
+.ch-det.v2 .msr { margin-top: 10px; }
+.ch-det.v2 .quit { margin: auto auto 0; padding: 8px 20px; font-size: 14px; }
+@media (max-height: 720px) {
+  .ch-det.v2 { gap: 8px; }
+  .ch-det.v2 .dhero { padding: 10px 16px; }
+  .ch-det.v2 .hr, .ch-det.v2 .hr svg { width: 84px; height: 84px; }
+  .ch-det.v2 .hr .n b { font-size: 26px; }
+  .ch-det.v2 .card { padding: 10px 14px; }
+  .ch-det.v2 .sg2 { padding: 0; }
+  .ch-det.v2 .sg2 .c { padding: 8px 14px 9px; }
+  .ch-det.v2 .sg2 b { font-size: 21px; }
+}
