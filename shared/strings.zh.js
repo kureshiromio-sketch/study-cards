@@ -96,7 +96,7 @@ export default {
   // ai.js:16
   "PROVIDERS.k0xt42": "API 密钥",
   // ai.js:19
-  "LEGACY.k0qfy1": "单词go",
+  "LEGACY.k0qfy1": "单词GO",
   // ai.js:19
   "LEGACY.k0ni0s": "书读",
   // ai.js:19

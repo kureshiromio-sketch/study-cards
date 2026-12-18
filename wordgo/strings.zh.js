@@ -1448,9 +1448,9 @@ export default {
   // wordgo.js:2904
   "TIER_NAME.k11adc": "激进",
   // wordgo.js:2340
-  "testLabel.k0qfy1": "单词go",
+  "testLabel.k0qfy1": "单词GO",
   // wordgo.js:2938
-  "removeView.k0qfy1": "单词go",
+  "removeView.k0qfy1": "单词GO",
   // wordgo.js:3401
   "goShowItem.k1ibdn": "复习",
   // wordgo.js:3401
