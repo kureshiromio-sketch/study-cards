@@ -1780,3 +1780,5 @@ html[data-theme="dark"] .ch-st { --st-off: #2A3B5C; }
 .lsheet .go-list .vb-wc { cursor: pointer; }
 .go-list .go-sw .vb-m { transition: padding-right 220ms cubic-bezier(.2,.8,.2,1); }
 .go-list .go-sw.armed .vb-m { padding-right: 20px; }
+.lsheet .go-list .go-sw .vb-m { min-width: 0; overflow: hidden; margin-right: 8px; }
+.lsheet .go-list .go-sw .vb-m > span { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 学习中清单：释义单行，放不下用省略号，不挤 × 也不撑高 */
