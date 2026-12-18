@@ -478,24 +478,75 @@ function bindSearchBar() {
 const searchMean = w => { const b = curLang === "en" ? enBrief?.[w] : ""; return b ? b.replace(/\*\*/g, "") : shortMean(dict.byWord.get(w)); };
 function openSearch() {
   if ($(".wsl")) return;
-  if (curLang === "en" && !enBrief) loadEnBrief().then(() => draw());
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (hits.length && !$(".wsl-closing", list)) paint(); });
   const m = document.createElement("div"); m.className = "wsl";
   m.innerHTML = `<div class="wsl-top"><button class="wsl-back" type="button" aria-label="${$t("openSearch.k0omyt")}">‹</button><label class="wsl-box">${ICON_SEARCH}<input id="wsl-q" type="search" placeholder="${$t("openSearch.k1uf40")}" aria-label="${$t("openSearch.k1uf40")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="wsl-x" type="button" aria-label="${$t("openSearch.k0380a")}" hidden>×</button></label></div><div class="wsl-list" role="listbox"></div>`;
   const inp = $("#wsl-q", m), list = $(".wsl-list", m), x = $(".wsl-x", m);
+  // 候选：展开的那一条是完整单词卡（同 #/word 页，含例句、词根词源），其余一行一行；一次只展开一条（创始人 2026-12-19）
+  // 第一条在停止输入 0.4 秒后才展开，免得边打字边给每个中间结果生成例句
+  let hits = [], openW = null, tmr = 0, cg = 0;
+  const rowHTML = w => `<div class="wsl-row" role="option" tabindex="0" data-press="row" data-k="${esc(w)}"><b class="wsl-w">${headHTML(w)}</b><span class="wsl-m">${esc(searchMean(w))}</span></div>`;
+  const cardHTML = w => `<div class="wsl-card word-card study-card" data-k="${esc(w)}">${wordCardHTML(w, `<button id="wsl-known" class="act act-known">${progOf(w)?.known ? $t("wordView.k19e9g") : $t("wordView.k0524r")}</button>`, { vbId: "wsl-vb" })}</div>`;
+  // 列表顺序始终不变：展开的那条单独一张卡，把候选列表在它前后断开（设计师 2026-12-19）
+  function paint(an) {
+    if (!m.isConnected) return;
+    const my = ++cg; let html = "", grp = [];
+    const flush = () => { if (grp.length) html += `<div class="wsl-grp">${grp.join("")}</div>`; grp = []; };
+    for (const w of hits) {
+      if (w === openW) { flush(); html += cardHTML(w); }
+      else if (an && w === an.from) { flush(); html += `<div class="wsl-card word-card study-card wsl-closing"></div>`; }
+      else grp.push(rowHTML(w));
+    }
+    flush();
+    list.className = hits.length ? "wsl-list wsl-has" : "wsl-list";
+    list.innerHTML = hits.length ? html : `<div class="wsl-none">${$t("draw.k13zv8")}</div>`;
+    const w = openW, card = w && $(".wsl-card:not(.wsl-closing)", list);
+    if (card) {
+      const alive = () => my === cg && m.isConnected && openW === w;
+      if (validSentences(w).length < 3) urgentSentences(w);
+      { const sw = $(".say-w", card); if (sw) sw.onclick = () => say(w, false, sw); }
+      $("#wsl-known", card).onclick = () => { sfx("click"); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); paint(); };
+      bindVbBtn(w, "wsl-vb");
+      renderSentList(w, null, alive, true);
+      refreshNotes();
+    }
+    if (!an) return;
+    // 动效 260ms：旧卡收到一行高、内容前 120ms 淡出；新卡从那一行的高度展开、内容后 160ms 淡入；减少动态效果时直接切换
+    const cl = $(".wsl-closing", list);
+    if (cl && an.node) { an.node.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); an.node.querySelectorAll(".all-sents").forEach(e => e.classList.replace("all-sents", "all-sents-old")); cl.append(...an.node.childNodes); }
+    const E = "260ms cubic-bezier(.2,.8,.2,1)";
+    const grow = (el, h0, h1, inner) => { el.style.height = h0 + "px"; el.style.overflow = "hidden"; inner(); el.offsetHeight; el.style.transition = `height ${E}, margin ${E}`; el.style.height = h1 + "px"; };
+    if (!reduceMotion()) {
+      if (card) { const h1 = card.offsetHeight; const kids = [...card.children]; grow(card, an.rowH, h1, () => kids.forEach(k => { k.style.opacity = "0"; k.style.transition = "opacity 160ms ease-out 100ms"; }));
+        requestAnimationFrame(() => kids.forEach(k => k.style.opacity = "1")); setTimeout(() => { if (!card.isConnected) return; card.style.cssText = ""; kids.forEach(k => k.style.cssText = ""); }, 300); }
+      if (cl) { const kids = [...cl.children]; grow(cl, an.fromH, ROW_H, () => kids.forEach(k => { k.style.transition = "opacity 120ms ease-out"; })); requestAnimationFrame(() => kids.forEach(k => k.style.opacity = "0")); }
+    }
+    if (cl) { if (reduceMotion()) paint(); else setTimeout(() => { if (my === cg) paint(); }, 270); } // 收完换回普通一行，前后两张列表卡合起来
+    if (card && an.scroll) { // 卡片顶部不在可见区域：平滑滚到卡顶停在搜索框下面 8px；看得见就不滚
+      const topB = $(".wsl-top", m).getBoundingClientRect().bottom, shrink = cl && cl.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING ? an.fromH - ROW_H : 0;
+      const y = card.getBoundingClientRect().top - shrink;
+      if (y < topB || y > innerHeight - 80) m.scrollTo({ top: Math.max(0, m.scrollTop + y - topB - 8), behavior: reduceMotion() ? "auto" : "smooth" });
+    }
+  }
   function draw() {
     if (!m.isConnected) return;
-    const q = inp.value; x.hidden = !q;
-    if (!q.trim()) { list.innerHTML = ""; list.className = "wsl-list"; return; }
-    const hits = findWords(q);
-    list.className = hits.length ? "wsl-list wsl-has" : "wsl-list";
-    list.innerHTML = hits.length ? hits.map(w => `<div class="wsl-row" role="option" tabindex="0" data-press="row" data-k="${esc(w)}"><b class="wsl-w">${headHTML(w)}</b><span class="wsl-m">${esc(searchMean(w))}</span></div>`).join("")
-      : `<div class="wsl-none">${$t("draw.k13zv8")}</div>`;
+    const q = inp.value; x.hidden = !q; clearTimeout(tmr); openW = null;
+    hits = q.trim() ? findWords(q) : [];
+    if (!q.trim()) { ++cg; list.innerHTML = ""; list.className = "wsl-list"; return; }
+    paint();
+    if (hits.length) tmr = setTimeout(() => expand(hits[0]), 400);
   }
-  const pick = row => { inp.blur(); openWordSheet(row); };
+  const ROW_H = 56;
+  const expand = (w, row) => {
+    clearTimeout(tmr); if (!m.isConnected || openW === w) return;
+    const old = openW && $(".wsl-card:not(.wsl-closing)", list);
+    const an = row ? { rowH: row.offsetHeight, scroll: true, from: old ? openW : null, fromH: old ? old.offsetHeight : 0, node: old ? old.cloneNode(true) : null } : null;
+    openW = w; paint(an);
+  };
   inp.addEventListener("input", draw);
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const r = $(".wsl-row", list); if (r) pick(r); } });
-  list.addEventListener("click", e => { const r = e.target.closest(".wsl-row"); if (r) pick(r); });
-  list.addEventListener("keydown", e => { const r = e.target.closest(".wsl-row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(r); } });
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); if (hits[0]) expand(hits[0]); } });
+  list.addEventListener("click", e => { const r = e.target.closest(".wsl-row"); if (r) { inp.blur(); expand(r.dataset.k, r); } });
+  list.addEventListener("keydown", e => { const r = e.target.closest(".wsl-row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); expand(r.dataset.k, r); } });
   x.addEventListener("pointerdown", e => e.preventDefault()); // 清除时键盘不收起
   x.onclick = () => { inp.value = ""; draw(); inp.focus(); };
   let rel = null;
