@@ -190,6 +190,34 @@ const ownAt = T => { const m = {}; for (const [w] of E.ownLog(T)) { const l = Ma
   ok("V53 不计词汇量的词（nv = 1）：基础、进阶整场做下来一道都不出（真题库和「一半的词带标记」的题库，各种答法；基础接着做进阶也一样）；题池和每级的词不动；加标记以前开始的测验按记录重建，出的词和原来一个不差",
     NV.length >= 50 && poolOk(bank) && poolOk(halfBank) && a1 > 1000 && h1 === 0 && a2 > 1000 && h2 === 0 && a3 > 300 && h3 === 0 && same && clean >= 20 && cleanQ > 1000,
     `带标记 ${NV.length} 个；真题库问 ${a1} 道带标记 ${h1}；一半带标记的题库问 ${a2} 道带标记 ${h2}；基础接进阶 ${a3} 道带标记 ${h3}；重建：没抽到过带标记词的 ${clean} 场 ${cleanQ} 道一样 ${same}，抽到过的 ${dirty} 场`); }
+// 重建（next 的第三个参数，2026-12-19）：界面按作答记录重建做到一半的测验时，每一步传记录里的那个词，引擎照常走这一步、直接返回这个词，不靠随机数重新抽中它
+{ const hsh = w => { let h = 2166136261; for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w.charCodeAt(i), 16777619); return h >>> 0; };
+  const fw = it => (hsh(it.w) % 10 < Math.max(1, 9 - Math.ceil(it.r / 1000)) ? 0 : hsh(it.w) % 3 ? 3 : 1); // 每个词答什么是定死的（名次越靠后越不认识），接着做时才好和原来那一遍逐题比
+  // 做一整遍；skipEvery > 0 时每抽到这么多个词跳过 1 个（界面出不了合格选项、或这个词以前见过时会这样）
+  const play = (bk, kind, seed, opts, T = null, skipEvery = 0) => { T = T || E.newTest(bk, kind, { seed, ...opts }); let it, n = 0, d = 0; const asked = [];
+    for (;;) { if (kind === "basic") E.liveRange(bk, T); if (!(it = E.next(bk, T)) || n++ > 900) break; if (skipEvery && ++d % skipEvery === 0) { E.skip(T, it); continue; } asked.push(it.w); E.answer(bk, T, it, fw(it), 3); } return { T, asked }; };
+  const rebuild = (bk, kind, seed, opts, log) => { const T = E.newTest(bk, kind, { seed, ...opts }); let miss = 0, nul = 0;
+    for (const [w, o, sec] of log) { if (kind === "basic") E.liveRange(bk, T); const it = E.next(bk, T, w); if (!it) nul++; else if (it.w !== w) miss++; E.answer(bk, T, it && it.w === w ? it : bk.by.get(w), o, sec); } return { T, miss, nul, used: T.used }; }; // used：重建完那一刻引擎记的题数（接着做以后 T.used 还会涨）
+  const sets = [["basic", {}], ["basic", { priorEst: 6000 }], ["adv", { midEst: 6400, startLv: 3 }], ["adv", {}]];
+  // 1) 题库没变、原来没跳过词：做到一半（记录的前一半）重建，每步给回的就是记录里的词；接着做，后面出的词和原来那一遍一个不差
+  let exact = true, nEx = 0, nCont = 0;
+  for (let s = 0; s < 3; s++) for (const [kind, opts] of sets) { const full = play(bank, kind, 800 + s, opts), log = E.ownLog(full.T), k = Math.floor(log.length / 2), R = rebuild(bank, kind, 800 + s, opts, log.slice(0, k)), rest = play(bank, kind, 800 + s, opts, R.T).asked;
+    nEx += k; nCont += rest.length; if (R.miss || R.nul || R.used !== k || rest.join() !== full.asked.slice(k).join()) exact = false; }
+  // 2) 题库的标记变了（名次是单数的词全标成不计词汇量，名次是 5 的倍数的全标成易猜题：题池大变样）：原来那一遍的记录照样能重建，每步给回记录里的词（哪怕它现在带标记），
+  //    接着做能正常做完，新出的词里没有带标记的。不传第三个参数、照旧「抽不中就跳过」的做法在这里会跳过一大批词（数出来放在说明里）
+  const changed = E.makeBank(bank.list.map(x => ({ ...x, nv: x.r % 2 ? 1 : 0, leak: x.leak || x.r % 5 === 0 ? 1 : 0 })), F.levelN), plain = E.makeBank(bank.list.map(x => ({ ...x, nv: 0 })), F.levelN);
+  let poolOk = true, nPool = 0, newAsked = 0, oldSkips = 0, oldLost = 0;
+  for (let s = 0; s < 3; s++) for (const [kind, opts] of sets) { const full = play(plain, kind, 820 + s, opts), log = E.ownLog(full.T), k = Math.floor(log.length * 0.6), R = rebuild(changed, kind, 820 + s, opts, log.slice(0, k));
+    nPool += k; if (R.miss || R.nul || R.used !== k) poolOk = false;
+    const rest = play(changed, kind, 820 + s, opts, R.T).asked; newAsked += rest.length; if (rest.some(w => changed.by.get(w).nv || changed.by.get(w).leak) || !E.status(R.T)) poolOk = false;
+    const To = E.newTest(changed, kind, { seed: 820 + s, ...opts }); for (const [w, o, sec] of log.slice(0, k)) { let it = null; for (let j = 0; j < 500; j++) { const x = E.next(changed, To); if (!x) break; if (x.w === w) { it = x; break; } E.skip(To, x); oldSkips++; } if (!it) oldLost++; E.answer(changed, To, it || changed.by.get(w), o, sec); } }
+  // 3) 原来那一遍跳过过词（每抽 6 个跳过 1 个，记录里没有跳过的词）：重建时每步照样给回记录里的词，作答一道不少，接着做能正常做完
+  let skipOk = true, nSkip = 0;
+  for (let s = 0; s < 3; s++) for (const [kind, opts] of sets) { const full = play(bank, kind, 840 + s, opts, null, 6), log = E.ownLog(full.T), R = rebuild(bank, kind, 840 + s, opts, log);
+    nSkip += log.length; if (R.miss || R.used !== log.length || log.some(([w]) => !R.T.ans.has(w))) skipOk = false; play(bank, kind, 840 + s, opts, R.T); if (!E.status(R.T)) skipOk = false; }
+  ok("V54 重建（next 的第三个参数）：题库没变时，做到一半按记录重建、接着做，后面出的词和原来一个不差；题库的标记大变时照样每步给回记录里的词、接着做不出带标记的词；原来跳过过词的记录也能重建，作答一道不少",
+    exact && nEx > 300 && nCont > 300 && poolOk && nPool > 300 && newAsked > 100 && oldSkips > 1000 && skipOk && nSkip > 300,
+    `题库没变：重建 ${nEx} 道、接着做 ${nCont} 道一样 ${exact}；标记大变：重建 ${nPool} 道 ${poolOk}，接着做 ${newAsked} 道（照旧的做法这里要跳过 ${oldSkips} 个词、${oldLost} 道找不回）；原来有跳过：重建 ${nSkip} 道 ${skipOk}`); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;

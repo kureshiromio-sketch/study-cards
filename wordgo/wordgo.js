@@ -4266,7 +4266,7 @@ function brushDone() {
 // ---------- 单词go（创始人 2026-12-17）：边做题边测词汇量边学词 ----------
 // 题型同词汇量测试（单词 + 例句 + 四个意思 +「不确定」「不认识」），不限时。整个题库的词都能出，不限当前词书。
 // 摸底：先按基础测试出题，停了接着按进阶测试出（30 天内做过的就跳过），各存一条测试记录（go: 1），主页词汇量、推荐词书、按结果去除照常能用。
-// 之后：出题和词汇量都交给 go-algo.js（见 goState / goNextItem / goEval）：每出一题都按全部第一次作答现算，一组里没答对的到 5 个就改出基本认识的词；每组做完重新算一次词汇量（存成进阶记录，go: 1）。
+// 之后：出题和词汇量都交给 go-algo.js（见 goState / goNextItem / goEval）：每出一题都按全部第一次作答现算，一组里没答对的到 5 个就改出基本认识的词；词汇量大约每 100 道题重新算一次（存成进阶记录，go: 1，见 goEval）。
 // 每 GO_GRP 题一组：做完列出答错、不确定、不认识的词，逐个看单词卡；第 k 组做完后，前面各组的错词各再出两次（第 1 组的错词在第 2、3 组后，依此类推），再错重新排两次。
 // 只有每个词第一次作答算进词汇量；第一次答对记成认识（markKnown），答错、不确定、不认识加进要学的词（relearn）。进度存在本机（按账号 + 语言）
 const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_KEEP = 800;
@@ -4348,23 +4348,32 @@ function goFinishPhase(bank) {
   if (G.phase === "adv" && goRecent("adv", bank)) G.phase = "edge";
   goParams(bank); goSave(); // 马上存进度：否则重开会再收尾一次、多存一条记录
 }
-// 重新算词汇量（go-algo.js）：每组做完算一次，存成进阶记录（go: 1），主页显示的就是它。同一条记录接着改；每答满 GO_EVAL 个新词另起一条（「按结果去除」的提示也照这个节奏），只留最近 5 条
-function goEval(bank) {
-  const G = go, S = goState(bank), res = GA.estimate(S, { known: goKnown(bank) });
-  const fresh = G.sinceEval >= GO_EVAL;
-  if (!G.evalId || fresh || !v3Tests().some(r => r.testId === G.evalId)) { G.evalId = uid() + uid(); G.evalAt = Date.now(); }
-  if (fresh) { G.sinceEval = 0; G.evalN = (G.evalN || 0) + 1; }
+// 重新算词汇量（go-algo.js），存成进阶记录（go: 1），主页显示的就是它。
+// 创始人 2026-12-19 07:26：不要每做完一组就改一次词汇量，改成大约每 100 道题变一次。所以记录里的数（est、lo、hi、segs、n 和 completedAt）只在这几种时候重算：
+// 还没有这条记录、题库换了、第一次摸底的结算二和结算三（pbCalc，force）、主页发现最近一条不是这套算法算的（goRecalc，force）、
+// 摸底以后从上次重算起又答满 GO_EVAL 个新词的那一组做完（另起一条记录，「按结果去除」的提示也照这个节奏）。
+// 其余每组做完只把作答（obs）续进同一条记录，数不动。出题不受影响：每出一题都按全部第一次作答现算（goState）。只留最近 5 条。返回记录里现在的数
+function goEval(bank, force = false, S = goState(bank)) {
+  const G = go, was = G.evalId ? v3Tests().find(r => r.testId === G.evalId) : null;
+  const fresh = !pbOn() && G.sinceEval >= GO_EVAL, calc = force || fresh || !was || was.bank !== bank.hash;
+  const res = calc ? GA.estimate(S, { known: goKnown(bank) }) : null;
+  if (!was || fresh) { G.evalId = uid() + uid(); G.evalAt = Date.now(); }
+  if (fresh) G.evalN = (G.evalN || 0) + 1;
+  if (calc) G.sinceEval = 0;
   const rows = G.alog.filter(r => bank.by.get(r[0])).slice(-GO_KEEP), cl = v => String(v ?? "").replace(/[\t\n]/g, " ");
-  const rec = { v: 3, testId: G.evalId, kind: "adv", alg: "go-1", bank: bank.hash, ...(curLang === "en" ? { freq: freqNow() } : {}), book: null, bh: null, grouped: false, startedAt: G.evalAt, completedAt: Date.now(),
-    est: res.est, lo: res.lo, hi: res.hi, total: res.total, segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]), units: null, th: null, cv: res.cv,
-    guess: null, fast: 0, n: S.first.size, used: S.first.size, unsure: rows.filter(r => r[1] === 2).length, sec: Math.round(rows.reduce((t, r) => t + (+r[2] || 0), 0)),
+  const num = calc ? { completedAt: Date.now(), est: res.est, lo: res.lo, hi: res.hi, total: res.total, segs: res.segs.map(s => [s.N, s.p, s.sd, s.F, s.n]), cv: res.cv, n: S.first.size, used: S.first.size }
+    : { completedAt: was.completedAt, est: was.est, lo: was.lo, hi: was.hi, total: was.total, segs: was.segs, cv: was.cv, n: was.n, used: was.used };
+  const rec = { v: 3, testId: G.evalId, kind: "adv", alg: "go-1", bank: bank.hash, ...(curLang === "en" ? { freq: freqNow() } : {}), book: null, bh: null, grouped: false, startedAt: G.evalAt, completedAt: num.completedAt,
+    est: num.est, lo: num.lo, hi: num.hi, total: num.total, segs: num.segs, units: null, th: null, cv: num.cv,
+    guess: null, fast: 0, n: num.n, used: num.used, unsure: rows.filter(r => r[1] === 2).length, sec: Math.round(rows.reduce((t, r) => t + (+r[2] || 0), 0)),
     obs: rows.map(([w, o, t]) => { const x = G.ansX?.[w]; return cl(w) + "\t" + o + "\t" + t + (x ? "\t" + cl(x.m) + "\t" + cl(x.c) + "\t" + (x.r || "") : ""); }).join("\n"), go: 1 };
   put("wgv", idOf("wgv", curLang, rec.testId), rec);
   const old = v3Tests().filter(r => r.go && r.kind === "adv" && r.testId !== rec.testId).slice(4).map(r => idOf("wgv", curLang, r.testId)); if (old.length) remove(old); // 单词go 的记录只留最近 5 条
   knownCache = null;
+  return rec;
 }
 // 摸完底以后，主页的词汇量一律是 go-algo.js 按全部第一次作答算的（创始人 2026-12-18：「重新开始用新的算法计算」，不再出现后面的级比前面的级认识率高的清单）。
-// 最近一条记录不是这套算法算的（刚摸完底、这一组还没做完就回主页时，是进阶摸底那一条）→ 主页打开时先算一次，存法和每组做完那次一样。
+// 最近一条记录不是这套算法算的（刚摸完底、这一组还没做完就回主页时，是进阶摸底那一条）→ 主页打开时先算一次（goEval 的 force）。
 // goStale 每次主页打开都调：进度还没读进来时会读一次（goLoad），「从头测」那一次清零也在这时做
 function goStale() {
   if (locked) return null;
@@ -4372,7 +4381,7 @@ function goStale() {
   if (G.phase !== "edge" || (curLang === "en" && (G.freq || FREQ_DEF) !== freqNow())) return null; // 换了词频：进单词go 时从摸底重来，这里不算
   const last = v3Tests()[0]; return last && last.alg !== "go-1" ? G : null;
 }
-function goRecalc() { const bank = bankNow(), G = bank && goStale(); if (!G) return false; go = G; goEval(bank); goSave(); return true; }
+function goRecalc() { const bank = bankNow(), G = bank && goStale(); if (!G) return false; go = G; goEval(bank, true); goSave(); return true; }
 // 摸底之后的出题和词汇量：go-algo.js（创始人 2026-12-17 定的目标：每 10 个新词里 3～5 个不认识或不确定、词尽量是最常用的、一两道用来测边界；2026-12-18 定换上这套规则）。
 // 每次按全部第一次作答现算，不存中间状态：30 天内的基础、进阶记录（不管当时的题库版本）+ 单词go 自己记的 alog
 const goCls = w => (dict.byWord.get(w)?.tags ? 0 : 1); // 考试词表里的词 0 / 词表以外的词 1（只有英语分两类）
@@ -4439,8 +4448,8 @@ function goShowItem() {
   for (;;) {
     it = goNextItem(bank);
     if (!it && pbOn()) { // 第一次摸底：一组做完不出清单，接着做；一段做完先结算
-      if (G.phase === "edge" && g.res.length) goEval(bank);
-      if (G.pb.pend != null) { pbCalc(bank); goSave(); return pbSettle(); }
+      if (G.pb.pend != null) { pbCalc(bank); goSave(); return pbSettle(); } // 结算二、三在 pbCalc 里重算词汇量并存下
+      if (G.phase === "edge" && g.res.length) goEval(bank); // 修正这一步：每组做完只续作答，数到结算三才变
       if (g.res.length) { goNewGroup(); goSave(); return goShowItem(); }
     }
     if (!it) { g.done = 1; if (G.phase === "edge") goEval(bank); goSave(); return goSummary(); }
@@ -4530,7 +4539,7 @@ function pbInit(bank) {
 function pbCalc(bank) {
   const P = go.pb, k = P.pend, S = goState(bank), n = S.first.size;
   let ok = 0; for (const o of S.first.values()) if (o === 0) ok++;
-  const rec = k === 0 ? goRecent("basic", bank) : null, r = rec || GA.estimate(S, { known: goKnown(bank) });
+  const rec = k === 0 ? goRecent("basic", bank) : null, r = rec || (k && go.phase === "edge" ? goEval(bank, true, S) : GA.estimate(S, { known: goKnown(bank) })); // 结算二、三：算一次并存成主页的词汇量，两处是同一个数
   P.res[k] = { est: Math.round(r.est), lo: Math.round(r.lo), hi: Math.round(r.hi), q: Math.min(n, PB_N()), ok };
   P.page = "s" + k;
 }
