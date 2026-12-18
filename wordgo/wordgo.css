@@ -1604,6 +1604,8 @@ html[data-theme="dark"] .ct-dd{background:rgba(11,31,77,.12)}
 
 /* 第一次摸底：清单两个按钮（创始人 12-18 09:37「剩下的明天再做」） */
 .pb-later{min-height:44px}
-.pb-sp2{height:56px}
+.pb-sp2{height:20px}
+/* 两个按钮时底部铺底色（设计师 12-18）：上沿渐隐，一直铺到屏幕底（含安全区） */
+.study-nav.pb-two{pointer-events:auto;left:0;right:0;bottom:0;padding:22px max(16px,calc(50vw - 304px)) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,transparent,var(--bg) 22px)}
 .cap-sheet .ui-sheet-body{overflow:visible}
 .cap-sh-note{font-size:12.5px;margin:10px 4px 4px}

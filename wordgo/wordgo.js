@@ -4470,7 +4470,7 @@ function pbList() {
   V().innerHTML = `<div class="bl-h"><b>${$t("pbList.k17i0a")}</b><span class="muted">${$t("pbList.range", { a: Math.min(first, s.q), b: s.q })}</span></div>
     <div class="card cap-card">${capHTML(c)}</div>
     ${L.length ? `<div class="card rl-card bl-list"></div>` : `<div class="card center">${$t("pbList.k03hhe")}</div>`}
-    <div class="nav-space"></div>${k < 2 ? `<div class="nav-space pb-sp2"></div>` : ""}<div class="study-nav rl-nav"><button id="pb-add" class="big"></button>${k < 2 ? `<button id="pb-later" class="secondary pb-later">${$t("pbList.k1gonv")}</button>` : ""}</div>`;
+    <div class="nav-space"></div>${k < 2 ? `<div class="nav-space pb-sp2"></div>` : ""}<div class="study-nav rl-nav${k < 2 ? " pb-two" : ""}"><button id="pb-add" class="big"></button>${k < 2 ? `<button id="pb-later" class="secondary pb-later">${$t("pbList.k1gonv")}</button>` : ""}</div>`;
   const card = $(".cap-card");
   const draw = () => { const mx = capMaxOf(c); L.forEach(x => { if (!x.man) x.on = x.r <= mx; });
     const cut = L.findIndex(x => x.r > mx), box = $(".bl-list");
