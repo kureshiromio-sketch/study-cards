@@ -273,7 +273,7 @@ installPress({
   sound: k => sfx(k, true),
   map: {
     primary: "button.big:not(#go-review):not(#go-brush), #st-next, #next, #cb-add, #home, #hello-start",
-    secondary: "#go-review, #go-brush, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
+    secondary: "#go-review, #go-brush, #acc-google, .lg-guest, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
     icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a, .bk-more, .tab-ic",
     row: ".list-item, .bookrow, .vb-row, .sheet-more, .rl-row, .rm-sheet .ui-setrow",
     card: "button.opt, .stat-btn, .ht-box[data-list], .book-name a, .bk2 .bk-cover, .bks-row, #bk-none, .onb-opt",
@@ -2420,6 +2420,8 @@ function helloLogin(L, next) {
   rel = trackSheet(() => close(true));
   const t0 = Date.now(); // Start 是松手就触发的：同一次触摸随后补发的 click 会落在遮罩上，开头 500ms 不算点遮罩（安卓上弹层一出来就收回）
   m.onclick = e => { if (e.target === m && Date.now() - t0 > 500) close(); };
+  // 同一次触摸补发的 click 也可能落在正在升起的弹层按钮上（如「登录」→ 没填邮箱 → 答错音）：开头 500ms 弹层里的点击一律不算
+  m.addEventListener("click", e => { if (Date.now() - t0 <= 500) { e.stopPropagation(); e.preventDefault(); } }, true);
   const sh = $(".lg-sheet", m); let y0 = null, dy = 0;
   sh.addEventListener("touchstart", e => { if (e.target.closest("input,button,a")) return; y0 = e.touches[0].clientY; dy = 0; sh.style.transition = "none"; }, { passive: true });
   sh.addEventListener("touchmove", e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = `translateY(${dy}px)`; }, { passive: true });
