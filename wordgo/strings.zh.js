@@ -2122,4 +2122,8 @@ export default {
   "onclick.k155jm": "已加入单词本",
   // wordgo.js:1422
   "onclick.k101dan": "已移出单词本",
+  // wordgo.js:1863
+  "goSetSheet.k1bzjw": "每组题数",
+  // wordgo.js:1863
+  "goSetSheet.k0neft": "摸底测试完成后才能改",
 };

@@ -1061,7 +1061,7 @@ html[data-theme="dark"] { --hb-blue: #8FB8FF; --hb-chip: #1E4592; }
 .rd-chip svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rd-chip:active { transform: scale(.94); }
 .rd-box h3, .bks-box h3 { margin: 0 4px 12px; font-size: 16px; }
-.rd-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } /* #153：5、7、10、20、30、自定义 两行 */
 .rd-grid button { width: auto; min-height: 0; height: 48px; margin: 0; padding: 0; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 700; font-size: 17px; box-shadow: none; }
 .rd-grid button.on { background: var(--hb-b2); border-color: var(--hb-b2); color: #fff; }
 .rd-grid button.cu { font-size: 15px; }
@@ -1816,3 +1816,8 @@ html[data-theme="dark"] { --nb: #FFC531; --nb-soft: rgba(255,197,49,.16); }
 /* 查单词候选行：单词后面只显示词频书，「第 N 位」展开后才显示 */
 .wsl-w .fq { display: inline-block; margin-left: 8px; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(20,80,200,.07); vertical-align: 2px; }
 html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
+
+/* #153 每组题数：摸底期间变灰 */
+.gd-l.off { opacity: .45; }
+.gd-seg.off button { opacity: .45; }
+.gd-note { margin: 6px 2px 0; font-size: 12px; color: var(--muted); }

@@ -315,14 +315,14 @@ const scheduleSync = delay => store.schedule(delay);
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
 const DEF_BOOK = { en: "tag:cet4", ja: "tag:n5", ko: "tag:beg" };
-const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap", "goDays"];
+const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap", "goDays", "goGrp", "r7"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
   const shared = get("wgconf")?.data || {};
   const own = L === "en" ? shared : Object.fromEntries(LANG_FIELDS.filter(k => k in (get(confId(L))?.data || {})).map(k => [k, get(confId(L)).data[k]]));
   const c = Object.assign({ book: DEF_BOOK[L] || "", daily: 10, mode: "fixed", dailyMax: 50, dailyCap: null, qtypes: { choice: true, rate: true }, maxExtra: 0, skipInferred: false }, own);
   if (shared.qtypes) c.qtypes = shared.qtypes;
-  c.round ??= c.daily; return c;
+  c.round ??= 7; return c; // 默认 7（#153）
 }
 // 每日新词上限（#73）：默认不限。新字段 dailyCap（空 = 不限），旧字段 dailyMax 不再读，这样已有用户也都变成不限，旧版本照常读 dailyMax
 const dayCap = c => (c.dailyCap > 0 ? c.dailyCap : Infinity);
@@ -1894,8 +1894,11 @@ function goSetSheet() {
   const c = conf(), adaptive = c.mode !== "fixed";
   const m = document.createElement("div"); m.className = "gd-mask";
   m.innerHTML = `<div class="gd-sheet" role="dialog" aria-label="${$t("goSetSheet.k1dof0")}"><div class="gd-bar"></div><div class="gd-t">${$t("goSetSheet.k1dof0")}</div>\n    <div class="gd-l">${$t("planView.k0ud91")}</div><div class="seg gd-seg" id="gs-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">${$t("planView.k0b0yi")}</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">${$t("planView.k07w26")}</button></div>\n    <div class="seg gd-seg" id="gs-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>\n    ${knownInfo().v3 ? `<div class="gd-l">${$t("planView.k1jwj7")}</div><div class="seg gd-seg" id="gs-tier">${Object.keys(V21.LEARN_TIERS).map(k => `<button data-v="${k}" class="${(c.learnTier || "适中") === k ? "on" : ""}">${k}</button>`).join("")}</div>` : ""}</div>`;
+  const probing = goProbing(), gN = GO_GRPS.includes(c.goGrp) ? c.goGrp : GO_GRP;
+  $(".gd-sheet", m).insertAdjacentHTML("beforeend", `<div class="gd-l${probing ? " off" : ""}">${$t("goSetSheet.k1bzjw")}</div><div class="seg gd-seg${probing ? " off" : ""}" id="gs-grp">${GO_GRPS.map(v => `<button data-v="${v}" class="${v === gN ? "on" : ""}"${probing ? " disabled" : ""}>${v}</button>`).join("")}</div>${probing ? `<div class="gd-note">${$t("goSetSheet.k0neft")}</div>` : ""}`);
   document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
   const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
+  $("#gs-grp", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b || b.disabled) return; pick($("#gs-grp", m), b); sfx("click"); setConf({ goGrp: +b.dataset.v }); };
   $("#gs-mode", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#gs-mode", m), b); sfx("click");
     if (b.dataset.v === "fixed") { $("#gs-level", m).hidden = true; setConf({ mode: "fixed" }); }
     else { $("#gs-level", m).hidden = false; const cur = conf().mode; const lv = cur === "fixed" ? "mid" : cur; pick($("#gs-level", m), $(`#gs-level button[data-v="${lv}"]`, m)); setConf({ mode: lv }); } };
@@ -2188,6 +2191,7 @@ async function homeView(g) {
   }
   if (needOnboard()) { replaceHash("#/hello"); return; } // 第一次进入这门语言：先欢迎和几个问题（#104）
   if (onb.a) { onb.a = null; onb.step = 0; } // 欢迎页选了已经设置过的语言：直接到它的主页
+  if (!conf().r7) setConf({ round: 7, r7: 1 }); // #153：这次更新所有人的「每轮」统一先改成 7 一次（原来的数字从没管过「开始学习」）
   if (!testReady()) {
     V().innerHTML = `<div class="card hero center">${langBtn()}${mascot()}<h2>${$t("homeView.k1caht")}</h2>\n      <button id="go-test" class="big">${$t("homeView.k00hgp")}</button><button id="no-test" class="ghost">${$t("homeView.k0gce9")}</button></div>`;
     $("#go-test").onclick = () => { location.hash = "#/test"; };
@@ -2731,7 +2735,7 @@ function onbFinish(g) {
   const rec = !!tag || A.time != null;
   const book = bookById("tag:" + (tag || ONB_DEFAULT_BOOK[L])) ? "tag:" + (tag || ONB_DEFAULT_BOOK[L]) : DEF_BOOK[L];
   const freq = L === "en" && A.freq ? { freq: A.freq } : {}; // 没选（以后再说、跳过）不写，按默认 FREQ_DEF
-  setConf({ book, round: A.time || 10, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, rec, at: Date.now() } });
+  setConf({ book, round: A.time || 10, r7: 1, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, rec, at: Date.now() } });
   if (freq.freq && freqStale()) freqReset();
   onb.a = null; onb.step = 0;
   if (g === view.gen) replaceHash("#/");
@@ -3948,7 +3952,7 @@ function newSess(book) {
   const review = book === REVIEW; const c = conf();
   if (book === VBK) {
     const s = { owner: ownerKey(), lang: curLang, book, kind: "vb", day: dayKey(), created: Date.now(), wave: 0, doneW: [], allRes: {}, q: [], words: [], newWords: [], study: [], phase: "list", si: 0, tries: {}, first: {}, res: {} };
-    s.nW = Math.ceil(new Set([...vbLearnWords(), ...dueWords()]).size / VB_WAVE); s.hasFin = vbLearnWords().length ? 1 : 0;
+    s.nW = Math.ceil(new Set([...vbLearnWords(), ...dueWords()]).size / vbWave()); s.hasFin = vbLearnWords().length ? 1 : 0;
     vbNextWave(s); return s;
   }
   if (review) { const ws = dueWords().slice(0, 80);
@@ -3962,12 +3966,12 @@ function newSess(book) {
 }
 // 精准学习（创始人 2026-12-18）：学习中的词（再加到期复习的词）每波 VB_WAVE 个；每波先出清单（学习 / 做题），每个词做对一次这一波就完；
 // 全部学完后，今天单词go 做错的词再一起练一遍（每个做对一次）。同一天连续做对 3 次移出学习中（answered 里）
-const VB_WAVE = 7;
+const vbWave = () => Math.max(1, conf().round || 7); // #153：每波词数 = 主页「每轮」（原来固定 7）
 function vbNextWave(s) {
   s.doneW = [...new Set([...s.doneW, ...s.words])]; Object.assign(s.allRes, s.res);
   Object.assign(s, { res: {}, tries: {}, si: 0, phase: "list" });
   let ws = [], fin = false;
-  if (!s.final) ws = [...new Set([...vbLearnWords(), ...dueWords()])].filter(w => !s.doneW.includes(w)).slice(0, VB_WAVE);
+  if (!s.final) ws = [...new Set([...vbLearnWords(), ...dueWords()])].filter(w => !s.doneW.includes(w)).slice(0, vbWave());
   if (!ws.length && !s.final) { fin = true; ws = s.doneW.filter(w => entry(w) && vocabCardOf(w)); } // 总复习：今天各波学过、还在学习中的词，一直出到每个都连续答对 3 次（创始人 2026-12-18）
   if (!ws.length) { s.q = []; s.words = []; return false; }
   if (fin) s.final = 1; else s.wave++;
@@ -4311,7 +4315,7 @@ function brushDone() {
 // 之后：出题和词汇量都交给 go-algo.js（见 goState / goNextItem / goEval）：每出一题都按全部第一次作答现算，一组里没答对的到 5 个就改出基本认识的词；词汇量大约每 100 道题重新算一次（存成进阶记录，go: 1，见 goEval）。
 // 每 GO_GRP 题一组：做完列出答错、不确定、不认识的词，逐个看单词卡；第 k 组做完后，前面各组的错词各再出两次（第 1 组的错词在第 2、3 组后，依此类推），再错重新排两次。
 // 只有每个词第一次作答算进词汇量；第一次答对记成认识（markKnown），答错、不确定、不认识加进要学的词（relearn）。进度存在本机（按账号 + 语言）
-const GO_GRP = 10, GO_REV = 10, GO_EVAL = 100, GO_KEEP = 800;
+const GO_GRP = 10, GO_GRPS = [10, 20, 30], GO_REV = 10, GO_EVAL = 100, GO_KEEP = 800;
 const goKey = (L = curLang) => lsKey("wg_go", L, ownerKey());
 let go = null;
 function goSave() { if (go) { writeLS(goKey(go.lang), go); chSnap(); } }
@@ -4428,10 +4432,13 @@ function goRecalc() { const bank = bankNow(), G = bank && goStale(); if (!G) ret
 // 摸底之后的出题和词汇量：go-algo.js（创始人 2026-12-17 定的目标：每 10 个新词里 3～5 个不认识或不确定、词尽量是最常用的、一两道用来测边界；2026-12-18 定换上这套规则）。
 // 每次按全部第一次作答现算，不存中间状态：30 天内的基础、进阶记录（不管当时的题库版本）+ 单词go 自己记的 alog
 const goCls = w => (dict.byWord.get(w)?.tags ? 0 : 1); // 考试词表里的词 0 / 词表以外的词 1（只有英语分两类）
+// 每组题数（#153）：摸底期间固定 10，学新词阶段按设置（10 / 20 / 30）；一组开始时定下，做到一半改设置不影响这一组
+const goProbing = () => { const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey()); return !pbDoneHome() || G?.phase === "basic" || G?.phase === "adv"; };
+const goGrpN = () => goProbing() ? GO_GRP : (GO_GRPS.includes(conf().goGrp) ? conf().goGrp : GO_GRP);
 function goState(bank) {
   const G = go, K = knownInfo();
   const recs = v3Tests().filter(r => (r.kind === "basic" || r.kind === "adv") && Date.now() - (r.completedAt || 0) <= RECENT);
-  return GA.build(bank, GA.firstAnswers(recs, G.alog), { cls: curLang === "en" ? goCls : null, can: it => !it.leak && !G.seen[it.w] && !K.prog.get(it.w)?.known });
+  return GA.build(bank, GA.firstAnswers(recs, G.alog), { prm: GA.prmFor ? GA.prmFor(G.grp?.n) : GA.GO, cls: curLang === "en" ? goCls : null, can: it => !it.leak && !G.seen[it.w] && !K.prog.get(it.w)?.known });
 }
 // 原来不会、后来学会的词（复习间隔到 7 天）：加进词汇量
 const goKnown = bank => { const out = new Set(); for (const [w, p] of knownInfo().prog) if (p.iv >= 7) { const it = bank.itemOf(w); if (it) out.add(it.w); } return out; };
@@ -4440,7 +4447,7 @@ function goNewGroup() {
   const G = go; G.gno++;
   const rev = []; G.wrong = {}; G.ovW = {}; G.ovAdd = {}; // 错词不再在后面的组里复习（创始人 2026-12-18：复习不放在刷词里，错词去精准学习） // 一组前最多复习 GO_REV 个（先出早的），没轮到的留到下一组
   for (const w of rev) G.wrong[w].left--;
-  G.grp = { no: G.gno, items: rev.map(w => ({ w, rev: 1 })), i: 0, nNew: 0, res: [] };
+  G.grp = { no: G.gno, items: rev.map(w => ({ w, rev: 1 })), i: 0, nNew: 0, res: [], n: goGrpN() };
   for (const w of Object.keys(G.wrong)) if (G.wrong[w].left <= 0) delete G.wrong[w];
 }
 function goNextItem(bank) {
@@ -4448,7 +4455,7 @@ function goNextItem(bank) {
   if (pbOn()) { if (G.pb.pend != null) return null; } // 第一次摸底：不受每日新词数限制；有待结算的段先停
   else if (goStop()) return null; // 今天的新词数够了：这一组到此结束，列清单后去精准学习
   if (g.i < g.items.length) return bank.by.get(g.items[g.i].w) || null;
-  if (g.nNew >= GO_GRP) return null;
+  if (g.nNew >= (g.n || GO_GRP)) return null;
   for (let k = 0; k < 3 && (G.phase === "basic" || G.phase === "adv"); k++) { // 摸底：测验引擎出题；它停了就存结果、换下一步
     const T = goEngine(bank);
     for (let n = 0; n < 500; n++) { const it = V21.status(T) ? null : V21.next(bank, T); if (!it) break; if (!G.seen[it.w]) { g.items.push({ w: it.w, eng: 1 }); return it; } V21.skip(T, it); } // 已经答过的词跳过
@@ -4501,7 +4508,7 @@ function goShowItem() {
     if (o) { q = { ...o, field }; break; }
     const x = g.items[g.i]; g.items.splice(g.i, 1); if (x?.eng && G.T) V21.skip(G.T, it); if (!x?.rev) G.seen[it.w] = 1; // 出不了合格选项：换一个
   }
-  const x = g.items[g.i], tot = g.items.filter(y => y.rev).length + GO_GRP, at = g.i;
+  const x = g.items[g.i], tot = g.items.filter(y => y.rev).length + (g.n || GO_GRP), at = g.i;
   const head = curLang === "en" ? esc(it.w) : esc(headOf(it.w));
   // 只出句子、单词在句子里加粗（创始人 2026-12-17：看整句帮助在语境里记，不把单词当孤立的个体记）；句子里找不到这个词时照旧单词在上、句子在下
   const sh = it.sent ? sentHTML(it.sent, it.w) : "";
@@ -5120,7 +5127,7 @@ function doneBurst(box, N) {
 }
 
 // ---------- 学习计划（首页当前词库的「⋯」）：每轮新词数、学习强度、每日新词上限 ----------
-const ROUND_OPTS = [5, 10, 20, 30];
+const ROUND_OPTS = [5, 7, 10, 20, 30]; // #153：「每轮」同时管开始学习每波词数和学词库每轮新词数
 async function planView(g) {
   setTop("#/", $t("planView.k0krld")); setTab("home");
   if (!(await needDict(g))) return;
