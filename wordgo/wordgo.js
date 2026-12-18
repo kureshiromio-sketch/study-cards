@@ -4321,7 +4321,8 @@ function goEngine(bank) {
     T = V21.newTest(bank, "adv", { seed: G.seed, startLv: bs ? Math.floor(bs.est / 1000) - 3 : null, midEst: bs ? bs.est : null, prev: pre?.log.length ? prevFrom(pre, bank) : null });
     if (pre?.log.length) G.baseId = bs.testId; }
   // 出题状态（找边界的阶梯、逐级测、随机数）在 V21.next 里推进：每条记录先 next 到记下的那个词（现场跳过的同样 skip），再 answer（测试算法线程 2026-12-17 指出只重放 answer 回不到现场）
-  const upTo = w => { for (let k = 0; k < 500; k++) { const it = V21.next(bank, T); if (!it) return null; if (it.w === w) return it; V21.skip(T, it); } return null; };
+  // 重建：每条记录让引擎照常走一步、直接给回记录里的词（V21.next 第三个参数，测试算法线程 5758ffb）；万一给的不是这个词，退回原来的一路 skip
+  const upTo = w => { let it = V21.next(bank, T, w); for (let k = 0; it && it.w !== w && k < 500; k++) { V21.skip(T, it); it = V21.next(bank, T); } return it && it.w === w ? it : null; };
   for (const [w, o, sec] of G.elog) { const it = upTo(w) || bank.by.get(w); if (it) V21.answer(bank, T, it, o, sec); }
   const g = G.grp, x = g && g.items[g.i]; if (x?.eng && !G.seen[x.w]) upTo(x.w); // 已经出了还没答的那一题：也要先 next 到它
   Object.defineProperty(G, "T", { value: T, enumerable: false, writable: true, configurable: true }); // 不写进本机存档
