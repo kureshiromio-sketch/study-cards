@@ -101,7 +101,8 @@ for (const [, w, , nw, pos, sense] of TWO.filter(inBook)) {
   row.delete(w); row.set(nw, r); memOf.delete(nw); memOf.set(w, nw); renamed.set(w, nw); b2++;
 }
 const dead = new Set();
-for (const [, w, , base] of ONE.filter(inBook)) {
+// 只写「题」的派生词如果词频表里也有卡，一样删掉并进常用词（创始人 2026-12-18 卡片「删，并进常用词的卡片」）
+for (const [, w, where, base] of ONE.filter(r => inBook(r) || row.has(r[1]))) {
   const r = row.get(w); if (!r) throw new Error("词频表里没有 " + w);
   const b = finalBase(base); let to = !b ? null : row.has(b) ? b : memOf.get(b) || (row.has(rep0[b]) ? rep0[b] : null);
   if (to && oneW.has(to)) to = null;
