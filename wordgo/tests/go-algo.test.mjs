@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " + name + (process.env.V && info ? " — " + info : "")); } else { fail++; console.log("FAIL " + name + (info ? " — " + info : "")); } };
 const root = new URL("../", import.meta.url);
 const F = JSON.parse(readFileSync(new URL("data/en-families.json", root)));
-const bank = E.makeBank(F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0 })), F.levelN);
+const bank = E.makeBank(F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0, nv: f[13] ? 1 : 0 })), F.levelN);
 const D = JSON.parse(readFileSync(new URL("data/en.json", root)));
 const tag = new Map(D.rows.map(r => [r[0], r[3]]));
 const cls = w => (tag.get(w) > 0 ? 0 : 1);
@@ -231,6 +231,64 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
   ok("G34 范围算进选错倒扣的晃动（guessVar）：手算的例子 500 上下 247 → 上下 300；没有选错的题时范围不变；真题库上词汇量、认识率、分段一个不差，范围只宽不窄；出的题一个不差",
     hand && sameNoBad && keep && wider && pickSame && nCmp >= 100 && nProbe >= 30 && nProbe <= nCmp - 30,
     `手算 ${eO.est}±${eO.hw} → ${eN.est}±${eN.hw}；没选错 ${nO.hw} → ${nN.hw}；${info.join("，")}；对比出题 ${nCmp} 道（边界题 ${nProbe}）一样 ${pickSame}`); }
+
+// ---- 不计词汇量的词（创始人 2026-12-19 定；题库项 nv = 1，现在是 topside 这类一看就懂的合成词）：摸底不出；算认识率和词汇量不用它们的作答；过了摸底，学习词照常出 ----
+{ const NV = bank.list.filter(it => it.nv), nvW = new Set(NV.map(it => it.w));
+  // 1) 能手算的例子（G34 那个 1,000 词的小题库）：w1～w10 对 6、选错 3、不认识 1 → 500 上下 300。w11、w12 是不计词汇量的词，都答对了：
+  //    不带标记时算进去 =（8 − 1）÷ 12，词汇量 7 + 988 × 7/12 = 583；带标记时这两道不算，还是 10 道、50%、500 上下 300，w11、w12 留在没出过题的 990 个里，也不会再出
+  const mk = nv => E.makeBank(Array.from({ length: 1000 }, (_, i) => ({ w: "w" + (i + 1), r: i + 1, leak: 0, nv: nv && (i === 10 || i === 11) ? 1 : 0 })), [1000]);
+  const twelve = o => new Map(Array.from({ length: 12 }, (_, i) => ["w" + (i + 1), i < 6 ? 0 : i < 9 ? 1 : i < 10 ? 3 : o])), ten = new Map([...twelve(0)].slice(0, 10));
+  const Sn = A.build(mk(1), twelve(0)), eN = A.estimate(Sn), eP = A.estimate(A.build(mk(0), twelve(0))), S10 = A.build(mk(1), ten), e10 = A.estimate(S10);
+  const hand = eN.est === 500 && eN.hw === 300 && e10.est === 500 && e10.hw === 300 && eP.est === 583 && Sn.at(0, 0).n === 10 && eN.segs[0].n === 10 && Sn.first.size === 12
+    && !Sn.at(0, 0).open.includes("w11") && S10.at(0, 0).open.includes("w11") && !S10.at(0, 0).po.includes("w11") && S10.at(0, 0).po.includes("w13") && S10.at(0, 0).open.length === 240 && S10.at(0, 0).po.length === 238;
+  // 后来在 App 里学会了（复习间隔到 7 天）：不计词汇量的词不看第一次作答，当成没出过题的词，每个把按认识率算的那部分补成 1（2 个 × 0.5 = 加 1，不算进「原来不会、后来学会」的个数）；
+  // 不带标记时照原来：第一次没答对的每个加 1（12 道对 6、选错 3 → 5 ÷ 12，417；学会 2 个 → 419）
+  const kn = new Set(["w11", "w12"]), kN = A.estimate(A.build(mk(1), twelve(3)), { known: kn }), kP = A.estimate(A.build(mk(0), twelve(3)), { known: kn }), kP0 = A.estimate(A.build(mk(0), twelve(3)));
+  const known = kN.est === 501 && kN.learned === 0 && kP0.est === 417 && kP.est === 419 && kP.learned === 2;
+  // 2) 真题库：同一批作答，再加上「带标记的词全答对」或「全不认识」，词汇量、范围、每格的认识率 / 答对率 / 题数、每段、每级的题数一个不差；去掉标记时会差（这一项不是空查）
+  const guessF = (l, w, r) => { const pk = Math.max(0.02, 1 - l / 8), u = r(); return u < pk ? 0 : u < pk + (1 - pk) * 0.4 ? 1 : 3; };
+  const plain = E.makeBank(bank.list.map(x => ({ ...x, nv: 0 })), F.levelN);
+  const sameS = (a, b) => { const ra = A.estimate(a), rb = A.estimate(b); return ra.est === rb.est && ra.hw === rb.hw && ra.lo === rb.lo && ra.hi === rb.hi && a.cells.every((x, i) => x.p === b.cells[i].p && x.q === b.cells[i].q && x.n === b.cells[i].n && x.U === b.cells[i].U && x.N === b.cells[i].N)
+    && ra.blocks.length === rb.blocks.length && ra.blocks.every((x, i) => x.a === rb.blocks[i].a && x.b === rb.blocks[i].b && x.p === rb.blocks[i].p && x.n === rb.blocks[i].n && x.sd === rb.blocks[i].sd) && ra.segs.every((x, i) => x.n === rb.segs[i].n && x.p === rb.segs[i].p); };
+  let ign = true, teeth = true, sizes = true; const info = [];
+  for (const [k, seed, opt] of [[1, 7, {}], [2, 7, { cls }], [3, 9, { cls }]]) { const base = new Map([...sampleCells(k, guessF, seed)].filter(([w]) => !nvW.has(w))), add = o => new Map([...base, ...NV.map(it => [it.w, o])]);
+    const S0 = A.build(bank, base, opt), S1 = A.build(bank, add(0), opt), S3 = A.build(bank, add(3), opt);
+    if (!sameS(S0, S1) || !sameS(S0, S3)) ign = false;
+    if (S1.first.size !== base.size + NV.length || NV.some(it => S1.cells.some(x => x.open.includes(it.w))) || !NV.filter(it => !it.leak).every(it => S0.cells.some(x => x.open.includes(it.w))) || NV.some(it => S0.cells.some(x => x.po.includes(it.w)))) sizes = false;
+    const p0 = A.estimate(A.build(plain, base, opt)).est, p1 = A.estimate(A.build(plain, add(0), opt)).est, p3 = A.estimate(A.build(plain, add(3), opt)).est;
+    if (!(p1 > p0 && p3 < p0) || p0 !== A.estimate(S0).est) teeth = false; info.push(`${base.size} 道：${A.estimate(S0).est}（去掉标记时全对 ${p1}、全不认识 ${p3}）`); }
+  // 3) 出题。为了查得狠，另做一个题库：名次是单数的词全带标记（一半的词）。从一道题没答过做 30 组：
+  //    前 200 道（摸底，全是边界题）一个带标记的都没有；第 201 道起的学习词里有带标记的（照常出）；带标记的词答了以后，词汇量和只留不带标记的作答算出来的一个不差
+  const half = E.makeBank(bank.list.map(x => ({ ...x, nv: x.r % 2 ? 1 : 0 })), F.levelN), isNv = (bk, w) => !!bk.by.get(w).nv;
+  const playOn = (bk, n, ans, seed, opt = {}, first = new Map()) => { const r = C.rng(seed), items = []; first = new Map(first);
+    for (let gi = 0; gi < n; gi++) { let S = A.build(bk, first, opt); const g = { k: 0, bad: 0, probeAt: A.startGroup(S, r) };
+      for (let k = 0; k < A.GO.group; k++) { g.k = k; const x = A.pick(S, g, r); if (!x) break; const o = ans(x.w, r); items.push({ ...x, o }); first.set(x.w, o); if (o !== 0 && o !== 4) g.bad++; S = A.build(bk, first, opt); } }
+    return { items, first }; };
+  const know = w => Math.max(0.02, 1 / (1 + Math.exp((rk(w) - 5200) / 900))), ansK = (w, r) => { const u = r(); return u < know(w) ? 0 : u < know(w) + 0.15 ? 1 : 3; };
+  let placeOk = true, learnNv = 0, nPlace = 0, nLearn = 0, estSame = true;
+  for (const [seed, opt] of [[95, {}], [96, { cls }]]) { const { items, first } = playOn(half, 30, ansK, seed, opt);
+    items.slice(0, 200).forEach(x => { nPlace++; if (x.probe !== 1 || isNv(half, x.w)) placeOk = false; });
+    items.slice(200).forEach(x => { nLearn++; if (x.probe) placeOk = false; if (isNv(half, x.w)) learnNv++; });
+    const counted = new Map([...first].filter(([w]) => !isNv(half, w))), a = A.estimate(A.build(half, first, opt)), b = A.estimate(A.build(half, counted, opt));
+    if (a.est !== b.est || a.hw !== b.hw || items.length !== 300 || new Set(items.map(x => x.w)).size !== 300) estSame = false; }
+  // 真题库（107 个带标记）从零做 20 组、换 6 个随机数种子：200 道边界题里一个带标记的都没有
+  let realHit = 0, realN = 0; for (let seed = 1; seed <= 6; seed++) for (const x of playOn(bank, 20, ansK, 300 + seed, { cls }).items) { realN++; if (x.probe !== 1 || nvW.has(x.w)) realHit++; }
+  // 4) 只剩带标记的词能出时：还在最初 200 道以内 → 不出题（返回 null），边界题、学习词都不拿它们顶；「全部测词汇量」关掉时一样；过了 200 道 → 当学习词照常出
+  const onlyNv = { can: it => !it.leak && !!it.nv }, b150 = new Map([...sampleCells(3, l => (l < 5 ? 0 : 3), 91)].filter(([w]) => !nvW.has(w)).slice(0, 150)), b260 = new Map([...sampleCells(3, l => (l < 5 ? 0 : 3), 91)].filter(([w]) => !nvW.has(w)).slice(0, 260));
+  const S150 = A.build(bank, b150, onlyNv), S150b = A.build(bank, b150, { ...onlyNv, prm: { ...A.GO, probeFill: false } }), S260 = A.build(bank, b260, onlyNv);
+  const none = [0, 4, 9].every(k => A.pick(S150, { k, bad: 0, probeAt: [] }, C.rng(1 + k)) === null) && [[0, [0, 5]], [3, [0, 5]], [5, [0, 5]]].every(([k, at]) => A.pick(S150b, { k, bad: 0, probeAt: at }, C.rng(2 + k)) === null);
+  const after = A.pick(S260, { k: 0, bad: 0, probeAt: [] }, C.rng(3));
+  // 跨过第 200 道的那一组（这一组开始时已有 195 道，只剩带标记的词能出）：头 5 个位置（第 196～200 道）不出，第 6 个位置（第 201 道）起出带标记的学习词
+  const upTo = n => A.build(bank, new Map([...b260].slice(0, n)), onlyNv), in5 = A.pick(upTo(199), { k: 4, bad: 0, probeAt: [] }, C.rng(4)), out5 = A.pick(upTo(200), { k: 5, bad: 0, probeAt: [] }, C.rng(4));
+  // 5) 跨过第 200 道的那一组，后面的学习词瞄准多大的「不认识的可能」，要按前面边界题预计错几个来定；这个预计只按能当边界题的词算（带标记的不算）：
+  //    一半带标记的题库上，和「带标记的词干脆都不能出」时瞄准的数一样（已有 200 道、这一组头 2 个是边界题、错了 1 个 → 瞄准的数 = 0.5 − 预计错的可能 ÷ 4，在 0.25～0.5 之间）
+  const f200 = playOn(half, 20, ansK, 97, { cls }).first, gX = { k: 2, bad: 1, probeAt: [] };
+  const tA = A.pick(A.build(half, f200, { cls }), gX, C.rng(5)), tB = A.pick(A.build(half, f200, { cls, can: it => !it.leak && !it.nv }), gX, C.rng(5));
+  const aim = f200.size === 200 && tA && tB && !tA.probe && !tB.probe && tA.t === tB.t && tA.t > 0.25 && tA.t < 0.5;
+  ok("G35 不计词汇量的词（nv）：手算的例子带标记的两道不算（500 上下 300，不带标记是 583）；学会以后按没出过题的词补；真题库上加不加这些词的作答，词汇量、范围、认识率、题数一个不差；最初 200 道（摸底）一个都不出，只剩它们能出时宁可不出；过了 200 道当学习词照常出、答了不改词汇量",
+    NV.length >= 50 && hand && known && ign && teeth && sizes && placeOk && nPlace === 400 && nLearn === 200 && learnNv >= 30 && estSame && realN === 1200 && realHit === 0
+    && none && after && after.probe === 0 && nvW.has(after.w) && in5 === null && out5 && out5.probe === 0 && nvW.has(out5.w) && aim,
+    `带标记 ${NV.length} 个；手算 ${eN.est}±${eN.hw}（不带标记 ${eP.est}），学会 ${kN.est}/${kN.learned} 对 ${kP.est}/${kP.learned}；${info.join("，")}；一半带标记的题库：摸底 ${nPlace} 道 ${placeOk}，学习词 ${nLearn} 个里带标记 ${learnNv} 个，词汇量一样 ${estSame}；真题库 ${realN} 道边界题里带标记 ${realHit}；只剩带标记的词：${none} / ${after?.w} / ${in5} / ${out5?.w}；跨 200 道那一组学习词瞄准 ${tA?.t} 对 ${tB?.t}`); }
 
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) process.exit(1);

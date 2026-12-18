@@ -2998,7 +2998,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close(); }
   // T152 查单词（主页搜索栏 → 全屏搜索层 → 单词卡）
   for (const theme of ['light', 'dark']) {
-    const { c, p } = await ctx({ items: base() }); await p.emulateMedia({ colorScheme: theme });
+    const { c, p } = await ctx({ items: base() }); await p.emulateMedia({ colorScheme: theme }); await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID); // 不弹主页介绍
     await p.goto(BASE); await p.waitForSelector('#ht-search');
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/主页-${theme}.png` });
     await p.click('#ht-search'); await p.waitForSelector('.wsl #wsl-q');
@@ -3007,15 +3007,24 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.fill('#wsl-q', 'went'); await p.waitForSelector('.wsl-row');
     const r1 = await p.$$eval('.wsl-row', rs => rs.map(r => r.dataset.k));
     ok(`T152 ${theme} 输入变形词 went 第一条是 go`, r1[0] === 'go', r1.join(','));
-    await p.fill('#wsl-q', 'appl'); await p.waitForTimeout(300);
+    await p.fill('#wsl-q', 'appl'); await p.waitForTimeout(150);
     const r2 = await p.$$eval('.wsl-row', rs => rs.map(r => [r.dataset.k, r.querySelector('.wsl-m').textContent]));
-    ok(`T152 ${theme} 输入开头 appl 出候选（最多 8 条，含 apple）`, r2.length > 0 && r2.length <= 8 && r2.some(x => x[0] === 'apple'), JSON.stringify(r2.slice(0, 3)));
-    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/搜索层-有结果-${theme}.png` });
-    await p.click('.wsl-row[data-k="apple"]'); await p.waitForSelector('.wsheet .word-card');
-    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词卡-${theme}.png` });
-    await p.goBack(); await p.waitForTimeout(500);
-    const back1 = await p.evaluate(() => ({ sheet: !!document.querySelector('.wsheet-mask'), wsl: !!document.querySelector('.wsl'), q: document.querySelector('#wsl-q')?.value, n: document.querySelectorAll('.wsl-row').length }));
-    ok(`T152 ${theme} 返回关单词卡，回到搜索层（字和列表都在）`, !back1.sheet && back1.wsl && back1.q === 'appl' && back1.n > 0, JSON.stringify(back1));
+    ok(`T152 ${theme} 输入开头 appl 立即出候选（最多 8 条，含 apple），停 0.4 秒前不展开`, r2.length > 0 && r2.length <= 8 && r2.some(x => x[0] === 'apple') && !(await p.$('.wsl-card')), JSON.stringify(r2.slice(0, 3)));
+    await p.waitForSelector('.wsl-card .all-sents', { timeout: 3000 }).catch(() => {});
+    const order = () => p.$$eval('.wsl-list [data-k]', els => els.map(e => (e.classList.contains('wsl-card') ? '*' : '') + e.dataset.k));
+    const o1 = await order();
+    ok(`T152 ${theme} 停止输入后第一条展开成完整单词卡（含例句区），其余一行一行`, o1[0] === '*apply' && o1.filter(x => x[0] === '*').length === 1 && o1.length === 8 && !!(await p.$('.wsl-card .all-sents')), o1.join(','));
+    if (process.env.SHOT) { await p.waitForTimeout(800); await p.screenshot({ path: `${process.env.SHOT}/搜索层-首条展开-${theme}.png` }); }
+    const w4 = o1[3];
+    await p.click(`.wsl-row[data-k="${w4}"]`); await p.waitForTimeout(110);
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/搜索层-动画中间-${theme}.png` });
+    await p.waitForTimeout(500);
+    const o2 = await order();
+    ok(`T152 ${theme} 点第 4 条：原来那张收起，第 4 条原地展开，顺序不变、只有一张卡`, o2.join(',') === o1.map((x, i) => i === 3 ? '*' + x : x.replace('*', '')).join(',') && (await p.$$('.wsl-grp')).length === 2 && !(await p.$('.wsl-closing')), o2.join(','));
+    if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: `${process.env.SHOT}/搜索层-点第4条-${theme}.png` }); }
+    await p.click('.wsl-card .wline', { timeout: 2000 }).catch(() => p.click('.wsl-card'));
+    await p.waitForTimeout(350);
+    ok(`T152 ${theme} 点已展开的卡本身不收起`, (await order()).join(',') === o2.join(','));
     await p.fill('#wsl-q', 'zzqqxx'); await p.waitForTimeout(200);
     const none = await p.$eval('.wsl-list', l => l.textContent);
     ok(`T152 ${theme} 查不到写「没有找到」`, none.trim() === '没有找到', none);
@@ -3041,6 +3050,37 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const k1 = await q('학교'), k2 = await q('학');
     ok('T152 韩语：「학교」第一条是 학교，「학」开头有候选', /^학교(#|$)/.test(k1[0] || '') && k2.length === 8, JSON.stringify({ k1: k1.slice(0, 2), k2: k2.slice(0, 3) }));
     ok('T152 日韩 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
+  // T153 学习中清单（主页「学习中 N」）：浓缩释义、词频名次；点单词读音；左滑两次移出；单词本页同样显示浓缩释义和词频
+  { const vc = (w, i) => item('card', 'vocab_' + w, { type: 'flash', q: w, a: 'x', deckId: 'vocabulary-book', order: i });
+    const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vc('apply', 1), vc('tacit', 2), vc('jolly', 3)], 1), mobile: 390 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE); await p.waitForSelector('#vb-open');
+    await p.evaluate(() => { window.__said = []; speechSynthesis.speak = u => { window.__said.push(u.text); }; });
+    await p.click('#vb-open'); await p.waitForSelector('.lsheet .go-sw'); await p.waitForTimeout(800);
+    const rows = await p.$$eval('.lsheet .lrow', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent, dots: !!r.querySelector('.ls-act'), x: !!r.querySelector('.go-x') })));
+    ok('T153 学习中清单：每行有词频名次和浓缩释义，没有「⋯」，右边是 ×', rows.length === 3 && rows.every(r => /^第 [\d,]+ 位$/.test(r.rk) && r.m && !r.dots && r.x) && rows.find(r => r.w === 'tacit').m === 'adj. 心照不宣的', JSON.stringify(rows));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单.png` });
+    await p.tap('.lsheet .lrow[data-w="tacit"] .vb-w'); await p.waitForTimeout(300);
+    const said = await p.evaluate(() => window.__said);
+    const open = await p.$eval('.lsheet .lrow[data-w="tacit"]', r => r.classList.contains('open'));
+    ok('T153 点单词本身读音（不展开释义）', said.includes('tacit') && !open, JSON.stringify({ said, open }));
+    const sw = async (w, dx, steps, ms) => { const b = await (await p.$(`.lsheet .lrow[data-w="${w}"]`)).boundingBox(); const y = b.y + b.height / 2, x0 = b.x + b.width * 0.7;
+      const cdp = await c.newCDPSession(p); const t = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await t('touchStart', x0); for (let i = 1; i <= steps; i++) { await t('touchMove', x0 + dx * i / steps); await p.waitForTimeout(ms); } await t('touchEnd'); };
+    await sw('jolly', -70, 7, 16); await p.waitForTimeout(400);
+    const armed = await p.$eval('.lsheet .lrow[data-w="jolly"]', r => r.classList.contains('armed'));
+    ok('T153 第一次左滑：出现红色方框 ×，词还在', armed && (await p.$$('.lsheet .lrow')).length === 3, String(armed));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单-左滑一次.png` });
+    await sw('jolly', -160, 4, 8); await p.waitForTimeout(800);
+    const left = await p.$$eval('.lsheet .lrow', rs => rs.map(r => r.dataset.w));
+    const inVb = (await idbAll(p)).filter(x => x.kind === 'card' && !x.deleted && x.data.deckId === 'vocabulary-book').map(x => x.data.q);
+    ok('T153 第二次快速左滑：移出学习中（清单和数据都没有 jolly 了）', !left.includes('jolly') && left.length === 2 && !inVb.includes('jolly'), JSON.stringify({ left, inVb }));
+    await p.goto(BASE + '#/books'); await p.waitForSelector('#view .vb-row');
+    const br = await p.$$eval('#view .vb-row', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent })));
+    ok('T153 单词本页：每行有词频名次和浓缩释义', br.length === 2 && br.every(r => /^第 [\d,]+ 位$/.test(r.rk)) && br.find(r => r.w === 'tacit')?.m === 'adj. 心照不宣的', JSON.stringify(br));
+    if (process.env.SHOT) { await p.evaluate(() => document.querySelector('#vb-all')?.click()); await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.SHOT}/单词本页.png` }); }
+    ok('T153 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
