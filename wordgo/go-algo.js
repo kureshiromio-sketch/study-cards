@@ -19,6 +19,10 @@
 // 最后一段管着后面所有没出过题的词：这些名次上答过的题不够 GO.tailMin 道时，缺几道就按前一段的认识率补几道。
 // 为什么格子比一级（1,000 名）细：学习词是从最常用的往下出的，一级里先出的那部分比剩下的容易，整级合着算会把剩下的词估高。
 // 词表以外的词：按级（1,000 名）算，每一级先借同级词表里的认识率（分量相当于 GO.lend 道题），自己的作答多了以后以自己的为准。
+//
+// 范围怎么算（2026-12-18 改，创始人卡片选「放宽约四分之一」）：范围说的是「换一批题再测一次，这个数会差多少」。一道题的得分有三种：答对 +1、没选 0、选错 −1/3。
+// 原来把每道题当成只有认识 / 不认识两种结果来算这个差，选错的题带来的晃动没算进去，范围偏窄（从零摸底 120 遍，写的是九成、实际只有约八成包住该有的数）。
+// 现在每一段按实际得分的分散程度算（GO.guessVar），不比原来窄；词汇量的数、每段的认识率、边界题往哪里出都不变。
 
 export const GO = {
   cell: 250, // 考试词表里的词：认识率每多少名算一格（要能整除 1,000）
@@ -35,6 +39,7 @@ export const GO = {
   skip: 0.25, // 学习词不从最前面出：名次在「现在的词汇量 × 这么多」以内的格子跳过（词汇量 6,500 时是前 1,500 名，这些词几乎都认识，不出 the、and 这种词）
   near: 0.04, // 找格子时，和最接近的差在这么多以内就算一样，取名次靠前的
   z: 1.645, // 范围按九成算
+  guessVar: true, // 范围算进「选错倒扣三分之一分」带来的晃动（创始人 2026-12-18 卡片选「放宽约四分之一」：摸底结束时范围平均从上下 648 变成上下 807，十次里约九次包住实际的词汇量；词汇量的数不变）。false = 原来的算法（每道题当成只有认识 / 不认识两种结果）
 };
 const SEG = 1000;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -51,40 +56,50 @@ export function firstAnswers(recs, alog = []) {
   return m;
 }
 
-// 只降不升：从前往后，后一段不比前一段低就并起来（一样高的也并，题数合在一起算）。rows = [{ i 第几格, s 认识的个数, n 题数 }]
-const join = (z, y) => ({ a: z.a, b: y.b, s: z.s + y.s, n: z.n + y.n });
+// 只降不升：从前往后，后一段不比前一段低就并起来（一样高的也并，题数合在一起算）。rows = [{ i 第几格, s 认识的个数, n 题数, q 各题得分的平方和（答对 1、选错 1/9；算范围用，可不给） }]
+const join = (z, y) => ({ a: z.a, b: y.b, s: z.s + y.s, n: z.n + y.n, q: (z.q || 0) + (y.q || 0) });
 function pool(rows) {
   const st = [];
   for (const x of rows) {
-    st.push({ a: x.i, b: x.i, s: x.s, n: x.n });
+    st.push({ a: x.i, b: x.i, s: x.s, n: x.n, q: x.q || 0 });
     while (st.length > 1 && st.at(-1).s * st.at(-2).n >= st.at(-2).s * st.at(-1).n) { const y = st.pop(), z = st.pop(); st.push(join(z, y)); }
   }
   return st;
 }
 const rateOf = b => (b.n > 0 ? clamp(b.s / b.n, 0, 1) : 0.5);
-// 「认识率可能差多少」：题越少差得越多；后一段不会比前一段高，所以用前一段的数封顶
-function spread(st) { let cap = 1; for (const b of st) { b.p = rateOf(b); b.ps = Math.min(cap, (Math.max(0, b.s) + 0.5) / (b.n + 1)); cap = b.ps; b.se = Math.sqrt(b.ps * (1 - b.ps) / (b.n + 1)); } return st; }
+// 「认识率可能差多少」：题越少差得越多；后一段不会比前一段高，所以用前一段的数封顶。
+// se = 把每道题当成只有认识 / 不认识两种结果时的差法：边界题往哪里出按它（blockLoad 的 w），不动。
+// sr = 算范围用的：按这一段实际得分的分散程度（得分平方的平均 − 认识率的平方；选错的题多，分数晃得厉害），不比 se 小。GO.guessVar 关着时 sr = se
+function spread(st, prm = GO) {
+  let cap = 1;
+  for (const b of st) {
+    b.p = rateOf(b); b.ps = Math.min(cap, (Math.max(0, b.s) + 0.5) / (b.n + 1)); cap = b.ps;
+    const bin = b.ps * (1 - b.ps), m2 = ((b.q || 0) + 0.5) / (b.n + 1);
+    b.se = Math.sqrt(bin / (b.n + 1)); b.sr = Math.sqrt((prm.guessVar ? Math.max(bin, m2 - b.ps * b.ps) : bin) / (b.n + 1));
+  }
+  return st;
+}
 // 考试词表里的词（或不分类时的全部词）：只用自己的作答，按格分段
-function ownBlocks(nK, cells, num, prm, other) {
-  let st = pool(cells.filter(x => x.n > 0).map(x => ({ i: x.l, s: num(x), n: x.n })));
+function ownBlocks(nK, cells, num, prm, other, num2 = () => 0) {
+  let st = pool(cells.filter(x => x.n > 0).map(x => ({ i: x.l, s: num(x), n: x.n, q: num2(x) })));
   if (!st.length) st = [{ a: 0, b: nK - 1, s: 0, n: 0 }];
   // 最后面题不够 tailMin 道的几段先合成一段（它管着后面所有没出过题的词，不能凭一两道题下结论）
   while (st.length > 1 && st.at(-1).n < prm.tailMin && st.at(-2).n < prm.tailMin) { const y = st.pop(), z = st.pop(); st.push(join(z, y)); }
   // 没出过题的格跟离它最近的一段（前后一样近跟前面的）；最前面的跟第一段，最后面的跟最后一段
   for (let k = 0; k < st.length - 1; k++) { const g = st[k + 1].a - st[k].b - 1; st[k].b += Math.floor((g + 1) / 2); st[k + 1].a = st[k].b + 1; }
   st[0].a = 0; st.at(-1).b = nK - 1;
-  spread(st);
+  spread(st, prm);
   // 合完还不够 tailMin 道：缺几道，按前一段的认识率补几道（题够了就只看自己的）。够不够按这些名次上答过的全部题数（另一类词的也算）
   const t = st.at(-1); let d = prm.tailMin - t.n; if (other) for (let l = t.a; l <= t.b; l++) d -= other(l);
   if (st.length > 1 && d > 0) t.p = clamp((Math.max(0, t.s) + d * st.at(-2).p) / (t.n + d), 0, 1);
   return st;
 }
 // 词表以外的词：按级分段，每级加上借来的 lend 道题（认识率 = 同级词表里各格的平均），所以每级都有数
-function lentBlocks(per, cells, num, ref, prm) {
+function lentBlocks(per, cells, num, ref, prm, num2 = () => 0) {
   const rows = [];
-  for (let L = 0; L * per < cells.length; L++) { let s = 0, n = 0, r = 0; for (let j = 0; j < per; j++) { const x = cells[L * per + j]; s += num(x); n += x.n; r += ref(x.l) / per; } rows.push({ i: L, s: s + prm.lend * r, n: n + prm.lend }); }
+  for (let L = 0; L * per < cells.length; L++) { let s = 0, n = 0, r = 0, q = 0; for (let j = 0; j < per; j++) { const x = cells[L * per + j]; s += num(x); q += num2(x); n += x.n; r += ref(x.l) / per; } rows.push({ i: L, s: s + prm.lend * r, n: n + prm.lend, q: q + prm.lend * Math.max(0, r) }); } // 借来的那道题：得分当成同级的认识率
   const st = pool(rows); for (const b of st) { b.a *= per; b.b = (b.b + 1) * per - 1; }
-  return spread(st);
+  return spread(st, prm);
 }
 const blockAt = (bs, l) => bs.find(b => l >= b.a && l <= b.b);
 
@@ -105,11 +120,11 @@ export function build(bank, first, { cls = null, can = null, prm = GO } = {}) {
   bank.segs.forEach((s, L) => { let rows = 0; for (let j = 0; j < per; j++) for (let c = 0; c < nC; c++) rows += at(L * per + j, c).N; const extra = (s.full ?? rows) - rows; if (extra > 0) for (let j = 0; j < per; j++) at(L * per + j, nC - 1).N += extra / per; });
   for (const x of cells) { x.U = Math.max(0, x.N - x.n); x.k = Math.max(0, x.ok - x.bad / 3); }
   const byC = c => cells.filter(x => x.c === c);
-  const kn = x => x.ok - x.bad / 3, okN = x => x.ok;
+  const kn = x => x.ok - x.bad / 3, okN = x => x.ok, kn2 = x => x.ok + x.bad / 9; // kn2 = 各题得分的平方和（算范围用）
   // p = 认识率（扣掉猜对的，算词汇量用），q = 答对率（她看到的会 / 不会，出题用）
   const other = nC > 1 ? l => at(l, 1).n : null;
-  const bp = [ownBlocks(nK, byC(0), kn, prm, other)], bq = [ownBlocks(nK, byC(0), okN, prm, other)];
-  if (nC > 1) { bp.push(lentBlocks(per, byC(1), kn, l => blockAt(bp[0], l).p, prm)); bq.push(lentBlocks(per, byC(1), okN, l => blockAt(bq[0], l).p, prm)); }
+  const bp = [ownBlocks(nK, byC(0), kn, prm, other, kn2)], bq = [ownBlocks(nK, byC(0), okN, prm, other)];
+  if (nC > 1) { bp.push(lentBlocks(per, byC(1), kn, l => blockAt(bp[0], l).p, prm, kn2)); bq.push(lentBlocks(per, byC(1), okN, l => blockAt(bq[0], l).p, prm)); }
   for (const x of cells) { x.p = blockAt(bp[x.c], x.l).p; x.q = blockAt(bq[x.c], x.l).p; }
   let est = 0; for (const x of cells) est += x.k + x.U * x.p; // 现在的词汇量（不带 App 里另外确认认识的词）
   return { bank, prm, per, nK, nC, kOf, cells, at, bp, bq, first: fm, cls, est };
@@ -121,14 +136,14 @@ function blockLoad(S, c, b) { let U = 0, open = 0; for (let l = b.a; l <= b.b; l
 export function estimate(S, { known = null } = {}) {
   const { bank, prm } = S; let est = S.est, v = 0;
   const blocks = []; // 每一段：c 类，a～b 名次，n 题数，p 认识率，U 没出过的词族数，sd 这一段让词汇量上下差多少
-  for (let c = 0; c < S.nC; c++) for (const b of S.bp[c]) { const { U } = blockLoad(S, c, b); const vr = U * U * b.se * b.se + U * b.ps * (1 - b.ps); v += vr; blocks.push({ c, a: b.a * prm.cell + 1, b: (b.b + 1) * prm.cell, n: +b.n.toFixed(1), p: +b.p.toFixed(4), U: Math.round(U), sd: Math.sqrt(vr) }); }
+  for (let c = 0; c < S.nC; c++) for (const b of S.bp[c]) { const { U } = blockLoad(S, c, b); const vr = U * U * b.sr * b.sr + U * b.ps * (1 - b.ps); v += vr; blocks.push({ c, a: b.a * prm.cell + 1, b: (b.b + 1) * prm.cell, n: +b.n.toFixed(1), p: +b.p.toFixed(4), U: Math.round(U), sd: Math.sqrt(vr) }); }
   // known = App 里确认认识的词（创始人定的是复习间隔到 7 天的；传哪些由调用方定）：第一次没答对的加 1（原来不会、后来学会）；没出过题的，把按认识率算的那部分补成 1
   let learned = 0;
   if (known) for (const w of known) { const it = bank.by.get(w); if (!it) continue; const o = S.first.get(w); if (o === 0 || o === 4) continue; const x = S.at(S.kOf(it.r), S.cls ? (S.cls(w) ? 1 : 0) : 0); if (o == null) est += 1 - x.p; else { est += 1; learned++; } }
   const total = bank.totalFull ?? bank.total, hw = prm.z * Math.sqrt(v);
   const segs = bank.segs.map((s, L) => { // 给记录用：每级一行
     let U = 0, up = 0, k = 0, n = 0, vv = 0, N = 0;
-    for (let j = 0; j < S.per; j++) for (let c = 0; c < S.nC; c++) { const l = L * S.per + j, x = S.at(l, c), b = blockAt(S.bp[c], l); U += x.U; up += x.U * x.p; k += x.k; n += x.n; N += x.N; vv += (x.U * b.se) ** 2; }
+    for (let j = 0; j < S.per; j++) for (let c = 0; c < S.nC; c++) { const l = L * S.per + j, x = S.at(l, c), b = blockAt(S.bp[c], l); U += x.U; up += x.U * x.p; k += x.k; n += x.n; N += x.N; vv += (x.U * b.sr) ** 2; }
     const p = U ? up / U : n ? k / n : 0;
     return { a: s.a, b: s.b, N: s.ws.length, F: s.full ?? s.ws.length, n, p: +p.toFixed(4), sd: +(U ? Math.sqrt(vv) / U : 0).toFixed(4), all: N ? (k + up) / N : 0 };
   });
