@@ -46,6 +46,15 @@ export const GO = {
   z: 1.645, // 范围按九成算
   guessVar: true, // 范围算进「选错倒扣三分之一分」带来的晃动（创始人 2026-12-18 卡片选「放宽约四分之一」：摸底结束时范围平均从上下 648 变成上下 807，十次里约九次包住实际的词汇量；词汇量的数不变）。false = 原来的算法（每道题当成只有认识 / 不认识两种结果）
 };
+// 一组的题数可以不是 10（创始人 2026-12-19 定，Issue #153：学新词阶段每组可选 10 / 20 / 30 题，摸底期间固定 10）。
+// prmFor(n) = 一组 n 个新词时用的参数：一组里没答对的个数（瞄准几个、最少几个、最多几个）和边界题的道数按 n ÷ 10 放大
+//（20 题：瞄准 8 个、6～10 个、边界题 4 道；30 题：12 个、9～15 个、6 道），别的规则不动。n 是 10、不传、不是正数时就是 GO 本身。
+// 用法：build(bank, first, { prm: prmFor(n) })。算词汇量和范围不读这几项，所以词汇量不随每组题数变
+export function prmFor(n, base = GO) {
+  n = Math.round(+n); if (!(n > 0) || n === base.group) return base;
+  const f = n / base.group;
+  return { ...base, group: n, target: base.target * f, lo: base.lo * f, hi: base.hi * f, probes: Math.round(base.probes * f) };
+}
 const SEG = 1000;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sig = x => 1 / (1 + Math.exp(-x));

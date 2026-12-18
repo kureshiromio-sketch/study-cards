@@ -290,5 +290,37 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
     && none && after && after.probe === 0 && nvW.has(after.w) && in5 === null && out5 && out5.probe === 0 && nvW.has(out5.w) && aim,
     `带标记 ${NV.length} 个；手算 ${eN.est}±${eN.hw}（不带标记 ${eP.est}），学会 ${kN.est}/${kN.learned} 对 ${kP.est}/${kP.learned}；${info.join("，")}；一半带标记的题库：摸底 ${nPlace} 道 ${placeOk}，学习词 ${nLearn} 个里带标记 ${learnNv} 个，词汇量一样 ${estSame}；真题库 ${realN} 道边界题里带标记 ${realHit}；只剩带标记的词：${none} / ${after?.w} / ${in5} / ${out5?.w}；跨 200 道那一组学习词瞄准 ${tA?.t} 对 ${tB?.t}`); }
 
+// ---- 每组题数可选 10 / 20 / 30（创始人 2026-12-19 定，Issue #153）：prmFor(n) 把一组里没答对的个数和边界题道数按 n ÷ 10 放大，别的不动 ----
+{ const P20 = A.prmFor(20), P30 = A.prmFor(30), keys = Object.keys(A.GO), scaled = new Set(["group", "target", "lo", "hi", "probes"]);
+  // 1) n 是 10、不传、0、负数、不是数：就是 GO 本身；20、30：只有这五项变，别的逐项一样
+  const same10 = [10, undefined, null, 0, -5, NaN, "abc", "10"].every(n => A.prmFor(n) === A.GO);
+  const vals = P20.group === 20 && P20.target === 8 && P20.lo === 6 && P20.hi === 10 && P20.probes === 4 && P30.group === 30 && P30.target === 12 && P30.lo === 9 && P30.hi === 15 && P30.probes === 6
+    && [P20, P30].every(P => Object.keys(P).length === keys.length && keys.every(k => scaled.has(k) || P[k] === A.GO[k])) && A.prmFor("20").group === 20 && A.GO.group === 10 && A.GO.target === 4;
+  // 2) 词汇量、范围、每格的认识率不随每组题数变
+  const guessF = (l, w, r) => { const pk = Math.max(0.02, 1 - l / 8), u = r(); return u < pk ? 0 : u < pk + (1 - pk) * 0.4 ? 1 : 3; };
+  const first = sampleCells(3, guessF, 9), S10 = A.build(bank, first, { cls }), e10 = A.estimate(S10); let estSame = first.size >= 200;
+  for (const P of [P20, P30]) { const S = A.build(bank, first, { cls, prm: P }), e = A.estimate(S); if (e.est !== e10.est || e.lo !== e10.lo || e.hi !== e10.hi || S.cells.some((x, i) => x.p !== S10.cells[i].p || x.q !== S10.cells[i].q)) estSame = false; }
+  // 3) 过了 200 道，一组 n 个全是学习词；按名次越靠后越不认识的答法做 12 组：没答对的个数平均落在目标里（10 题 3～5、20 题 6～10、30 题 9～15），多数组也在
+  const know = w => Math.max(0.02, 1 / (1 + Math.exp((rk(w) - 5200) / 900))), ansK = (w, r) => (r() < know(w) ? 0 : 3);
+  const playN = (n, groups, seed) => { const prm = A.prmFor(n), r = C.rng(seed), f = new Map(first), bads = []; let items = 0, probes = 0;
+    for (let gi = 0; gi < groups; gi++) { let S = A.build(bank, f, { cls, prm }); const g = { k: 0, bad: 0, probeAt: A.startGroup(S, r) };
+      for (let k = 0; k < n; k++) { g.k = k; const x = A.pick(S, g, r); if (!x) break; items++; if (x.probe) probes++; const o = ansK(x.w, r); f.set(x.w, o); if (o !== 0) g.bad++; S = A.build(bank, f, { cls, prm }); }
+      bads.push(g.bad); }
+    return { bads, items, probes, mean: bads.reduce((t, b) => t + b, 0) / bads.length, inBand: bads.filter(b => b >= prm.lo && b <= prm.hi).length }; };
+  const r10 = playN(10, 12, 41), r20 = playN(20, 12, 42), r30 = playN(30, 12, 43);
+  const sizes = r10.items === 120 && r20.items === 240 && r30.items === 360 && !r10.probes && !r20.probes && !r30.probes
+    && r10.mean >= 3 && r10.mean <= 5 && r20.mean >= 6 && r20.mean <= 10 && r30.mean >= 9 && r30.mean <= 15 && r10.inBand >= 8 && r20.inBand >= 8 && r30.inBand >= 8;
+  // 4) 「到上限就改出基本都认识的词」跟着放大：20 题一组，已经 10 个没答对 → 瞄准最低；9 个没答对、还剩 8 个位置 → 瞄准 (10 − 9) ÷ 8；10 题一组照旧是 5 个
+  const S20 = A.build(bank, first, { cls, prm: P20 }), cap20 = A.pick(S20, { k: 12, bad: 10, probeAt: [] }, C.rng(1)), near20 = A.pick(S20, { k: 12, bad: 9, probeAt: [] }, C.rng(1)), cap10 = A.pick(S10, { k: 6, bad: 5, probeAt: [] }, C.rng(1)), mid20 = A.pick(S20, { k: 6, bad: 5, probeAt: [] }, C.rng(1));
+  const capOk = cap20 && cap20.t === A.GO.tMin && near20 && near20.t === 0.125 && cap10 && cap10.t === A.GO.tMin && mid20 && mid20.t > A.GO.tMin;
+  // 5) 边界题的道数跟着放大（现在边界题只在最初 200 道里出，那时一组固定 10 个，这一条只在把那两个开关关掉时用得上）：20 题 4 道、30 题 6 道，位置在这一组以内；
+  //    开着「最初 200 道全部测词汇量」时，20 题一组、已有 195 道：头 5 个位置是边界题
+  const off = n => ({ ...A.prmFor(n), probeFill: false, probeUntil: 0 }), pos = n => A.startGroup(A.build(bank, first, { cls, prm: off(n) }), C.rng(3));
+  const b150 = new Map([...first].slice(0, 195)), fillPos = A.startGroup(A.build(bank, b150, { cls, prm: P20 }), () => { throw new Error("不该用随机数"); });
+  const probesOk = pos(20).length === 4 && pos(20).every(i => i >= 0 && i < 20) && pos(30).length === 6 && pos(30).every(i => i >= 0 && i < 30) && pos(10).length === 2 && fillPos.join() === "0,1,2,3,4";
+  ok("G36 每组题数 prmFor(n)：10 / 不传 / 不是正数就是原来的参数；20、30 题时只放大没答对的个数（8 个、6～10；12 个、9～15）和边界题道数（4、6），别的一样；词汇量和范围不随每组题数变；过了 200 道一组 n 个全是学习词、没答对的个数落在目标里；到上限改出熟词也跟着放大",
+    same10 && vals && estSame && sizes && capOk && probesOk,
+    `参数 ${same10}/${vals}；词汇量一样 ${estSame}；各 12 组没答对：10 题 ${r10.bads.join(",")}（平均 ${r10.mean.toFixed(1)}，在 3～5 的 ${r10.inBand} 组），20 题 ${r20.bads.join(",")}（平均 ${r20.mean.toFixed(1)}，在 6～10 的 ${r20.inBand} 组），30 题 ${r30.bads.join(",")}（平均 ${r30.mean.toFixed(1)}，在 9～15 的 ${r30.inBand} 组）；到上限 ${cap20?.t}/${near20?.t}/${cap10?.t}/${mid20?.t}；边界题位置 ${pos(20).join(".")} | ${pos(30).join(".")} | ${fillPos.join(".")}`); }
+
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) process.exit(1);

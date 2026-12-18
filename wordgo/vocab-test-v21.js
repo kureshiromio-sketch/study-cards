@@ -246,15 +246,20 @@ export function status(T) {
 // 从 left（还没出过的词）里随机抽一个。基础、进阶测试不出不计词汇量的词（题库项 nv = 1，创始人 2026-12-19 定：topside 这类一看就懂的合成词，拿它们的对错判断词汇量会判高）：
 // 抽到带标记的，就顺着往后拿第一个不带标记的。不直接把它们从 pool 里去掉，是因为 pool 一变，同一个随机数抽到的词就变了：
 // 做到一半的测验是界面按作答记录重新走一遍出题重建的，pool 变了，重建出来的词对不上记录。这样写，记录里没有带标记的词时重建出来一个不差。词库测试（book）照常出
-function drawFrom(bank, T, left) {
+// redo = 重建时指定的词（见 next 的第三个参数）：照样用掉这一个随机数，然后直接给这个词，不管它现在还在不在这一级的 pool 里
+function drawFrom(bank, T, left, redo = null) {
   if (!left.length) return null;
   const i = Math.floor(T.r() * left.length);
+  if (redo != null && !T.ans.has(redo)) { const it = bank.by.get(redo); if (it) return it; }
   if (T.kind === "book") return bank.by.get(left[i]);
   for (let k = 0; k < left.length; k++) { const it = bank.by.get(left[(i + k) % left.length]); if (!it.nv) return it; }
   return null;
 }
 // 下一题：返回题库项（没有可出的题返回 null）
-export function next(bank, T) {
+// redo（可不传）= 按作答记录重建做到一半的测验时，记录里这一步出的那个词：照常走这一步（该在哪一级抽题、阶梯和队列怎么动、用掉一个随机数都不变），
+// 但返回的是 redo 这个词（它还没答过、题库里有的话），不靠随机数重新抽中它。这样题池变了（易猜题、不计词汇量的标记有增减）也能照记录重建。
+// redo 不在这一步要抽的那一级也照给（重建和原来走岔了时，作答照样记到它自己那一级，不会为了找它跳过一大批词）；测验已经该结束时返回 null，调用方直接 answer
+export function next(bank, T, redo = null) {
   if (status(T)) return null;
   const U = units(T);
   if (T.kind === "book" && T.firstPass < U.length) { // 词库测试第一轮：每个单位先出 2 题
@@ -264,17 +269,17 @@ export function next(bank, T) {
   if (T.vst) {
     while (!T.vst.done && !T.vst.alloc) { if (ADV.hard && T.used >= advCap(T)) { T.vst.alloc = true; break; }
       if (T.vst.m && lvN(T.segs[T.vst.l - 1]) >= T.vst.need) { vstEnd(T); continue; } // 这一级的题已经够了（沿用了基础测试的作答）：不再出
-      const it = drawFrom(bank, T, leftOf(T, T.vst.l)); if (it) return it; vstEnd(T); }
-    if (T.vst.alloc) { const l = vstPick(bank, T); if (l) return drawFrom(bank, T, leftOf(T, l)); }
+      const it = drawFrom(bank, T, leftOf(T, T.vst.l), redo); if (it) return it; vstEnd(T); }
+    if (T.vst.alloc) { const l = vstPick(bank, T); if (l) return drawFrom(bank, T, leftOf(T, l), redo); }
     return null;
   }
   const P = T.pr;
-  if (P) { const it = basicPick(bank, T); if (it) return it; }
+  if (P) { const it = basicPick(bank, T, redo); if (it) return it; }
   let best = -1, bs = -1;
   for (let i = 0; i < U.length; i++) { const u = U[i]; if (!u.pool.some(w => !T.ans.has(w) && !T.skip.has(w))) continue; const sc = u.wt * moments(postW(u.m0, u.cnt, T.th, T.opt)).var; if (sc > bs) { bs = sc; best = i; } }
   if (best < 0) return null;
   const left = U[best].pool.filter(w => !T.ans.has(w) && !T.skip.has(w));
-  return drawFrom(bank, T, left);
+  return drawFrom(bank, T, left, redo);
 }
 // 出不了合格选项的项：跳过（不计分，这次测验里不再抽到；不改变段的大小）
 export function skip(T, item) { T.skip.add(item.w); }
@@ -301,8 +306,8 @@ export function answer(bank, T, item, o, sec) {
 const cntOf = (T, l) => T.segs[l - 1].cnt.reduce((x, y) => x + y, 0);
 const okOf = (T, l) => { const c = T.segs[l - 1].cnt; return c[0] + c[3]; };
 const leftOf = (T, l) => T.segs[l - 1]?.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)) || [];
-function basicPick(bank, T) {
-  const P = T.pr, L = T.segs.length, pick = (l, role) => { const left = leftOf(T, l); if (!left.length) return null; const it = drawFrom(bank, T, left); if (!it) return null; P.want = { l, role }; return it; };
+function basicPick(bank, T, redo = null) {
+  const P = T.pr, L = T.segs.length, pick = (l, role) => { const left = leftOf(T, l); if (!left.length) return null; const it = drawFrom(bank, T, left, redo); if (!it) return null; P.want = { l, role }; return it; };
   if (P.phase === "up") { const it = pick(P.k, "up"); if (it) return it; startStair(T, P.k); }
   if (!P.fit) { P.fit = true; refit(bank, T); }
   P.tick++;
