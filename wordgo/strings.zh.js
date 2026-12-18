@@ -1984,6 +1984,10 @@ export default {
   "goSummary.cap": "上限 {t}",
   "goSummary.ov": "另有 {n} 个超出上限，没有加入",
   "goSummary.ovAdded": "已加入 {w}",
+  // wordgo.js:2355
+  "helloLogin.k1yggx": "登录",
+  // wordgo.js:2355
+  "helloLogin.k11ifj": "以游客身份使用",
   "hiPages.d30": "30 天",
   "hiPages.src": "参考：{s}",
   // wordgo.js:2071
