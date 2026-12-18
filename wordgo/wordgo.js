@@ -2068,6 +2068,8 @@ async function homeView(g) {
   $("#go-go").onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "go-go") { e.preventDefault(); if (!goReached()) location.hash = "#/go"; } };
   goRingBind(); bindSearchBar();
   if (chHome()) return;
+  { const tx = $("#go-go .go-tx"); if (tx && !pbDoneHome()) tx.textContent = $t("homeView.k03o5u"); } // 第一次摸底做完前横条叫「摸底测试」（创始人 2026-12-18 10:39）
+  homeIntroCheck();
   if (!none) $("#bk-change").onclick = () => { location.hash = "#/lex"; };
   // #95：主页数字点开对应清单（底部弹层，不跳转）；「每轮 N」直接改
   const open = el => { if (el.id === "round-edit") return editRound(); openListSheet(el.dataset.list, b?.id); };
@@ -4547,6 +4549,78 @@ function capSheet(onDone) {
   const L = wgSheet($t("L.k0wewe"), `<div class="card cap-card" style="margin:0;box-shadow:none">${capHTML(c)}</div><p class="muted cap-sh-note">${$t("L.k17r0q")}</p>`, "cap-sheet");
   capBind($(".cap-card", L.el), c, () => {});
   const ob = new MutationObserver(() => { if (!L.el.isConnected) { ob.disconnect(); onDone(); } }); ob.observe(document.body, { childList: true, subtree: true });
+}
+
+// ---------- 主页初次引导（创始人 2026-12-18 11:07 定稿，规格 设计规格/主页初次引导/规格.md） ----------
+// 新语言问题页做完回主页、摸底还没做完时出一次（每种语言一次，记本机）：6 张介绍卡 → 聚焦「摸底测试」。只做英语
+const hiKey = () => lsKey("wg_homeintro", curLang, ownerKey());
+// 第一次摸底做完没有（主页横条写「摸底测试」还是「学新词」）：和摸底流程同一个判断（go.pb.done）；还没进过单词go 的旧进度按第一次作答数估
+function pbDoneHome() {
+  if (curLang !== "en") return true;
+  const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey());
+  if (!G || !G.v) return false;
+  return G.pb ? !!G.pb.done : (G.alog?.length || 0) >= PB_N();
+}
+const HI_VT = {"q1": `<div class="vti-ill"><div class="q1"><div class="w">reject</div><div class="s">She <b>rejected</b> the offer.</div><div class="os"><div class="o">${$t("HI_VT.k1obf0")}</div><div class="o" data-ok>${$t("HI_VT.k1qrnt")}</div><div class="o">${$t("HI_VT.k18qj6")}</div><div class="o">${$t("HI_VT.k0k76o")}</div></div><div class="ex"><span>${$t("HI_VT.k046iw")}</span><span>${$t("HI_VT.k11xa5")}</span></div></div><div class="finger"></div></div>`, "fam": `<div class="vti-ill"><div class="fam"><svg width="100%" height="100%"><line x1="50%" y1="50%" x2="18%" y2="22%"/><line x1="50%" y1="50%" x2="82%" y2="22%"/><line x1="50%" y1="50%" x2="18%" y2="78%"/><line x1="50%" y1="50%" x2="82%" y2="78%"/></svg><span class="n c" style="left:50%;top:50%">reject</span><span class="n" style="left:18%;top:22%">rejects</span><span class="n" style="left:82%;top:22%">rejected</span><span class="n" style="left:18%;top:78%">rejecting</span><span class="n" style="left:82%;top:78%">rejection</span><span class="cap">${$t("HI_VT.k0tp72")}</span></div></div>`, "hon": `<div class="vti-ill"><div class="hon"><div class="who"><span class="td"><i></i><i></i><i></i></span><div class="think">${$t("HI_VT.k03jen")}</div><div class="vti-char"></div></div><div class="qa"><div class="os"><div class="o">${$t("HI_VT.k1obf0")}</div><div class="o">${$t("HI_VT.k1qrnt")}</div><div class="o">${$t("HI_VT.k18qj6")}<svg class="mk x" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M14 8 L86 32 M86 8 L14 32"/></svg></div><div class="o">${$t("HI_VT.k0k76o")}</div></div><div class="ex"><span>${$t("HI_VT.k046iw")}</span><span>${$t("HI_VT.k11xa5")}<svg class="mk c" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M52 4 C84 2 98 14 94 24 C88 38 22 40 8 28 C0 18 16 4 46 5"/></svg></span></div></div></div></div>`};
+const HI_PAGES = () => [
+  { h: $t("HI_PAGES.k157uz"), p: $t("HI_PAGES.k10amf"), art: `<div class="a1"><div class="num">6,300</div><div class="lb">${$t("HI_PAGES.k191z2")}</div><div class="bar"><div class="rng"></div><div class="mk"></div></div><div class="ax"><span>0</span><span>14,000</span></div></div>` },
+  { h: $t("HI_PAGES.k0ivio"), vt: "q1", p: $t("HI_PAGES.k0hhh8"), src: "Nation &amp; Beglar, 2007" },
+  { h: $t("HI_PAGES.k0hbxx"), vt: "fam", p: $t("HI_PAGES.k0v2nx"), src: "Nation, 2017" },
+  { h: $t("HI_PAGES.k1eork"), vt: "hon", p: $t("HI_PAGES.k1vgzm") },
+  { h: $t("HI_PAGES.k0mzv9"), p: $t("HI_PAGES.k1keoz"), art: `<div class="a2"><div class="rows"><div class="rw y">basic<i>✓</i></div><div class="rw n">doubt<i>✕</i></div><div class="rw y">moon<i>✓</i></div></div><div class="box">${$t("HI_PAGES.k1emap")}<b><span>12</span></b></div></div>` },
+  { h: $t("HI_PAGES.k0oxkd"), p: $t("HI_PAGES.k1xsvc"), art: `<div class="a3"><div class="top"><em>✓</em><em>✓</em><em>✓</em><small>${$t("HI_PAGES.k1y83y")}</small></div><div class="line">${[1, 2, 4, 7, 15, 30].map((d, i) => `<div class="nd${i === 5 ? " end" : ""}"><i>${i === 5 ? "✓" : ""}</i><span>${d === 30 ? $t("hiPages.d30") : d}</span></div>`).join("")}</div></div>` }];
+function homeIntroCheck() {
+  if (curLang !== "en" || needOnboard() || pbDoneHome() || readLS(hiKey()).done || !$("#go-go")) return;
+  writeLS(hiKey(), { done: 1, at: Date.now() });
+  setTimeout(() => { if (view.name === "home" && $("#go-go")) homeIntro(); }, 400);
+}
+function homeIntro() {
+  const PG = HI_PAGES(); let tmr = [];
+  const clearT = () => { tmr.forEach(t => { clearTimeout(t); clearInterval(t); }); tmr = []; };
+  document.body.classList.add("gd-on");
+  const m = document.createElement("div"); m.className = "it-mask";
+  m.innerHTML = `<div class="it-box"><div class="it-vp"><div class="it-track">${PG.map((pg, i) => `<div class="it-pg"><div class="it-art">${pg.vt ? `<div class="vti vx">${HI_VT[pg.vt]}</div>` : pg.art}</div><div class="it-tx"><div class="st">${i + 1} / ${PG.length}</div><h3>${pg.h}</h3><p>${pg.p}</p>${pg.src ? `<div class="it-src">${$t("hiPages.src", { s: pg.src })}</div>` : ""}</div></div>`).join("")}</div></div><div class="it-ft"><div class="dots">${PG.map(() => "<i></i>").join("")}</div><div class="bt"><button class="skip">${$t("homeIntro.k0gce9")}</button><button class="nx big">${$t("homeIntro.k04nmr")}</button></div></div></div>`;
+  document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
+  const tr = $(".it-track", m), vp = $(".it-vp", m), pgs = $$(".it-pg", m); let k = 0;
+  const T = (f, ms) => tmr.push(setTimeout(f, ms));
+  const anim = () => { clearT(); const el = pgs[k], kind = PG[k].vt || ["a1", "", "", "", "a2", "a3"][k], q = s => $(s, el), qa = s => $$(s, el);
+    if (reduceMotion()) return;
+    if (kind === "q1") { const once = () => { const f = q(".finger"), ok = q("[data-ok]"); if (!f) return; ok.classList.remove("ok"); f.style.transition = "none"; f.style.left = "70%"; f.style.top = "120%";
+      T(() => { f.style.transition = ""; f.style.left = "76%"; f.style.top = "40%"; }, 500); T(() => f.classList.add("tap"), 1300); T(() => { f.classList.remove("tap"); ok.classList.add("ok"); }, 1450); T(() => { f.style.top = "120%"; }, 2300); T(once, 4200); }; once(); }
+    else if (kind === "fam") { const box = q(".vx .vti-ill"); const once = () => { T(() => box.classList.add("go"), 250); T(() => box.classList.remove("go"), 4200); T(once, 4800); }; once(); }
+    else if (kind === "hon") { const once = () => { const th = q(".think"), dots = qa(".td i"), x = q(".x path"), c = q(".c path");
+      [x, c].forEach(p => { p.style.transition = "none"; p.style.strokeDashoffset = 260; }); th.style.opacity = 0; th.style.transform = "scale(.6)"; dots.forEach(d => { d.style.opacity = 0; });
+      dots.forEach((d, j) => T(() => { d.style.opacity = 1; }, 400 + j * 220)); T(() => { th.style.opacity = 1; th.style.transform = "none"; }, 1100);
+      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; }, 2000); T(() => { c.style.strokeDashoffset = 0; }, 2800); T(once, 6000); }; once(); }
+    else if (kind === "a1") { const seq = [[30, 22, 41, 6300], [18, 40, 36, 5100], [33, 14, 40, 5650], [30, 22, 41, 6300]]; let i = 0;
+      tmr.push(setInterval(() => { const [l, w, mk, n] = seq[i++ % seq.length]; q(".rng").style.left = l + "%"; q(".rng").style.width = w + "%"; q(".mk").style.left = mk + "%"; q(".num").textContent = n.toLocaleString(); }, 1500)); }
+    else if (kind === "a2") { let n = 12; tmr.push(setInterval(() => { const s = q(".box b span"); if (s) s.textContent = n = n >= 15 ? 12 : n + 1; }, 3200)); }
+    else if (kind === "a3") { let t = 0; const run = () => { qa(".top em").forEach((e, i) => e.classList.toggle("on", t > i)); qa(".nd").forEach((e, i) => e.classList.toggle("on", t > 3 + i)); t = t >= 11 ? 0 : t + 1; }; run(); tmr.push(setInterval(run, 450)); } };
+  const show = () => { tr.style.transform = `translateX(${-k * 100}%)`; $$(".dots i", m).forEach((d, i) => d.classList.toggle("on", i === k)); $(".nx", m).textContent = k === PG.length - 1 ? $t("show.k09jqa") : $t("show.k04nmr"); anim(); };
+  const close = () => { clearT(); m.classList.remove("on"); removeEventListener("hashchange", bail); setTimeout(() => { m.remove(); if (view.name === "home" && $("#go-go")) homeFocusGo(); else document.body.classList.remove("gd-on"); }, 250); };
+  const bail = () => { clearT(); m.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); };
+  addEventListener("hashchange", bail);
+  $(".nx", m).onclick = () => { if (k < PG.length - 1) { k++; show(); } else close(); };
+  $(".skip", m).onclick = close;
+  let x0 = null, dx = 0, w = 1; // 跟手横滑：超过 20% 宽度翻页，首末页阻尼 1/3
+  vp.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; dx = 0; w = vp.offsetWidth; tr.style.transition = "none"; }, { passive: true });
+  vp.addEventListener("touchmove", e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; if ((k === 0 && dx > 0) || (k === PG.length - 1 && dx < 0)) dx /= 3; tr.style.transform = `translateX(calc(${-k * 100}% + ${dx}px))`; }, { passive: true });
+  vp.addEventListener("touchend", () => { tr.style.transition = ""; if (dx < -w * 0.2 && k < PG.length - 1) k++; else if (dx > w * 0.2 && k > 0) k--; x0 = null; show(); });
+  show();
+}
+// 聚焦「摸底测试」：挖洞 + 下方气泡；点洞里的按钮或「开始摸底」进摸底，「以后再说」留在主页
+function homeFocusGo() {
+  const b = $("#go-go"); b.scrollIntoView({ block: "center", behavior: "instant" });
+  const r = b.getBoundingClientRect(), pad = 6, g = document.createElement("div"); g.className = "gf";
+  g.innerHTML = `<div class="hole"></div><div class="tap"></div><div class="tip"><h4>${$t("homeFocusGo.k1sde9")}</h4><p>${$t("homeFocusGo.k1m498")}</p><div class="ft"><button class="skip">${$t("homeFocusGo.k0cots")}</button><button class="nx big">${$t("homeFocusGo.k1qjr5")}</button></div></div>`;
+  document.body.appendChild(g); document.body.classList.add("gd-on");
+  for (const el of [$(".hole", g), $(".tap", g)]) Object.assign(el.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+  $(".tip", g).style.top = r.bottom + pad + 14 + "px";
+  const stop = e => { if (!e.target.closest(".tip button, .tap")) { e.preventDefault(); e.stopPropagation(); } };
+  ["pointerdown", "touchmove", "wheel"].forEach(t => g.addEventListener(t, stop, { passive: false }));
+  const end = start => { g.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); if (start) location.hash = "#/go"; };
+  const bail = () => end(false); addEventListener("hashchange", bail);
+  $(".tap", g).onclick = () => end(true); $(".nx", g).onclick = () => end(true); $(".skip", g).onclick = () => end(false);
 }
 // 一组做完：列出这一组错了的词（含复习又错的），逐个看单词卡，再进下一组
 // 清单里的释义：英语用浓缩释义（#143，去掉 ** 加粗），没有时用最常用释义
