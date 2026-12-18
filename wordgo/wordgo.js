@@ -8,6 +8,7 @@
 //   wgn     单词解析（AI）  id wgn_<语言>_<词>   { ety: 词源, root: 词根词缀, src, at }（旧记录可能还有 mem，不再显示）
 //   wgv     词汇量测评 V2  id wgv_<语言>_<testId> 一次完成的测验（快速或完整），只写一次；字段见 vocab-profile.js（旧的 wgt 不再写，保留为历史）
 //   wgk     按测验结果去除  id wgk_<语言>_<词库id> 用户自己选择去除的词 { v:1, words:[词], at }；不算已掌握、可以恢复；字段见 vocab-profile.js
+//   wgb     单词本（收藏）  id wgb_<语言>_<词>   { w, at }：只用来收藏和翻看，不安排学习；和「学习中」（刷题 App 的单词本 deck）分开（创始人 2026-12-19）
 //   wgconf  单词go 设置     id wgconf            { book, round, mode, dailyMax, qtypes:{choice,rate}, maxExtra, skipInferred }（round=每轮新词数；mode=fixed|low|mid|high；dailyMax=旧版的每日新词上限（1.05 起不再使用，保留给旧版本读）；dailyCap=每日新词上限，空 = 不限；旧字段 daily 作为 round 的初始值）
 //                           id wgconf_<语言>     日语、韩语的学习计划 { book, round, mode, dailyCap, maxExtra, skipInferred }；题型 qtypes 各语言共用，只存在 wgconf
 // 语言：英语 en / 日语 ja / 韩语 ko。英语的记录 id 和本机键与 1.05 及以前完全相同
@@ -1426,6 +1427,18 @@ function vocabList() {
   const rank = { red: 0, yellow: 1, green: 2 };
   return out.sort((a, b) => rank[a.color] - rank[b.color] || b.wr - a.wr);
 }
+// 单词本（收藏，kind wgb）：和学习中分开，现有学习中的词不搬过来（创始人 2026-12-19 卡片定）
+const bmId = (w, L = curLang) => idOf("wgb", L, w);
+const bookmarked = w => !!get(bmId(w));
+function bookmarkList() {
+  const pre = idOf("wgb", curLang, "");
+  return all("wgb").filter(it => it.id.startsWith(pre) && it.data?.w).sort((a, b) => (b.data.at || 0) - (a.data.at || 0)).map(it => {
+    const w = it.data.w, p = progOf(w) || {};
+    return { w, raw: curLang === "en" ? w : headOf(w), id: it.id, mean: shortMean(entry(w)), color: (p.cw || 0) >= VB_AUTO ? "red" : (p.cr || 0) >= 3 ? "green" : "yellow" };
+  });
+}
+function addBookmark(w) { if (!w || bookmarked(w)) return; put("wgb", bmId(w), { w, at: Date.now() }); }
+function removeBookmarks(ws) { remove(ws.map(w => bmId(w)).filter(id => get(id))); }
 // 解析自建单词本的输入：一行一条（可以是短语），「词 = 释义」「词<Tab>释义」「词：释义」都行；只有一行时按逗号、分号拆
 function parseWordList(text) {
   let lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -3285,7 +3298,7 @@ window.addEventListener("popstate", () => { if (view.vbEdit && !history.state?.v
 async function booksView(g) {
   setTop(null); setTab("books");
   if (!(await needDict(g))) return;
-  const list = vocabList(); const vb = view.vb;
+  const list = bookmarkList(); const vb = view.vb; // 底部「单词本」：收藏的词（wgb），不是学习中
   const edit = view.vbEdit && list.length ? view.vbEdit : null;
   if (view.vbEdit && !edit) view.vbEdit = null;
   if (edit) for (const w of [...edit]) if (!list.some(x => x.w === w)) edit.delete(w); // 别处已移出的词
@@ -3294,7 +3307,7 @@ async function booksView(g) {
   if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (view.name === "books" && !view.vbEdit && enBrief) $$("#view .vb-row").forEach(r => { const t = $(".vb-m > span", r); if (t && dict.byWord.has(r.dataset.w)) t.textContent = listMean(r.dataset.w); }); }); // 浓缩释义下载完换上
   const allOn = edit && edit.size === list.length;
   V().innerHTML = !list.length ? `<div class="card empty top-gap">${$t("booksView.k1tue3")}</div>`
-    : edit ? `<div class="vb-head vb-edit-head"><button class="ghost small" id="vb-cancel">${$t("booksView.k1589w")}</button><span class="muted grow center">${$t("booksView.k1vr1a", { size: edit.size })}</span><button class="ghost small" id="vb-pick-all">${allOn ? $t("booksView.k1yw46") : $t("booksView.k1yb2s")}</button></div>\n    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${vbHead(x)}</b><span class="vb-m"></span></div>`).join("")}</div>\n    <div class="vb-bar"><button id="vb-remove" class="danger" ${edit.size ? "" : "disabled"}>${$t("booksView.k0j3zr", { size: edit.size })}</button></div>`
+    : edit ? `<div class="vb-head vb-edit-head"><button class="ghost small" id="vb-cancel">${$t("booksView.k1589w")}</button><span class="muted grow center">${$t("booksView.k1vr1a", { size: edit.size })}</span><button class="ghost small" id="vb-pick-all">${allOn ? $t("booksView.k1yw46") : $t("booksView.k1yb2s")}</button></div>\n    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${vbHead(x)}</b><span class="vb-m"></span></div>`).join("")}</div>\n    <div class="vb-bar"><button id="vb-remove" class="danger" ${edit.size ? "" : "disabled"}>${$t("booksView.k0j3zrv", { size: edit.size })}</button></div>`
     : `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="${$t("booksView.k0s0ym")}" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${$t("booksView.k08ean", { length: list.length })}</span></div>\n    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="${$t("booksView.k0inpi")}" aria-pressed="${shown(x)}">${EYE}</button><span class="vb-wc"><b class="vb-w">${vbHead(x)}</b>${rankLine(x.w)}</span><span class="vb-m"><span>${esc(dict.byWord.has(x.w) ? listMean(x.w) : x.mean) || $t("booksView.k0aj4g")}</span></span></div>`).join("")}</div>`;
   if (edit) {
     $("#vb-cancel").onclick = () => { sfx("click"); vbExitEdit(); };
@@ -3302,10 +3315,9 @@ async function booksView(g) {
     $("#vb-remove").onclick = async () => {
       const words = new Set(edit); if (!words.size) return;
       const c0 = store.ctx();
-      if (!(await confirmBox($t("onclick.k06k1m", { size: words.size }), $t("onclick.k0ycmy")))) return;
-      // 同一个词可能有几张卡（刷题 App 加的写法不同）：都移出，否则这个词还会留在单词本里。只改单词本，不动学习进度和例句
-      const ids = vocabCards().filter(c => words.has(cardWord(c))).map(c => c.id);
-      inCtx(c0, () => remove(ids));
+      if (!(await confirmBox($t("onclick.k06k1my", { size: words.size }), $t("onclick.k0ycmy")))) return;
+      // 只移出单词本（收藏 wgb），不动学习中、学习进度和例句
+      inCtx(c0, () => removeBookmarks([...words]));
       toast($t("onclick.k0kws1", { size: words.size }));
       vbExitEdit();
     };
