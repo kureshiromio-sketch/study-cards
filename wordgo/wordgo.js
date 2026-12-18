@@ -2506,7 +2506,8 @@ function helloView(g) {
     box.innerHTML = `<span class="h-l on" lang="${keys[idx]}">${esc(l1)}</span><span class="h-l" lang="zh">${esc(l2)}</span>`;
     const ls = box.querySelectorAll(".h-l");
     if (reduce) { ls.forEach(x => x.classList.add("on", "still")); return; }
-    let i = 0; const stp = () => { if (!root.isConnected) return; ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); helloSnd("chime", i === 1); ht.push(setTimeout(stp, 2600)); }; // 第一句不响（和翻页音重叠），第二句起每次淡入响风铃
+    let i = 0, held = false; const stp = () => { // 登录弹层开着：问候语停住、不响风铃；关掉后重新等一轮再照常切换
+    if (!root.isConnected) return; if ($(".lg-mask")) { held = true; ht.push(setTimeout(stp, 300)); return; } if (held) { held = false; ht.push(setTimeout(stp, 2600)); return; } ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); helloSnd("chime", i === 1); ht.push(setTimeout(stp, 2600)); }; // 第一句不响（和翻页音重叠），第二句起每次淡入响风铃
     ht.push(setTimeout(stp, 2600));
   };
   onb.stop = () => { ht.forEach(clearTimeout); cancelAnimationFrame(anim); };
