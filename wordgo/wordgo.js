@@ -54,6 +54,9 @@ function toast(msg, ms = 2200, onTap = null) {
 }
 // 音效（与刷题 App 相同的合成音；音量 settings.soundVolume，0 为关闭）
 let audioCtx = null;
+// App 切到后台、锁屏：停掉正在响的音效和朗读，回到前台再恢复音效（创始人 2026-12-18：退到后台还会出声）
+function bgQuiet() { if (!document.hidden) return; try { speechSynthesis.cancel(); } catch {} try { audioCtx?.suspend(); } catch {} }
+document.addEventListener("visibilitychange", bgQuiet); addEventListener("pagehide", () => { try { speechSynthesis.cancel(); } catch {} try { audioCtx?.suspend(); } catch {} });
 // 每个音：[波形, 开始秒, 起频, 终频, 时长秒, 峰值音量, 做法]；峰值音量是音量设置为默认 30 时的值，再乘设置比例，0 = 静音
 // 做法 b（按钮互动，#109，同按钮互动试玩页）：一开始就是峰值，频率在时长内指数滑到终频，音量指数降到 0.001（时长 + 0.04 秒），时长 + 0.05 秒停
 // 做法 a（答对音，同答对反馈试玩页）：8ms 升到峰值，频率在时长的 80% 处滑到终频，时长处降到 0.001，时长 + 0.02 秒停
@@ -88,7 +91,7 @@ const SYN = {
 const SFX_ON = new Set(["correct", "wrong", "done", "brushKnown", "brushUnsure", "brushUnknown"]);
 function sfx(kind, fromPress = false) {
   try {
-    if (!SFX_ON.has(kind)) return;
+    if (!SFX_ON.has(kind) || document.hidden) return; // 切到后台、锁屏时不出声（创始人 2026-12-18）
     if (!fromPress && kind === "click" && pressedRecently()) return;
     const vol = (settings.soundVolume ?? 30) / 30;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1599,6 +1602,7 @@ let curU = null;
 // el：正在读的单词或句子，朗读期间加 speaking（底色变浅），读完恢复
 const SPEECH_LANG = { en: "en-US", ja: "ja-JP", ko: "ko-KR" };
 function say(text, auto, el) {
+  if (document.hidden) return; // 后台不朗读
   // 正在读的这一句再点一次：停止（卡片 v3）
   if (el && !auto && el.classList.contains("speaking")) { try { speechSynthesis.cancel(); } catch {} el.classList.remove("speaking"); $$(".tk.rd", el).forEach(x => x.classList.remove("rd")); return; }
   $$(".speaking").forEach(x => x.classList.remove("speaking")); $$(".tk.rd").forEach(x => x.classList.remove("rd"));
@@ -2344,6 +2348,7 @@ const HELLO_PAT = {
 let helloLim = null;
 function helloSnd(kind, zh = false) {
   try {
+    if (document.hidden) return;
     window.__sfx = (window.__sfx || []).concat("hello-" + kind);
     if (kind === "page" && navigator.vibrate) try { navigator.vibrate(18); } catch {}
     const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext;
