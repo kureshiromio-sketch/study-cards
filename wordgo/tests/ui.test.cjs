@@ -1726,7 +1726,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await T('touchStart', tb[0], tb[1]); await p.waitForTimeout(80); await T('touchEnd'); await p.waitForTimeout(900);
       const tst = await p.evaluate(() => document.querySelector('#toast.show')?.textContent || '');
       ok('T153 手机触摸点 Start：弹层留着，不会一出来就收回，也没有误点到弹层里的按钮（没有出错提示）', !!(await p.$('.lg-mask.on')) && !tst, tst);
+      const hs = () => p.evaluate(() => ({ on: document.querySelector('.hl-pg .hello-txt .on')?.textContent || '', ch: (window.__sfx || []).filter(x => x === 'hello-chime').length }));
+      const h0 = await hs(); await p.waitForTimeout(6000); const h1 = await hs();
+      ok('T153 弹层开着：问候语不切换，风铃不响', h0.on && h0.on === h1.on && h1.ch === h0.ch, JSON.stringify([h0, h1]));
       await p.mouse.click(195, 40); await p.waitForTimeout(500);
+      await p.waitForTimeout(6000); const h2 = await hs();
+      ok('T153 关掉弹层：问候语照常切换、风铃照常响', h2.ch > h1.ch, JSON.stringify([h1, h2]));
       ok('T153 点遮罩关掉：回到欢迎页，还没进问题页', !(await p.$('.lg-mask')) && !!(await p.$('.hello')) && !(await p.$('.onb')));
       await p.click('#hello-start'); await p.waitForSelector('.lg-guest'); await p.waitForTimeout(650); await p.click('.lg-guest'); await p.waitForSelector('.onb h2', { timeout: 10000 });
       ok('T153 以游客身份使用：进问题页', !(await p.$('.lg-mask')));
