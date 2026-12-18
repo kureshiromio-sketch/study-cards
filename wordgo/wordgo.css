@@ -1771,3 +1771,7 @@ html[data-theme="dark"] .ch-st { --st-off: #2A3B5C; }
   html[data-theme="light"] .hl-pg[data-l="en"]::after { display: none; }
 }
 .lg-guest.is-pressed { background-color: var(--press-chip); }
+/* 换界面动效（C 缩放）：新旧页面的静态副本放在这一层里做动画；挡住动画期间的点按 */
+.pg-snap { position: fixed; inset: 0; z-index: 6; overflow: hidden; pointer-events: auto; transform-origin: 50% 50%; contain: layout paint; }
+.pg-tabs { pointer-events: none; }
+body.pg-on::before { visibility: hidden !important; }

@@ -5144,13 +5144,105 @@ async function settingsView(g, sub) {
 
 // ---------- 路由（每次跳转加一个代次，旧页面的异步结果不再改界面）----------
 let booted = false;
+// ---------- 换界面动效：C 缩放（她 2026-12-19 定，不加音效；规格 设计规格/换界面动效-缩放/规格.md）----------
+// 页面里有固定定位的东西（学习页底部按钮等），直接给 #view 加 transform 会让它们跑位：所以新旧两页都拍成静态副本
+// （把当时算好的样式写死在副本上，换页后 body 上的页面标记变了也不走样），副本放在一层铺满屏幕的固定层里做动画，放完再露出真页面。
+// 底部页签栏不进副本、不缩放；进没有页签的页面时往下滑走，回来滑上来。弹层、欢迎页、引导不在范围内。
+const PG_EASE = "cubic-bezier(.2,.8,.2,1)";
+const PG_PROPS = ["display", "position", "top", "right", "bottom", "left", "width", "height", "box-sizing", "margin-top", "margin-right", "margin-bottom", "margin-left",
+  "padding-top", "padding-right", "padding-bottom", "padding-left", "background-color", "background-image", "background-size", "background-position", "background-repeat", "color",
+  "font-family", "font-size", "font-weight", "line-height", "letter-spacing", "text-align", "white-space", "border-top", "border-right", "border-bottom", "border-left",
+  "border-radius", "box-shadow", "opacity", "transform", "transform-origin", "z-index", "flex-direction", "flex-wrap", "align-items", "justify-content", "gap", "grid-template-columns",
+  "overflow-x", "overflow-y", "object-fit", "fill", "stroke", "filter"];
+let pgT = null; // 正在放的换页动效
+const pgTabsOn = () => { const t = $("#tabs"); return !!t && getComputedStyle(t).display !== "none"; };
+function pgFreeze(src, dst) { // 把 src 当前算好的样式写死到 dst（同结构的副本）上
+  const a = [src, ...src.querySelectorAll("*")], b = [dst, ...dst.querySelectorAll("*")];
+  if (a.length > 2500) return false;
+  // 正在放入场动画（如行依次浮现）的元素：不写死当时的透明度和位移，直接按放完的样子
+  const moving = a.map(e => e.getAnimations().length > 0), cs = a.map(e => getComputedStyle(e));
+  const txt = cs.map((c, i) => PG_PROPS.filter(k => !(moving[i] && (k === "opacity" || k === "transform"))).map(k => `${k}:${c.getPropertyValue(k)}`).join(";"));
+  b.forEach((e, i) => { if (e.style) e.style.cssText = txt[i] + (moving[i] ? ";opacity:1;transform:none" : "") + ";animation:none;transition:none"; });
+  return true;
+}
+function pgShadow(host) { const sr = host.attachShadow({ mode: "closed" }), root = document.createElement("div"); document.querySelectorAll('link[rel="stylesheet"], style').forEach(x => sr.appendChild(x.cloneNode(true))); sr.appendChild(root); return root; }
+function pgSnap(els) { // 当前界面拍成一层静态副本（固定铺满屏幕；里面固定定位的东西相对这一层，位置不变）
+  const w = document.createElement("div"); w.className = "pg-snap"; w.setAttribute("aria-hidden", "true");
+  // 副本放进封闭的影子 DOM：页面代码和测试按类名找元素时找不到副本，只会找到真页面；样式表也带进去，图标等伪元素照常显示
+  const root = pgShadow(w); root.style.cssText = "position:absolute;inset:0";
+  const bb = getComputedStyle(document.body, "::before"); // 主页顶上的蓝色底（body::before）也拍进去：换页时它跟着页面走
+  if (bb.content !== "none" && bb.display !== "none") {
+    const d = document.createElement("div"); d.style.cssText = PG_PROPS.map(k => `${k}:${bb.getPropertyValue(k)}`).join(";");
+    Object.assign(d.style, { position: "absolute", top: (parseFloat(bb.top) || 0) - window.scrollY + "px", visibility: "visible" }); root.appendChild(d);
+  }
+  for (const el of els) {
+    if (!el || el.hidden || getComputedStyle(el).display === "none") continue;
+    const r = el.getBoundingClientRect(), c = el.cloneNode(true);
+    if (!pgFreeze(el, c)) return null;
+    Object.assign(c.style, { position: el === V() ? "absolute" : c.style.position, top: r.top + "px", left: r.left + "px", width: r.width + "px", height: r.height + "px", margin: "0", visibility: "visible", transform: "none" });
+    c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id")); c.removeAttribute("id"); // 样式已经写死，不留重复的 id
+    root.appendChild(c);
+  }
+  return w;
+}
+const pgLive = () => [V(), $("#back"), $("#page-title")];
+function pgEnd() {
+  if (!pgT) return; const t = pgT; pgT = null; clearTimeout(t.timer);
+  t.old?.remove(); t.nu?.remove(); t.tabs?.remove(); document.body.classList.remove("pg-on");
+  pgLive().forEach(e => { if (e) e.style.visibility = ""; });
+  const tb = $("#tabs"); if (tb) { tb.getAnimations().forEach(a => a.cancel()); tb.style.transform = ""; }
+}
+// 换页开始（还没画新页面）：拍下旧页面，旧页开始退场
+function pgStart(kind) {
+  pgEnd();
+  const reduce = reduceMotion(), t = { kind, reduce, t0: performance.now(), tabsFrom: pgTabsOn() };
+  if (!reduce) {
+    const old = pgSnap(pgLive()); if (!old) return;
+    old.style.zIndex = kind === "pop" ? 2 : 1; t.old = old; document.body.appendChild(old);
+    if (kind === "push") old.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }], { duration: 220, easing: "ease-in", fill: "both" });
+    if (kind === "pop") old.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.92)" }], { duration: 220, easing: "ease-in", fill: "both" });
+    if (t.tabsFrom) { // 页签栏的副本：往下滑走用
+      const tb = $("#tabs"), c = tb.cloneNode(true), h = document.createElement("div"); pgFreeze(tb, c); c.removeAttribute("id"); c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
+      h.className = "pg-tabs"; h.setAttribute("aria-hidden", "true"); pgShadow(h).appendChild(c); t.tabsEl = h; t.tabsIn = c; }
+  }
+  pgLive().forEach(e => { if (e) e.style.visibility = "hidden"; });
+  if (!reduce) document.body.classList.add("pg-on"); // 真页面的主页蓝底先藏起来，由副本里的那份做动画
+  t.timer = setTimeout(pgEnd, 1200); // 新页面迟迟画不出来：不等了，直接露出
+  pgT = t;
+}
+// 新页面画好了：拍下新页面，新页入场，页签栏跟着滑
+function pgFinish() {
+  const t = pgT; if (!t) return;
+  const wait = performance.now() - t.t0, tabsTo = pgTabsOn(), tb = $("#tabs");
+  if (t.reduce) { pgLive().forEach(e => { if (e) { e.style.visibility = ""; e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: PG_EASE }); } }); clearTimeout(t.timer); pgT = null; return; }
+  if (wait > 600) { pgEnd(); return; }
+  const nu = pgSnap(pgLive()); if (!nu) { pgEnd(); return; }
+  nu.style.zIndex = t.kind === "pop" ? 1 : 2; t.nu = nu; document.body.appendChild(nu);
+  const dl = t.kind === "tab" ? 0 : Math.max(0, 40 - wait), D = t.kind === "tab" ? 240 : 300;
+  const kf = t.kind === "push" ? [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }]
+    : t.kind === "pop" ? [{ opacity: 0, transform: "scale(1.04)" }, { opacity: 1, transform: "none" }]
+    : [{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }];
+  nu.animate(kf, { duration: D, easing: PG_EASE, delay: dl, fill: "both" });
+  const sd = Math.min(D + dl, 280);
+  if (t.tabsFrom && !tabsTo && t.tabsEl) { t.tabs = t.tabsEl; document.body.appendChild(t.tabs); t.tabsIn.animate([{ transform: "none" }, { transform: "translateY(110%)" }], { duration: sd, easing: PG_EASE, fill: "both" }); }
+  if (!t.tabsFrom && tabsTo && tb) tb.animate([{ transform: "translateY(110%)" }, { transform: "none" }], { duration: sd, easing: PG_EASE, fill: "both" });
+  clearTimeout(t.timer); t.timer = setTimeout(pgEnd, D + dl + 20);
+}
+
 async function route() {
   const g = ++view.gen;
   const h = location.hash.replace(/^#\/?/, "");
   const cut = h.indexOf("/");
   const name = cut < 0 ? h : h.slice(0, cut), arg = cut < 0 ? "" : h.slice(cut + 1);
   const study = name === "learn" || name === "review";
+  const prevIdx = navIdx, prevAt = view.at, prevTab = view.tabRoot, prevPage = document.body.dataset.page;
   stampNav();
+  const tabRoot = !name || name === "home" || name === "books" || (name === "settings" && !arg);
+  let pgKind = null; // 换界面动效：进入下一层 push / 返回 pop / 页签之间 tab；同一条记录换网址（replace）照旧不放
+  if (booted && prevAt != null && location.hash !== prevAt && !document.hidden && navIdx !== prevIdx && name !== "hello" && !["hello", "onb", "loading", "locked"].includes(prevPage))
+    pgKind = prevTab && tabRoot ? "tab" : navIdx > prevIdx ? "push" : "pop";
+  view.tabRoot = tabRoot;
+  if (pgKind) pgStart(pgKind); else pgEnd();
   if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
   document.body.classList.remove("ch-fix");
   if (!study && name !== "test" && name !== "brush" && name !== "go" && name !== "vbcards" && name !== "chalq" && !(name === "chal" && (arg === "result" || arg.startsWith("start/")))) document.body.classList.remove("studying");
@@ -5190,6 +5282,8 @@ async function route() {
   } catch (e) {
     console.error(e);
     if (g === view.gen) V().innerHTML = `<div class="card empty">${$t("route.k1gdi2", { message: esc(e.message) })}<button onclick="location.reload()" style="margin-top:12px">${$t("route.k1ghz5")}</button></div>`;
+  } finally {
+    if (g === view.gen && pgKind) pgFinish();
   }
 }
 
