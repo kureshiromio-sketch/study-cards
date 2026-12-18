@@ -472,7 +472,7 @@ html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; }
 .q-prompt { margin: 0 0 10px; color: var(--muted); }
 .q-prompt .q-head { font-size: 22px; color: var(--text); margin-right: 4px; }
 /* 带 hidden 的元素一律不显示（#107：.wgrp .wsec > .wbody 的 display:block 曾盖掉 hidden，释义眼睛关不掉） */
-#view [hidden], .wsheet [hidden], .menu [hidden] { display: none !important; }
+#view [hidden], .wsheet [hidden], .menu [hidden], .wsl [hidden] { display: none !important; }
 /* 新语言引导（#104）：欢迎页全屏蓝底，两句轮流淡入淡出；问题一屏一题 */
 body[data-page="hello"] #tabs, body[data-page="hello"] #menu-btn, body[data-page="hello"] #back, body[data-page="onb"] #tabs, body[data-page="onb"] #menu-btn { display: none !important; }
 /* 欢迎页三页（#121）：页面层在下，Start、页码、提示在上；大字和底纹不接收触摸；页面不做滚动容器（会吃横滑） */
@@ -1782,3 +1782,5 @@ html[data-theme="dark"] .ch-st { --st-off: #2A3B5C; }
 .go-list .go-sw.armed .vb-m { padding-right: 20px; }
 .lsheet .go-list .go-sw .vb-m { min-width: 0; overflow: hidden; margin-right: 8px; }
 .lsheet .go-list .go-sw .vb-m > span { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 学习中清单：释义单行，放不下用省略号，不挤 × 也不撑高 */
+.vb-rk .fq { display: inline-block; margin: 0 6px 0 0; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(20,80,200,.07); vertical-align: 1px; }
+html[data-theme="dark"] .vb-rk .fq { background: rgba(143,184,255,.12); }

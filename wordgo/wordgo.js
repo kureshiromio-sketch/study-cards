@@ -2276,7 +2276,7 @@ function homeListWords(kind, bookId) {
   return bookWords(bookId).filter(w => kind === "total" || ok(wordStatus(w, bookId)));
 }
 // 清单一行：词头下面一行小字词频名次；释义用浓缩释义（listMean，英语，创始人 2026-12-19），没有时用最常用释义
-const rankLine = w => { const r = dict.byWord.get(w)?.rank; return Number.isFinite(r) && r > 0 && r < 1e6 ? `<span class="vb-rk">${$t("rankHTML.k1fcw6", { p: r.toLocaleString("en-US") })}</span>` : ""; };
+const rankLine = w => { const r = dict.byWord.get(w)?.rank; return Number.isFinite(r) && r > 0 && r < 1e6 ? `<span class="vb-rk">${famTag(w)}${$t("rankHTML.k1fcw6", { p: r.toLocaleString("en-US") })}</span>` : ""; };
 const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="${$t("listRowHTML.k0inpi")}" aria-pressed="false">${EYE}</button><span class="vb-wc"><b class="vb-w">${vbHead({ w, raw: w })}</b>${rankLine(w)}</span><span class="vb-m"><span>${esc(listMean(w)) || $t("listRowHTML.k0aj4g")}</span></span></div>`;
 // 学习中清单（创始人 2026-12-19）：去掉「⋯」，点单词本身读音，左滑移出学习中（保险栓左滑，同一组做完的错词）
 const vbSwRowHTML = w => listRowHTML(w).replace('class="vb-row lrow"', 'class="vb-row lrow go-sw"').replace(/<\/div>$/, `<button class="go-x" aria-label="${$t("goSummary.k0xc1d")}"><span class="go-xb">${ICON.goX}</span></button></div>`);
@@ -2393,7 +2393,8 @@ function openListSheet(kind, bookId) {
   const swRows = () => $$(".ls-list .go-sw", m);
   const dropVb = r => { const w = r.dataset.w; inCtx(store.ctx(), () => remove(vocabCardsOf(w).map(c => c.id)));
     r.style.transition = "transform 260ms linear"; r.style.transform = "translateX(-100%)";
-    setTimeout(() => { r.style.transition = ""; r.style.height = r.offsetHeight + "px"; r.classList.add("gone"); requestAnimationFrame(() => { r.style.height = "0px"; }); }, 260);
+    // 收起：先写死高度、去掉最小高度（.vb-row 有 min-height），回流后 240ms 收高度、下边线和透明度（设计师 2026-12-19）
+    setTimeout(() => { Object.assign(r.style, { transition: "none", height: r.offsetHeight + "px", minHeight: "0", overflow: "clip" }); r.offsetHeight; Object.assign(r.style, { transition: "height 240ms ease, border-bottom-width 240ms ease, opacity 240ms ease", height: "0px", borderBottomWidth: "0px", opacity: "0" }); }, 260);
     setTimeout(() => { r.remove(); const n = swRows().length; $("#ls-n", m).textContent = $t("fill.k08ean", { length: n }); if (!n) $(".ls-list", m).innerHTML = `<div class="empty muted">${$t("fill.k1tue3")}</div>`; }, 520); };
   let disarmSw = () => {};
   const bindSw = () => { disarmSw = swipeRows(swRows, dropVb, ".vb-m"); };

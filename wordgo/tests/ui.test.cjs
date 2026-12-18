@@ -3053,13 +3053,13 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await c.close(); }
   // T155 学习中清单（主页「学习中 N」）：浓缩释义、词频名次；点单词读音；左滑两次移出；单词本页同样显示浓缩释义和词频
   { const vc = (w, i) => item('card', 'vocab_' + w, { type: 'flash', q: w, a: 'x', deckId: 'vocabulary-book', order: i });
-    const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vc('apply', 1), vc('tacit', 2), vc('jolly', 3)], 1), mobile: 390 });
+    const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vc('apply', 1), vc('tacit', 2), vc('jolly', 3), item('wgb', 'wgb_en_apply', { w: 'apply', at: 2 }), item('wgb', 'wgb_en_tacit', { w: 'tacit', at: 1 })], 1), mobile: 390 });
     await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
     await p.goto(BASE); await p.waitForSelector('#vb-open');
     await p.evaluate(() => { window.__said = []; speechSynthesis.speak = u => { window.__said.push(u.text); }; });
     await p.click('#vb-open'); await p.waitForSelector('.lsheet .go-sw'); await p.waitForTimeout(800);
     const rows = await p.$$eval('.lsheet .lrow', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent, dots: !!r.querySelector('.ls-act'), x: !!r.querySelector('.go-x') })));
-    ok('T155 学习中清单：每行有词频名次和浓缩释义，没有「⋯」，右边是 ×', rows.length === 3 && rows.every(r => /^第 [\d,]+ 位$/.test(r.rk) && r.m && !r.dots && r.x) && rows.find(r => r.w === 'tacit').m === 'adj. 心照不宣的', JSON.stringify(rows));
+    ok('T155 学习中清单：每行有词频名次和浓缩释义，没有「⋯」，右边是 ×', rows.length === 3 && rows.every(r => /第 [\d,]+ 位$/.test(r.rk) && r.m && !r.dots && r.x) && rows.find(r => r.w === 'tacit').m === 'adj. 心照不宣的', JSON.stringify(rows));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单.png` });
     await p.tap('.lsheet .lrow[data-w="tacit"] .vb-w'); await p.waitForTimeout(300);
     const said = await p.evaluate(() => window.__said);
@@ -3078,7 +3078,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T155 第二次快速左滑：移出学习中（清单和数据都没有 jolly 了）', !left.includes('jolly') && left.length === 2 && !inVb.includes('jolly'), JSON.stringify({ left, inVb }));
     await p.goto(BASE + '#/books'); await p.waitForSelector('#view .vb-row');
     const br = await p.$$eval('#view .vb-row', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent })));
-    ok('T155 单词本页：每行有词频名次和浓缩释义', br.length === 2 && br.every(r => /^第 [\d,]+ 位$/.test(r.rk)) && br.find(r => r.w === 'tacit')?.m === 'adj. 心照不宣的', JSON.stringify(br));
+    ok('T155 单词本页（收藏，和学习中分开）：只列收藏的词，每行有词频名次和浓缩释义', br.length === 2 && br.every(r => /第 [\d,]+ 位$/.test(r.rk)) && br.find(r => r.w === 'tacit')?.m === 'adj. 心照不宣的', JSON.stringify(br));
     if (process.env.SHOT) { await p.evaluate(() => document.querySelector('#vb-all')?.click()); await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.SHOT}/单词本页.png` }); }
     ok('T155 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
