@@ -4,10 +4,10 @@ import * as C from "../core.js";
 import * as E from "../vocab-test-v21.js?v=0.01";
 
 let pass = 0, fail = 0;
-const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " + name); } else { fail++; console.log("FAIL " + name + (info ? " — " + info : "")); } };
+const ok = (name, cond, info = "") => { if (cond) { pass++; console.log("PASS " + name + (process.env.V && info ? " — " + info : "")); } else { fail++; console.log("FAIL " + name + (info ? " — " + info : "")); } };
 const root = new URL("../", import.meta.url);
 const F = JSON.parse(readFileSync(new URL("data/en-families.json", root)));
-const bank = E.makeBank(F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0 })), F.levelN); // 和 wordgo.js 的 loadBank 一样（第 13 列是多出的干扰项）
+const bank = E.makeBank(F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0, nv: f[13] ? 1 : 0 })), F.levelN); // 和 wordgo.js 的 loadBank 一样（第 13 列是多出的干扰项，第 14 列是不计词汇量的词）
 const TOP8 = bank.segs.slice(0, 8).reduce((t, s) => t + s.full, 0); // 「前 8,000 名都认识」的人的对照数 = 前 8 级的词族数相加（题库的词族数变了，对照数跟着变，不写死）
 const itemOf = w => bank.by.get(F.rep[w] || w) || null;
 // 模拟作答：前 V 个词族认识（答对），其余按 mode 作答
@@ -170,6 +170,26 @@ const ownAt = T => { const m = {}; for (const [w] of E.ownLog(T)) { const l = Ma
 { const Tb = runBy("basic", 440, half), est = E.result(bank, Tb).est, T = E.newTest(bank, "adv", { seed: 441, midEst: est, prev: Tb }); const r = C.rng(449); let it, pp = 0, back = 0, bad = 0, n = 0;
   while ((it = E.next(bank, T)) && n++ < 500) { const left = E.vstLeft(T, bank), cap = T.pv.on ? 80 : 120; if (!(left >= 1 && left <= cap - T.used)) bad++; const p2 = pp + (100 - pp) / (1 + left); if (p2 < pp) back++; pp = p2; E.answer(bank, T, it, half(Math.ceil(it.r / 1000), r), 3); }
   ok("V47 算进基础的题时的进度条：预计还剩的题数一直在 1 和「离上限还差几题」之间，进度不回退、最后到 90% 以上", !bad && !back && pp > 90, `${T.used} 题 ${pp.toFixed(1)}% bad=${bad}`); }
+// 不计词汇量的词（题库项 nv = 1，创始人 2026-12-19 定：topside 这类一看就懂的合成词，摸底不出）：基础、进阶整场做下来一道都不出；每级的词还是整级（估计按整级算）；
+// 题池不动、抽题时避开，所以加标记以前开始、做到一半的测验按记录重建，出的词和原来一个不差
+{ const runOn = (bk, kind, seed, f, opts = {}) => { const T = E.newTest(bk, kind, { seed, ...opts }); const r = C.rng(seed + 9); let it, n = 0;
+    for (;;) { if (kind === "basic") E.liveRange(bk, T); if (!(it = E.next(bk, T)) || n++ > 500) break; E.answer(bk, T, it, f(Math.ceil(it.r / 1000), r), 3); } return T; };
+  const NV = bank.list.filter(x => x.nv), plain = E.makeBank(bank.list.map(x => ({ ...x, nv: 0 })), F.levelN);
+  const poolOk = bk => ["basic", "adv"].every(kind => { const T = E.newTest(bk, kind, { seed: 1 }); return T.segs.every((u, i) => u.ws === bk.segs[i].ws && u.pool.length === u.ws.filter(w => !bk.by.get(w).leak).length && u.pool.every(w => !bk.by.get(w).leak)); });
+  const sets = [["basic", half, {}], ["basic", () => 0, {}], ["basic", sharp8, { priorEst: 6000 }], ["adv", half, { midEst: 6400, startLv: 3 }], ["adv", () => 0, { midEst: 21000, startLv: 18 }], ["adv", sharp8, {}]];
+  const count = bk => { let asked = 0, hit = 0; for (let s = 0; s < 4; s++) for (const [kind, f, opts] of sets) for (const [w] of runOn(bk, kind, 600 + s, f, opts).log) { asked++; if (bk.by.get(w).nv) hit++; } return [asked, hit]; };
+  // 基础接着做进阶（进阶算进基础的题）：两步出过的词里都没有
+  const chain = bk => { let asked = 0, hit = 0; for (let s = 0; s < 3; s++) { const Tb = runOn(bk, "basic", 640 + s, half), est = E.result(bk, Tb).est, Ta = runOn(bk, "adv", 650 + s, half, { midEst: est, startLv: Math.floor(est / 1000) - 3, prev: Tb }); for (const [w] of Ta.log) { asked++; if (bk.by.get(w).nv) hit++; } } return [asked, hit]; };
+  // 为了查得狠，另做一个题库：名次是单数的词全带标记（一半的词）
+  const halfBank = E.makeBank(bank.list.map(x => ({ ...x, nv: x.r % 2 ? 1 : 0 })), F.levelN);
+  const [a1, h1] = count(bank), [a2, h2] = count(halfBank), [a3, h3] = chain(halfBank);
+  // 重建：同样的种子和答法，在不带标记的题库上做一遍（= 加标记以前），再在带标记的题库上做一遍。原来那一遍没抽到带标记的词的，出的词一个不差；抽到过的，到那一道之前一个不差
+  let clean = 0, cleanQ = 0, dirty = 0, same = true;
+  for (let s = 0; s < 6; s++) for (const [kind, f, opts] of sets) { const a = runOn(plain, kind, 700 + s, f, opts).log.map(x => x[0]), b = runOn(bank, kind, 700 + s, f, opts).log.map(x => x[0]), k = a.findIndex(w => bank.by.get(w).nv);
+    if (k < 0) { clean++; cleanQ += a.length; if (a.length !== b.length || a.some((w, i) => w !== b[i])) same = false; } else { dirty++; if (a.slice(0, k).some((w, i) => w !== b[i]) || b[k] === a[k]) same = false; } }
+  ok("V53 不计词汇量的词（nv = 1）：基础、进阶整场做下来一道都不出（真题库和「一半的词带标记」的题库，各种答法；基础接着做进阶也一样）；题池和每级的词不动；加标记以前开始的测验按记录重建，出的词和原来一个不差",
+    NV.length >= 50 && poolOk(bank) && poolOk(halfBank) && a1 > 1000 && h1 === 0 && a2 > 1000 && h2 === 0 && a3 > 300 && h3 === 0 && same && clean >= 20 && cleanQ > 1000,
+    `带标记 ${NV.length} 个；真题库问 ${a1} 道带标记 ${h1}；一半带标记的题库问 ${a2} 道带标记 ${h2}；基础接进阶 ${a3} 道带标记 ${h3}；重建：没抽到过带标记词的 ${clean} 场 ${cleanQ} 道一样 ${same}，抽到过的 ${dirty} 场`); }
 // 出题
 { const r = C.rng(11); let bad = 0, same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const it = bank.list[Math.floor(r() * bank.list.length)]; const o = E.options(bank, it, r); if (!o) { bad++; continue; } n++;

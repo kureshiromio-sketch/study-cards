@@ -13,6 +13,7 @@
 // o：0 答对 / 1 答错 / 2 不确定 / 3 不认识 / 4 太简单（算认识）
 // cls(词) → 0 考试词表里的词 / 1 词表以外的词，两类分开算认识率；不传 = 全部当一类
 // can(题库项) → 这个词现在能不能出；不传 = 不是易猜题就能出
+// 题库项的 nv = 1：不计词汇量的词（见下面「不计词汇量的词」）
 //
 // 认识率怎么算：按名次每 GO.cell 名一格，认识率 =（答对 − 答错 ÷ 3）÷ 这一格出过的词数；规定认识率随名次只降不升，
 // 后一格不比前一格低就合起来算一个认识率（合起来的叫一段）；没出过题的格跟离它最近的一段一样。
@@ -23,6 +24,10 @@
 // 范围怎么算（2026-12-18 改，创始人卡片选「放宽约四分之一」）：范围说的是「换一批题再测一次，这个数会差多少」。一道题的得分有三种：答对 +1、没选 0、选错 −1/3。
 // 原来把每道题当成只有认识 / 不认识两种结果来算这个差，选错的题带来的晃动没算进去，范围偏窄（从零摸底 120 遍，写的是九成、实际只有约八成包住该有的数）。
 // 现在每一段按实际得分的分散程度算（GO.guessVar），不比原来窄；词汇量的数、每段的认识率、边界题往哪里出都不变。
+//
+// 不计词汇量的词（创始人 2026-12-19 定；题库项带 nv = 1，现在是 topside、pussycat 这类两个常用词拼起来、一看就懂的合成词）：
+// 拿它们的对错判断词汇量会判高，所以摸底不出（基础、精确两步在 vocab-test-v21.js 里抽题时避开；这里边界题不抽，最初 probeUntil 道以内的学习词也不出）；
+// 算认识率和词汇量时不用它们的作答（答过也当成没出过题的词，照所在那一格的认识率算）；学习词照常可以出。
 
 export const GO = {
   cell: 250, // 考试词表里的词：认识率每多少名算一格（要能整除 1,000）
@@ -106,14 +111,15 @@ const blockAt = (bs, l) => bs.find(b => l >= b.a && l <= b.b);
 export function build(bank, first, { cls = null, can = null, prm = GO } = {}) {
   const per = Math.round(SEG / prm.cell), nK = bank.segs.length * per, nC = cls ? 2 : 1; // per = 一级分几格，nK = 一共几格
   const kOf = r => Math.min(nK - 1, Math.floor((r - 1) / prm.cell));
-  const cells = []; for (let l = 0; l < nK; l++) for (let c = 0; c < nC; c++) cells.push({ l, c, N: 0, n: 0, ok: 0, bad: 0, open: [] });
+  const cells = []; for (let l = 0; l < nK; l++) for (let c = 0; c < nC; c++) cells.push({ l, c, N: 0, n: 0, ok: 0, bad: 0, open: [], po: [] }); // open = 还能当学习词出的词，po = 其中还能当边界题出的（去掉不计词汇量的词）
   const at = (l, c) => cells[l * nC + c];
   const fm = first instanceof Map ? first : new Map(first);
   const usable = can || (it => !it.leak);
   for (const it of bank.list) { // bank.list 已按词频排好，所以每格的 open 也是从最常用的开始
     const x = at(kOf(it.r), cls ? (cls(it.w) ? 1 : 0) : 0); x.N++;
     const o = fm.get(it.w);
-    if (o == null) { if (usable(it)) x.open.push(it.w); continue; }
+    if (o == null) { if (usable(it)) { x.open.push(it.w); if (!it.nv) x.po.push(it.w); } continue; }
+    if (it.nv) continue; // 不计词汇量的词：答过也不算进认识率和已答题数，留在「没出过题的词」里（不会再出）
     x.n++; if (o === 0 || o === 4) x.ok++; else if (o === 1) x.bad++;
   }
   // 这一级的词族比题库里的行多（旧题库）：多出来的平摊到这一级各格，算进词表以外的词
@@ -131,7 +137,7 @@ export function build(bank, first, { cls = null, can = null, prm = GO } = {}) {
 }
 
 // 每一段「没出过的词族数 × 认识率可能差多少」
-function blockLoad(S, c, b) { let U = 0, open = 0; for (let l = b.a; l <= b.b; l++) { const x = S.at(l, c); U += x.U; open += x.open.length; } return { U, open, w: U * b.se }; }
+function blockLoad(S, c, b) { let U = 0, open = 0; for (let l = b.a; l <= b.b; l++) { const x = S.at(l, c); U += x.U; open += x.po.length; } return { U, open, w: U * b.se }; } // open = 这一段还能当边界题出的词数
 
 export function estimate(S, { known = null } = {}) {
   const { bank, prm } = S; let est = S.est, v = 0;
@@ -139,7 +145,7 @@ export function estimate(S, { known = null } = {}) {
   for (let c = 0; c < S.nC; c++) for (const b of S.bp[c]) { const { U } = blockLoad(S, c, b); const vr = U * U * b.sr * b.sr + U * b.ps * (1 - b.ps); v += vr; blocks.push({ c, a: b.a * prm.cell + 1, b: (b.b + 1) * prm.cell, n: +b.n.toFixed(1), p: +b.p.toFixed(4), U: Math.round(U), sd: Math.sqrt(vr) }); }
   // known = App 里确认认识的词（创始人定的是复习间隔到 7 天的；传哪些由调用方定）：第一次没答对的加 1（原来不会、后来学会）；没出过题的，把按认识率算的那部分补成 1
   let learned = 0;
-  if (known) for (const w of known) { const it = bank.by.get(w); if (!it) continue; const o = S.first.get(w); if (o === 0 || o === 4) continue; const x = S.at(S.kOf(it.r), S.cls ? (S.cls(w) ? 1 : 0) : 0); if (o == null) est += 1 - x.p; else { est += 1; learned++; } }
+  if (known) for (const w of known) { const it = bank.by.get(w); if (!it) continue; const o = it.nv ? null : S.first.get(w); if (o === 0 || o === 4) continue; const x = S.at(S.kOf(it.r), S.cls ? (S.cls(w) ? 1 : 0) : 0); if (o == null) est += 1 - x.p; else { est += 1; learned++; } } // 不计词汇量的词不看第一次作答，当成没出过题的词
   const total = bank.totalFull ?? bank.total, hw = prm.z * Math.sqrt(v);
   const segs = bank.segs.map((s, L) => { // 给记录用：每级一行
     let U = 0, up = 0, k = 0, n = 0, vv = 0, N = 0;
@@ -174,7 +180,7 @@ function probeLoads(S) {
 function probeMiss(S, loads) {
   const W = loads.reduce((t, x) => t + x.w, 0); if (!W) return 0.8;
   let e = 0;
-  for (const x of loads) { let u = 0; for (let l = x.b.a; l <= x.b.b; l++) { const y = S.at(l, x.c); u += y.open.length * (1 - y.q); } e += x.w / W * u / x.open; }
+  for (const x of loads) { let u = 0; for (let l = x.b.a; l <= x.b.b; l++) { const y = S.at(l, x.c); u += y.po.length * (1 - y.q); } e += x.w / W * u / x.open; }
   return e;
 }
 // 一组开始：这一组第几个新词是边界题。k = 这一组已经答了几个新词（摸底在一组中间做完时不是 0）
@@ -199,7 +205,7 @@ export function pick(S, g, rnd) {
   if (at.includes(g.k) && (fill || !full) && W > 0) {
     let r = rnd() * W, x = loads[0]; for (const y of loads) { x = y; r -= y.w; if (r <= 0) break; }
     let i = Math.floor(rnd() * x.open);
-    for (let l = x.b.a; l <= x.b.b; l++) { const ws = S.at(l, x.c).open; if (i < ws.length) return { w: ws[i], probe: 1, lv: lvOf(ws[i]), cl: x.c }; i -= ws.length; }
+    for (let l = x.b.a; l <= x.b.b; l++) { const ws = S.at(l, x.c).po; if (i < ws.length) return { w: ws[i], probe: 1, lv: lvOf(ws[i]), cl: x.c }; i -= ws.length; }
   }
   // 学习词：先算这一题该瞄准多大的「不认识的可能」
   const eP = probeMiss(S, loads), nP = at.length;
@@ -209,8 +215,10 @@ export function pick(S, g, rnd) {
   const t = clamp(proj > prm.hi ? (prm.hi - g.bad - pr * eP) / ls : proj < prm.lo ? (prm.lo - g.bad - pr * eP) / ls : t0, prm.tMin, prm.tMax);
   // 能出学习词的格子：跳过最前面几乎都认识的那一截（都出完了才回头出）
   // g.maxRank 大于 0 时只算名次在它以内的词：一格里出的是最常用的那个没出过的词（open[0]），它超了这一格就不出；上限以内没有词可出就返回 null，不往上限以外找
-  const r0 = x => S.bank.by.get(x.open[0]).r;
-  const cap = g.maxRank > 0 ? g.maxRank : Infinity, has = x => x.open.length > 0 && r0(x) <= cap;
+  // 这一题还在最初 probeUntil 道以内（摸底）：学习词也不出不计词汇量的词，用 po；过了以后用 open，不计词汇量的词照常出
+  const ws = prm.probeUntil > 0 && g.k < room ? x => x.po : x => x.open;
+  const r0 = x => S.bank.by.get(ws(x)[0]).r;
+  const cap = g.maxRank > 0 ? g.maxRank : Infinity, has = x => ws(x).length > 0 && r0(x) <= cap;
   const l0 = Math.floor(S.est * prm.skip / prm.cell);
   let cs = S.cells.filter(x => has(x) && x.l >= l0);
   if (!cs.length) cs = S.cells.filter(has);
@@ -219,5 +227,5 @@ export function pick(S, g, rnd) {
   let dmin = Infinity; for (const x of cs) dmin = Math.min(dmin, Math.abs(1 - x.q - t));
   let best = null;
   for (const x of cs) if (Math.abs(1 - x.q - t) <= dmin + prm.near && (!best || r0(x) < r0(best))) best = x;
-  return { w: best.open[0], probe: 0, lv: lvOf(best.open[0]), cl: best.c, t: +t.toFixed(3) };
+  return { w: ws(best)[0], probe: 0, lv: lvOf(ws(best)[0]), cl: best.c, t: +t.toFixed(3) };
 }
