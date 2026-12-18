@@ -2064,4 +2064,6 @@ export default {
   "end.k05o9g": "看看答错的词",
   // wordgo.js:4584
   "end.k1gcmj": "点下面的按钮，查看这一阶段答错的单词，再选出要加入「学习中」的词。",
+  // wordgo.js:1263
+  "FAM_STAGES.k1ybwx": "母语者",
 };

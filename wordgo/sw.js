@@ -37,7 +37,7 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c =>
 // en-brief：英语浓缩释义（#143），内容更新时把 v 加一
 // en-families：词汇量测试 V2.1 的英语题库（BNC/COCA 词族 + 短句），题库更新时把 v 加一；英语词频三选一（2026-12-17）起每种词频一份 en-families.<us|uk|avg>.json
 // enfreq：三种词频的学习词典名次 en-rank.json 和词频表 en-fam.<us|uk|avg>.json，更新时把 v 加一
-const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ }, enfam: { v: "5", re: /\/wordgo\/data\/en-families(-oos)?(\.(us|uk|avg))?\.json$/ }, enfreq: { v: "1", re: /\/wordgo\/data\/(en-rank|en-fam(\.(us|uk|avg))?)\.json$/ }, enbrief: { v: "3", re: /\/wordgo\/data\/en-brief\.json$/ }, gloss: { v: "1", re: /\/wordgo\/data\/gloss-[a-z]+\.[a-z]+\.json$/ } };
+const DATA_REV = { ja: { v: "2", re: /\/wordgo\/data\/ja(-fake|-kanji)?\.json$/ }, enfam: { v: "5", re: /\/wordgo\/data\/en-families(-oos)?(\.(us|uk|avg))?\.json$/ }, enfreq: { v: "2", re: /\/wordgo\/data\/(en-rank|en-fam(\.(us|uk|avg))?)\.json$/ }, enbrief: { v: "3", re: /\/wordgo\/data\/en-brief\.json$/ }, gloss: { v: "1", re: /\/wordgo\/data\/gloss-[a-z]+\.[a-z]+\.json$/ } };
 async function refreshData() {
   try {
     const c = await caches.open(DATA); const mark = new URL("data/.rev", self.location).href;
