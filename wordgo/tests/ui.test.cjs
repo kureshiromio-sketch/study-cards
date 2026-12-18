@@ -2510,7 +2510,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // T60～T63 词汇量测评 V2.1（#94）：四选一 +「不确定」「不认识」、基础 / 进阶 / 词库测试、不保留进度、可信度低不出结果、三档去除、学新词顺序
   {
     const fs = require('fs'); const E = await import('../vocab-test-v21.js?v=1.06'); const C = await import('../core.js?v=1.06');
-    const F = JSON.parse(fs.readFileSync(__dirname + '/../data/en-families.json'));
+    const F = JSON.parse(fs.readFileSync(__dirname + '/../data/en-families.avg.json'));
     const items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10]] : null, leak: f[11] ? 1 : 0 }));
     const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
     const bank = E.makeBank(items, F.levelN); const bankHash = fnv(items.map(x => x.w + ':' + x.r).join('|'));
@@ -2630,6 +2630,66 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       await p.goto(BASE + '#/book/' + encodeURIComponent('tag:cet4')); await p.waitForSelector('.chips');
       ok('T62 词库页显示「已去除 N」', new RegExp('已去除 ' + rec.data.words.length).test(await p.textContent('.chips')), await p.textContent('.chips'));
       ok('T62 无脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T152 选择词库页一键去除（创始人 2026-12-18 定稿）：切换栏右边筛选图标 →「所有词库」；每本卡上 ⋯ → 查看清单 / 按测试去除 / 恢复；档位在同一页底部弹层；去除后可撤回；重新测过后黄点 + 重新去除（按测试去除、现在判断不会的放回，手动去除的不动）
+    { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_adv1', advRec())], mobile: 360 });
+      await p.goto(BASE + '#/lex'); await p.waitForSelector('.tabs-wrap .tab-ic'); await p.waitForTimeout(1500);
+      const a0 = await p.evaluate(() => ({ dot: !!document.querySelector('.tab-ic .ndot'), more: document.querySelectorAll('.bookrow .bk-more').length, rows: document.querySelectorAll('.bookrow').length, bar: !!document.querySelector('.rm-all') }));
+      ok('T152 切换栏右边有筛选图标（平时没有黄点），每本卡上都有 ⋯', !a0.dot && a0.more === a0.rows && a0.rows > 5, JSON.stringify(a0));
+      await p.click('.bookrow[data-id="tag:cet4"] .bk-more'); await p.waitForSelector('.rm-sheet .ui-setrow'); await p.waitForTimeout(300);
+      const m1 = await p.$$eval('.rm-sheet .ui-setrow', es => es.map(e => e.textContent.trim() + (e.classList.contains('off') ? ':off' : '')));
+      ok('T152 ⋯：查看单词清单 / 按词汇量测试去除已会的词 / 恢复已去除的词（没去除过是灰的）', m1.length === 3 && /查看单词清单/.test(m1[0]) && /按词汇量测试去除/.test(m1[1]) && /恢复已去除的词:off$/.test(m1[2]), JSON.stringify(m1));
+      await p.click('.rm-sheet .ui-setrow[data-i="1"]'); await p.waitForSelector('.tier-sheet .tier-row', { timeout: 20000 }); await p.waitForTimeout(400);
+      const t1 = await p.evaluate(() => ({ n: document.querySelectorAll('.tier-sheet .tier-row').length, scope: document.querySelector('.tier-sheet .rm-scope').textContent, hash: location.hash, wrap: [...document.querySelectorAll('.tier-sheet [data-tier]')].map(b => Math.round(b.getBoundingClientRect().height)) }));
+      ok('T152 选档位是同一页的底部弹层：三档、范围写这本、依据进阶测试，去除按钮不折行', t1.n === 3 && /范围：四级词汇/.test(t1.scope) && /进阶测试/.test(t1.scope) && t1.hash === '#/lex' && t1.wrap.every(h => h < 44), JSON.stringify(t1));
+      await p.click('.tier-sheet [data-tier="均衡"]'); await p.waitForSelector('#toast.act.show'); await p.waitForTimeout(300);
+      const k1 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4')?.data;
+      const toastT = await p.textContent('#toast');
+      const rmd = await p.textContent('.bookrow[data-id="tag:cet4"] .bk-rmd').catch(() => '');
+      ok('T152 去除：写入去除记录（都记作按测试去除），没有答错的词；toast「已从「四级词汇」去除 N 个词 撤回」；卡上写已去除数', k1 && k1.words.length > 0 && k1.t.length === k1.words.length && !wrongW.some(w => k1.words.includes(w)) && toastT.includes('已从「四级词汇」去除 ' + k1.words.length.toLocaleString() + ' 个词') && /撤回/.test(toastT) && rmd === '已去除 ' + k1.words.length.toLocaleString(), JSON.stringify({ n: k1?.words.length, t: k1?.t.length, toastT, rmd }));
+      const tw = await p.$eval('#toast', e => Math.round(e.getBoundingClientRect().height));
+      ok('T152 toast 在 360 宽下一行', tw < 60, String(tw));
+      await p.click('#toast b'); await p.waitForTimeout(500);
+      const k2 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4')?.data;
+      ok('T152 撤回：去除的全部还原，toast「已撤回」，卡上没有已去除数', k2 && !k2.words.length && (await p.textContent('#toast')) === '已撤回' && !(await p.$('.bookrow[data-id="tag:cet4"] .bk-rmd')), JSON.stringify(k2));
+      // 全部去除 → 全部恢复
+      await p.click('.tab-ic'); await p.waitForSelector('.rm-sheet .ui-setrow'); await p.waitForTimeout(300);
+      const m2 = await p.$$eval('.rm-sheet .ui-setrow', es => es.map(e => e.textContent.trim() + (e.classList.contains('off') ? ':off' : '')));
+      ok('T152 图标弹「所有词库」：按测试去除 + 恢复所有（没去除过是灰的）', m2.length === 2 && /按词汇量测试去除/.test(m2[0]) && /恢复所有已去除的词:off$/.test(m2[1]) && /所有词库/.test(await p.textContent('.rm-sheet')), JSON.stringify(m2));
+      await p.click('.rm-sheet .ui-setrow[data-i="0"]'); await p.waitForSelector('.tier-sheet .tier-row', { timeout: 20000 }); await p.waitForTimeout(400);
+      ok('T152 范围写「所有词库（N 本）」', /范围：所有词库（\d+ 本）/.test(await p.textContent('.tier-sheet .rm-scope')));
+      await p.click('.tier-sheet [data-tier="保守"]'); await p.waitForSelector('#toast.act.show'); await p.waitForTimeout(300);
+      const ks = (await idbAll(p)).filter(x => x.kind === 'wgk' && x.data.words.length);
+      const tt = await p.textContent('#toast');
+      ok('T152 全部去除：几本词库都写了去除记录，toast「已从 N 个词库去除 X 个词」', ks.length > 1 && new RegExp('已从 ' + ks.length + ' 个词库去除').test(tt), JSON.stringify({ n: ks.length, tt }));
+      const conf1 = (await idbAll(p)).find(x => x.id === 'wgconf').data.rmLast;
+      await p.waitForTimeout(6200);
+      await p.click('.tab-ic'); await p.waitForSelector('.rm-sheet .ui-setrow'); await p.waitForTimeout(300);
+      const sub = await p.textContent('.rm-sheet .ui-setrow[data-i="1"] .sub');
+      await p.click('.rm-sheet .ui-setrow[data-i="1"]'); await p.waitForTimeout(600);
+      const ks2 = (await idbAll(p)).filter(x => x.kind === 'wgk' && x.data.words.length);
+      ok('T152 恢复所有：右边写词数，点了全部恢复，toast「已恢复 N 个词」；去除时记下档位和依据', /\d+ 词/.test(sub) && !ks2.length && /已恢复 [\d,]+ 个词/.test(await p.textContent('#toast')) && conf1.tier === '保守' && conf1.ids.length > 1 && conf1.at > Date.now() - 3700000 && conf1.at < Date.now() - 3500000, JSON.stringify({ sub, left: ks2.length, conf1: { ...conf1, ids: conf1.ids.length } }));
+      await p.click('.bookrow[data-id="tag:cet4"] .bk-more'); await p.waitForSelector('.rm-sheet .ui-setrow'); await p.waitForTimeout(300);
+      await p.click('.rm-sheet .ui-setrow[data-i="0"]'); await p.waitForSelector('.lsheet .ls-chips'); await p.waitForTimeout(300);
+      ok('T152 ⋯「查看单词清单」打开这本的单词清单', (await p.textContent('.lsheet .vb-head b')) === '四级词汇');
+      ok('T152 无脚本错误', !p.errors.length, p.errors.join(' | '));
+      await c.close(); }
+    // T152 重新测过：黄点 + 按新结果重新去除（手动去除的不放回，按测试去除、现在判断不会的放回）
+    { const known = E.removable({ ...advRec(), segs: res.segs, log: T.log }, cet4, itemOf, '均衡').filter(w => !wrongW.includes(w)).slice(0, 5);
+      const manual = known[0], testW = known.slice(1, 3), back = wrongW[0];
+      const conf2 = { ...conf0, rmLast: { tier: '均衡', at: advRec().completedAt - 86400000, ids: ['tag:cet4'] } };
+      const { c, p } = await ctx({ items: [item('wgconf', 'wgconf', conf2), item('wgv', 'wgv_en_adv1', advRec()), item('wgk', 'wgk_en_tag:cet4', { v: 1, words: [manual, back, ...testW], t: [back, ...testW], at: Date.now() - 86400000 })], mobile: 360 });
+      await p.goto(BASE + '#/lex'); await p.waitForSelector('.tab-ic .ndot', { timeout: 20000 });
+      await p.click('.tab-ic'); await p.waitForSelector('.rm-sheet .ui-setrow'); await p.waitForTimeout(300);
+      const m3 = await p.$$eval('.rm-sheet .ui-setrow', es => es.map(e => e.textContent.trim()));
+      ok('T152 重新测过：图标有黄点，「所有词库」第一行是带黄点的「按新词汇量重新去除」', m3.length === 3 && m3[0] === '按新词汇量重新去除' && !!(await p.$('.rm-sheet .ui-setrow[data-i="0"] .ndot')), JSON.stringify(m3));
+      await p.click('.rm-sheet .ui-setrow[data-i="0"]'); await p.waitForSelector('#toast.act.show', { timeout: 20000 }); await p.waitForTimeout(300);
+      const k3 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4').data, rt = await p.textContent('#toast');
+      ok('T152 重新去除：手动去除的留着，答错的词放回来，新判断会的去除；toast「新去除 X 个，放回 1 个」；黄点消失', k3.words.includes(manual) && !k3.t.includes(manual) && !k3.words.includes(back) && testW.every(w => k3.words.includes(w)) && k3.words.length > 10 && /新去除 [\d,]+ 个，放回 1 个/.test(rt) && !(await p.$('.tab-ic .ndot')), JSON.stringify({ n: k3.words.length, rt, manual: k3.words.includes(manual), back: k3.words.includes(back) }));
+      await p.click('#toast b'); await p.waitForTimeout(500);
+      const k4 = (await idbAll(p)).find(x => x.id === 'wgk_en_tag:cet4').data;
+      ok('T152 撤回重新去除：回到原来的记录，黄点回来', k4.words.length === 4 && k4.words.includes(back) && !!(await p.$('.tab-ic .ndot')), JSON.stringify(k4));
+      ok('T152 无脚本错误（重新去除）', !p.errors.length, p.errors.join(' | '));
       await c.close(); }
     // T63 词库测试：接着进阶测试，题数 = 词库 4%（100～300），完成后去除不再提示
     { const { c, p } = await ctx({ items: [...noTestBase, item('wgv', 'wgv_en_adv1', advRec())] }); await slow(p);

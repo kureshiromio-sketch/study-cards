@@ -24,7 +24,7 @@ import * as V21 from "./vocab-test-v21.js?v=0.02";
 import { loadKuromoji } from "../shared/kuromoji.js";
 import { contentLang, langName, hlOf } from "../shared/i18n.js";
 import { installPress, pressedRecently } from "../shared/press.js";
-import { openMenu as openUIMenu, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
+import { openMenu as openUIMenu, openSheet as openUISheet, closeAllLayers, settingsHomeHTML, SETTINGS_LABELS, displayHTML, bindDisplay, segHTML, bindSeg, sliderHTML, bindSlider, syncNotice } from "../shared/ui.js";
 import { $t } from "./t.js";
 import { applyI18n, uiLang } from "../shared/i18n.js";
 import * as LVL from "./lv-local.js?v=0.02";
@@ -47,7 +47,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 12);
 function toast(msg, ms = 2200, onTap = null) {
-  const t = $("#toast"); t.textContent = msg; t.classList.add("show"); t.classList.toggle("tap", !!onTap);
+  const t = $("#toast"); t.classList.remove("act"); t.textContent = msg; t.classList.add("show"); t.classList.toggle("tap", !!onTap);
   t.onclick = onTap ? () => { clearTimeout(toast.t); t.classList.remove("show", "tap"); t.onclick = null; onTap(); } : null;
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.classList.remove("show", "tap"); t.onclick = null; }, ms);
 }
@@ -270,8 +270,8 @@ installPress({
   map: {
     primary: "button.big:not(#go-review):not(#go-brush), #st-next, #next, #cb-add, #home, #hello-start",
     secondary: "#go-review, #go-brush, button.secondary, button.ghost, button.danger, button.ok, button.act, .seg button, button.chip, .lang-btn, a.btn",
-    icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a",
-    row: ".list-item, .bookrow, .vb-row, .sheet-more, .rl-row",
+    icon: ".icon-btn, .nav-fab, button.eye, .vb-mark, #book-more, #back, #tabs a, .bk-more, .tab-ic",
+    row: ".list-item, .bookrow, .vb-row, .sheet-more, .rl-row, .rm-sheet .ui-setrow",
     card: "button.opt, .stat-btn, .ht-box[data-list], .book-name a, .bk2 .bk-cover, .bks-row, #bk-none, .onb-opt",
   },
   // 点了之后 App 自己会放结果音（翻页、答对答错）的按钮：只要按下反馈，不再加点击音，一次操作只响一声（R100-1）
@@ -310,7 +310,7 @@ const scheduleSync = delay => store.schedule(delay);
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
 const DEF_BOOK = { en: "tag:cet4", ja: "tag:n5", ko: "tag:beg" };
-const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb"];
+const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
   const shared = get("wgconf")?.data || {};
@@ -2951,23 +2951,22 @@ async function lexView(g) {
   // 最上面单独一块「当前词库」（使用中），下面「其他词库」（选择）；不再有「详情」页（创始人 2026-12-16，#126）
   // 词库卡（创始人 2026-12-17 定稿）：左边书封面（叠层卡片，只写简称）、名字、未学 / 总数（只有数字）+ 进度条（已掌握 + 已去除）、右边方形按钮；当前词库的书是黄色
   const row = b => { const st = bookStats(b.id), on = curIds.includes(b.id), short = String(b.name).replace(/词汇$/, ""), half = b.fam && /^([A-D]\d)(.)$/.exec(short), cjk = !half && /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
-    return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${half ? `${esc(half[1])}<span class="hl">${esc(half[2])}</span>` : esc(short)}</b></span></div>
-      <div class="grow"><h3>${esc(b.name)}</h3><div class="bk-line"><div class="stats bk-st"><span><b>${st.mastered + st.removed} / ${st.total}</b></span></div><div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div></div>
-      ${on ? `<button class="ghost small bk-out">${$t("row.k0ycmy")}</button>` : `<button class="ghost small bk-add">${$t("row.k1s2t8")}</button>`}</div>`; }; // 只有「加入」「移出」（创始人 2026-12-18 去掉「选择」）
+    return `<div class="card bookrow ${on ? "cur" : ""}" data-id="${esc(b.id)}"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${half ? `${esc(half[1])}<span class="hl">${esc(half[2])}</span>` : esc(short)}</b></span></div>\n      <div class="grow"><h3>${esc(b.name)}</h3><div class="bk-line"><div class="stats bk-st"><span><b>${st.mastered + st.removed} / ${st.total}</b></span>${st.removed ? `<span class="bk-rmd">${$t("row.k040hf", { p: st.removed.toLocaleString() })}</span>` : ""}</div><div class="progress bk-prog"><div style="width:${st.total ? ((st.mastered + st.removed) / st.total * 100).toFixed(1) : 0}%"></div></div></div></div>\n      <button class="bk-more" aria-label="${$t("row.k06a5c")}">${IC_RM.more}</button>${on ? `<button class="ghost small bk-out">${$t("row.k0ycmy")}</button>` : `<button class="ghost small bk-add">${$t("row.k1s2t8")}</button>`}</div>`; }; // 只有「加入」「移出」（创始人 2026-12-18 去掉「选择」）
   const bs = books(), curBs = curIds.map(id => bs.find(b => b.id === id)).filter(Boolean);
   // 英语：顶部切换「考试背单词 / 词频背单词」（#130）；默认停在当前词库所在的那一类
   const hasFam = bs.some(b => b.fam);
   if (!hasFam) lexTab = "exam"; else if (!lexTab) lexTab = isFamBook(curIds[0]) ? "fam" : "exam";
   const others = bs.filter(b => !curIds.includes(b.id) && (!hasFam || (lexTab === "fam") === !!b.fam));
   const famRow = b => row(b).replace("</h3>", `<span class="muted bk-range">${esc(b.range)}</span></h3>`).replace('class="card bookrow', 'class="card bookrow fam-row'); // 词频范围放在词库名右下（创始人 2026-12-17）
-  V().innerHTML = `${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">${$t("lexView.k0nyhs")}</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">${$t("lexView.k15cib")}</button></div>` : ""}
-    <div class="section-title">${$t("lexView.k1cj30")}</div>${curBs.length ? `${curBs.map(b => b.fam ? famRow(b) : row(b)).join("")}${curBs.length > 1 ? `<p class="muted lex-mix">${$t("lexView.k1dwap")}</p>` : ""}` : `<div class="card lex-none muted">${$t("lexView.k0m2bg")}</div>`}
-    ${lexTab === "fam" ? FAM_STAGES.map(sg => { const L = sg[0]; const list = others.filter(b => b.fam && b.name.startsWith(L)); return list.length ? `${stageHead(sg)}${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
+  V().innerHTML = `<div class="tabs-wrap">${hasFam ? `<div class="seg lex-tabs" role="tablist"><button role="tab" data-t="exam" aria-selected="${lexTab === "exam"}">${$t("lexView.k0nyhs")}</button><button role="tab" data-t="fam" aria-selected="${lexTab === "fam"}">${$t("lexView.k15cib")}</button></div>` : `<span class="grow"></span>`}<button class="tab-ic" aria-label="${$t("lexView.k1c6gh")}">${IC_RM.filt}${rmStale() ? `<span class="ndot"></span>` : ""}</button></div>\n    <div class="section-title">${$t("lexView.k1cj30")}</div>${curBs.length ? `${curBs.map(b => b.fam ? famRow(b) : row(b)).join("")}${curBs.length > 1 ? `<p class="muted lex-mix">${$t("lexView.k1dwap")}</p>` : ""}` : `<div class="card lex-none muted">${$t("lexView.k0m2bg")}</div>`}\n    ${lexTab === "fam" ? FAM_STAGES.map(sg => { const L = sg[0]; const list = others.filter(b => b.fam && b.name.startsWith(L)); return list.length ? `${stageHead(sg)}${list.map(famRow).join("")}` : ""; }).join("") + `<p class="muted lex-src">${$t("lexView.k1dxvd")}</p>`
       : (curLang === "en" ? examStages(others, row) : `<div class="section-title">${$t("lexView.k1xvqk")}</div>${others.map(row).join("")}`) + `\n    <div class="section-title">${$t("lexView.k0kkaz")}</div>\n    <div class="card"><label>${$t("lexView.k0hzx9")}</label><input id="cb-name">\n      <label>${$t("lexView.k0xvz5")}</label><textarea id="cb-words" rows="5" placeholder="${$t("lexView.k188td")}"></textarea>\n      <button id="cb-add" style="width:100%;margin-top:10px">${$t("lexView.k0khvw")}</button><p class="muted" id="cb-msg"></p></div>`}`;
   $$(".lex-tabs button").forEach(t => t.onclick = () => { if (lexTab === t.dataset.t) return; lexTab = t.dataset.t; lexView(g); });
+  if (!bankNow() && conf().rmLast && curLang !== "ja") loadBank().then(() => { if (g === view.gen && rmStale()) $(".tab-ic")?.insertAdjacentHTML("beforeend", `<span class="ndot"></span>`); }).catch(() => {}); // 黄点要用题库
   V().onclick = ev => {
     if (ev.target.closest("a")) return;
+    if (ev.target.closest(".tab-ic")) return rmAllMenu();
     const row = ev.target.closest(".bookrow"); if (!row) return;
+    if (ev.target.closest(".bk-more")) return rmBookMenu(row.dataset.id);
     // 「加入」：和当前词库一起学，留在这页；「移出」：从一起学的几本里拿掉（至少留一本）
     if (ev.target.closest(".bk-add")) { setBooks([...curIds, row.dataset.id]); toast(curIds.length ? $t("onclick.k0alej") : $t("onclick.k1lbuw")); topUp(); return lexView(g); }
     if (ev.target.closest(".bk-out")) { setBooks(curIds.filter(x => x !== row.dataset.id)); topUp(); return lexView(g); } // 只剩一本也能移出，移完当前词库为空
@@ -3034,10 +3033,11 @@ async function bookView(g, id) {
 // ---------- 按测验结果去除（V2.1 三档；用户点了才去除，可以恢复）----------
 // 依据：这本词库的词库测试；没有就用进阶测试（去除前提示先做词库测试）。答错、「不确定」「不认识」的词和正在学、学过的词不去除。
 // 去除的词不算已掌握、不进学习统计、不影响词汇量；不改学习记录、不影响其他词库。正在进行的一轮不受影响，从下一轮生效。日语不提供（教研）。
-function saveRemoved(bookId, words, L = curLang) {
+function saveRemoved(bookId, words, L = curLang, tw) {
   const b = String(bookId).startsWith(MIX) && bookById(bookId);
-  if (b?.mix) { const set = new Set(words); for (const m of b.mix) saveRemoved(m.id, bookWords(m.id).filter(w => set.has(w)), L); return; } // 几本合学：去除、恢复对每一本都生效
-  put("wgk", idOf("wgk", L, bookId), VP.removeRecord(words));
+  if (b?.mix) { const set = new Set(words); for (const m of b.mix) saveRemoved(m.id, bookWords(m.id).filter(w => set.has(w)), L, tw); return; } // 几本合学：去除、恢复对每一本都生效
+  const set = new Set(words), t = (tw ?? get(idOf("wgk", L, bookId))?.data?.t ?? []).filter(w => set.has(w)); // t：按测试去除的词（不传就保留原来的，去掉已恢复的）
+  put("wgk", idOf("wgk", L, bookId), { ...VP.removeRecord(words), t: [...new Set(t)] });
 }
 function restoreWords(bookId, ws) { const drop = new Set(ws); saveRemoved(bookId, [...removedFor(bookId)].filter(w => !drop.has(w))); }
 // 档位名只用来显示（V21.TIERS 的键是内部代号，不翻译）
@@ -3053,6 +3053,116 @@ async function loadRemovalLookup(bank, members) {
     bank.removalLookup = V21.removalLookup(bank, oos, members);
   }
   return bank.removalLookup;
+}
+// ---------- 选择词库页的一键去除（创始人 2026-12-18 定稿，规格 设计规格/一键去除/）----------
+// 入口：切换栏右边的筛选图标 →「所有词库」；每本词库卡上的 ⋯ → 这一本。选档位在同一页的底部弹层，去除后 toast 可以撤回。
+// 词汇量重新测过（最近一次去除用的测试比现在的旧）：图标上小黄点，可以按新结果重新去除：按测试去除、现在判断不会的放回来，手动去除的不动。
+const IC_RM = {
+  more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  filt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H8"/><path d="M8 5 4 9l4 4"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>',
+  new: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>'
+};
+// 共用底部弹层 + 本 App 的浏览记录（返回键只关弹层）；after(fn)：关掉弹层、退掉那条记录之后再做 fn
+function wgSheet(title, content, cls) {
+  let rel = null, relP = null, shut = false;
+  const L = openUISheet({ title, content, cls, label: title, history: false, onClose: () => { shut = true; if (!relP) relP = rel ? rel() : Promise.resolve(); } });
+  rel = trackSheet(() => { relP = Promise.resolve(); L.close(); });
+  L.after = fn => { if (!shut) L.close(); (relP || Promise.resolve()).then(() => setTimeout(fn, 60)); };
+  return L;
+}
+const rmRows = rows => `<div class="ui-setlist">${rows.map((x, i) => `<div class="ui-setrow${x.off ? " off" : ""}" role="button" tabindex="0" data-i="${i}">${x.dot ? `<span class="ndot"></span>` : ""}${x.ic}<span class="ui-grow">${x.t}</span>${x.sub ? `<span class="sub">${x.sub}</span>` : ""}</div>`).join("")}</div>`;
+function rmMenu(title, rows) {
+  const L = wgSheet(title, rmRows(rows), "rm-sheet");
+  L.el.addEventListener("click", e => { const r = e.target.closest(".ui-setrow"); if (!r || r.classList.contains("off")) return; const x = rows[+r.dataset.i]; L.after(x.go); });
+}
+const rmT = id => get(idOf("wgk", curLang, id))?.data?.t || [];
+const rmAllIds = () => books().map(b => b.id);
+const rmCount = ids => { const u = new Set(); for (const id of ids) for (const w of removedFor(id)) u.add(w); return u.size; };
+const lexRedraw = () => { if (view.name === "lex") lexView(view.gen); };
+// 词汇量重新测过：返回新的测试结果（要显示黄点），否则 null
+function rmStale() {
+  const L = conf().rmLast; if (!L?.ids?.length || curLang === "ja" || !bankNow()) return null;
+  const rec = basisFor(""); if (!rec || !((rec.completedAt || 0) > (L.at || 0))) return null;
+  return L.ids.some(id => rmT(id).length) ? rec : null;
+}
+function rmAllMenu() {
+  const n = rmCount(rmAllIds()), rows = [];
+  if (rmStale()) rows.push({ dot: true, ic: IC_RM.new, t: $t("rmAllMenu.k1p0r8"), go: reRemove });
+  if (curLang !== "ja") rows.push({ ic: IC_RM.filt, t: $t("rmAllMenu.k0tmhk"), go: () => rmTierSheet(rmAllIds()) });
+  rows.push({ ic: IC_RM.undo, t: $t("rmAllMenu.k0qaff"), sub: n ? $t("rmAllMenu.k0ctb5", { p: n.toLocaleString() }) : "", off: !n, go: () => rmRestore(rmAllIds()) });
+  rmMenu($t("rmAllMenu.k00zm2"), rows);
+}
+function rmBookMenu(id) {
+  const b = books().find(x => x.id === id); if (!b) return;
+  const n = removedFor(id).size, rows = [{ ic: IC_RM.list, t: $t("rows.k05e95"), go: () => openListSheet("book", id) }];
+  if (curLang !== "ja") rows.push({ ic: IC_RM.filt, t: $t("rmBookMenu.k0tmhk"), go: () => rmTierSheet([id]) });
+  rows.push({ ic: IC_RM.undo, t: $t("rmBookMenu.k1fubg"), sub: n ? $t("rmBookMenu.k0ctb5", { p: n.toLocaleString() }) : "", off: !n, go: () => rmRestore([id]) });
+  rmMenu(b.name, rows);
+}
+function rmRestore(ids) {
+  const n = rmCount(ids), c0 = store.ctx();
+  inCtx(c0, () => { for (const id of ids) if (removedFor(id).size) saveRemoved(id, [], curLang, []); });
+  lexRedraw(); toast($t("rmRestore.k1y7wu", { p: n.toLocaleString() }));
+}
+// 撤回用：去除前这些词库的去除记录和 rmLast
+function rmSnap(ids) { return { last: conf().rmLast ?? null, k: ids.map(id => [id, get(idOf("wgk", curLang, id))?.data ?? null]) }; }
+function rmBack(sn, c0) { inCtx(c0, () => { for (const [id, d] of sn.k) put("wgk", idOf("wgk", curLang, id), d || { ...VP.removeRecord([]), t: [] }); setConf({ rmLast: sn.last }); }); lexRedraw(); toast($t("rmBack.k1ndey")); }
+function toastUndo(msg, undo) {
+  toast(msg, 6000);
+  const t = $("#toast"); t.classList.add("act"); t.innerHTML = `<span>${esc(msg)}</span><b role="button" tabindex="0">${$t("toastUndo.k0stug")}`;
+  $("b", t).onclick = () => { clearTimeout(toast.t); t.classList.remove("show", "act"); undo(); };
+}
+// 算候选词：ids 里每本没去除（manual = true 时只排除手动去除的）、没学过的词合在一起；英语有题库外的词时加载补充排名
+async function rmPrep(ids, rec, manualOnly) {
+  const bank = bankNow(), prog = knownInfo().prog, per = new Map(), all = new Set(), live = new Set();
+  for (const id of ids) {
+    const rm = removedFor(id), t = new Set(rmT(id)), keep = manualOnly ? new Set([...rm].filter(w => !t.has(w))) : rm, ws = bookWords(id); per.set(id, { ws, keep });
+    for (const w of ws) { if (!keep.has(w)) { live.add(w); if (!prog.get(w)) all.add(w); } }
+  }
+  const cands = [...all]; let lookup = bank.itemOf, notice = "";
+  if (curLang === "en" && V21.bookCover(cands, bank.itemOf) < cands.length) { try { lookup = await loadRemovalLookup(bank, dict.fam?.members); } catch { notice = $t("removeView.k0l2g3"); } }
+  return { rec, per, cands, live, lookup, notice };
+}
+async function rmBasis(ids) {
+  if (!bankNow()) { toast($t("removeView.k1ay89")); try { await loadBank(); } catch (e) { toast(e.message); return null; } }
+  const rec = basisFor(ids.length === 1 ? ids[0] : ""); if (!rec) { toast($t("removeView.k1yvhg")); return null; }
+  return rec;
+}
+async function rmTierSheet(ids) {
+  const rec = await rmBasis(ids); if (!rec) return;
+  const P = await rmPrep(ids, rec, false);
+  const name = ids.length === 1 ? books().find(b => b.id === ids[0])?.name || "" : "";
+  const when = new Date(rec.completedAt).toLocaleDateString("zh-CN");
+  const rows = Object.keys(V21.TIERS).map(k => ({ k, ...V21.removeStats(rec, P.cands, P.lookup, k) }));
+  const html = `<div class="rm-scope">${ids.length > 1 ? $t("html.k09z00", { length: ids.length }) : $t("html.k0ry78", { name: esc(name) })} · ${$t("removeView.k1k7gf", { p: TEST_KINDS[rec.kind], when: esc(when) })}</div>${P.notice ? `<p class="muted small rm-scope">${esc(P.notice)}</p>` : ""}
+    <div class="tier-list">${rows.map(x => `<div class="tier-row"><div class="grow"><b>${TIER_NAME[x.k] || x.k}</b><div class="muted small">${TIER_DESC[x.k]}</div><div class="small">${$t("removeView.k10nv9", { p: x.n.toLocaleString(), p2: x.unknown.toLocaleString(), p3: (P.live.size - x.n).toLocaleString() })}</div></div><button class="ghost small" data-tier="${x.k}" ${x.n ? "" : "disabled"}>${$t("removeView.k1riq6")}</button></div>`).join("")}</div>`;
+  const L = wgSheet($t("removeView.k0yb97"), html, "rm-sheet tier-sheet"), c0 = store.ctx();
+  L.el.addEventListener("click", e => { const t = e.target.closest("[data-tier]"); if (!t || t.disabled) return; L.after(() => rmDo(ids, t.dataset.tier, P, name, c0)); });
+}
+function rmDo(ids, k, P, name, c0) {
+  const ws = new Set(V21.removable(P.rec, P.cands, P.lookup, k)), sn = rmSnap(ids), got = new Set(); let nb = 0;
+  inCtx(c0, () => {
+    for (const id of ids) { const { ws: bw } = P.per.get(id), rm = removedFor(id), add = bw.filter(w => ws.has(w) && !rm.has(w)); if (!add.length) continue; nb++; add.forEach(w => got.add(w)); saveRemoved(id, [...rm, ...add], curLang, [...rmT(id), ...add]); }
+    const L = conf().rmLast; setConf({ rmLast: { tier: k, at: P.rec.completedAt, ids: [...new Set([...(L?.ids || []), ...ids])] } });
+  });
+  lexRedraw(); topUp();
+  toastUndo(ids.length > 1 ? $t("rmDo.k1h4pm", { nb, p: got.size.toLocaleString() }) : $t("rmDo.k1mzin", { name, p: got.size.toLocaleString() }), () => rmBack(sn, c0));
+}
+async function reRemove() {
+  const L = conf().rmLast, rec = rmStale(); if (!rec) return;
+  const ids = L.ids.filter(id => books().some(b => b.id === id)), c0 = store.ctx();
+  const P = await rmPrep(ids, rec, true), ws = new Set(V21.removable(rec, P.cands, P.lookup, L.tier)), sn = rmSnap(ids), added = new Set(), back = new Set();
+  inCtx(c0, () => {
+    for (const id of ids) { const { ws: bw, keep } = P.per.get(id), oldT = new Set(rmT(id)), newT = bw.filter(w => ws.has(w) && !keep.has(w));
+      newT.forEach(w => { if (!oldT.has(w)) added.add(w); }); const nt = new Set(newT); oldT.forEach(w => { if (!nt.has(w)) back.add(w); });
+      saveRemoved(id, [...keep, ...newT], curLang, newT); }
+    setConf({ rmLast: { ...L, at: rec.completedAt } });
+  });
+  for (const w of added) back.delete(w); // 在别的词库里又去除了的不算放回
+  lexRedraw(); topUp();
+  toastUndo($t("reRemove.k0rcer", { p: added.size.toLocaleString(), p2: back.size.toLocaleString() }), () => rmBack(sn, c0));
 }
 async function removeView(g, id) {
   if (!(await needDict(g))) return;

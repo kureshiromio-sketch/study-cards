@@ -1100,3 +1100,39 @@ html[data-theme="dark"] .bk2 .bk-cover .fg, html[data-theme="dark"] .bks-row .bk
 /* 选择词库页分组标题：左阶段名、右词频范围（创始人 2026-12-18） */
 .section-title.st-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .section-title.st-head .st-rng { font-size: 12px; font-weight: 400; white-space: nowrap; }
+
+/* 选择词库页一键去除（创始人 2026-12-18 定稿，照设计稿 选择词库-一键去除-2026-12-17/add.css） */
+.bk-more{flex:none;width:28px;height:48px;min-height:48px;padding:0;margin:0 -6px 0 0;display:flex;align-items:center;justify-content:center;color:#7A8BB0;border-radius:10px;border:0;background:none;box-shadow:none}
+.bk-more svg{width:18px;height:18px}
+html[data-theme="dark"] .bk-more{color:#7F93BB}
+.bookrow .bk-rmd{font-size:11px;font-weight:500;color:#7A8BB0;margin-left:6px;white-space:nowrap}
+html[data-theme="dark"] .bookrow .bk-rmd{color:#7F93BB}
+.rm-sheet .ui-setrow{display:flex;align-items:center;gap:12px;cursor:pointer}
+.rm-sheet .ui-setrow svg{flex:none;width:20px;height:20px;color:#1450C8}
+html[data-theme="dark"] .rm-sheet .ui-setrow svg{color:#8FB8FF}
+.rm-sheet .sub{font-size:12.5px;color:#7A8BB0;font-weight:400;margin-left:auto;white-space:nowrap}
+.rm-sheet .ui-setrow.off{opacity:.4;pointer-events:none}
+.rm-sheet .ui-setrow .ndot{position:static;flex:none;margin-left:-4px;box-shadow:none}
+#toast.act{display:flex;align-items:center;gap:16px;pointer-events:auto}
+#toast.act b{color:#FFC531;font-weight:700;cursor:pointer;padding:4px 0}
+.ndot{position:absolute;width:7px;height:7px;border-radius:50%;background:#FFC531;box-shadow:0 0 0 2px var(--bg,#F2F6FF)}
+html[data-theme="dark"] .ndot{box-shadow:0 0 0 2px #0B1F4D}
+.tabs-wrap{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.tabs-wrap .lex-tabs{flex:1;margin:0!important}
+.tab-ic{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#fff;color:#1450C8;box-shadow:0 1px 3px rgba(11,31,77,.08);position:relative}
+.tab-ic svg{width:20px;height:20px}
+.tab-ic .ndot{right:8px;top:8px;box-shadow:0 0 0 2px #fff}
+html[data-theme="dark"] .tab-ic{background:#14306B;color:#8FB8FF}
+html[data-theme="dark"] .tab-ic .ndot{box-shadow:0 0 0 2px #14306B}
+.tier-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tier-row:last-child{border-bottom:0}
+.rm-scope{font-size:13px;color:var(--muted);margin:0 0 6px}
+#toast.act{white-space:nowrap;max-width:92vw}
+#toast.act b{flex:none}
+.tier-row .small{white-space:normal;overflow:visible;text-overflow:clip}
+.tier-row .grow{min-width:0}
+.tier-sheet .rm-scope{margin:0 4px 4px;font-size:12.5px}
+.tier-sheet .tier-list{background:var(--card);border-radius:16px;padding:0 14px}
+.tier-sheet .tier-row b{font-size:16px}
+.tier-row button{flex:none;white-space:nowrap}
+.tabs-wrap > .grow { flex: 1; }
