@@ -2253,6 +2253,7 @@ function openRecBox() {
   document.body.appendChild(m);
   rel = trackSheet(() => done(false, true)); swipeClose($(".box", m), null, () => done(false));
 }
+document.addEventListener("click", ev => { const a = ev.target.closest?.(".ls-lv .lv-more"); if (!a) return; ev.stopPropagation(); openLevels(+a.closest(".ls-lv").dataset.v); }, true);
 document.addEventListener("click", ev => { const a = ev.target.closest?.(".ans-link"); if (!a) return; ev.stopPropagation(); sheetNav(`#/test/done/${encodeURIComponent(a.dataset.t)}`); }, true);
 document.addEventListener("click", ev => { const g = ev.target.closest?.(".b-go"); if (!g) return; ev.stopPropagation(); startBook(g.dataset.book, h => sheetNav(h)); }, true);
 // 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
@@ -2265,7 +2266,8 @@ function vocabBandsHTML() {
     return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">${$t("rows.k0dxx0")}</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">${$t("rows.k14965", { p: Math.round(n * (p || 0)).toLocaleString() })}</span>`}</div>`;
   }).join("");
   const ansLink = t?.v === 3 && t.obs && t.testId ? `<button class="ghost ans-link" data-t="${esc(t.testId)}">${$t("ansLink.k14aa1")}</button>` : "";
-  return rows ? `${ansLink}<div class="band-table"><div class="band-row band-th muted"><span>${famT ? $t("vocabBandsHTML.k1go7f") : $t("vocabBandsHTML.k0rawj")}</span><span>${$t("vocabBandsHTML.k04z2j")}</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
+  const lvc = t && !lowQ(t) && (t.est != null || t.lo != null) ? lvCardHTML(t) : ""; // 词汇量清单顶上放本人那一档的水平介绍（同结果页，创始人 2026-12-19 定）
+  return rows ? `${lvc ? `<div class="ls-lv" data-v="${lvVal(t)}">${lvc}</div>` : ""}${ansLink}<div class="band-table"><div class="band-row band-th muted"><span>${famT ? $t("vocabBandsHTML.k1go7f") : $t("vocabBandsHTML.k0rawj")}</span><span>${$t("vocabBandsHTML.k04z2j")}</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller, rowFn = listRowHTML) {
