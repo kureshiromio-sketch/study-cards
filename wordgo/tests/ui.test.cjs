@@ -3051,6 +3051,37 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T152 韩语：「학교」第一条是 학교，「학」开头有候选', /^학교(#|$)/.test(k1[0] || '') && k2.length === 8, JSON.stringify({ k1: k1.slice(0, 2), k2: k2.slice(0, 3) }));
     ok('T152 日韩 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
+  // T153 学习中清单（主页「学习中 N」）：浓缩释义、词频名次；点单词读音；左滑两次移出；单词本页同样显示浓缩释义和词频
+  { const vc = (w, i) => item('card', 'vocab_' + w, { type: 'flash', q: w, a: 'x', deckId: 'vocabulary-book', order: i });
+    const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vc('apply', 1), vc('tacit', 2), vc('jolly', 3)], 1), mobile: 390 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE); await p.waitForSelector('#vb-open');
+    await p.evaluate(() => { window.__said = []; speechSynthesis.speak = u => { window.__said.push(u.text); }; });
+    await p.click('#vb-open'); await p.waitForSelector('.lsheet .go-sw'); await p.waitForTimeout(800);
+    const rows = await p.$$eval('.lsheet .lrow', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent, dots: !!r.querySelector('.ls-act'), x: !!r.querySelector('.go-x') })));
+    ok('T153 学习中清单：每行有词频名次和浓缩释义，没有「⋯」，右边是 ×', rows.length === 3 && rows.every(r => /^第 [\d,]+ 位$/.test(r.rk) && r.m && !r.dots && r.x) && rows.find(r => r.w === 'tacit').m === 'adj. 心照不宣的', JSON.stringify(rows));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单.png` });
+    await p.tap('.lsheet .lrow[data-w="tacit"] .vb-w'); await p.waitForTimeout(300);
+    const said = await p.evaluate(() => window.__said);
+    const open = await p.$eval('.lsheet .lrow[data-w="tacit"]', r => r.classList.contains('open'));
+    ok('T153 点单词本身读音（不展开释义）', said.includes('tacit') && !open, JSON.stringify({ said, open }));
+    const sw = async (w, dx, steps, ms) => { const b = await (await p.$(`.lsheet .lrow[data-w="${w}"]`)).boundingBox(); const y = b.y + b.height / 2, x0 = b.x + b.width * 0.7;
+      const cdp = await c.newCDPSession(p); const t = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await t('touchStart', x0); for (let i = 1; i <= steps; i++) { await t('touchMove', x0 + dx * i / steps); await p.waitForTimeout(ms); } await t('touchEnd'); };
+    await sw('jolly', -70, 7, 16); await p.waitForTimeout(400);
+    const armed = await p.$eval('.lsheet .lrow[data-w="jolly"]', r => r.classList.contains('armed'));
+    ok('T153 第一次左滑：出现红色方框 ×，词还在', armed && (await p.$$('.lsheet .lrow')).length === 3, String(armed));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单-左滑一次.png` });
+    await sw('jolly', -160, 4, 8); await p.waitForTimeout(800);
+    const left = await p.$$eval('.lsheet .lrow', rs => rs.map(r => r.dataset.w));
+    const inVb = (await idbAll(p)).filter(x => x.kind === 'card' && !x.deleted && x.data.deckId === 'vocabulary-book').map(x => x.data.q);
+    ok('T153 第二次快速左滑：移出学习中（清单和数据都没有 jolly 了）', !left.includes('jolly') && left.length === 2 && !inVb.includes('jolly'), JSON.stringify({ left, inVb }));
+    await p.goto(BASE + '#/books'); await p.waitForSelector('#view .vb-row');
+    const br = await p.$$eval('#view .vb-row', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent })));
+    ok('T153 单词本页：每行有词频名次和浓缩释义', br.length === 2 && br.every(r => /^第 [\d,]+ 位$/.test(r.rk)) && br.find(r => r.w === 'tacit')?.m === 'adj. 心照不宣的', JSON.stringify(br));
+    if (process.env.SHOT) { await p.evaluate(() => document.querySelector('#vb-all')?.click()); await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.SHOT}/单词本页.png` }); }
+    ok('T153 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();
