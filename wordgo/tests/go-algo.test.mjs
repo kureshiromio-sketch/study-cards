@@ -206,5 +206,31 @@ const halfTail = (k, seed, only = null) => { const f = new Map([...sampleCells(k
     idem && nId >= 300 && beyond > 0 && in10 && in99 && prOk && lnOk && none && !!some && rk(some.w) > 3000 && !!edge && rk(edge.w) === 3001,
     `对比 ${nId} 题 一样 ${idem}；不限时 10,000 名以后 ${beyond} 个；限 10,000 最靠后 ${Math.max(...c10.filter(Boolean).map(x => x.r))}，限 9,900 最靠后 ${Math.max(...c99.filter(Boolean).map(x => x.r))}；边界题 2,000 名以后 ${pr.filter(x => x && x.r > 2000).length}/30，学习词最靠后 ${Math.max(...ln.filter(Boolean).map(x => x.r))}；没词 ${none}，不限 ${some && rk(some.w)}，限 3,001 → ${edge && rk(edge.w)}`); }
 
+// ---- 范围算进「选错倒扣三分之一分」带来的晃动（创始人 2026-12-18 卡片选「放宽约四分之一」；GO.guessVar） ----
+{ const oldP = { ...A.GO, guessVar: false };
+  // 1) 能手算的例子：1,000 个词的小题库，只答过 10 道（对 6、选错 3、不认识 1）。认识率 (6 − 3 ÷ 3) ÷ 10 = 50%，词汇量 5 + 990 × 50% = 500，新旧一样；
+  //    原来的范围当成「10 道里认识 5 道」：上下 247；现在按实际得分（6 个 1、3 个 −1/3、1 个 0）的分散程度：上下 300
+  const mini = E.makeBank(Array.from({ length: 1000 }, (_, i) => ({ w: "w" + (i + 1), r: i + 1, leak: 0 })), [1000]);
+  const ten = new Map(Array.from({ length: 10 }, (_, i) => ["w" + (i + 1), i < 6 ? 0 : i < 9 ? 1 : 3]));
+  const eN = A.estimate(A.build(mini, ten)), eO = A.estimate(A.build(mini, ten, { prm: oldP }));
+  const hand = eN.est === 500 && eO.est === 500 && eO.hw === 247 && eO.lo === 253 && eO.hi === 747 && eN.hw === 300 && eN.lo === 200 && eN.hi === 800;
+  // 2) 没有选错的题（只有答对和不认识）：范围和原来一样
+  const noBad = new Map(Array.from({ length: 10 }, (_, i) => ["w" + (i + 1), i < 5 ? 0 : 3]));
+  const nN = A.estimate(A.build(mini, noBad)), nO = A.estimate(A.build(mini, noBad, { prm: oldP }));
+  const sameNoBad = nN.est === nO.est && nN.hw === nO.hw && nN.lo === nO.lo && nN.hi === nO.hi;
+  // 3) 真题库、带选错的作答（不认识的词四成选错），分不分两类都看：词汇量、每格的认识率和答对率、每段的边界一个不差；范围只宽不窄
+  const guessF = (l, w, r) => { const pk = Math.max(0.02, 1 - l / 8), u = r(); return u < pk ? 0 : u < pk + (1 - pk) * 0.4 ? 1 : 3; };
+  let keep = true, wider = true; const info = [];
+  for (const [k, seed, opt] of [[1, 7, {}], [2, 7, { cls }], [3, 9, { cls }]]) { const first = sampleCells(k, guessF, seed), Sn = A.build(bank, first, opt), So = A.build(bank, first, { ...opt, prm: oldP }), rn = A.estimate(Sn), ro = A.estimate(So);
+    if (rn.est !== ro.est || Sn.cells.some((x, i) => x.p !== So.cells[i].p || x.q !== So.cells[i].q) || rn.blocks.length !== ro.blocks.length || rn.blocks.some((b, i) => b.a !== ro.blocks[i].a || b.b !== ro.blocks[i].b || b.p !== ro.blocks[i].p || b.sd < ro.blocks[i].sd - 1e-9)) keep = false;
+    if (!(rn.hw > ro.hw && rn.hw < ro.hw * 1.6)) wider = false; info.push(`${first.size} 道：上下 ${ro.hw} → ${rn.hw}`); }
+  // 4) 出题不变：同样的开头、同样的随机数，开着和关着出的词（学习词、边界题）一个不差（不到 200 道全是边界题的、过了 200 道的都看）
+  const ansG = (w, r) => guessF(lv(w), w, r); let pickSame = true, nCmp = 0, nProbe = 0;
+  for (const [k, seed, opt] of [[1, 7, { cls }], [3, 9, { cls }], [3, 9, {}]]) { const first = sampleCells(k, guessF, seed), a = play(first, 4, ansG, 21, opt).items, b = play(first, 4, ansG, 21, { ...opt, prm: oldP }).items; nCmp += a.length; nProbe += a.filter(x => x.probe).length;
+    if (a.length !== b.length || a.some((x, i) => x.w !== b[i].w || x.probe !== b[i].probe)) pickSame = false; }
+  ok("G34 范围算进选错倒扣的晃动（guessVar）：手算的例子 500 上下 247 → 上下 300；没有选错的题时范围不变；真题库上词汇量、认识率、分段一个不差，范围只宽不窄；出的题一个不差",
+    hand && sameNoBad && keep && wider && pickSame && nCmp >= 100 && nProbe >= 30 && nProbe <= nCmp - 30,
+    `手算 ${eO.est}±${eO.hw} → ${eN.est}±${eN.hw}；没选错 ${nO.hw} → ${nN.hw}；${info.join("，")}；对比出题 ${nCmp} 道（边界题 ${nProbe}）一样 ${pickSame}`); }
+
 console.log(`\n共 ${pass + fail} 项：PASS ${pass} / FAIL ${fail}`);
 if (fail) process.exit(1);
