@@ -1577,6 +1577,46 @@ export default {
   "lexView.k0m2bg": "尚未选择词库",
   // wordgo.js:1535
   "openBooksBox.k0rrsz": "已学 {p} / {total}",
+  // wordgo.js:2955
+  "row.k040hf": "已去除 {p}",
+  // wordgo.js:2954
+  "row.k06a5c": "更多",
+  // wordgo.js:2963
+  "lexView.k1c6gh": "去除所有词库已会的词",
+  // wordgo.js:3096
+  "rmAllMenu.k1p0r8": "按新词汇量重新去除",
+  // wordgo.js:3097
+  "rmAllMenu.k0tmhk": "按词汇量测试去除已会的词",
+  // wordgo.js:3098
+  "rmAllMenu.k0qaff": "恢复所有已去除的词",
+  // wordgo.js:3098
+  "rmAllMenu.k0ctb5": "{p} 词",
+  // wordgo.js:3099
+  "rmAllMenu.k00zm2": "所有词库",
+  // wordgo.js:3103
+  "rows.k05e95": "查看单词清单",
+  // wordgo.js:3104
+  "rmBookMenu.k0tmhk": "按词汇量测试去除已会的词",
+  // wordgo.js:3105
+  "rmBookMenu.k1fubg": "恢复已去除的词",
+  // wordgo.js:3105
+  "rmBookMenu.k0ctb5": "{p} 词",
+  // wordgo.js:3111
+  "rmRestore.k1y7wu": "已恢复 {p} 个词",
+  // wordgo.js:3115
+  "rmBack.k1ndey": "已撤回",
+  // wordgo.js:3118
+  "toastUndo.k0stug": "撤回</b>",
+  // wordgo.js:3143
+  "html.k09z00": "范围：所有词库（{length} 本）",
+  // wordgo.js:3143
+  "html.k0ry78": "范围：{name}",
+  // wordgo.js:3155
+  "rmDo.k1h4pm": "已从 {nb} 个词库去除 {p} 个词",
+  // wordgo.js:3155
+  "rmDo.k1mzin": "已从「{name}」去除 {p} 个词",
+  // wordgo.js:3169
+  "reRemove.k0rcer": "新去除 {p} 个，放回 {p2} 个",
   // wordgo.js:3175
   "showRoundList.k16g70": "今日错词练习",
   // wordgo.js:3175
