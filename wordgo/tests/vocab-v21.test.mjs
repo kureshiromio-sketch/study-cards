@@ -25,7 +25,13 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
 
 // 题量和停止
 { const T = run("basic", 1, 5000); ok("V01 基础测试：诚实作答 20～50 题结束（估计稳定就停，题数是 5 的倍数）、状态 ok", T.used >= 20 && T.used <= 50 && T.used % 5 === 0 && E.status(T) === "ok", `${T.used} ${E.status(T)}`); }
-{ const T = run("adv", 2, 8000); ok("V02 进阶测试：诚实作答 100 题结束", T.used === 100 && E.status(T) === "ok", `${T.used}`); }
+// 2026-12-16 起进阶不再固定 100 题（创始人定，照 VST）：从第 1 级往上逐级测，每级先 3 题；测完再补题，补到范围上下各 ≤ ADV.target 个词族或满 ADV.cap 题就停。
+// 这一条原来写死「100 题结束」，从那时起一直不过；2026-12-19 改成按现在的规则核对
+{ const T = E.newTest(bank, "adv", { seed: 2 }); let it, n = 0, tops = 0, late = 0; // 和 run("adv", 2, 8000) 一样的作答，自己走一遍：补题阶段每出一题，都看出这一题时范围是不是还没到目标（到了还出 = 多出题）
+  while ((it = E.next(bank, T)) && n++ < 500) { if (T.vst.alloc) { tops++; if (E.vstHw(bank, T) <= E.ADV.target) late++; } E.answer(bank, T, it, it.r <= 8000 ? 0 : 3, 6); }
+  const hw = E.vstHw(bank, T), per = T.segs.map(u => u.cnt.reduce((x, y) => x + y, 0)), nLv = per.filter(x => x > 0).length;
+  ok("V02 进阶测试（前面没做基础）：诚实作答，从第 1 级往上逐级测（测到的级每级至少 3 题），再补题到范围上下各 ≤ 500 或满 120 题就停，到了就不再多出；题数不固定、状态 ok",
+    E.status(T) === "ok" && nLv >= 10 && per.slice(0, nLv).every(x => x >= 3) && T.used <= E.ADV.cap && (hw <= E.ADV.target || T.used === E.ADV.cap) && late === 0, `${T.used} 题（其中补题 ${tops} 题），测了 ${nLv} 级，范围上下各 ${Math.round(hw)}，范围已经够窄还出的题 ${late} 道`); }
 { const T = run("adv", 3, 8000, "guess"); ok("V03 进阶测试：不认识也猜（从不选「不认识」）→ 不再因此判不可靠（创始人 2026-12-16 关掉 pickAll 规则）", E.status(T) !== "retry", `${T.used} ${E.status(T)} g=${E.guessRate(T).toFixed(2)}`); }
 { const T = run("basic", 4, 8000, "fast"); ok("V04 乱点（每题 1 秒）→ 也照常出结果（创始人 2026-12-16 关掉全部可信度判定）", E.status(T) === "ok", `${T.used}`); }
 // 估计
@@ -59,7 +65,14 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   ok("V15 范围内只有 40 词：题目用完就停，不卡住", T2.used <= 40 && n <= 40 && !E.next(bank, T2), `${T2.used}`); }
 // 易猜题、固定干扰项、按级外推（教研 2026-12-16）
 { const T = run("adv", 21, 6000); const drawn = T.log.map(x => bank.by.get(x[0]));
-  ok("V16 基础、进阶测试不出易猜题（leak = 1）", drawn.length >= 100 && drawn.every(x => !x.leak) && bank.list.some(x => x.leak), `${drawn.filter(x => x.leak).length}`);
+  // 原来要求「这一场 ≥ 100 题」：2026-12-16 进阶改成题数不固定以后，这一场只有 30 多题，这一条从那时起一直不过。2026-12-19 改成：真题库上基础、进阶再各做 6 场凑够题数；
+  // 真题库的易猜题只占 1% 左右（就算不去掉，几百题里也只会碰上几道），所以再加一份「名次是单数的词全标成易猜题」的题库：不去掉的话一半的题都是易猜题，同样一道都不能出
+  const lkBank = E.makeBank(bank.list.map(x => ({ ...x, leak: x.leak || x.r % 2 ? 1 : 0 })), F.levelN), nLk = lkBank.list.filter(x => x.leak).length;
+  const playOn = (bk, kind, seed, V) => { const t = E.newTest(bk, kind, { seed }); let it, n = 0; while ((it = E.next(bk, t)) && n++ < 500) E.answer(bk, t, it, it.r <= V ? 0 : 3, 6); return t.log.map(x => bk.by.get(x[0])); };
+  let real = drawn.slice(), halfLk = [];
+  for (let s = 0; s < 6; s++) for (const kind of ["basic", "adv"]) { real = real.concat(playOn(bank, kind, 160 + s, 2500 + s * 1500)); halfLk = halfLk.concat(playOn(lkBank, kind, 170 + s, 2500 + s * 1500)); }
+  ok("V16 基础、进阶测试不出易猜题（leak = 1）：真题库和「一半的词是易猜题」的题库上各做 12 场以上，一道都不出", bank.list.some(x => x.leak) && real.length >= 200 && real.every(x => !x.leak) && nLk > lkBank.list.length * 0.4 && halfLk.length >= 200 && halfLk.every(x => !x.leak),
+    `真题库 ${real.length} 道里易猜题 ${real.filter(x => x.leak).length} 道；一半易猜的题库 ${halfLk.length} 道里 ${halfLk.filter(x => x.leak).length} 道`);
   const lk = bank.list.find(x => x.leak && x.r <= 3000); const book = bank.list.filter(x => x.r <= 3000).map(x => x.w);
   const Tb = E.newTest(bank, "book", { seed: 3, book, itemOf, prev: T }); let it, n = 0, sawLeak = 0;
   while ((it = E.next(bank, Tb)) && n++ < 400) { if (it.leak) sawLeak++; E.answer(bank, Tb, it, it.w === lk.w ? 0 : it.r <= 2000 ? 0 : 3, 6); }
@@ -82,8 +95,18 @@ function run(kind, seed, V, mode = "honest", opts = {}) {
   ok("V21 池里不合格的（和正确项相同、重复、互相重叠）跳过换下一个；凑不满 3 个就跳过这题", okBad && E.options(bank, { ...it0, d: [[it0.sense, "n. 甲", "n. 甲"], ["n. 乙乙", "n. 乙乙丙"], []] }, r) === null); }
 { const Ta = run("adv", 31, 5000), Tb = run("basic", 32, 5000); const ra = E.result(bank, Ta), rb = E.result(bank, Tb);
   ok("V22 进阶给用户看的是按级外推（B），另存只算范围内的（A）", ra.est === ra.ext.est && ra.a.est <= ra.est && ra.total === ra.ext.total, JSON.stringify({ e: ra.est, a: ra.a.est }));
-  ok("V24 进阶的范围 = B 的半宽 × rangeK（0.668）", E.OPT.rangeK === 0.668 && (ra.ext.lo === 0 || Math.abs((ra.est - ra.lo) - (ra.ext.est - ra.ext.lo) * 0.668) <= 2) && Math.abs((ra.hi - ra.est) - (ra.ext.hi - ra.ext.est) * 0.668) <= 2, JSON.stringify({ lo: ra.lo, hi: ra.hi, x: ra.ext }));
-  ok("V23 基础测试 = 按级外推（不收缩），范围 = 半宽 × basicRangeK（1.14）", rb.est === rb.ext.est && E.OPT.basicShrink === 1 && E.OPT.basicRangeK === 1.14 && (Math.abs((rb.est - rb.lo) - (rb.ext.est - rb.ext.lo) * 1.14) <= 2 || rb.lo === 0), JSON.stringify({ e: rb.est, lo: rb.lo, hi: rb.hi, x: rb.ext })); }
+  // 2026-12-16 进阶改成逐级测以后，范围不再是「B 的半宽 × rangeK」（各级误差按完全相关加起来再缩，现在只剩词库测试这样算），而是各级按互相独立合起来：
+  // 上下各 1.645 × √Σ(这一级词族数 × 这一级认识率的标准差)²。这一条原来写死旧算法，从那时起一直不过；2026-12-19 改成按现在的规则核对
+  const hwA = 1.645 * Math.sqrt(ra.segs.reduce((t, g) => t + (g.F * g.sd) ** 2, 0));
+  ok("V24 进阶（逐级测）的范围：各级误差按互相独立合起来，上下各 1.645 × √Σ(词族数 × 标准差)²，比按完全相关加起来的（B）窄", hwA > 0 && Math.abs((ra.est - ra.lo) - hwA) <= 2 && Math.abs((ra.hi - ra.est) - hwA) <= 2 && ra.hi - ra.lo < ra.ext.hi - ra.ext.lo,
+    JSON.stringify({ lo: ra.lo, hi: ra.hi, hw: Math.round(hwA), x: ra.ext }));
+  // 2026-12-16 晚基础测试的范围改成按「哪些认识率曲线和作答对得上」算（曲线网格按似然加权，词汇量的 5%、95% 分位套在估计上），上下各至少是估计的 4%，不再是「半宽 × basicRangeK」。
+  // 这一条原来写死旧算法，从那时起一直不过；2026-12-19 改成按现在的规则核对：估计仍是按级外推、不收缩；范围把估计包在里面、上下各至少 4%。
+  // 再加一场「前 9,000 名都会」的：写这一条时，这一场往上那一边按曲线算出来不到 4%、显示的正好是 4%，没有这个下限这一条就不过（题库以后变了、这一场不再碰到下限也不要紧，「至少 4%」照样成立）
+  const rc = E.result(bank, run("basic", 34, 9000)), m4 = r => 0.04 * r.est;
+  ok("V23 基础测试 = 按级外推（不收缩）；范围按对得上的曲线算、上下各至少是估计的 4%（不再是半宽 × basicRangeK）",
+    rb.est === rb.ext.est && rc.est === rc.ext.est && E.OPT.basicShrink === 1 && rb.est - rb.lo >= m4(rb) - 1 && rb.hi - rb.est >= m4(rb) - 1 && rc.est - rc.lo >= m4(rc) - 1 && rc.hi - rc.est >= m4(rc) - 1,
+    JSON.stringify({ e: rb.est, lo: rb.lo, hi: rb.hi, x: rb.ext, e9: rc.est, lo9: rc.lo, hi9: rc.hi })); }
 { const T = run("basic", 41, 9000); const R = E.result(bank, T); // 2026-12-16：前面全答对时不能稳定在上限停下
   ok("V26 基础测试：认识前 9000 族、其余都选「不认识」→ 估计不贴上限，结果在 8000～10000", R.est < 10000 && R.est > 8000, `${T.used} 题 ${R.est}`); }
 // 2026-12-16 基础测试按任务书 4.3 重做：先跳级找边界，再只在交界几级出题；改老偏差（高级别凭空加词、会猜偏高）
