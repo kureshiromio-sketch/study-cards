@@ -478,24 +478,75 @@ function bindSearchBar() {
 const searchMean = w => { const b = curLang === "en" ? enBrief?.[w] : ""; return b ? b.replace(/\*\*/g, "") : shortMean(dict.byWord.get(w)); };
 function openSearch() {
   if ($(".wsl")) return;
-  if (curLang === "en" && !enBrief) loadEnBrief().then(() => draw());
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (hits.length && !$(".wsl-closing", list)) paint(); });
   const m = document.createElement("div"); m.className = "wsl";
   m.innerHTML = `<div class="wsl-top"><button class="wsl-back" type="button" aria-label="${$t("openSearch.k0omyt")}">‹</button><label class="wsl-box">${ICON_SEARCH}<input id="wsl-q" type="search" placeholder="${$t("openSearch.k1uf40")}" aria-label="${$t("openSearch.k1uf40")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="wsl-x" type="button" aria-label="${$t("openSearch.k0380a")}" hidden>×</button></label></div><div class="wsl-list" role="listbox"></div>`;
   const inp = $("#wsl-q", m), list = $(".wsl-list", m), x = $(".wsl-x", m);
+  // 候选：展开的那一条是完整单词卡（同 #/word 页，含例句、词根词源），其余一行一行；一次只展开一条（创始人 2026-12-19）
+  // 第一条在停止输入 0.4 秒后才展开，免得边打字边给每个中间结果生成例句
+  let hits = [], openW = null, tmr = 0, cg = 0;
+  const rowHTML = w => `<div class="wsl-row" role="option" tabindex="0" data-press="row" data-k="${esc(w)}"><b class="wsl-w">${headHTML(w)}</b><span class="wsl-m">${esc(searchMean(w))}</span></div>`;
+  const cardHTML = w => `<div class="wsl-card word-card study-card" data-k="${esc(w)}">${wordCardHTML(w, `<button id="wsl-known" class="act act-known">${progOf(w)?.known ? $t("wordView.k19e9g") : $t("wordView.k0524r")}</button>`, { vbId: "wsl-vb" })}</div>`;
+  // 列表顺序始终不变：展开的那条单独一张卡，把候选列表在它前后断开（设计师 2026-12-19）
+  function paint(an) {
+    if (!m.isConnected) return;
+    const my = ++cg; let html = "", grp = [];
+    const flush = () => { if (grp.length) html += `<div class="wsl-grp">${grp.join("")}</div>`; grp = []; };
+    for (const w of hits) {
+      if (w === openW) { flush(); html += cardHTML(w); }
+      else if (an && w === an.from) { flush(); html += `<div class="wsl-card word-card study-card wsl-closing"></div>`; }
+      else grp.push(rowHTML(w));
+    }
+    flush();
+    list.className = hits.length ? "wsl-list wsl-has" : "wsl-list";
+    list.innerHTML = hits.length ? html : `<div class="wsl-none">${$t("draw.k13zv8")}</div>`;
+    const w = openW, card = w && $(".wsl-card:not(.wsl-closing)", list);
+    if (card) {
+      const alive = () => my === cg && m.isConnected && openW === w;
+      if (validSentences(w).length < 3) urgentSentences(w);
+      { const sw = $(".say-w", card); if (sw) sw.onclick = () => say(w, false, sw); }
+      $("#wsl-known", card).onclick = () => { sfx("click"); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); paint(); };
+      bindVbBtn(w, "wsl-vb");
+      renderSentList(w, null, alive, true);
+      refreshNotes();
+    }
+    if (!an) return;
+    // 动效 260ms：旧卡收到一行高、内容前 120ms 淡出；新卡从那一行的高度展开、内容后 160ms 淡入；减少动态效果时直接切换
+    const cl = $(".wsl-closing", list);
+    if (cl && an.node) { an.node.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); an.node.querySelectorAll(".all-sents").forEach(e => e.classList.replace("all-sents", "all-sents-old")); cl.append(...an.node.childNodes); }
+    const E = "260ms cubic-bezier(.2,.8,.2,1)";
+    const grow = (el, h0, h1, inner) => { el.style.height = h0 + "px"; el.style.overflow = "hidden"; inner(); el.offsetHeight; el.style.transition = `height ${E}, margin ${E}`; el.style.height = h1 + "px"; };
+    if (!reduceMotion()) {
+      if (card) { const h1 = card.offsetHeight; const kids = [...card.children]; grow(card, an.rowH, h1, () => kids.forEach(k => { k.style.opacity = "0"; k.style.transition = "opacity 160ms ease-out 100ms"; }));
+        requestAnimationFrame(() => kids.forEach(k => k.style.opacity = "1")); setTimeout(() => { if (!card.isConnected) return; card.style.cssText = ""; kids.forEach(k => k.style.cssText = ""); }, 300); }
+      if (cl) { const kids = [...cl.children]; grow(cl, an.fromH, ROW_H, () => kids.forEach(k => { k.style.transition = "opacity 120ms ease-out"; })); requestAnimationFrame(() => kids.forEach(k => k.style.opacity = "0")); }
+    }
+    if (cl) { if (reduceMotion()) paint(); else setTimeout(() => { if (my === cg) paint(); }, 270); } // 收完换回普通一行，前后两张列表卡合起来
+    if (card && an.scroll) { // 卡片顶部不在可见区域：平滑滚到卡顶停在搜索框下面 8px；看得见就不滚
+      const topB = $(".wsl-top", m).getBoundingClientRect().bottom, shrink = cl && cl.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING ? an.fromH - ROW_H : 0;
+      const y = card.getBoundingClientRect().top - shrink;
+      if (y < topB || y > innerHeight - 80) m.scrollTo({ top: Math.max(0, m.scrollTop + y - topB - 8), behavior: reduceMotion() ? "auto" : "smooth" });
+    }
+  }
   function draw() {
     if (!m.isConnected) return;
-    const q = inp.value; x.hidden = !q;
-    if (!q.trim()) { list.innerHTML = ""; list.className = "wsl-list"; return; }
-    const hits = findWords(q);
-    list.className = hits.length ? "wsl-list wsl-has" : "wsl-list";
-    list.innerHTML = hits.length ? hits.map(w => `<div class="wsl-row" role="option" tabindex="0" data-press="row" data-k="${esc(w)}"><b class="wsl-w">${headHTML(w)}</b><span class="wsl-m">${esc(searchMean(w))}</span></div>`).join("")
-      : `<div class="wsl-none">${$t("draw.k13zv8")}</div>`;
+    const q = inp.value; x.hidden = !q; clearTimeout(tmr); openW = null;
+    hits = q.trim() ? findWords(q) : [];
+    if (!q.trim()) { ++cg; list.innerHTML = ""; list.className = "wsl-list"; return; }
+    paint();
+    if (hits.length) tmr = setTimeout(() => expand(hits[0]), 400);
   }
-  const pick = row => { inp.blur(); openWordSheet(row); };
+  const ROW_H = 56;
+  const expand = (w, row) => {
+    clearTimeout(tmr); if (!m.isConnected || openW === w) return;
+    const old = openW && $(".wsl-card:not(.wsl-closing)", list);
+    const an = row ? { rowH: row.offsetHeight, scroll: true, from: old ? openW : null, fromH: old ? old.offsetHeight : 0, node: old ? old.cloneNode(true) : null } : null;
+    openW = w; paint(an);
+  };
   inp.addEventListener("input", draw);
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const r = $(".wsl-row", list); if (r) pick(r); } });
-  list.addEventListener("click", e => { const r = e.target.closest(".wsl-row"); if (r) pick(r); });
-  list.addEventListener("keydown", e => { const r = e.target.closest(".wsl-row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(r); } });
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); if (hits[0]) expand(hits[0]); } });
+  list.addEventListener("click", e => { const r = e.target.closest(".wsl-row"); if (r) { inp.blur(); expand(r.dataset.k, r); } });
+  list.addEventListener("keydown", e => { const r = e.target.closest(".wsl-row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); expand(r.dataset.k, r); } });
   x.addEventListener("pointerdown", e => e.preventDefault()); // 清除时键盘不收起
   x.onclick = () => { inp.value = ""; draw(); inp.focus(); };
   let rel = null;
@@ -2211,7 +2262,11 @@ function homeListWords(kind, bookId) {
   const ok = { learning: s => s === "learning" || s === "due", mastered: s => s === "mastered", left: s => ["new", "new-inferred", "known", "inferred"].includes(s) }[kind];
   return bookWords(bookId).filter(w => kind === "total" || ok(wordStatus(w, bookId)));
 }
-const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="${$t("listRowHTML.k0inpi")}" aria-pressed="false">${EYE}</button><b class="vb-w">${vbHead({ w, raw: w })}</b><span class="vb-m"><span>${esc(shortMean(entry(w))) || $t("listRowHTML.k0aj4g")}</span></span></div>`;
+// 清单一行：词头下面一行小字词频名次；释义用浓缩释义（listMean，英语，创始人 2026-12-19），没有时用最常用释义
+const rankLine = w => { const r = dict.byWord.get(w)?.rank; return Number.isFinite(r) && r > 0 && r < 1e6 ? `<span class="vb-rk">${$t("rankHTML.k1fcw6", { p: r.toLocaleString("en-US") })}</span>` : ""; };
+const listRowHTML = w => `<div class="vb-row lrow" data-w="${esc(w)}"><button class="eye" aria-label="${$t("listRowHTML.k0inpi")}" aria-pressed="false">${EYE}</button><span class="vb-wc"><b class="vb-w">${vbHead({ w, raw: w })}</b>${rankLine(w)}</span><span class="vb-m"><span>${esc(listMean(w)) || $t("listRowHTML.k0aj4g")}</span></span></div>`;
+// 学习中清单（创始人 2026-12-19）：去掉「⋯」，点单词本身读音，左滑移出学习中（保险栓左滑，同一组做完的错词）
+const vbSwRowHTML = w => listRowHTML(w).replace('class="vb-row lrow"', 'class="vb-row lrow go-sw"').replace(/<\/div>$/, `<button class="go-x" aria-label="${$t("goSummary.k0xc1d")}"><span class="go-xb">${ICON.goX}</span></button></div>`);
 // 第 a～b 个词族（按 1,000 一级）在各级的折算：每级认识率 × 落在范围内的份额；没出过题的级是推算
 function famBandSum(segs, a, b) {
   let k = 0, tot = 0, est = false;
@@ -2253,6 +2308,7 @@ function openRecBox() {
   document.body.appendChild(m);
   rel = trackSheet(() => done(false, true)); swipeClose($(".box", m), null, () => done(false));
 }
+document.addEventListener("click", ev => { const a = ev.target.closest?.(".ls-lv .lv-more"); if (!a) return; ev.stopPropagation(); openLevels(+a.closest(".ls-lv").dataset.v); }, true);
 document.addEventListener("click", ev => { const a = ev.target.closest?.(".ans-link"); if (!a) return; ev.stopPropagation(); sheetNav(`#/test/done/${encodeURIComponent(a.dataset.t)}`); }, true);
 document.addEventListener("click", ev => { const g = ev.target.closest?.(".b-go"); if (!g) return; ev.stopPropagation(); startBook(g.dataset.book, h => sheetNav(h)); }, true);
 // 词汇量：按词频分段，每段一行（名次段、估计认识率、约多少个），不展开单词（创始人：展开没用）
@@ -2265,7 +2321,8 @@ function vocabBandsHTML() {
     return `<div class="band-row"><span class="b-rng">${x.a.toLocaleString()}–${x.b.toLocaleString()}</span>${x.tested === false ? `<span class="b-p muted">${$t("rows.k0dxx0")}</span><span></span>` : `<span class="b-p">${pct(p)}%</span><span class="b-n muted">${$t("rows.k14965", { p: Math.round(n * (p || 0)).toLocaleString() })}</span>`}</div>`;
   }).join("");
   const ansLink = t?.v === 3 && t.obs && t.testId ? `<button class="ghost ans-link" data-t="${esc(t.testId)}">${$t("ansLink.k14aa1")}</button>` : "";
-  return rows ? `${ansLink}<div class="band-table"><div class="band-row band-th muted"><span>${famT ? $t("vocabBandsHTML.k1go7f") : $t("vocabBandsHTML.k0rawj")}</span><span>${$t("vocabBandsHTML.k04z2j")}</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
+  const lvc = t && !lowQ(t) && (t.est != null || t.lo != null) ? lvCardHTML(t) : ""; // 词汇量清单顶上放本人那一档的水平介绍（同结果页，创始人 2026-12-19 定）
+  return rows ? `${lvc ? `<div class="ls-lv" data-v="${lvVal(t)}">${lvc}</div>` : ""}${ansLink}<div class="band-table"><div class="band-row band-th muted"><span>${famT ? $t("vocabBandsHTML.k1go7f") : $t("vocabBandsHTML.k0rawj")}</span><span>${$t("vocabBandsHTML.k04z2j")}</span><span></span>${famT ? "<span></span>" : ""}</div>${rows}</div>` : "";
 }
 // 长清单分批画（每次 200 行，滑到底再画下一批），几千个词也不卡
 function fillRows(box, words, scroller, rowFn = listRowHTML) {
@@ -2317,8 +2374,19 @@ function openListSheet(kind, bookId) {
   document.body.appendChild(m);
   rel = trackSheet(() => done(true));
   const rowFn = w => listRowHTML(w).replace(/<\/div>$/, `<button class="icon-btn ls-act" aria-label="${$t("rowFn.k0501w")}">⋯</button></div>`);
-  const fill = ws => { const box = $(".ls-list", m); fillRows(box, ws, body, isVocab ? listRowHTML : rowFn); if (!ws.length) box.innerHTML = `<div class="empty muted">${$t("fill.k1tue3")}</div>`; $("#ls-n", m).textContent = $t("fill.k08ean", { length: ws.length }); };
+  const isVb = kind === "vb";
+  const fill = ws => { const box = $(".ls-list", m); fillRows(box, ws, body, isVocab ? listRowHTML : isVb ? vbSwRowHTML : rowFn); if (isVb) { box.classList.add("go-list"); bindSw(); } if (!ws.length) box.innerHTML = `<div class="empty muted">${$t("fill.k1tue3")}</div>`; $("#ls-n", m).textContent = $t("fill.k08ean", { length: ws.length }); };
+  // 学习中：左滑移出（先 260ms 匀速滑出，再 240ms 收起，同一组做完）；往下滚动加载的行也绑上
+  const swRows = () => $$(".ls-list .go-sw", m);
+  const dropVb = r => { const w = r.dataset.w; inCtx(store.ctx(), () => remove(vocabCardsOf(w).map(c => c.id)));
+    r.style.transition = "transform 260ms linear"; r.style.transform = "translateX(-100%)";
+    setTimeout(() => { r.style.transition = ""; r.style.height = r.offsetHeight + "px"; r.classList.add("gone"); requestAnimationFrame(() => { r.style.height = "0px"; }); }, 260);
+    setTimeout(() => { r.remove(); const n = swRows().length; $("#ls-n", m).textContent = $t("fill.k08ean", { length: n }); if (!n) $(".ls-list", m).innerHTML = `<div class="empty muted">${$t("fill.k1tue3")}</div>`; }, 520); };
+  let disarmSw = () => {};
+  const bindSw = () => { disarmSw = swipeRows(swRows, dropVb, ".vb-m"); };
+  if (isVb) body.addEventListener("scroll", () => requestAnimationFrame(bindSw), { passive: true });
   if (!isVocab && (words.length || isBook)) fill(words);
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (m.isConnected) $$(".lrow", m).forEach(r => { const t = $(".vb-m > span", r); if (t && dict.byWord.has(r.dataset.w)) t.textContent = listMean(r.dataset.w); }); }); // 浓缩释义下载完换上
   let all = false;
   const setOpen = (r, on) => { r.classList.toggle("open", on); const y = $(".eye", r); y.classList.toggle("on", on); y.setAttribute("aria-pressed", on); };
   m.onclick = e => {
@@ -2330,6 +2398,9 @@ function openListSheet(kind, bookId) {
     const redraw = () => { if (isBook) { bd = bookListData(bookId); $(".ls-tools", m).innerHTML = chipsHTML() + restHTML(); fill(bd.words(filt)); } else fill(homeListWords(kind, bookId)); };
     if (e.target.closest("#ls-rest-all")) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, bd.words("removed"))); toast($t("onclick.k0ur91")); redraw(); return; }
     const rb = e.target.closest("[data-rb]"); if (rb) { const x = remBands().find(y => y.i === +rb.dataset.rb); if (x) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, x.ws)); toast($t("onclick.k0ur91")); redraw(); } return; }
+    if (isVb) { if (e.target.closest(".go-x")) return; // × 的点按在 pointerup 里处理
+      disarmSw(); const r = e.target.closest(".lrow"); if (!r || r.dataset.swiped) return;
+      if (e.target.closest(".vb-wc")) { const w = r.dataset.w; say(w, false, $(".vb-w", r)); return; } }
     const act = e.target.closest(".ls-act");
     if (act) { const w = act.closest(".lrow").dataset.w, acts = wordActs(w, bookId), c0 = store.ctx();
       menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0])).then(i => { if (i < 0 || !m.isConnected) return; inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== $t("wordActs.k1g89t")) { toast($t("onclick.k0smvw")); redraw(); } });
@@ -2506,7 +2577,8 @@ function helloView(g) {
     box.innerHTML = `<span class="h-l on" lang="${keys[idx]}">${esc(l1)}</span><span class="h-l" lang="zh">${esc(l2)}</span>`;
     const ls = box.querySelectorAll(".h-l");
     if (reduce) { ls.forEach(x => x.classList.add("on", "still")); return; }
-    let i = 0; const stp = () => { if (!root.isConnected) return; ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); helloSnd("chime", i === 1); ht.push(setTimeout(stp, 2600)); }; // 第一句不响（和翻页音重叠），第二句起每次淡入响风铃
+    let i = 0, held = false; const stp = () => { // 登录弹层开着：问候语停住、不响风铃；关掉后重新等一轮再照常切换
+    if (!root.isConnected) return; if ($(".lg-mask")) { held = true; ht.push(setTimeout(stp, 300)); return; } if (held) { held = false; ht.push(setTimeout(stp, 2600)); return; } ls[i].classList.remove("on"); i = 1 - i; ls[i].classList.add("on"); helloSnd("chime", i === 1); ht.push(setTimeout(stp, 2600)); }; // 第一句不响（和翻页音重叠），第二句起每次淡入响风铃
     ht.push(setTimeout(stp, 2600));
   };
   onb.stop = () => { ht.forEach(clearTimeout); cancelAnimationFrame(anim); };
@@ -3219,10 +3291,11 @@ async function booksView(g) {
   if (edit) for (const w of [...edit]) if (!list.some(x => x.w === w)) edit.delete(w); // 别处已移出的词
   document.body.classList.toggle("vb-editing", !!edit);
   const shown = x => vb.all || vb.open.has(x.w);
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (view.name === "books" && !view.vbEdit && enBrief) $$("#view .vb-row").forEach(r => { const t = $(".vb-m > span", r); if (t && dict.byWord.has(r.dataset.w)) t.textContent = listMean(r.dataset.w); }); }); // 浓缩释义下载完换上
   const allOn = edit && edit.size === list.length;
   V().innerHTML = !list.length ? `<div class="card empty top-gap">${$t("booksView.k1tue3")}</div>`
     : edit ? `<div class="vb-head vb-edit-head"><button class="ghost small" id="vb-cancel">${$t("booksView.k1589w")}</button><span class="muted grow center">${$t("booksView.k1vr1a", { size: edit.size })}</span><button class="ghost small" id="vb-pick-all">${allOn ? $t("booksView.k1yw46") : $t("booksView.k1yb2s")}</button></div>\n    <div class="card vb editing">${list.map(x => `<div class="vb-row c-${x.color} ${edit.has(x.w) ? "sel" : ""}" data-w="${esc(x.w)}" role="checkbox" aria-checked="${edit.has(x.w)}"><span class="vb-chk" aria-hidden="true"></span><b class="vb-w">${vbHead(x)}</b><span class="vb-m"></span></div>`).join("")}</div>\n    <div class="vb-bar"><button id="vb-remove" class="danger" ${edit.size ? "" : "disabled"}>${$t("booksView.k0j3zr", { size: edit.size })}</button></div>`
-    : `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="${$t("booksView.k0s0ym")}" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${$t("booksView.k08ean", { length: list.length })}</span></div>\n    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="${$t("booksView.k0inpi")}" aria-pressed="${shown(x)}">${EYE}</button><b class="vb-w">${vbHead(x)}</b><span class="vb-m"><span>${esc(x.mean) || $t("booksView.k0aj4g")}</span></span></div>`).join("")}</div>`;
+    : `<div class="vb-head"><button class="eye ${vb.all ? "on" : ""}" id="vb-all" aria-label="${$t("booksView.k0s0ym")}" aria-pressed="${vb.all}">${EYE}</button><span class="muted">${$t("booksView.k08ean", { length: list.length })}</span></div>\n    <div class="card vb">${list.map(x => `<div class="vb-row c-${x.color} ${shown(x) ? "open" : ""}" data-w="${esc(x.w)}"><button class="eye ${shown(x) ? "on" : ""}" aria-label="${$t("booksView.k0inpi")}" aria-pressed="${shown(x)}">${EYE}</button><span class="vb-wc"><b class="vb-w">${vbHead(x)}</b>${rankLine(x.w)}</span><span class="vb-m"><span>${esc(dict.byWord.has(x.w) ? listMean(x.w) : x.mean) || $t("booksView.k0aj4g")}</span></span></div>`).join("")}</div>`;
   if (edit) {
     $("#vb-cancel").onclick = () => { sfx("click"); vbExitEdit(); };
     $("#vb-pick-all").onclick = () => { sfx("click"); if (allOn) edit.clear(); else list.forEach(x => edit.add(x.w)); booksView(view.gen); };
@@ -4812,6 +4885,43 @@ function homeFocusGo(m) {
   const bail = () => end(false); addEventListener("hashchange", bail);
   $(".tap", g).onclick = () => end(true); $(".nx", g).onclick = () => end(true); $(".skip", g).onclick = () => end(false);
 }
+// 保险栓左滑移出（一组做完的错词、学习中清单共用）：rows() 返回要绑定的行（行上有 .go-sw，右边 .go-x > .go-xb），drop(r) 移出那一行；
+// MS = 行里释义的选择器（拉开方框时给它让出右边）；返回 disarm（收回所有已展开的方框）
+function swipeRows(rows, drop, MS = ".rl-s") {
+  const disarm = () => rows().map(r => $(".go-x.armed", r)).filter(Boolean).forEach(x => { x.classList.remove("armed"); x.closest(".go-sw")?.classList.remove("armed"); x.setAttribute("aria-label", $t("disarm.k0xc1d")); });
+  // 保险栓左滑（创始人 2026-12-18 定稿，设计稿 刷题小改-2026-12-17/左滑渐变试玩/规格.md）：
+  // 没出方框时左拉：整行不动，圆圈 × 跟手指拉开成浅红方框（手指 40px 拉满，满了轻震，再拉只多撑一点）；松手过六成停在方框，否则折回。右拉按同样进度折回。
+  // 已是方框的下一次左滑：整行跟手，过行宽 20% 或轻甩就移出，不到弹回。点圆圈 → 方框，点方框 → 移出（在 pointerup 判断）
+  const arm = r => { disarm(); const x = $(".go-x", r); x.classList.add("armed"); r.classList.add("armed"); x.setAttribute("aria-label", $t("onclick.k10i5i")); };
+  const PD = 40, lerp = (a, b, t) => a + (b - a) * t, rubber = u => 6 * (1 - Math.exp(-u / 40));
+  const rgba = (a, b, t) => `rgba(${[0, 1, 2].map(k => Math.round(lerp(a[k], b[k], t))).join(",")},${lerp(a[3], b[3], t).toFixed(3)})`;
+  const morph = (r, t, ex = 0) => { const b = $(".go-xb", r), sv = $("svg", b), m = $(MS, r); if (t == null) { b.removeAttribute("style"); sv?.removeAttribute("style"); if (m) m.style.paddingRight = ""; return; }
+    const dk = document.documentElement.dataset.theme === "dark", g = dk ? [111, 130, 174, 1] : [154, 166, 191, 1], red = dk ? [255, 122, 126, 1] : [229, 72, 77, 1];
+    const w = lerp(26, 44, t) + ex, h = lerp(26, 44, t);
+    Object.assign(b.style, { transition: "none", width: w + "px", height: h + "px", top: "50%", marginTop: -h / 2 + "px", right: lerp(8, 2, t) + "px", borderRadius: lerp(13, 10, t) + "px",
+      borderColor: rgba(g, dk ? red : [229, 72, 77, 0.45], t), background: rgba([...red.slice(0, 3), 0], [...red.slice(0, 3), dk ? 0.12 : 0.08], t), color: rgba(g, red, t) });
+    if (sv) Object.assign(sv.style, { transition: "none", width: lerp(13, 15, t) + "px", height: lerp(13, 15, t) + "px", marginRight: ex + "px" });
+    if (m) m.style.paddingRight = lerp(0, 20, t) + ex + "px"; };
+  const settle = (r, on) => { if (on) arm(r); else { const x = $(".go-x", r); x.classList.remove("armed"); r.classList.remove("armed"); x.setAttribute("aria-label", $t("disarm.k0xc1d")); }
+    const b = $(".go-xb", r); b.style.transition = ""; const sv = $("svg", b); if (sv) sv.style.transition = ""; requestAnimationFrame(() => morph(r, null)); };
+  const others = r => rows().filter(o => o.classList.contains("armed")).forEach(o => { if (o !== r) settle(o, false); });
+  for (const r of rows()) { if (r._sw) continue; r._sw = 1; let x0 = null, y0 = 0, dir = null, dx = 0, was = false, buzz = false, onX = false, lx = 0, lt = 0, vx = 0;
+    r.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dir = null; dx = 0; was = r.classList.contains("armed"); buzz = was; onX = !!e.target.closest(".go-x"); lx = e.clientX; lt = e.timeStamp; vx = 0; delete r.dataset.swiped; });
+    r.addEventListener("pointermove", e => { if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
+      if (!dir) { if (Math.hypot(mx, my) < 8) return; dir = Math.abs(mx) > Math.abs(my) ? "h" : "v"; if (dir === "h") { others(r); r.classList.add("drag"); try { r.setPointerCapture(e.pointerId); } catch {} } }
+      if (dir !== "h") return; dx = mx;
+      if (was && dx < 0) { r.style.transform = `translateX(${dx}px)`; vx = .6 * ((e.clientX - lx) / Math.max(1, e.timeStamp - lt)) + .4 * vx; lx = e.clientX; lt = e.timeStamp; return; } // 保险栓已解开：整行跟手
+      r.style.transform = "";
+      const u = (was ? PD : 0) - dx; // 已展开的从「满」开始算
+      if (u <= 0) morph(r, 0); else if (u < PD) { morph(r, u / PD); buzz = false; } else { if (!buzz) { buzz = true; try { navigator.vibrate?.(8); } catch {} } morph(r, 1, rubber(u - PD)); } });
+    const end = e => { if (x0 === null) return; x0 = null;
+      if (!dir) { if (e.type === "pointerup" && onX) { r.dataset.swiped = "1"; setTimeout(() => delete r.dataset.swiped, 50); if (r.classList.contains("armed")) { sfx("click"); drop(r); } else { others(r); settle(r, true); } } return; }
+      r.dataset.swiped = "1"; setTimeout(() => delete r.dataset.swiped, 50); r.classList.remove("drag"); if (dir !== "h") return;
+      if (was && dx < 0) { const v = e.timeStamp - lt > 100 ? 0 : vx; if (v < -0.3) { sfx("click"); drop(r); } else r.style.transform = ""; return; } // 只看松手速度，慢拖一半松手弹回
+      settle(r, (was ? PD : 0) - dx >= PD * 0.6); };
+    r.addEventListener("pointerup", end); r.addEventListener("pointercancel", end); }
+  return disarm;
+}
 // 一组做完：列出这一组错了的词（含复习又错的），逐个看单词卡，再进下一组
 // 清单里的释义：英语用浓缩释义（#143，去掉 ** 加粗），没有时用最常用释义
 const listMean = w => { const t = curLang === "en" && enBrief?.[w]; return t ? t.replace(/\*\*/g, "") : shortMean(entry(w)); };
@@ -4839,40 +4949,9 @@ function goSummary() {
     setTimeout(() => { r.style.transition = ""; r.style.height = r.offsetHeight + "px"; r.classList.add("gone"); requestAnimationFrame(() => { r.style.height = "0px"; }); }, 260);
     setTimeout(() => { r.remove(); $$(".go-list .go-i").forEach((x, i) => { x.textContent = i + 1; }); if (!bad.length) $(".go-list")?.remove(); }, 520);
     const h = $(".go-bad-h"); if (h) h.textContent = $t("goSummary.k1ote3", { length: bad.length }); }; // 「加入学习中 N 个」跟着移出变少（创始人 2026-12-17）
-  const disarm = () => $$(".go-x.armed").forEach(x => { x.classList.remove("armed"); x.closest(".rl-row")?.classList.remove("armed"); x.setAttribute("aria-label", $t("disarm.k0xc1d")); });
+  const disarm = swipeRows(() => $$(".go-list .go-sw"), drop);
   V().onclick = ev => { if (ev.target.closest(".go-x")) { ev.stopPropagation(); return; } // × 的点按在 pointerup 里处理（规格第 6 条）
     disarm(); const r = ev.target.closest(".rl-row"); if (r && !r.dataset.swiped) openWordSheet(r); };
-  // 保险栓左滑（创始人 2026-12-18 定稿，设计稿 刷题小改-2026-12-17/左滑渐变试玩/规格.md）：
-  // 没出方框时左拉：整行不动，圆圈 × 跟手指拉开成浅红方框（手指 40px 拉满，满了轻震，再拉只多撑一点）；松手过六成停在方框，否则折回。右拉按同样进度折回。
-  // 已是方框的下一次左滑：整行跟手，过行宽 20% 或轻甩就移出，不到弹回。点圆圈 → 方框，点方框 → 移出（在 pointerup 判断）
-  const arm = r => { disarm(); const x = $(".go-x", r); x.classList.add("armed"); r.classList.add("armed"); x.setAttribute("aria-label", $t("onclick.k10i5i")); };
-  const PD = 40, lerp = (a, b, t) => a + (b - a) * t, rubber = u => 6 * (1 - Math.exp(-u / 40));
-  const rgba = (a, b, t) => `rgba(${[0, 1, 2].map(k => Math.round(lerp(a[k], b[k], t))).join(",")},${lerp(a[3], b[3], t).toFixed(3)})`;
-  const morph = (r, t, ex = 0) => { const b = $(".go-xb", r), sv = $("svg", b), m = $(".rl-s", r); if (t == null) { b.removeAttribute("style"); sv?.removeAttribute("style"); if (m) m.style.paddingRight = ""; return; }
-    const dk = document.documentElement.dataset.theme === "dark", g = dk ? [111, 130, 174, 1] : [154, 166, 191, 1], red = dk ? [255, 122, 126, 1] : [229, 72, 77, 1];
-    const w = lerp(26, 44, t) + ex, h = lerp(26, 44, t);
-    Object.assign(b.style, { transition: "none", width: w + "px", height: h + "px", top: "50%", marginTop: -h / 2 + "px", right: lerp(8, 2, t) + "px", borderRadius: lerp(13, 10, t) + "px",
-      borderColor: rgba(g, dk ? red : [229, 72, 77, 0.45], t), background: rgba([...red.slice(0, 3), 0], [...red.slice(0, 3), dk ? 0.12 : 0.08], t), color: rgba(g, red, t) });
-    if (sv) Object.assign(sv.style, { transition: "none", width: lerp(13, 15, t) + "px", height: lerp(13, 15, t) + "px", marginRight: ex + "px" });
-    if (m) m.style.paddingRight = lerp(0, 20, t) + ex + "px"; };
-  const settle = (r, on) => { if (on) arm(r); else { const x = $(".go-x", r); x.classList.remove("armed"); r.classList.remove("armed"); x.setAttribute("aria-label", $t("disarm.k0xc1d")); }
-    const b = $(".go-xb", r); b.style.transition = ""; const sv = $("svg", b); if (sv) sv.style.transition = ""; requestAnimationFrame(() => morph(r, null)); };
-  const others = r => $$(".go-list .go-sw.armed").forEach(o => { if (o !== r) settle(o, false); });
-  $$(".go-list .go-sw").forEach(r => { let x0 = null, y0 = 0, dir = null, dx = 0, was = false, buzz = false, onX = false, lx = 0, lt = 0, vx = 0;
-    r.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; dir = null; dx = 0; was = r.classList.contains("armed"); buzz = was; onX = !!e.target.closest(".go-x"); lx = e.clientX; lt = e.timeStamp; vx = 0; delete r.dataset.swiped; });
-    r.addEventListener("pointermove", e => { if (x0 === null) return; const mx = e.clientX - x0, my = e.clientY - y0;
-      if (!dir) { if (Math.hypot(mx, my) < 8) return; dir = Math.abs(mx) > Math.abs(my) ? "h" : "v"; if (dir === "h") { others(r); r.classList.add("drag"); try { r.setPointerCapture(e.pointerId); } catch {} } }
-      if (dir !== "h") return; dx = mx;
-      if (was && dx < 0) { r.style.transform = `translateX(${dx}px)`; vx = .6 * ((e.clientX - lx) / Math.max(1, e.timeStamp - lt)) + .4 * vx; lx = e.clientX; lt = e.timeStamp; return; } // 保险栓已解开：整行跟手
-      r.style.transform = "";
-      const u = (was ? PD : 0) - dx; // 已展开的从「满」开始算
-      if (u <= 0) morph(r, 0); else if (u < PD) { morph(r, u / PD); buzz = false; } else { if (!buzz) { buzz = true; try { navigator.vibrate?.(8); } catch {} } morph(r, 1, rubber(u - PD)); } });
-    const end = e => { if (x0 === null) return; x0 = null;
-      if (!dir) { if (e.type === "pointerup" && onX) { r.dataset.swiped = "1"; setTimeout(() => delete r.dataset.swiped, 50); if (r.classList.contains("armed")) { sfx("click"); drop(r); } else { others(r); settle(r, true); } } return; }
-      r.dataset.swiped = "1"; setTimeout(() => delete r.dataset.swiped, 50); r.classList.remove("drag"); if (dir !== "h") return;
-      if (was && dx < 0) { const v = e.timeStamp - lt > 100 ? 0 : vx; if (v < -0.3) { sfx("click"); drop(r); } else r.style.transform = ""; return; } // 只看松手速度，慢拖一半松手弹回
-      settle(r, (was ? PD : 0) - dx >= PD * 0.6); };
-    r.addEventListener("pointerup", end); r.addEventListener("pointercancel", end); });
   const nextGrp = () => { V().onclick = null; goNewGroup(); goSave(); document.body.classList.add("studying"); goShowItem(); };
   // 只留「继续」（创始人 2026-12-17）：有错词先逐张看单词卡（右上角可跳过），再进下一组；要结束点左上角返回 → 错题清单
   // 「继续」直接进下一组，不再看错词卡；今天的新词数够了是「下一步」→ 精准学习（创始人 2026-12-18）
