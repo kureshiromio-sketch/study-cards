@@ -2074,4 +2074,34 @@ export default {
   "goDailySheet.k0cj6a": "每日新词",
   // wordgo.js:1594
   "goDailySheet.k14ias": "目标生词量",
+  // wordgo.js:1965
+  "chStartView.k08fmt": "单词挑战",
+  // wordgo.js:1970
+  "draw.k0jrbz": "词",
+  // wordgo.js:1970
+  "draw.k0iunu": "{d} 天",
+  // wordgo.js:1970
+  "draw.k0ipcu": "<em>每天约 {min} 分钟</em>",
+  // wordgo.js:1970
+  "draw.k0im5h": "<b>学新词</b>",
+  // wordgo.js:1971
+  "draw.k0oqzw": "第 1 天",
+  // wordgo.js:1971
+  "draw.k1pi44": "第 1～{learn} 天",
+  // wordgo.js:1970
+  "draw.k1yeuq": "{p}，每天 {daily} 个新词",
+  // wordgo.js:1970
+  "draw.k0hu34": "<b>复习日</b>",
+  // wordgo.js:1971
+  "draw.k02u9h": "第 {d} 天",
+  // wordgo.js:1971
+  "draw.k1ofj0": "第 {p}～{d} 天",
+  // wordgo.js:1970
+  "draw.k1ozw9": "{p}，不学新词，抽查一半学过的词",
+  // wordgo.js:1970
+  "draw.k0ogul": "<b>出结果</b>",
+  // wordgo.js:1970
+  "draw.k0zzsp": "第 {d} 天做完",
+  // wordgo.js:1970
+  "draw.k1vqgy": "开始挑战",
 };

@@ -542,7 +542,7 @@ function bandP(rank) { for (const b of knownInfo().bands) if (rank >= b.a && ran
 // V2.1 档案的打分器（题库下载好之后才有；题库或档案变了就重建）
 function v3Scorer() {
   const K = knownInfo(); const bank = bankNow(); if (!K.v3 || !bank) return null;
-  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }) : recFull(K.v3); if (f) K.sc = V21.scorer(f, bank.itemOf); }
+  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }) : recFull(K.v3, true); if (f) K.sc = V21.scorer(f, bank.itemOf); } // 题库更新后旧题库的作答照样算（创始人 2026-12-18 14:09 卡片「算，不再出」）
   return K.sc;
 }
 function knowledge(w) {
@@ -1933,6 +1933,7 @@ function chEntryHTML() {
 }
 function chEntryBind(m, close) {
   $$(".ch-it", m).forEach(b => b.onclick = () => { sfx("click"); const D = chDef(b.dataset.ch); close(null);
+    if (curLang === "en") { location.hash = "#/chal/start/" + D.id; return; } // 开始前说明页（设计规格 单词挑战/规格.md 第 6 节，创始人 2026-12-18 14:05），取代原来的确认框
     chDialog({ st: "", t: $t("onclick.k17dif", { n: D.n }), p: $t("onclick.k13x85", { w: D.w.toLocaleString(), d: D.d, l: D.learn, k: D.daily }), k: $t("onclick.k1vqgy"), q: $t("onclick.k1589w"),
       onK: () => { chStart(D.id); toast($t("onK.k06ff5")); if (view.name === "home") homeView(view.gen); } }); });
 }
@@ -1950,6 +1951,30 @@ function chDialog(o) {
   if (qb) qb.onclick = () => { close(); setTimeout(() => o.onQ?.(), 0); };
   m.onclick = e => { if (e.target === m) close(); };
   try { navigator.vibrate?.(10); } catch {}
+}
+// 开始前说明：四张挑战卡（词数、横条、每天一个点的点阵）+ 选中挑战的时间线 +「开始挑战」（设计规格 单词挑战/规格.md 第 6 节）
+function chDots(c, on) { // 每个点 = 一天：学新词蓝、复习日黄、最后一天绿；132×46 的格子里排，天数越多点越密
+  const n = c.d, W = 132, H = 46; let cols = 1, rows = 1;
+  if (n <= 10) { cols = n; rows = 1; } else for (let r = 1; r <= 12; r++) { const k = Math.ceil(n / r); if (k / r <= W / H * 1.15 || r === 12) { cols = k; rows = r; break; } }
+  const g = Math.min(W / cols, H / rows, 16), d = g * .72, ox = (W - g * cols) / 2, oy = (H - g * rows) / 2; let h = "";
+  for (let i = 0; i < n; i++) { const x = ox + (i % cols) * g + g / 2, y = oy + Math.floor(i / cols) * g + g / 2, col = i < c.learn ? "#7CBCFF" : i < n - 1 ? "#FFC531" : "#2BD18A";
+    h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(d / 2).toFixed(2)}" fill="${on ? col : "var(--st-off)"}"${on ? ` style="animation-delay:${Math.round(i / n * 700)}ms"` : ""}/>`; }
+  return `<svg class="dg${on ? " on" : ""}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${h}</svg>`;
+}
+function chStartView(id) {
+  setTop("#/", $t("chStartView.k08fmt")); setTab("home");
+  if (curLang !== "en" || chActive()) { replaceHash("#/"); return; }
+  document.body.classList.add("studying"); // 和设计稿一样不显示底部页签
+  let cur = Math.max(0, CH_LIST.findIndex(x => x.id === id));
+  const draw = roll => {
+    const D = CH_LIST[cur];
+    V().innerHTML = `<div class="ch-det ch-st"><div class="ich">${CH_LIST.map((x, i) => `<div class="icd${i === cur ? " on" : ""}" role="button" tabindex="0" data-i="${i}"><b>${esc(x.n)}</b><div class="iw"><span class="wn" data-n="${x.w}">${(roll && i === cur && !reduceMotion() ? 0 : x.w).toLocaleString()}</span><span class="wu">${$t("draw.k0jrbz")}</span></div><div class="wb"><i style="width:${Math.max(4, x.w / 100)}%"></i></div>${chDots(x, i === cur)}<div class="idl"><span>${$t("draw.k0iunu", { d: x.d })}</span>${$t("draw.k0ipcu", { min: x.min })}</div></div>`).join("")}</div>\n      <div class="card tl it"><div class="t">${esc(D.n)}</div><div class="itl"><div class="ist" style="--c:#7CBCFF">${$t("draw.k0im5h")}<span>${$t("draw.k1yeuq", { p: D.learn === 1 ? $t("draw.k0oqzw") : $t("draw.k1pi44", { learn: D.learn }), daily: D.daily })}</span></div><div class="ist" style="--c:#FFC531">${$t("draw.k0hu34")}<span>${$t("draw.k1ozw9", { p: D.learn + 1 === D.d ? $t("draw.k02u9h", { d: D.d }) : $t("draw.k1ofj0", { p: D.learn + 1, d: D.d }) })}</span></div><div class="ist" style="--c:#2BD18A">${$t("draw.k0ogul")}<span>${$t("draw.k0zzsp", { d: D.d })}</span></div></div></div>\n      <div class="ib"><button class="big" id="ch-go">${$t("draw.k1vqgy")}</button></div></div>`;
+    $$(".icd").forEach(e => { e.onclick = () => { const i = +e.dataset.i; if (i === cur) return; cur = i; try { navigator.vibrate?.(8); } catch {} draw(true); }; e.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); e.click(); } }; });
+    $("#ch-go").onclick = () => { sfx("click"); chStart(CH_LIST[cur].id); toast($t("onK.k06ff5")); goHome(); };
+    const el = $(".icd.on .wn");
+    if (roll && el && !reduceMotion()) { const n = +el.dataset.n, t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  };
+  draw(false);
 }
 // 挑战详情：天数大圆环、时间线、四格数字、学过的词掌握情况、放弃挑战
 async function chDetailView(g) {
@@ -5124,7 +5149,7 @@ async function route() {
   stampNav();
   if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
   document.body.classList.remove("ch-fix");
-  if (!study && name !== "test" && name !== "brush" && name !== "go" && name !== "vbcards" && name !== "chalq" && !(name === "chal" && arg === "result")) document.body.classList.remove("studying");
+  if (!study && name !== "test" && name !== "brush" && name !== "go" && name !== "vbcards" && name !== "chalq" && !(name === "chal" && (arg === "result" || arg.startsWith("start/")))) document.body.classList.remove("studying");
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
   if (view.name === "test" && name !== "test") test = null;
   if (view.name === "book" && name !== "book") view.filter = null;
@@ -5152,7 +5177,7 @@ async function route() {
       case "brush": await brushView(g); break;
       case "go": await goView(g); break;
       case "vbcards": await vbCardsView(g); break;
-      case "chal": if (arg === "result") chResultView(); else await chDetailView(g); break;
+      case "chal": if (arg === "result") chResultView(); else if (arg.startsWith("start/")) chStartView(arg.slice(6)); else await chDetailView(g); break;
       case "chalq": await chQuizView(g); break;
       case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
       case "settings": await settingsView(g, arg); break;
