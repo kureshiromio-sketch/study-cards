@@ -314,7 +314,7 @@ const scheduleSync = delay => store.schedule(delay);
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
 const DEF_BOOK = { en: "tag:cet4", ja: "tag:n5", ko: "tag:beg" };
-const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap"];
+const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap", "goDays"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
   const shared = get("wgconf")?.data || {};
@@ -542,7 +542,7 @@ function bandP(rank) { for (const b of knownInfo().bands) if (rank >= b.a && ran
 // V2.1 档案的打分器（题库下载好之后才有；题库或档案变了就重建）
 function v3Scorer() {
   const K = knownInfo(); const bank = bankNow(); if (!K.v3 || !bank) return null;
-  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }) : recFull(K.v3); if (f) K.sc = V21.scorer(f, bank.itemOf); }
+  if (K.scBank !== bank) { K.scBank = bank; K.sc = null; const f = K.v3.kind === "book" ? basisFor(K.v3.book) || recFull({ ...K.v3, kind: "adv", units: null }) : recFull(K.v3, true); if (f) K.sc = V21.scorer(f, bank.itemOf); } // 题库更新后旧题库的作答照样算（创始人 2026-12-18 14:09 卡片「算，不再出」）
   return K.sc;
 }
 function knowledge(w) {
@@ -1260,10 +1260,10 @@ const EN_EXCL = { cet6: 0b111, ky: 0b11, toefl: 0b11, ielts: 0b11, gre: 0b11 };
 // 四个阶段 13 册：基础 1～3 级 2 册、进阶 4～6 级 4 册、高阶 7～10 级 5 册、超高手 11～14 级 2 册；同一阶段里的词族平均分到各册。
 // 词头不在 en.json 的（friday、north 等）用题库的释义补进 byWord（不进 dict.list，不改变词汇量测试的总体）
 // 第 1 项是词库名的字母（A1、B2…，创始人 2026-12-17），第 5 项是阶段名（分组标题，保留基础 / 进阶 / 高阶 / 超高手）
-const FAM_STAGES = [["A", 1, 3, 4, $t("FAM_STAGES.k1oty7")], ["B", 4, 6, 4, $t("FAM_STAGES.k1gwn8")], ["C", 7, 10, 5, $t("FAM_STAGES.k15ufc")], ["D", 11, 14, 2, $t("FAM_STAGES.k02nk1")]];
+const FAM_STAGES = [["A", 1, 3, 4, $t("FAM_STAGES.k1oty7")], ["B", 4, 6, 4, $t("FAM_STAGES.k1gwn8")], ["C", 7, 10, 5, $t("FAM_STAGES.k15ufc")], ["D", 11, 14, 2, $t("FAM_STAGES.k02nk1")], ["E", 15, 25, 3, $t("FAM_STAGES.k1ybwx")]]; // 母语者：14,000 名以后的词族（创始人 2026-12-18 13:39，分 3 本）
 // A 阶段拆成 A1上、A1下、A2上、A2下 四本（创始人 2026-12-18：一本约 1,500 词对初学者太多）。书 id 不变的照旧：B 起仍是 fam:3…；A 的四本是 fam:1a/1b/2a/2b，旧的 fam:1、fam:2 指到各自的「上」
 const FAM_HALF = { A: 2 };
-const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n, hf = FAM_HALF[st]; for (let i = 0; i < n; i++) { const id = hf ? `fam:${Math.floor(i / hf) + 1 + k}${"ab"[i % hf]}` : "fam:" + (k + i + 1); FAM_BOOKS.push({ id, name: hf ? $t("top.k127k4", { st, p: Math.floor(i / hf) + 1 }) + [$t("top.k049mr"), $t("top.k03zn6")][i % hf] : n > 1 ? $t("top.k127k4", { st, p: i + 1 }) : $t("top.k1kdh6", { st }), fam: { a, b, n, i }, range: $t("top.k1qfrr", { p: ((a - 1) * 1000 + i * per + 1).toLocaleString(), p2: ((a - 1) * 1000 + (i + 1) * per).toLocaleString() }) }); } k += hf ? n / hf : n; } }
+const FAM_BOOKS = []; { let k = 0; for (const [st, a, b, n] of FAM_STAGES) { const per = (b - a + 1) * 1000 / n, hf = FAM_HALF[st]; for (let i = 0; i < n; i++) { const id = hf ? `fam:${Math.floor(i / hf) + 1 + k}${"ab"[i % hf]}` : "fam:" + (k + i + 1); FAM_BOOKS.push({ id, name: hf ? $t("top.k127k4", { st, p: Math.floor(i / hf) + 1 }) + [$t("top.k049mr"), $t("top.k03zn6")][i % hf] : n > 1 ? $t("top.k127k4", { st, p: i + 1 }) : $t("top.k1kdh6", { st }), fam: { a, b, n, i }, range: $t("top.k1qfrr", { p: Math.round((a - 1) * 1000 + i * per + 1).toLocaleString(), p2: Math.round((a - 1) * 1000 + (i + 1) * per).toLocaleString() }) }); } k += hf ? n / hf : n; } }
 function loadFam(d, fm) {
   const rows = [], members = new Map();
   for (const [w, lv, fam, ph, mean, pos, rank] of fm.rows) {
@@ -1749,26 +1749,59 @@ function goRingBind() {
       if (an) an.onfinish = () => e.remove(); else e.remove(); }
     try { navigator.vibrate?.([12, 60, 18]); } catch {} }, 1150);
 }
-// 点圆环：底部弹层「每日新词目标」，一列上下滑的滚轮（暂时休息、5…200、∞），点「确定」才生效
+// 点圆环：底部弹层「每日新词目标」，三列联动滚轮（目标天数 / 每日新词 / 目标生词量，创始人 2026-12-18 定稿）。
+// 拖完一列，另外两列里最早改过的那一列按 天数 × 每日 = 总量 重算并闪一下；每日 0 = 暂时休息、∞ = 不设上限；点「确定」才生效
+const GW_H = 56;
+const GW_DAILY = [0, ...Array.from({ length: 40 }, (_, i) => (i + 1) * 5), Infinity];
+const GW_DAYS = [...Array.from({ length: 52 }, (_, i) => (i + 1) * 7), 365];
+const gwRng = (a, b, st) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const GW_TOT = [...gwRng(300, 1000, 50), ...gwRng(1100, 3000, 100), ...gwRng(3200, 5000, 200), ...gwRng(5500, 10000, 500), Infinity];
 function goDailySheet() {
-  const vals = [0, ...Array.from({ length: 40 }, (_, i) => (i + 1) * 5), -1];
-  const cur = conf().goDaily ?? 20; let k = vals.indexOf(cur); if (k < 0) k = vals.indexOf(Math.min(200, Math.max(5, Math.round(cur / 5) * 5)));
+  const lab = (v, days) => days && v === 365 ? $t("lab.k0oj8u") : v === 0 ? $t("lab.k04gr6") : v === Infinity ? "∞" : String(v);
   const m = document.createElement("div"); m.className = "gd-mask";
-  m.innerHTML = `<div class="gd-sheet" role="dialog" aria-label="${$t("goDailySheet.k1b9fz")}"><div class="gd-bar"></div><div class="gd-t">${$t("goDailySheet.k1b9fz")}</div><div class="gd-w"><div class="gd-band"></div><div class="gd-col"><div class="pad"></div>${vals.map(v => `<div class="${v === 0 ? "rest" : v < 0 ? "infi" : ""}">${v === 0 ? $t("goDailySheet.k04gr6") : v < 0 ? "∞" : v}</div>`).join("")}<div class="pad"></div></div></div>${chEntryHTML()}<button class="gd-ok">${$t("goDailySheet.k0r7xf")}</button></div>`;
+  m.innerHTML = `<div class="gd-sheet" role="dialog" aria-label="${$t("goDailySheet.k1b9fz")}"><div class="gd-bar"></div><div class="gd-t">${$t("goDailySheet.k1b9fz")}</div><div class="gd-h"><span>${$t("goDailySheet.k0kch9")}</span><span>${$t("goDailySheet.k0cj6a")}</span><span>${$t("goDailySheet.k14ias")}</span></div><div class="gd-w gd-w3"><div class="gd-band"></div><div class="gd-col" data-k="days"></div><div class="gd-col" data-k="daily"></div><div class="gd-col" data-k="total"></div></div>${chEntryHTML()}<button class="gd-ok">${$t("goDailySheet.k0r7xf")}</button></div>`;
   document.body.appendChild(m);
-  const col = $(".gd-col", m), bits = $$(".gd-col > div:not(.pad)", m); let bl = -1;
-  const mark = i => { if (i === bl) return; if (bl >= 0) bits[bl].classList.remove("cur"); bits[i].classList.add("cur"); bl = i; };
-  col.scrollTop = k * 56; mark(k);
-  col.addEventListener("scroll", () => { const i = Math.max(0, Math.min(bits.length - 1, Math.round(col.scrollTop / 56))); if (i !== bl) { mark(i); try { navigator.vibrate?.(3); } catch {} } }, { passive: true });
-  bits.forEach((d, j) => { d.onclick = () => col.scrollTo({ top: j * 56, behavior: "smooth" }); });
+  const near = (vals, x) => { let b = 0; vals.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(vals[b] - x)) b = i; }); return b; };
+  const nearT = x => x > 10000 ? GW_TOT.length - 1 : near(GW_TOT.slice(0, -1), x);
+  const WH = {}, mod = { days: 1, total: 0, daily: 2 }; let clk = 3;
+  const wheel = (el, vals, onUser) => {
+    el.innerHTML = '<div class="pad"></div>' + vals.map(v => `<div class="${v === 0 || (vals === GW_DAYS && v === 365) ? "rest" : v === Infinity ? "infi" : ""}">${lab(v, vals === GW_DAYS)}</div>`).join("") + '<div class="pad"></div>';
+    const its = $$(":scope > div:not(.pad)", el), w = { el, vals, i: -1, user: false }; let t;
+    w.mark = i => { if (i === w.i) return; if (w.i >= 0) its[w.i].classList.remove("cur"); its[i].classList.add("cur"); w.i = i; };
+    w.set = (i, flash) => { w.user = false; el.scrollTop = i * GW_H; w.mark(i); if (flash) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } };
+    const touch = () => { w.user = true; }; ["pointerdown", "touchstart", "wheel"].forEach(e => el.addEventListener(e, touch, { passive: true }));
+    el.addEventListener("scroll", () => { const i = Math.max(0, Math.min(vals.length - 1, Math.round(el.scrollTop / GW_H))); if (i !== w.i) { w.mark(i); if (w.user) { try { navigator.vibrate?.(3); } catch {} } } clearTimeout(t); t = setTimeout(() => { if (w.user) { w.user = false; onUser(w); } }, 140); }, { passive: true });
+    its.forEach((d, j) => { d.onclick = () => { w.user = true; el.scrollTo({ top: j * GW_H, behavior: "smooth" }); }; });
+    return w;
+  };
+  const dim = () => { const d = GW_DAILY[WH.daily.i], sp = d === 0 || d === Infinity; WH.days.el.classList.toggle("off", sp); WH.total.el.classList.toggle("off", d === 0); };
+  const changed = k => { mod[k] = clk++; const d = GW_DAILY[WH.daily.i], tt = GW_TOT[WH.total.i], dy = GW_DAYS[WH.days.i];
+    if (k === "daily" && d === Infinity) { WH.total.set(GW_TOT.length - 1, true); return dim(); }
+    if (k === "total" && tt === Infinity) { WH.daily.set(GW_DAILY.length - 1, true); return dim(); }
+    if (d === 0) return dim();
+    const others = ["days", "daily", "total"].filter(x => x !== k), tgt = mod[others[0]] < mod[others[1]] ? others[0] : others[1];
+    if (d === Infinity && tgt !== "daily") return dim();
+    if (tt === Infinity) { WH.total.set(nearT(dy * d), true); return dim(); }
+    if (tgt === "total") WH.total.set(nearT(dy * d), true);
+    else if (tgt === "days") WH.days.set(near(GW_DAYS, tt / d), true);
+    else { const v = Math.max(5, Math.min(200, Math.round(tt / dy / 5) * 5)); WH.daily.set(GW_DAILY.indexOf(v), true); }
+    dim(); };
+  const col = k => $(`.gd-col[data-k="${k}"]`, m);
+  WH.days = wheel(col("days"), GW_DAYS, () => changed("days"));
+  WH.daily = wheel(col("daily"), GW_DAILY, () => changed("daily"));
+  WH.total = wheel(col("total"), GW_TOT, () => changed("total"));
+  const c0 = conf(), goal = goDaily(c0), gDays = c0.goDays > 0 ? c0.goDays : 28;
+  const k0 = GW_DAILY.indexOf(goal);
+  WH.daily.set(k0 < 0 ? near(GW_DAILY.slice(0, -1), goal) : k0); WH.days.set(near(GW_DAYS, gDays));
+  WH.total.set(goal === Infinity ? GW_TOT.length - 1 : goal === 0 ? 0 : nearT(gDays * goal)); dim();
   requestAnimationFrame(() => m.classList.add("on"));
   let rel = null, shut = false;
   const close = (v, popped) => { if (shut) return; shut = true; m.classList.remove("on"); setTimeout(() => m.remove(), 280); if (!popped) rel?.();
-    if (v != null && v !== (conf().goDaily ?? 20)) { setConf({ goDaily: v }); if (view.name === "home") homeView(view.gen); } };
+    if (v) { setConf(v); if (view.name === "home") homeView(view.gen); } };
   rel = trackSheet(() => close(null, true));
   chEntryBind(m, close);
   m.onclick = e => { if (e.target === m) close(null); };
-  $(".gd-ok", m).onclick = () => { sfx("click"); close(vals[bl]); };
+  $(".gd-ok", m).onclick = () => { sfx("click"); const d = GW_DAILY[WH.daily.i]; close({ goDaily: d === Infinity ? -1 : d, goDays: GW_DAYS[WH.days.i] }); };
 }
 // 「学新词」横条左边的设置图标：底部弹层「刷题模式设置」（学习强度、学新词难度，和学习计划页同样的设置）
 function goSetSheet() {
@@ -1900,6 +1933,7 @@ function chEntryHTML() {
 }
 function chEntryBind(m, close) {
   $$(".ch-it", m).forEach(b => b.onclick = () => { sfx("click"); const D = chDef(b.dataset.ch); close(null);
+    if (curLang === "en") { location.hash = "#/chal/start/" + D.id; return; } // 开始前说明页（设计规格 单词挑战/规格.md 第 6 节，创始人 2026-12-18 14:05），取代原来的确认框
     chDialog({ st: "", t: $t("onclick.k17dif", { n: D.n }), p: $t("onclick.k13x85", { w: D.w.toLocaleString(), d: D.d, l: D.learn, k: D.daily }), k: $t("onclick.k1vqgy"), q: $t("onclick.k1589w"),
       onK: () => { chStart(D.id); toast($t("onK.k06ff5")); if (view.name === "home") homeView(view.gen); } }); });
 }
@@ -1917,6 +1951,30 @@ function chDialog(o) {
   if (qb) qb.onclick = () => { close(); setTimeout(() => o.onQ?.(), 0); };
   m.onclick = e => { if (e.target === m) close(); };
   try { navigator.vibrate?.(10); } catch {}
+}
+// 开始前说明：四张挑战卡（词数、横条、每天一个点的点阵）+ 选中挑战的时间线 +「开始挑战」（设计规格 单词挑战/规格.md 第 6 节）
+function chDots(c, on) { // 每个点 = 一天：学新词蓝、复习日黄、最后一天绿；132×46 的格子里排，天数越多点越密
+  const n = c.d, W = 132, H = 46; let cols = 1, rows = 1;
+  if (n <= 10) { cols = n; rows = 1; } else for (let r = 1; r <= 12; r++) { const k = Math.ceil(n / r); if (k / r <= W / H * 1.15 || r === 12) { cols = k; rows = r; break; } }
+  const g = Math.min(W / cols, H / rows, 16), d = g * .72, ox = (W - g * cols) / 2, oy = (H - g * rows) / 2; let h = "";
+  for (let i = 0; i < n; i++) { const x = ox + (i % cols) * g + g / 2, y = oy + Math.floor(i / cols) * g + g / 2, col = i < c.learn ? "#7CBCFF" : i < n - 1 ? "#FFC531" : "#2BD18A";
+    h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(d / 2).toFixed(2)}" fill="${on ? col : "var(--st-off)"}"${on ? ` style="animation-delay:${Math.round(i / n * 700)}ms"` : ""}/>`; }
+  return `<svg class="dg${on ? " on" : ""}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${h}</svg>`;
+}
+function chStartView(id) {
+  setTop("#/", $t("chStartView.k08fmt")); setTab("home");
+  if (curLang !== "en" || chActive()) { replaceHash("#/"); return; }
+  document.body.classList.add("studying"); // 和设计稿一样不显示底部页签
+  let cur = Math.max(0, CH_LIST.findIndex(x => x.id === id));
+  const draw = roll => {
+    const D = CH_LIST[cur];
+    V().innerHTML = `<div class="ch-det ch-st"><div class="ich">${CH_LIST.map((x, i) => `<div class="icd${i === cur ? " on" : ""}" role="button" tabindex="0" data-i="${i}"><b>${esc(x.n)}</b><div class="iw"><span class="wn" data-n="${x.w}">${(roll && i === cur && !reduceMotion() ? 0 : x.w).toLocaleString()}</span><span class="wu">${$t("draw.k0jrbz")}</span></div><div class="wb"><i style="width:${Math.max(4, x.w / 100)}%"></i></div>${chDots(x, i === cur)}<div class="idl"><span>${$t("draw.k0iunu", { d: x.d })}</span>${$t("draw.k0ipcu", { min: x.min })}</div></div>`).join("")}</div>\n      <div class="card tl it"><div class="t">${esc(D.n)}</div><div class="itl"><div class="ist" style="--c:#7CBCFF">${$t("draw.k0im5h")}<span>${$t("draw.k1yeuq", { p: D.learn === 1 ? $t("draw.k0oqzw") : $t("draw.k1pi44", { learn: D.learn }), daily: D.daily })}</span></div><div class="ist" style="--c:#FFC531">${$t("draw.k0hu34")}<span>${$t("draw.k1ozw9", { p: D.learn + 1 === D.d ? $t("draw.k02u9h", { d: D.d }) : $t("draw.k1ofj0", { p: D.learn + 1, d: D.d }) })}</span></div><div class="ist" style="--c:#2BD18A">${$t("draw.k0ogul")}<span>${$t("draw.k0zzsp", { d: D.d })}</span></div></div></div>\n      <div class="ib"><button class="big" id="ch-go">${$t("draw.k1vqgy")}</button></div></div>`;
+    $$(".icd").forEach(e => { e.onclick = () => { const i = +e.dataset.i; if (i === cur) return; cur = i; try { navigator.vibrate?.(8); } catch {} draw(true); }; e.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); e.click(); } }; });
+    $("#ch-go").onclick = () => { sfx("click"); chStart(CH_LIST[cur].id); toast($t("onK.k06ff5")); goHome(); };
+    const el = $(".icd.on .wn");
+    if (roll && el && !reduceMotion()) { const n = +el.dataset.n, t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  };
+  draw(false);
 }
 // 挑战详情：天数大圆环、时间线、四格数字、学过的词掌握情况、放弃挑战
 async function chDetailView(g) {
@@ -2063,13 +2121,13 @@ async function homeView(g) {
   const sV = loadSess(VBK);
   const vbN = vbOn() ? vbLearnWords().length : 0;
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${searchBarHTML()}\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goReached() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goReached()}"><span class="go-set" id="go-set" role="button" tabindex="0" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: c.round })}">${c.round}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${searchBarHTML()}\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goStop() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goStop()}"><span class="go-set" id="go-set" role="button" tabindex="0" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: c.round })}">${c.round}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
   $("#go-learn").onclick = () => { location.hash = "#/learn/vb"; }; // 学习中卡：学「学习中」里的词（单词go 做错的词等）+ 到期复习
   if (none) { const el = $("#bk-none"); el.onclick = () => { location.hash = "#/lex"; }; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); } }; }
   else $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
   bindLangBtn(); htPress($("#lang-btn"));
-  $("#go-go").onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); sfx("click"); goSetSheet(); return; } if (goReached()) return; location.hash = "#/go"; };
-  $("#go-go").onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "go-go") { e.preventDefault(); if (!goReached()) location.hash = "#/go"; } };
+  $("#go-go").onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); sfx("click"); goSetSheet(); return; } if (goStop()) return; location.hash = "#/go"; };
+  $("#go-go").onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "go-go") { e.preventDefault(); if (!goStop()) location.hash = "#/go"; } };
   goRingBind(); bindSearchBar();
   if (chHome()) return;
   { const tx = $("#go-go .go-tx"); if (tx && !pbDoneHome()) tx.textContent = $t("homeView.k03o5u"); } // 第一次摸底做完前横条叫「摸底测试」（创始人 2026-12-18 10:39）
@@ -2658,7 +2716,10 @@ function openVtIntro() {
     track.style.transition = anim && !rm ? "transform .38s cubic-bezier(.2,.9,.3,1.05)" : "none"; track.style.transform = `translateX(${-idx * W}px)`;
     $$(".vti-slide", el).forEach((s, j) => s.classList.toggle("cur", j === idx)); $$(".vti-dots i", el).forEach((d, j) => d.classList.toggle("on", j === idx));
     $("#vi-prev", el).disabled = idx === 0; $("#vi-next", el).style.visibility = idx === N - 1 ? "hidden" : "visible";
-    AT.forEach(clearTimeout); AT = []; const sl = $$(".vti-slide", el); sl.forEach(x => x.classList.remove("go")); anims[idx]?.(sl[idx]);
+    AT.forEach(clearTimeout); AT = []; const sl = $$(".vti-slide", el), cur = idx; sl.forEach(x => x.classList.remove("go"));
+    // 等翻页滑动结束（380ms）再开始，先强制算一遍样式（同主页介绍卡，设计师 12-18：手机上第一遍只有声没动画）
+    sl[cur].querySelectorAll("*").forEach(e => getComputedStyle(e).transform); void sl[cur].offsetWidth;
+    if (anim && !rm) AT.push(setTimeout(() => { if (idx === cur) anims[cur]?.(sl[cur]); }, 380)); else anims[cur]?.(sl[cur]);
   };
   const turn = i => { if (i < 0 || i >= N || i === idx) return go(idx); go(i); pageSnd(); };
   let rel = null, closed = false;
@@ -3484,7 +3545,7 @@ const EXAM_STAGE = [["zk", "gk"], ["cet4", "ky"], ["cet6", "ielts", "toefl"], ["
 const stageHead = ([, a, b, , st]) => `<div class="section-title st-head"><span>${esc(st)}</span><span class="muted st-rng">${$t("top.k1qfrr", { p: ((a - 1) * 1000 + 1).toLocaleString(), p2: (b * 1000).toLocaleString() })}</span></div>`;
 function examStages(others, row) {
   const inStage = b => EXAM_STAGE.flat().some(t => b.id === "tag:" + t);
-  return FAM_STAGES.map((sg, i) => { const list = EXAM_STAGE[i].map(t => others.find(b => b.id === "tag:" + t)).filter(Boolean); return list.length ? `${stageHead(sg)}${list.map(row).join("")}` : ""; }).join("")
+  return FAM_STAGES.map((sg, i) => { const list = (EXAM_STAGE[i] || []).map(t => others.find(b => b.id === "tag:" + t)).filter(Boolean); return list.length ? `${stageHead(sg)}${list.map(row).join("")}` : ""; }).join("")
     + ((x => x.length ? `<div class="section-title">${$t("lexView.k1xvqk")}</div>${x.map(row).join("")}` : "")(others.filter(b => !inStage(b))));
 }
 async function lexView(g) {
@@ -4144,6 +4205,8 @@ const goDayFix = G => { if (G?.day && G.day.d === dayKey() && G.day.d !== goDayK
 const goDayOf = G => { goDayFix(G); const d = goDayKey(); if (G.day?.d !== d) G.day = { d, ws: [] }; return G.day; };
 const goTodayWords = () => { const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey()); goDayFix(G); return G?.day?.d === goDayKey() && G.owner === ownerKey() ? G.day.ws : []; };
 const goReached = () => goTodayWords().length >= goDaily();
+const GO_STOP = false; // 创始人 2026-12-18 13:21：达到每日新词后「学新词」变灰、停止出题，先取消（圆环照常计数）
+const goStop = () => GO_STOP && goReached();
 const goLearnedKey = () => lsKey("wg_golearned", curLang, ownerKey());
 const goLearnedToday = () => { const r = readLS(goLearnedKey()); return r.d === goDayKey() ? r.ws || [] : []; };
 const goLearnedAdd = w => { const ws = goLearnedToday(); if (!ws.includes(w)) writeLS(goLearnedKey(), { d: goDayKey(), ws: [...ws, w] }); };
@@ -4256,7 +4319,7 @@ function goNewGroup() {
 function goNextItem(bank) {
   const G = go, g = G.grp;
   if (pbOn()) { if (G.pb.pend != null) return null; } // 第一次摸底：不受每日新词数限制；有待结算的段先停
-  else if (goReached()) return null; // 今天的新词数够了：这一组到此结束，列清单后去精准学习
+  else if (goStop()) return null; // 今天的新词数够了：这一组到此结束，列清单后去精准学习
   if (g.i < g.items.length) return bank.by.get(g.items[g.i].w) || null;
   if (g.nNew >= GO_GRP) return null;
   for (let k = 0; k < 3 && (G.phase === "basic" || G.phase === "adv"); k++) { // 摸底：测验引擎出题；它停了就存结果、换下一步
@@ -4269,7 +4332,7 @@ function goNextItem(bank) {
   if (pbOn() && S.first.size >= PB_N()) { G.pb.st = 2; G.pb.pend = 2; return null; } // 满 200 题：结算三
   g.probeAt ||= GA.startGroup(S, G.r, g.nNew); // 这一组第几个新词测边界（过了最初 200 道题是 []：不再出边界题，创始人 2026-12-18）
   const bad = g.res.filter(r => !r[2] && r[1] !== 0 && r[1] !== 4).length; // 这一组的新词里已经有几个没答对
-  const x = GA.pick(S, { k: g.nNew, bad, probeAt: g.probeAt, maxRank: chActive()?.id === "y1" ? 10000 : 0 }, G.r);
+  const x = GA.pick(S, { k: g.nNew, bad, probeAt: g.probeAt }, G.r);
   if (!x) return null;
   g.items.push({ w: x.w, ...(x.probe ? { probe: 1 } : {}) }); return bank.by.get(x.w);
 }
@@ -4289,7 +4352,7 @@ async function goView(g) {
   if (pbOn()) { document.body.classList.add("studying"); if (go.pb.pend != null && !go.pb.page) { pbCalc(bank); goSave(); }
     if (go.pb.page) return go.pb.page[0] === "s" ? pbSettle() : pbList(); }
   if (go.grp?.done) { document.body.classList.add("studying"); return goSummary(); }
-  if (!pbOn() && goReached()) { toast($t("goView.k0yz97")); replaceHash("#/"); return; }
+  if (!pbOn() && goStop()) { toast($t("goView.k0yz97")); replaceHash("#/"); return; }
   if (!go.grp) goNewGroup();
   document.body.classList.add("studying");
   goShowItem();
@@ -4408,8 +4471,8 @@ const capPos = i => ((i + 0.5) / (CAPS.length - 0.5) * 100) + "%";
 const TIER_SC = [[$t("TIER_SC.k1e6nh"), "1.5～2", "12～33", "225～545"], ["4.5～5", "2～3", "24～57", "550～780"], ["4.5～5", "2.5～3", "34～57", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5.5", "3.5～4", "58～78", "785～940"], ["6～6.5", "4～4.5", "72～93", "785～940"], ["6.5～7", "4.5～5", "86～101", "785～940"], ["7", "5", "95～101", $t("TIER_SC.k09nu1")], ["7～7.5", "5～5.5", "95～109", $t("TIER_SC.k09nu1")], ["7.5～8", "5.5", "107～113", $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")]].map(([ielts, toeflN, toeflO, toeic]) => ({ ielts, toeflN, toeflO, toeic }));
 const EXAMS = [["ielts", $t("EXAMS.k10rzh")], ["toeflN", $t("EXAMS.k0jqjg")], ["toeflO", $t("EXAMS.k0daym")], ["toeic", $t("EXAMS.k0bjbx")]];
 const CN_EX = [["gk", $t("CN_EX.k1b52r")], ["cet4", $t("CN_EX.k07g0q")], ["cet6", $t("CN_EX.k1834r")], ["tem8", $t("CN_EX.k1id9w")]];
-const CN_LV = { gk: [1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], cet4: [0, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], cet6: [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3], tem8: [0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3] };
-const CN_TX = () => [$t("CN_TX.k1wtt4"), $t("CN_TX.k1n0zv"), $t("CN_TX.k1c79j"), $t("CN_TX.k1a62m")];
+const CN_LV = { gk: [0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet4: [0, 0, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet6: [0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4], tem8: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4] }; // 五档（规格第 7 节第 4 条）：按每档覆盖该考试大纲词族的比例 80/90/98/99%
+const CN_TX = () => [$t("CN_TX.k1wtt4"), $t("CN_TX.k1n0zv"), $t("CN_TX.k1c79j"), $t("CN_TX.k0pstt"), $t("CN_TX.k1a62m")];
 const LV_ROWS = () => [
   { k: "A", n: $t("LV_ROWS.k1oty7"), rg: "1～3,000", cn: $t("LV_ROWS.k17nra"), ielts: "4～5", toeflO: $t("LV_ROWS.k0bk4h"), toeflN: "1～2", toeic: $t("LV_ROWS.k1k5mg"), nat: $t("LV_ROWS.k0w1gf") },
   { k: "B", n: $t("LV_ROWS.k1qp2w"), rg: "3,001～6,000", cn: $t("LV_ROWS.k02swr"), ielts: "5～5.5", toeflO: "34～57", toeflN: "2.5～3", toeic: "550～780", nat: $t("LV_ROWS.k1i4nq") },
@@ -4533,11 +4596,11 @@ function pbList() {
   const count = () => { const n = L.filter(x => x.on).length; $("#pb-add").textContent = n ? $t("pbList.add", { n }) : $t("count.k0o8r0"); };
   capBind(card, c, draw); draw();
   $(".bl-list")?.addEventListener("click", e => { const r = e.target.closest(".rl-row"); if (!r) return; const x = L[+r.dataset.i]; x.on = !x.on; x.man = true; r.classList.toggle("on", x.on); count(); });
-  const done = later => { const ws = L.filter(x => x.on).map(x => x.w); for (const w of ws) if (!vocabCardOf(w) && !entry(w)?.virtual) addToVocabBook(w, true, true);
+  const done = later => { const ws = L.filter(x => x.on).map(x => x.w); const D = goDayOf(G); for (const w of ws) { if (!vocabCardOf(w) && !entry(w)?.virtual) addToVocabBook(w, true, true); if (!D.ws.includes(w)) D.ws.push(w); } // 摸底清单加入的词算进今日新词（创始人 2026-12-18 13:21）
     toast(ws.length ? $t("pbList.added", { n: ws.length }) : $t("done.k1x4yl"));
     P.ws[k] = []; P.page = null; P.pend = null; P.st = k + 1; if (k + 1 <= 2) P.a[k + 1] = s.q; if (k === 2) G.pb = { done: 1 };
     G.grp = null; goSave(); // 下一段从新的一组开始
-    if (later || (k === 2 && goReached())) { goHome(); return; }
+    if (later || (k === 2 && goStop())) { goHome(); return; }
     goNewGroup(); goSave(); goShowItem(); };
   $("#pb-add").onclick = () => done(false);
   $("#pb-later")?.addEventListener("click", () => done(true));
@@ -4548,35 +4611,62 @@ function pbList() {
 const PB_GUIDES = () => ({
   s: [[".pb-step", $t("PB_GUIDES.k1jp6o"), $t("PB_GUIDES.k1exl8")],
       [".pb-hero", $t("PB_GUIDES.k1nyjb"), $t("PB_GUIDES.k1grld")],
+      [".pb-hero", $t("PB_GUIDES.k0hbxx"), $t("PB_GUIDES.k0lye5")], // 她 12-18 11:41 加，12:08 给定文字
       [".pb-hero", $t("PB_GUIDES.k1i2vj"), $t("PB_GUIDES.k1ihvl")]],
   l: [[".bl-h", $t("PB_GUIDES.k071qm"), $t("PB_GUIDES.k01322")],
       [".cap-card", $t("PB_GUIDES.k0paw7"), $t("PB_GUIDES.k0t8qf")],
-      [".cap-card .cap-slw", $t("PB_GUIDES.k1grcm"), () => [`<table class="gd-lv fx">${LV_COLS}${lvHead()}<tbody>${lvRows(LV_ROWS().slice(0, 2))}</tbody></table>`, `<table class="gd-lv fx">${LV_COLS}<tbody>${lvRows(LV_ROWS().slice(2))}</tbody></table>`], true],
+      [".cap-card .cap-slw", $t("PB_GUIDES.k1grcm"), () => `<table class="gd-lv fx">${LV_COLS}${lvHead()}<tbody>${lvRows(LV_ROWS())}</tbody></table>`, true], // 她 11:43：不再上下分开，滑条下面一张表
       [".study-nav", $t("PB_GUIDES.k1gzpb"), $t("PB_GUIDES.k0vd5q")]] });
+// 引导浮现音（规格第 7 节第 5 条，A 套）：带通噪声往上 + 落定一声小铃，增益 0.68；音量跟设置、后台不出声
+function pbGdIn() {
+  try {
+    if (document.hidden) return; const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext; if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => { if (!sfxLim) { sfxLim = audioCtx.createDynamicsCompressor(); sfxLim.threshold.value = -6; sfxLim.knee.value = 6; sfxLim.ratio.value = 12; sfxLim.attack.value = 0.002; sfxLim.release.value = 0.12; sfxLim.connect(audioCtx.destination); }
+      const out = audioCtx.createGain(); out.gain.value = vol * 0.68; out.connect(sfxLim); hiNz(audioCtx, out, "bandpass", 1300, 1.2, 0, 0.30, 0.11, 2800, 0.12); hiBell(audioCtx, out, 1568, 0.26, 0.32, 0.12); (window.__hiSnd ||= []).push("gdIn"); };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 function pbGuide(t) {
   const P = go.pb, GD = PB_GUIDES()[t]; P.gd[t] = 1; goSave();
-  let k = 0; const g = document.createElement("div"); g.className = "gd";
-  g.innerHTML = `<div class="hole"></div><div class="tip"><h4></h4><p></p><div class="ft"><div class="dots">${GD.map(() => "<i></i>").join("")}</div><div class="bt"><button class="skip">${$t("pbGuide.k0gce9")}</button><button class="nx big">${$t("pbGuide.k04nmr")}</button></div></div></div><div class="tip tip2" hidden><p></p></div>`;
+  let k = 0; const g = document.createElement("div"); g.className = "gd gd-pre";
+  g.innerHTML = `<div class="hole"></div><div class="tip"><h4></h4><p></p><div class="ft"><div class="dots">${GD.map(() => "<i></i>").join("")}</div><div class="bt"><button class="skip">${$t("pbGuide.k0gce9")}</button><button class="pv">${$t("pbGuide.k0iorj")}</button><button class="nx big">${$t("pbGuide.k04nmr")}</button></div></div></div><div class="tip tip2" hidden><p></p></div>`;
   document.body.appendChild(g); document.body.classList.add("gd-on");
-  const stop = e => { if (!e.target.closest(".tip button")) { e.preventDefault(); e.stopPropagation(); } };
+  const stop = e => { if (!e.target.closest(".tip button, .gd-tap")) { e.preventDefault(); e.stopPropagation(); } };
   ["click", "pointerdown", "touchmove", "wheel"].forEach(ty => g.addEventListener(ty, stop, { passive: false }));
-  const end = () => { g.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", end); };
-  addEventListener("hashchange", end);
-  const show = () => { const [sel, h, p, isH] = GD[k], el = $(sel); if (!el) return end(); el.scrollIntoView({ block: "center", behavior: "instant" }); $$(".cap-body").forEach(b => b.scrollTop = 0);
+  const close = () => { g.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", close); };
+  addEventListener("hashchange", close);
+  // 结算引导结束（知道了或跳过）后不关遮罩：亮框滑到底部「看答错的词」，说明卡挪到按钮上方；点亮框里的按钮进清单（她 12:06）
+  const end = () => { const b = $("#pb-next"); if (t !== "s" || !b) return close();
+    const r = b.getBoundingClientRect(), pad = 6, hole = $(".hole", g), tip = $(".tip", g);
+    $(".tip2", g).hidden = true; tip.classList.remove("wide"); tip.style.transition = "opacity 140ms"; tip.style.opacity = 0;
+    hole.classList.add("pulse"); Object.assign(hole.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px", borderRadius: (r.height / 2 + pad) + "px" });
+    pbGdIn();
+    setTimeout(() => { $("h4", tip).textContent = $t("end.k05o9g"); const p = $("p", tip); p.hidden = false; p.textContent = $t("end.k1gcmj"); $(".ft", tip).hidden = true;
+      tip.style.top = Math.max(10, r.top - pad - 14 - tip.offsetHeight) + "px"; tip.style.transition = ""; tip.style.opacity = 1; }, 300);
+    const tap = document.createElement("button"); tap.className = "gd-tap"; tap.setAttribute("aria-label", b.textContent);
+    Object.assign(tap.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+    g.appendChild(tap); tap.onclick = () => { close(); b.click(); }; };
+  let first = true; // 第一次出现：遮罩渐暗、亮框从外圈收拢、说明卡上浮淡入，配浮现音；之后步骤切换照旧滑动、不响
+  const show = () => { const [sel, h, p, isH] = GD[k], el = $(sel); if (!el) return close(); el.scrollIntoView({ block: "center", behavior: "instant" }); $$(".cap-body").forEach(b => b.scrollTop = 0);
     setTimeout(() => { const r = el.getBoundingClientRect(), pad = 6, px = sel.includes("cap-slw") ? 14 : 6, H = innerHeight, hole = $(".hole", g);
-      Object.assign(hole.style, { left: r.left - px + "px", top: r.top - pad + "px", width: r.width + px * 2 + "px", height: r.height + pad * 2 + "px" });
+      const tgt = { left: r.left - px + "px", top: r.top - pad + "px", width: r.width + px * 2 + "px", height: r.height + pad * 2 + "px" };
+      if (first && !reduceMotion()) { const E = 28; Object.assign(hole.style, { transition: "none", left: r.left - px - E + "px", top: r.top - pad - E + "px", width: r.width + (px + E) * 2 + "px", height: r.height + (pad + E) * 2 + "px" }); void hole.offsetWidth; hole.style.transition = ""; }
+      Object.assign(hole.style, tgt);
       let pv = typeof p === "function" ? p() : p; const tip = $(".tip", g), tip2 = $(".tip2", g), ft = $(".ft", g), split = Array.isArray(pv);
       tip2.hidden = !split; (split ? tip2 : tip).appendChild(ft); if (split) { $("p", tip2).innerHTML = pv[1]; pv = pv[0]; }
       $("h4", g).textContent = h; if (isH) $("p", tip).innerHTML = pv; else $("p", tip).textContent = pv; $("p", tip).hidden = !pv; tip2.classList.toggle("wide", split); tip.classList.toggle("wide", !!isH);
-      $$(".dots i", g).forEach((d, i) => d.classList.toggle("on", i === k)); $(".nx", g).textContent = k === GD.length - 1 ? $t("show.k15pls") : $t("show.k04nmr"); $(".skip", g).style.visibility = k === GD.length - 1 ? "hidden" : "";
+      $$(".dots i", g).forEach((d, i) => d.classList.toggle("on", i === k)); $(".nx", g).textContent = k === GD.length - 1 ? $t("show.k15pls") : $t("show.k04nmr"); $(".skip", g).style.visibility = k === GD.length - 1 ? "hidden" : ""; $(".pv", g).hidden = k === 0;
       const th = tip.offsetHeight;
       if (split) { tip.style.top = Math.max(10, r.top - pad - 10 - th) + "px"; tip2.style.top = (r.bottom + pad + 10) + "px"; }
       else if (r.bottom + 14 + th < H - 10) tip.style.top = r.bottom + 14 + "px";
       else if (r.top - 14 - th > 10) tip.style.top = r.top - 14 - th + "px";
-      else { scrollBy(0, r.top - Math.max(70, H - th - 24 - r.height - pad)); const r2 = el.getBoundingClientRect(); hole.style.top = r2.top - pad + "px"; tip.style.top = r2.bottom + 14 + "px"; } }, 30); };
+      else { scrollBy(0, r.top - Math.max(70, H - th - 24 - r.height - pad)); const r2 = el.getBoundingClientRect(); hole.style.top = r2.top - pad + "px"; tip.style.top = Math.max(10, Math.min(r2.bottom + 14, H - th - 10)) + "px"; } // 矮屏：贴底放，可以盖住亮框下沿，不出屏
+      if (first) { first = false; requestAnimationFrame(() => { g.classList.remove("gd-pre"); g.classList.add("gd-in"); pbGdIn(); }); } }, 30); };
   $(".nx", g).onclick = () => { if (++k >= GD.length) return end(); show(); };
   $(".skip", g).onclick = end;
-  g.addEventListener("click", e => { lvDDClick(e, g, () => { const v = GD[k][2]; if (typeof v !== "function") return; const x = v(); $(".tip p", g).innerHTML = x[0]; $(".tip2 p", g).innerHTML = x[1]; }); }, true);
+  $(".pv", g).onclick = () => { if (k > 0) { k--; show(); } };
+  g.addEventListener("click", e => { lvDDClick(e, g, () => { const v = GD[k][2]; if (typeof v !== "function") return; $(".tip p", g).innerHTML = v(); }); }, true);
   show();
 }
 // 以后每组的清单：右上「上限 C2 ›」胶囊 → 词频上限弹层；关掉弹层后这一组的错词重新筛
@@ -4605,6 +4695,40 @@ const HI_PAGES = () => [
   { h: $t("HI_PAGES.k1eork"), vt: "hon", p: $t("HI_PAGES.k1vgzm") },
   { h: $t("HI_PAGES.k0mzv9"), p: $t("HI_PAGES.k1keoz"), art: `<div class="a2"><div class="rows"><div class="rw y">basic<i>✓</i></div><div class="rw n">doubt<i>✕</i></div><div class="rw y">moon<i>✓</i></div></div><div class="box">${$t("HI_PAGES.k1emap")}<b><span>12</span></b></div></div>` },
   { h: $t("HI_PAGES.k0oxkd"), p: $t("HI_PAGES.k1xsvc"), art: `<div class="a3"><div class="top"><em>✓</em><em>✓</em><em>✓</em><small>${$t("HI_PAGES.k1y83y")}</small></div><div class="line">${[1, 2, 4, 7, 15, 30].map((d, i) => `<div class="nd${i === 5 ? " end" : ""}"><i>${i === 5 ? "✓" : ""}</i><span>${d === 30 ? $t("hiPages.d30") : d}</span></div>`).join("")}</div></div>` }];
+// 介绍卡插图动画的音效（创始人 2026-12-18 12:02：用方案 A 清脆，每次动画都出声）：动画音，算 #128「只在学习结果出声」的例外。
+// 合成函数、参数和各音增益照抄设计师试玩页（主体都在 400Hz 以上）；音量跟 App 设置走，切到后台不出声
+const hiOsc = (c, o, type, f, at, dur, peak, att = 0.003, f2) => { const t = c.currentTime + 0.01 + at, v = c.createOscillator(), g = c.createGain(); v.type = type; v.frequency.setValueAtTime(f, t); if (f2) v.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); v.connect(g); g.connect(o); v.start(t); v.stop(t + dur + 0.02); };
+const hiNz = (c, o, ft, f, q, at, dur, peak, f2, att = 0.002) => { const t = c.currentTime + 0.01 + at, len = Math.ceil(c.sampleRate * (dur + 0.02)), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const n = c.createBufferSource(); n.buffer = b; const fl = c.createBiquadFilter(); fl.type = ft; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(fl); fl.connect(g); g.connect(o); n.start(t); n.stop(t + dur + 0.02); };
+const hiWood = (c, o, f, at, pk) => { hiOsc(c, o, "sine", f, at, 0.05, pk, 0.001); hiOsc(c, o, "sine", f * 1.58, at, 0.03, pk * 0.5, 0.001); hiNz(c, o, "bandpass", f * 1.2, 4, at, 0.012, pk * 0.4); };
+const hiBell = (c, o, f, at, dur, pk) => { hiOsc(c, o, "sine", f, at, dur, pk, 0.002); hiOsc(c, o, "sine", f * 2.76, at, dur * 0.45, pk * 0.4, 0.001); hiOsc(c, o, "sine", f * 5.4, at, dur * 0.2, pk * 0.18, 0.001); };
+const hiPip = (c, o, f, at, pk, dur = 0.06) => hiOsc(c, o, "sine", f, at, dur, pk, 0.002);
+const HI_SX = {
+  slide: (c, o) => { hiNz(c, o, "bandpass", 1800, 1.6, 0, 0.32, 0.10, 3200, 0.08); hiWood(c, o, 1568, 0.3, 0.16); },
+  tap: (c, o) => { hiNz(c, o, "bandpass", 4200, 1.4, 0, 0.022, 0.4); },
+  ok: (c, o) => { [784, 988, 1175, 1568].forEach((f, i) => hiOsc(c, o, "triangle", f, i * 0.08, i === 3 ? 0.32 : 0.09, 0.2, 0.008)); },
+  pop: (c, o) => { hiWood(c, o, 1100, 0, 0.22); [1568, 1760, 2093, 2349].forEach((f, i) => hiBell(c, o, f, 0.12 + i * 0.07, 0.35, 0.07)); },
+  blip: (c, o, i) => { hiPip(c, o, [1318, 1568, 1864][i] || 1318, 0, 0.1, 0.045); },
+  think: (c, o) => { hiOsc(c, o, "sine", 900, 0, 0.12, 0.16, 0.004, 1500); },
+  cross: (c, o) => { hiNz(c, o, "bandpass", 2600, 2, 0, 0.14, 0.22, 3400, 0.01); hiNz(c, o, "bandpass", 2600, 2, 0.18, 0.14, 0.22, 3400, 0.01); },
+  circle: (c, o) => { hiNz(c, o, "bandpass", 2000, 1.8, 0, 0.5, 0.16, 3800, 0.04); hiPip(c, o, 1568, 0.48, 0.1, 0.12); },
+  fly: (c, o) => { hiNz(c, o, "bandpass", 1400, 1.4, 0, 0.36, 0.12, 3000, 0.1); },
+  plop: (c, o) => { hiOsc(c, o, "sine", 1400, 0, 0.09, 0.2, 0.002, 760); hiWood(c, o, 1320, 0.02, 0.1); },
+  check: (c, o, i) => { hiWood(c, o, [1318, 1568, 1760][i] || 1318, 0, 0.2); },
+  node: (c, o, i) => { hiPip(c, o, 1046 + i * 120, 0, 0.09, 0.05); },
+  morph: (c, o) => { hiNz(c, o, "bandpass", 2400, 1.2, 0, 0.34, 0.12, 1200, 0.06); hiWood(c, o, 1318, 0.36, 0.14); },
+  done: (c, o) => { [1568, 2093, 3136].forEach((f, i) => hiBell(c, o, f, i * 0.09, i === 2 ? 0.9 : 0.4, 0.13)); } };
+const HI_EG = { morph: 1.35, slide: 1.23, tap: 2.09, ok: 0.77, pop: 0.86, blip: 1.46, think: 0.78, cross: 2.34, circle: 1.29, fly: 2.88, plop: 0.69, check: 0.97, node: 1.46, done: 0.68 };
+function hiSnd(ev, i) {
+  try {
+    if (document.hidden) return; const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext; if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => { if (!sfxLim) { sfxLim = audioCtx.createDynamicsCompressor(); sfxLim.threshold.value = -6; sfxLim.knee.value = 6; sfxLim.ratio.value = 12; sfxLim.attack.value = 0.002; sfxLim.release.value = 0.12; sfxLim.connect(audioCtx.destination); }
+      const out = audioCtx.createGain(); out.gain.value = vol * HI_EG[ev]; out.connect(sfxLim); HI_SX[ev](audioCtx, out, i); (window.__hiSnd ||= []).push(ev); };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 function homeIntroCheck() {
   if (curLang !== "en" || needOnboard() || pbDoneHome() || readLS(hiKey()).done || !$("#go-go")) return;
   writeLS(hiKey(), { done: 1, at: Date.now() });
@@ -4619,22 +4743,32 @@ function homeIntro() {
   document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
   const tr = $(".it-track", m), vp = $(".it-vp", m), pgs = $$(".it-pg", m); let k = 0;
   const T = (f, ms) => tmr.push(setTimeout(f, ms));
-  const anim = () => { clearT(); const el = pgs[k], kind = PG[k].vt || ["a1", "", "", "", "a2", "a3"][k], q = s => $(s, el), qa = s => $$(s, el);
+  let first = true, flyOff = null;
+  const anim = () => { clearT(); if (flyOff) flyOff(); const el = pgs[k], kind = PG[k].vt || ["a1", "", "", "", "a2", "a3"][k], q = s => $(s, el), qa = s => $$(s, el), S = hiSnd;
     if (reduceMotion()) return;
+    // 等翻页滑动结束（380ms）再开始，先强制算一遍样式，过渡才有起点（她 11:52：手机上第一遍只有声没动画）
+    const D = first ? 0 : 380; first = false; qa("*").forEach(e => getComputedStyle(e).transform); void el.offsetWidth;
+    const T = (f, ms) => tmr.push(setTimeout(f, ms + D));
     if (kind === "q1") { const once = () => { const f = q(".finger"), ok = q("[data-ok]"); if (!f) return; ok.classList.remove("ok"); f.style.transition = "none"; f.style.left = "70%"; f.style.top = "120%";
-      T(() => { f.style.transition = ""; f.style.left = "76%"; f.style.top = "40%"; }, 500); T(() => f.classList.add("tap"), 1300); T(() => { f.classList.remove("tap"); ok.classList.add("ok"); }, 1450); T(() => { f.style.top = "120%"; }, 2300); T(once, 4200); }; once(); }
-    else if (kind === "fam") { const box = q(".vx .vti-ill"); const once = () => { T(() => box.classList.add("go"), 250); T(() => box.classList.remove("go"), 4200); T(once, 4800); }; once(); }
+      T(() => { f.style.transition = ""; f.style.left = "76%"; f.style.top = "40%"; }, 500); T(() => { f.classList.add("tap"); S("tap"); }, 1300); T(() => { f.classList.remove("tap"); ok.classList.add("ok"); S("ok"); }, 1450); T(() => { f.style.top = "120%"; }, 2300); T(once, 4200); }; once(); }
+    else if (kind === "fam") { const box = q(".vx .vti-ill"); box.classList.remove("go"); void box.offsetWidth; const once = () => { T(() => { box.classList.add("go"); S("pop"); }, 250); T(() => box.classList.remove("go"), 4200); T(once, 4800); }; once(); } // 看过再滑回来也重播
     else if (kind === "hon") { const once = () => { const th = q(".think"), dots = qa(".td i"), x = q(".x path"), c = q(".c path");
       [x, c].forEach(p => { p.style.transition = "none"; p.style.strokeDashoffset = 260; }); th.style.opacity = 0; th.style.transform = "scale(.6)"; dots.forEach(d => { d.style.opacity = 0; });
-      dots.forEach((d, j) => T(() => { d.style.opacity = 1; }, 400 + j * 220)); T(() => { th.style.opacity = 1; th.style.transform = "none"; }, 1100);
-      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; }, 2000); T(() => { c.style.strokeDashoffset = 0; }, 2800); T(once, 6000); }; once(); }
-    else if (kind === "a1") { const seq = [[30, 22, 41, 6300], [18, 40, 36, 5100], [33, 14, 40, 5650], [30, 22, 41, 6300]]; let i = 0;
-      tmr.push(setInterval(() => { const [l, w, mk, n] = seq[i++ % seq.length]; q(".rng").style.left = l + "%"; q(".rng").style.width = w + "%"; q(".mk").style.left = mk + "%"; q(".num").textContent = n.toLocaleString(); }, 1500)); }
-    else if (kind === "a2") { let n = 12; tmr.push(setInterval(() => { const s = q(".box b span"); if (s) s.textContent = n = n >= 15 ? 12 : n + 1; }, 3200)); }
-    else if (kind === "a3") { let t = 0; const run = () => { qa(".top em").forEach((e, i) => e.classList.toggle("on", t > i)); qa(".nd").forEach((e, i) => e.classList.toggle("on", t > 3 + i)); t = t >= 11 ? 0 : t + 1; }; run(); tmr.push(setInterval(run, 450)); } };
+      dots.forEach((d, j) => T(() => { d.style.opacity = 1; S("blip", j); }, 400 + j * 220)); T(() => { th.style.opacity = 1; th.style.transform = "none"; S("think"); }, 1100);
+      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; S("cross"); }, 2000); T(() => { c.style.strokeDashoffset = 0; S("circle"); }, 2800); T(once, 6000); }; once(); }
+    else if (kind === "a1") { const seq = [[18, 40, 36, 5100], [33, 14, 40, 5650], [30, 22, 41, 6300]]; let i = 0; // 从 6300 起步，依次 5100 → 5650 → 6300（她 11:50：去掉重复的 6300 格）
+      q(".rng").style.left = "30%"; q(".rng").style.width = "22%"; q(".mk").style.left = "41%"; q(".num").textContent = (6300).toLocaleString();
+      T(() => tmr.push(setInterval(() => { const [l, w, mk, n] = seq[i++ % seq.length]; S("slide"); q(".rng").style.left = l + "%"; q(".rng").style.width = w + "%"; q(".mk").style.left = mk + "%"; q(".num").textContent = n.toLocaleString(); }, 1500)), 0); }
+    else if (kind === "a2") { const rw = q(".rw.n"), bx = q(".box b span");
+      const cyc = () => { tmr.push(setTimeout(() => S("fly"), 960)); tmr.push(setTimeout(() => S("plop"), 1790)); };
+      rw.style.animation = "none"; bx.style.animation = "none";
+      T(() => { rw.style.animation = ""; bx.style.animation = ""; rw.addEventListener("animationiteration", cyc); flyOff = () => { rw.removeEventListener("animationiteration", cyc); flyOff = null; }; cyc(); }, 0);
+      let n = 12; tmr.push(setInterval(() => { if (bx) bx.textContent = n = n >= 15 ? 12 : n + 1; }, 3200)); }
+    else if (kind === "a3") { let t = 0; const run = () => { qa(".top em").forEach((e, i) => { if (t === i + 1) S("check", i); e.classList.toggle("on", t > i); }); qa(".nd").forEach((e, i) => { if (t === 4 + i) S(i === 5 ? "done" : "node", i); e.classList.toggle("on", t > 3 + i); }); t = t >= 11 ? 0 : t + 1; };
+      T(() => { run(); tmr.push(setInterval(run, 450)); }, 0); } };
   const show = () => { tr.style.transform = `translateX(${-k * 100}%)`; $$(".dots i", m).forEach((d, i) => d.classList.toggle("on", i === k)); $(".nx", m).textContent = k === PG.length - 1 ? $t("show.k09jqa") : $t("show.k04nmr"); anim(); };
-  const close = () => { clearT(); m.classList.remove("on"); removeEventListener("hashchange", bail); setTimeout(() => { m.remove(); if (view.name === "home" && $("#go-go")) homeFocusGo(); else document.body.classList.remove("gd-on"); }, 250); };
-  const bail = () => { clearT(); m.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); };
+  const close = () => { clearT(); if (flyOff) flyOff(); removeEventListener("hashchange", bail); if (view.name === "home" && $("#go-go")) homeFocusGo(m); else { m.remove(); document.body.classList.remove("gd-on"); } }; // 卡片直接变形成聚焦气泡（她 11:58）
+  const bail = () => { clearT(); if (flyOff) flyOff(); m.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); };
   addEventListener("hashchange", bail);
   $(".nx", m).onclick = () => { if (k < PG.length - 1) { k++; show(); } else close(); };
   $(".skip", m).onclick = close;
@@ -4645,13 +4779,31 @@ function homeIntro() {
   show();
 }
 // 聚焦「摸底测试」：挖洞 + 下方气泡；点洞里的按钮或「开始摸底」进摸底，「以后再说」留在主页
-function homeFocusGo() {
+function homeFocusGo(m) {
   const b = $("#go-go"); b.scrollIntoView({ block: "center", behavior: "instant" });
-  const r = b.getBoundingClientRect(), pad = 6, g = document.createElement("div"); g.className = "gf";
+  const r = b.getBoundingClientRect(), pad = 6, EASE = "cubic-bezier(.2,.8,.2,1)", DUR = 420, g = document.createElement("div"); g.className = "gf";
   g.innerHTML = `<div class="hole"></div><div class="tap"></div><div class="tip"><h4>${$t("homeFocusGo.k1sde9")}</h4><p>${$t("homeFocusGo.k1m498")}</p><div class="ft"><button class="skip">${$t("homeFocusGo.k0cots")}</button><button class="nx big">${$t("homeFocusGo.k1qjr5")}</button></div></div>`;
   document.body.appendChild(g); document.body.classList.add("gd-on");
-  for (const el of [$(".hole", g), $(".tap", g)]) Object.assign(el.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
-  $(".tip", g).style.top = r.bottom + pad + 14 + "px";
+  const h = $(".hole", g), tp = $(".tap", g), tip = $(".tip", g), to = { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" };
+  Object.assign(tp.style, to); tip.style.top = r.bottom + pad + 14 + "px";
+  const box = m && $(".it-box", m);
+  if (box && !reduceMotion()) { // 洞从卡片的框收拢到按钮；一块和卡片同色同圆角的底板真实地改位置和大小变成气泡；卡片的字 120ms 淡出（她 11:58，规格第 7 节）
+    const br = box.getBoundingClientRect(), tr = tip.getBoundingClientRect(), cs = getComputedStyle(tip), bs = getComputedStyle(box);
+    h.style.transition = "none"; Object.assign(h.style, { left: br.left + "px", top: br.top + "px", width: br.width + "px", height: br.height + "px", borderRadius: bs.borderRadius });
+    h.classList.add("still"); tip.style.transition = "none"; tip.style.opacity = 0;
+    const gh = document.createElement("div"); gh.className = "gf-ghost";
+    Object.assign(gh.style, { left: br.left + "px", top: br.top + "px", width: br.width + "px", height: br.height + "px", background: bs.backgroundColor, borderRadius: bs.borderRadius, boxShadow: bs.boxShadow });
+    g.insertBefore(gh, tip);
+    m.style.transition = "opacity 120ms"; m.style.opacity = 0; setTimeout(() => m.remove(), 130);
+    void gh.offsetWidth;
+    requestAnimationFrame(() => {
+      h.style.transition = `all ${DUR}ms ${EASE}`; Object.assign(h.style, to, { borderRadius: "22px" });
+      gh.style.transition = `left ${DUR}ms ${EASE}, top ${DUR}ms ${EASE}, width ${DUR}ms ${EASE}, height ${DUR}ms ${EASE}, border-radius ${DUR}ms ${EASE}, background-color ${DUR}ms`;
+      Object.assign(gh.style, { left: tr.left + "px", top: tr.top + "px", width: tr.width + "px", height: tr.height + "px", borderRadius: cs.borderRadius, background: cs.backgroundColor });
+      hiSnd("morph"); });
+    setTimeout(() => { tip.style.transition = "opacity 160ms"; tip.style.opacity = 1; h.classList.remove("still"); }, DUR - 100);
+    setTimeout(() => gh.remove(), DUR + 80);
+  } else { m?.remove(); Object.assign(h.style, to); }
   const stop = e => { if (!e.target.closest(".tip button, .tap")) { e.preventDefault(); e.stopPropagation(); } };
   ["pointerdown", "touchmove", "wheel"].forEach(t => g.addEventListener(t, stop, { passive: false }));
   const end = start => { g.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); if (start) location.hash = "#/go"; };
@@ -4676,7 +4828,7 @@ function goSummary() {
   V().innerHTML = `<div class="done-num go-score"><div class="go-frac"><b class="go-ok">${ok}</b><span class="go-sl">/</span><span class="go-all">${g.res.length}</span></div><span class="muted">${$t("goSummary.k10iej", { no: g.no })}</span></div>\n    ${rm ? `<div class="card go-rm"><div>${$t("goSummary.k1v3k5", { p: est.est.toLocaleString() })}</div><button id="go-rm" class="secondary" style="width:100%;margin-top:10px">${$t("goSummary.k0jfkn")}</button></div>` : ""}\n    <div class="gh-row"><div class="go-bad-h muted">${bad.length ? $t("goSummary.k1ote3", { length: bad.length }) : ""}</div>${capC ? `<button class="cap-chip ${capC.on ? "" : "off"}" id="cap-chip">${capC.on ? $t("goSummary.cap", { t: CAPS[capC.i][0] }) : $t("goSummary.k0jsto")}<svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ""}</div>
     ${bad.length ? `<div class="card rl-card go-list">${bad.map((w, i) => `<div class="rl-row go-sw" role="button" tabindex="0" data-k="${esc(w)}"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(w)}</b>${famTag(w)}</span><span class="rl-s muted">${esc(listMean(w))}</span><button class="go-x" aria-label="${$t("goSummary.k0xc1d")}"><span class="go-xb">${ICON.goX}</span></button></div>`).join("")}</div>` : ov.length ? "" : `<div class="card center">${$t("goSummary.k05iof")}</div>`}
     ${ov.length ? `<div class="ov-line" id="ov-line">${$t("goSummary.ov", { n: ov.length })} ${IC_DN}</div><div class="card rl-card go-list ov-list" id="ov-list" hidden>${ov.map(w => `<div class="rl-row" data-w="${esc(w)}"><span class="go-i">·</span><span class="rl-w"><b>${headHTML(w)}</b>${famTag(w)}</span><span class="rl-s muted">${esc(listMean(w))}</span><button class="ov-add" aria-label="${$t("goSummary.k1s2t8")}">${IC_PLUS}</button></div>`).join("")}</div>` : ""}\n    <div class="nav-space"></div>
-    <div class="study-nav rl-nav"><button id="go-next" class="big">${goReached() ? $t("goSummary.k04nmr") : $t("goSummary.k0vcbb")}</button></div>`;
+    <div class="study-nav rl-nav"><button id="go-next" class="big">${goStop() ? $t("goSummary.k04nmr") : $t("goSummary.k0vcbb")}</button></div>`;
   doneBurst($(".done-num"), ok); // 只数绿色的答对数
   // 错词右边 ×：点一下变成方框 ×，再点一下移出学习中、不看它的卡；往左滑也直接移出（创始人 2026-12-17）
   const drop = r => { const w = r.dataset.k; remove(vocabCardsOf(w).map(c => c.id)); goUncount(w); const k = bad.indexOf(w); if (k >= 0) bad.splice(k, 1);
@@ -4723,7 +4875,7 @@ function goSummary() {
   // 只留「继续」（创始人 2026-12-17）：有错词先逐张看单词卡（右上角可跳过），再进下一组；要结束点左上角返回 → 错题清单
   // 「继续」直接进下一组，不再看错词卡；今天的新词数够了是「下一步」→ 精准学习（创始人 2026-12-18）
   $("#go-next").onclick = () => { sfx("click"); V().onclick = null;
-    if (goReached()) { G.grp = null; G.endW = {}; goSave(); sess = null; location.hash = "#/learn/vb"; } else nextGrp(); };
+    if (goStop()) { G.grp = null; G.endW = {}; goSave(); sess = null; location.hash = "#/learn/vb"; } else nextGrp(); };
   goBackToEnd();
   // 超出上限的词：展开列表，＋ 单独加入；上限弹层关掉后这一组的错词重新筛（上限以内的加进学习中，超出的而且是这一组刚加的移出）
   const addW = w => { addToVocabBook(w, true, true); G.endW ||= {}; G.endW[w] = 1; const D = goDayOf(G); if (!D.ws.includes(w)) D.ws.push(w); if (G.ovW) delete G.ovW[w]; };
@@ -4998,7 +5150,7 @@ async function route() {
   stampNav();
   if (location.hash !== view.at) { view.from = view.at; view.at = location.hash; } // 上一个页面：完整卡片的返回按钮用（同一页重画时不改）
   document.body.classList.remove("ch-fix");
-  if (!study && name !== "test" && name !== "brush" && name !== "go" && name !== "vbcards" && name !== "chalq" && !(name === "chal" && arg === "result")) document.body.classList.remove("studying");
+  if (!study && name !== "test" && name !== "brush" && name !== "go" && name !== "vbcards" && name !== "chalq" && !(name === "chal" && (arg === "result" || arg.startsWith("start/")))) document.body.classList.remove("studying");
   if (view.name === "learn" && !study) { try { speechSynthesis.cancel(); } catch {} }
   if (view.name === "test" && name !== "test") test = null;
   if (view.name === "book" && name !== "book") view.filter = null;
@@ -5026,7 +5178,7 @@ async function route() {
       case "brush": await brushView(g); break;
       case "go": await goView(g); break;
       case "vbcards": await vbCardsView(g); break;
-      case "chal": if (arg === "result") chResultView(); else await chDetailView(g); break;
+      case "chal": if (arg === "result") chResultView(); else if (arg.startsWith("start/")) chStartView(arg.slice(6)); else await chDetailView(g); break;
       case "chalq": await chQuizView(g); break;
       case "hello": if (await needDict(g)) { onb.pick = arg === "pick"; if (onb.pick) { onb.a = null; onb.step = 0; } if (onb.pick || needOnboard()) onbView(g); else replaceHash("#/"); } break; // #/hello/pick：主页左上角语言按钮回到欢迎页选语言（#121）
       case "settings": await settingsView(g, arg); break;

@@ -1705,3 +1705,63 @@ html[data-theme="dark"] .ct-dd{background:rgba(11,31,77,.12)}
 .it-src{font-size:11px;color:var(--muted);opacity:.8;margin-top:8px}
 .it-art{height:172px}
 .it-art{height:184px}
+/* 介绍卡收拢成聚焦气泡（规格第 7 节）：收拢期间洞的白线脉冲先停 */
+.gf .hole.still:after{animation:none;opacity:0}
+.gf-ghost{position:fixed;pointer-events:none}
+/* 第一次摸底引导第二批（规格第 7 节）：浮现动画、上一步、结算引导结束后聚焦底部按钮 */
+.gd .hole{transition:left .42s cubic-bezier(.2,.8,.2,1),top .42s cubic-bezier(.2,.8,.2,1),width .42s cubic-bezier(.2,.8,.2,1),height .42s cubic-bezier(.2,.8,.2,1),box-shadow .26s ease-out}
+.gd.gd-pre .hole{box-shadow:0 0 0 9999px rgba(0,20,60,0)}
+.gd.gd-pre .tip{opacity:0;transform:translateY(12px) scale(.97)}
+.gd .tip{transform-origin:50% 0;transition:top .35s cubic-bezier(.2,.8,.2,1),opacity .32s ease-out .12s,transform .32s cubic-bezier(.2,.8,.2,1) .12s}
+.gd.gd-in .tip{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.gd .hole,.gd .tip{transition:opacity .2s,box-shadow .2s}.gd.gd-pre .tip{transform:none}}
+.gd .tip .pv{min-height:38px;height:38px;padding:0 14px;border-radius:19px;font-size:14px;font-weight:600;margin:0;background:none;box-shadow:none;border:1.5px solid var(--line);color:var(--text);white-space:nowrap}
+.gd .tip .pv[hidden]{display:none}
+.gd .tip .bt{gap:6px}
+.gd .hole.pulse:after{content:"";position:absolute;inset:-4px;border-radius:inherit;border:2px solid #fff;opacity:.9;animation:gdpulse 1.6s infinite}
+.gd .gd-tap{position:absolute;background:transparent;border:0;box-shadow:none;margin:0;padding:0;min-height:0;border-radius:999px;cursor:pointer}
+.gd .tip .ft[hidden]{display:none}
+/* 每日新词目标：三列联动滚轮（创始人 2026-12-18） */
+.gd-h { display: flex; margin: 4px -16px 0; font-size: 13px; color: var(--c-sub, #3B5A8C); font-weight: 600; } .gd-h span { flex: 1; text-align: center; }
+.gd-w.gd-w3 { display: flex; }
+.gd-w3 .gd-col { position: relative; inset: auto; flex: 1; height: 280px; }
+.gd-w3 .gd-col > div { font-size: 22px; } .gd-w3 .gd-col > div.cur { font-size: 30px; }
+.gd-w3 .gd-col .rest { font-size: 16px; } .gd-w3 .gd-col .rest.cur { font-size: 20px; }
+.gd-col.off > div { opacity: .35; }
+.gd-col.flash > div.cur { animation: gd-fl .5s; }
+@keyframes gd-fl { 0% { color: #1E90FF; } 100% { color: var(--ink, #002366); } }
+
+/* 单词挑战开始前说明（设计规格 单词挑战/规格.md 第 6 节） */
+.ch-st { --st-off: #D6E3F5; }
+html[data-theme="dark"] .ch-st { --st-off: #2A3B5C; }
+.ch-st .ich { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.ch-st .icd { background: var(--card, #fff); border-radius: 18px; padding: 14px; border: 2px solid transparent; box-shadow: 0 2px 10px rgba(0,35,102,.08); cursor: pointer; transition: transform .08s, border-color .15s; min-width: 0; }
+.ch-st .icd:active { transform: scale(.98); }
+.ch-st .icd.on { border-color: #1E90FF; }
+.ch-st .icd b { display: block; font-size: 14px; font-weight: 700; color: var(--muted); }
+.ch-st .iw { display: flex; align-items: baseline; gap: 3px; margin: 2px 0 8px; }
+.ch-st .wn { font-size: 28px; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: #9AAAC6; transition: color .2s; }
+.ch-st .icd.on .wn { color: #1E90FF; }
+.ch-st .wu { font-size: 13px; font-weight: 700; color: var(--muted); }
+.ch-st .wb { height: 6px; border-radius: 3px; background: var(--line); margin: -2px 0 10px; overflow: hidden; }
+.ch-st .wb i { display: block; height: 100%; border-radius: 3px; background: #C9D6EA; }
+.ch-st .icd.on .wb i { background: linear-gradient(90deg, #7CBCFF, #1E90FF); animation: ch-wbi .7s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+@keyframes ch-wbi { from { transform: scaleX(0); } to { transform: none; } }
+.ch-st .dg { display: block; width: 100%; height: auto; }
+.ch-st .dg.on circle { transform-box: fill-box; transform-origin: center; animation: ch-dgi .35s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes ch-dgi { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+.ch-st .idl { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; margin-top: 8px; }
+.ch-st .idl span { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.ch-st .idl em { font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ch-st .it { margin-top: 12px; }
+.ch-st .itl { position: relative; padding-left: 8px; }
+.ch-st .ist { position: relative; padding: 0 0 16px 22px; }
+.ch-st .ist:last-child { padding-bottom: 2px; }
+.ch-st .ist::before { content: ""; position: absolute; left: 0; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.ch-st .ist::after { content: ""; position: absolute; left: 5px; top: 19px; bottom: -3px; width: 2px; background: var(--line); }
+.ch-st .ist:last-child::after { display: none; }
+.ch-st .ist b { display: block; font-size: 15px; }
+.ch-st .ist span { display: block; font-size: 13px; color: var(--muted); }
+.ch-st .ib { padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); }
+.ch-st .ib button { width: 100%; height: 52px; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .ch-st .dg.on circle, .ch-st .icd.on .wb i { animation: none; } }

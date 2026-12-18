@@ -15,6 +15,7 @@ const chain = env => {
   run(env, P("tools/build-families.mjs"), bnc);
   run(env, P("tools/build-fam-books.mjs"), src, bnc, P("data/en-fam.json"));
   run(env, P("tools/apply-mislevel.mjs"), src);
+  run(env, P("tools/add-native-books.mjs"), src, bnc); // 词频书「母语者」第 15～25 级
   run(env, P("tools/apply-test-items.mjs"));
 };
 try {

@@ -1448,9 +1448,9 @@ export default {
   // wordgo.js:2904
   "TIER_NAME.k11adc": "激进",
   // wordgo.js:2340
-  "testLabel.k0qfy1": "单词go",
+  "testLabel.k0qfy1": "单词GO",
   // wordgo.js:2938
-  "removeView.k0qfy1": "单词go",
+  "removeView.k0qfy1": "单词GO",
   // wordgo.js:3401
   "goShowItem.k1ibdn": "复习",
   // wordgo.js:3401
@@ -1639,8 +1639,6 @@ export default {
   "goRingHTML.k1rn0z": "休息",
   // wordgo.js:1573
   "goDailySheet.k1b9fz": "每日新词目标",
-  // wordgo.js:1573
-  "goDailySheet.k04gr6": "暂时休息",
   // wordgo.js:1573
   "goDailySheet.k0r7xf": "确定",
   // wordgo.js:1592
@@ -1912,7 +1910,7 @@ export default {
   // wordgo.js:4437
   "names.k1oty7": "基础",
   // wordgo.js:4437
-  "names.k1gwn8": "进阶",
+  "names.k1gwn8": "精确",
   // wordgo.js:4437
   "names.k1nybo": "修正",
   // wordgo.js:4446
@@ -1932,7 +1930,7 @@ export default {
   // wordgo.js:4496
   "PB_GUIDES.k1jp6o": "测试流程",
   // wordgo.js:4496
-  "PB_GUIDES.k1exl8": "共两百题\n分为基础，进阶，修正\n每阶段结算一次",
+  "PB_GUIDES.k1exl8": "共两百题\n分为基础，精确，修正\n每阶段结算一次",
   // wordgo.js:4497
   "PB_GUIDES.k1nyjb": "测试原理",
   // wordgo.js:4497
@@ -1944,7 +1942,7 @@ export default {
   // wordgo.js:4499
   "PB_GUIDES.k071qm": "错词列表",
   // wordgo.js:4499
-  "PB_GUIDES.k01322": "这里列出本阶段答错的单词。勾选的单词会加入「学习中」，之后可在主页「继续刷题」中练习。点击单词可勾选或取消。",
+  "PB_GUIDES.k01322": "这里列出本阶段答错的单词。勾选的单词会加入「学习中」，之后可在主页「开始学习」中练习。点击单词可勾选或取消。",
   // wordgo.js:4500
   "PB_GUIDES.k0paw7": "只学常用词",
   // wordgo.js:4500
@@ -2027,7 +2025,7 @@ export default {
   // wordgo.js:4569
   "HI_PAGES.k1vgzm": "不认识或没有把握时，请选「不认识」或「不确定」。答错的题会扣除猜对的可能，猜测不会提高结果。",
   // wordgo.js:4570
-  "HI_PAGES.k0mzv9": "只学习最常用的生词",
+  "HI_PAGES.k0mzv9": "学习最常用的生词",
   // wordgo.js:4570
   "HI_PAGES.k1keoz": "以后每天点<b>「学新词」</b>，按词频和你的词汇量边界，<b>智能挑出你不会的词</b>，告别在词库里无效刷词。每组 10 题，答错的词自动加进<b>「学习中」</b>。",
   // wordgo.js:4570
@@ -2052,4 +2050,58 @@ export default {
   "homeFocusGo.k0cots": "以后再说",
   // wordgo.js:4615
   "homeFocusGo.k1qjr5": "开始摸底",
+  // wordgo.js:4414
+  "CN_TX.k0pstt": "完全覆盖",
+  // wordgo.js:4553
+  "PB_GUIDES.k0hbxx": "按词族计数",
+  // wordgo.js:4553
+  "PB_GUIDES.k0lye5": "本测试按词族计数，同一词根不会重复计算，结果更精确。\n常见词汇量测试多按词条计数。\n挤去水分的词汇量可能会低 20%～30%。",
+  // wordgo.js:4572
+  "pbGuide.k0iorj": "上一步",
+  // wordgo.js:4584
+  "end.k05o9g": "看看答错的词",
+  // wordgo.js:4584
+  "end.k1gcmj": "点下面的按钮，查看这一阶段答错的单词，再选出要加入「学习中」的词。",
+  // wordgo.js:1263
+  "FAM_STAGES.k1ybwx": "母语者",
+  // wordgo.js:1592
+  "lab.k0oj8u": "1年",
+  // wordgo.js:1592
+  "lab.k04gr6": "暂时休息",
+  // wordgo.js:1594
+  "goDailySheet.k0kch9": "目标天数",
+  // wordgo.js:1594
+  "goDailySheet.k0cj6a": "每日新词",
+  // wordgo.js:1594
+  "goDailySheet.k14ias": "目标生词量",
+  // wordgo.js:1965
+  "chStartView.k08fmt": "单词挑战",
+  // wordgo.js:1970
+  "draw.k0jrbz": "词",
+  // wordgo.js:1970
+  "draw.k0iunu": "{d} 天",
+  // wordgo.js:1970
+  "draw.k0ipcu": "<em>每天约 {min} 分钟</em>",
+  // wordgo.js:1970
+  "draw.k0im5h": "<b>学新词</b>",
+  // wordgo.js:1971
+  "draw.k0oqzw": "第 1 天",
+  // wordgo.js:1971
+  "draw.k1pi44": "第 1～{learn} 天",
+  // wordgo.js:1970
+  "draw.k1yeuq": "{p}，每天 {daily} 个新词",
+  // wordgo.js:1970
+  "draw.k0hu34": "<b>复习日</b>",
+  // wordgo.js:1971
+  "draw.k02u9h": "第 {d} 天",
+  // wordgo.js:1971
+  "draw.k1ofj0": "第 {p}～{d} 天",
+  // wordgo.js:1970
+  "draw.k1ozw9": "{p}，不学新词，抽查一半学过的词",
+  // wordgo.js:1970
+  "draw.k0ogul": "<b>出结果</b>",
+  // wordgo.js:1970
+  "draw.k0zzsp": "第 {d} 天做完",
+  // wordgo.js:1970
+  "draw.k1vqgy": "开始挑战",
 };
