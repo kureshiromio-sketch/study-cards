@@ -1514,7 +1514,7 @@ export default {
   // wordgo.js:3557
   "goCards.k0gce9": "跳过",
   // wordgo.js:1530
-  "homeView.k0p447": "继续刷题",
+  "homeView.k0p447": "开始学习",
   // wordgo.js:3576
   "vbCardsView.k1vbh2": "学习中暂无单词",
   // wordgo.js:3585
@@ -1988,4 +1988,68 @@ export default {
   "helloLogin.k1yggx": "登录",
   // wordgo.js:2355
   "helloLogin.k11ifj": "以游客身份使用",
+  "hiPages.d30": "30 天",
+  "hiPages.src": "参考：{s}",
+  // wordgo.js:2071
+  "homeView.k03o5u": "摸底测试",
+  // wordgo.js:4564
+  "HI_VT.k1obf0": "接受",
+  // wordgo.js:4564
+  "HI_VT.k1qrnt": "拒绝",
+  // wordgo.js:4564
+  "HI_VT.k18qj6": "推迟",
+  // wordgo.js:4564
+  "HI_VT.k0k76o": "讨论",
+  // wordgo.js:4564
+  "HI_VT.k046iw": "不认识",
+  // wordgo.js:4564
+  "HI_VT.k11xa5": "不确定",
+  // wordgo.js:4564
+  "HI_VT.k0tp72": "= 1 个词族",
+  // wordgo.js:4564
+  "HI_VT.k03jen": "没有把握……",
+  // wordgo.js:4566
+  "HI_PAGES.k157uz": "先摸底，找到你的词汇量",
+  // wordgo.js:4566
+  "HI_PAGES.k10amf": "先做一次<b>摸底测试</b>，大约 200 题。做完就知道你大概认识多少词，还有哪些常用词不会。",
+  // wordgo.js:4566
+  "HI_PAGES.k191z2": "词汇量",
+  // wordgo.js:4567
+  "HI_PAGES.k0ivio": "测试方法",
+  // wordgo.js:4567
+  "HI_PAGES.k0hhh8": "参照国际通用的词汇量测试 VST（Vocabulary Size Test）设计。每题给出一个单词和一句短句，选出这个词在句中的意思，答完立即显示对错。每题限时 6.5 秒，时间到算作「不认识」。",
+  // wordgo.js:4568
+  "HI_PAGES.k0hbxx": "按词族计数",
+  // wordgo.js:4568
+  "HI_PAGES.k0v2nx": "词汇量按词族统计：认识 <b>reject</b>，就计入 rejected、rejection 等同族词。词族和词频排名采用 BNC/COCA 词族表。",
+  // wordgo.js:4569
+  "HI_PAGES.k1eork": "如实作答",
+  // wordgo.js:4569
+  "HI_PAGES.k1vgzm": "不认识或没有把握时，请选「不认识」或「不确定」。答错的题会扣除猜对的可能，猜测不会提高结果。",
+  // wordgo.js:4570
+  "HI_PAGES.k0mzv9": "只学习最常用的生词",
+  // wordgo.js:4570
+  "HI_PAGES.k1keoz": "以后每天点<b>「学新词」</b>，按词频和你的词汇量边界，<b>智能挑出你不会的词</b>，告别在词库里无效刷词。每组 10 题，答错的词自动加进<b>「学习中」</b>。",
+  // wordgo.js:4570
+  "HI_PAGES.k1emap": "学习中",
+  // wordgo.js:4571
+  "HI_PAGES.k0oxkd": "艾宾浩斯复习法",
+  // wordgo.js:4571
+  "HI_PAGES.k1xsvc": "「学习中」的词同一天<b>连续答对 3 次</b>就算学会，之后在第 1、2、4、7、15、30 天复习，全部通过就算<b>掌握</b>。",
+  // wordgo.js:4571
+  "HI_PAGES.k1y83y": "今日学会",
+  // wordgo.js:4582
+  "homeIntro.k0gce9": "跳过",
+  // wordgo.js:4582
+  "homeIntro.k04nmr": "下一步",
+  // wordgo.js:4599
+  "show.k09jqa": "开始",
+  // wordgo.js:4615
+  "homeFocusGo.k1sde9": "从这里开始",
+  // wordgo.js:4615
+  "homeFocusGo.k1m498": "点「摸底测试」开始做题。可以分几次做完，做完这里会变成「学新词」。",
+  // wordgo.js:4615
+  "homeFocusGo.k0cots": "以后再说",
+  // wordgo.js:4615
+  "homeFocusGo.k1qjr5": "开始摸底",
 };
