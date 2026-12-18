@@ -1765,3 +1765,9 @@ html[data-theme="dark"] .ch-st { --st-off: #2A3B5C; }
 .ch-st .ib { padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); }
 .ch-st .ib button { width: 100%; height: 52px; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .ch-st .dg.on circle, .ch-st .icd.on .wb i { animation: none; } }
+/* 欢迎页底边渐变到 manifest theme_color（#0F52BA）：只在装到桌面的 App 里（安卓底部手势条颜色固定），浅色英语页本来就是这条蓝（设计规格 欢迎页底边渐变和登录弹层，2026-12-19） */
+@media (display-mode: standalone) {
+  .hl-pg::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 72px; pointer-events: none; z-index: 1; background: linear-gradient(to bottom, rgba(15,82,186,0), rgba(15,82,186,.35) 45%, #0F52BA); }
+  html[data-theme="light"] .hl-pg[data-l="en"]::after { display: none; }
+}
+.lg-guest.is-pressed { background-color: var(--press-chip); }

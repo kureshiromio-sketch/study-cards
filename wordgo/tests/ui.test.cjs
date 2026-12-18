@@ -1724,10 +1724,11 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       const tb = await p.$eval('#hello-start', e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
       const cdp = await p.context().newCDPSession(p); const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       await T('touchStart', tb[0], tb[1]); await p.waitForTimeout(80); await T('touchEnd'); await p.waitForTimeout(900);
-      ok('T153 手机触摸点 Start：弹层留着，不会一出来就收回', !!(await p.$('.lg-mask.on')));
+      const tst = await p.evaluate(() => document.querySelector('#toast.show')?.textContent || '');
+      ok('T153 手机触摸点 Start：弹层留着，不会一出来就收回，也没有误点到弹层里的按钮（没有出错提示）', !!(await p.$('.lg-mask.on')) && !tst, tst);
       await p.mouse.click(195, 40); await p.waitForTimeout(500);
       ok('T153 点遮罩关掉：回到欢迎页，还没进问题页', !(await p.$('.lg-mask')) && !!(await p.$('.hello')) && !(await p.$('.onb')));
-      await p.click('#hello-start'); await p.waitForSelector('.lg-guest'); await p.waitForTimeout(400); await p.click('.lg-guest'); await p.waitForSelector('.onb h2', { timeout: 10000 });
+      await p.click('#hello-start'); await p.waitForSelector('.lg-guest'); await p.waitForTimeout(650); await p.click('.lg-guest'); await p.waitForSelector('.onb h2', { timeout: 10000 });
       ok('T153 以游客身份使用：进问题页', !(await p.$('.lg-mask')));
     } else {
       await p.fill('.lg-sheet #em', 'a@test'); await p.fill('.lg-sheet #pw', 'pw-aaaa'); await p.click('.lg-sheet #login');
