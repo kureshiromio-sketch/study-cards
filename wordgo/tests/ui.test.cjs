@@ -1711,6 +1711,26 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T94b 韩语已经设置过：点 Start 直接进韩语主页', await p.evaluate(() => localStorage.getItem('wg_lang')) === 'ko' && !(await p.$('.onb')));
     ok('T94b 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
+  // T153 欢迎页 Start：没登录先从底部弹出登录弹层（账号页的登录区 +「以游客身份使用」），游客或登录后进问题页；关掉回欢迎页（创始人 2026-12-18）
+  for (const theme of ['light', 'dark']) { const { c, p } = await ctx({ items: [], anon: true, settings: { keyMode: 'off', theme }, mobile: 390 });
+    await p.goto(BASE); await p.waitForSelector('.hello', { timeout: 30000 }); await p.waitForTimeout(400);
+    await p.click('#hello-start'); await p.waitForSelector('.lg-mask.on'); await p.waitForTimeout(500);
+    const s1 = await p.evaluate(() => ({ t: document.querySelector('.lg-sheet h3')?.textContent, g: !!document.querySelector('.lg-sheet #acc-google'), em: !!document.querySelector('.lg-sheet #em'), guest: document.querySelector('.lg-guest')?.textContent, hello: !!document.querySelector('.hello') }));
+    await p.screenshot({ path: `/tmp/shots/login-sheet-${theme}.png` });
+    ok(`T153 ${theme} 没登录点 Start：弹出「登录」弹层（Google、邮箱密码），最下面「以游客身份使用」`, s1.t === '登录' && s1.g && s1.em && s1.guest === '以游客身份使用' && s1.hello, JSON.stringify(s1));
+    if (theme === 'light') {
+      await p.mouse.click(195, 40); await p.waitForTimeout(500);
+      ok('T153 点遮罩关掉：回到欢迎页，还没进问题页', !(await p.$('.lg-mask')) && !!(await p.$('.hello')) && !(await p.$('.onb')));
+      await p.click('#hello-start'); await p.waitForSelector('.lg-guest'); await p.waitForTimeout(400); await p.click('.lg-guest'); await p.waitForSelector('.onb h2', { timeout: 10000 });
+      ok('T153 以游客身份使用：进问题页', !(await p.$('.lg-mask')));
+    } else {
+      await p.fill('.lg-sheet #em', 'a@test'); await p.fill('.lg-sheet #pw', 'pw-aaaa'); await p.click('.lg-sheet #login');
+      await p.waitForSelector('.onb h2', { timeout: 15000 }); await p.waitForTimeout(800);
+      const s2 = await p.evaluate(() => ({ mask: !!document.querySelector('.lg-mask'), onb: !!document.querySelector('.onb h2'), flag: localStorage.getItem('wg_hello_login') }));
+      ok('T153 邮箱登录成功：弹层关掉、进问题页', !s2.mask && s2.onb && !s2.flag, JSON.stringify(s2));
+    }
+    ok(`T153 ${theme} 没有脚本错误`, !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T146 词根与词源全站共用（#146）：设备甲生成后写进共用表；设备乙（没有个人记录）直接读表，不再请求 AI；
   // 共用表里读到的只存本机、不上传成个人记录；登录但没设 AI 也能看到表里已有的；未登录照旧提示登录、不读表
   { const shared = new Map(); const W = 'apple';

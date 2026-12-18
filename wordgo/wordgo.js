@@ -2346,6 +2346,31 @@ const HELLO_PAT = {
 // 欢迎页音效（#121 定稿，创始人 2026-12-16 09:30）：开始翻页「呼」+ 震动 18ms；落定（真的换了页）「轻敲」；欢迎词从第二句起每次淡入「风铃」
 // 音量按手机外放响度统一：每个音效整段乘系数（呼 2.77、轻敲 3.14、风铃 1.19），输出经限幅（阈值 −6dB、knee 6、比 12），再乘 App 音效音量
 let helloLim = null;
+// 欢迎页 Start 的登录弹层（规格 设计规格/登录加游客/）：内容是账号页的登录区（共用 renderAccount），最下面「以游客身份使用」
+// 登录成功、游客都调 next；Google 登录会跳走再回来，先记下要进哪种语言（HELLO_LOGIN），回到欢迎页时接着往下走
+const HELLO_LOGIN = "wg_hello_login";
+function helloLogin(L, next) {
+  if ($(".lg-mask")) return;
+  const m = document.createElement("div"); m.className = "lg-mask";
+  m.innerHTML = `<div class="lg-sheet" role="dialog" aria-label="${$t("helloLogin.k1yggx")}"><div class="wsheet-bar"></div><h3>${$t("helloLogin.k1yggx")}</h3><div class="lg-acc"></div><button class="lg-guest">${$t("helloLogin.k11ifj")}</button></div>`;
+  document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
+  let shut = false, rel = null;
+  const close = (popped) => { if (shut) return Promise.resolve(); shut = true; m.classList.remove("on"); setTimeout(() => m.remove(), 300); return popped || !rel ? Promise.resolve() : rel(); };
+  const go = () => close().then(() => { writeLS(HELLO_LOGIN, null); next(); });
+  rel = trackSheet(() => close(true));
+  m.onclick = e => { if (e.target === m) close(); };
+  const sh = $(".lg-sheet", m); let y0 = null, dy = 0;
+  sh.addEventListener("touchstart", e => { if (e.target.closest("input,button,a")) return; y0 = e.touches[0].clientY; dy = 0; sh.style.transition = "none"; }, { passive: true });
+  sh.addEventListener("touchmove", e => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  sh.addEventListener("touchend", () => { if (y0 == null) return; sh.style.transition = ""; sh.style.transform = ""; y0 = null; if (dy > 90) close(); });
+  const acc = $(".lg-acc", m);
+  // 点 Google 登录前记下语言（页面会跳走）；邮箱登录也记，免得登录后整页重画把这一步吃掉
+  acc.addEventListener("click", e => { if (e.target.closest("#acc-google, #login, #acc-signup")) writeLS(HELLO_LOGIN, { L, at: Date.now() }); }, true);
+  renderAccount(acc, store, { toast, sound: k => sfx(k === "success" ? "correct" : k === "error" ? "wrong" : "click"),
+    onChange: () => { sbUser = store.user; if (!store.user) return; close(); // 登录后整页可能会重画：重画的欢迎页按 HELLO_LOGIN 接着走；没重画就在这里接着走
+      setTimeout(() => { if (readLS(HELLO_LOGIN).at) next(); }, 600); } });
+  $(".lg-guest", m).onclick = go;
+}
 function helloSnd(kind, zh = false) {
   try {
     if (document.hidden) return;
@@ -2462,11 +2487,15 @@ function helloView(g) {
   sb.addEventListener("pointerup", e => { const d = sbDown; sbDown = null; if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return; const r = sb.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; start(); });
   sb.addEventListener("pointercancel", () => { sbDown = null; });
   sb.onclick = () => start();
-  const start = () => {
-    if (started) return; started = true;
+  // 没登录：先从底部弹出登录弹层（加「以游客身份使用」），游客或登录后再往下走（创始人 2026-12-18）
+  const start = (skipLogin = false) => {
+    if (started) return;
+    if (!skipLogin && store.sb && !store.user) { helloLogin(keys[idx], () => { if (g === view.gen) start(true); }); return; }
+    started = true;
     onb.stop(); const L = keys[idx];
     const go = () => {
-      if (g !== view.gen) return;
+      if (g !== view.gen) return; // 登录后整页重画了：重画的欢迎页会按 HELLO_LOGIN 再走一次
+      writeLS(HELLO_LOGIN, null);
       const pick = onb.pick; onb.pick = false;
       if (L === curLang) { if (!pick || needOnboard()) { onb.step = 1; onbView(g); } else goBack("#/"); return; }
       // 别的语言：先换语言；还没设置过 → 直接进它的问题，已设置过 → 它的主页
@@ -2475,6 +2504,7 @@ function helloView(g) {
     };
     root.classList.add("out"); setTimeout(go, reduce ? 0 : 320);
   };
+  { const f = readLS(HELLO_LOGIN); if (f.at > Date.now() - 600000 && store.user) { const i = keys.indexOf(f.L); if (i >= 0) idx = i; setTimeout(() => start(true), 0); } }
   // 欢迎词一律单行：六句按最宽的一句统一算字号（默认 38px，可用宽 = 屏宽 − 48px），所有语言同一字号（#121）
   const fit = () => {
     const probe = document.createElement("span"); probe.className = "h-l-probe"; root.append(probe);
