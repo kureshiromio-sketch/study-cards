@@ -1694,3 +1694,6 @@ html[data-theme="dark"] .ct-dd{background:rgba(11,31,77,.12)}
 .it-src{font-size:11px;color:var(--muted);opacity:.8;margin-top:8px}
 .it-art{height:172px}
 .it-art{height:184px}
+/* 介绍卡收拢成聚焦气泡（规格第 7 节）：收拢期间洞的白线脉冲先停 */
+.gf .hole.still:after{animation:none;opacity:0}
+.gf-ghost{position:fixed;pointer-events:none}

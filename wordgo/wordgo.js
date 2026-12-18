@@ -2627,7 +2627,10 @@ function openVtIntro() {
     track.style.transition = anim && !rm ? "transform .38s cubic-bezier(.2,.9,.3,1.05)" : "none"; track.style.transform = `translateX(${-idx * W}px)`;
     $$(".vti-slide", el).forEach((s, j) => s.classList.toggle("cur", j === idx)); $$(".vti-dots i", el).forEach((d, j) => d.classList.toggle("on", j === idx));
     $("#vi-prev", el).disabled = idx === 0; $("#vi-next", el).style.visibility = idx === N - 1 ? "hidden" : "visible";
-    AT.forEach(clearTimeout); AT = []; const sl = $$(".vti-slide", el); sl.forEach(x => x.classList.remove("go")); anims[idx]?.(sl[idx]);
+    AT.forEach(clearTimeout); AT = []; const sl = $$(".vti-slide", el), cur = idx; sl.forEach(x => x.classList.remove("go"));
+    // 等翻页滑动结束（380ms）再开始，先强制算一遍样式（同主页介绍卡，设计师 12-18：手机上第一遍只有声没动画）
+    sl[cur].querySelectorAll("*").forEach(e => getComputedStyle(e).transform); void sl[cur].offsetWidth;
+    if (anim && !rm) AT.push(setTimeout(() => { if (idx === cur) anims[cur]?.(sl[cur]); }, 380)); else anims[cur]?.(sl[cur]);
   };
   const turn = i => { if (i < 0 || i >= N || i === idx) return go(idx); go(i); pageSnd(); };
   let rel = null, closed = false;
@@ -4574,6 +4577,40 @@ const HI_PAGES = () => [
   { h: $t("HI_PAGES.k1eork"), vt: "hon", p: $t("HI_PAGES.k1vgzm") },
   { h: $t("HI_PAGES.k0mzv9"), p: $t("HI_PAGES.k1keoz"), art: `<div class="a2"><div class="rows"><div class="rw y">basic<i>✓</i></div><div class="rw n">doubt<i>✕</i></div><div class="rw y">moon<i>✓</i></div></div><div class="box">${$t("HI_PAGES.k1emap")}<b><span>12</span></b></div></div>` },
   { h: $t("HI_PAGES.k0oxkd"), p: $t("HI_PAGES.k1xsvc"), art: `<div class="a3"><div class="top"><em>✓</em><em>✓</em><em>✓</em><small>${$t("HI_PAGES.k1y83y")}</small></div><div class="line">${[1, 2, 4, 7, 15, 30].map((d, i) => `<div class="nd${i === 5 ? " end" : ""}"><i>${i === 5 ? "✓" : ""}</i><span>${d === 30 ? $t("hiPages.d30") : d}</span></div>`).join("")}</div></div>` }];
+// 介绍卡插图动画的音效（创始人 2026-12-18 12:02：用方案 A 清脆，每次动画都出声）：动画音，算 #128「只在学习结果出声」的例外。
+// 合成函数、参数和各音增益照抄设计师试玩页（主体都在 400Hz 以上）；音量跟 App 设置走，切到后台不出声
+const hiOsc = (c, o, type, f, at, dur, peak, att = 0.003, f2) => { const t = c.currentTime + 0.01 + at, v = c.createOscillator(), g = c.createGain(); v.type = type; v.frequency.setValueAtTime(f, t); if (f2) v.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); v.connect(g); g.connect(o); v.start(t); v.stop(t + dur + 0.02); };
+const hiNz = (c, o, ft, f, q, at, dur, peak, f2, att = 0.002) => { const t = c.currentTime + 0.01 + at, len = Math.ceil(c.sampleRate * (dur + 0.02)), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const n = c.createBufferSource(); n.buffer = b; const fl = c.createBiquadFilter(); fl.type = ft; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(fl); fl.connect(g); g.connect(o); n.start(t); n.stop(t + dur + 0.02); };
+const hiWood = (c, o, f, at, pk) => { hiOsc(c, o, "sine", f, at, 0.05, pk, 0.001); hiOsc(c, o, "sine", f * 1.58, at, 0.03, pk * 0.5, 0.001); hiNz(c, o, "bandpass", f * 1.2, 4, at, 0.012, pk * 0.4); };
+const hiBell = (c, o, f, at, dur, pk) => { hiOsc(c, o, "sine", f, at, dur, pk, 0.002); hiOsc(c, o, "sine", f * 2.76, at, dur * 0.45, pk * 0.4, 0.001); hiOsc(c, o, "sine", f * 5.4, at, dur * 0.2, pk * 0.18, 0.001); };
+const hiPip = (c, o, f, at, pk, dur = 0.06) => hiOsc(c, o, "sine", f, at, dur, pk, 0.002);
+const HI_SX = {
+  slide: (c, o) => { hiNz(c, o, "bandpass", 1800, 1.6, 0, 0.32, 0.10, 3200, 0.08); hiWood(c, o, 1568, 0.3, 0.16); },
+  tap: (c, o) => { hiNz(c, o, "bandpass", 4200, 1.4, 0, 0.022, 0.4); },
+  ok: (c, o) => { [784, 988, 1175, 1568].forEach((f, i) => hiOsc(c, o, "triangle", f, i * 0.08, i === 3 ? 0.32 : 0.09, 0.2, 0.008)); },
+  pop: (c, o) => { hiWood(c, o, 1100, 0, 0.22); [1568, 1760, 2093, 2349].forEach((f, i) => hiBell(c, o, f, 0.12 + i * 0.07, 0.35, 0.07)); },
+  blip: (c, o, i) => { hiPip(c, o, [1318, 1568, 1864][i] || 1318, 0, 0.1, 0.045); },
+  think: (c, o) => { hiOsc(c, o, "sine", 900, 0, 0.12, 0.16, 0.004, 1500); },
+  cross: (c, o) => { hiNz(c, o, "bandpass", 2600, 2, 0, 0.14, 0.22, 3400, 0.01); hiNz(c, o, "bandpass", 2600, 2, 0.18, 0.14, 0.22, 3400, 0.01); },
+  circle: (c, o) => { hiNz(c, o, "bandpass", 2000, 1.8, 0, 0.5, 0.16, 3800, 0.04); hiPip(c, o, 1568, 0.48, 0.1, 0.12); },
+  fly: (c, o) => { hiNz(c, o, "bandpass", 1400, 1.4, 0, 0.36, 0.12, 3000, 0.1); },
+  plop: (c, o) => { hiOsc(c, o, "sine", 1400, 0, 0.09, 0.2, 0.002, 760); hiWood(c, o, 1320, 0.02, 0.1); },
+  check: (c, o, i) => { hiWood(c, o, [1318, 1568, 1760][i] || 1318, 0, 0.2); },
+  node: (c, o, i) => { hiPip(c, o, 1046 + i * 120, 0, 0.09, 0.05); },
+  morph: (c, o) => { hiNz(c, o, "bandpass", 2400, 1.2, 0, 0.34, 0.12, 1200, 0.06); hiWood(c, o, 1318, 0.36, 0.14); },
+  done: (c, o) => { [1568, 2093, 3136].forEach((f, i) => hiBell(c, o, f, i * 0.09, i === 2 ? 0.9 : 0.4, 0.13)); } };
+const HI_EG = { morph: 1.35, slide: 1.23, tap: 2.09, ok: 0.77, pop: 0.86, blip: 1.46, think: 0.78, cross: 2.34, circle: 1.29, fly: 2.88, plop: 0.69, check: 0.97, node: 1.46, done: 0.68 };
+function hiSnd(ev, i) {
+  try {
+    if (document.hidden) return; const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext; if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => { if (!sfxLim) { sfxLim = audioCtx.createDynamicsCompressor(); sfxLim.threshold.value = -6; sfxLim.knee.value = 6; sfxLim.ratio.value = 12; sfxLim.attack.value = 0.002; sfxLim.release.value = 0.12; sfxLim.connect(audioCtx.destination); }
+      const out = audioCtx.createGain(); out.gain.value = vol * HI_EG[ev]; out.connect(sfxLim); HI_SX[ev](audioCtx, out, i); (window.__hiSnd ||= []).push(ev); };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 function homeIntroCheck() {
   if (curLang !== "en" || needOnboard() || pbDoneHome() || readLS(hiKey()).done || !$("#go-go")) return;
   writeLS(hiKey(), { done: 1, at: Date.now() });
@@ -4588,22 +4625,32 @@ function homeIntro() {
   document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
   const tr = $(".it-track", m), vp = $(".it-vp", m), pgs = $$(".it-pg", m); let k = 0;
   const T = (f, ms) => tmr.push(setTimeout(f, ms));
-  const anim = () => { clearT(); const el = pgs[k], kind = PG[k].vt || ["a1", "", "", "", "a2", "a3"][k], q = s => $(s, el), qa = s => $$(s, el);
+  let first = true, flyOff = null;
+  const anim = () => { clearT(); if (flyOff) flyOff(); const el = pgs[k], kind = PG[k].vt || ["a1", "", "", "", "a2", "a3"][k], q = s => $(s, el), qa = s => $$(s, el), S = hiSnd;
     if (reduceMotion()) return;
+    // 等翻页滑动结束（380ms）再开始，先强制算一遍样式，过渡才有起点（她 11:52：手机上第一遍只有声没动画）
+    const D = first ? 0 : 380; first = false; qa("*").forEach(e => getComputedStyle(e).transform); void el.offsetWidth;
+    const T = (f, ms) => tmr.push(setTimeout(f, ms + D));
     if (kind === "q1") { const once = () => { const f = q(".finger"), ok = q("[data-ok]"); if (!f) return; ok.classList.remove("ok"); f.style.transition = "none"; f.style.left = "70%"; f.style.top = "120%";
-      T(() => { f.style.transition = ""; f.style.left = "76%"; f.style.top = "40%"; }, 500); T(() => f.classList.add("tap"), 1300); T(() => { f.classList.remove("tap"); ok.classList.add("ok"); }, 1450); T(() => { f.style.top = "120%"; }, 2300); T(once, 4200); }; once(); }
-    else if (kind === "fam") { const box = q(".vx .vti-ill"); const once = () => { T(() => box.classList.add("go"), 250); T(() => box.classList.remove("go"), 4200); T(once, 4800); }; once(); }
+      T(() => { f.style.transition = ""; f.style.left = "76%"; f.style.top = "40%"; }, 500); T(() => { f.classList.add("tap"); S("tap"); }, 1300); T(() => { f.classList.remove("tap"); ok.classList.add("ok"); S("ok"); }, 1450); T(() => { f.style.top = "120%"; }, 2300); T(once, 4200); }; once(); }
+    else if (kind === "fam") { const box = q(".vx .vti-ill"); box.classList.remove("go"); void box.offsetWidth; const once = () => { T(() => { box.classList.add("go"); S("pop"); }, 250); T(() => box.classList.remove("go"), 4200); T(once, 4800); }; once(); } // 看过再滑回来也重播
     else if (kind === "hon") { const once = () => { const th = q(".think"), dots = qa(".td i"), x = q(".x path"), c = q(".c path");
       [x, c].forEach(p => { p.style.transition = "none"; p.style.strokeDashoffset = 260; }); th.style.opacity = 0; th.style.transform = "scale(.6)"; dots.forEach(d => { d.style.opacity = 0; });
-      dots.forEach((d, j) => T(() => { d.style.opacity = 1; }, 400 + j * 220)); T(() => { th.style.opacity = 1; th.style.transform = "none"; }, 1100);
-      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; }, 2000); T(() => { c.style.strokeDashoffset = 0; }, 2800); T(once, 6000); }; once(); }
-    else if (kind === "a1") { const seq = [[30, 22, 41, 6300], [18, 40, 36, 5100], [33, 14, 40, 5650], [30, 22, 41, 6300]]; let i = 0;
-      tmr.push(setInterval(() => { const [l, w, mk, n] = seq[i++ % seq.length]; q(".rng").style.left = l + "%"; q(".rng").style.width = w + "%"; q(".mk").style.left = mk + "%"; q(".num").textContent = n.toLocaleString(); }, 1500)); }
-    else if (kind === "a2") { let n = 12; tmr.push(setInterval(() => { const s = q(".box b span"); if (s) s.textContent = n = n >= 15 ? 12 : n + 1; }, 3200)); }
-    else if (kind === "a3") { let t = 0; const run = () => { qa(".top em").forEach((e, i) => e.classList.toggle("on", t > i)); qa(".nd").forEach((e, i) => e.classList.toggle("on", t > 3 + i)); t = t >= 11 ? 0 : t + 1; }; run(); tmr.push(setInterval(run, 450)); } };
+      dots.forEach((d, j) => T(() => { d.style.opacity = 1; S("blip", j); }, 400 + j * 220)); T(() => { th.style.opacity = 1; th.style.transform = "none"; S("think"); }, 1100);
+      T(() => { x.style.transition = ""; c.style.transition = ""; x.style.strokeDashoffset = 0; S("cross"); }, 2000); T(() => { c.style.strokeDashoffset = 0; S("circle"); }, 2800); T(once, 6000); }; once(); }
+    else if (kind === "a1") { const seq = [[18, 40, 36, 5100], [33, 14, 40, 5650], [30, 22, 41, 6300]]; let i = 0; // 从 6300 起步，依次 5100 → 5650 → 6300（她 11:50：去掉重复的 6300 格）
+      q(".rng").style.left = "30%"; q(".rng").style.width = "22%"; q(".mk").style.left = "41%"; q(".num").textContent = (6300).toLocaleString();
+      T(() => tmr.push(setInterval(() => { const [l, w, mk, n] = seq[i++ % seq.length]; S("slide"); q(".rng").style.left = l + "%"; q(".rng").style.width = w + "%"; q(".mk").style.left = mk + "%"; q(".num").textContent = n.toLocaleString(); }, 1500)), 0); }
+    else if (kind === "a2") { const rw = q(".rw.n"), bx = q(".box b span");
+      const cyc = () => { tmr.push(setTimeout(() => S("fly"), 960)); tmr.push(setTimeout(() => S("plop"), 1790)); };
+      rw.style.animation = "none"; bx.style.animation = "none";
+      T(() => { rw.style.animation = ""; bx.style.animation = ""; rw.addEventListener("animationiteration", cyc); flyOff = () => { rw.removeEventListener("animationiteration", cyc); flyOff = null; }; cyc(); }, 0);
+      let n = 12; tmr.push(setInterval(() => { if (bx) bx.textContent = n = n >= 15 ? 12 : n + 1; }, 3200)); }
+    else if (kind === "a3") { let t = 0; const run = () => { qa(".top em").forEach((e, i) => { if (t === i + 1) S("check", i); e.classList.toggle("on", t > i); }); qa(".nd").forEach((e, i) => { if (t === 4 + i) S(i === 5 ? "done" : "node", i); e.classList.toggle("on", t > 3 + i); }); t = t >= 11 ? 0 : t + 1; };
+      T(() => { run(); tmr.push(setInterval(run, 450)); }, 0); } };
   const show = () => { tr.style.transform = `translateX(${-k * 100}%)`; $$(".dots i", m).forEach((d, i) => d.classList.toggle("on", i === k)); $(".nx", m).textContent = k === PG.length - 1 ? $t("show.k09jqa") : $t("show.k04nmr"); anim(); };
-  const close = () => { clearT(); m.classList.remove("on"); removeEventListener("hashchange", bail); setTimeout(() => { m.remove(); if (view.name === "home" && $("#go-go")) homeFocusGo(); else document.body.classList.remove("gd-on"); }, 250); };
-  const bail = () => { clearT(); m.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); };
+  const close = () => { clearT(); if (flyOff) flyOff(); removeEventListener("hashchange", bail); if (view.name === "home" && $("#go-go")) homeFocusGo(m); else { m.remove(); document.body.classList.remove("gd-on"); } }; // 卡片直接变形成聚焦气泡（她 11:58）
+  const bail = () => { clearT(); if (flyOff) flyOff(); m.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); };
   addEventListener("hashchange", bail);
   $(".nx", m).onclick = () => { if (k < PG.length - 1) { k++; show(); } else close(); };
   $(".skip", m).onclick = close;
@@ -4614,13 +4661,31 @@ function homeIntro() {
   show();
 }
 // 聚焦「摸底测试」：挖洞 + 下方气泡；点洞里的按钮或「开始摸底」进摸底，「以后再说」留在主页
-function homeFocusGo() {
+function homeFocusGo(m) {
   const b = $("#go-go"); b.scrollIntoView({ block: "center", behavior: "instant" });
-  const r = b.getBoundingClientRect(), pad = 6, g = document.createElement("div"); g.className = "gf";
+  const r = b.getBoundingClientRect(), pad = 6, EASE = "cubic-bezier(.2,.8,.2,1)", DUR = 420, g = document.createElement("div"); g.className = "gf";
   g.innerHTML = `<div class="hole"></div><div class="tap"></div><div class="tip"><h4>${$t("homeFocusGo.k1sde9")}</h4><p>${$t("homeFocusGo.k1m498")}</p><div class="ft"><button class="skip">${$t("homeFocusGo.k0cots")}</button><button class="nx big">${$t("homeFocusGo.k1qjr5")}</button></div></div>`;
   document.body.appendChild(g); document.body.classList.add("gd-on");
-  for (const el of [$(".hole", g), $(".tap", g)]) Object.assign(el.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
-  $(".tip", g).style.top = r.bottom + pad + 14 + "px";
+  const h = $(".hole", g), tp = $(".tap", g), tip = $(".tip", g), to = { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" };
+  Object.assign(tp.style, to); tip.style.top = r.bottom + pad + 14 + "px";
+  const box = m && $(".it-box", m);
+  if (box && !reduceMotion()) { // 洞从卡片的框收拢到按钮；一块和卡片同色同圆角的底板真实地改位置和大小变成气泡；卡片的字 120ms 淡出（她 11:58，规格第 7 节）
+    const br = box.getBoundingClientRect(), tr = tip.getBoundingClientRect(), cs = getComputedStyle(tip), bs = getComputedStyle(box);
+    h.style.transition = "none"; Object.assign(h.style, { left: br.left + "px", top: br.top + "px", width: br.width + "px", height: br.height + "px", borderRadius: bs.borderRadius });
+    h.classList.add("still"); tip.style.transition = "none"; tip.style.opacity = 0;
+    const gh = document.createElement("div"); gh.className = "gf-ghost";
+    Object.assign(gh.style, { left: br.left + "px", top: br.top + "px", width: br.width + "px", height: br.height + "px", background: bs.backgroundColor, borderRadius: bs.borderRadius, boxShadow: bs.boxShadow });
+    g.insertBefore(gh, tip);
+    m.style.transition = "opacity 120ms"; m.style.opacity = 0; setTimeout(() => m.remove(), 130);
+    void gh.offsetWidth;
+    requestAnimationFrame(() => {
+      h.style.transition = `all ${DUR}ms ${EASE}`; Object.assign(h.style, to, { borderRadius: "22px" });
+      gh.style.transition = `left ${DUR}ms ${EASE}, top ${DUR}ms ${EASE}, width ${DUR}ms ${EASE}, height ${DUR}ms ${EASE}, border-radius ${DUR}ms ${EASE}, background-color ${DUR}ms`;
+      Object.assign(gh.style, { left: tr.left + "px", top: tr.top + "px", width: tr.width + "px", height: tr.height + "px", borderRadius: cs.borderRadius, background: cs.backgroundColor });
+      hiSnd("morph"); });
+    setTimeout(() => { tip.style.transition = "opacity 160ms"; tip.style.opacity = 1; h.classList.remove("still"); }, DUR - 100);
+    setTimeout(() => gh.remove(), DUR + 80);
+  } else { m?.remove(); Object.assign(h.style, to); }
   const stop = e => { if (!e.target.closest(".tip button, .tap")) { e.preventDefault(); e.stopPropagation(); } };
   ["pointerdown", "touchmove", "wheel"].forEach(t => g.addEventListener(t, stop, { passive: false }));
   const end = start => { g.remove(); document.body.classList.remove("gd-on"); removeEventListener("hashchange", bail); if (start) location.hash = "#/go"; };
