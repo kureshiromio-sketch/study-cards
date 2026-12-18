@@ -17,6 +17,7 @@ const chain = env => {
   run(env, P("tools/apply-mislevel.mjs"), src);
   run(env, P("tools/add-native-books.mjs"), src, bnc); // 词频书「母语者」第 15～25 级
   run(env, P("tools/apply-test-items.mjs"));
+  run(env, P("tools/apply-noquiz.mjs")); // 做题时不出的词（tools/en_noquiz.tsv）
 };
 try {
   for (const m of ["us", "uk", "avg"]) {
