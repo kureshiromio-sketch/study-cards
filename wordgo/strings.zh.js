@@ -1819,4 +1819,169 @@ export default {
   "openSearch.k0380a": "清除",
   // wordgo.js:489
   "draw.k13zv8": "没有找到",
+  // wordgo.js:4352
+  "capNowHTML.k1vqmc": "不限词频",
+  // wordgo.js:4355
+  "TIER_SC.k1e6nh": "4 左右",
+  // wordgo.js:4355
+  "TIER_SC.k09nu1": "945 以上",
+  // wordgo.js:4355
+  "TIER_SC.k0zv3t": "8 以上",
+  // wordgo.js:4355
+  "TIER_SC.k1ljch": "114 以上",
+  // wordgo.js:4356
+  "EXAMS.k10rzh": "雅思",
+  // wordgo.js:4356
+  "EXAMS.k0jqjg": "托福新版",
+  // wordgo.js:4356
+  "EXAMS.k0daym": "托福旧版",
+  // wordgo.js:4356
+  "EXAMS.k0bjbx": "托业",
+  // wordgo.js:4357
+  "CN_EX.k1b52r": "高考",
+  // wordgo.js:4357
+  "CN_EX.k07g0q": "四级",
+  // wordgo.js:4357
+  "CN_EX.k1834r": "六级",
+  // wordgo.js:4357
+  "CN_EX.k1id9w": "专八",
+  // wordgo.js:4359
+  "CN_TX.k1wtt4": "不够",
+  // wordgo.js:4359
+  "CN_TX.k1n0zv": "接近",
+  // wordgo.js:4359
+  "CN_TX.k1c79j": "基本覆盖",
+  // wordgo.js:4359
+  "CN_TX.k1a62m": "高分",
+  // wordgo.js:4361
+  "LV_ROWS.k1oty7": "基础",
+  // wordgo.js:4361
+  "LV_ROWS.k17nra": "小学～高考",
+  // wordgo.js:4361
+  "LV_ROWS.k0bk4h": "33 以下",
+  // wordgo.js:4361
+  "LV_ROWS.k1k5mg": "550 以下",
+  // wordgo.js:4361
+  "LV_ROWS.k0w1gf": "学龄前",
+  // wordgo.js:4362
+  "LV_ROWS.k1qp2w": "实用",
+  // wordgo.js:4362
+  "LV_ROWS.k02swr": "四级、考研",
+  // wordgo.js:4362
+  "LV_ROWS.k1i4nq": "小学",
+  // wordgo.js:4363
+  "LV_ROWS.k1gwn8": "进阶",
+  // wordgo.js:4363
+  "LV_ROWS.k17a7v": "六级～专八",
+  // wordgo.js:4363
+  "LV_ROWS.k1ukww": "中学",
+  // wordgo.js:4364
+  "LV_ROWS.k02nk1": "超高手",
+  // wordgo.js:4364
+  "LV_ROWS.k0yova": "专八以上",
+  // wordgo.js:4364
+  "LV_ROWS.k0zv3t": "8 以上",
+  // wordgo.js:4364
+  "LV_ROWS.k1ljch": "114 以上",
+  // wordgo.js:4364
+  "LV_ROWS.k09nu1": "945 以上",
+  // wordgo.js:4364
+  "LV_ROWS.k0wpxn": "高中～大学",
+  // wordgo.js:4378
+  "lvHead.k0e05t": "级别",
+  // wordgo.js:4378
+  "lvHead.k06voe": "国内",
+  // wordgo.js:4378
+  "lvHead.k1ybwx": "母语者",
+  // wordgo.js:4380
+  "lvNote.k0o2qw": "托福新版为 1～6 分，",
+  // wordgo.js:4380
+  "lvNote.k074wr": "托福旧版为 120 分制总分，",
+  // wordgo.js:4380
+  "lvNote.k1rbyf": "托业为听力加阅读 990 分制，",
+  // wordgo.js:4380
+  "lvNote.k0a3s1": "均为大约对照，数据同词汇量结果页的「水平解读」。",
+  // wordgo.js:4391
+  "L.k1grcm": "A、B、C、D 代表什么",
+  // wordgo.js:4408
+  "capHTML.k0paw7": "只学常用词",
+  // wordgo.js:4409
+  "capHTML.k0wewe": "词频上限",
+  // wordgo.js:4409
+  "capHTML.k1grcm": "A、B、C、D 代表什么",
+  // wordgo.js:4437
+  "names.k1oty7": "基础",
+  // wordgo.js:4437
+  "names.k1gwn8": "进阶",
+  // wordgo.js:4437
+  "names.k1nybo": "修正",
+  // wordgo.js:4446
+  "pbSettle.k1ea91": "看答错的词",
+  // wordgo.js:4470
+  "pbList.k17i0a": "生词清单",
+  // wordgo.js:4472
+  "pbList.k03hhe": "这一段没有答错的词",
+  // wordgo.js:4473
+  "pbList.k1gonv": "剩下的明天再做",
+  // wordgo.js:4478
+  "draw.k0i7ka": "这段答错的词都在上限以内",
+  // wordgo.js:4480
+  "count.k0o8r0": "都不加，继续",
+  // wordgo.js:4484
+  "done.k1x4yl": "这次没有加词",
+  // wordgo.js:4496
+  "PB_GUIDES.k1jp6o": "测试流程",
+  // wordgo.js:4496
+  "PB_GUIDES.k1exl8": "共两百题\n分为基础，进阶，修正\n每阶段结算一次",
+  // wordgo.js:4497
+  "PB_GUIDES.k1nyjb": "测试原理",
+  // wordgo.js:4497
+  "PB_GUIDES.k1grld": "题目从常用词到生僻词分段抽取，根据各段的答对情况，估算出你认识的单词数量（按词族计算）。",
+  // wordgo.js:4498
+  "PB_GUIDES.k1i2vj": "结果用途",
+  // wordgo.js:4498
+  "PB_GUIDES.k1ihvl": "词汇量会用于：\n· 挑选你还不认识的常用词来练习\n· 一键去除词库中已经会的词\n· 推荐适合你的词库",
+  // wordgo.js:4499
+  "PB_GUIDES.k071qm": "错词列表",
+  // wordgo.js:4499
+  "PB_GUIDES.k01322": "这里列出本阶段答错的单词。勾选的单词会加入「学习中」，之后可在主页「继续刷题」中练习。点击单词可勾选或取消。",
+  // wordgo.js:4500
+  "PB_GUIDES.k0paw7": "只学常用词",
+  // wordgo.js:4500
+  "PB_GUIDES.k0t8qf": "开启后，只会自动加入词频上限以内的单词。拖动滑块可调整上限；超出上限的单词仍可手动勾选。",
+  // wordgo.js:4501
+  "PB_GUIDES.k1grcm": "A、B、C、D 代表什么",
+  // wordgo.js:4502
+  "PB_GUIDES.k1gzpb": "之后的练习",
+  // wordgo.js:4502
+  "PB_GUIDES.k0vd5q": "之后每完成 10 题，都会显示本组的错词列表。词频上限会一直有效，可随时在列表右上角修改。",
+  // wordgo.js:4506
+  "pbGuide.k0gce9": "跳过",
+  // wordgo.js:4506
+  "pbGuide.k04nmr": "下一步",
+  // wordgo.js:4518
+  "show.k15pls": "知道了",
+  // wordgo.js:4518
+  "show.k04nmr": "下一步",
+  // wordgo.js:4532
+  "L.k0wewe": "词频上限",
+  // wordgo.js:4532
+  "L.k17r0q": "以后每组的错词都按这个上限加进学习中。",
+  // wordgo.js:4551
+  "goSummary.k0jsto": "上限 关",
+  // wordgo.js:4553
+  "goSummary.k1s2t8": "加入",
+  "capNowHTML.rank": "词频前 {p} 名",
+  "pbSettle.rg": "大约在 <b>{p}～{p2}</b> 之间",
+  "pbSettle.chg": "比上一次 {p}",
+  "pbSettle.q": "已答 <b>{q}</b> / {n} 题",
+  "pbSettle.ok": "答对 <b>{ok}</b>",
+  "pbList.range": "第 {a}～{b} 题",
+  "pbList.div": "超出上限（{t} 以后）{n} 个，默认不加",
+  "pbList.hint": "超出上限的 {n} 个词先不加，也可以手动勾上",
+  "pbList.add": "加入学习中 {n} 个",
+  "pbList.added": "已加入学习中 {n} 个",
+  "goSummary.cap": "上限 {t}",
+  "goSummary.ov": "另有 {n} 个超出上限，没有加入",
+  "goSummary.ovAdded": "已加入 {w}",
 };
