@@ -2766,7 +2766,7 @@ function loadBank(L = curLang) {
     if (L === "en") {
       const r = await fetch(`data/en-families.${dict.freq}.json`); if (!r.ok) throw new Error($t("loadBank.k08yrp") + r.status + "）");
       const F = await r.json(); rep = F.rep || {}; levelN = F.levelN || null;
-      items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0 }));
+      items = F.fam.map(f => ({ w: f[0], r: f[1], pos: f[5], sense: f[6], sent: f[7], frame: f[8], d: f[9] ? [f[9], f[10], f[12] || []] : null, leak: f[11] ? 1 : 0, nv: f[13] ? 1 : 0 })); // nv = 不计词汇量的词（摸底不出、算词汇量不用它的作答，学习词照常出；见 go-algo.js）
     } else {
       const ws = dict.pools.flat().map(w => dict.byWord.get(w)).filter(Boolean).sort((a, b) => a.rank - b.rank);
       items = ws.map((e, i) => { const h = String(e.w).split(L === "ja" ? "|" : "#")[0];

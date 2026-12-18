@@ -172,7 +172,7 @@ export function newTest(bank, kind, { seed = 1, book = null, itemOf = null, prev
   if (kind === "basic" && opt.basicFloor != null) opt = { ...opt, mfloor: opt.basicFloor };
   if (kind === "adv" && !(midEst > 0)) prev = null; // 进阶沿用基础测试的作答只和「中间密、两边疏」一起用
   const T = { kind, seed: seed >>> 0, opt, ans: new Map(), log: [], n: 0, unsure: 0, fast: 0, sec: 0, wrong: 0, nopick: 0, th: th0(opt), cv: null, since: 0, r: rng(seed >>> 0 || 1), used: 0, skip: new Set() };
-  // pool = 可以出的题：基础、进阶测试不出易猜题（教研 2026-12-16，每级范围内非易猜项 ≥ 149）；ws / wt 仍是整段（估计按整段算）
+  // pool = 可以出的题：基础、进阶测试不出易猜题（教研 2026-12-16，每级范围内非易猜项 ≥ 149）；ws / wt 仍是整段（估计按整段算）。不计词汇量的词（nv）留在 pool 里、抽题时避开，见 drawFrom
   T.segs = bank.segs.map(s => ({ ws: s.ws, wt: kind === "basic" ? s.full ?? s.ws.length : s.ws.length, F: s.full ?? s.ws.length, pool: kind === "book" ? [] : s.ws.filter(w => !bank.by.get(w).leak), m0: 0.5, cnt: new Array(NC).fill(0) }));
   if (prev) { for (const [w, c] of prev.ans) T.ans.set(w, c); T.log = prev.log.slice(); T.n = prev.n; T.unsure = prev.unsure; T.fast = prev.fast; T.sec = prev.sec; T.wrong = prev.wrong; T.nopick = prev.nopick; }
   for (const [w, c] of T.ans) T.segs[segOf(bank.by.get(w).r)].cnt[c]++;
@@ -243,6 +243,16 @@ export function status(T) {
   if (!isLow(T)) return "ok";
   return T.used >= kindCap(T) ? "retry" : null;
 }
+// 从 left（还没出过的词）里随机抽一个。基础、进阶测试不出不计词汇量的词（题库项 nv = 1，创始人 2026-12-19 定：topside 这类一看就懂的合成词，拿它们的对错判断词汇量会判高）：
+// 抽到带标记的，就顺着往后拿第一个不带标记的。不直接把它们从 pool 里去掉，是因为 pool 一变，同一个随机数抽到的词就变了：
+// 做到一半的测验是界面按作答记录重新走一遍出题重建的，pool 变了，重建出来的词对不上记录。这样写，记录里没有带标记的词时重建出来一个不差。词库测试（book）照常出
+function drawFrom(bank, T, left) {
+  if (!left.length) return null;
+  const i = Math.floor(T.r() * left.length);
+  if (T.kind === "book") return bank.by.get(left[i]);
+  for (let k = 0; k < left.length; k++) { const it = bank.by.get(left[(i + k) % left.length]); if (!it.nv) return it; }
+  return null;
+}
 // 下一题：返回题库项（没有可出的题返回 null）
 export function next(bank, T) {
   if (status(T)) return null;
@@ -254,8 +264,8 @@ export function next(bank, T) {
   if (T.vst) {
     while (!T.vst.done && !T.vst.alloc) { if (ADV.hard && T.used >= advCap(T)) { T.vst.alloc = true; break; }
       if (T.vst.m && lvN(T.segs[T.vst.l - 1]) >= T.vst.need) { vstEnd(T); continue; } // 这一级的题已经够了（沿用了基础测试的作答）：不再出
-      const left = leftOf(T, T.vst.l); if (left.length) return bank.by.get(left[Math.floor(T.r() * left.length)]); vstEnd(T); }
-    if (T.vst.alloc) { const l = vstPick(bank, T); if (l) { const left = leftOf(T, l); return bank.by.get(left[Math.floor(T.r() * left.length)]); } }
+      const it = drawFrom(bank, T, leftOf(T, T.vst.l)); if (it) return it; vstEnd(T); }
+    if (T.vst.alloc) { const l = vstPick(bank, T); if (l) return drawFrom(bank, T, leftOf(T, l)); }
     return null;
   }
   const P = T.pr;
@@ -264,7 +274,7 @@ export function next(bank, T) {
   for (let i = 0; i < U.length; i++) { const u = U[i]; if (!u.pool.some(w => !T.ans.has(w) && !T.skip.has(w))) continue; const sc = u.wt * moments(postW(u.m0, u.cnt, T.th, T.opt)).var; if (sc > bs) { bs = sc; best = i; } }
   if (best < 0) return null;
   const left = U[best].pool.filter(w => !T.ans.has(w) && !T.skip.has(w));
-  return bank.by.get(left[Math.floor(T.r() * left.length)]);
+  return drawFrom(bank, T, left);
 }
 // 出不了合格选项的项：跳过（不计分，这次测验里不再抽到；不改变段的大小）
 export function skip(T, item) { T.skip.add(item.w); }
@@ -292,7 +302,7 @@ const cntOf = (T, l) => T.segs[l - 1].cnt.reduce((x, y) => x + y, 0);
 const okOf = (T, l) => { const c = T.segs[l - 1].cnt; return c[0] + c[3]; };
 const leftOf = (T, l) => T.segs[l - 1]?.pool.filter(w => !T.ans.has(w) && !T.skip.has(w)) || [];
 function basicPick(bank, T) {
-  const P = T.pr, L = T.segs.length, pick = (l, role) => { const left = leftOf(T, l); if (!left.length) return null; P.want = { l, role }; return bank.by.get(left[Math.floor(T.r() * left.length)]); };
+  const P = T.pr, L = T.segs.length, pick = (l, role) => { const left = leftOf(T, l); if (!left.length) return null; const it = drawFrom(bank, T, left); if (!it) return null; P.want = { l, role }; return it; };
   if (P.phase === "up") { const it = pick(P.k, "up"); if (it) return it; startStair(T, P.k); }
   if (!P.fit) { P.fit = true; refit(bank, T); }
   P.tick++;
