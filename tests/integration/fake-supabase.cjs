@@ -148,7 +148,7 @@ async function wordNotes(st, req, url, sub) {
         for (const it of a.p_items) { const s = cur.find(c => c.en === it.en); if (s && !s.zh) s.zh = it.zh; }
         return { data: [{ word: a.p_word, sents: cur.map(x => ({ ...x })) }], error: null };
       }
-      if (fn === 'word_notes_put') { const k = `${a.p_lang}|${a.p_word}|${a.p_hl}`; if (!st.wordNotes.has(k)) st.wordNotes.set(k, { lang: a.p_lang, word: a.p_word, hl: a.p_hl, root: a.p_root, ety: a.p_ety, model: a.p_model }); st.wordNotesLog.push(k); return { data: [{ ...st.wordNotes.get(k) }], error: null }; }
+      if (fn === 'word_notes_put') { const k = `${a.p_lang}|${a.p_word}|${a.p_hl}`; if (!st.wordNotes.has(k)) st.wordNotes.set(k, { lang: a.p_lang, word: a.p_word, hl: a.p_hl, root: a.p_root, ety: a.p_ety, model: a.p_model, sum: a.p_sum || '' }); else if (!st.wordNotes.get(k).sum && a.p_sum) st.wordNotes.get(k).sum = a.p_sum; st.wordNotesLog.push(k); return { data: [{ ...st.wordNotes.get(k) }], error: null }; }
       return base(fn, a);
     },
     fetch: async (u, o) => {
@@ -222,7 +222,7 @@ async function install(context, st) {
       if (method !== 'GET') return json(403, { code: '42501', message: 'permission denied for table word_notes' });
       st.wordNotesReads = (st.wordNotesReads || 0) + 1;
       const fs = [...url.searchParams].filter(([k]) => !['select', 'order', 'limit'].includes(k)).map(([k, v]) => cond(k + '.' + v));
-      return json(200, [...st.wordNotes.values()].filter(r => fs.every(f => f(r))).map(r => ({ word: r.word, root: r.root, ety: r.ety, model: r.model })));
+      return json(200, [...st.wordNotes.values()].filter(r => fs.every(f => f(r))).map(r => ({ word: r.word, root: r.root, ety: r.ety, sum: r.sum || '', model: r.model })));
     }
     if (url.pathname === '/rest/v1/word_sents') { // 英语例句共用表：登录用户只读（模拟 006 的 RLS）
       if (!st.wordSents) return json(404, { code: '42P01', message: 'relation "public.word_sents" does not exist' });

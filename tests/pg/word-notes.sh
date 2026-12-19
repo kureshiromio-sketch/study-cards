@@ -28,6 +28,8 @@ SQL
 expect() { local id=$1 want=$2 got=$3 what=$4; if [[ "$got" == $want ]]; then ok "$id" "$what"; else no "$id" "$what（实际：$got）"; fi; }
 mig() { $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/supabase/migrations/$1" >/dev/null; }
 $P -q -v ON_ERROR_STOP=1 -c "set client_min_messages=warning" -f "$DIR/tests/pg/vault-shim.sql" >/dev/null || { echo "Vault 模拟执行失败"; exit 1; }
+# 上一次运行留下了 007 的话先回滚（007 改了 word_notes_get 的返回列，005 不能直接覆盖）
+$P -qAt -c "select 1 from information_schema.columns where table_name = 'word_notes' and column_name = 'sum'" | grep -q 1 && mig 007-word-notes-sum.rollback.sql
 mig 005-word-notes.sql || { echo "迁移 005 执行失败"; exit 1; }
 mig 005-word-notes.sql || { echo "迁移 005 重复执行失败"; exit 1; }
 $P -q -c "delete from public.word_notes" >/dev/null
@@ -106,6 +108,25 @@ expect C1 "ERR:*" "$({ $P -qAt -v ON_ERROR_STOP=1 -c "update public.word_sents s
 mig 006-word-sents.rollback.sql && expect B5 "0" "$($P -qAt -c "select count(*) from pg_class where relname = 'word_sents'")" "回滚 006 后例句共用表已删除" || no B5 "回滚 006 失败"
 expect B6 "1" "$($P -qAt -c "select count(*) from pg_class where relname = 'word_notes'")" "回滚 006 不影响词源共用表"
 mig 006-word-sents.sql && ok B7 "回滚后重新执行 006 正常" || no B7 "重新执行 006 失败"
+
+# ---------- 007 词根词源的整体解释 sum ----------（直接读写表用超级用户，本地模拟里 service_role 没有表权限）
+mig 007-word-notes-sum.sql || { echo "迁移 007 执行失败"; exit 1; }
+mig 007-word-notes-sum.sql || { echo "迁移 007 重复执行失败"; exit 1; }
+$P -qAt -c "insert into public.word_notes (lang, word, hl, root, ety, model) values ('en', 'sumold', 'zh-CN', 'r', 'e', 'm') on conflict do nothing" >/dev/null
+expect M1 "" "$($P -qAt -c "select sum from public.word_notes where word = 'sumold'")" "旧记录的 sum 是空字符串"
+expect M2 "*a + b → c*" "$(as svc "select sum from public.word_notes_put('en', 'sumold', 'zh-CN', 'R2', 'E2', 'm2', 'a + b → c')")" "旧记录 sum 为空时补上"
+expect M3 "r|e|a + b → c" "$($P -qAt -c "select root || '|' || ety || '|' || sum from public.word_notes where word = 'sumold'")" "补 sum 时 root、ety 不覆盖"
+as svc "select 1 from public.word_notes_put('en', 'sumold', 'zh-CN', 'R3', 'E3', 'm3', 'x + y → z')" >/dev/null
+expect M4 "a + b → c" "$($P -qAt -c "select sum from public.word_notes where word = 'sumold'")" "已有 sum 不覆盖"
+as svc "select 1 from public.word_notes_put('en', 'sumnew', 'zh-CN', 'r', 'e', 'm', '')" >/dev/null
+expect M5 "" "$($P -qAt -c "select sum from public.word_notes where word = 'sumnew'")" "新词 sum 可以为空"
+expect M6 "*a + b → c*" "$(as svc "select sum from public.word_notes_get('en', 'zh-CN', array['sumold'])")" "word_notes_get 返回 sum"
+expect M7 "ERR:*" "$(as "$A" "select * from public.word_notes_put('en', 'zz', 'zh-CN', 'r', 'e', 'm', 's')")" "登录用户不能调用新的 put"
+expect M8 "ERR:*" "$(as svc "select 1 from public.word_notes_put('en', 'sumlong', 'zh-CN', 'r', 'e', 'm', repeat('长', 201))")" "sum 超过 200 字被拒"
+expect M9 "*" "$(as "$A" "select sum from public.word_notes where word = 'sumold'")" "登录用户能读 sum 列"
+mig 007-word-notes-sum.rollback.sql && expect M10 "0" "$($P -qAt -c "select count(*) from information_schema.columns where table_name = 'word_notes' and column_name = 'sum'")" "回滚 007 后 sum 列已删除" || no M10 "回滚 007 失败"
+expect M11 "r" "$(as svc "select root from public.word_notes_get('en', 'zh-CN', array['sumold'])")" "回滚后旧的 get 照常可用"
+mig 007-word-notes-sum.sql && ok M12 "回滚后重新执行 007 正常" || no M12 "重新执行 007 失败"
 
 echo "word-notes: $pass passed, $fail failed"
 [ $fail -eq 0 ]

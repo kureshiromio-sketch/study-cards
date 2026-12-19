@@ -312,13 +312,14 @@ function normPos(mean) {
 // items：[{ w: 词, mean: 词库释义（已经 normPos）}]；langName / learner：输出语言的英文全称、简称（shared/i18n.js 的 langName，现在是 Simplified Chinese、Chinese）
 const noteSys = (learner = "Chinese") => `You write concise vocabulary notes for ${learner} learners of English. Reply with JSON only.`;
 const noteMean = mean => String(mean || "").replace(/\.{3,}/g, "…").split("\n")[0];
-const notesMaxTokens = n => 300 + 200 * n;
+const notesMaxTokens = n => 300 + 260 * n;
 function notesPrompt(items, langName = "Simplified Chinese") {
   return `For each English word below, write in ${langName}:
 - "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write how the word was formed instead, e.g. "拟声词", "外来词（法语）", "复合词 boom + town", "缩写词", "源自人名" — never leave it empty;
-- "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
+- "ety": its etymology — origin language and how the meaning developed (at most 60 characters);
+- "sum": only when "root" breaks the word into two or more parts: one line showing how the parts make the meaning, in the form "part meaning + part meaning + … → literal meaning → current meaning", e.g. "不 + 相信 + 能…的 → 不能相信的 → 难以置信的", "朝着 + 转 + 人 → 转过身来对着你的人 → 对手"; one short meaning per part, in the same order as "root"; if the literal meaning is already the current meaning, write "part + part → current meaning"; no labels, no full stop; otherwise "".
 Do not invent etymology; if it is unknown, use "".
-Return {"items":[{"word":"...","root":"...","ety":"..."}]}
+Return {"items":[{"word":"...","root":"...","ety":"...","sum":"..."}]}
 
 Words:
 ${items.map((it, i) => `${i + 1}. ${it.w}${it.mean ? ` — ${it.mean}` : ""}`).join("\n")}`;
@@ -326,7 +327,7 @@ ${items.map((it, i) => `${i + 1}. ${it.w}${it.mean ? ` — ${it.mean}` : ""}`).j
 // AI 返回的词根词源：按词取出，每项去空白、限 200 个字符。norm：词的归一写法（和 App 的 normWord 相同）
 function parseNotes(j, norm) {
   const got = new Map(), str = v => (typeof v === "string" ? Array.from(v.trim()).slice(0, 200).join("") : ""); // 按字符截（不切开 emoji、生僻字）；和表上「200 字」的限制同一种数法
-  for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(norm(it.word), { root: str(it.root), ety: str(it.ety) });
+  for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(norm(it.word), { root: str(it.root), ety: str(it.ety), sum: /→/.test(str(it.sum)) ? str(it.sum) : "" }); // sum 没有「→」的不算
   return got;
 }
 // ---------- 词根词源指令结束 ----------
@@ -590,15 +591,16 @@ function lexFromRows(rows) {
   return { has: w => byWord.has(w), forms: w => forms.get(w) || [], get: w => byWord.get(w), size: byWord.size };
 }
 // list：[{ w, mean, n, avoid?, old? }]；known：学习者认识的词数；level：只用最常见的多少个词；lang：学习者母语（英文简称）
-function sentPromptEn(list, { known, level, lang = "Chinese" }) {
+function sentPromptEn(list, { known, level, lang = "Chinese", zh = false }) { // zh：同时写出整句译文（App 里现场生成时用；云端函数不传，照旧不写）
   return `The learner knows about ${known} English words — roughly only the ${level} most frequent words.
 For each target, write the number of different example sentences given in brackets:
 - use the target (any inflected form is fine); cover its common meanings across the sentences, one clear meaning per sentence;
 - 6 to 14 words, natural and everyday, concrete situations, each sentence in a different context;
 - every other word must be a very common word the learner surely knows; avoid rare words, idioms, slang and names of people or places;
-- "m": the short ${lang} meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
+- "m": the short ${lang} meaning of the target in THIS sentence (2–8 characters).${zh ? `
+- "zh": a natural ${lang} translation of the whole sentence.` : " Do not translate the sentence."}
 - "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
-Return {"items":[{"word":"...","s":[{"en":"...","m":"...","p":"..."}]}]}
+Return {"items":[{"word":"...","s":[{"en":"...","m":"..."${zh ? ',"zh":"..."' : ""},"p":"..."}]}]}
 
 Targets:
 ${list.map((x, i) => `${i + 1}. ${x.w}${x.mean ? ` — ${x.mean}` : ""} (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
@@ -824,7 +826,7 @@ function createHandler(deps) {
     const { data: rows, error } = await deps.rpc("word_notes_get", { p_lang: lang, p_hl: hl, p_words: words });
     if (error) { log("notes lookup failed", scrub(error.message)); return fail(c, 503, "server", "服务暂不可用"); }
     const items = [], have = new Set();
-    for (const r of rows || []) { items.push({ word: r.word, root: r.root, ety: r.ety, model: r.model }); have.add(r.word); }
+    for (const r of rows || []) { items.push({ word: r.word, root: r.root, ety: r.ety, sum: r.sum || "", model: r.model }); have.add(r.word); }
     const missing = words.filter(w => !have.has(w));
     if (!missing.length) return json(c, 200, { items, personal: [], failed: [] });
     if (!shareable(provider, model)) return json(c, 200, { items, personal: missing, failed: [] });
@@ -836,10 +838,10 @@ function createHandler(deps) {
     for (const w of inDict) {
       const n = got.get(normWord(w));
       if (!n) { failed.push({ word: w, msg: "AI 未返回内容" }); continue; }
-      const { data: saved, error: putErr } = await deps.rpc("word_notes_put", { p_lang: lang, p_word: w, p_hl: hl, p_root: n.root, p_ety: n.ety, p_model: model.slice(0, 100) });
+      const { data: saved, error: putErr } = await deps.rpc("word_notes_put", { p_lang: lang, p_word: w, p_hl: hl, p_root: n.root, p_ety: n.ety, p_model: model.slice(0, 100), p_sum: n.sum });
       const s = one(saved);
-      if (putErr || !s) { log("notes save failed", scrub(putErr?.message || "no row")); items.push({ word: w, root: n.root, ety: n.ety, model }); continue; } // 存不进去：这次照样返回，下次有人打开再存
-      items.push({ word: s.word, root: s.root, ety: s.ety, model: s.model });
+      if (putErr || !s) { log("notes save failed", scrub(putErr?.message || "no row")); items.push({ word: w, root: n.root, ety: n.ety, sum: n.sum, model }); continue; } // 存不进去：这次照样返回，下次有人打开再存
+      items.push({ word: s.word, root: s.root, ety: s.ety, sum: s.sum || "", model: s.model });
     }
     return json(c, 200, { items, personal, failed });
   }
