@@ -1103,7 +1103,8 @@ function notesHTML(w) {
     if (!root && !ety) return "";
     if (!root) return `<div class="wsec ws-ety"><div class="ety-txt">${esc(ety)}</div></div>`; // 词根拆不开：直接写词源，不放眼睛
     const open = !!settings.etyOpen;
-    return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root">${esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? $t("notesHTML.k19a20") : $t("notesHTML.k1k2gq")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
+    const ch = etyChipsHTML(root, w); // 拆得开就改成一块块（词根白底线框、词缀浅蓝底，点了出词根卡/词缀卡；#156）
+    return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root${ch ? " ety-chips" : ""}">${ch || esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? $t("notesHTML.k19a20") : $t("notesHTML.k1k2gq")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
   }
   if (!notesWanted()) return "";
   if (needLogin()) return `<div class="wsec ws-ety ws-notes"><div class="wbody">${loginRow($t("notesHTML.k0pnc5"))}</div></div>`;
@@ -1412,7 +1413,7 @@ const IC2 = {
   nbOn: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
 };
 const vb2Inner = w => { const v = !!vocabCardOf(w), n = bookmarked(w);
-  return `<button class="b-vb${v ? " on" : ""}" aria-label="${v ? $t("vb2Inner.k0xc1d") : $t("vb2Inner.k0pwxo")}"><span class="ic">${v ? IC2.check : IC2.plus}</span>${$t("vb2Inner.k1emap")}</button><button class="b-nb${n ? " on" : ""}" aria-label="${n ? $t("vb2Inner.k1sx1p") : $t("vb2Inner.k0bfj8")}"><span class="ic">${n ? IC2.nbOn : IC2.nbAdd}</span></button>`; };
+  return `<button class="b-nb${n ? " on" : ""}" aria-label="${n ? $t("vb2Inner.k1sx1p") : $t("vb2Inner.k0bfj8")}"><span class="ic">${n ? IC2.nbOn : IC2.nbAdd}</span></button><button class="b-vb${v ? " on" : ""}" aria-label="${v ? $t("vb2Inner.k0xc1d") : $t("vb2Inner.k0pwxo")}"><span class="ic">${v ? IC2.check : IC2.plus}</span>${v ? $t("vb2Inner.k1emap") : $t("vb2Inner.k0pwxo")}</button>`; };
 const vb2HTML = (w, id = "to-vb") => vbOn() ? `<span class="vb2 vC" id="${id}">${vb2Inner(w)}</span>` : "";
 const buzz = (n = 10) => { try { navigator.vibrate?.(n); } catch {} };
 function bindVb2(w, g) {
@@ -1424,7 +1425,8 @@ function bindVb2(w, g) {
     if (on) $(b.classList.contains("b-vb") ? ".b-vb" : ".b-nb", g)?.classList.add("pop"); };
 }
 // 「标记为已掌握」（在词频那一行右边）：按下缩小、松手回弹、轻震（设计定稿 2026-12-19）
-const knownBtnHTML = (w, id) => { const k = !!progOf(w)?.known; return `<button id="${id}" class="act act-known${k ? " is-on" : ""}">${k ? $t("wordView.k19e9g") : $t("wordView.k0524r")}</button>`; };
+// 「✓ 认识」（卡片右上角上排小按钮，#156；点了和原来的「标记为已掌握」一样）
+const knownBtnHTML = (w, id, on = !!progOf(w)?.known) => `<button id="${id}" class="act act-known b-kn${on ? " is-on" : ""}" aria-label="${on ? $t("knownBtnHTML.k19e9g") : $t("knownBtnHTML.k16goz")}" aria-pressed="${on}"><span class="ic">${IC2.check}</span>${$t("knownBtnHTML.k1bws9")}</button>`;
 function bindVbBtn(w, id = "to-vb") {
   const b = document.getElementById(id); if (!b) return;
   if (b.classList.contains("vb2")) return bindVb2(w, b);
@@ -3463,25 +3465,183 @@ document.addEventListener("click", ev => {
   const open = settings.meanOpen;
   for (const sec of $$(".ws-mean")) { const b = $(".mean-eye", sec), m = $(".mean-more", sec); if (!b || !m) continue; m.hidden = !open; b.innerHTML = open ? ICON.eyeOn : ICON.eyeOff; b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-label", open ? $t("top.k02bms") : $t("top.k0y5ju")); }
 });
-// 词频背单词（#130）：一个词族一张卡，卡上列出同族词（最多 8 个）
-function famHTML(w) {
-  if (!isFamBook(conf().book)) return "";
-  const m = famMembers(w); if (!m.length) return "";
-  return `<div class="wsec ws-fam muted">${$t("famHTML.k1qt4l", { p: m.slice(0, 8).map(esc).join("、"), p2: m.length > 8 ? ` ${$t("famHTML.k0odn3", { length: m.length })}` : "" })}</div>`;
+// ---------- 单词卡同族词、词根词源块、词缀卡（#156，设计规格/单词卡同族词/，创始人 2026-12-19 定稿）----------
+// 常见词缀：意思 + 例词（例词里的词缀用 [] 标出）。同族词按这张表拆开；表里没有的部分不拆
+const AFX_INFO = {
+  "un-": [$t("AFX_INFO.k11yad"), "[un]happy [un]known [un]usual [un]fair"], "dis-": [$t("AFX_INFO.k0ln3o"), "[dis]like [dis]appear [dis]honest [dis]cover"],
+  "in-": [$t("AFX_INFO.k0ivzs"), "[in]correct [in]visible [in]side [in]come"], "im-": [$t("AFX_INFO.k0ivzs"), "[im]possible [im]polite [im]port"],
+  "il-": [$t("AFX_INFO.k02bpj"), "[il]legal [il]logical"], "ir-": [$t("AFX_INFO.k02bpj"), "[ir]regular [ir]responsible"], "non-": [$t("AFX_INFO.k0df0k"), "[non]stop [non]sense"],
+  "mis-": [$t("AFX_INFO.k1ft5e"), "[mis]take [mis]understand [mis]lead"], "re-": [$t("AFX_INFO.k150zu"), "[re]do [re]turn [re]build [re]write"],
+  "pre-": [$t("AFX_INFO.k1obnx"), "[pre]view [pre]pare [pre]dict"], "post-": [$t("AFX_INFO.k07bgr"), "[post]war [post]pone"],
+  "inter-": [$t("AFX_INFO.k1kcpk"), "[inter]net [inter]view [inter]act [inter]change"], "multi-": [$t("AFX_INFO.k08oj8"), "[multi]ple [multi]media [multi]cultural"],
+  "trans-": [$t("AFX_INFO.k17qxz"), "[trans]port [trans]form [trans]late"], "supra-": [$t("AFX_INFO.k1uszw"), "[supra]national"],
+  "over-": [$t("AFX_INFO.k1qy93"), "[over]work [over]look [over]come"], "under-": [$t("AFX_INFO.k0ajqg"), "[under]stand [under]line [under]ground"],
+  "out-": [$t("AFX_INFO.k0g6pl"), "[out]run [out]side [out]come"], "sub-": [$t("AFX_INFO.k01t1p"), "[sub]way [sub]marine [sub]title"],
+  "super-": [$t("AFX_INFO.k0vjkz"), "[super]market [super]man [super]star"], "anti-": [$t("AFX_INFO.k0irde"), "[anti]war [anti]virus"],
+  "co-": [$t("AFX_INFO.k1vpoa"), "[co]operate [co]worker"], "de-": [$t("AFX_INFO.k17qpj"), "[de]code [de]crease [de]frost"], "ex-": [$t("AFX_INFO.k01hw6"), "[ex]port [ex]it [ex]-wife"],
+  "en-": [$t("AFX_INFO.k1kw4n"), "[en]able [en]large [en]joy"], "em-": [$t("AFX_INFO.k1kw4n"), "[em]power [em]brace"], "be-": [$t("AFX_INFO.k1szg7"), "[be]little [be]friend [be]side"],
+  "fore-": [$t("AFX_INFO.k19kox"), "[fore]cast [fore]head [fore]see"], "self-": [$t("AFX_INFO.k16xr9"), "[self]ish"], "semi-": [$t("AFX_INFO.k1lj57"), "[semi]final [semi]circle"],
+  "auto-": [$t("AFX_INFO.k07i8c"), "[auto]mobile [auto]matic"], "bi-": [$t("AFX_INFO.k12482"), "[bi]cycle [bi]lingual"], "tri-": [$t("AFX_INFO.k03fny"), "[tri]angle [tri]cycle"],
+  "micro-": [$t("AFX_INFO.k088ov"), "[micro]phone [micro]wave"], "tele-": [$t("AFX_INFO.k0ogwd"), "[tele]phone [tele]vision"], "counter-": [$t("AFX_INFO.k1ltvu"), "[counter]part [counter]act"],
+  "-able": [$t("AFX_INFO.k1s76r"), "read[able] wash[able] comfort[able] reli[able]"], "-ably": [$t("AFX_INFO.k135ou"), "comfort[ably] reason[ably] notice[ably]"],
+  "-ible": [$t("AFX_INFO.k00lfj"), "vis[ible] poss[ible] terr[ible]"], "-ibly": [$t("AFX_INFO.k1imxj"), "poss[ibly] terr[ibly]"],
+  "-er": [$t("AFX_INFO.k0h52g"), "teach[er] play[er] writ[er] driv[er]"], "-or": [$t("AFX_INFO.k0n8x4"), "act[or] visit[or] edit[or]"],
+  "-ee": [$t("AFX_INFO.k1cfdq"), "employ[ee] train[ee]"], "-ess": [$t("AFX_INFO.k0pam2"), "actr[ess] waitr[ess]"],
+  "-ment": [$t("AFX_INFO.k0n5pc"), "move[ment] pay[ment] govern[ment] develop[ment]"], "-al": [$t("AFX_INFO.k0g6i7"), "natur[al] cultur[al] person[al] centr[al]"],
+  "-ial": [$t("AFX_INFO.k0meb3"), "spec[ial] soc[ial]"], "-ise": [$t("AFX_INFO.k0dszx"), "real[ise] organ[ise] modern[ise]"],
+  "-ize": [$t("AFX_INFO.k1qxr6"), "real[ize] organ[ize] modern[ize]"], "-ify": [$t("AFX_INFO.k1kw4n"), "simpl[ify] class[ify]"],
+  "-ation": [$t("AFX_INFO.k0edzw"), "inform[ation] educ[ation] cre[ation]"], "-ition": [$t("AFX_INFO.k0thsl"), "compet[ition] add[ition]"],
+  "-ion": [$t("AFX_INFO.k0mwby"), "act[ion] discuss[ion] opin[ion]"], "-ed": [$t("AFX_INFO.k13lep"), "interest[ed] tir[ed] excit[ed]"],
+  "-ing": [$t("AFX_INFO.k0slii"), "build[ing] meet[ing] interest[ing]"], "-ism": [$t("AFX_INFO.k121sw"), "tour[ism] critic[ism] real[ism]"],
+  "-ist": [$t("AFX_INFO.k1a6mz"), "art[ist] scient[ist] tour[ist]"], "-ic": [$t("AFX_INFO.k0meb3"), "artist[ic] histor[ic] scientif[ic]"],
+  "-ical": [$t("AFX_INFO.k0meb3"), "histor[ical] mus[ical] log[ical]"], "-ly": [$t("AFX_INFO.k0by8r"), "quick[ly] real[ly] final[ly]"],
+  "-ally": [$t("AFX_INFO.k1imxj"), "basic[ally] natur[ally]"], "-hood": [$t("AFX_INFO.k0qw15"), "child[hood] neighbour[hood] adult[hood]"],
+  "-wide": [$t("AFX_INFO.k1wfpj"), "world[wide] city[wide]"], "-ity": [$t("AFX_INFO.k0gmkd"), "abil[ity] real[ity] qual[ity]"],
+  "-ness": [$t("AFX_INFO.k0gmkd"), "kind[ness] dark[ness] happi[ness]"], "-less": [$t("AFX_INFO.k113g8"), "help[less] care[less] home[less]"],
+  "-ful": [$t("AFX_INFO.k1paz2"), "help[ful] care[ful] beauti[ful]"], "-fully": [$t("AFX_INFO.k1imxj"), "care[fully] help[fully]"], "-lessly": [$t("AFX_INFO.k1imxj"), "care[lessly] help[lessly]"],
+  "-ous": [$t("AFX_INFO.k0e1t4"), "danger[ous] fam[ous] vari[ous]"], "-ive": [$t("AFX_INFO.k0tm2t"), "act[ive] attract[ive] creat[ive]"],
+  "-ish": [$t("AFX_INFO.k1bimb"), "child[ish] red[ish] self[ish]"], "-like": [$t("AFX_INFO.k1ytqi"), "child[like] life[like]"],
+  "-ship": [$t("AFX_INFO.k04xvk"), "friend[ship] leader[ship] member[ship]"], "-dom": [$t("AFX_INFO.k0hsnf"), "free[dom] king[dom] bore[dom]"],
+  "-ance": [$t("AFX_INFO.k0rjyf"), "perform[ance] import[ance]"], "-ence": [$t("AFX_INFO.k0rjyf"), "differ[ence] exist[ence]"],
+  "-ant": [$t("AFX_INFO.k1nedg"), "assist[ant] import[ant]"], "-ent": [$t("AFX_INFO.k1nedg"), "differ[ent] stud[ent]"],
+  "-ery": [$t("AFX_INFO.k1s87z"), "bak[ery] brav[ery]"], "-y": [$t("AFX_INFO.k0mop9"), "rain[y] sun[ny] health[y]"],
+  "-ily": [$t("AFX_INFO.k1imxj"), "happ[ily] eas[ily]"], "-en": [$t("AFX_INFO.k1csts"), "short[en] wood[en] gold[en]"],
+  "-ward": [$t("AFX_INFO.k08nm6"), "back[ward] home[ward]"], "-wards": [$t("AFX_INFO.k08nm6"), "back[wards] for[wards]"],
+  "-ure": [$t("AFX_INFO.k0thsl"), "fail[ure] press[ure]"], "-age": [$t("AFX_INFO.k139yz"), "us[age] post[age]"], "-ate": [$t("AFX_INFO.k1i5fk"), "activ[ate] fortun[ate]"],
+  "-ative": [$t("AFX_INFO.k0meb3"), "talk[ative] cre[ative]"], "-ory": [$t("AFX_INFO.k10slg"), "advis[ory] fact[ory]"], "-ary": [$t("AFX_INFO.k1nedg"), "station[ary] secret[ary]"],
+  "-s": [$t("AFX_INFO.k1wntj"), "book[s] cat[s]"], "-es": [$t("AFX_INFO.k1wntj"), "box[es] go[es]"], "-ies": [$t("AFX_INFO.k08ymx"), "bab[ies] cit[ies]"],
+};
+const AFX_ALIAS = { "-is": "-ise", "-iz": "-ize" }; // nationalisation = national + is(e) + ation：ise 的 e 省掉了
+const afxKey = k => AFX_ALIAS[k] || k;
+const AFX_PRE = Object.keys(AFX_INFO).filter(k => k.endsWith("-")).map(k => k.slice(0, -1)).sort((a, b) => b.length - a.length);
+const AFX_SUF = [...Object.keys(AFX_INFO).filter(k => k.startsWith("-")).map(k => k.slice(1)), "is", "iz"].sort((a, b) => b.length - a.length);
+// 字符串整个拆成表里的词缀（拆不完返回 null）；is / iz 不能是最后一块
+function afxCut(str, list, suf) {
+  const memo = new Map(), go = i => { if (i === str.length) return []; if (memo.has(i)) return memo.get(i); let r = null;
+    for (const a of list) if (str.startsWith(a, i)) { if (suf && (a === "is" || a === "iz") && i + a.length === str.length) continue; const t = go(i + a.length); if (t) { r = [a, ...t]; break; } }
+    memo.set(i, r); return r; };
+  return go(0);
 }
+// 一个同族词按词头拆开：[{ t: 文字, a: 词缀键（不是词缀时为空） }]；词头找不到或词缀拆不完时整个当一块
+function famSplit(head, m) {
+  if (m === head) return [{ t: m }];
+  const stems = [...new Set([head, head.replace(/e$/, ""), head.replace(/y$/, "i"), head.replace(/y$/, ""), head.replace(/le$/, "l")])].filter(x => x.length >= 3 || x === head);
+  for (const st of stems) {
+    const i = m.indexOf(st); if (i < 0) continue;
+    let stem = st, pre = m.slice(0, i), suf = m.slice(i + st.length);
+    if (suf && suf[0] === stem.slice(-1) && /[^aeiou]/.test(suf[0]) && !afxCut(suf, AFX_SUF, true)) { stem += suf[0]; suf = suf.slice(1); } // 双写辅音：run → runn·er
+    const P = pre ? afxCut(pre, AFX_PRE, false) : [], S = suf ? afxCut(suf, AFX_SUF, true) : [];
+    if (!P || !S) continue; // 这个词干拆不完，换下一个（believer：believe + r 拆不开，believ + er 可以）
+    return [...P.map(a => ({ t: a, a: a + "-" })), { t: stem }, ...S.map(a => ({ t: a, a: afxKey("-" + a) }))];
+  }
+  return [{ t: m }];
+}
+// 词族：词头 → 成员（en-fam）；成员 → 词头（第一次用到时建）
+function famHeadOf(w) { const F = dict.fam; if (!F || curLang !== "en") return ""; if (F.members.has(w)) return w;
+  if (!F.headOf) { F.headOf = new Map(); for (const [h, ms] of F.members) for (const x of ms) if (!F.headOf.has(x)) F.headOf.set(x, h); }
+  return F.headOf.get(w) || ""; }
+const famOf = w => { const h = famHeadOf(w); return h ? [h, ...famMembers(h)].filter(x => x !== w) : []; };
+const FAM_SHOW = 8;
+const famMeanOf = x => (curLang === "en" && enBrief?.[x]) || (dict.byWord.has(x) ? shortMean(entry(x)) : "");
+const ICON_FAM = `<svg class="famx-ic" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M6 8.4v1.6a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8.4M12 12v3.6"/></svg>`;
+const ICON_CHEV = `<svg class="famx-chev" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+function famBtnHTML(w) { const n = famOf(w).length; if (!n) return ""; const open = !!settings.famOpen;
+  return `<button class="famx-btn" type="button" data-w="${esc(w)}" aria-expanded="${open}" aria-label="${open ? $t("famBtnHTML.k17xk2") : $t("famBtnHTML.k1fmtz")}">${ICON_FAM}<span>${$t("famBtnHTML.k0pmb2")}</span><span class="famx-n">${n}</span>${ICON_CHEV}</button>`; }
+function famRowsHTML(w) {
+  const h = famHeadOf(w), ws = famOf(w), more = ws.length - FAM_SHOW;
+  const row = (x, i) => { const ex = i >= FAM_SHOW, z = famMeanOf(x), m = z.match(/^([a-z]+\.)\s*(.*)$/), can = dict.byWord.has(x);
+    return `<div class="fx-row${ex ? " fx-extra" : ""}${can ? "" : " fx-na"}"${can ? ` role="button" tabindex="0" data-go="${esc(x)}"` : ""} data-fw="${esc(x)}"${ex ? " hidden" : ""} style="--i:${Math.min(i, FAM_SHOW - 1)}"><span class="fx-wd">`
+      + famSplit(h, x).map(p => p.a ? `<button class="fx-a" type="button" data-a="${esc(p.a)}" data-w="${esc(w)}">${esc(p.t)}</button>` : `<span class="fx-r">${esc(p.t)}</span>`).join(`<i class="fx-dot">·</i>`)
+      + `</span><span class="fx-zh">${m ? `<i class="pos">${esc(m[1])}</i>${esc(m[2])}` : esc(z)}</span></div>`; };
+  return ws.map(row).join("") + (more > 0 ? `<button class="fx-more" type="button">${$t("famRowsHTML.k0tm05", { more })}</button>` : "");
+}
+function famSecHTML(w) { if (!famOf(w).length) return ""; const open = !!settings.famOpen;
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => $$(`.ws-famx[data-w="${CSS.escape(w)}"] .fx-row`).forEach(r => { const z = famMeanOf(r.dataset.fw), m = z.match(/^([a-z]+\.)\s*(.*)$/), el = $(".fx-zh", r); if (el) el.innerHTML = m ? `<i class="pos">${esc(m[1])}</i>${esc(m[2])}` : esc(z); }));
+  return `<div class="wsec ws-famx${open ? " open" : ""}" data-w="${esc(w)}"><div class="famx-body"${open ? "" : " hidden"}><div class="famx-in">${famRowsHTML(w)}</div></div></div>`; }
+// 词根词源行拆成一块块：AI 写的「in-（不）+ cred（相信）+ -ible（能…的）」；有一块认不出就照原文写
+function etyChipsHTML(root, w) {
+  const parts = root.split(/\s*\+\s*/); if (parts.length < 2) return "";
+  const out = [];
+  for (const p of parts) { const m = p.match(/^([A-Za-z][A-Za-z'·-]*|-[A-Za-z]+)\s*[（(]([^）)]*)[）)]$/) || p.match(/^(-?[A-Za-z]+-?)$/); if (!m) return "";
+    const k = m[1], t = k.endsWith("-") && !k.startsWith("-") ? "pre" : k.startsWith("-") ? "suf" : "root";
+    out.push(`<button class="ec" type="button" data-t="${t}" data-k="${esc(k)}" data-m="${esc(m[2] || "")}" data-w="${esc(w)}">${esc(k.replace(/^-|-$/g, ""))}</button>`); }
+  return out.join(`<i class="ec-plus">+</i>`);
+}
+// 纸页轻刷（试玩页 A）：带通噪声，展开 2400→1400Hz，词缀卡 3000→1800Hz；滤掉 450Hz 以下
+function famSnd(kind) {
+  try { if (document.hidden) return; window.__sfx = (window.__sfx || []).concat("fam-" + kind);
+    const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext; if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => { const c = audioCtx, t = c.currentTime + 0.005, len = 0.09, buf = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+      const s = c.createBufferSource(); s.buffer = buf; const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4; const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 450; const g = c.createGain();
+      const [f0, f1] = kind === "afx" ? [3000, 1800] : [2400, 1400]; bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + len);
+      g.gain.value = (kind === "close" ? 0.10 : 0.16) * vol; s.connect(bp); bp.connect(hp); hp.connect(g); g.connect(c.destination); s.start(t); };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
+const reduceAnim = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function famSet(sec, open, anim) {
+  const b = $(".famx-body", sec), inn = $(".famx-in", sec); if (!b) return; sec.classList.toggle("open", open);
+  if (!anim || reduceAnim()) { b.hidden = !open; b.style.height = ""; return; }
+  if (open) { b.hidden = false; const h = inn.offsetHeight; b.style.height = "0px"; void b.offsetHeight; b.style.height = h + "px"; sec.classList.add("pop"); setTimeout(() => sec.classList.remove("pop"), 800); }
+  else { b.style.height = b.offsetHeight + "px"; void b.offsetHeight; b.style.height = "0px"; }
+  clearTimeout(b._t); b._t = setTimeout(() => { b.style.height = ""; if (!settings.famOpen) b.hidden = true; }, 280);
+}
+// 去另一个词的单词卡：在弹层/查单词层里就换掉那一层的记录，否则照常前进
+function famGo(x, from) { buzz(6); const h = "#/word/" + encodeURIComponent(x); if (from?.closest(".wsheet, .wsl")) sheetNav(h); else location.hash = h; }
+// 词缀卡 / 词根卡（底部弹层）：意思、例词（一排，放不下收进「＋」）、这个词族里带它的词
+function openPartCard(k, t, mean, w) {
+  const key = afxKey(k), inf = AFX_INFO[key], h = famHeadOf(w), fam = h ? [h, ...famMembers(h)].filter(x => x !== w) : [];
+  const has = t === "root" ? (x => x.includes(k.toLowerCase().slice(0, 4))) : (x => famSplit(h, x).some(p => p.a === key));
+  const inFam = fam.filter(has), exs = t === "root" ? [] : (inf?.[1] || "").split(" ").filter(Boolean);
+  const ex = x => { const p = x.replace(/[[\]]/g, ""), can = dict.byWord.has(p); return `<button class="afx-ex" type="button"${can ? ` data-go="${esc(p)}"` : " disabled"}>${esc(x).replace(/\[(.+?)\]/, "<b>$1</b>")}</button>`; };
+  const tn = t === "pre" ? $t("tn.k0z7wy") : t === "suf" ? $t("tn.k0rf4v") : $t("tn.k1g863"), m = mean || inf?.[0] || "";
+  const el = document.createElement("div"); el.className = "afx-card";
+  el.innerHTML = `<div class="afx-hd"><span class="afx-k">${esc(t === "root" ? k : key)}</span><span class="afx-t">${tn}</span></div>${m ? `<div class="afx-m">${esc(m)}</div>` : ""}`
+    + (exs.length ? `<div class="afx-sub">${$t("openPartCard.k0aylf")}</div><div class="afx-exs">${exs.map(ex).join("")}</div>` : "")
+    + (inFam.length ? `<div class="afx-sub">${$t("openPartCard.k0ihfh")}</div><div class="afx-exs">${inFam.map(x => ex(x)).join("")}</div>` : "");
+  const L = wgSheet("", el, "afx-sheet");
+  requestAnimationFrame(() => $$(".afx-exs", el).forEach(box => { const its = $$(".afx-ex", box); if (its.length < 2) return; const top0 = its[0].offsetTop; if (its[its.length - 1].offsetTop === top0) return;
+    const more = document.createElement("button"); more.type = "button"; more.className = "afx-more"; more.setAttribute("aria-label", $t("openPartCard.k1u6pv")); more.textContent = "＋"; box.append(more);
+    for (let i = its.length - 1; i >= 1 && more.offsetTop !== top0; i--) its[i].hidden = true;
+    more.onclick = e => { e.stopPropagation(); buzz(6); famSnd("open"); more.remove(); let n = 0; its.forEach(x => { if (x.hidden) { x.hidden = false; x.classList.add("afx-in"); x.style.setProperty("--i", n++); } }); }; }));
+  el.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; const x = g.dataset.go; L.after(() => { location.hash = "#/word/" + encodeURIComponent(x); }); });
+}
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest) return;
+  const fb = t.closest(".famx-btn");
+  if (fb) { buzz(8); settings.famOpen = !settings.famOpen; saveSettings(); const open = settings.famOpen; famSnd(open ? "open" : "close");
+    $$(".famx-btn").forEach(b => { b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-label", open ? $t("top.k17xk2") : $t("top.k1fmtz")); });
+    const card = fb.closest(".word-card"); $$(".ws-famx").forEach(s => famSet(s, open, !!card && card.contains(s))); return; }
+  const mo = t.closest(".fx-more");
+  if (mo) { const s = mo.closest(".ws-famx"), b = $(".famx-body", s), h0 = b.offsetHeight; $$(".fx-extra", s).forEach(x => x.hidden = false); mo.remove(); buzz(6); famSnd("open");
+    if (!reduceAnim()) { const h1 = $(".famx-in", s).offsetHeight; b.style.height = h0 + "px"; void b.offsetHeight; b.style.height = h1 + "px"; clearTimeout(b._t); b._t = setTimeout(() => b.style.height = "", 280); } return; }
+  const a = t.closest(".fx-a"); if (a) { e.stopPropagation(); buzz(8); famSnd("afx"); openPartCard(a.dataset.a, a.dataset.a.endsWith("-") ? "pre" : "suf", "", a.dataset.w); return; }
+  const ec = t.closest(".ec"); if (ec) { e.stopPropagation(); buzz(8); famSnd("afx"); openPartCard(ec.dataset.k, ec.dataset.t, ec.dataset.m, ec.dataset.w); return; }
+  const r = t.closest(".fx-row[data-go]"); if (r) famGo(r.dataset.go, r);
+});
+// 单词按长短定字号：38px 起，放不下一点点缩，最小 24px；还放不下就按音节断开折行（不占右边按钮的位置）
+const WFS_MAX = 38, WFS_MIN = 24;
+function fitWords(root = document) {
+  for (const w of $$(".wc-l > .say-w", root)) { const box = w.parentElement; if (!box.clientWidth) continue;
+    w.classList.remove("wl-wrap"); w.style.whiteSpace = "nowrap"; let fs = WFS_MAX; w.style.fontSize = fs + "px";
+    const avail = box.clientWidth; while (w.scrollWidth > avail && fs > WFS_MIN) w.style.fontSize = --fs + "px";
+    w.style.whiteSpace = ""; w.classList.toggle("wl-wrap", w.scrollWidth > avail); }
+}
+new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches?.(".wc-head") || n.querySelector?.(".wc-head"))))) requestAnimationFrame(() => fitWords()); }).observe(document.body, { childList: true, subtree: true });
+addEventListener("resize", () => fitWords()); document.fonts?.ready.then(() => fitWords());
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
-  // 右上两个按钮（所有单词卡，创始人 2026-12-19「所有卡片都改成俩按钮」），「标记为已掌握」放进词频那一行右边；o.vb === false 不放按钮
-  if (o.vb !== false && o.vb2 !== false) { const rk = rankHTML(e), ka = acts ? `<div class="word-acts acts-r${rk ? " in-rk" : ""}">${acts}</div>` : "";
-    return `<div class="wline pad-C"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${vb2HTML(w, o.vbId)}</div>${rk ? rk.replace(/<\/div>$/, ka + "</div>") : ka}
-    ${wgrpHTML(w, e, o)}`; }
-  return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>${rankHTML(e)}
-    ${acts ? `<div class="word-acts">${acts}</div>` : ""}
+  // 卡片头部（#156 定稿）：左边一栏 = 词频标签、单词（自动字号）、同族词按钮；右边一整块 = 上排「✓ 认识」+ 书签，下排「＋ 加入学习中」。不放播放点和英语音标（定稿只看过英语卡；韩语标准发音照旧留在单词下面）；o.vb === false 不放右边按钮
+  const rk = Number.isFinite(e?.rank) && e.rank > 0 && e.rank < 1e6 ? `<div class="wc-rk">${famTag(w)}<span>${$t("rankHTML.k1fcw6", { p: e.rank.toLocaleString("en-US") })}</span></div>` : "";
+  const right = o.vb === false ? acts : acts + vb2HTML(w, o.vbId);
+  return `<div class="wc-head"><div class="wc-l">${rk}<b class="w say-w" role="button" tabindex="0" lang="${curLang}">${headHTML(w)}</b>${curLang === "ko" ? phHTML(e) : ""}${famBtnHTML(w)}</div>${right ? `<div class="wc-r${acts ? "" : " no-kn"}">${right}</div>` : ""}</div>
     ${wgrpHTML(w, e, o)}`;
 }
 const wgrpHTML = (w, e, o) => `<div class="wgrp">
+      ${famSecHTML(w)}
       ${meanSecHTML(e, o)}
-      ${famHTML(w)}
       ${kanjiHTML(w)}
       <div class="wnotes" data-w="${esc(w)}"></div>
       ${o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`}
@@ -3527,7 +3687,7 @@ function renderSentList(w, cur, alive, study) {
   const pending = needsGen(w) && genPending(w) && ss.length < 3;
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
   const before = new Set($$(".s", box).map(el => el.dataset.en)), fresh = s => before.size && !before.has(s.en) ? " s-in" : "";
-  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + moreSentHTML(w, ss.length);
+  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + moreSentHTML(w, ss.length);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
@@ -4040,7 +4200,7 @@ function showStudy() {
   const i = sess.si, w = sess.study[i], last = i === n - 1;
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
-  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">${$t("showStudy.k0524r")}</button>`)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "too-easy", false))}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
@@ -4193,7 +4353,7 @@ function answered(x, g, objective, s, my, pick) {
     const info = !objective ? `<span class="muted">${g === 1 ? (sess.tries[x.w] < MAX_TRIES ? $t("info.k15uab") : $t("info.k0ky8g")) : ivTxt}</span>`
       : g === 3 ? `<span class="res ok">${$t("info.k1c1xf")}</span><span class="muted">${ivTxt}</span>`
       : `<span class="res bad">${$t("info.k0gacw")}</span>${pick?.ans ? `<span class="muted ans-txt">${$t("info.k0pbyt", { p: esc(C.stripPos(pick.ans)) })}</span>` : ""}`;
-    $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, `<button id="too-easy" class="act act-known">${$t("show.k0524r")}</button>`, { cur: s?.m, right: pick?.right })}</div>\n    <div class="next-bar">\n      <div class="next-info">${info}</div>\n      <button id="next" class="big">${$t("show.k0keuq")}</button>\n    </div>`;
+    $("#reveal").innerHTML = `<div class="card word-card">${wordCardHTML(x.w, knownBtnHTML(x.w, "too-easy", false), { cur: s?.m, right: pick?.right })}</div>\n    <div class="next-bar">\n      <div class="next-info">${info}</div>\n      <button id="next" class="big">${$t("show.k0keuq")}</button>\n    </div>`;
     renderSentList(x.w, s, () => my === cardGen, false);
     refreshNotes(); fillZh();
     { const sw = $("#reveal .say-w"); sw.onclick = () => say(x.w, false, sw); }

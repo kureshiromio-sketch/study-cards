@@ -389,7 +389,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
   // T57 日语、韩语的词头显示（#62/#63）：日语汉字词注假名读音、习惯写假名的词正文写假名并把汉字注在上面；韩语原语汉字注在谚文上、标准发音写在 [] 里；分级词库和常用词库
   { const { c, p } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgt', 'wgt_ko', wgt(3000))], 1) });
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
-    const card = async key => { await p.goto(BASE + '#/word/' + encodeURIComponent(key)); await p.waitForSelector('.study-card .w'); return p.$eval('.study-card .wline', el => ({ w: el.querySelector('.w').innerHTML, base: [...el.querySelector('.w').childNodes].map(n => n.nodeName === 'RUBY' ? n.firstChild.textContent : n.textContent).join(''), rt: [...el.querySelectorAll('.w rt')].map(r => r.textContent).join(','), ph: el.querySelector('.ws-ph')?.textContent || '' })); };
+    const card = async key => { await p.goto(BASE + '#/word/' + encodeURIComponent(key)); await p.waitForSelector('.study-card .w'); return p.$eval('.study-card .wc-head', el => ({ w: el.querySelector('.w').innerHTML, base: [...el.querySelector('.w').childNodes].map(n => n.nodeName === 'RUBY' ? n.firstChild.textContent : n.textContent).join(''), rt: [...el.querySelectorAll('.w rt')].map(r => r.textContent).join(','), ph: el.querySelector('.ws-ph')?.textContent || '' })); };
     const a = await card('思う|おもう');
     ok('T57 日语汉字词：显示「思う」，「思」上方注「おも」，不另写读音行', a.base === '思う' && a.rt === 'おも' && !a.ph, JSON.stringify(a));
     const b = await card('出来る|できる');
@@ -3022,7 +3022,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const o2 = await order();
     ok(`T154 ${theme} 点第 4 条：原来那张收起，第 4 条原地展开，顺序不变、只有一张卡`, o2.join(',') === o1.map((x, i) => i === 3 ? '*' + x : x.replace('*', '')).join(',') && (await p.$$('.wsl-grp')).length === 2 && !(await p.$('.wsl-closing')), o2.join(','));
     if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: `${process.env.SHOT}/搜索层-点第4条-${theme}.png` }); }
-    await p.click('.wsl-card .wline', { timeout: 2000 }).catch(() => p.click('.wsl-card'));
+    await p.click('.wsl-card .wc-head', { timeout: 2000 }).catch(() => p.click('.wsl-card'));
     await p.waitForTimeout(350);
     ok(`T154 ${theme} 点已展开的卡本身不收起`, (await order()).join(',') === o2.join(','));
     await p.fill('#wsl-q', 'zzqqxx'); await p.waitForTimeout(200);
@@ -3095,14 +3095,47 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T155b 复习中清单点单词打开单词卡（叠在清单上）', /tacit/.test(card.w) && card.list, JSON.stringify(card));
     ok('T155b 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
+  // T158 单词卡改版（#156）：词频在单词左上、自动字号、右边整块按钮对齐、同族词展开、词根词源块、词缀卡
+  for (const [theme, W] of [['light', 393], ['dark', 393], ['light', 360]]) {
+    const notes = [item('wgn', 'wgn_en_believe', { root: 'be-（加强）+ lieve（珍爱、相信）', ety: '来自古英语 belȳfan。', src: 'm', at: 1, v: 3, hl: 'zh-CN' }), item('wgn', 'wgn_en_internationalization', { root: 'inter-（之间）+ nation（国家）+ -al（……的）+ -iz（使……化）+ -ation（名词）', ety: '', src: 'm', at: 1, v: 3, hl: 'zh-CN' })];
+    const { c, p } = await ctx({ items: base(notes, 1), settings: { theme, showEty: true }, mobile: W });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    const geo = () => p.evaluate(() => { const R = s => document.querySelector(s)?.getBoundingClientRect(); const rk = R('.wc-rk'), w = R('.wc-l > .say-w'), fb = R('.famx-btn'), r = R('.wc-r'), kn = R('.wc-r .b-kn'), vb = R('.wc-r .b-vb');
+      return { rkTop: rk && Math.round(rk.top), rTop: Math.round(r.top), rBot: Math.round(r.bottom), end: Math.round((fb || w).bottom), wRight: Math.round(w.right), rLeft: Math.round(r.left), fs: parseFloat(getComputedStyle(document.querySelector('.wc-l > .say-w')).fontSize), wrap: document.querySelector('.wc-l > .say-w').classList.contains('wl-wrap'), kn: document.querySelector('.wc-r .b-kn')?.textContent, vb: document.querySelector('.wc-r .b-vb')?.textContent, knH: Math.round(kn?.height || 0), vbH: Math.round(vb.height), ph: !!document.querySelector('.word-card .ws-ph'), pdot: !!document.querySelector('.word-card .say-w .pdot, .word-card .s-txt .pdot'), n: document.querySelector('.famx-n')?.textContent, chips: [...document.querySelectorAll('.ety-chips .ec')].map(e => e.dataset.t + ':' + e.textContent) }; });
+    await p.goto(BASE + '#/word/believe'); await p.waitForSelector('.wc-head'); await p.waitForTimeout(700);
+    const g1 = await geo();
+    ok(`T158 ${theme} ${W} believe：词频在单词上面，右边整块顶对词频、底对同族词，按钮和单词不重叠`, Math.abs(g1.rTop - g1.rkTop) <= 2 && Math.abs(g1.rBot - g1.end) <= 2 && g1.wRight <= g1.rLeft && g1.fs === 38 && g1.kn === '认识' && g1.vb === '加入学习中' && g1.n === '6', JSON.stringify(g1));
+    ok(`T158 ${theme} ${W} 没有音标和播放点；词根词源是一块块（前缀 be + 词根 lieve）`, !g1.ph && !g1.pdot && g1.chips.join(',') === 'pre:be,root:lieve', JSON.stringify(g1));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${theme}-${W}-believe.png` });
+    await p.tap('.famx-btn'); await p.waitForTimeout(700);
+    const fam = await p.evaluate(() => ({ open: document.querySelector('.famx-btn').getAttribute('aria-expanded'), rows: [...document.querySelectorAll('.ws-famx .fx-row')].map(r => [...r.querySelectorAll('.fx-wd > *:not(.fx-dot)')].map(x => (x.classList.contains('fx-a') ? '[' + x.textContent + ']' : x.textContent)).join('') + ' ' + r.querySelector('.fx-zh').textContent), firstIsFam: document.querySelector('.wgrp > .wsec').classList.contains('ws-famx') }));
+    ok(`T158 ${theme} ${W} 点同族词：释义上面展开，词缀拆开标出，右边有中文`, fam.open === 'true' && fam.firstIsFam && fam.rows.length === 6 && fam.rows[0].startsWith('believ[able]') && fam.rows.some(r => r.startsWith('[un]believ[able]')) && fam.rows.every(r => / \S/.test(r)), JSON.stringify(fam));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${theme}-${W}-believe-展开同族词.png` });
+    await p.tap('.ws-famx .fx-a'); await p.waitForSelector('.afx-card'); await p.waitForTimeout(400);
+    const afx = await p.evaluate(() => ({ k: document.querySelector('.afx-k').textContent, m: document.querySelector('.afx-m')?.textContent, fam: [...document.querySelectorAll('.afx-exs:last-of-type .afx-ex')].map(x => x.textContent) }));
+    ok(`T158 ${theme} ${W} 点词缀出词缀卡（意思 + 例词 + 这个词族里）`, afx.k === '-able' && /能/.test(afx.m) && afx.fam.includes('unbelievable'), JSON.stringify(afx));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${theme}-${W}-词缀卡.png` });
+    await p.goBack(); await p.waitForTimeout(500);
+    await p.tap('.ws-famx .fx-row[data-go="believer"] .fx-r'); await p.waitForTimeout(800);
+    ok(`T158 ${theme} ${W} 点同族词一行进那个词的单词卡，同族词仍展开`, (await p.evaluate(() => location.hash)) === '#/word/believer' && (await p.$eval('.famx-btn', b => b.getAttribute('aria-expanded'))) === 'true');
+    await p.tap('.famx-btn'); await p.waitForTimeout(400);
+    await p.goto(BASE + '#/word/internationalization'); await p.waitForSelector('.wc-head'); await p.waitForTimeout(700);
+    const g2 = await geo();
+    ok(`T158 ${theme} ${W} 特长单词：缩到 24px 还放不下就折行，不占右边按钮`, g2.fs === 24 && g2.wrap && g2.wRight <= g2.rLeft && Math.abs(g2.rBot - g2.end) <= 2, JSON.stringify(g2));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${theme}-${W}-internationalization.png` });
+    await p.goto(BASE + '#/word/go'); await p.waitForSelector('.wc-head'); await p.waitForTimeout(500);
+    const g3 = await geo();
+    ok(`T158 ${theme} ${W} 短词（无词根块时）右边整块不被压扁：两排都至少 30px`, g3.knH >= 30 && g3.vbH >= 32 && Math.abs(g3.rBot - g3.end) <= 2, JSON.stringify(g3));
+    ok(`T158 ${theme} ${W} 无页面报错`, p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
   // T156 单词卡两个按钮（学习中 / 单词本）和单独的单词本（收藏）
   { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' })], 1), mobile: 390 });
     await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
     await p.goto(BASE); await p.waitForSelector('#ht-search'); await p.tap('#ht-search'); await p.waitForSelector('#wsl-q');
     await p.fill('#wsl-q', 'tacit'); await p.waitForSelector('.wsl-card .vb2', { timeout: 3000 });
     const fq = await p.$$eval('.wsl-row .wsl-w', ws => ws.map(w => [w.textContent, !!w.querySelector('.fq')]));
-    const s0 = await p.$eval('.wsl-card', c => ({ vb: c.querySelector('.b-vb')?.textContent, vbOn: c.querySelector('.b-vb')?.classList.contains('on'), nb: !!c.querySelector('.b-nb'), nbOn: c.querySelector('.b-nb')?.classList.contains('on'), oldMark: !!c.querySelector('.vb-mark'), known: !!c.querySelector('.ws-rank .act-known') }));
-    ok('T156 展开卡右上是「学习中」文字钮和单词本书签钮，没有旧书签；「标记为已掌握」在词频那一行', s0.vb === '学习中' && !s0.vbOn && s0.nb && !s0.nbOn && !s0.oldMark && s0.known, JSON.stringify(s0));
+    const s0 = await p.$eval('.wsl-card', c => ({ vb: c.querySelector('.b-vb')?.textContent, vbOn: c.querySelector('.b-vb')?.classList.contains('on'), nb: !!c.querySelector('.b-nb'), nbOn: c.querySelector('.b-nb')?.classList.contains('on'), oldMark: !!c.querySelector('.vb-mark'), known: !!c.querySelector('.wc-r .act-known') }));
+    ok('T156 展开卡右上是「加入学习中」大按钮和单词本书签钮，没有旧书签；「认识」在右上整块里（#156）', s0.vb === '加入学习中' && !s0.vbOn && s0.nb && !s0.nbOn && !s0.oldMark && s0.known, JSON.stringify(s0));
     ok('T156 查单词候选行单词后面有词频书标签', fq.length === 0 || fq.some(x => x[1]), JSON.stringify(fq));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/展开卡-两个按钮.png` });
     await p.tap('.wsl-card .b-nb'); await p.waitForTimeout(200);
@@ -3126,10 +3159,10 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const after = await p.evaluate(() => ({ sheet: !!document.querySelector('.wsheet-mask'), rows: document.querySelectorAll('#view .vb-row').length }));
     ok('T156 在底部卡里移出单词本，关掉后单词本里没有了', !after.sheet && after.rows === 0, JSON.stringify(after));
     await p.goto(BASE + '#/word/tacit'); await p.waitForSelector('#w-known');
-    const wv = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), inRk: !!document.querySelector('.study-card .ws-rank #w-known') }));
+    const wv = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), inRk: !!document.querySelector('.study-card .wc-r #w-known') }));
     await p.tap('#w-known'); await p.waitForTimeout(400);
     const kn = await p.$eval('#w-known', b => ({ t: b.textContent, on: b.classList.contains('is-on') }));
-    ok('T156 #/word 单词卡：两个按钮，「标记为已掌握」在词频那一行，点了变「取消已掌握」浅色', wv.vb2 && wv.inRk && kn.t === '取消已掌握' && kn.on, JSON.stringify({ wv, kn }));
+    ok('T156 #/word 单词卡：两个按钮，「认识」在右上整块里，点了变已掌握（浅绿，读屏「取消已掌握」）', wv.vb2 && wv.inRk && kn.t === '认识' && kn.on, JSON.stringify({ wv, kn }));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词卡页.png` });
     ok('T156 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
@@ -3138,7 +3171,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
     await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .vb2', { timeout: 20000 });
     await p.waitForTimeout(800);
-    const s = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), old: !!document.querySelector('.study-card .vb-mark'), easy: !!document.querySelector('.study-card .ws-rank #too-easy, .study-card .word-acts #too-easy') }));
+    const s = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), old: !!document.querySelector('.study-card .vb-mark'), easy: !!document.querySelector('.study-card .wc-r #too-easy') }));
     ok('T157 学习卡：两个按钮，没有旧书签', s.vb2 && !s.old && s.easy, JSON.stringify(s));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习卡.png` });
     await p.tap('.study-card .b-nb'); await p.waitForTimeout(300);
