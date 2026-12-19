@@ -315,7 +315,7 @@ const scheduleSync = delay => store.schedule(delay);
 // ---------- 跟账号走、会同步的设置 ----------
 // 学习计划按语言分开：英语仍是 wgconf（旧版本照常读写），日语、韩语是 wgconf_<语言>；题型 qtypes 所有语言共用，只存在 wgconf
 const DEF_BOOK = { en: "tag:cet4", ja: "tag:n5", ko: "tag:beg" };
-const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap", "goDays", "goGrp", "r7"];
+const LANG_FIELDS = ["book", "daily", "round", "mode", "dailyMax", "dailyCap", "maxExtra", "skipInferred", "onb", "rmLast", "goDaily", "goCap", "goDays", "goGrp", "r7", "goWl"];
 const confId = L => (L === "en" ? "wgconf" : "wgconf_" + L);
 function conf(L = curLang) {
   const shared = get("wgconf")?.data || {};
@@ -4702,7 +4702,7 @@ function goShowItem() {
       if (o === 0) markKnown(it.w); // 答错的词先不动学习进度：结束时列清单，用户删掉不要的，其余加入待复习（goEndList）
     }
     if (o !== 0 && pbOn()) { const P = G.pb, L = P.ws[P.st]; if (entry(it.w) && !entry(it.w).virtual && !L.includes(it.w)) L.push(it.w); } // 第一次摸底：错词先不进学习中，列在这一段的清单里
-    else if (o !== 0 && curLang === "en" && !vocabCardOf(it.w) && capRank(it.w) > capMaxOf(capGet(v3Tests()[0]?.est))) { G.ovW ||= {}; G.ovW[it.w] = 1; } // 超出词频上限：不加进学习中，清单最后列出来可以单独加
+    else if (o !== 0 && curLang === "en" && !vocabCardOf(it.w) && !capIn(it.w, capMaxOf(capGet(v3Tests()[0]?.est)))) { G.ovW ||= {}; G.ovW[it.w] = 1; } // 超出词频上限：不加进学习中，清单最后列出来可以单独加
     else if (o !== 0) { G.wrong[it.w] = { g: g.no, left: 2 }; G.endW ||= {}; if (!(it.w in G.endW) && entry(it.w) && !entry(it.w).virtual) { G.endW[it.w] = vocabCardOf(it.w) ? 2 : 1; addToVocabBook(it.w, true, true); if (G.endW[it.w] === 1) { const D = goDayOf(G); if (!D.ws.includes(it.w)) D.ws.push(it.w); } } } // 做错直接加进单词本（创始人 2026-12-17）；2 = 本来就在单词本里，结束时去除也不删它 // 错了（含复习时又错）：之后两组各再出一次
     g.res.push([it.w, o, x.rev ? 1 : 0, !x.rev && !x.eng && !x.probe ? 1 : 0]); g.i++; // 第 4 项 1 = 学词题
     goSave();
@@ -4744,6 +4744,10 @@ const capDef = est => Math.min(CAPS.length - 1, Math.max(0, CAPS.findIndex(c => 
 const capOnb = est => { const k = conf().onb?.capI; return k != null && k >= 0 && k < CAPS.length && (est || 0) <= CAPS[k][1] ? k : capDef(est); }; // #154：引导答案定的档；摸底词汇量已经超过这档就照旧比词汇量高一档
 const capGet = est => { const c = conf().goCap; return c && c.i != null ? { on: c.on !== false, i: c.i } : { on: c ? c.on !== false : true, i: capOnb(est) }; };
 const capMaxOf = c => c.on ? CAPS[c.i][1] : Infinity;
+// 白名单词库（她 12-19 定，设计稿 词频上限-白名单词库-2026-12-19/）：名次在上限以内，或者在选中的考试词库里，都算白名单。存 wgconf.goWl（标签数组）；没设过 = 引导里选的考试（在这 8 个里才算）
+const wlGet = () => { const c = conf(); if (Array.isArray(c.goWl)) return c.goWl; const ex = c.onb?.exam; return TAGS.some(t => t[0] === ex) ? [ex] : []; };
+const wlBits = () => wlGet().reduce((m, t) => { const i = TAGS.findIndex(x => x[0] === t); return i < 0 ? m : m | (1 << i); }, 0);
+const capIn = (w, mx) => capRank(w) <= mx || !!((dict.byWord.get(w)?.tags || 0) & wlBits());
 const capRank = w => go?.ansX?.[w]?.r || dict.byWord.get(w)?.r || Infinity;
 const capNowHTML = i => i === CAPS.length - 1 ? `<span class="t">∞</span>${$t("capNowHTML.k1vqmc")}` : `<span class="t">${CAPS[i][0]}</span>${$t("capNowHTML.rank", { p: CAPS[i][1].toLocaleString() })}`;
 const capPos = i => ((i + 0.5) / (CAPS.length - 0.5) * 100) + "%";
@@ -4801,11 +4805,9 @@ document.addEventListener("click", e => {
 }, true);
 document.addEventListener("click", e => { if (e.target.closest(".cap-q") && !document.body.classList.contains("gd-on")) { e.preventDefault(); e.stopPropagation(); lvSheet(); } }, true);
 function capHTML(c) {
-  return `<label class="row-switch" data-press="switch"><span class="grow">${$t("capHTML.k0paw7")}</span><input type="checkbox" class="cap-on" ${c.on ? "checked" : ""}></label>
-  <div class="cap-body ${c.on ? "" : "off"}"><div class="cap-now"><span class="cap-lb">${$t("capHTML.k0wewe")}<button class="cap-q" type="button" aria-label="${$t("capHTML.k1grcm")}">?</button></span><b>${capNowHTML(c.i)}</b></div>
-    <div class="cap-slw"><div class="cap-tip">${capTipHTML(c.i)}</div><div class="cap-sl"><div class="tr"></div><div class="fl" style="width:${capPos(c.i)}"></div>${CAPS.map((x, i) => `<i class="dt ${i <= c.i ? "in" : ""}" style="left:${capPos(i)}"></i><span class="lb ${i === c.i ? "on" : ""}" style="left:${capPos(i)}">${x[0]}</span>`).join("")}<div class="th" style="left:${capPos(c.i)}"></div></div></div>
-    <div class="cap-hint"></div></div>`;
+  return `<label class="row-switch" data-press="switch"><span class="grow">${$t("capHTML.k0paw7")}</span><input type="checkbox" class="cap-on" ${c.on ? "checked" : ""}></label>\n  <div class="cap-body ${c.on ? "" : "off"}"><div class="cap-now"><span class="cap-lb">${$t("capHTML.k0wewe")}<button class="cap-q" type="button" aria-label="${$t("capHTML.k1grcm")}">?</button></span><b>${capNowHTML(c.i)}</b></div>\n    <div class="cap-slw"><div class="cap-tip">${capTipHTML(c.i)}</div><div class="cap-sl"><div class="tr"></div><div class="fl" style="width:${capPos(c.i)}"></div>${CAPS.map((x, i) => `<i class="dt ${i <= c.i ? "in" : ""}" style="left:${capPos(i)}"></i><span class="lb ${i === c.i ? "on" : ""}" style="left:${capPos(i)}">${x[0]}</span>`).join("")}<div class="th" style="left:${capPos(c.i)}"></div></div></div>\n    <div class="wl"><div class="wl-h"><span class="cap-lb">${$t("capHTML.k1fnlh")}</span></div><div class="wl-chips">${TAGS.map(([k, z]) => { const on = wlGet().includes(k); return `<button class="wl-c${on ? " on" : ""}" type="button" data-ex="${k}" aria-pressed="${on}">${WL_CK}<span>${esc(z)}</span></button>`; }).join("")}</div></div>\n    <div class="cap-hint"></div></div>`;
 }
+const WL_CK = '<svg class="wl-ck" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // c = { on, i }（就地改）；改了开关或档位：存进设置、调 onChange
 function capBind(root, c, onChange) {
   root.dataset.i = c.i;
@@ -4820,6 +4822,9 @@ function capBind(root, c, onChange) {
   sl.addEventListener("pointerdown", e => { try { sl.setPointerCapture(e.pointerId); } catch {} sl.classList.add("drag"); set(at(e.clientX)); });
   sl.addEventListener("pointermove", e => { if (sl.classList.contains("drag")) set(at(e.clientX)); });
   const up = () => sl.classList.remove("drag"); sl.addEventListener("pointerup", up); sl.addEventListener("pointercancel", up);
+  $(".wl-chips", root)?.addEventListener("click", e => { const b = e.target.closest(".wl-c"); if (!b) return; const on = !b.classList.contains("on");
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.classList.remove("pop"); if (on) { void b.offsetWidth; b.classList.add("pop"); }
+    try { navigator.vibrate?.(6); } catch {} setConf({ goWl: $$(".wl-c.on", root).map(x => x.dataset.ex) }); onChange(); });
   requestAnimationFrame(() => capTipPut(root, c.i));
 }
 const IC_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -4868,9 +4873,9 @@ function pbList() {
     ${L.length ? `<div class="card rl-card bl-list"></div>` : `<div class="card center">${$t("pbList.k03hhe")}</div>`}
     <div class="nav-space"></div>${k < 2 ? `<div class="nav-space pb-sp2"></div>` : ""}<div class="study-nav rl-nav${k < 2 ? " pb-two" : ""}"><button id="pb-add" class="big"></button>${k < 2 ? `<button id="pb-later" class="secondary pb-later">${$t("pbList.k1gonv")}</button>` : ""}</div>`;
   const card = $(".cap-card");
-  const draw = () => { const mx = capMaxOf(c); L.forEach(x => { if (!x.man) x.on = x.r <= mx; });
-    const cut = L.findIndex(x => x.r > mx), box = $(".bl-list");
-    if (box) box.innerHTML = L.map((x, i) => `${i === cut ? `<div class="bl-div">${IC_CUT}${$t("pbList.div", { t: CAPS[c.i][0], n: L.length - cut })}</div>` : ""}<div class="rl-row ${x.on ? "on" : ""} ${x.r > mx ? "over" : ""}" data-i="${i}" role="button" tabindex="0"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(x.w)}</b>${famTag(x.w)}</span><span class="rl-s muted">${esc(listMean(x.w))}</span><span class="ck">${IC_OK}</span></div>`).join("");
+  const draw = () => { const mx = capMaxOf(c); L.forEach(x => { x.in = capIn(x.w, mx); if (!x.man) x.on = x.in; }); L.sort((x, y) => (y.in - x.in) || x.r - y.r); // 白名单的词排前面
+    const cut = L.findIndex(x => !x.in), box = $(".bl-list");
+    if (box) box.innerHTML = L.map((x, i) => `${i === cut ? `<div class="bl-div">${IC_CUT}${$t("pbList.div", { t: CAPS[c.i][0], n: L.length - cut })}</div>` : ""}<div class="rl-row ${x.on ? "on" : ""} ${x.in ? "" : "over"}" data-i="${i}" role="button" tabindex="0"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(x.w)}</b>${famTag(x.w)}</span><span class="rl-s muted">${esc(listMean(x.w))}</span><span class="ck">${IC_OK}</span></div>`).join("");
     $(".cap-hint", card).textContent = c.on ? (cut < 0 ? $t("draw.k0i7ka") : $t("pbList.hint", { n: L.length - cut })) : "";
     count(); };
   const count = () => { const n = L.filter(x => x.on).length; $("#pb-add").textContent = n ? $t("pbList.add", { n }) : $t("count.k0o8r0"); };
@@ -5169,7 +5174,7 @@ function goSummary() {
   $("#ov-list")?.addEventListener("click", ev => { ev.stopPropagation(); const b = ev.target.closest(".ov-add"); if (!b) return; const w = b.closest(".rl-row").dataset.w; addW(w); (G.ovAdd ||= {})[w] = 1; goSave(); toast($t("goSummary.ovAdded", { w })); goSummary(); }, true);
   $("#cap-chip")?.addEventListener("click", ev => { ev.stopPropagation(); capSheet(() => { if (view.name !== "go" || go !== G) return;
     const mx = capMaxOf(capGet(v3Tests()[0]?.est));
-    for (const w of bad0) { const inC = capRank(w) <= mx;
+    for (const w of bad0) { const inC = capIn(w, mx);
       if (inC && G.ovW?.[w] && !vocabCardOf(w)) addW(w);
       else if (!inC && !G.ovW?.[w] && !G.ovAdd?.[w] && G.endW?.[w] === 1) { remove(vocabCardsOf(w).map(c => c.id)); goUncount(w); delete G.endW[w]; (G.ovW ||= {})[w] = 1; } }
     goSave(); goSummary(); }); });
