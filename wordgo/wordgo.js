@@ -3390,10 +3390,11 @@ function openLevels(v) {
   if (closeLvd) return;
   const me = lvBandOf(v), rm = reduceMotion(), L = lvL();
   const rf = a => a.map(n => `<sup class="rf" data-r="${n}">[${n}]</sup>`).join("");
+  const glue = (t, a) => { const r = rf(a); if (!r) return t; const c = [...String(t)], last = c.pop() || ""; return `${c.join("")}<span class="rf-nw">${last}${r}</span>`; }; // 序号和前一个字不分行（设计师 2026-12-19）
   const el = document.createElement("div"); el.className = "lvd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", $t("openLevels.k1b5de"));
   el.innerHTML = `<div class="lvd-top"><button class="lvd-back" aria-label="${$t("openLevels.k0omyt")}">‹</button><h1>${$t("openLevels.k1b5de")}</h1></div>\n    <div class="lvd-in"><div class="note">${L.note}</div>\n    ${L.bands.map((b, i) => `<div class="card lvband${i === me ? " me" : ""}" id="lvb${i}"><div class="h"><span class="rg">${b.rg}</span>${i === me ? `<span class="lvtag">${$t("openLevels.k11xax")}</span>` : ""}</div>
-      <div class="say">${b.say}${rf(L.sayR(b) || [])}</div>
-      <dl>${L.det(b).filter(x => x[1]).map(x => `<dt>${x[0]}</dt><dd>${x[1]}${rf(x[2] || [])}</dd>`).join("")}</dl></div>`).join("")}\n    <h3 class="sec">${$t("openLevels.k1hr6s")}</h3>\n    <div class="card refs">${L.refs.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p>${$t("openLevels.k18sv9", { b: r.b })}</p><p>${$t("openLevels.k1hbez", { n: r.n })}</p></div></div></div>`).join("")}</div></div>`;
+      <div class="say">${glue(b.say, L.sayR(b) || [])}</div>
+      <dl>${L.det(b).filter(x => x[1]).map(x => `<dt>${x[0]}</dt><dd>${glue(x[1], x[2] || [])}</dd>`).join("")}</dl></div>`).join("")}\n    <h3 class="sec">${$t("openLevels.k1hr6s")}</h3>\n    <div class="card refs">${L.refs.map((r, i) => `<div class="ref" id="lvr${i + 1}"><button><span class="n">[${i + 1}]</span><span class="t">${r.t}</span><span class="c">›</span></button><div class="body"><div><p>${$t("openLevels.k18sv9", { b: r.b })}</p><p>${$t("openLevels.k1hbez", { n: r.n })}</p></div></div></div>`).join("")}</div></div>`;
   document.body.append(el);
   const main = $("main"), anim = (n, k, o) => rm ? null : n.animate(k, o);
   anim(el, [{ transform: "translateX(100%)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" });
