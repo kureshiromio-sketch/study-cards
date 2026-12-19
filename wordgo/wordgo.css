@@ -1784,3 +1784,31 @@ html[data-theme="dark"] .ch-st { --st-off: #2A3B5C; }
 .lsheet .go-list .go-sw .vb-m > span { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 学习中清单：释义单行，放不下用省略号，不挤 × 也不撑高 */
 .vb-rk .fq { display: inline-block; margin: 0 6px 0 0; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(20,80,200,.07); vertical-align: 1px; }
 html[data-theme="dark"] .vb-rk .fq { background: rgba(143,184,255,.12); }
+/* 单词卡右上两个按钮（设计定稿 C，设计稿 查单词和单词本-2026-12-19/add.css）：学习中 = 主色蓝文字钮，单词本 = 金黄书签圆钮 */
+:root { --nb: #E8A400; --nb-soft: #FFF4D6; }
+html[data-theme="dark"] { --nb: #FFC531; --nb-soft: rgba(255,197,49,.16); }
+.vb2 { margin-left: auto; flex: none; align-self: flex-start; display: flex; gap: 6px; align-items: center; }
+.vb2 button { border: 0; padding: 0; margin: 0; min-height: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-flex; align-items: center; justify-content: center; box-shadow: none; transition: transform 80ms ease-out, background-color .2s, color .2s, box-shadow .2s; }
+.vb2 button:active { transform: scale(.92); transition-duration: 80ms; }
+.vb2 .ic { display: inline-flex; }
+.vb2 .pop .ic { animation: vb2-pop 300ms cubic-bezier(.2,.8,.2,1); }
+@keyframes vb2-pop { 0% { transform: scale(.6); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.vC .b-vb { height: 36px; padding: 0 13px 0 10px; border-radius: 999px; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; background: var(--c-pri); color: #fff; }
+.vC .b-vb.on { background: var(--c-chip); color: var(--c-pri); }
+.vC .b-nb { width: 36px; height: 36px; border-radius: 50%; background: var(--c-chip); color: var(--c-pri); }
+.vC .b-nb.on { background: var(--nb-soft); color: var(--nb); }
+.word-card .wline.pad-C { flex-wrap: wrap; row-gap: 2px; position: relative; padding-right: 126px; }
+.wline.pad-C .vb2 { position: absolute; right: 0; top: 0; }
+@media (prefers-reduced-motion: reduce) { .vb2 .pop .ic, .act-known.pop { animation: none; } .vb2 button:active, .act-known:active { transform: none; } }
+/* 「标记为已掌握」在词频那一行右边（两个按钮正下方） */
+.word-acts.acts-r { display: flex; justify-content: flex-end; margin-top: 4px; }
+.word-acts.acts-r.in-rk { margin: 0 0 0 auto; }
+.word-acts.acts-r .act { flex: none; }
+.ws-rank:has(.in-rk) { margin-top: 4px; }
+.act-known { transition: transform 80ms ease-out, background-color .2s, color .2s; -webkit-tap-highlight-color: transparent; }
+.act-known:active { transform: scale(.94); }
+.act-known.pop { animation: vb2-pop 300ms cubic-bezier(.2,.8,.2,1); }
+.word-acts .act-known.is-on { background: transparent; color: var(--muted); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+/* 查单词候选行：单词后面只显示词频书，「第 N 位」展开后才显示 */
+.wsl-w .fq { display: inline-block; margin-left: 8px; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(20,80,200,.07); vertical-align: 2px; }
+html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }

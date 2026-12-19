@@ -3082,6 +3082,44 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     if (process.env.SHOT) { await p.evaluate(() => document.querySelector('#vb-all')?.click()); await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.SHOT}/单词本页.png` }); }
     ok('T155 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
+  // T156 单词卡两个按钮（学习中 / 单词本）和单独的单词本（收藏）
+  { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' })], 1), mobile: 390 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE); await p.waitForSelector('#ht-search'); await p.tap('#ht-search'); await p.waitForSelector('#wsl-q');
+    await p.fill('#wsl-q', 'tacit'); await p.waitForSelector('.wsl-card .vb2', { timeout: 3000 });
+    const fq = await p.$$eval('.wsl-row .wsl-w', ws => ws.map(w => [w.textContent, !!w.querySelector('.fq')]));
+    const s0 = await p.$eval('.wsl-card', c => ({ vb: c.querySelector('.b-vb')?.textContent, vbOn: c.querySelector('.b-vb')?.classList.contains('on'), nb: !!c.querySelector('.b-nb'), nbOn: c.querySelector('.b-nb')?.classList.contains('on'), oldMark: !!c.querySelector('.vb-mark'), known: !!c.querySelector('.ws-rank .act-known') }));
+    ok('T156 展开卡右上是「学习中」文字钮和单词本书签钮，没有旧书签；「标记为已掌握」在词频那一行', s0.vb === '学习中' && !s0.vbOn && s0.nb && !s0.nbOn && !s0.oldMark && s0.known, JSON.stringify(s0));
+    ok('T156 查单词候选行单词后面有词频书标签', fq.length === 0 || fq.some(x => x[1]), JSON.stringify(fq));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/展开卡-两个按钮.png` });
+    await p.tap('.wsl-card .b-nb'); await p.waitForTimeout(200);
+    await p.tap('.wsl-card .b-vb'); await p.waitForTimeout(300);
+    const items = await idbAll(p);
+    const has = { nb: items.some(x => x.kind === 'wgb' && x.id === 'wgb_en_tacit' && !x.deleted), vb: items.some(x => x.kind === 'card' && !x.deleted && x.data.q === 'tacit' && x.data.deckId === 'vocabulary-book') };
+    const s1 = await p.$eval('.wsl-card', c => ({ vbOn: c.querySelector('.b-vb').classList.contains('on'), nbOn: c.querySelector('.b-nb').classList.contains('on') }));
+    ok('T156 点书签加进单词本（wgb），点「学习中」加进学习中，两个按钮都变成已加入', has.nb && has.vb && s1.vbOn && s1.nbOn, JSON.stringify({ has, s1 }));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/展开卡-两个都加入.png` });
+    await p.tap('.wsl-card .b-vb'); await p.waitForTimeout(300);
+    const items2 = await idbAll(p);
+    ok('T156 再点「学习中」只移出学习中，单词本里还在', !items2.some(x => x.kind === 'card' && !x.deleted && x.data.q === 'tacit') && items2.some(x => x.id === 'wgb_en_tacit' && !x.deleted));
+    await p.goto(BASE + '#/books'); await p.waitForSelector('#view .vb-row');
+    const rows = await p.$$eval('#view .vb-row', rs => rs.map(r => r.dataset.w));
+    ok('T156 底部「单词本」只列收藏的词', rows.join(',') === 'tacit', rows.join(','));
+    await p.tap('#view .vb-row[data-w="tacit"] .vb-w'); await p.waitForSelector('.wsheet .vb2');
+    const sh = await p.$eval('.wsheet', s => ({ nbOn: s.querySelector('.b-nb').classList.contains('on'), known: !!s.querySelector('.act-known'), ex: !!s.querySelector('.all-sents') }));
+    ok('T156 单词本点一行：底部单词卡带两个按钮，没有「标记为已掌握」和例句', sh.nbOn && !sh.known && !sh.ex, JSON.stringify(sh));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词本-底部卡.png` });
+    await p.tap('.wsheet .b-nb'); await p.waitForTimeout(200); await p.goBack(); await p.waitForTimeout(700);
+    const after = await p.evaluate(() => ({ sheet: !!document.querySelector('.wsheet-mask'), rows: document.querySelectorAll('#view .vb-row').length }));
+    ok('T156 在底部卡里移出单词本，关掉后单词本里没有了', !after.sheet && after.rows === 0, JSON.stringify(after));
+    await p.goto(BASE + '#/word/tacit'); await p.waitForSelector('#w-known');
+    const wv = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), inRk: !!document.querySelector('.study-card .ws-rank #w-known') }));
+    await p.tap('#w-known'); await p.waitForTimeout(400);
+    const kn = await p.$eval('#w-known', b => ({ t: b.textContent, on: b.classList.contains('is-on') }));
+    ok('T156 #/word 单词卡：两个按钮，「标记为已掌握」在词频那一行，点了变「取消已掌握」浅色', wv.vb2 && wv.inRk && kn.t === '取消已掌握' && kn.on, JSON.stringify({ wv, kn }));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词卡页.png` });
+    ok('T156 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();

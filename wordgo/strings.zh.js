@@ -2104,4 +2104,22 @@ export default {
   "booksView.k0j3zrv": "移出单词本（{size}）",
   // wordgo.js:3318
   "onclick.k06k1my": "确定将选中的 {size} 个单词移出单词本？",
+  // wordgo.js:1415
+  "vb2Inner.k0xc1d": "移出学习中",
+  // wordgo.js:1415
+  "vb2Inner.k0pwxo": "加入学习中",
+  // wordgo.js:1415
+  "vb2Inner.k1emap": "学习中",
+  // wordgo.js:1415
+  "vb2Inner.k1sx1p": "移出单词本",
+  // wordgo.js:1415
+  "vb2Inner.k0bfj8": "加入单词本",
+  // wordgo.js:1421
+  "onclick.k0giui": "已加入学习中",
+  // wordgo.js:1421
+  "onclick.k0fvec": "已移出学习中",
+  // wordgo.js:1422
+  "onclick.k155jm": "已加入单词本",
+  // wordgo.js:1422
+  "onclick.k101dan": "已移出单词本",
 };

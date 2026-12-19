@@ -486,8 +486,8 @@ function openSearch() {
   // 候选：展开的那一条是完整单词卡（同 #/word 页，含例句、词根词源），其余一行一行；一次只展开一条（创始人 2026-12-19）
   // 第一条在停止输入 0.4 秒后才展开，免得边打字边给每个中间结果生成例句
   let hits = [], openW = null, tmr = 0, cg = 0;
-  const rowHTML = w => `<div class="wsl-row" role="option" tabindex="0" data-press="row" data-k="${esc(w)}"><b class="wsl-w">${headHTML(w)}</b><span class="wsl-m">${esc(searchMean(w))}</span></div>`;
-  const cardHTML = w => `<div class="wsl-card word-card study-card" data-k="${esc(w)}">${wordCardHTML(w, `<button id="wsl-known" class="act act-known">${progOf(w)?.known ? $t("wordView.k19e9g") : $t("wordView.k0524r")}</button>`, { vbId: "wsl-vb" })}</div>`;
+  const rowHTML = w => `<div class="wsl-row" role="option" tabindex="0" data-press="row" data-k="${esc(w)}"><b class="wsl-w">${headHTML(w)}${famTag(w)}</b><span class="wsl-m">${esc(searchMean(w))}</span></div>`;
+  const cardHTML = w => `<div class="wsl-card word-card study-card" data-k="${esc(w)}">${wordCardHTML(w, knownBtnHTML(w, "wsl-known"), { vbId: "wsl-vb", vb2: true })}</div>`;
   // 列表顺序始终不变：展开的那条单独一张卡，把候选列表在它前后断开（设计师 2026-12-19）
   function paint(an) {
     if (!m.isConnected) return;
@@ -506,7 +506,7 @@ function openSearch() {
       const alive = () => my === cg && m.isConnected && openW === w;
       if (validSentences(w).length < 3) urgentSentences(w);
       { const sw = $(".say-w", card); if (sw) sw.onclick = () => say(w, false, sw); }
-      $("#wsl-known", card).onclick = () => { sfx("click"); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); paint(); };
+      $("#wsl-known", card).onclick = () => { sfx("click"); buzz(); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); paint(); $("#wsl-known", list)?.classList.add("pop"); };
       bindVbBtn(w, "wsl-vb");
       renderSentList(w, null, alive, true);
       refreshNotes();
@@ -1404,8 +1404,30 @@ function addToVocabBook(w, auto, quiet) {
 }
 // 「加入单词本 / 移出单词本」书签按钮（单词行右上角）：按当前状态显示，点了就切换
 const vbBtn = (w, id = "to-vb") => { if (!vbOn()) return ""; const on = !!vocabCardOf(w); return `<button id="${id}" class="vb-mark${on ? " on" : ""}" aria-label="${on ? $t("vbBtn.k1sx1p") : $t("vbBtn.k0bfj8")}">${on ? ICON.bmOn : ICON.bmAdd}</button>`; };
+// 单词卡右上两个按钮（设计定稿 C，2026-12-19）：「学习中」文字钮（会安排学习）+「单词本」书签圆钮（wgb 收藏，不安排学习），互不影响
+const IC2 = {
+  plus: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  nbAdd: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`,
+  nbOn: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
+};
+const vb2Inner = w => { const v = !!vocabCardOf(w), n = bookmarked(w);
+  return `<button class="b-vb${v ? " on" : ""}" aria-label="${v ? $t("vb2Inner.k0xc1d") : $t("vb2Inner.k0pwxo")}"><span class="ic">${v ? IC2.check : IC2.plus}</span>${$t("vb2Inner.k1emap")}</button><button class="b-nb${n ? " on" : ""}" aria-label="${n ? $t("vb2Inner.k1sx1p") : $t("vb2Inner.k0bfj8")}"><span class="ic">${n ? IC2.nbOn : IC2.nbAdd}</span></button>`; };
+const vb2HTML = (w, id) => vbOn() ? `<span class="vb2 vC" id="${id}">${vb2Inner(w)}</span>` : "";
+const buzz = (n = 10) => { try { navigator.vibrate?.(n); } catch {} };
+function bindVb2(w, g) {
+  g.onclick = e => { const b = e.target.closest(".b-vb, .b-nb"); if (!b) return; e.stopPropagation(); sfx("click"); buzz();
+    let on;
+    if (b.classList.contains("b-vb")) { if (vocabCardOf(w)) { remove(vocabCardsOf(w).map(c => c.id)); on = false; } else { addToVocabBook(w, true, true); on = !!vocabCardOf(w); } toast(on ? $t("onclick.k0giui") : $t("onclick.k0fvec")); }
+    else { if (bookmarked(w)) { removeBookmarks([w]); on = false; } else { addBookmark(w); on = true; } toast(on ? $t("onclick.k155jm") : $t("onclick.k101dan")); }
+    g.innerHTML = vb2Inner(w);
+    if (on) $(b.classList.contains("b-vb") ? ".b-vb" : ".b-nb", g)?.classList.add("pop"); };
+}
+// 「标记为已掌握」（在词频那一行右边）：按下缩小、松手回弹、轻震（设计定稿 2026-12-19）
+const knownBtnHTML = (w, id) => { const k = !!progOf(w)?.known; return `<button id="${id}" class="act act-known${k ? " is-on" : ""}">${k ? $t("wordView.k19e9g") : $t("wordView.k0524r")}</button>`; };
 function bindVbBtn(w, id = "to-vb") {
   const b = document.getElementById(id); if (!b) return;
+  if (b.classList.contains("vb2")) return bindVb2(w, b);
   b.onclick = () => {
     sfx("click");
     if (vocabCardOf(w)) { remove(vocabCardsOf(w).map(c => c.id)); toast($t("onclick.k101da")); } else addToVocabBook(w);
@@ -3354,7 +3376,9 @@ async function booksView(g) {
       else if (on) vb.open.add(w); else vb.open.delete(w);
       return;
     }
-    location.hash = "#/word/" + encodeURIComponent(w);
+    // 单词本（收藏）点一行：底部单词卡（不带「标记为已掌握」和例句），关掉后在单词本里移出了就重画（设计定稿 2026-12-19）
+    const tk = document.createElement("span"); tk.dataset.k = w; tk.textContent = w;
+    openWordSheet(tk, null, { vb2: true, onClose: () => { if (view.name === "books" && !bookmarked(w)) booksView(view.gen); } });
   };
 }
 
@@ -3443,16 +3467,21 @@ function famHTML(w) {
 }
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
+  // o.vb2：右上两个按钮，「标记为已掌握」放进词频那一行右边（查单词展开卡、#/word 单词卡、单词本点开的底部卡）
+  if (o.vb2) { const rk = rankHTML(e), ka = acts ? `<div class="word-acts acts-r${rk ? " in-rk" : ""}">${acts}</div>` : "";
+    return `<div class="wline pad-C"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${vb2HTML(w, o.vbId)}</div>${rk ? rk.replace(/<\/div>$/, ka + "</div>") : ka}
+    ${wgrpHTML(w, e, o)}`; }
   return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>${rankHTML(e)}
     ${acts ? `<div class="word-acts">${acts}</div>` : ""}
-    <div class="wgrp">
+    ${wgrpHTML(w, e, o)}`;
+}
+const wgrpHTML = (w, e, o) => `<div class="wgrp">
       ${meanSecHTML(e, o)}
       ${famHTML(w)}
       ${kanjiHTML(w)}
       <div class="wnotes" data-w="${esc(w)}"></div>
       ${o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`}
     </div>`;
-}
 // 学习段展示的例句：最多 3 句；合格句有 4 句以上时留出没展示过的给刷题用。展示过的记在 wgs.st
 function studySents(w) {
   const ss = validSentences(w); const d = wgsOf(w); const st = d.st || []; const uses = d.u || {};
@@ -3577,7 +3606,7 @@ function bindLongPress(txt) {
   txt.addEventListener("contextmenu", e => e.preventDefault());
 }
 let closeSheet = null;
-function openWordSheet(tk, guard) {
+function openWordSheet(tk, guard, so = {}) { // so.vb2：右上两个按钮（单词本点开）；so.onClose：关掉后调用
   closeBoxes();
   $$(".tk.sel").forEach(x => x.classList.remove("sel")); tk.classList.add("sel");
   const raw = tk.dataset.b || tk.textContent.replace(/’/g, "'"); let w = tk.dataset.k || toWord(raw);
@@ -3585,14 +3614,14 @@ function openWordSheet(tk, guard) {
   const known = !!(w && dict.byWord.has(w));
   const m = document.createElement("div"); m.className = "wsheet-mask";
   m.innerHTML = `<div class="wsheet" role="dialog" aria-label="${esc(known ? w : raw)}"><div class="wsheet-bar"></div>
-    ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">${$t("openWordSheet.k1yavb")}</a>`
+    ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb", vb2: !!so.vb2 })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">${$t("openWordSheet.k1yavb")}</a>`
       : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">${$t("openWordSheet.k0qwh0")}</p>`}</div>`;
   // 关闭：弹层 200ms 滑出（滑出期间换成 -out 类名，不再算打开的弹层）；减少动态效果时直接去掉
   let rel = null;
   const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
     const sh = $(".wsheet", m); m.className = "wsheet-mask-out"; if (sh) sh.className = "wsheet-out"; m.onclick = null;
     if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 260);
-    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); if (popped !== true) rel?.(); };
+    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); if (popped !== true) rel?.(); so.onClose?.(); };
   openBoxes.add(done); closeSheet = done;
   m.onclick = e => { if (e.target === m && !guard?.blocks(e)) done(); }; // 松手带出的点击落在遮罩上，不算点遮罩关闭
   // 查看完整卡片：用卡片页换掉弹层那条记录，卡片页返回直接回到原页面
@@ -3616,9 +3645,9 @@ async function wordView(g, raw) {
   const my = ++cardGen; const alive = () => my === cardGen && g === view.gen;
   if (validSentences(w).length < 3) urgentSentences(w);
   const p = progOf(w);
-  V().innerHTML = `<div class="card word-card study-card">${wordCardHTML(w, `<button id="w-known" class="act act-known">${p?.known ? $t("wordView.k19e9g") : $t("wordView.k0524r")}</button>`, { vbId: "w-vb" })}</div>`;
+  V().innerHTML = `<div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "w-known"), { vbId: "w-vb", vb2: true })}</div>`;
   { const sw = $(".say-w"); sw.onclick = () => say(w, false, sw); }
-  $("#w-known").onclick = () => { sfx("click"); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); wordView(view.gen, w); };
+  $("#w-known").onclick = () => { sfx("click"); buzz(); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); wordView(view.gen, w).then(() => $("#w-known")?.classList.add("pop")); };
   bindVbBtn(w, "w-vb");
   renderSentList(w, null, alive, true);
   refreshNotes();
