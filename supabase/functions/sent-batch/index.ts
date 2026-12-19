@@ -12,6 +12,7 @@
 // 请求（POST JSON，带请求头 x-run-token）：
 //   { action: "submit", model, tag, words: [词…], per?: 每个请求几个词（默认 10）, effort?: 默认 "low" }
 //       → 建一个 batch，记进 sent_batch_jobs，返回 { id, n_requests }
+//   { action: "translate", model, tag, items: [{ id, word, en }…] } → 同一批句子只翻译（zh、m、p），返回 { id, n_requests }
 //   { action: "collect", id } → batch 还没结束返回 { status }；结束了把每个结果写进 sent_batch_out，返回 { status, counts, usage }
 // @ts-nocheck
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -65,6 +66,20 @@ const schema = {
   } } } },
 };
 
+// 同一批英文句子让两个型号各自翻译，好逐句比较译文（创始人 12-19 要的对照）
+const TR_SYS = `You translate English example sentences for Chinese learners of English. For each item, give:
+- zh: a natural, formal Simplified Chinese translation of the whole sentence
+- m: the meaning of the target word in this sentence, in Simplified Chinese, 2 to 8 characters
+- p: the part of speech of the target word in this sentence
+Keep the items in the same order and copy the id unchanged.`;
+const trSchema = {
+  type: "object", additionalProperties: false, required: ["items"],
+  properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "zh", "m", "p"], properties: {
+    id: { type: "string" }, zh: { type: "string" }, m: { type: "string" },
+    p: { type: "string", enum: ["n", "v", "adj", "adv", "prep", "conj", "pron", "num", "int", "art"] },
+  } } } },
+};
+
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 Deno.serve(async req => {
@@ -94,6 +109,29 @@ Deno.serve(async req => {
             model: body.model, max_tokens: 16000, system: sys,
             messages: [{ role: "user", content: userMsg(items) }],
             output_config: { effort: body.effort || "low", format: { type: "json_schema", schema } },
+          },
+        });
+      }
+      const b = await ai.messages.batches.create({ requests });
+      const { error } = await db.from("sent_batch_jobs").insert({ id: b.id, model: body.model, tag: String(body.tag || "").slice(0, 40), n_requests: requests.length });
+      if (error) return json(500, { id: b.id, error: "记录任务失败：" + error.message });
+      return json(200, { id: b.id, n_requests: requests.length });
+    }
+
+    if (body.action === "translate") {
+      if (!MODELS.includes(body.model)) return json(400, { error: "model" });
+      const list = (Array.isArray(body.items) ? body.items : []).filter(x => x && typeof x.id === "string" && typeof x.word === "string" && typeof x.en === "string" && x.en.length <= 300);
+      if (!list.length || list.length > 5000) return json(400, { error: "items" });
+      const per = Math.min(Math.max(body.per | 0 || 30, 1), 60);
+      const requests = [];
+      for (let i = 0; i < list.length; i += per) {
+        const chunk = list.slice(i, i + per);
+        requests.push({
+          custom_id: `t${String(i / per).padStart(5, "0")}`,
+          params: {
+            model: body.model, max_tokens: 16000, system: TR_SYS,
+            messages: [{ role: "user", content: chunk.map(x => `${x.id}\ttarget word: ${x.word}\t${x.en}`).join("\n") }],
+            output_config: { effort: body.effort || "low", format: { type: "json_schema", schema: trSchema } },
           },
         });
       }
