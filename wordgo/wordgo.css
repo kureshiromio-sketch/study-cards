@@ -1883,3 +1883,4 @@ html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
 /* 音标放不下折到第二行时，也缩进 40px，和单词、词频行对齐（设计师 2026-12-19 定 A）：整行左边留 40px，单词（含播放圆点）往回拉 40px */
 .word-card .wline.pad-C { padding-left: 40px; }
 .word-card .wline.pad-C > .say-w { margin-left: -40px; }
+.rf-nw { white-space: nowrap; }
