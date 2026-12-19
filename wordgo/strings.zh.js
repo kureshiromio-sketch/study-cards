@@ -2456,4 +2456,6 @@ export default {
   "goalFill.k00xio": "分",
   // wordgo.js:2824
   "onclick.k0dcd4": "其他",
+  // wordgo.js:4811
+  "capHTML.k1fnlh": "白名单词库（可多选）",
 };

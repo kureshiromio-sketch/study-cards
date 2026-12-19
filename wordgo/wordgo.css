@@ -1884,3 +1884,15 @@ html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
 .word-card .wline.pad-C { padding-left: 40px; }
 .word-card .wline.pad-C > .say-w { margin-left: -40px; }
 .rf-nw { white-space: nowrap; }
+
+/* 词频上限弹层：白名单词库（设计稿 词频上限-白名单词库-2026-12-19/） */
+.wl{margin-top:14px}
+.wl-h{display:flex;align-items:center;margin:0 0 8px}
+.wl-chips{display:flex;flex-wrap:wrap;gap:8px}
+.wl-c{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-size:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 80ms ease-out,background-color .2s,border-color .2s,color .2s}
+.wl-c:active{transform:scale(.94)}
+.wl-c .wl-ck{width:0;opacity:0;transition:width .2s,opacity .2s;margin-left:-2px}
+.wl-c.on{border-color:var(--btn);background:var(--accent-soft);color:var(--accent);font-weight:700}
+.wl-c.on .wl-ck{width:14px;opacity:1}
+.wl-c.pop .wl-ck{animation:wlpop 300ms cubic-bezier(.2,.8,.2,1)}
+@keyframes wlpop{0%{transform:scale(.4)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
