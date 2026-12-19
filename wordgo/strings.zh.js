@@ -1009,10 +1009,6 @@ export default {
   "top.k02bms": "隐藏词典释义",
   // wordgo.js:2685
   "top.k0y5ju": "显示词典释义",
-  // wordgo.js:2691
-  "famHTML.k0odn3": "等 {length} 个",
-  // wordgo.js:2691
-  "famHTML.k1qt4l": "同族词：{p}{p2}",
   // wordgo.js:2716
   "loginRow.k1lavm": "未登录，无法显示{what}",
   // wordgo.js:2718
@@ -1043,10 +1039,6 @@ export default {
   "openWordSheet.k1yavb": "查看完整卡片",
   // wordgo.js:2819
   "openWordSheet.k0qwh0": "词库中没有这个词",
-  // wordgo.js:2849
-  "wordView.k19e9g": "取消已掌握",
-  // wordgo.js:2849
-  "wordView.k0524r": "✓ 标记为已掌握",
   // wordgo.js:2861
   "lexView.k17b8o": "选择词库",
   // wordgo.js:2875
@@ -1185,8 +1177,6 @@ export default {
   "showRoundList.k14tl6": "直接做题",
   // wordgo.js:3083
   "showStudy.k1iydh": "新词",
-  // wordgo.js:3085
-  "showStudy.k0524r": "✓ 标记为已掌握",
   // wordgo.js:3083
   "showStudy.k13k7k": "上一个",
   // wordgo.js:3088
@@ -1230,8 +1220,6 @@ export default {
   "info.k0gacw": "回答错误",
   // wordgo.js:3225
   "info.k0pbyt": "正确答案：{p}",
-  // wordgo.js:3226
-  "show.k0524r": "✓ 标记为已掌握",
   // wordgo.js:3226
   "show.k0keuq": "下一个",
   // wordgo.js:3276
@@ -2529,4 +2517,186 @@ export default {
   "html.k1yfff": "循环",
   // wordgo.js:2275
   "L.k0m5ed": "随身听",
+  // wordgo.js:1429
+  "knownBtnHTML.k19e9g": "取消已掌握",
+  // wordgo.js:1429
+  "knownBtnHTML.k16goz": "标记为已掌握",
+  // wordgo.js:1429
+  "knownBtnHTML.k1bws9": "认识",
+  // wordgo.js:3471
+  "AFX_INFO.k11yad": "不；相反",
+  // wordgo.js:3471
+  "AFX_INFO.k0ln3o": "不；相反；去掉",
+  // wordgo.js:3472
+  "AFX_INFO.k0ivzs": "不；向内",
+  // wordgo.js:3473
+  "AFX_INFO.k02bpj": "不",
+  // wordgo.js:3473
+  "AFX_INFO.k0df0k": "非；不",
+  // wordgo.js:3474
+  "AFX_INFO.k1ft5e": "错误地",
+  // wordgo.js:3474
+  "AFX_INFO.k150zu": "再；回",
+  // wordgo.js:3475
+  "AFX_INFO.k1obnx": "在……之前",
+  // wordgo.js:3475
+  "AFX_INFO.k07bgr": "在……之后",
+  // wordgo.js:3476
+  "AFX_INFO.k1kcpk": "在……之间；相互",
+  // wordgo.js:3476
+  "AFX_INFO.k08oj8": "多",
+  // wordgo.js:3477
+  "AFX_INFO.k17qxz": "跨越；转移",
+  // wordgo.js:3477
+  "AFX_INFO.k1uszw": "在……之上；超越",
+  // wordgo.js:3478
+  "AFX_INFO.k1qy93": "过度；在上",
+  // wordgo.js:3478
+  "AFX_INFO.k0ajqg": "不足；在下",
+  // wordgo.js:3479
+  "AFX_INFO.k0g6pl": "超过；向外",
+  // wordgo.js:3479
+  "AFX_INFO.k01t1p": "在下；次",
+  // wordgo.js:3480
+  "AFX_INFO.k0vjkz": "超；在上",
+  // wordgo.js:3480
+  "AFX_INFO.k0irde": "反对",
+  // wordgo.js:3481
+  "AFX_INFO.k1vpoa": "共同",
+  // wordgo.js:3481
+  "AFX_INFO.k17qpj": "去掉；向下",
+  // wordgo.js:3481
+  "AFX_INFO.k01hw6": "向外；前任",
+  // wordgo.js:3482
+  "AFX_INFO.k1kw4n": "使……",
+  // wordgo.js:3482
+  "AFX_INFO.k1szg7": "使……；加强语气",
+  // wordgo.js:3483
+  "AFX_INFO.k19kox": "在前；预先",
+  // wordgo.js:3483
+  "AFX_INFO.k16xr9": "自己",
+  // wordgo.js:3483
+  "AFX_INFO.k1lj57": "半",
+  // wordgo.js:3484
+  "AFX_INFO.k07i8c": "自己；自动",
+  // wordgo.js:3484
+  "AFX_INFO.k12482": "二",
+  // wordgo.js:3484
+  "AFX_INFO.k03fny": "三",
+  // wordgo.js:3485
+  "AFX_INFO.k088ov": "微小",
+  // wordgo.js:3485
+  "AFX_INFO.k0ogwd": "远",
+  // wordgo.js:3485
+  "AFX_INFO.k1ltvu": "相反；对应",
+  // wordgo.js:3486
+  "AFX_INFO.k1s76r": "能……的；值得……的",
+  // wordgo.js:3486
+  "AFX_INFO.k135ou": "……地（-able 变成副词）",
+  // wordgo.js:3487
+  "AFX_INFO.k00lfj": "能……的",
+  // wordgo.js:3487
+  "AFX_INFO.k1imxj": "……地",
+  // wordgo.js:3488
+  "AFX_INFO.k0h52g": "做……的人或东西；更……",
+  // wordgo.js:3488
+  "AFX_INFO.k0n8x4": "做……的人或东西",
+  // wordgo.js:3489
+  "AFX_INFO.k1cfdq": "被……的人",
+  // wordgo.js:3489
+  "AFX_INFO.k0pam2": "女性",
+  // wordgo.js:3490
+  "AFX_INFO.k0n5pc": "行为；结果；状态",
+  // wordgo.js:3490
+  "AFX_INFO.k0g6i7": "……的；和……有关的",
+  // wordgo.js:3491
+  "AFX_INFO.k0meb3": "……的",
+  // wordgo.js:3491
+  "AFX_INFO.k0dszx": "使……化（英式拼写，美式写 -ize）",
+  // wordgo.js:3492
+  "AFX_INFO.k1qxr6": "使……化（美式拼写，英式写 -ise）",
+  // wordgo.js:3493
+  "AFX_INFO.k0edzw": "行为；过程；结果",
+  // wordgo.js:3493
+  "AFX_INFO.k0thsl": "行为；结果",
+  // wordgo.js:3494
+  "AFX_INFO.k0mwby": "行为；过程；结果（构成名词）",
+  // wordgo.js:3494
+  "AFX_INFO.k13lep": "……了的；被……的",
+  // wordgo.js:3495
+  "AFX_INFO.k0slii": "正在……；……的行为",
+  // wordgo.js:3495
+  "AFX_INFO.k121sw": "主义；学说；行为",
+  // wordgo.js:3496
+  "AFX_INFO.k1a6mz": "……的人；……主义者",
+  // wordgo.js:3497
+  "AFX_INFO.k0by8r": "……地；……的",
+  // wordgo.js:3498
+  "AFX_INFO.k0qw15": "身份；状态；时期",
+  // wordgo.js:3499
+  "AFX_INFO.k1wfpj": "遍及……的",
+  // wordgo.js:3499
+  "AFX_INFO.k0gmkd": "性质；状态",
+  // wordgo.js:3500
+  "AFX_INFO.k113g8": "没有……的",
+  // wordgo.js:3501
+  "AFX_INFO.k1paz2": "充满……的",
+  // wordgo.js:3502
+  "AFX_INFO.k0e1t4": "……的；多……的",
+  // wordgo.js:3502
+  "AFX_INFO.k0tm2t": "……的；有……倾向的",
+  // wordgo.js:3503
+  "AFX_INFO.k1bimb": "有点……的；……似的",
+  // wordgo.js:3503
+  "AFX_INFO.k1ytqi": "像……的",
+  // wordgo.js:3504
+  "AFX_INFO.k04xvk": "身份；关系；技能",
+  // wordgo.js:3504
+  "AFX_INFO.k0hsnf": "状态；领域",
+  // wordgo.js:3505
+  "AFX_INFO.k0rjyf": "行为；状态",
+  // wordgo.js:3506
+  "AFX_INFO.k1nedg": "……的；……的人",
+  // wordgo.js:3507
+  "AFX_INFO.k1s87z": "行业；场所；状态",
+  // wordgo.js:3507
+  "AFX_INFO.k0mop9": "……的；有……的",
+  // wordgo.js:3508
+  "AFX_INFO.k1csts": "使……；……做的",
+  // wordgo.js:3509
+  "AFX_INFO.k08nm6": "向……",
+  // wordgo.js:3510
+  "AFX_INFO.k139yz": "行为；状态；费用",
+  // wordgo.js:3510
+  "AFX_INFO.k1i5fk": "使……；……的",
+  // wordgo.js:3511
+  "AFX_INFO.k10slg": "……的；场所",
+  // wordgo.js:3512
+  "AFX_INFO.k1wntj": "复数；第三人称",
+  // wordgo.js:3512
+  "AFX_INFO.k08ymx": "复数（y 变 i 加 es）",
+  // wordgo.js:3549
+  "famBtnHTML.k17xk2": "收起同族词",
+  // wordgo.js:3549
+  "famBtnHTML.k1fmtz": "显示同族词",
+  // wordgo.js:3549
+  "famBtnHTML.k0pmb2": "同族词",
+  // wordgo.js:3556
+  "famRowsHTML.k0tm05": "还有 {more} 个",
+  // wordgo.js:3599
+  "tn.k0z7wy": "前缀",
+  // wordgo.js:3599
+  "tn.k0rf4v": "后缀",
+  // wordgo.js:3599
+  "tn.k1g863": "词根",
+  // wordgo.js:3602
+  "openPartCard.k0aylf": "例词",
+  // wordgo.js:3603
+  "openPartCard.k0ihfh": "这个词族里",
+  // wordgo.js:3606
+  "openPartCard.k1u6pv": "显示全部",
+  // wordgo.js:3615
+  "top.k17xk2": "收起同族词",
+  // wordgo.js:3615
+  "top.k1fmtz": "显示同族词",
 };

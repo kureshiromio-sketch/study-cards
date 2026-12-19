@@ -2010,3 +2010,85 @@ html[data-theme="dark"] .wk-play { box-shadow: none; }
 @keyframes pgBackIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
 @keyframes pgBackFade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){#view.pg-back>*{animation:none!important}}
+
+/* ---------- 单词卡头部、同族词、词根词源块、词缀卡（#156，设计规格/单词卡同族词/，创始人 2026-12-19 定稿）---------- */
+.word-card .wc-head { display: flex; min-width: 0; max-width: 100%; align-items: stretch; gap: 10px; padding: 0 4px; }
+.wc-l { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; }
+.wc-rk { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 16px; color: var(--c-sub); white-space: nowrap; margin: 0 0 1px; }
+.wc-rk .fq { display: inline-block; margin: 0; padding: 0 5px; height: 15px; line-height: 15px; border-radius: 5px; font-size: 10px; font-weight: 600; color: var(--muted); background: rgba(20,80,200,.07); }
+html[data-theme="dark"] .wc-rk .fq { background: rgba(143,184,255,.12); }
+.word-card .wc-l > .w.say-w { font-size: 38px; line-height: 1.1; white-space: nowrap; max-width: 100%; margin: 0 -2px; padding: 0 2px; }
+.word-card .wc-l > .w.say-w.wl-wrap { white-space: normal; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; line-height: 1.15; }
+.wsheet .word-card .wc-l > .w.say-w { font-size: 38px; }
+.wc-l > .famx-btn { margin-top: auto; }
+.wc-l > .w.say-w + .famx-btn { margin-top: auto; }
+.wc-l > .w.say-w:has(+ .famx-btn) { margin-bottom: 4px; }
+/* 右边一整块：上排 认识 + 书签（约 48%），空 6px，下排 加入学习中；顶对词频行、底对同族词（不够高时最少 30 / 32px，把左边撑高） */
+.wc-r { flex: 0 0 105px; width: 105px; display: grid; grid-template-columns: minmax(0, 1fr) 40px; grid-template-rows: minmax(30px, 48fr) minmax(32px, 52fr); gap: 6px; }
+.wc-r.no-kn .b-nb { grid-column: 2; }
+.wc-r > .vb2 { display: contents; }
+.wc-r .act-known.b-kn { grid-column: 1; grid-row: 1; height: auto; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 14px; background: var(--c-chip); color: var(--c-acc); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; box-shadow: none; }
+.wc-r .act-known.b-kn .ic { display: inline-flex; }
+.wc-r .act-known.b-kn.is-on { background: var(--ok-soft); color: var(--ok); }
+.wc-r .vb2 .b-nb { grid-column: 2; grid-row: 1; width: 40px; height: auto; border-radius: 14px; }
+.wc-r .vb2 .b-vb { grid-column: 1 / -1; grid-row: 2; height: auto; padding: 0 6px; border-radius: 14px; gap: 3px; font-size: 13px; font-weight: 700; background: var(--c-pri); color: #fff; box-shadow: none; }
+.wc-r .vb2 .b-vb.on { background: var(--c-chip); color: var(--c-pri); }
+/* 同族词按钮：浅蓝实心胶囊（图标 + 同族词 + 个数 + 下箭头），展开后实心蓝、箭头朝上 */
+.famx-btn { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--accent-soft); color: var(--c-acc); font-size: 11.5px; font-weight: 600; white-space: nowrap; transition: background-color .18s, transform 80ms ease-out; }
+.famx-btn .famx-n { min-width: 15px; height: 15px; line-height: 15px; border-radius: 8px; padding: 0 4px; box-sizing: border-box; background: var(--card); color: var(--c-acc); font-size: 9.5px; font-weight: 700; text-align: center; margin-left: 1px; }
+.famx-btn .famx-chev { transition: transform 260ms cubic-bezier(.2,.8,.2,1); margin-left: 1px; }
+.famx-btn[aria-expanded="true"] { background: var(--c-acc); color: #fff; }
+.famx-btn[aria-expanded="true"] .famx-n { background: rgba(255,255,255,.22); color: #fff; }
+.famx-btn[aria-expanded="true"] .famx-chev { transform: rotate(180deg); }
+html[data-theme="dark"] .famx-btn[aria-expanded="true"] { color: #0b1f4d; }
+html[data-theme="dark"] .famx-btn[aria-expanded="true"] .famx-n { background: rgba(11,31,77,.18); color: #0b1f4d; }
+.famx-btn:active { transform: scale(.95); }
+/* 同族词清单：卡片里、释义上面展开 */
+.wgrp .ws-famx { padding: 0; }
+.ws-famx:not(.open) { border: 0; }
+.ws-famx:has(.famx-body[hidden]) { display: none; }
+.famx-body { overflow: hidden; transition: height 260ms cubic-bezier(.2,.8,.2,1); background: rgba(20,80,200,.035); }
+html[data-theme="dark"] .famx-body { background: rgba(143,184,255,.06); }
+.famx-body[hidden] { display: none; }
+.famx-in { padding: 2px 12px 4px; }
+.fx-row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--c-line); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .12s; }
+.fx-row:first-child { border-top: 0; }
+.fx-row[hidden] { display: none; }
+.fx-row.fx-na { cursor: default; }
+.fx-row[data-go]:active { background: var(--accent-soft); }
+.fx-wd { flex: 0 1 auto; display: inline-flex; align-items: center; flex-wrap: wrap; row-gap: 2px; font-size: 16px; font-weight: 600; line-height: 1.25; color: var(--c-ink); min-width: 0; }
+.fx-dot { font-style: normal; color: var(--c-sub); opacity: .6; margin: 0 1px; font-weight: 400; }
+.fx-a { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 1px 5px; border-radius: 6px; background: var(--accent-soft); color: var(--c-acc); font-weight: 700; transition: transform 80ms ease-out; }
+.fx-a:active { transform: scale(.92); }
+.fx-zh { flex: 1 0 auto; max-width: 48%; margin-left: auto; text-align: right; font-size: 14px; color: var(--c-sub); line-height: 1.35; }
+.fx-zh .pos { font-style: normal; font-weight: 700; color: var(--c-acc); margin-right: 4px; font-size: 13px; }
+.fx-more { all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box; padding: 9px 0 8px; border-top: 1px solid var(--c-line); text-align: center; font-size: 14px; color: var(--c-acc); font-weight: 600; }
+.pop .fx-row { animation: fxin 300ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 40ms); }
+@keyframes fxin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* 词根词源行：一块块，词根白底线框、词缀浅蓝底，块之间「+」 */
+.ety-root.ety-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; font-weight: 400; }
+.ec { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; height: 28px; line-height: 26px; padding: 0 9px; border-radius: 8px; font-size: 15px; font-weight: 700; transition: transform 80ms ease-out; }
+.ec[data-t="root"] { border: 1px solid var(--c-line); color: var(--c-ink); background: var(--c-card); }
+.ec:not([data-t="root"]) { background: var(--accent-soft); color: var(--c-acc); border: 1px solid transparent; }
+.ec:active { transform: scale(.92); }
+.ec-plus { font-style: normal; color: var(--c-sub); opacity: .6; font-size: 13px; margin: 0 1px; }
+/* 例句前不放播放点，也不悬挂缩进 */
+.word-card .s-txt { padding-left: 4px; text-indent: 0; }
+/* 词缀卡 / 词根卡 */
+.afx-hd { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 6px; }
+.afx-k { font-size: 30px; font-weight: 800; color: var(--c-acc); letter-spacing: .3px; }
+.afx-t { font-size: 13px; color: var(--c-sub); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--c-line); }
+.afx-m { font-size: 17px; font-weight: 700; color: var(--c-ink); margin-bottom: 16px; }
+.afx-sub { font-size: 13px; color: var(--c-sub); margin: 14px 0 8px; }
+.afx-exs { display: flex; flex-wrap: wrap; gap: 8px; }
+.afx-ex { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--c-line); font-size: 15px; color: var(--c-ink); transition: transform 80ms ease-out, background-color .12s; }
+.afx-ex b { color: var(--c-acc); }
+.afx-ex:disabled { cursor: default; }
+.afx-ex:not(:disabled):active { transform: scale(.95); background: var(--accent-soft); }
+.afx-exs .afx-ex[hidden] { display: none; }
+.afx-more { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; min-width: 36px; padding: 5px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--c-acc); font-size: 15px; font-weight: 700; text-align: center; transition: transform 80ms ease-out; }
+.afx-more:active { transform: scale(.92); }
+.afx-ex.afx-in { animation: fxin 260ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 25ms); }
+.afx-sheet .ui-sheet-body { padding-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .pop .fx-row, .afx-ex.afx-in { animation: none; } .famx-btn .famx-chev, .famx-body { transition: none; } }
+.wc-l > .ws-ph { font-size: 13px; color: var(--c-sub); margin: 0 0 2px; }
