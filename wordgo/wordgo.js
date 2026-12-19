@@ -2754,7 +2754,7 @@ function onbEnView(g) {
   P.push(page("stage", 60, $t("onbView.k1dh5q"), ONB_STAGE.map((t, i) => opt(i, t)).join("") + later(ONB_STAGE.length)));
   const GR = OE_GR();
   P.push(page("exam", 80, $t("onbEnView.k0zzet"), GR.map(([k, t, xs], n) => grp(k, n, t, xs.map(([e, z]) => `<button class="chip" data-ex="${e}">${esc(z)}</button>`).join(""))).join("") + opt(GR.length, $t("onbEnView.k0w9x5"), "", "data-none") + later(GR.length + 1)));
-  for (const [k, T] of Object.entries(TG)) P.push(page("t-" + k, 100, T.lv === 2 ? $t("onbEnView.k00n8y", { z: T.z }) : T.lv ? $t("onbEnView.k13jw8", { z: T.z }) : $t("onbEnView.k162ef", { z: T.z, p: /^[A-Z]/.test(T.z) ? " " : "" }), `${T.s ? `<p class="muted small">${T.s}</p>` : ""}<div class="tg-w gd-w"><div class="gd-band"></div><div class="gd-col" data-k="${k}"></div></div><div class="tg-old muted" data-k="${k}"></div><button class="big tg-next">${$t("onbEnView.k04nmr")}</button>` + later(0), " onb-tg"));
+  for (const [k, T] of Object.entries(TG)) P.push(T.lv === 2 ? page("t-" + k, 100, $t("onbEnView.k00n8y", { z: T.z }), T.v.map((t, j) => opt(j, t, "", `data-seg="${j}"`)).join("") + later(T.v.length), " onb-seg") : page("t-" + k, 100, T.lv === 2 ? $t("onbEnView.k00n8y", { z: T.z }) : T.lv ? $t("onbEnView.k13jw8", { z: T.z }) : $t("onbEnView.k162ef", { z: T.z, p: /^[A-Z]/.test(T.z) ? " " : "" }), `${T.s ? `<p class="muted small">${T.s}</p>` : ""}<div class="tg-w gd-w"><div class="gd-band"></div><div class="gd-col" data-k="${k}"></div></div><div class="tg-old muted" data-k="${k}"></div><button class="big tg-next">${$t("onbEnView.k04nmr")}</button>` + later(0), " onb-tg"));
   P.push(`<div class="onb onb-goal" data-s="goal" hidden>${head(100, true, false)}<h2>${$t("onbEnView.k16518")}</h2><div class="goal-box"><div class="goal-num"><b id="goal-n"></b><span>${$t("onbEnView.k0vpak")}</span></div><div class="goal-tier" id="goal-t"></div><div class="goal-ex muted" id="goal-x"></div></div><button class="big goal-ok">GO</button></div>`);
   V().innerHTML = `<div class="oe">${P.join("")}</div><div class="gd-mask sk-mask" id="m-skip" hidden><div class="gd-sheet sk-sheet" role="dialog" aria-label="${$t("onbEnView.k1hfp7")}"><div class="gd-bar"></div><div class="sk-ic" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="24" fill="currentColor" opacity=".12"/><rect x="15" y="12" width="18" height="24" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.5 20h9M19.5 25h9M19.5 30h5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div><h3 class="sk-t">${$t("onbEnView.k1hfp7")}</h3><p class="sk-d">${$t("onbEnView.k1e2ie")}</p><button class="big sk-go" id="sk-no">${$t("onbEnView.k0d5wm")}</button><button class="sk-skip" id="sk-yes">${$t("onbEnView.k1dbea")}</button></div></div>`;
   const root = $(".oe"), vib = n => { try { navigator.vibrate?.(n); } catch {} };
@@ -2786,7 +2786,7 @@ function onbEnView(g) {
     $$(".onb-opt.on, .chip.on", to).forEach(x => x.classList.remove("on"));
     $$(".onb-k[data-l]", to).forEach(k => { k.textContent = k.dataset.l; delete k.dataset.l; }); $$(".ex-grp.open", to).forEach(x => x.classList.remove("open"));
     if (id === "exam") filterExams();
-    if (id.startsWith("t-")) setTimeout(() => wheel(id.slice(2)), 0);
+    if (id.startsWith("t-") && TG[id.slice(2)].lv !== 2) setTimeout(() => wheel(id.slice(2)), 0);
     const fr = from ? { l: from.offsetLeft, t: from.offsetTop, w: from.offsetWidth } : null;
     to.hidden = false;
     const bar = $(".onb-bar div", to); if (bar && from) { const w = bar.style.width; bar.style.transition = "none"; bar.style.width = $(".onb-bar div", from)?.style.width || w; void bar.offsetWidth; bar.style.transition = ""; bar.style.width = w; }
@@ -2821,6 +2821,7 @@ function onbEnView(g) {
     if (e.target.closest(".goal-ok")) { vib(10); return finish(); }
     const b = e.target.closest(".onb-opt"); if (!b || b.classList.contains("ex-h")) return;
     pick(b); const lt = b.hasAttribute("data-later"), i = +b.dataset.i;
+    if (b.hasAttribute("data-seg")) { A.target = TG[cur.slice(2)].v[+b.dataset.seg]; return setTimeout(() => { hist.push(cur); goalFill(); go("goal"); }, 260); } // 国内考试：想冲哪一段（A/B/C 选项，设计师试玩页）
     if (cur === "freq") A.freq = lt ? null : FREQS[i];
     else if (cur === "stage") A.stage = lt ? null : i;
     else if (cur === "bg") { A.bg = lt ? null : i; A.bgSub = null; }
