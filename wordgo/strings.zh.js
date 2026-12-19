@@ -2077,9 +2077,8 @@ export default {
   "CH_LV.xhi": "超重度",
   "CH_LV.xxhi": "奇迹",
   "planPillHTML.on": "第 <b>{i}</b> / {d} 天",
-  "planPillHTML.off": "当前无计划",
   "planPillHTML.aOn": "当前计划 第 {i} 天，共 {d} 天",
-  "planPillHTML.aOff": "当前无计划，选择计划",
+  "planPillHTML.aOff": "选择学习计划",
   // wordgo.js:1970
   "draw.k0ogul": "<b>出结果</b>",
   // wordgo.js:1970
@@ -2700,4 +2699,10 @@ export default {
   "knownBtnHTML.k1amja": "熟词",
   // wordgo.js:1457
   "knownUndo.k002mh": "已标为熟词",
+  // wordgo.js:2268
+  "WK_HP.k13k7k": "上一个",
+  // wordgo.js:2268
+  "WK_HP.k072ka": "暂停",
+  // wordgo.js:2268
+  "WK_HP.k0keuq": "下一个",
 };

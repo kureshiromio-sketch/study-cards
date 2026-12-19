@@ -1857,7 +1857,7 @@ const IC_CAL = '<svg class="hp-ic" viewBox="0 0 24 24" width="15" height="15" fi
 function planPillHTML() {
   if (curLang !== "en") return "";
   const c = chActive(), D = c && chDef(c.id), i = c ? Math.min(chIdx(c), D.d) : 0;
-  return `<button class="ht-plan${c ? "" : " off"}" id="ht-plan" type="button" aria-label="${c ? $t("planPillHTML.aOn", { i, d: D.d }) : $t("planPillHTML.aOff")}">${IC_CAL}<span class="hp-t">${c ? $t("planPillHTML.on", { i, d: D.d }) : $t("planPillHTML.off")}</span><svg class="hp-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  return `<button class="ht-plan${c ? "" : " off"}" id="ht-plan" type="button" aria-label="${c ? $t("planPillHTML.aOn", { i, d: D.d }) : $t("planPillHTML.aOff")}">${IC_CAL}${c ? `<span class="hp-t">${$t("planPillHTML.on", { i, d: D.d })}</span>` : ""}<svg class="hp-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
 }
 function planPillBind() {
   const b = $("#ht-plan"); if (!b) return;
@@ -2265,8 +2265,8 @@ function learnedCount() {
 // ---------- 主页随身听（#155，创始人 2026-12-19 定；规格 设计规格/主页随身听/规格.md，照试玩页）----------
 // 主页右上角 ☰ 换成耳机（播放中变三条跳动的音柱），跟着主页一起滚走；其他页面仍是 ☰。点开底部弹层：今天到期复习的词在前、学习中的词在后，
 // 每个词 读单词 → 停 350ms → 例句（每句 1～3 遍，遍间停 300ms）→ 中文译文（只英语时不读）→ 停 900ms → 下一个。关弹层不停。
-const WK_HP = `<svg class="wk-hp" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2z"/><path d="M20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z"/></svg><span class="wk-eq" aria-hidden="true"><i></i><i></i><i></i></span>`;
-const wk = { opt: { lang: "enzh", rep: 1, rate: 1, end: "stop" }, list: [], idx: 0, playing: false, run: 0, L: null, rel: null, menu: null };
+const WK_HP = `<span class="wk-hpw"><svg class="wk-hp" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2z"/><path d="M20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z"/></svg></span><span class="wk-mp" aria-hidden="true"><span class="wk-mb" role="button" data-a="prev" aria-label="${$t("WK_HP.k13k7k")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></span><span class="wk-mb" role="button" data-a="pause" aria-label="${$t("WK_HP.k072ka")}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></span><span class="wk-mb" role="button" data-a="next" aria-label="${$t("WK_HP.k0keuq")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></span></span>`; // 播放中（弹层关着）右上角展开成播放条 ⏮ ⏸ ⏭（第二版，他 12-19 21:15 定；原来的音柱不用了）
+const wk = { opt: { lang: "enzh", rep: 1, rate: 1, end: "stop" }, list: [], idx: 0, playing: false, run: 0, L: null, rel: null, menu: null, optOpen: false, long: false }; // optOpen：播放设置展开着（只在这次打开 App 期间记住）
 function wkSync() { // 每次换页：主页显示耳机（播放中音柱），其他页面换回 ☰；离开主页时停下、关掉弹层
   const b = $("#menu-btn"); if (!b) return;
   if (!wk.menu) wk.menu = [b.innerHTML, b.getAttribute("aria-label")];
@@ -2274,6 +2274,7 @@ function wkSync() { // 每次换页：主页显示耳机（播放中音柱），
   if (!home) { if (wk.playing) wkPlay(false); wk.rel = null; wk.L?.close(); } // 换页时关弹层不再后退（这一步就是换页本身）
   if (home !== b.classList.contains("wk-btn")) { b.innerHTML = home ? WK_HP : wk.menu[0]; b.classList.toggle("wk-btn", home); }
   b.classList.toggle("on", home && wk.playing);
+  const mp = home && wk.playing && !wk.L; b.classList.toggle("mp", mp); $(".wk-mp", b)?.setAttribute("aria-hidden", String(!mp));
   b.setAttribute("aria-label", !home ? wk.menu[1] : wk.playing ? $t("wkSync.k0mgz0") : $t("wkSync.k0m5ed"));
 }
 function wkWords() {
@@ -2327,20 +2328,59 @@ function wkPlay(on) {
   wkSync();
   if (on) wkLoop(wk.run); else wkHl(null);
 }
-function wkJump(d) { if (!wk.list.length) return; wk.idx = (wk.idx + d + wk.list.length) % wk.list.length; wkPaint(true); buzz(6); if (wk.playing) { wk.run++; try { speechSynthesis.cancel(); } catch {} wkLoop(wk.run); } }
+function wkJump(d, sw) { if (!wk.list.length) return; wk.idx = (wk.idx + d + wk.list.length) % wk.list.length; wkPaint(!sw); buzz(6); if (wk.playing) { wk.run++; try { speechSynthesis.cancel(); } catch {} wkLoop(wk.run); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden && wk.playing) wkPlay(false); }); // 后台不出声（bgQuiet）：切到后台就停下
+// 播放设置默认收起：点「播放设置」一行展开 / 收起，260ms 高度动画，箭头转 180°；轻震 6ms，不出声
+function wkOptBind(m) {
+  const ot = $("#wk-ot", m), ob = $("#wk-ob", m), inn = ob && $(".wk-oin", ob); if (!ot || !ob) return;
+  ot.onclick = () => {
+    const open = wk.optOpen = !wk.optOpen; buzz(6); ot.setAttribute("aria-expanded", String(open));
+    clearTimeout(ob._t);
+    if (reduceMotion()) { ob.hidden = !open; ob.style.height = ""; return; }
+    if (open) { ob.hidden = false; const h = inn.offsetHeight; ob.style.height = "0px"; void ob.offsetHeight; ob.style.height = h + "px"; }
+    else { ob.style.height = ob.offsetHeight + "px"; void ob.offsetHeight; ob.style.height = "0px"; }
+    ob._t = setTimeout(() => { ob.style.height = ""; if (!wk.optOpen) ob.hidden = true; }, 280);
+  };
+}
+// 当前词卡片左右滑换词（左滑下一个、右滑上一个）：手感同学习卡片 B（横向 >8px 且 >1.3 倍纵向才跟手；拖过卡宽 25%，或拖过 30px 且松手前约 100ms 速度 ≥0.5 px/ms 就换，否则弹回）
+// 换词：旧卡复制一份飞出（flyCard），原卡换成新词浮上（wg-float）；轻震 6ms，不出声；播放中从新词开头接着播
+function wkSwipe(m) {
+  const c = $(".wk-now", m); if (!c || c.classList.contains("wk-none")) return;
+  let t = null, eat = 0;
+  const back = () => { c.style.transition = "transform 320ms cubic-bezier(.3,1.5,.5,1)"; c.style.transform = ""; };
+  c.addEventListener("touchstart", e => { if (e.touches.length !== 1) { t = null; return; } const p = e.touches[0]; t = { x: p.clientX, y: p.clientY, h: false, dx: 0, pts: [[e.timeStamp, p.clientX]] }; }, { passive: true });
+  c.addEventListener("touchmove", e => {
+    if (!t) return; const p = e.touches[0], dx = p.clientX - t.x, dy = p.clientY - t.y;
+    t.pts.push([e.timeStamp, p.clientX]); while (t.pts.length > 2 && e.timeStamp - t.pts[0][0] > 100) t.pts.shift();
+    if (!t.h) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.3) t.h = true; else if (Math.abs(dy) > 10) { t = null; return; } else return; }
+    e.preventDefault(); e.stopPropagation(); t.dx = dx; c.style.transition = "none"; c.style.transform = `translateX(${dx}px) rotate(${dx * 0.03}deg)`;
+  }, { passive: false });
+  c.addEventListener("touchend", e => {
+    if (!t) return; const s = t; t = null; if (!s.h) return; e.stopPropagation(); eat = performance.now() + 60;
+    const W = c.offsetWidth, p0 = s.pts[0], p1 = s.pts[s.pts.length - 1], v = (p1[1] - p0[1]) / Math.max(1, p1[0] - p0[0]), dx = s.dx;
+    const far = wk.list.length > 1 && (Math.abs(dx) >= W * 0.25 || (Math.abs(dx) >= 30 && Math.abs(v) >= 0.5 && Math.sign(v) === Math.sign(dx)));
+    if (!far) return back();
+    const d = dx < 0 ? 1 : -1, dur = Math.round(Math.max(170, Math.min(300, (W * 1.15 - Math.abs(dx)) / Math.max(Math.abs(v), 1))));
+    if (!reduceMotion()) { c.style.transition = "none"; c.style.transform = ""; flyCard(c, d, dx, dur, 55); } else c.style.transform = "";
+    wkJump(d, true);
+    if (!reduceMotion()) { c.classList.remove("nx", "wk-float"); void c.offsetWidth; c.classList.add("wk-float"); setTimeout(() => c.classList.remove("wk-float"), 520); }
+  });
+  c.addEventListener("touchcancel", () => { if (t?.h) back(); t = null; }, { passive: true });
+  c.addEventListener("click", e => { if (performance.now() < eat) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
 function openWalk() {
   if (wk.L) return;
   if (!wk.playing) { wk.list = wkWords(); wk.idx = Math.min(wk.idx, Math.max(0, wk.list.length - 1)); }
   if (curLang === "en" && !enBrief) loadEnBrief().then(() => wkPaint(false)).catch(() => {});
   const n = wk.list.length, O = wk.opt, seg = (k, opts) => `<div class="seg wk-seg" data-o="${k}">${opts.map(([v, t]) => `<button data-v="${v}"${String(O[k]) === String(v) ? ` class="on"` : ""}>${t}</button>`).join("")}</div>`;
   const html = `<div class="wk-hd">${$t("html.k0ag1v")}<span class="wk-scope">${$t("html.k1mobz", { n })}</span></div>\n    ${n ? `<div class="wk-now"><div class="wk-meta"><span class="wk-tag" id="wk-tag"></span><span class="wk-pos" id="wk-pos"></span></div><div class="wk-w" id="wk-w"></div><div class="wk-ph" id="wk-ph"></div><div class="wk-en" id="wk-en"></div><div class="wk-zh" id="wk-zh"></div><div class="wk-bar"><i id="wk-prog"></i></div></div>`
-      : `<div class="wk-now wk-none">${$t("html.k176i6")}</div>`}\n    <div class="wk-ctl"><button class="wk-c" id="wk-prev" aria-label="${$t("html.k1i8rj")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>\n    <button class="wk-c wk-play${wk.playing ? " on" : ""}" id="wk-play" aria-label="${wk.playing ? $t("html.k072ka") : $t("html.k1w0he")}"${n ? "" : " disabled"}><svg class="i-play" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>\n    <button class="wk-c" id="wk-next" aria-label="${$t("html.k145q7")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div>\n    <div class="wk-opts"><div class="wk-ot">${$t("html.k1s7ts")}</div>\n    <div class="wk-row"><span>${$t("html.k0zjn8")}</span>${seg("lang", [["enzh", $t("html.k14p8l")], ["en", $t("html.k1da0h")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1j4z2")}</span>${seg("rep", [[1, $t("html.k0pvcn")], [2, $t("html.k1188o")], [3, $t("html.k1opzn")]])}</div>\n    <div class="wk-row"><span>${$t("html.k0r3x2")}</span>${seg("rate", [[0.8, $t("html.k1s9pd")], [1, $t("html.k0tt5v")], [1.2, $t("html.k0ulh7")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1962l")}</span>${seg("end", [["stop", $t("html.k1pnni")], ["loop", $t("html.k1yfff")]])}</div></div>`;
-  const L = openUISheet({ content: html, cls: "wk-sheet", label: $t("L.k0m5ed"), history: false, onClose: () => { wk.L = null; sfx("wkClose"); const r = wk.rel; wk.rel = null; r?.(); } });
+      : `<div class="wk-now wk-none">${$t("html.k176i6")}</div>`}\n    <div class="wk-ctl"><button class="wk-c" id="wk-prev" aria-label="${$t("html.k1i8rj")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>\n    <button class="wk-c wk-play${wk.playing ? " on" : ""}" id="wk-play" aria-label="${wk.playing ? $t("html.k072ka") : $t("html.k1w0he")}"${n ? "" : " disabled"}><svg class="i-play" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>\n    <button class="wk-c" id="wk-next" aria-label="${$t("html.k145q7")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div>\n    <div class="wk-opts"><button class="wk-ot" id="wk-ot" type="button" aria-expanded="${wk.optOpen}" aria-controls="wk-ob">${$t("html.k1s7ts")}<svg class="wk-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="wk-ob" id="wk-ob"${wk.optOpen ? "" : " hidden"}><div class="wk-oin">\n    <div class="wk-row"><span>${$t("html.k0zjn8")}</span>${seg("lang", [["enzh", $t("html.k14p8l")], ["en", $t("html.k1da0h")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1j4z2")}</span>${seg("rep", [[1, $t("html.k0pvcn")], [2, $t("html.k1188o")], [3, $t("html.k1opzn")]])}</div>\n    <div class="wk-row"><span>${$t("html.k0r3x2")}</span>${seg("rate", [[0.8, $t("html.k1s9pd")], [1, $t("html.k0tt5v")], [1.2, $t("html.k0ulh7")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1962l")}</span>${seg("end", [["stop", $t("html.k1pnni")], ["loop", $t("html.k1yfff")]])}</div></div></div></div>`;
+  const L = openUISheet({ content: html, cls: "wk-sheet", label: $t("L.k0m5ed"), history: false, onClose: () => { wk.L = null; sfx("wkClose"); const r = wk.rel; wk.rel = null; r?.(); wkSync(); } });
   if (!L) return;
   wk.L = L; wk.rel = trackSheet(() => { wk.rel = null; L.close(); });
-  sfx("wkOpen"); buzz(8); wkPaint(false);
+  sfx("wkOpen"); buzz(8); wkPaint(false); wkSync();
   const m = L.el;
+  wkSwipe(m); wkOptBind(m);
   $("#wk-play", m).onclick = () => { buzz(8); wkPlay(!wk.playing); };
   $("#wk-prev", m).onclick = () => wkJump(-1);
   $("#wk-next", m).onclick = () => wkJump(1);
@@ -4626,11 +4666,11 @@ function showStudy() {
 }
 let slideIn = ""; // 换卡后新卡从哪边滑入：next = 从右边，prev = 从左边
 // 学习卡片翻页 / 下一个（#128 ④）：当前卡向左（上一张向右）飞出并微微倾斜，下一张从下面浮上来。减少动态效果时直接切换
-function flyCard(c, d, fromX = 0, dur = 300) {
+function flyCard(c, d, fromX = 0, dur = 300, z = 6) {
   if (!c || reduceMotion() || !c.animate) return;
   const r = c.getBoundingClientRect(), k = c.cloneNode(true);
   k.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); k.removeAttribute("id"); k.classList.remove("in-next", "in-prev"); k.classList.add("fly-out"); k.setAttribute("aria-hidden", "true");
-  k.style.cssText = `position:fixed;left:${r.left - fromX}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:6;pointer-events:none;transition:none;box-sizing:border-box`;
+  k.style.cssText = `position:fixed;left:${r.left - fromX}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:${z};pointer-events:none;transition:none;box-sizing:border-box`;
   document.body.append(k);
   const W = r.width, sg = d > 0 ? -1 : 1;
   k.animate([{ transform: `translateX(${fromX}px) rotate(${fromX * 0.03}deg)`, opacity: 1 }, { transform: `translateX(${sg * W * 1.15}px) rotate(${sg * 6}deg)`, opacity: 0.6 }], { duration: dur, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" }).onfinish = () => k.remove();
@@ -6084,7 +6124,19 @@ async function route() {
       if (on && scrollY) scrollTo(0, 0); de.classList.toggle("fit-lock", on); };
     let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
     new ResizeObserver(later).observe(V()); addEventListener("resize", later); addEventListener("hashchange", later); }
-  $("#menu-btn").onclick = () => document.body.dataset.page === "home" ? openWalk() : openMenu(); // 主页上是随身听（#155）
+  // 主页上是随身听（#155）；播放中是播放条：⏮ ⏭ 换词、⏸ 暂停并收回耳机，长按 500ms 打开弹层（第二版）
+  $("#menu-btn").onclick = e => {
+    if (document.body.dataset.page !== "home") return openMenu();
+    if (wk.long) { wk.long = false; return; }
+    if (e.currentTarget.classList.contains("mp")) { const mb = e.target.closest(".wk-mb"); if (!mb) return; if (mb.dataset.a === "pause") { buzz(6); wkPlay(false); } else wkJump(mb.dataset.a === "next" ? 1 : -1); return; }
+    openWalk();
+  };
+  { const b = $("#menu-btn"); let lp = 0;
+    b.addEventListener("pointerdown", e => { wk.long = false; b._p0 = [e.clientX, e.clientY]; clearTimeout(lp); if (!b.classList.contains("mp")) return; lp = setTimeout(() => { wk.long = true; buzz(10); openWalk(); // 松手的那一下不算点击：不点到弹层外面把弹层关掉，也不点到播放条的钮
+      const eat = e => { e.stopPropagation(); e.preventDefault(); }, off = () => ["pointerup", "mouseup", "touchend", "click"].forEach(t => removeEventListener(t, eat, true));
+      ["pointerup", "mouseup", "touchend", "click"].forEach(t => addEventListener(t, eat, true)); addEventListener("click", () => setTimeout(off), { once: true, capture: true }); setTimeout(off, 1500); }, 500); });
+    ["pointerup", "pointercancel"].forEach(ev => b.addEventListener(ev, () => clearTimeout(lp)));
+    b.addEventListener("pointermove", e => { const q = b._p0; if (q && Math.hypot(e.clientX - q[0], e.clientY - q[1]) > 12) { clearTimeout(lp); b._p0 = null; } }); } // 不用 pointerleave：按下效果让按钮缩小时会误报离开
   // 左右滑动：横向超过 60px、明显比纵向大才算；输入控件上不处理。学习段卡片跟手移动，松手后滑出（#71）
   let touch = null;
   const card = () => (sess?.phase === "study" && view.name === "learn" && !$(".menu") ? $(".study-card") : null);
