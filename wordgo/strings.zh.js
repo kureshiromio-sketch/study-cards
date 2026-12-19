@@ -2467,5 +2467,5 @@ export default {
   // wordgo.js:2712
   "OE_TG.k0sscf": "冲刺高分",
   // wordgo.js:2757
-  "onbEnView.k00n8y": "{z}想冲哪一段？",
+  "onbEnView.k13ico": "你的目标是？",
 };
