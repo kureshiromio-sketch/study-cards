@@ -4562,16 +4562,11 @@ function showStudy() {
   const i = sess.si, w = sess.study[i], last = i === n - 1;
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
-  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><button id="st-skipall" class="ghost bk-top" data-press="secondary"${last ? ` style="visibility:hidden" tabindex="-1"` : ""}>${IC_SKIPALL}${$t("showStudy.skipall")}</button><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "too-easy", false))}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><button id="st-skipall" class="ghost bk-top" data-press="secondary"${last ? ` style="visibility:hidden" tabindex="-1"` : ""}>${IC_SKIPALL}${$t("showStudy.skipall")}</button><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "too-easy", false))}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n    </div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
   // 跳过本轮剩下的学习卡片，直接进入练习（跳过的词照常出题）
-  $("#st-skip").onclick = async () => {
-    if (!(await confirmBox($t("onclick.k09d6t"), $t("onclick.k0gce9"), $t("onclick.k1589w")))) return;
-    if (!inLearn(my) || !sess || sess.phase !== "study") return;
-    sfx("navigate"); sess.phase = "quiz"; saveSess(sess.book, sess); showCard();
-  };
   $("#st-skipall").onclick = async () => {
     try { navigator.vibrate?.(8); } catch {}
     if (!(await centerConfirm($t("showStudy.skipallQ")))) return;
