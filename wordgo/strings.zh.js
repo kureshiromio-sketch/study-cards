@@ -252,9 +252,10 @@ export default {
   // wordgo.js:1516
   "homeView.k06559": "已去除 <b>{removed}</b>",
   // wordgo.js:1507
-  "homeView.k0bvtx": "复习中 <b>{due}</b>",
+  "homeView.k0bvtx": "待复习 <b>{due}</b>",
   // wordgo.js:1590
-  "LIST_TITLE.k0y3xx": "复习中",
+  "LIST_TITLE.k0y3xx": "待复习",
+  "LIST_TITLE.vb": "待学习",
   // wordgo.js:1590
   "LIST_TITLE.k1bhrd": "今日新词",
   // wordgo.js:1590
@@ -1475,7 +1476,7 @@ export default {
   // wordgo.js 英语词频标准
   "loadDict.rank": "词频数据加载失败",
   // wordgo.js:1511
-  "homeView.k1yzy1": "学习中 <b>{vbN}</b>",
+  "homeView.k1yzy1": "待学习 <b>{vbN}</b>",
   // wordgo.js:1511
   "homeView.k1tbv7": "学词库",
   // wordgo.js:3014

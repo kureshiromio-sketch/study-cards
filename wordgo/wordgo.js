@@ -2491,11 +2491,12 @@ function swipeClose(sh, scroller, done) {
 }
 
 // ---------- 主页清单弹层（#95）：从底部拉出，向下滑或点遮罩关闭；只看，不改学习状态 ----------
-const LIST_TITLE = { due: $t("LIST_TITLE.k0y3xx"), fresh: $t("LIST_TITLE.k1bhrd"), total: $t("LIST_TITLE.k0jc8l"), learning: $t("LIST_TITLE.k1emap"), mastered: $t("LIST_TITLE.k1mc8y"), left: $t("LIST_TITLE.k15y4i"), vocab: $t("LIST_TITLE.k191z2"), vb: $t("VB.k0d9f3") };
+const LIST_TITLE = { due: $t("LIST_TITLE.k0y3xx"), fresh: $t("LIST_TITLE.k1bhrd"), total: $t("LIST_TITLE.k0jc8l"), learning: $t("LIST_TITLE.k1emap"), mastered: $t("LIST_TITLE.k1mc8y"), left: $t("LIST_TITLE.k15y4i"), vocab: $t("LIST_TITLE.k191z2"), vb: $t("LIST_TITLE.vb") };
 // 复习中（创始人 2026-12-18）：学会后按间隔复习、还没掌握的词，先到期的在前
+// 主页「待复习」：只算今天要复习的词（到期时间在今天结束之前，凌晨 5 点换天，同每日新词；他 12-19 21:36 定）
 function reviewingWords() {
-  const K = knownInfo(), out = [];
-  for (const [w, p] of K.prog) if (p.n > 0 && !p.want && !p.known && !p.ms && !(p.iv >= 21 && p.st == null) && !(vbOn() && vocabCardOf(w))) out.push(w);
+  const K = knownInfo(), out = [], d = new Date(Date.now() - 5 * 3600000); d.setHours(0, 0, 0, 0); const end = d.getTime() + 29 * 3600000;
+  for (const [w, p] of K.prog) if (p.n > 0 && !p.want && !p.known && !p.ms && !(p.iv >= 21 && p.st == null) && !(vbOn() && vocabCardOf(w)) && (p.due || 0) < end) out.push(w);
   return out.sort((a, x) => (K.prog.get(a).due || 0) - (K.prog.get(x).due || 0));
 }
 function homeListWords(kind, bookId) {
