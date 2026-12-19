@@ -5289,10 +5289,10 @@ function pbSettle() {
   document.body.classList.add("studying"); setTop("#/");
   const names = [$t("names.k1oty7"), $t("names.k1gwn8"), $t("names.k1nybo")], ck = IC_OK.replace("<svg", '<svg width="14" height="14"');
   const step = names.map((x, i) => `${i ? `<span class="ln ${i <= k ? "on" : ""}"></span>` : ""}<span class="s ${i < k ? "done" : i === k ? "now" : ""}"><span class="c">${i <= k ? ck : ""}</span>${x}</span>`).join("");
-  const d = p ? s.est - p.est : 0, TK = [0, 3000, 6000, 10000, 14000];
+  const TK = [0, 3000, 6000, 10000, 14000];
   V().innerHTML = `<div class="pb-step">${step}</div>
     <div class="card pb-hero"><div class="num">${(p ? p.est : 0).toLocaleString()}</div>
-      <div class="rg">${$t("pbSettle.rg", { p: s.lo.toLocaleString(), p2: s.hi.toLocaleString() })}</div>${p ? `<span class="chg${d < 0 ? " dn" : ""}">${$t("pbSettle.chg", { p: (d < 0 ? "−" : "+") + Math.abs(d).toLocaleString() })}</span>` : ""}
+      <div class="rg">${$t("pbSettle.rg", { p: s.lo.toLocaleString(), p2: s.hi.toLocaleString() })}</div>
       <div class="pb-bar"><div class="tk"></div><div class="rng" style="left:${pc(p ? p.lo : 0)};width:calc(${pc(p ? p.hi : X)} - ${pc(p ? p.lo : 0)})"></div><div class="mk" style="left:${pc(p ? p.est : 0)}"></div>
         ${TK.map(v => `<i class="tc" style="left:${pc(v)}"></i>`).join("")}<div class="ax">${TK.map((v, i) => `<span class="${i ? i === TK.length - 1 ? "r" : "" : "l"}" style="left:${pc(v)}">${v.toLocaleString()}</span>`).join("")}</div></div>
       <div class="pb-meta"><span>${$t("pbSettle.q", { q: s.q, n: PB_N() })}</span><span>${$t("pbSettle.ok", { ok: s.ok })}</span></div></div>

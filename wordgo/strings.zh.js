@@ -1898,7 +1898,7 @@ export default {
   // wordgo.js:4437
   "names.k1nybo": "修正",
   // wordgo.js:4446
-  "pbSettle.k1ea91": "看答错的词",
+  "pbSettle.k1ea91": "下一步",
   // wordgo.js:4470
   "pbList.k17i0a": "生词清单",
   // wordgo.js:4472
@@ -1955,7 +1955,6 @@ export default {
   "goalFill.plus": "{p}考纲词汇",
   "capQSheet.fq": "词频前 {n} 名的词",
   "pbSettle.rg": "大约在 <b>{p}～{p2}</b> 之间",
-  "pbSettle.chg": "比上一次 {p}",
   "pbSettle.q": "已答 <b>{q}</b> / {n} 题",
   "pbSettle.ok": "答对 <b>{ok}</b>",
   "pbList.range": "第 {a}～{b} 题",
