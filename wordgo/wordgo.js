@@ -5932,14 +5932,19 @@ const PG_PROPS = ["display", "position", "top", "right", "bottom", "left", "widt
   "border-radius", "box-shadow", "opacity", "transform", "transform-origin", "z-index", "flex-direction", "flex-wrap", "align-items", "justify-content", "gap", "grid-template-columns",
   "overflow-x", "overflow-y", "object-fit", "fill", "stroke", "filter",
   // 最小/最大尺寸和弹性尺寸也要写死：主页一屏压缩 CSS 靠 body[data-page=home] 改按钮 min-height 等，副本在影子 DOM 里匹配不到，不写死就会变回默认（「开始学习」从 44px 变 52px，换页时按钮闪一下变形）
-  "min-width", "max-width", "min-height", "max-height", "flex-grow", "flex-shrink", "flex-basis", "align-self", "visibility"];
+  "min-width", "max-width", "min-height", "max-height", "flex-grow", "flex-shrink", "flex-basis", "align-self", "visibility",
+  // 圆环（svg 线宽、虚线进度）、数字等宽、网格排法也要写死（有学习计划时圆环、胶囊、计划详情页换页时变形或飘，12-19）
+  "stroke-width", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-opacity", "fill-opacity", "r", "cx", "cy",
+  "font-style", "font-variant-numeric", "font-feature-settings", "text-transform", "text-overflow", "vertical-align", "word-break", "overflow-wrap",
+  "grid-template-rows", "grid-column", "grid-row", "justify-items", "justify-self", "align-content", "order"];
 let pgT = null; // 正在放的换页动效
 const pgTabsOn = () => { const t = $("#tabs"); return !!t && getComputedStyle(t).display !== "none"; };
 function pgFreeze(src, dst) { // 把 src 当前算好的样式写死到 dst（同结构的副本）上
   const a = [src, ...src.querySelectorAll("*")], b = [dst, ...dst.querySelectorAll("*")];
   if (a.length > 2500) return false;
   // 正在放入场动画（如行依次浮现）的元素：不写死当时的透明度和位移，直接按放完的样子
-  const moving = a.map(e => e.getAnimations().length > 0), cs = a.map(e => getComputedStyle(e));
+  // 一直循环的动画（呼吸、转圈等）不算：照当时的样子写死（圆环靠 transform 旋转 -90°，按入场动画处理会被改成不旋转，12-19）
+  const moving = a.map(e => e.getAnimations().some(x => x.effect?.getComputedTiming?.().iterations !== Infinity)), cs = a.map(e => getComputedStyle(e));
   const txt = cs.map((c, i) => PG_PROPS.filter(k => !(moving[i] && (k === "opacity" || k === "transform"))).map(k => `${k}:${c.getPropertyValue(k)}`).join(";"));
   b.forEach((e, i) => { if (e.style) e.style.cssText = txt[i] + (moving[i] ? ";opacity:1;transform:none" : "") + ";animation:none;transition:none"; });
   return true;
