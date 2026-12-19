@@ -2122,4 +2122,338 @@ export default {
   "goSetSheet.k1bzjw": "每组题数",
   // wordgo.js:1863
   "goSetSheet.k0dgiy": "aria-label=\"不限\"",
+  // wordgo.js:2702
+  "OE_GR.k16gno": "国内考试",
+  // wordgo.js:2702
+  "OE_GR.k1kk26": "中考",
+  // wordgo.js:2702
+  "OE_GR.k1b52r": "高考",
+  // wordgo.js:2702
+  "OE_GR.k07g0q": "四级",
+  // wordgo.js:2702
+  "OE_GR.k1834r": "六级",
+  // wordgo.js:2702
+  "OE_GR.k1u0jq": "考研",
+  // wordgo.js:2702
+  "OE_GR.k1tlq5": "出国留学",
+  // wordgo.js:2702
+  "OE_GR.k10rzh": "雅思",
+  // wordgo.js:2702
+  "OE_GR.k157cn": "托福",
+  // wordgo.js:2702
+  "OE_GR.k1f7o7": "海外生活",
+  // wordgo.js:2702
+  "OE_GR.k1cndw": "雅思 G 类",
+  // wordgo.js:2702
+  "OE_GR.k1igja": "工作",
+  // wordgo.js:2702
+  "OE_GR.k0bjbx": "托业",
+  // wordgo.js:2702
+  "OE_GR.k1cm9x": "剑桥商务英语 BEC",
+  // wordgo.js:2703
+  "OE_REG.k19mez": "亚洲",
+  // wordgo.js:2703
+  "OE_REG.k0qmsg": "日本",
+  // wordgo.js:2703
+  "OE_REG.k0rivd": "韩国",
+  // wordgo.js:2703
+  "OE_REG.k1wfu9": "东南亚",
+  // wordgo.js:2703
+  "OE_REG.k0upse": "南亚",
+  // wordgo.js:2703
+  "OE_REG.k0efq5": "中亚",
+  // wordgo.js:2703
+  "OE_REG.k1ei8a": "中东",
+  // wordgo.js:2703
+  "OE_REG.k0tjyu": "欧洲",
+  // wordgo.js:2703
+  "OE_REG.k0faie": "西欧",
+  // wordgo.js:2703
+  "OE_REG.k1593m": "北欧",
+  // wordgo.js:2703
+  "OE_REG.k05f2n": "南欧",
+  // wordgo.js:2703
+  "OE_REG.k1d6k3": "中欧",
+  // wordgo.js:2703
+  "OE_REG.k1cscf": "东欧",
+  // wordgo.js:2703
+  "OE_REG.k12i6m": "俄罗斯",
+  // wordgo.js:2703
+  "OE_REG.k1d81t": "美洲",
+  // wordgo.js:2703
+  "OE_REG.k05myg": "墨西哥",
+  // wordgo.js:2703
+  "OE_REG.k1ocfu": "中美洲和加勒比",
+  // wordgo.js:2703
+  "OE_REG.k1fbxd": "南美洲",
+  // wordgo.js:2703
+  "OE_REG.k170p0": "非洲",
+  // wordgo.js:2703
+  "OE_REG.k1b7d9": "北非",
+  // wordgo.js:2703
+  "OE_REG.k1pdik": "西非",
+  // wordgo.js:2703
+  "OE_REG.k1fn9n": "东非",
+  // wordgo.js:2703
+  "OE_REG.k1vrm1": "中部非洲",
+  // wordgo.js:2703
+  "OE_REG.k1yi4l": "南部非洲",
+  // wordgo.js:2703
+  "OE_REG.k0otrh": "大洋洲",
+  // wordgo.js:2703
+  "OE_REG.k0nz1g": "太平洋岛国",
+  // wordgo.js:2704
+  "OE_CN.k1r7ul": "华北",
+  // wordgo.js:2704
+  "OE_CN.k08653": "北京",
+  // wordgo.js:2704
+  "OE_CN.k0on70": "天津",
+  // wordgo.js:2704
+  "OE_CN.k0g54l": "河北",
+  // wordgo.js:2704
+  "OE_CN.k1bcvw": "山西",
+  // wordgo.js:2704
+  "OE_CN.k0pswd": "内蒙古",
+  // wordgo.js:2704
+  "OE_CN.k0zicl": "东北",
+  // wordgo.js:2704
+  "OE_CN.k1khl2": "辽宁",
+  // wordgo.js:2704
+  "OE_CN.k06ldi": "吉林",
+  // wordgo.js:2704
+  "OE_CN.k1new6": "黑龙江",
+  // wordgo.js:2704
+  "OE_CN.k1t4z2": "华东",
+  // wordgo.js:2704
+  "OE_CN.k1q2oz": "上海",
+  // wordgo.js:2704
+  "OE_CN.k1do45": "江苏",
+  // wordgo.js:2704
+  "OE_CN.k1ywy5": "浙江",
+  // wordgo.js:2704
+  "OE_CN.k1w2wf": "安徽",
+  // wordgo.js:2704
+  "OE_CN.k10mn7": "福建",
+  // wordgo.js:2704
+  "OE_CN.k09q0f": "江西",
+  // wordgo.js:2704
+  "OE_CN.k1ji2e": "山东",
+  // wordgo.js:2704
+  "OE_CN.k075cc": "华中",
+  // wordgo.js:2704
+  "OE_CN.k1xey3": "河南",
+  // wordgo.js:2704
+  "OE_CN.k13kob": "湖北",
+  // wordgo.js:2704
+  "OE_CN.k0ltdq": "湖南",
+  // wordgo.js:2704
+  "OE_CN.k19gk1": "华南",
+  // wordgo.js:2704
+  "OE_CN.k1m883": "广东",
+  // wordgo.js:2704
+  "OE_CN.k1d6kx": "广西",
+  // wordgo.js:2704
+  "OE_CN.k0fga9": "海南",
+  // wordgo.js:2704
+  "OE_CN.k1s6yp": "西南",
+  // wordgo.js:2704
+  "OE_CN.k08ujt": "重庆",
+  // wordgo.js:2704
+  "OE_CN.k0rx6c": "四川",
+  // wordgo.js:2704
+  "OE_CN.k0nk6u": "贵州",
+  // wordgo.js:2704
+  "OE_CN.k1yy0e": "云南",
+  // wordgo.js:2704
+  "OE_CN.k0lnzl": "西藏",
+  // wordgo.js:2704
+  "OE_CN.k0ax57": "西北",
+  // wordgo.js:2704
+  "OE_CN.k1sn29": "陕西",
+  // wordgo.js:2704
+  "OE_CN.k1nv8r": "甘肃",
+  // wordgo.js:2704
+  "OE_CN.k1pkfr": "青海",
+  // wordgo.js:2704
+  "OE_CN.k0jpsb": "宁夏",
+  // wordgo.js:2704
+  "OE_CN.k12zpz": "新疆",
+  // wordgo.js:2704
+  "OE_CN.k1wz4r": "港澳台",
+  // wordgo.js:2704
+  "OE_CN.k0ajvg": "香港",
+  // wordgo.js:2704
+  "OE_CN.k144k9": "澳门",
+  // wordgo.js:2704
+  "OE_CN.k1klyh": "台湾",
+  // wordgo.js:2705
+  "OE_ENC.k0y096": "美国",
+  // wordgo.js:2705
+  "OE_ENC.k15wxx": "英国",
+  // wordgo.js:2705
+  "OE_ENC.k07ax6": "加拿大",
+  // wordgo.js:2705
+  "OE_ENC.k05pe4": "澳大利亚",
+  // wordgo.js:2705
+  "OE_ENC.k0upag": "新西兰",
+  // wordgo.js:2705
+  "OE_ENC.k0ugmw": "爱尔兰",
+  // wordgo.js:2705
+  "OE_ENC.k04573": "新加坡",
+  // wordgo.js:2705
+  "OE_ENC.k1bigx": "南非",
+  // wordgo.js:2705
+  "OE_ENC.k0dcd4": "其他",
+  // wordgo.js:2706
+  "OE_BG.k0o3v6": "中国",
+  // wordgo.js:2706
+  "OE_BG.k189rm": "英语国家",
+  // wordgo.js:2706
+  "OE_BG.k0d354": "非英语国家",
+  // wordgo.js:2710
+  "OE_TG.k10rzh": "雅思",
+  // wordgo.js:2711
+  "OE_TG.k157cn": "托福",
+  // wordgo.js:2711
+  "OE_TG.k0mn63": "按新版分数（1～6 分）",
+  // wordgo.js:2712
+  "OE_TG.k1b52r": "高考",
+  // wordgo.js:2712
+  "OE_TG.k01l85": "满分 150 分",
+  // wordgo.js:2712
+  "OE_TG.k0ww9d": "90 以下",
+  // wordgo.js:2712
+  "OE_TG.k1wwzl": "140 以上",
+  // wordgo.js:2713
+  "OE_TG.k1kk26": "中考",
+  // wordgo.js:2713
+  "OE_TG.k0rx28": "按满分 120 分",
+  // wordgo.js:2713
+  "OE_TG.k1vn3p": "72 以下",
+  // wordgo.js:2713
+  "OE_TG.k1b0ge": "108 以上",
+  // wordgo.js:2714
+  "OE_TG.k07g0q": "四级",
+  // wordgo.js:2714
+  "OE_TG.k01fto": "满分 710 分",
+  // wordgo.js:2714
+  "OE_TG.k1t923": "425 以下",
+  // wordgo.js:2714
+  "OE_TG.k1id4b": "600 以上",
+  // wordgo.js:2715
+  "OE_TG.k1834r": "六级",
+  // wordgo.js:2716
+  "OE_TG.k1u0jq": "考研",
+  // wordgo.js:2716
+  "OE_TG.k09mbc": "英语一或英语二，满分 100 分",
+  // wordgo.js:2716
+  "OE_TG.k18zly": "50 以下",
+  // wordgo.js:2716
+  "OE_TG.k1kmgn": "80 以上",
+  // wordgo.js:2717
+  "OE_TG.k09003": "语文部分，130～170 分",
+  // wordgo.js:2717
+  "OE_TG.k0o5v5": "145 以下",
+  // wordgo.js:2717
+  "OE_TG.k1s2ws": "165 以上",
+  // wordgo.js:2718
+  "OE_TG.k10741": "阅读和写作部分，满分 800 分",
+  // wordgo.js:2718
+  "OE_TG.k0gcpn": "500 以下",
+  // wordgo.js:2718
+  "OE_TG.k194mh": "700 以上",
+  // wordgo.js:2719
+  "OE_TG.k06yd7": "英语和阅读平均，满分 36 分",
+  // wordgo.js:2719
+  "OE_TG.k01l8t": "20 以下",
+  // wordgo.js:2719
+  "OE_TG.k09zbf": "32 以上",
+  // wordgo.js:2720
+  "OE_TG.k0u07l": "总分 205～805 分",
+  // wordgo.js:2720
+  "OE_TG.k0mbcx": "555 以下",
+  // wordgo.js:2720
+  "OE_TG.k0vz4a": "705 以上",
+  // wordgo.js:2721
+  "OE_TG.k1cndw": "雅思 G 类",
+  // wordgo.js:2722
+  "OE_TG.k06fpy": "总分 10～90 分",
+  // wordgo.js:2722
+  "OE_TG.k0jky2": "79 以上",
+  // wordgo.js:2723
+  "OE_TG.k0awps": "剑桥商务英语",
+  // wordgo.js:2723
+  "OE_TG.k044aj": "初级（B1）",
+  // wordgo.js:2723
+  "OE_TG.k1v587": "中级（B2）",
+  // wordgo.js:2723
+  "OE_TG.k1kag3": "高级（C1）",
+  // wordgo.js:2724
+  "OE_TG.k0bjbx": "托业",
+  // wordgo.js:2724
+  "OE_TG.k0slcr": "满分 990 分",
+  // wordgo.js:2724
+  "OE_TG.k14fpa": "900 以上",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k1bok3": "旧版约 0～11",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k1aj7v": "旧版约 12～23",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k15zp4": "旧版约 24～33",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k1peye": "旧版约 34～43",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k0ghc9": "旧版约 44～57",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k1163n": "旧版约 58～71",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k0mm3l": "旧版约 72～85",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k0trur": "旧版约 86～94",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k1hqas": "旧版约 95～106",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k1lgyg": "旧版约 107～113",
+  // wordgo.js:2726
+  "OE_TOEFL_OLD.k1t849": "旧版 114 及以上",
+  // wordgo.js:2742
+  "head.k0iorj": "上一步",
+  // wordgo.js:2747
+  "onbEnView.k1n4p2": "你目前所在的地区是？",
+  // wordgo.js:2748
+  "onbEnView.k02hzu": "您的省份是？",
+  // wordgo.js:2749
+  "onbEnView.k0q4rq": "在哪个国家？",
+  // wordgo.js:2750
+  "onbEnView.k0fqt5": "在哪个地区？",
+  // wordgo.js:2750
+  "onbEnView.k0dcd4": "其他",
+  // wordgo.js:2753
+  "onbEnView.k0zzet": "有想参加的考试吗？（单选）",
+  // wordgo.js:2753
+  "onbEnView.k0w9x5": "没有",
+  // wordgo.js:2754
+  "onbEnView.k13jw8": "{z}想考到哪个级别？",
+  // wordgo.js:2754
+  "onbEnView.k162ef": "{z}{p}想考到多少分？",
+  // wordgo.js:2754
+  "onbEnView.k04nmr": "下一步",
+  // wordgo.js:2755
+  "onbEnView.k16518": "按照您的目标，您的词汇量目标为",
+  // wordgo.js:2755
+  "onbEnView.k0vpak": "词族",
+  // wordgo.js:2756
+  "onbEnView.k1hfp7": "确定跳过吗？",
+  // wordgo.js:2756
+  "onbEnView.k1e2ie": "不回答这些问题，就无法按你的情况推荐词库，也无法筛掉你已经认识的词。",
+  // wordgo.js:2756
+  "onbEnView.k0d5wm": "继续回答",
+  // wordgo.js:2756
+  "onbEnView.k1dbea": "仍然跳过",
+  // wordgo.js:2778
+  "goalFill.k1hpfx": "{p} · 前 {p2} 名",
+  // wordgo.js:2779
+  "goalFill.k00xio": "分",
+  // wordgo.js:2824
+  "onclick.k0dcd4": "其他",
 };

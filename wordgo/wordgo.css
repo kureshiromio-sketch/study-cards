@@ -1824,3 +1824,59 @@ html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
 .gd-l.off { opacity: .45; }
 .gd-seg.off button { opacity: .45; }
 .gd-note { margin: 6px 2px 0; font-size: 12px; color: var(--muted); }
+
+/* #154 英语新语言引导（照 设计稿/新语言引导-考试和目标分数-2026-12-19/add.css） */
+.oe .onb[hidden]{display:none!important}
+/* 引导换页：和 App 换界面同一种缩放（新页 0.92→1 淡入，旧页 1→1.04 淡出），不出声 */
+.oe{position:relative}
+.onb.tx-out{position:absolute;left:0;right:0;top:0;pointer-events:none}
+.onb-bar div{transition:width 320ms cubic-bezier(.2,.8,.2,1)!important}
+/* 选中反馈：边框变色 + 字母块变蓝并换成勾、轻弹一下 */
+.onb-opt{transition:border-color .15s,background-color .15s,transform 80ms}
+.onb-opt:active{transform:scale(.98)}
+.onb-opt.on .onb-k{animation:okpop 260ms cubic-bezier(.2,.8,.2,1)}
+@keyframes okpop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+/* 考试分组：点组名展开 */
+.ex-grp{display:grid}
+.ex-h .ex-chev{flex:none;color:var(--muted);transition:transform 220ms}
+.ex-grp.open .ex-h{border-color:var(--btn);background:var(--accent-soft)}
+.ex-grp.open .ex-chev{transform:rotate(180deg)}
+.ex-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows 240ms cubic-bezier(.2,.8,.2,1)}
+.ex-body > div{overflow:hidden;min-height:0}
+.ex-grp.open .ex-body{grid-template-rows:1fr}
+.ex-body .onb-exams{padding:10px 4px 4px}
+.onb-exams .chip{transition:transform 80ms,border-color .15s,background-color .15s}
+.onb-exams .chip:active{transform:scale(.95)}
+/* 目标分数滚轮（同主页每日新词的滚轮） */
+.tg-w{margin:6px -2px 0}
+.tg-w .gd-col > div{font-size:22px}
+.tg-w .gd-col > div.cur{font-size:30px}
+.tg-old{text-align:center;font-size:13px;min-height:18px;margin-top:2px}
+.tg-next{margin-top:6px}
+.ex-h .grow{flex:1}
+
+/* 教育背景：省份/国家/地区用小块平铺 */
+.bg-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 14px}
+.bg-chips .chip{min-width:0;margin:0;justify-content:center;text-align:center;padding-left:4px;padding-right:4px}
+.onb[data-s=bg-en] .bg-chips,.onb[data-s=bg-ot] .bg-chips{grid-template-columns:repeat(3,1fr)}
+
+/* 跳过确认：底部弹层 */
+#m-skip[hidden]{display:none!important}
+.sk-sheet{text-align:center;padding-left:24px;padding-right:24px}
+.sk-ic{color:var(--c-pri);display:flex;justify-content:center;margin:6px 0 12px}
+.sk-t{font-size:19px;font-weight:700;margin:0 0 8px}
+.sk-d{font-size:14px;line-height:1.6;color:var(--muted);margin:0 auto 20px;max-width:300px}
+.sk-go{width:100%;margin:0}
+.sk-skip{all:unset;box-sizing:border-box;display:block;width:100%;height:44px;line-height:44px;margin-top:6px;font-size:14px;color:var(--muted);cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent;transition:background-color .15s}
+.sk-skip:active{background:var(--c-chip)}
+
+/* 词汇量目标页 */
+.onb-goal h2{text-align:center;margin-top:28px}
+.goal-box{margin:28px 0 36px;padding:28px 16px 24px;border-radius:20px;background:var(--card);box-shadow:0 2px 12px rgba(15,82,186,.08);text-align:center}
+.goal-num{display:flex;align-items:baseline;justify-content:center;gap:6px;color:var(--c-pri)}
+.goal-num b{font-size:52px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.goal-num span{font-size:17px;font-weight:700}
+.goal-tier{display:inline-block;margin-top:14px;padding:4px 12px;border-radius:999px;background:var(--c-chip);color:var(--c-pri);font-size:13px;font-weight:600}
+.goal-ex{margin-top:10px;font-size:13px}
+.onb-goal:not([hidden]) .goal-box{animation:goalin 420ms 200ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes goalin{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}

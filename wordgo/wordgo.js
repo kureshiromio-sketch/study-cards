@@ -2696,12 +2696,145 @@ function helloView(g) {
   fit(); document.fonts?.ready.then(() => { if (root.isConnected) fit(); }); addEventListener("resize", () => { if (root.isConnected) { fit(); layout(cur); } });
   paint(); layout(cur); startHello();
 }
+// ---------- #154 英语新语言引导（定稿：设计规格/154-新语言引导定词频上限/，源 设计稿/新语言引导-考试和目标分数-2026-12-19/）----------
+// 5 步：词频 → 地区（再细分）→ 学习阶段 → 考试（四组折叠，单选）→ 目标分数（滚轮）→ 词汇量目标页「GO」。所有页一次画好，换页只切显示（缩放 C）
+const OE_LET = "ABCDEFGHIJ";
+const OE_GR = () => [["cn", $t("OE_GR.k16gno"), [["zk", $t("OE_GR.k1kk26")], ["gk", $t("OE_GR.k1b52r")], ["cet4", $t("OE_GR.k07g0q")], ["cet6", $t("OE_GR.k1834r")], ["ky", $t("OE_GR.k1u0jq")]]], ["ab", $t("OE_GR.k1tlq5"), [["ielts", $t("OE_GR.k10rzh")], ["toefl", $t("OE_GR.k157cn")], ["gre", "GRE"]]], ["ovs", $t("OE_GR.k1f7o7"), [["sat", "SAT"], ["act", "ACT"], ["gmat", "GMAT"], ["ieltsg", $t("OE_GR.k1cndw")], ["pte", "PTE"]]], ["job", $t("OE_GR.k1igja"), [["toeic", $t("OE_GR.k0bjbx")], ["bec", $t("OE_GR.k1cm9x")]]]];
+const OE_REG = () => [["as", $t("OE_REG.k19mez"), [$t("OE_REG.k0qmsg"), $t("OE_REG.k0rivd"), $t("OE_REG.k1wfu9"), $t("OE_REG.k0upse"), $t("OE_REG.k0efq5"), $t("OE_REG.k1ei8a")]], ["eu", $t("OE_REG.k0tjyu"), [$t("OE_REG.k0faie"), $t("OE_REG.k1593m"), $t("OE_REG.k05f2n"), $t("OE_REG.k1d6k3"), $t("OE_REG.k1cscf"), $t("OE_REG.k12i6m")]], ["am", $t("OE_REG.k1d81t"), [$t("OE_REG.k05myg"), $t("OE_REG.k1ocfu"), $t("OE_REG.k1fbxd")]], ["af", $t("OE_REG.k170p0"), [$t("OE_REG.k1b7d9"), $t("OE_REG.k1pdik"), $t("OE_REG.k1fn9n"), $t("OE_REG.k1vrm1"), $t("OE_REG.k1yi4l")]], ["oc", $t("OE_REG.k0otrh"), [$t("OE_REG.k0nz1g")]]];
+const OE_CN = () => [["hb", $t("OE_CN.k1r7ul"), [$t("OE_CN.k08653"), $t("OE_CN.k0on70"), $t("OE_CN.k0g54l"), $t("OE_CN.k1bcvw"), $t("OE_CN.k0pswd")]], ["db", $t("OE_CN.k0zicl"), [$t("OE_CN.k1khl2"), $t("OE_CN.k06ldi"), $t("OE_CN.k1new6")]], ["hd", $t("OE_CN.k1t4z2"), [$t("OE_CN.k1q2oz"), $t("OE_CN.k1do45"), $t("OE_CN.k1ywy5"), $t("OE_CN.k1w2wf"), $t("OE_CN.k10mn7"), $t("OE_CN.k09q0f"), $t("OE_CN.k1ji2e")]], ["hz", $t("OE_CN.k075cc"), [$t("OE_CN.k1xey3"), $t("OE_CN.k13kob"), $t("OE_CN.k0ltdq")]], ["hn", $t("OE_CN.k19gk1"), [$t("OE_CN.k1m883"), $t("OE_CN.k1d6kx"), $t("OE_CN.k0fga9")]], ["xn", $t("OE_CN.k1s6yp"), [$t("OE_CN.k08ujt"), $t("OE_CN.k0rx6c"), $t("OE_CN.k0nk6u"), $t("OE_CN.k1yy0e"), $t("OE_CN.k0lnzl")]], ["xb", $t("OE_CN.k0ax57"), [$t("OE_CN.k1sn29"), $t("OE_CN.k1nv8r"), $t("OE_CN.k1pkfr"), $t("OE_CN.k0jpsb"), $t("OE_CN.k12zpz")]], ["gat", $t("OE_CN.k1wz4r"), [$t("OE_CN.k0ajvg"), $t("OE_CN.k144k9"), $t("OE_CN.k1klyh")]]];
+const OE_ENC = () => [$t("OE_ENC.k0y096"), $t("OE_ENC.k15wxx"), $t("OE_ENC.k07ax6"), $t("OE_ENC.k05pe4"), $t("OE_ENC.k0upag"), $t("OE_ENC.k0ugmw"), $t("OE_ENC.k04573"), $t("OE_ENC.k1bigx"), $t("OE_ENC.k0dcd4")];
+const OE_BG = () => [$t("OE_BG.k0o3v6"), $t("OE_BG.k189rm"), $t("OE_BG.k0d354")];
+const oeRng = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(+v.toFixed(1)); return o; };
+// 每种考试的滚轮：标题、小字、刻度、默认格（照试玩页 TG）
+const OE_TG = () => ({
+  ielts: { z: $t("OE_TG.k10rzh"), v: oeRng(4, 9, .5).map(x => x.toFixed(1)), d: "6.5" },
+  toefl: { z: $t("OE_TG.k157cn"), s: $t("OE_TG.k0mn63"), v: oeRng(1, 6, .5).map(String), d: "4.5" },
+  gk: { z: $t("OE_TG.k1b52r"), s: $t("OE_TG.k01l85"), v: [$t("OE_TG.k0ww9d"), "90～99", "100～109", "110～119", "120～129", "130～139", $t("OE_TG.k1wwzl")], d: "120～129" },
+  zk: { z: $t("OE_TG.k1kk26"), s: $t("OE_TG.k0rx28"), v: [$t("OE_TG.k1vn3p"), "72～83", "84～95", "96～107", $t("OE_TG.k1b0ge")], d: "96～107" },
+  cet4: { z: $t("OE_TG.k07g0q"), s: $t("OE_TG.k01fto"), v: [$t("OE_TG.k1t923"), "425～449", "450～499", "500～549", "550～599", $t("OE_TG.k1id4b")], d: "500～549" },
+  cet6: { z: $t("OE_TG.k1834r"), s: $t("OE_TG.k01fto"), v: [$t("OE_TG.k1t923"), "425～449", "450～499", "500～549", "550～599", $t("OE_TG.k1id4b")], d: "500～549" },
+  ky: { z: $t("OE_TG.k1u0jq"), s: $t("OE_TG.k09mbc"), v: [$t("OE_TG.k18zly"), "50～59", "60～69", "70～79", $t("OE_TG.k1kmgn")], d: "70～79" },
+  gre: { z: "GRE", s: $t("OE_TG.k09003"), v: [$t("OE_TG.k0o5v5"), "145～149", "150～154", "155～159", "160～164", $t("OE_TG.k1s2ws")], d: "155～159" },
+  sat: { z: "SAT", s: $t("OE_TG.k10741"), v: [$t("OE_TG.k0gcpn"), "500～549", "550～599", "600～649", "650～699", $t("OE_TG.k194mh")], d: "650～699" },
+  act: { z: "ACT", s: $t("OE_TG.k06yd7"), v: [$t("OE_TG.k01l8t"), "20～23", "24～27", "28～31", $t("OE_TG.k09zbf")], d: "28～31" },
+  gmat: { z: "GMAT", s: $t("OE_TG.k0u07l"), v: [$t("OE_TG.k0mbcx"), "555～604", "605～654", "655～704", $t("OE_TG.k0vz4a")], d: "655～704" },
+  ieltsg: { z: $t("OE_TG.k1cndw"), v: oeRng(4, 9, .5).map(x => x.toFixed(1)), d: "6.5" },
+  pte: { z: "PTE", s: $t("OE_TG.k06fpy"), v: [$t("OE_TG.k18zly"), "50～57", "58～64", "65～78", $t("OE_TG.k0jky2")], d: "65～78" },
+  bec: { z: $t("OE_TG.k0awps"), v: [$t("OE_TG.k044aj"), $t("OE_TG.k1v587"), $t("OE_TG.k1kag3")], d: $t("OE_TG.k1v587"), lv: 1 },
+  toeic: { z: $t("OE_TG.k0bjbx"), s: $t("OE_TG.k0slcr"), v: [$t("OE_TG.k0gcpn"), "500～599", "600～699", "700～799", "800～899", $t("OE_TG.k14fpa")], d: "800～899" },
+});
+const OE_TOEFL_OLD = () => ({ 1: $t("OE_TOEFL_OLD.k1bok3"), 1.5: $t("OE_TOEFL_OLD.k1aj7v"), 2: $t("OE_TOEFL_OLD.k15zp4"), 2.5: $t("OE_TOEFL_OLD.k1peye"), 3: $t("OE_TOEFL_OLD.k0ghc9"), 3.5: $t("OE_TOEFL_OLD.k1163n"), 4: $t("OE_TOEFL_OLD.k0mm3l"), 4.5: $t("OE_TOEFL_OLD.k0trur"), 5: $t("OE_TOEFL_OLD.k1hqas"), 5.5: $t("OE_TOEFL_OLD.k1lgyg"), 6: $t("OE_TOEFL_OLD.k1t849") });
+// 分数 → 词频上限档（CAPS 下标）：雅思（含 G 类）、托福按已定对照表；其他考试的对照还没定，返回 null（不出目标页，按默认）
+const OE_IELTS_HI = [4, 5, 5, 5.5, 5.5, 5.5, 6.5, 7, 7, 7.5, 8, 9, 9];
+const OE_TOEFL_HI = [2, 3, 3, 3.5, 3.5, 4, 4.5, 5, 5, 5.5, 5.5, 6, 6];
+function oeTier(ex, t) {
+  if (t == null) return null;
+  const hi = ex === "ielts" || ex === "ieltsg" ? OE_IELTS_HI : ex === "toefl" ? OE_TOEFL_HI : null; if (!hi) return null;
+  const i = hi.findIndex(h => h >= +t); return i < 0 ? null : i;
+}
+// 学习阶段 → 不出的考试：高中不出中考；大学在读、已工作、其他不出中考、高考
+const OE_HIDE = { 1: ["zk"], 2: ["zk", "gk"], 3: ["zk", "gk"], 4: ["zk", "gk"] };
+const OE_CHEV = '<svg class="ex-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function onbEnView(g) {
+  const A = onb.a; let cur = null, busy = false; const hist = [], WH = {};
+  const opt = (i, t, sub = "", extra = "") => `<button class="onb-opt" data-i="${i}" ${extra}><span class="onb-k">${OE_LET[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+  const later = i => opt(i, $t("later.k0cots"), "", "data-later").replace('class="onb-opt', 'class="onb-opt onb-later');
+  const head = (w, back = true, skip = true) => `<div class="onb-top">${back ? `<button class="icon-btn onb-back" aria-label="${$t("head.k0iorj")}">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${w}%"></div></div>${skip ? `<button class="ghost small onb-skip">${$t("head.k0gce9")}</button>` : "<span></span>"}</div>`;
+  const page = (sid, w, title, body, cls = "") => `<div class="onb${cls}" data-s="${sid}" hidden>${head(w, sid !== "freq")}<h2>${title}</h2>${body}</div>`;
+  const grp = (k, n, t, inner) => `<div class="ex-grp" data-g="${k}"><button class="onb-opt ex-h" data-g="${k}"><span class="onb-k">${OE_LET[n]}</span><span class="grow"><b>${esc(t)}</b></span>${OE_CHEV}</button><div class="ex-body"><div><div class="onb-exams">${inner}</div></div></div></div>`;
+  const TG = OE_TG(), P = [];
+  P.push(page("freq", 20, $t("onbView.freq"), FREQS.map((k, i) => opt(i, FREQ_ONB[k][0], FREQ_ONB[k][1])).join("") + later(FREQS.length)));
+  P.push(page("bg", 40, $t("onbEnView.k1n4p2"), OE_BG().map((t, i) => opt(i, t)).join("") + later(3)));
+  P.push(page("bg-cn", 40, $t("onbEnView.k02hzu"), OE_CN().map(([k, t, xs], n) => grp(k, n, t, xs.map(x => `<button class="chip" data-bg="${esc(x)}">${esc(x)}</button>`).join(""))).join("") + later(OE_CN().length), " onb-bgs"));
+  P.push(page("bg-en", 40, $t("onbEnView.k0q4rq"), `<div class="onb-exams bg-chips">${OE_ENC().map(x => `<button class="chip" data-bg="${esc(x)}">${esc(x)}</button>`).join("")}</div>` + later(0), " onb-bgs"));
+  P.push(page("bg-ot", 40, $t("onbEnView.k0fqt5"), OE_REG().map(([k, t, xs], n) => grp(k, n, t, xs.map(x => `<button class="chip" data-bg="${esc(t + "·" + x)}">${esc(x)}</button>`).join(""))).join("") + opt(OE_REG().length, $t("onbEnView.k0dcd4"), "", "data-bgo") + later(OE_REG().length + 1), " onb-bgs"));
+  P.push(page("stage", 60, $t("onbView.k1dh5q"), ONB_STAGE.map((t, i) => opt(i, t)).join("") + later(ONB_STAGE.length)));
+  const GR = OE_GR();
+  P.push(page("exam", 80, $t("onbEnView.k0zzet"), GR.map(([k, t, xs], n) => grp(k, n, t, xs.map(([e, z]) => `<button class="chip" data-ex="${e}">${esc(z)}</button>`).join(""))).join("") + opt(GR.length, $t("onbEnView.k0w9x5"), "", "data-none") + later(GR.length + 1)));
+  for (const [k, T] of Object.entries(TG)) P.push(page("t-" + k, 100, T.lv ? $t("onbEnView.k13jw8", { z: T.z }) : $t("onbEnView.k162ef", { z: T.z, p: /^[A-Z]/.test(T.z) ? " " : "" }), `${T.s ? `<p class="muted small">${T.s}</p>` : ""}<div class="tg-w gd-w"><div class="gd-band"></div><div class="gd-col" data-k="${k}"></div></div><div class="tg-old muted" data-k="${k}"></div><button class="big tg-next">${$t("onbEnView.k04nmr")}</button>` + later(0), " onb-tg"));
+  P.push(`<div class="onb onb-goal" data-s="goal" hidden>${head(100, true, false)}<h2>${$t("onbEnView.k16518")}</h2><div class="goal-box"><div class="goal-num"><b id="goal-n"></b><span>${$t("onbEnView.k0vpak")}</span></div><div class="goal-tier" id="goal-t"></div><div class="goal-ex muted" id="goal-x"></div></div><button class="big goal-ok">GO</button></div>`);
+  V().innerHTML = `<div class="oe">${P.join("")}</div><div class="gd-mask sk-mask" id="m-skip" hidden><div class="gd-sheet sk-sheet" role="dialog" aria-label="${$t("onbEnView.k1hfp7")}"><div class="gd-bar"></div><div class="sk-ic" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="24" fill="currentColor" opacity=".12"/><rect x="15" y="12" width="18" height="24" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.5 20h9M19.5 25h9M19.5 30h5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div><h3 class="sk-t">${$t("onbEnView.k1hfp7")}</h3><p class="sk-d">${$t("onbEnView.k1e2ie")}</p><button class="big sk-go" id="sk-no">${$t("onbEnView.k0d5wm")}</button><button class="sk-skip" id="sk-yes">${$t("onbEnView.k1dbea")}</button></div></div>`;
+  const root = $(".oe"), vib = n => { try { navigator.vibrate?.(n); } catch {} };
+  const finish = () => { if (g === view.gen) onbFinish(g); };
+  const filterExams = () => {
+    const hide = OE_HIDE[A.stage] || [], pg = $('.onb[data-s="exam"]', root);
+    $$(".chip", pg).forEach(c => { c.hidden = hide.includes(c.dataset.ex); });
+    $$(".ex-grp", pg).forEach(x => { x.hidden = !$$(".chip:not([hidden])", x).length; });
+    let n = 0; $$(".onb-opt", pg).forEach(o => { if (o.closest(".ex-grp")?.hidden) return; $(".onb-k", o).textContent = OE_LET[n++]; });
+  };
+  const wheel = k => {
+    const el = $(`.gd-col[data-k="${k}"]`, root), T = TG[k];
+    if (!WH[k]) {
+      el.innerHTML = '<div class="pad"></div>' + T.v.map(v => `<div>${esc(v)}</div>`).join("") + '<div class="pad"></div>';
+      const its = $$(":scope > div:not(.pad)", el), w = { i: -1, user: false }; WH[k] = w;
+      w.mark = i => { if (i === w.i) return; if (w.i >= 0) its[w.i].classList.remove("cur"); its[i].classList.add("cur"); w.i = i; $(`.tg-old[data-k="${k}"]`, root).textContent = k === "toefl" ? OE_TOEFL_OLD()[T.v[i]] || "" : ""; };
+      ["pointerdown", "touchstart", "wheel"].forEach(e => el.addEventListener(e, () => { w.user = true; }, { passive: true }));
+      el.addEventListener("scroll", () => { const i = Math.max(0, Math.min(T.v.length - 1, Math.round(el.scrollTop / GW_H))); if (i !== w.i) { w.mark(i); if (w.user) vib(3); } }, { passive: true });
+      its.forEach((d, j) => { d.onclick = () => { w.user = true; el.scrollTo({ top: j * GW_H, behavior: "smooth" }); }; });
+    }
+    const i = Math.max(0, T.v.indexOf(T.d)); el.scrollTop = i * GW_H; WH[k].mark(i);
+  };
+  const goalFill = () => { const i = oeTier(A.exam, A.target), T = TG[A.exam];
+    $("#goal-n", root).textContent = CAPS[i][1].toLocaleString("en"); $("#goal-t", root).textContent = $t("goalFill.k1hpfx", { p: CAPS[i][0], p2: CAPS[i][1].toLocaleString("en") });
+    $("#goal-x", root).textContent = `${T.z} ${A.target}${T.lv ? "" : ` ${$t("goalFill.k00xio")}`}`; };
+  // 换页：旧页钉在原位 160ms 淡出放大到 1.04，之后新页 260ms 从 0.92 淡入；返回反过来；换页中 430ms 不接受点击
+  const go = (id, back) => {
+    const from = cur && $(`.onb[data-s="${cur}"]`, root), to = $(`.onb[data-s="${id}"]`, root); cur = id;
+    $$(".onb-opt.on, .chip.on", to).forEach(x => x.classList.remove("on"));
+    $$(".onb-k[data-l]", to).forEach(k => { k.textContent = k.dataset.l; delete k.dataset.l; }); $$(".ex-grp.open", to).forEach(x => x.classList.remove("open"));
+    if (id === "exam") filterExams();
+    if (id.startsWith("t-")) setTimeout(() => wheel(id.slice(2)), 0);
+    const fr = from ? { l: from.offsetLeft, t: from.offsetTop, w: from.offsetWidth } : null;
+    to.hidden = false;
+    const bar = $(".onb-bar div", to); if (bar && from) { const w = bar.style.width; bar.style.transition = "none"; bar.style.width = $(".onb-bar div", from)?.style.width || w; void bar.offsetWidth; bar.style.transition = ""; bar.style.width = w; }
+    if (!from || reduceMotion()) { if (from) from.hidden = true; window.scrollTo(0, 0); return; }
+    busy = true; Object.assign(from.style, { left: fr.l + "px", top: fr.t + "px", width: fr.w + "px", right: "auto" }); from.classList.add("tx-out");
+    const big = [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }], small = [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], E = "cubic-bezier(.2,.8,.2,1)";
+    if (!back) { from.animate(big, { duration: 160, easing: "ease-in", fill: "both" }); to.animate(small, { duration: 260, delay: 160, easing: E, fill: "both" }); }
+    else { from.animate(small.slice().reverse(), { duration: 160, easing: "ease-in", fill: "both" }); to.animate(big.slice().reverse(), { duration: 260, delay: 160, easing: E, fill: "both" }); }
+    setTimeout(() => { from.hidden = true; from.classList.remove("tx-out"); from.style.cssText = ""; from.getAnimations().forEach(a => a.cancel()); window.scrollTo(0, 0); }, 160);
+    setTimeout(() => { to.getAnimations().forEach(a => a.cancel()); busy = false; }, 430);
+  };
+  const next = () => { hist.push(cur);
+    if (cur === "freq") return go("bg");
+    if (cur === "bg") return go(A.bg === 0 ? "bg-cn" : A.bg === 1 ? "bg-en" : A.bg === 2 ? "bg-ot" : "stage");
+    if (cur.startsWith("bg-")) return go("stage");
+    if (cur === "stage") return go("exam");
+    if (cur === "exam") return A.exam ? go("t-" + A.exam) : finish();
+    finish(); };
+  const pick = b => { b.classList.add("on"); const k = $(".onb-k", b); if (k) { k.dataset.l = k.textContent; k.textContent = "✓"; } vib(10); };
+  let skT = 0; const sk = $("#m-skip");
+  const skOpen = () => { clearTimeout(skT); sk.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => sk.classList.add("on"))); };
+  const skClose = after => { sk.classList.remove("on"); skT = setTimeout(() => { sk.hidden = true; after?.(); }, 260); };
+  V().onclick = e => {
+    if (e.target.closest("#m-skip")) { if (e.target.closest("#sk-yes")) skClose(finish); else if (e.target.closest("#sk-no") || e.target === sk) skClose(); return; }
+    if (busy) return;
+    if (e.target.closest(".onb-skip")) { vib(8); skOpen(); return; }
+    if (e.target.closest(".onb-back")) { const p = hist.pop(); if (p) { if (p === "exam" || p.startsWith("t-")) A.target = null; go(p, true); } return; }
+    const h = e.target.closest(".ex-h"); if (h) { const x = h.closest(".ex-grp"), open = !x.classList.contains("open"); $$(".ex-grp", x.parentElement).forEach(y => y.classList.toggle("open", y === x && open)); vib(8); return; }
+    const bc = e.target.closest(".chip[data-bg]"); if (bc) { bc.classList.add("on"); vib(10); A.bgSub = bc.dataset.bg; setTimeout(next, 260); return; }
+    const c = e.target.closest(".chip[data-ex]"); if (c) { c.classList.add("on"); vib(10); A.exam = c.dataset.ex; A.target = null; setTimeout(next, 260); return; }
+    if (e.target.closest(".tg-next")) { const k = cur.slice(2); A.target = TG[k].v[WH[k].i]; vib(10); if (oeTier(A.exam, A.target) == null) return finish(); hist.push(cur); goalFill(); return go("goal"); }
+    if (e.target.closest(".goal-ok")) { vib(10); return finish(); }
+    const b = e.target.closest(".onb-opt"); if (!b || b.classList.contains("ex-h")) return;
+    pick(b); const lt = b.hasAttribute("data-later"), i = +b.dataset.i;
+    if (cur === "freq") A.freq = lt ? null : FREQS[i];
+    else if (cur === "stage") A.stage = lt ? null : i;
+    else if (cur === "bg") { A.bg = lt ? null : i; A.bgSub = null; }
+    else if (cur.startsWith("bg-")) A.bgSub = b.hasAttribute("data-bgo") ? $t("onclick.k0dcd4") : null;
+    else if (cur === "exam") { A.exam = null; A.target = null; }
+    else A.target = null;
+    setTimeout(next, 260);
+  };
+  go("freq");
+}
 function onbView(g) {
   setTop(null); setTab("home"); onb.stop?.();
-  if (!onb.a || onb.a.lang !== curLang) { onb.a = { lang: curLang, level: null, goals: [], exams: [], time: null, stage: null }; onb.step = 0; }
+  if (!onb.a || onb.a.lang !== curLang) { onb.a = { lang: curLang, level: null, goals: [], exams: [], time: null, stage: null, freq: null, bg: null, bgSub: null, exam: null, target: null }; onb.step = 0; }
   const A = onb.a, L = curLang, Lz = LANG_ZH[L];
   document.body.dataset.page = onb.step === 0 ? "hello" : "onb"; applyChrome();
   if (onb.step === 0) { helloView(g); return; }
+  if (L === "en") { onbEnView(g); return; } // #154 定稿：英语走新引导
   const opt = (i, t, sub, sel, extra = "") => `<button class="onb-opt${sel ? " on" : ""}" data-i="${i}" ${extra}><span class="onb-k">${sel && onb.step === 2 ? "✓" : "ABCDEFG"[i]}</span><span class="grow"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
   const N = onbSteps(L); // 英语多一题：词频标准（创始人 2026-12-17）
   const head = `<div class="onb-top">${onb.step > 1 ? `<button class="icon-btn onb-back" aria-label="${$t("head.k0hk66")}">‹</button>` : "<span></span>"}<div class="onb-bar"><div style="width:${onb.step * 100 / N}%"></div></div><button class="ghost small onb-skip">${$t("head.k0gce9")}</button></div>`;
@@ -2736,12 +2869,16 @@ function onbView(g) {
 // 答案 → 默认设置：选了考试按（第一个选的）考试推荐词库，没选按基础；每轮按每天时间；全部跳过用默认（英语中考、每轮 10），不标「按你的回答推荐」
 function onbFinish(g) {
   const A = onb.a, L = curLang;
-  const exam = A.goals.includes("exam") ? A.exams.map(onbExamId).find(Boolean) : null;
-  const tag = exam || (A.level != null ? ONB_LEVEL_BOOK[L][A.level] : null);
+  const exam = L === "en" ? null : A.goals.includes("exam") ? A.exams.map(onbExamId).find(Boolean) : null; // 英语不再按答案推荐词库（#154）
+  const tag = exam || (L !== "en" && A.level != null ? ONB_LEVEL_BOOK[L][A.level] : null);
   const rec = !!tag || A.time != null;
   const book = bookById("tag:" + (tag || ONB_DEFAULT_BOOK[L])) ? "tag:" + (tag || ONB_DEFAULT_BOOK[L]) : DEF_BOOK[L];
   const freq = L === "en" && A.freq ? { freq: A.freq } : {}; // 没选（以后再说、跳过）不写，按默认 FREQ_DEF
-  setConf({ book, round: A.time || 10, r7: 1, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, rec, at: Date.now() } });
+  // 英语（#154）：考试 + 目标分数定词频上限默认档（现在只有雅思、雅思 G 类、托福有对照）；没选考试按学习阶段（初中及以下 → 中考高分档，高中 → 高考高分档）；其他照旧（比词汇量高一档）
+  const hiOf = ex => CN_LV[ex].findIndex(x => x >= 4);
+  const capI = L !== "en" ? null : A.exam ? oeTier(A.exam, A.target) : A.stage === 0 ? hiOf("zk") : A.stage === 1 ? hiOf("gk") : null;
+  const en = L === "en" ? { bg: A.bg, bgSub: A.bgSub, exam: A.exam, target: A.target, capI } : {};
+  setConf({ book, round: L === "en" ? 7 : A.time || 10, r7: 1, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, ...en, rec, at: Date.now() } });
   if (freq.freq && freqStale()) freqReset();
   onb.a = null; onb.step = 0;
   if (g === view.gen) replaceHash("#/");
@@ -4604,7 +4741,8 @@ function pbCalc(bank) {
 // 词频上限（档位 = 词频背单词的分册；∞ = 不限）。开关和档位存 wgconf.goCap，设一次以后都沿用；没设过 = 这次词汇量所在档的上一档
 const CAPS = [["A1", 1500], ["A2", 3000], ["B1", 3750], ["B2", 4500], ["B3", 5250], ["B4", 6000], ["C1", 6800], ["C2", 7600], ["C3", 8400], ["C4", 9200], ["C5", 10000], ["D1", 12000], ["D2", 14000], ["∞", Infinity]];
 const capDef = est => Math.min(CAPS.length - 1, Math.max(0, CAPS.findIndex(c => (est || 0) <= c[1])) + 1);
-const capGet = est => { const c = conf().goCap; return c && c.i != null ? { on: c.on !== false, i: c.i } : { on: c ? c.on !== false : true, i: capDef(est) }; };
+const capOnb = est => { const k = conf().onb?.capI; return k != null && k >= 0 && k < CAPS.length && (est || 0) <= CAPS[k][1] ? k : capDef(est); }; // #154：引导答案定的档；摸底词汇量已经超过这档就照旧比词汇量高一档
+const capGet = est => { const c = conf().goCap; return c && c.i != null ? { on: c.on !== false, i: c.i } : { on: c ? c.on !== false : true, i: capOnb(est) }; };
 const capMaxOf = c => c.on ? CAPS[c.i][1] : Infinity;
 const capRank = w => go?.ansX?.[w]?.r || dict.byWord.get(w)?.r || Infinity;
 const capNowHTML = i => i === CAPS.length - 1 ? `<span class="t">∞</span>${$t("capNowHTML.k1vqmc")}` : `<span class="t">${CAPS[i][0]}</span>${$t("capNowHTML.rank", { p: CAPS[i][1].toLocaleString() })}`;
@@ -4613,7 +4751,7 @@ const capPos = i => ((i + 0.5) / (CAPS.length - 0.5) * 100) + "%";
 const TIER_SC = [[$t("TIER_SC.k1e6nh"), "1.5～2", "12～33", "225～545"], ["4.5～5", "2～3", "24～57", "550～780"], ["4.5～5", "2.5～3", "34～57", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5.5", "3.5～4", "58～78", "785～940"], ["6～6.5", "4～4.5", "72～93", "785～940"], ["6.5～7", "4.5～5", "86～101", "785～940"], ["7", "5", "95～101", $t("TIER_SC.k09nu1")], ["7～7.5", "5～5.5", "95～109", $t("TIER_SC.k09nu1")], ["7.5～8", "5.5", "107～113", $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")]].map(([ielts, toeflN, toeflO, toeic]) => ({ ielts, toeflN, toeflO, toeic }));
 const EXAMS = [["ielts", $t("EXAMS.k10rzh")], ["toeflN", $t("EXAMS.k0jqjg")], ["toeflO", $t("EXAMS.k0daym")], ["toeic", $t("EXAMS.k0bjbx")]];
 const CN_EX = [["gk", $t("CN_EX.k1b52r")], ["cet4", $t("CN_EX.k07g0q")], ["cet6", $t("CN_EX.k1834r")], ["tem8", $t("CN_EX.k1id9w")]];
-const CN_LV = { gk: [0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet4: [0, 0, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet6: [0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4], tem8: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4] }; // 五档（规格第 7 节第 4 条）：按每档覆盖该考试大纲词族的比例 80/90/98/99%
+const CN_LV = { zk: [0, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4], ky: [0, 0, 0, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4], gk: [0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet4: [0, 0, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet6: [0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4], tem8: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4] }; // 五档（规格第 7 节第 4 条）：按每档覆盖该考试大纲词族的比例 80/90/98/99%
 const CN_TX = () => [$t("CN_TX.k1wtt4"), $t("CN_TX.k1n0zv"), $t("CN_TX.k1c79j"), $t("CN_TX.k0pstt"), $t("CN_TX.k1a62m")];
 const LV_ROWS = () => [
   { k: "A", n: $t("LV_ROWS.k1oty7"), rg: "1～3,000", cn: $t("LV_ROWS.k17nra"), ielts: "4～5", toeflO: $t("LV_ROWS.k0bk4h"), toeflN: "1～2", toeic: $t("LV_ROWS.k1k5mg"), nat: $t("LV_ROWS.k0w1gf") },
