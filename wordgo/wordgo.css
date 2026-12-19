@@ -1178,6 +1178,9 @@ html[data-theme="dark"] .tab-ic .ndot{box-shadow:0 0 0 2px #14306B}
 .go-main.off { border-color: #D6E0EE; color: #8A9AB8; box-shadow: none; background: #F7F9FD; cursor: default; }
 .go-main.off .go-ic { background: #EDF1F7; color: #9AA8C0; }
 .go-main.off .go-set { color: #9AA8C0; }
+.go-main .go-set.gs-off { opacity: .35; } /* #153：摸底完成前设置点不了 */
+.go-main .go-set.gs-off:active { transform: none; background: transparent; }
+.gd-col > div.infi { font-size: 28px; }
 html[data-theme="dark"] .go-main .go-set { color: #8CC8FF; }
 html[data-theme="dark"] .go-main.off { border-color: #2A3B5C; color: #6F82A8; background: #16264A; }
 html[data-theme="dark"] .go-main.off .go-ic, html[data-theme="dark"] .go-main.off .go-set { background: transparent; color: #5E7099; }

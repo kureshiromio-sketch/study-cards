@@ -1274,7 +1274,7 @@ const waitGen = () => new Promise(r => gen.waiters.push(r));
 const genProgress = () => gen.waiters.splice(0).forEach(f => f());
 function paintGen() { const el = $("#gen-state"); if (el) el.textContent = gen.busy.size ? $t("paintGen.k09gda") : gen.err ? $t("paintGen.k0ytef") + gen.err : ""; }
 const BRUSH_PRE = 12;
-const BUFFER = () => Math.max(10, conf().round | 0);
+const BUFFER = () => Math.max(10, Math.min(50, conf().round < 0 ? 50 : conf().round | 0));
 function topUp() {
   if (!booted || !dict.ready || locked || !testReady() || (!aiUsable() && !sharedOn(curLang))) return;
   const B = BUFFER();
@@ -1894,11 +1894,11 @@ function goSetSheet() {
   const c = conf(), adaptive = c.mode !== "fixed";
   const m = document.createElement("div"); m.className = "gd-mask";
   m.innerHTML = `<div class="gd-sheet" role="dialog" aria-label="${$t("goSetSheet.k1dof0")}"><div class="gd-bar"></div><div class="gd-t">${$t("goSetSheet.k1dof0")}</div>\n    <div class="gd-l">${$t("planView.k0ud91")}</div><div class="seg gd-seg" id="gs-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">${$t("planView.k0b0yi")}</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">${$t("planView.k07w26")}</button></div>\n    <div class="seg gd-seg" id="gs-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>\n    ${knownInfo().v3 ? `<div class="gd-l">${$t("planView.k1jwj7")}</div><div class="seg gd-seg" id="gs-tier">${Object.keys(V21.LEARN_TIERS).map(k => `<button data-v="${k}" class="${(c.learnTier || "适中") === k ? "on" : ""}">${k}</button>`).join("")}</div>` : ""}</div>`;
-  const probing = goProbing(), gN = GO_GRPS.includes(c.goGrp) ? c.goGrp : GO_GRP;
-  $(".gd-sheet", m).insertAdjacentHTML("beforeend", `<div class="gd-l${probing ? " off" : ""}">${$t("goSetSheet.k1bzjw")}</div><div class="seg gd-seg${probing ? " off" : ""}" id="gs-grp">${GO_GRPS.map(v => `<button data-v="${v}" class="${v === gN ? "on" : ""}"${probing ? " disabled" : ""}>${v}</button>`).join("")}</div>${probing ? `<div class="gd-note">${$t("goSetSheet.k0neft")}</div>` : ""}`);
+  const gN = c.goGrp === -1 || GO_GRPS.includes(c.goGrp) ? c.goGrp : GO_GRP;
+  $(".gd-sheet", m).insertAdjacentHTML("beforeend", `<div class="gd-l">${$t("goSetSheet.k1bzjw")}</div><div class="seg gd-seg" id="gs-grp">${[...GO_GRPS, -1].map(v => `<button data-v="${v}" class="${v === gN ? "on" : ""}" data-press="secondary"${v < 0 ? ` ${$t("goSetSheet.k0dgiy")}` : ""}>${v < 0 ? "∞" : v}</button>`).join("")}</div>`);
   document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
   const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
-  $("#gs-grp", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b || b.disabled) return; pick($("#gs-grp", m), b); sfx("click"); setConf({ goGrp: +b.dataset.v }); };
+  $("#gs-grp", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#gs-grp", m), b); sfx("click"); try { navigator.vibrate?.(10); } catch {} setConf({ goGrp: +b.dataset.v }); };
   $("#gs-mode", m).onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; pick($("#gs-mode", m), b); sfx("click");
     if (b.dataset.v === "fixed") { $("#gs-level", m).hidden = true; setConf({ mode: "fixed" }); }
     else { $("#gs-level", m).hidden = false; const cur = conf().mode; const lv = cur === "fixed" ? "mid" : cur; pick($("#gs-level", m), $(`#gs-level button[data-v="${lv}"]`, m)); setConf({ mode: lv }); } };
@@ -2004,7 +2004,7 @@ function chHome() {
   if (i > D.learn && bar) {
     const q = chBatch(c), has = q && q.q.length;
     $(".go-tx", bar).textContent = $t("chHome.k1751l"); bar.classList.toggle("off", !has); bar.setAttribute("aria-disabled", String(!has));
-    bar.onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); sfx("click"); goSetSheet(); return; } if (has) location.hash = "#/chalq"; };
+    bar.onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); if (goProbing()) return; sfx("click"); goSetSheet(); return; } if (has) location.hash = "#/chalq"; };
     bar.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "go-go") { e.preventDefault(); if (has) location.hash = "#/chalq"; } };
   }
   if (c.miss > 0 && i <= D.learn && bar) {
@@ -2211,12 +2211,12 @@ async function homeView(g) {
   const sV = loadSess(VBK);
   const vbN = vbOn() ? vbLearnWords().length : 0;
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${searchBarHTML()}\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goStop() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goStop()}"><span class="go-set" id="go-set" role="button" tabindex="0" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: c.round })}">${c.round}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${searchBarHTML()}\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goStop() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goStop()}"><span class="go-set${goProbing() ? " gs-off" : ""}" id="go-set" role="button" tabindex="0" aria-disabled="${goProbing()}" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: roundLabel(c.round) })}">${roundLabel(c.round)}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
   $("#go-learn").onclick = () => { location.hash = "#/learn/vb"; }; // 学习中卡：学「学习中」里的词（单词go 做错的词等）+ 到期复习
   if (none) { const el = $("#bk-none"); el.onclick = () => { location.hash = "#/lex"; }; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); } }; }
   else $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
   bindLangBtn(); htPress($("#lang-btn"));
-  $("#go-go").onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); sfx("click"); goSetSheet(); return; } if (goStop()) return; location.hash = "#/go"; };
+  $("#go-go").onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); if (goProbing()) return; sfx("click"); goSetSheet(); return; } if (goStop()) return; location.hash = "#/go"; };
   $("#go-go").onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "go-go") { e.preventDefault(); if (!goStop()) location.hash = "#/go"; } };
   goRingBind(); bindSearchBar();
   if (chHome()) return;
@@ -2451,22 +2451,28 @@ function openListSheet(kind, bookId) {
   swipeClose(sh, body, done); // 向下滑关闭
 }
 // 每轮数量（创始人 2026-12-18 定稿）：底部弹层 5 / 10 / 20 / 30 / 自定义（5～50）
+// 每轮数量（#153 定稿，设计规格 153-每轮和每组题数/）：上下滚轮 5～20，最后一格 ∞（存 -1），点「确定」才生效
+const RD_VALS = [...Array.from({ length: 16 }, (_, i) => i + 5), -1];
+const roundN = (c = conf()) => c.round < 0 ? Infinity : c.round || 7;
+const roundLabel = v => v < 0 ? "∞" : String(v);
 function editRound() {
-  const c = conf(), isC = !ROUND_OPTS.includes(c.round);
+  const c = conf();
   const m = document.createElement("div"); m.className = "menu";
-  m.innerHTML = `<div class="box rd-box"><h3>${$t("editRound.k0ztmo")}</h3><div class="rd-grid">${ROUND_OPTS.map(v => `<button class="${v === c.round ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}<button class="cu${isC ? " on" : ""}" data-v="c">${$t("editRound.k0ougz")}</button></div>\n    <div class="rd-cus"${isC ? "" : " hidden"}><input id="rd-in" type="number" inputmode="numeric" min="5" max="50" step="1" value="${isC ? c.round : ""}"><button id="rd-ok">${$t("editRound.k0r7xf")}</button></div><div class="rd-err"></div></div>`;
+  m.innerHTML = `<div class="box rd-box"><h3>${$t("editRound.k0ztmo")}</h3><div class="rd-w gd-w"><div class="gd-band"></div><div class="gd-col" id="rd-col"><div class="pad"></div>${RD_VALS.map(v => `<div class="${v < 0 ? "infi" : ""}">${roundLabel(v)}</div>`).join("")}<div class="pad"></div></div></div><button class="big" id="rd-ok">${$t("editRound.k0r7xf")}</button></div>`;
   let rel = null, shut = false;
   const done = (v, popped) => { if (shut) return; shut = true; fadeOutMenu(m); (popped || !rel ? Promise.resolve() : rel()).then(() => { if (v) { setConf({ round: v }); if (view.name === "home") homeView(view.gen); } }); };
-  const inp = $("#rd-in", m), err = $(".rd-err", m), cus = $(".rd-cus", m);
-  const okC = () => { const v = Math.round(+inp.value); if (!(v >= 5 && v <= 50)) { err.textContent = $t("okC.k0gqby"); return; } done(v); };
+  document.body.appendChild(m);
+  const col = $("#rd-col", m), its = $$(":scope > div:not(.pad)", col); let cur = -1, user = false;
+  const mark = i => { if (i === cur) return; if (cur >= 0) its[cur].classList.remove("cur"); its[i].classList.add("cur"); cur = i; };
+  ["pointerdown", "touchstart", "wheel"].forEach(e => col.addEventListener(e, () => { user = true; }, { passive: true }));
+  col.addEventListener("scroll", () => { const i = Math.max(0, Math.min(RD_VALS.length - 1, Math.round(col.scrollTop / GW_H))); if (i !== cur) { mark(i); if (user) { try { navigator.vibrate?.(3); } catch {} } } }, { passive: true });
+  its.forEach((d, j) => { d.onclick = () => { user = true; col.scrollTo({ top: j * GW_H, behavior: "smooth" }); }; });
+  const i0 = RD_VALS.indexOf(c.round); const k0 = i0 >= 0 ? i0 : RD_VALS.findIndex(v => v > 0 && v >= Math.min(20, c.round || 7));
+  col.scrollTop = Math.max(0, k0) * GW_H; mark(Math.max(0, k0));
   m.onclick = e => {
-    const x = e.target.closest(".rd-grid button");
-    if (x) { if (x.dataset.v === "c") { $$(".rd-grid button", m).forEach(y => y.classList.toggle("on", y === x)); cus.hidden = false; if (ROUND_OPTS.includes(c.round)) inp.value = ""; inp.focus(); return; } return done(+x.dataset.v); }
-    if (e.target.closest("#rd-ok")) return okC();
+    if (e.target.closest("#rd-ok")) { try { navigator.vibrate?.(10); } catch {} return done(RD_VALS[cur]); }
     if (e.target === m) done(0);
   };
-  inp.oninput = () => { err.textContent = ""; }; inp.onkeydown = e => { if (e.key === "Enter") okC(); };
-  document.body.appendChild(m);
   rel = trackSheet(() => done(0, true)); swipeClose($(".box", m), null, () => done(0));
 }
 
@@ -3952,21 +3958,21 @@ function newSess(book) {
   const review = book === REVIEW; const c = conf();
   if (book === VBK) {
     const s = { owner: ownerKey(), lang: curLang, book, kind: "vb", day: dayKey(), created: Date.now(), wave: 0, doneW: [], allRes: {}, q: [], words: [], newWords: [], study: [], phase: "list", si: 0, tries: {}, first: {}, res: {} };
-    s.nW = Math.ceil(new Set([...vbLearnWords(), ...dueWords()]).size / vbWave()); s.hasFin = vbLearnWords().length ? 1 : 0;
+    s.nW = Math.ceil(new Set([...vbLearnWords(), ...dueWords()]).size / vbWave()) || 1; s.hasFin = vbLearnWords().length ? 1 : 0;
     vbNextWave(s); return s;
   }
   if (review) { const ws = dueWords().slice(0, 80);
     return { owner: ownerKey(), lang: curLang, book, kind: "review", day: dayKey(), created: Date.now(), q: ws.map(w => ({ w, isNew: false })), words: [...ws], newWords: [], study: [], phase: "quiz", si: 0, tries: {}, first: {}, res: {} }; }
   // 每一轮 = 本轮新词（每轮 N 个，受每日上限）+ 到期的复习词（最多 N 个，先到期先出）；先出「本轮清单」（#137）
-  const fresh = freshWords(Math.min(c.round, Math.max(0, dayCap(c) - todayCounts().fresh)));
-  const due = dueWords().filter(w => !fresh.includes(w)).slice(0, c.round);
+  const fresh = freshWords(Math.min(roundN(c), Math.max(0, dayCap(c) - todayCounts().fresh)));
+  const due = dueWords().filter(w => !fresh.includes(w)).slice(0, roundN(c));
   const ws = [...fresh, ...due];
   return { owner: ownerKey(), lang: curLang, book, kind: "learn", day: dayKey(), created: Date.now(), q: [...fresh.map(w => ({ w, isNew: true })), ...due.map(w => ({ w, isNew: false }))], words: ws, newWords: [...fresh],
     study: [...fresh], phase: ws.length ? "list" : "quiz", si: 0, tries: {}, first: {}, res: {} };
 }
 // 精准学习（创始人 2026-12-18）：学习中的词（再加到期复习的词）每波 VB_WAVE 个；每波先出清单（学习 / 做题），每个词做对一次这一波就完；
 // 全部学完后，今天单词go 做错的词再一起练一遍（每个做对一次）。同一天连续做对 3 次移出学习中（answered 里）
-const vbWave = () => Math.max(1, conf().round || 7); // #153：每波词数 = 主页「每轮」（原来固定 7）
+const vbWave = () => Math.max(1, roundN()); // #153：每波词数 = 主页「每轮」（原来固定 7）；∞ = 一波全出
 function vbNextWave(s) {
   s.doneW = [...new Set([...s.doneW, ...s.words])]; Object.assign(s.allRes, s.res);
   Object.assign(s, { res: {}, tries: {}, si: 0, phase: "list" });
@@ -4435,6 +4441,7 @@ const goCls = w => (dict.byWord.get(w)?.tags ? 0 : 1); // 考试词表里的词 
 // 每组题数（#153）：摸底期间固定 10，学新词阶段按设置（10 / 20 / 30）；一组开始时定下，做到一半改设置不影响这一组
 const goProbing = () => { const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey()); return !pbDoneHome() || G?.phase === "basic" || G?.phase === "adv"; };
 const goGrpN = () => goProbing() ? GO_GRP : (GO_GRPS.includes(conf().goGrp) ? conf().goGrp : GO_GRP);
+const goGrpInf = () => !goProbing() && conf().goGrp === -1; // 每组 ∞：中间不出清单，算法照旧每 10 题一组
 function goState(bank) {
   const G = go, K = knownInfo();
   const recs = v3Tests().filter(r => (r.kind === "basic" || r.kind === "adv") && Date.now() - (r.completedAt || 0) <= RECENT);
@@ -4502,6 +4509,7 @@ function goShowItem() {
       if (G.phase === "edge" && g.res.length) goEval(bank); // 修正这一步：每组做完只续作答，数到结算三才变
       if (g.res.length) { goNewGroup(); goSave(); return goShowItem(); }
     }
+    if (!it && goGrpInf() && g.res.length && !goStop()) { if (G.phase === "edge") goEval(bank); goNewGroup(); goSave(); return goShowItem(); }
     if (!it) { g.done = 1; if (G.phase === "edge") goEval(bank); goSave(); return goSummary(); }
     const field = it.read && G.r() < 0.5 ? "read" : "sense";
     const o = V21.options(bank, it, G.r, field);
@@ -5134,7 +5142,7 @@ async function planView(g) {
   const c = conf(); const custom = !ROUND_OPTS.includes(c.round);
   const adaptive = c.mode !== "fixed";
   const b = bookById(c.book);
-  V().innerHTML = `<div class="card plan-book"><div class="book-head"><div class="grow"><div class="muted">${$t("planView.k1cj30")}</div><h3 class="book-name">${b ? esc(b.name) : $t("planView.k0yt5v")}</h3></div><a class="ghost small btn" id="pl-book" href="#/lex">${$t("planView.k08fha")}</a></div>\n      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">${$t("planView.k0yb97")}</button>` : ""}\n      ${curLang === "en" ? `<button id="pl-rec" class="ghost" style="width:100%;margin-top:10px">${famRec() ? $t("planView.k0wa64") : $t("planView.k1w6oj")}</button>` : ""}${b?.custom ? `<button id="pl-del" class="ghost small danger-t">${$t("planView.k0ohpl")}</button>` : ""}</div>\n    <div class="card plan">\n      <label>${$t("planView.k0koio")}</label>\n      <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">${$t("planView.k0ougz")}</button></div>\n      <input id="pl-round-n" type="number" min="5" max="50" step="1" value="${c.round}" ${custom ? "" : "hidden"}>\n      <label>${$t("planView.k0ud91")}</label>\n      <div class="seg" id="pl-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">${$t("planView.k0b0yi")}</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">${$t("planView.k07w26")}</button></div>\n      <div class="seg" id="pl-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>\n      ${knownInfo().v3 ? `<label>${$t("planView.k1jwj7")}</label>\n      <div class="seg" id="pl-tier">${Object.keys(V21.LEARN_TIERS).map(k => `<button data-v="${k}" class="${(c.learnTier || "适中") === k ? "on" : ""}">${k}</button>`).join("")}</div>` : ""}\n      <label>${$t("planView.k0thsp")}</label>\n      <input id="pl-max" type="number" inputmode="numeric" min="5" max="300" step="5" placeholder="—" value="${c.dailyCap > 0 ? c.dailyCap : ""}">\n    </div>`;
+  V().innerHTML = `<div class="card plan-book"><div class="book-head"><div class="grow"><div class="muted">${$t("planView.k1cj30")}</div><h3 class="book-name">${b ? esc(b.name) : $t("planView.k0yt5v")}</h3></div><a class="ghost small btn" id="pl-book" href="#/lex">${$t("planView.k08fha")}</a></div>\n      ${b && curLang !== "ja" && hasTest() ? `<button id="pl-remove" class="ghost" style="width:100%;margin-top:10px">${$t("planView.k0yb97")}</button>` : ""}\n      ${curLang === "en" ? `<button id="pl-rec" class="ghost" style="width:100%;margin-top:10px">${famRec() ? $t("planView.k0wa64") : $t("planView.k1w6oj")}</button>` : ""}${b?.custom ? `<button id="pl-del" class="ghost small danger-t">${$t("planView.k0ohpl")}</button>` : ""}</div>\n    <div class="card plan">\n      <label>${$t("planView.k0koio")}</label>\n      <div class="seg" id="pl-round">${ROUND_OPTS.map(n => `<button data-v="${n}" class="${!custom && c.round === n ? "on" : ""}">${n}</button>`).join("")}<button data-v="custom" class="${custom ? "on" : ""}">${$t("planView.k0ougz")}</button></div>\n      <input id="pl-round-n" type="number" min="5" max="50" step="1" value="${c.round < 0 ? "" : c.round}" ${custom ? "" : "hidden"}>\n      <label>${$t("planView.k0ud91")}</label>\n      <div class="seg" id="pl-mode"><button data-v="fixed" class="${!adaptive ? "on" : ""}">${$t("planView.k0b0yi")}</button><button data-v="adaptive" class="${adaptive ? "on" : ""}">${$t("planView.k07w26")}</button></div>\n      <div class="seg" id="pl-level" ${adaptive ? "" : "hidden"}>${["low", "mid", "high"].map(k => `<button data-v="${k}" class="${c.mode === k ? "on" : ""}">${MODES[k]}</button>`).join("")}</div>\n      ${knownInfo().v3 ? `<label>${$t("planView.k1jwj7")}</label>\n      <div class="seg" id="pl-tier">${Object.keys(V21.LEARN_TIERS).map(k => `<button data-v="${k}" class="${(c.learnTier || "适中") === k ? "on" : ""}">${k}</button>`).join("")}</div>` : ""}\n      <label>${$t("planView.k0thsp")}</label>\n      <input id="pl-max" type="number" inputmode="numeric" min="5" max="300" step="5" placeholder="—" value="${c.dailyCap > 0 ? c.dailyCap : ""}">\n    </div>`;
   const pick = (box, b) => $$("button", box).forEach(x => x.classList.toggle("on", x === b));
   $("#pl-remove")?.addEventListener("click", () => { sfx("click"); location.hash = `#/book/${encodeURIComponent(b.id)}/remove`; });
   $("#pl-rec")?.addEventListener("click", openRecBox);

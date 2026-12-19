@@ -1562,11 +1562,7 @@ export default {
   // wordgo.js:1778
   "editRound.k0ztmo": "每轮数量",
   // wordgo.js:1778
-  "editRound.k0ougz": "自定义",
-  // wordgo.js:1778
   "editRound.k0r7xf": "确定",
-  // wordgo.js:1783
-  "okC.k0gqby": "请输入 5～50",
   // wordgo.js:1569
   "homeView.k0m2bg": "尚未选择词库",
   // wordgo.js:2962
@@ -2125,5 +2121,5 @@ export default {
   // wordgo.js:1863
   "goSetSheet.k1bzjw": "每组题数",
   // wordgo.js:1863
-  "goSetSheet.k0neft": "摸底测试完成后才能改",
+  "goSetSheet.k0dgiy": "aria-label=\"不限\"",
 };
