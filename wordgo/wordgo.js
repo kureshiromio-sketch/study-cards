@@ -76,14 +76,14 @@ function synNz(c, out, ft, f, q, at, dur, peak, f2) { const t = c.currentTime + 
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); n.stop(t + dur + 0.02); }
 const synWood = (c, o, f, at, peak) => { synOsc(c, o, "sine", f, at, 0.05, peak, 0.001); synOsc(c, o, "sine", f * 1.58, at, 0.03, peak * 0.5, 0.001); synNz(c, o, "bandpass", f * 1.2, 4, at, 0.012, peak * 0.4); };
 const synBell = (c, o, f, at, dur, peak) => { synOsc(c, o, "sine", f, at, dur, peak, 0.002); synOsc(c, o, "sine", f * 2.76, at, dur * 0.45, peak * 0.4, 0.001); synOsc(c, o, "sine", f * 5.4, at, dur * 0.2, peak * 0.18, 0.001); };
-// 随身听弹层打开、关上（#155，照试玩页 A 纸页轻刷）：0.09 秒噪声平方衰减，带通 Q 1.4 扫频，过 450Hz 高通
-function synPage(c, o, f1, f2, gain) { const t = c.currentTime + 0.01, len = 0.09, b = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
-  const n = c.createBufferSource(); n.buffer = b; const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4; bp.frequency.setValueAtTime(f1, t); bp.frequency.exponentialRampToValueAtTime(f2, t + len);
-  const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 450; const g = c.createGain(); g.gain.value = gain; n.connect(bp); bp.connect(hp); hp.connect(g); g.connect(o); n.start(t); }
+// 随身听弹层打开、关上（#155，他 12-19 17:22 定 B 木质轻点）：基频 f 音量 1 + f×2.76 音量 0.25 两个正弦，4ms 升到 0.09×音量、50ms 降回、60ms 停，过 450Hz 高通
+function synTick(c, o, f) { const t = c.currentTime + 0.01, hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 450; hp.connect(o);
+  for (const [fr, v] of [[f, 1], [f * 2.76, 0.25]]) { const os = c.createOscillator(), g = c.createGain(); os.type = "sine"; os.frequency.value = fr;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    os.connect(g); g.connect(hp); os.start(t); os.stop(t + 0.06); } }
 const SYN = {
-  wkOpen: (c, o) => synPage(c, o, 2400, 1400, 0.16),
-  wkClose: (c, o) => synPage(c, o, 1800, 1100, 0.10),
+  wkOpen: (c, o) => synTick(c, o, 1100),
+  wkClose: (c, o) => synTick(c, o, 880),
   click: (c, o) => { synNz(c, o, "bandpass", 900, 1, 0, 0.07, 0.5); synOsc(c, o, "triangle", 600, 0, 0.09, 0.22, 0.004); synOsc(c, o, "sine", 1200, 0, 0.04, 0.05, 0.002); synOsc(c, o, "sine", 220, 0, 0.08, 0.12, 0.004); }, // 主按钮、次按钮：纸感（合上厚书）
   tap: (c, o) => { synNz(c, o, "bandpass", 4200, 1.4, 0, 0.022, 0.4); },                                                       // 图标按钮、长按查词弹出：纸感（轻点纸面）
   navigate: (c, o) => { synWood(c, o, 1100, 0, 0.25); synNz(c, o, "bandpass", 2200, 1.4, 0, 0.08, 0.12, 3600); },           // 翻页、下一个：木质
