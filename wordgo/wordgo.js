@@ -2090,13 +2090,14 @@ function chDots(c, on) { // 每个点 = 一天：学新词蓝、复习日黄、�
     h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(d / 2).toFixed(2)}" fill="${on ? col : "var(--st-off)"}"${on ? ` style="animation-delay:${Math.round(i / n * 700)}ms"` : ""}/>`; }
   return `<svg class="dg${on ? " on" : ""}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${h}</svg>`;
 }
-// 介绍页换卡音（他 12-19 17:26 试玩页选 B 木质轻点）：1320Hz + 2.76 倍泛音（0.25），4ms 起、45ms 落，先过 450Hz 高通；音量跟设置，后台不出声
+// 介绍页换卡音（他 12-19 20:01 改：纸页轻刷，照试玩页 A）：0.07 秒噪声平方衰减，带通 Q 1.4 从 2600 扫到 1600Hz，音量 0.13，先过 450Hz 高通；音量跟设置，后台不出声
 function chCardSnd() {
   try {
     if (document.hidden) return; const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext; if (!vol || !AC) return;
     audioCtx ||= new AC();
     const run = () => { const c = audioCtx, t = c.currentTime, out = c.createGain(), hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 450; out.gain.value = vol; hp.connect(out); out.connect(c.destination);
-      [[1320, 1], [1320 * 2.76, 0.25]].forEach(([fr, a]) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = fr; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08 * a, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045); o.connect(g); g.connect(hp); o.start(t); o.stop(t + 0.055); }); };
+      const len = 0.07, buf = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+      const n = c.createBufferSource(), bp = c.createBiquadFilter(); n.buffer = buf; bp.type = "bandpass"; bp.Q.value = 1.4; bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(1600, t + len); out.gain.value = 0.13 * vol; n.connect(bp); bp.connect(hp); n.start(t); };
     if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
   } catch {}
 }
@@ -5894,7 +5895,9 @@ const PG_PROPS = ["display", "position", "top", "right", "bottom", "left", "widt
   "padding-top", "padding-right", "padding-bottom", "padding-left", "background-color", "background-image", "background-size", "background-position", "background-repeat", "color",
   "font-family", "font-size", "font-weight", "line-height", "letter-spacing", "text-align", "white-space", "border-top", "border-right", "border-bottom", "border-left",
   "border-radius", "box-shadow", "opacity", "transform", "transform-origin", "z-index", "flex-direction", "flex-wrap", "align-items", "justify-content", "gap", "grid-template-columns",
-  "overflow-x", "overflow-y", "object-fit", "fill", "stroke", "filter"];
+  "overflow-x", "overflow-y", "object-fit", "fill", "stroke", "filter",
+  // 最小/最大尺寸和弹性尺寸也要写死：主页一屏压缩 CSS 靠 body[data-page=home] 改按钮 min-height 等，副本在影子 DOM 里匹配不到，不写死就会变回默认（「开始学习」从 44px 变 52px，换页时按钮闪一下变形）
+  "min-width", "max-width", "min-height", "max-height", "flex-grow", "flex-shrink", "flex-basis", "align-self", "visibility"];
 let pgT = null; // 正在放的换页动效
 const pgTabsOn = () => { const t = $("#tabs"); return !!t && getComputedStyle(t).display !== "none"; };
 function pgFreeze(src, dst) { // 把 src 当前算好的样式写死到 dst（同结构的副本）上
