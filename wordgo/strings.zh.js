@@ -584,7 +584,7 @@ export default {
   // wordgo.js:1991
   "VT_PAGES.k1vhjr": "作答情况：各词频段的题数和正确率，可查看每个词，答错和没有把握的词可一键加入学习中。",
   // wordgo.js:1991
-  "VT_PAGES.k072dw": "词汇量：附水平解读，包括能做到什么、对应的学段和考试、相当于母语者的水平。",
+  "VT_PAGES.k072dw": "词汇量：附水平解读，包括能做到什么、对应的学段和考试、对应的母语者学段。",
   // wordgo.js:1991
   "VT_PAGES.k1sre1": "之后可按测验结果推荐词库、去除词库中的熟词。",
   // wordgo.js:1992
@@ -704,7 +704,7 @@ export default {
   // wordgo.js:2372
   "LV_BANDS.k1iv6w": "约 24 分以下",
   // wordgo.js:2372
-  "LV_BANDS.k06aun": "比母语幼儿园孩子少很多",
+  "LV_BANDS.k06aun": "学龄前以下",
   // wordgo.js:2372
   "LV_BANDS.k0eehg": "小学（课标约 500 词）",
   // wordgo.js:2373
@@ -714,7 +714,7 @@ export default {
   // wordgo.js:2373
   "LV_BANDS.k1j510": "约 12 分以上",
   // wordgo.js:2373
-  "LV_BANDS.k1qhng": "比母语幼儿园孩子少",
+  "LV_BANDS.k1qhng": "学龄前以下",
   // wordgo.js:2373
   "LV_BANDS.k1e4ls": "初中（课标约 1,600 词）",
   // wordgo.js:2374
@@ -722,7 +722,7 @@ export default {
   // wordgo.js:2374
   "LV_BANDS.k1il7a": "约 24 分以上",
   // wordgo.js:2374
-  "LV_BANDS.k0zmft": "不到母语 5 岁孩子",
+  "LV_BANDS.k0zmft": "学龄前",
   // wordgo.js:2374
   "LV_BANDS.k1qn6v": "高中、高考",
   // wordgo.js:2375
@@ -730,7 +730,7 @@ export default {
   // wordgo.js:2375
   "LV_BANDS.k0pmpb": "约 34 分以上",
   // wordgo.js:2375
-  "LV_BANDS.k1j50z": "母语 5～6 岁",
+  "LV_BANDS.k1j50z": "学龄前～小学低年级",
   // wordgo.js:2375
   "LV_BANDS.k0ozj7": "四级、六级，考研（大纲约 5,500 词）",
   // wordgo.js:2376
@@ -738,7 +738,7 @@ export default {
   // wordgo.js:2376
   "LV_BANDS.k1pxe6": "约 58 分以上",
   // wordgo.js:2376
-  "LV_BANDS.k0k45p": "母语 6～8 岁",
+  "LV_BANDS.k0k45p": "小学低年级",
   // wordgo.js:2376
   "LV_BANDS.k1m4kk": "六级以上",
   // wordgo.js:2377
@@ -746,7 +746,7 @@ export default {
   // wordgo.js:2377
   "LV_BANDS.k1vudm": "约 95 分以上",
   // wordgo.js:2377
-  "LV_BANDS.k1lx9g": "母语 9～12 岁",
+  "LV_BANDS.k1lx9g": "小学高年级～初中",
   // wordgo.js:2377
   "LV_BANDS.k090r3": "英语专业八级左右",
   // wordgo.js:2378
@@ -756,7 +756,7 @@ export default {
   // wordgo.js:2378
   "LV_BANDS.k0p2gq": "约 114 分以上",
   // wordgo.js:2378
-  "LV_BANDS.k1g0nc": "母语 13～17 岁",
+  "LV_BANDS.k1g0nc": "中学",
   // wordgo.js:2378
   "LV_BANDS.k0yova": "专八以上",
   // wordgo.js:2379
@@ -764,9 +764,9 @@ export default {
   // wordgo.js:2379
   "LV_BANDS.k0927p": "接近英语母语大学生",
   // wordgo.js:2379
-  "LV_BANDS.k0brdz": "母语大学生约 17,000",
+  "LV_BANDS.k0brdz": "接近大学",
   // wordgo.js:2379
-  "LV_BANDS.k00sfw": "接近英语母语大学生（约 17,000）",
+  "LV_BANDS.k00sfw": "接近大学",
   // wordgo.js:2384
   "LV_REFS.k0b1zm": "伦敦国王学院 205 名预科生做同类四选一词汇量测试（按词族计），雅思 5.5 平均约 6,000，6.0 约 6,600，6.5 约 6,900，7.0 约 8,200，7.5 约 9,500，8.0 约 10,500。",
   // wordgo.js:2385
@@ -786,7 +786,7 @@ export default {
   // wordgo.js:2396
   "LV_REFS.k122i9": "母语儿童：6 岁约 5,200、9 岁约 8,400 词根（Coxhead 等文中转引）。",
   // wordgo.js:2397
-  "LV_REFS.k04cuk": "5 岁以下没有可靠数据，所以 4,000 以下只写「不到母语 5 岁孩子」。",
+  "LV_REFS.k04cuk": "5 岁以下没有可靠数据，所以 4,000 以下只写到「学龄前」。",
   // wordgo.js:2399
   "LV_REFS.k1lawl": "英语母语大学生约 17,000 词族。",
   // wordgo.js:2400
@@ -910,7 +910,7 @@ export default {
   // wordgo.js:2450
   "LV_KO_REFS.k0lpzk": "目前转引自维基百科 TOPIK 条目，还要到 TOPIK 官网核对原文。",
   // wordgo.js:2454
-  "LV_LANGS.k1sm95": "按词族计，和测试一致。考试分数、母语年龄、国内学段都是大约的对照。",
+  "LV_LANGS.k1sm95": "按词族计，和测试一致。考试分数、母语者学段、国内学段都是大约的对照。",
   // wordgo.js:2455
   "res.k1n8t8": "国内学段",
   // wordgo.js:2455
@@ -918,7 +918,7 @@ export default {
   // wordgo.js:2455
   "res.k0nirq": "雅思 {ielts} · 托福 {toefl} · 欧标 {cefr}",
   // wordgo.js:2455
-  "res.k0tcld": "相当于",
+  "res.k0tcld": "母语者学段",
   // wordgo.js:2455
   "res.k1fdc2": "英语母语",
   // wordgo.js:2456
@@ -932,7 +932,7 @@ export default {
   // wordgo.js:2456
   "det.k0c5gl": "（旧版{toeflOld}）",
   // wordgo.js:2456
-  "det.k1n8mm": "母语对照",
+  "det.k1n8mm": "母语者学段",
   // wordgo.js:2457
   "LV_LANGS.k077ib": "按单词计，和测试一致。考试等级、母语对照都是大约的对照。",
   // wordgo.js:2458
