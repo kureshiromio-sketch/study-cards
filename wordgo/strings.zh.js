@@ -1197,6 +1197,11 @@ export default {
   "showStudy.k11pz0": "跳过学习",
   // wordgo.js:3096
   "onclick.k09d6t": "跳过本轮学习，直接开始练习？",
+  "centerConfirm.ok": "确认",
+  "showStudy.skipall": "全部跳过",
+  "showStudy.skipallQ": "确认跳过学习？",
+  "showQuiz.restudy": "再学一遍",
+  "showQuiz.restudyQ": "确认再学一遍？",
   // wordgo.js:3096
   "onclick.k0gce9": "跳过",
   // wordgo.js:3096
@@ -1534,7 +1539,8 @@ export default {
   // wordgo.js:2784
   "moreSentHTML.k0q5u1": "正在生成…",
   // wordgo.js:2784
-  "moreSentHTML.k1hjob": "{plus}生成更多例句",
+  "moreSentHTML.k1hjob": "{plus}展开",
+  "exRowHTML.less": "收起",
   // wordgo.js:2795
   "step.k12fax": "生成失败，点按重试",
   // wordgo.js:1102

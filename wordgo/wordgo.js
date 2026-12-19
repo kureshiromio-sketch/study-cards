@@ -189,7 +189,7 @@ const SET_KEY = "wg_settings";
 // AI：密钥只存在服务器（只写不读），请求经云端函数代发；服务商、模型、每日上限是账号的 AI 偏好（shared/ai.js）。
 // keyMode 只剩 off（不用 AI）和其他（启用）；旧版的服务商、密钥等字段等待上传，单词go 自己不再读写
 const PROVIDERS = AI_PROVIDERS;
-const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: true, showZh: true, showGloss: true, showPh: true, showMean: true, showEty: true, showEx: true, etyOpen: false, meanOpen: false, fontScale: 1, fontFamily: "sans", skin: "gull", theme: "auto", brightness: 100 }, readLS(SET_KEY));
+const settings = Object.assign({ keyMode: "inherit", rate: 0.9, soundVolume: 30, autoSay: true, showZh: true, showGloss: false, showPh: true, showMean: true, showEty: true, showEx: true, etyOpen: false, meanOpen: false, fontScale: 1, fontFamily: "sans", skin: "gull", theme: "auto", brightness: 100 }, readLS(SET_KEY));
 // 1.04：词性并入释义、词根并入词源，记忆方法取消；例句预加载数和本机每日请求上限取消（上限只在云端）
 for (const k of ["showPos", "showRoot", "showMem", "prefetch", "dailyCap"]) delete settings[k];
 stripAI(settings);
@@ -197,6 +197,8 @@ const saveSettings = () => saveAppSettings(SET_KEY, settings);
 if (settings.brightness < 60) settings.brightness = 60; // 1.04：亮度下限从 40% 改为 60%
 // 1.03：自动朗读例句改为默认开启（以前保存过 autoSay:false 的也开启一次，之后按用户的选择）
 if (!settings.autoSayV) { settings.autoSay = true; settings.autoSayV = 1; saveSettings(); }
+// 例句下的生词释义（如「candy 糖果，冰糖」）改为默认关闭（创始人 2026-12-19）：以前保存过开启的也关一次，之后按用户的选择
+if (!settings.glossV) { settings.showGloss = false; settings.glossV = 1; saveSettings(); }
 // 单词卡片的各部分（右上角菜单里可以分别开关）
 const CARD_PARTS = [["Ph", $t("CARD_PARTS.k0ud1r")], ["Mean", $t("CARD_PARTS.k0nu1u")], ["Ety", $t("CARD_PARTS.k0pnc5")], ["Ex", $t("CARD_PARTS.k0lwqy")]];
 // 显示设置：主题（海鸥 / 小狗）、深色模式、亮度、字号、字体、例句翻译和生词释义的显示
@@ -872,7 +874,7 @@ const wgsOf = (w, L = curLang) => { const d = get(idOf("wgs", L, w))?.data; retu
 const putWgs = (L, w, data, delay) => put("wgs", idOf("wgs", L, w), L === "en" || !data.s ? data : { ...data, s: data.s.map(x => toStored(x, L)) }, delay);
 // 每个词要备好的合格句数：没学过的新词 4 句（学习段 3 句 + 刷题用的 1 句新句）；学过的词 3 句，且至少 1 句没在学习段出现过
 const KEEP_MAX = 5;
-// 「生成更多例句」（创始人 2026-12-18）：每点一次这个词多要 3 句（wgs.more 累加），卡片上多显示这几句
+// wgs.more：这个词要多备的句数（「展开更多例句」时已有的句子不够才加，见 moreSentences）
 const moreOf = (w, L = curLang) => wgsOf(w, L).more || 0;
 function sentTarget(w, L = curLang) {
   const st = wgsOf(w, L).st || [];
@@ -3731,14 +3733,15 @@ const wgrpHTML = (w, e, o) => `<div class="wgrp">
       <div class="wnotes" data-w="${esc(w)}"></div>
       ${o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`}
     </div>`;
-// 学习段展示的例句：最多 3 句；合格句有 4 句以上时留出没展示过的给刷题用。展示过的记在 wgs.st
-function studySents(w) {
+// 学习段展示的例句：默认 3 句，「展开更多例句」每次多 3 句（N）；合格句有 4 句以上时先展示展示过的，留出没展示过的给刷题用。
+// 展示过的记在 wgs.st：只加不减（收起回 3 句时不删），退役的句子去掉
+function studySents(w, N = 3) {
   const ss = validSentences(w); const d = wgsOf(w); const st = d.st || []; const uses = d.u || {};
-  const N = 3 + (d.more || 0);
   const out = ss.filter(s => st.includes(s.en)).slice(0, N);
   for (const s of ss.filter(s => !st.includes(s.en)).sort((a, b) => (uses[a.en] || 0) - (uses[b.en] || 0))) { if (out.length >= N) break; out.push(s); }
-  const now = out.map(s => s.en);
-  if ((d.s || now.length) && (now.length !== st.length || now.some(en => !st.includes(en)))) putWgs(curLang, w, { ...d, st: now }, 8000);
+  const valid = new Set(ss.map(s => s.en)), keep = st.filter(en => valid.has(en));
+  const next = [...keep, ...out.map(s => s.en).filter(en => !keep.includes(en))];
+  if ((d.s || next.length) && (next.length !== st.length || next.some(en => !st.includes(en)))) putWgs(curLang, w, { ...d, st: next }, 8000);
   return out;
 }
 // 未登录（AI 要登录才能用）：写明显示不了的是什么，整行可点，去账号页登录；返回回到原来的页面（#122）
@@ -3758,21 +3761,22 @@ const canRetryGen = w => !aiConf().off && !aiConf().why && (gen.failed.has(w) ||
 function retryGen(w) { gen.failed.delete(w); gen.err = ""; gen.noKey = false; urgentSentences(w); }
 // 例句列表（卡片里的「例句」一栏）：study=学习段的 3 句；否则（答题后）只有本题这一句。
 // 还在生成时显示「生成中」，完成后自动填入；换句后用同一个函数重画
+// 默认显示 3 句，点「展开更多例句」每次多 3 句（显示句数记在这一栏 box._n 上，换卡片就回到 3 句；创始人 2026-12-19）
 function renderSentList(w, cur, alive, study) {
   const box = $(".all-sents"); if (!box || !alive()) return;
-  const curEn = cur?.en;
+  const curEn = cur?.en, N = box._n ||= 3;
   let ss;
-  if (study) ss = studySents(w);
+  if (study) ss = studySents(w, N);
   else {
     // 答题后：第 1 句是本题句子（可能刚出满次数退役，照样显示），再加另外 2 句（优先学习段展示过的、出现次数少的）
     const d = wgsOf(w); const st = d.st || [], uses = d.u || {};
     const others = validSentences(w).filter(t => t.en !== curEn).sort((a, b) => (st.includes(b.en) - st.includes(a.en)) || ((uses[a.en] || 0) - (uses[b.en] || 0)));
-    ss = [...(cur ? [sentencesOf(w).find(t => t.en === curEn) || cur] : []), ...others].slice(0, 3 + (d.more || 0));
+    ss = [...(cur ? [sentencesOf(w).find(t => t.en === curEn) || cur] : []), ...others].slice(0, N);
   }
   const pending = needsGen(w) && genPending(w) && ss.length < 3;
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
   const before = new Set($$(".s", box).map(el => el.dataset.en)), fresh = s => before.size && !before.has(s.en) ? " s-in" : "";
-  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + moreSentHTML(w, ss.length);
+  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + exRowHTML(moreSentHTML(w, ss.length, validSentences(w).length > ss.length), ss.length > 3);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
@@ -3788,21 +3792,66 @@ function renderSentList(w, cur, alive, study) {
     if (open.has(s.en)) setOpen(true);
   });
   $(".retry-gen", box)?.addEventListener("click", () => { retryGen(w); renderSentList(w, cur, alive, study); });
-  $(".more-sent", box)?.addEventListener("click", () => { moreSentences(w); renderSentList(w, cur, alive, study); waitMore(w, () => renderSentList(w, cur, alive, study), alive); });
+  $(".more-sent", box)?.addEventListener("click", () => {
+    const redraw = () => renderSentList(w, cur, alive, study);
+    buzz(6); box._n = N + 3;
+    if (validSentences(w).length >= box._n || !aiUsable()) { redraw(); return; } // 已有的句子够，直接多显示 3 句，不请求生成
+    moreSentences(w, box._n); redraw(); waitMore(w, redraw, alive);
+  });
+  $(".ex-less", box)?.addEventListener("click", () => foldSents(box, () => { box._n = 3; renderSentList(w, cur, alive, study); }));
   fillZh();
   if (pending) waitGen().then(() => renderSentList(w, cur, alive, study));
 }
-// 「生成更多例句」按钮（创始人 2026-12-18，设计师规格）：例句内框最后一行；生成中变灰不能点；没登录写「未登录，无法生成例句」
-function moreSentHTML(w, shown) {
+// 例句框最后一行（创始人 12-19 定稿，设计规格「单词卡展开和收起例句」）：显示超过 3 句时分成两半，左「＋ 展开」、右「收起」（回到 3 句）
+const IC_LESS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg>';
+const exRowHTML = (more, less) => more || less ? `<div class="ex-row">${more}${less ? `<button class="ex-less" data-press="row">${IC_LESS}${$t("exRowHTML.less")}</button>` : ""}</div>` : "";
+// 收起：一段连续动作（280ms，全部同时开始同时结束）：例句框高度收到 3 句的高度、最后一行同步上移、被收起的句子用替身原地淡出、
+// 「收起」半边缩没；已展开、生成过的句子留着，再点「＋ 展开」直接显示。卡片顶部滚出屏幕时平滑滚回顶部。减少动态时直接收起
+function foldSents(box, rerender) {
+  if (box._folding) return;
+  buzz(6);
+  const card = box.closest(".word-card"); if (card && card.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: "smooth" });
+  const gone = $$(".s", box).slice(3), less0 = $(".ex-less", box), row0 = $(".ex-row", box);
+  if (!gone.length || !row0 || matchMedia("(prefers-reduced-motion: reduce)").matches) { rerender(); return; }
+  box._folding = true;
+  const pos0 = box.style.position; if (getComputedStyle(box).position === "static") box.style.position = "relative";
+  const oldH = box.offsetHeight, rowY0 = row0.getBoundingClientRect().top;
+  const ghosts = gone.map(x => { const g = x.cloneNode(true); g.classList.remove("s-in");
+    g.style.cssText = `position:absolute;left:${x.offsetLeft}px;top:${x.offsetTop}px;width:${x.offsetWidth}px;margin:0;pointer-events:none`; return g; });
+  const less = less0.cloneNode(true); less.disabled = true;
+  // 重画前先把高度固定在旧高度（顶对齐）：页面不会一下子变短，滚下去时浏览器不会突然把页面往上跳
+  box.style.height = oldH + "px"; box.style.alignContent = "start"; box.style.overflow = "hidden";
+  rerender();
+  const row = $(".ex-row", box);
+  const done = () => { box._folding = false; ghosts.forEach(g => g.remove()); less.remove(); box.style.overflow = box.style.alignContent = box.style.height = ""; box.style.position = pos0; };
+  if (!row) { done(); return; }
+  ghosts.forEach(g => box.append(g)); row.append(less);
+  // 新高度 = 最后一行底边 + 下边距和内边距（不放开高度去量，免得页面变短）；例句框是 grid，动画期间要顶对齐，不然各行会被拉开
+  const bs = getComputedStyle(box), newH = row.offsetTop + row.offsetHeight + parseFloat(getComputedStyle(row).marginBottom) + parseFloat(bs.paddingBottom) + parseFloat(bs.borderBottomWidth);
+  const dy = rowY0 - row.getBoundingClientRect().top, DUR = 280, EASE = "cubic-bezier(.4,0,.2,1)";
+  less.style.overflow = "hidden"; less.style.whiteSpace = "nowrap";
+  const anims = [
+    box.animate([{ height: oldH + "px" }, { height: newH + "px" }], { duration: DUR, easing: EASE }),
+    row.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: DUR, easing: EASE }),
+    ...ghosts.map(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" })),
+    less.animate([{ flexBasis: "34%", opacity: 1 }, { flexBasis: "0%", opacity: 0 }], { duration: DUR, easing: EASE, fill: "forwards" }),
+  ];
+  anims[0].finished.catch(() => {}).then(() => { done(); anims.forEach(a => a.cancel()); });
+}
+// 「＋ 展开」按钮（创始人 2026-12-18 设计师规格，12-19 改名）：例句内框最后一行；还有没显示的句子时直接展开；
+// 句子都显示了、要生成时：生成中变灰不能点，没登录写「未登录，无法生成例句」
+function moreSentHTML(w, shown, hasMore) {
+  if (hasMore) return `<button class="more-sent" data-press="row">${$t("moreSentHTML.k1hjob", { plus: ICON.plus })}</button>`;
   if (needLogin()) return `<a class="login-row more-login" href="#/settings/account" data-press="row">${$t("moreSentHTML.k1bz15")}<span aria-hidden="true">›</span></a>`;
   if (!aiUsable() || !shown) return "";
   const busy = gen.busy.has(w);
   return `<button class="more-sent" data-press="row"${busy ? " disabled" : ""}>${busy ? $t("moreSentHTML.k0q5u1") : $t("moreSentHTML.k1hjob", { plus: ICON.plus })}</button>`;
 }
-function moreSentences(w) {
+// 要显示 n 句、已有的不够才调用：多备的句数（wgs.more）至少到 n − 3，要备的句数（sentTarget）就不少于 n；不传 n（失败后重试）照原来的句数再生成
+function moreSentences(w, n = 3 + moreOf(w)) {
   if (!aiUsable() || gen.busy.has(w)) return;
   const L = curLang, d = wgsOf(w, L); const { short, shortMax, ...rest } = d;
-  putWgs(L, w, { ...rest, more: (d.more || 0) + 3 });
+  putWgs(L, w, { ...rest, more: Math.max(d.more || 0, n - 3) });
   shp.asked.delete(L + ":" + w); // 多要的句子也先交函数补进共用表（满 8 句后才存个人的）
   gen.failed.delete(w); gen.want = gen.want.filter(x => x !== w);
   const mine = claimInflight([w], L); if (mine.length) runBatch(mine, L);
@@ -4277,21 +4326,44 @@ function showRoundList() {
   if (rows.some(x => needsGen(x.w))) waitGen().then(() => { if (inLearn(my) && sess === s && s.phase === "list") showRoundList(); });
 }
 // 学习段：每词一张卡
+const studyKeep = w => sess.q.some(x => x.w === w) || (sess.res[w] && sess.res[w] !== "known"); // 还要做的题，或者已经答过（再学一遍时也要看）；点了「太简单」的不再出
+// 做题页「再学一遍」、单词卡页「全部跳过」（他 12-19 17:01 试玩页定，规格 设计规格/做题页再学一遍/规格.md）
+const IC_RESTUDY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="13" height="15" rx="2.5"/><path d="M8 2.8h9.5A2.5 2.5 0 0 1 20 5.3V17"/></svg>';
+const IC_SKIPALL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6l6 6-6 6"/><path d="M12 6l6 6-6 6"/></svg>';
+// 居中确认框（同放弃挑战那种 .ch-dm）：只有一句话 +「确认」「取消」，点遮罩 = 取消
+function centerConfirm(text) {
+  return new Promise(res => {
+    const m = document.createElement("div"); m.className = "ch-dm ch-cf";
+    m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><b>${esc(text)}</b><button class="k" data-v="1">${$t("centerConfirm.ok")}</button><button class="q plain" data-v="0">${$t("onclick.k1589w")}</button></div>`;
+    document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
+    let shut = false, rel = null;
+    const done = (v, popped) => { if (shut) return; shut = true; m.classList.remove("on"); setTimeout(() => m.remove(), 200); if (!popped) rel?.(); res(v); };
+    rel = trackSheet(() => done(false, true));
+    m.onclick = e => { const b = e.target.closest("button[data-v]"); if (b) { try { navigator.vibrate?.(6); } catch {} done(b.dataset.v === "1"); } else if (e.target === m) done(false); };
+  });
+}
+function pgBackAnim() { if (reduceMotion()) return; const v = V(); v.classList.remove("pg-back"); void v.offsetWidth; v.classList.add("pg-back"); clearTimeout(v._pb); v._pb = setTimeout(() => v.classList.remove("pg-back"), 300); }
 function showStudy() {
-  sess.study = sess.study.filter(w => sess.q.some(x => x.w === w));
+  sess.study = sess.study.filter(studyKeep);
   if (!sess.study.length) { sess.phase = "quiz"; saveSess(sess.book, sess); return showCard(); }
   const my = ++cardGen; const n = sess.study.length;
   sess.si = Math.max(0, Math.min(n - 1, sess.si | 0));
   const i = sess.si, w = sess.study[i], last = i === n - 1;
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
-  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">${$t("showStudy.k0524r")}</button>`)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><button id="st-skipall" class="ghost bk-top" data-press="secondary"${last ? ` style="visibility:hidden" tabindex="-1"` : ""}>${IC_SKIPALL}${$t("showStudy.skipall")}</button><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">${$t("showStudy.k0524r")}</button>`)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
   // 跳过本轮剩下的学习卡片，直接进入练习（跳过的词照常出题）
   $("#st-skip").onclick = async () => {
     if (!(await confirmBox($t("onclick.k09d6t"), $t("onclick.k0gce9"), $t("onclick.k1589w")))) return;
+    if (!inLearn(my) || !sess || sess.phase !== "study") return;
+    sfx("navigate"); sess.phase = "quiz"; saveSess(sess.book, sess); showCard();
+  };
+  $("#st-skipall").onclick = async () => {
+    try { navigator.vibrate?.(8); } catch {}
+    if (!(await centerConfirm($t("showStudy.skipallQ")))) return;
     if (!inLearn(my) || !sess || sess.phase !== "study") return;
     sfx("navigate"); sess.phase = "quiz"; saveSess(sess.book, sess); showCard();
   };
@@ -4355,7 +4427,7 @@ function showQuiz() {
   const vbRound = vbOn() && vocabCardOf(x.w) ? Math.min(VB_DAY_OK, ((p => (p?.dc?.[0] === dayKey() ? p.dc[1] : 0))(progOf(x.w))) + 1) : 0;
   // 按间隔回来复习的词：写「第 1 / 3 / 8 / 19 / 47 天复习」（这次复习距上次的间隔天数，创始人 2026-12-17）
   const revDay = !x.isNew && !vbRound ? ((p => (p?.n > 0 && p.iv > 0 ? (p.st != null ? C.REV_NODES[p.st] : p.iv) : 0))(progOf(x.w))) : 0;
-  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : revDay ? $t("showQuiz.k11iwa", { revDay }) : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span><span class="muted">${done} / ${total}</span></div>
+  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : revDay ? $t("showQuiz.k11iwa", { revDay }) : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span>${(sess.study || []).some(studyKeep) ? `<button id="q-restudy" class="ghost bk-top" data-press="secondary">${IC_RESTUDY}${$t("showQuiz.restudy")}</button>` : ""}<span class="muted">${done} / ${total}</span></div>
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en" role="button">${ICON.pdot}${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
@@ -4363,7 +4435,13 @@ function showQuiz() {
     </div>
     <div class="card" id="qbox"></div>
     <div id="reveal"></div>`;
-  if (quizIn) { quizIn = false; if (!reduceMotion()) $$(".sent-card, #qbox", V()).forEach(e => e.classList.add("q-float")); } // 下一题从下面浮上来（#128 ④）
+  if (quizIn) { quizIn = false; if (!reduceMotion()) $$(".sent-card, #qbox", V()).forEach(e => e.classList.add("q-float")); }
+  $("#q-restudy")?.addEventListener("click", async () => { // 回到本轮第一张卡；学完接着还没答的题，已经答过的照算
+    try { navigator.vibrate?.(8); } catch {}
+    if (!(await centerConfirm($t("showQuiz.restudyQ")))) return;
+    if (!inLearn(my) || !sess || sess.phase !== "quiz") return;
+    sess.phase = "study"; sess.si = 0; saveSess(sess.book, sess); showCard(); pgBackAnim();
+  }); // 下一题从下面浮上来（#128 ④）
   // 点题目句子朗读（不放喇叭，与学习卡片一致；R55-12）；读音题作答前不朗读
   { const se = $(".sent-card .sent-en"); se.onclick = () => { if (!$(".sent-card.hide-rt")) say(s ? s.en : x.w, false, se); }; }
   $("#retry-gen")?.addEventListener("click", () => { retryGen(x.w); showCard(); });
@@ -5744,6 +5822,13 @@ async function route() {
 
 (async function boot() {
   window.addEventListener("hashchange", route);
+  // 单词卡一屏装得下时锁住上下滚动（创始人 2026-12-19，手感）：页面上有单词卡、整页不超过一屏就不能上下滑（安卓也不出拉伸回弹）；
+  // 内容变长（展开更多例句、译文展开）超过一屏时自动解锁，照常滚动
+  { const de = document.documentElement;
+    const fit = () => { const on = !!$("#view .word-card") && de.scrollHeight <= innerHeight + 1;
+      if (on && scrollY) scrollTo(0, 0); de.classList.toggle("fit-lock", on); };
+    let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+    new ResizeObserver(later).observe(V()); addEventListener("resize", later); addEventListener("hashchange", later); }
   $("#menu-btn").onclick = () => document.body.dataset.page === "home" ? openWalk() : openMenu(); // 主页上是随身听（#155）
   // 左右滑动：横向超过 60px、明显比纵向大才算；输入控件上不处理。学习段卡片跟手移动，松手后滑出（#71）
   let touch = null;

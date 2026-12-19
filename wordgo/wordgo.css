@@ -121,6 +121,8 @@ html.no-gloss .gloss { display: none; }
 
 /* 1.04：没有标题栏；右上角固定「☰」，二级页面左上角小返回图标；禁用浏览器下拉刷新 */
 html, body { overscroll-behavior-y: contain; }
+/* 单词卡一屏装得下时不能上下滑（创始人 2026-12-19）；wordgo.js 里 fit-lock 按内容高度自动加上、去掉 */
+html.fit-lock, html.fit-lock body { overflow-y: hidden; overscroll-behavior: none; }
 #menu-btn, #back { position: fixed; top: env(safe-area-inset-top); z-index: 6; width: 44px; height: 44px; padding: 0; font-size: 24px; display: flex; align-items: center; justify-content: center; }
 #menu-btn { right: max(4px, calc(50vw - 324px)); color: var(--muted); }
 #back { left: max(2px, calc(50vw - 326px)); font-size: 32px; }
@@ -1043,6 +1045,12 @@ html[data-theme="dark"] .all-sents .more-sent { color: #8FB8FF; }
 .all-sents .more-sent[disabled] { opacity: .5; }
 .all-sents .more-login { margin: 4px -12px -10px; border-top: 1px solid var(--c-line); }
 .all-sents .s.s-in { animation: s-in 200ms ease-out; }
+/* 例句框最后一行：超过 3 句时左「＋ 展开」、右「收起」（34%，左边细分隔线）；创始人 2026-12-19 定稿 */
+.all-sents .ex-row { display: flex; margin: 4px -12px -10px; border-top: 1px solid var(--c-line); }
+.all-sents .ex-row .more-sent, .all-sents .ex-row .more-login { flex: 1 1 0; min-width: 0; margin: 0; border-top: 0; }
+.all-sents .ex-row .ex-less { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; flex: 0 0 34%; display: flex; align-items: center; justify-content: center; gap: 4px; height: 44px; border-left: 1px solid var(--c-line); color: var(--c-sub); font-size: 14.5px; font-weight: 600; transition: background-color .12s; }
+.all-sents .ex-row .ex-less:only-child { flex: 1 1 auto; border-left: 0; }
+.all-sents .ex-row .ex-less:active { background: var(--accent-soft); }
 @keyframes s-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .all-sents .s.s-in { animation: none; } }
 /* A1上、A1下…：A1 和其他封面同字号，「上 / 下」小一号（设计师 2026-12-18） */
@@ -1993,3 +2001,12 @@ html[data-theme="dark"] .wk-play { box-shadow: none; }
 .wk-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
 .wk-row > span { flex: 0 0 2.6em; font-size: 14px; color: var(--c-ink); }
 .wk-seg { flex: 1; margin: 0; }
+/* 做题页「再学一遍」、单词卡页「全部跳过」（他 12-19 17:01 试玩页，规格 设计规格/做题页再学一遍/） */
+.meta-row .bk-top{margin:0 auto 0 8px;display:inline-flex;align-items:center;gap:4px;height:30px;min-height:30px;padding:0 11px 0 9px;border-radius:15px;font-size:13px;font-weight:600;background:var(--card);color:var(--c-acc,var(--accent));border:1px solid var(--c-line,var(--line));width:auto;flex:0 0 auto}
+.meta-row .bk-top:active{transform:scale(.95)}
+.ch-cf .dlg>b{margin:6px 0 16px}
+#view.pg-back>*{animation:pgBackIn 260ms cubic-bezier(.2,.8,.2,1) both}
+#view.pg-back>.study-nav{animation:pgBackFade 260ms ease-out both}
+@keyframes pgBackIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+@keyframes pgBackFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){#view.pg-back>*{animation:none!important}}
