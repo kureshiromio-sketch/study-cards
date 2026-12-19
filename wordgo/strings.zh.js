@@ -2706,4 +2706,12 @@ export default {
   "WK_HP.k072ka": "暂停",
   // wordgo.js:2268
   "WK_HP.k0keuq": "下一个",
+  // wordgo.js:2407
+  "html.k0h3qc": "口音",
+  // wordgo.js:2407
+  "html.k1dk8t": "跟词频",
+  // wordgo.js:2407
+  "html.k0vccv": "美音",
+  // wordgo.js:2407
+  "html.k19ws3": "英音",
 };

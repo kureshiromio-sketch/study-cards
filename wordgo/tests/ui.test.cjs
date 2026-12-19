@@ -713,6 +713,31 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.fill('#o-vol', '50'); await p.dispatchEvent('#o-vol', 'input');
     ok('T25 右上角菜单里调音效音量，立即保存', (await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).soundVolume)) === 50);
     await c.close(); }
+  // T155c 随身听真人音（他 12-19 21:30 定：Chirp 3 HD 美音 Aoede、英音 Puck；口音默认跟词频，英国→英音，美国/平均→美音；没有音频的句子改用手机语音）
+  { const now = Date.now(); const MP3 = require('fs').readFileSync(__dirname + '/fixtures/tts-beep.mp3'); const sha = t => require('crypto').createHash('sha1').update(t.normalize('NFC').trim()).digest('hex');
+    const its = base([item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: now - 86400000, due: now - 1000 }), item('wgs', 'wgs_en_apple', { s: [{ en: 'I ate an apple after lunch.', zh: '我午饭后吃了一个苹果。', m: '苹果', v: 2 }], at: 1 })]);
+    for (const freq of ['avg', 'uk']) {
+      const { c, p } = await ctx({ items: its.map(x => x.id === 'wgconf' ? { ...x, data: { ...x.data, freq } } : x), settings: { keyMode: 'off' }, mobile: 390, roundList: true });
+      await c.addInitScript(() => { new MutationObserver(() => { const m = document.querySelector('.it-mask'); if (m) { m.remove(); document.body.classList.remove('gd-on'); } }).observe(document, { childList: true, subtree: true });
+        window.__say = []; const sp = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak = u => { window.__say.push(u.text); setTimeout(() => u.onend?.(), 50); }; });
+      const got = []; await c.route(/\/storage\/v1\/object\/public\/tts\//, r => { const u = r.request().url(); got.push(u); return u.includes(sha('I ate an apple after lunch.')) && (freq === 'uk' || u.includes('Aoede')) ? r.fulfill({ status: 200, contentType: 'audio/mpeg', headers: { 'access-control-allow-origin': '*' }, body: MP3 }) : r.fulfill({ status: 404, body: '' }); });
+      await p.goto(BASE); await p.waitForSelector('#bk-learn, .est-card', { timeout: 30000 }); await p.waitForTimeout(1200);
+      await p.click('#menu-btn'); await p.waitForSelector('.wk-sheet'); await p.waitForTimeout(500);
+      await p.click('#wk-play'); await p.waitForFunction(() => !document.querySelector('#wk-play').classList.contains('on'), null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(200);
+      const v = freq === 'uk' ? 'en-GB-Chirp3-HD-Puck' : 'en-US-Chirp3-HD-Aoede', h = sha('I ate an apple after lunch.');
+      const say = await p.evaluate(() => window.__say);
+      ok(`T155c 词频${freq}：例句按地址规则取 ${v}，单词没音频改用手机语音`, got.some(u => u.endsWith(`/tts/${v}/${h.slice(0, 2)}/${h}.mp3`)) && say.includes('apple') && !say.includes('I ate an apple after lunch.'), JSON.stringify({ got, say }));
+      if (freq === 'avg') {
+        await p.click('#wk-ot'); await p.waitForTimeout(400); got.length = 0;
+        await p.click('.wk-seg[data-o="acc"] button[data-v="uk"]'); await p.click('#wk-play'); await p.waitForFunction(() => !document.querySelector('#wk-play').classList.contains('on'), null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(200);
+        const say2 = await p.evaluate(() => window.__say);
+        ok('T155c 播放设置改「英音」：改取 en-GB-Chirp3-HD-Puck；没生成的句子（404）退回手机语音', got.some(u => u.includes('/tts/en-GB-Chirp3-HD-Puck/')) && !got.some(u => u.includes('Aoede')) && say2.includes('I ate an apple after lunch.'), JSON.stringify({ got, say2 }));
+        const rows = await p.evaluate(() => [...document.querySelectorAll('.wk-row > span:first-child')].map(x => x.textContent));
+        ok('T155c 英语播放设置最下面有「口音」一行（他 22:14 定）：跟词频 / 美音 / 英音', rows[rows.length - 1] === '口音' && await p.evaluate(() => [...document.querySelectorAll('.wk-seg[data-o="acc"] button')].map(b => b.textContent).join('/')) === '跟词频/美音/英音', JSON.stringify(rows));
+      }
+      await c.close();
+    }
+  }
   // T155 主页随身听（#155，创始人 2026-12-19）：主页右上角耳机、底部弹层、到期复习在前学习中在后、播放设置、关弹层不停、空状态、其他页面仍是 ☰
   { const now = Date.now(); const OUT = '/tmp/shots/';
     const its = (on) => base(on ? [item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: now - 86400000, due: now - 1000 }), item('wgw', 'wgw_en_water', { n: 1, iv: 1, ef: 2.5, lap: 0, first: now - 86400000, due: now - 500 }),
