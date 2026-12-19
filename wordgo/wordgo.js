@@ -2728,7 +2728,7 @@ const OE_TOEFL_OLD = () => ({ 1: $t("OE_TOEFL_OLD.k1bok3"), 1.5: $t("OE_TOEFL_OL
 const OE_IELTS_HI = [3.5, 4, 4.5, 5, 5, 5.5, 5.5, 5.5, 6.5, 7, 7, 7.5, 8, 9, 9];
 const OE_TOEFL_HI = [1.5, 2, 2.5, 3, 3, 3.5, 3.5, 4, 4.5, 5, 5, 5.5, 5.5, 6, 6];
 // 其他考试：每个滚轮格对应的档（CAPS 下标，A 段四档以后的新下标）。中考、高考、四级、六级不问分数，只问想冲哪一段（她 12-19 14:54 定，依据是培训机构的经验说法）；考研没定，只记分数、不出目标页
-const OE_TIER = { zk: [1, 2, 3], gk: [3, 4, 6], cet4: [3, 4, 5], cet6: [5, 5, 7], gre: [8, 8, 9, 11, 13, 14], sat: [5, 8, 8, 9, 11, 12], act: [5, 8, 9, 11, 12], gmat: [6, 7, 8, 9, 10], pte: [1, 3, 3, 5, 8, 8, 9, 11, 12, 13], bec: [3, 7, 11], toeic: [1, 3, 4, 5, 7, 9] };
+const OE_TIER = { zk: [1, 2, 3], gk: [3, 4, 6], cet4: [3, 4, 5], cet6: [5, 5, 7], ky: [5, 5, 6, 7, 9], gre: [8, 8, 9, 11, 13, 14], sat: [5, 8, 8, 9, 11, 12], act: [5, 8, 9, 11, 12], gmat: [6, 7, 8, 9, 10], pte: [1, 3, 3, 5, 8, 8, 9, 11, 12, 13], bec: [3, 7, 11], toeic: [1, 3, 4, 5, 7, 9] };
 function oeTier(ex, t) {
   if (t == null) return null;
   if (OE_TIER[ex]) { const k = OE_TG()[ex]?.v.indexOf(t); return k >= 0 ? OE_TIER[ex][k] ?? null : null; }
@@ -2755,7 +2755,7 @@ function onbEnView(g) {
   const GR = OE_GR();
   P.push(page("exam", 80, $t("onbEnView.k0zzet"), GR.map(([k, t, xs], n) => grp(k, n, t, xs.map(([e, z]) => `<button class="chip" data-ex="${e}">${esc(z)}</button>`).join(""))).join("") + opt(GR.length, $t("onbEnView.k0w9x5"), "", "data-none") + later(GR.length + 1)));
   for (const [k, T] of Object.entries(TG)) P.push(page("t-" + k, 100, T.lv === 2 ? $t("onbEnView.k13ico") : T.lv ? $t("onbEnView.k13jw8", { z: T.z }) : $t("onbEnView.k162ef", { z: T.z, p: /^[A-Z]/.test(T.z) ? " " : "" }), `${T.s ? `<p class="muted small">${T.s}</p>` : ""}<div class="tg-w gd-w"><div class="gd-band"></div><div class="gd-col" data-k="${k}"></div></div><div class="tg-old muted" data-k="${k}"></div><button class="big tg-next">${$t("onbEnView.k04nmr")}</button>` + later(0), " onb-tg"));
-  P.push(`<div class="onb onb-goal" data-s="goal" hidden>${head(100, true, false)}<h2>${$t("onbEnView.k16518")}</h2><div class="goal-box"><div class="goal-num"><b id="goal-n"></b><span>${$t("onbEnView.k0vpak")}</span></div><div class="goal-tier" id="goal-t"></div><div class="goal-ex muted" id="goal-x"></div></div><button class="big goal-ok">GO</button></div>`);
+  P.push(`<div class="onb onb-goal" data-s="goal" hidden>${head(100, true, false)}<h2>${$t("onbEnView.k16518")}</h2><div class="goal-box"><div class="goal-num"><b id="goal-n"></b><span>${$t("onbEnView.k0vpak")}</span></div><div class="goal-plus" id="goal-p" hidden><span class="gp-i"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></span><span id="goal-pw"></span></div><div class="goal-ex muted" id="goal-x"></div></div><button class="big goal-ok">GO</button></div>`);
   V().innerHTML = `<div class="oe">${P.join("")}</div><div class="gd-mask sk-mask" id="m-skip" hidden><div class="gd-sheet sk-sheet" role="dialog" aria-label="${$t("onbEnView.k1hfp7")}"><div class="gd-bar"></div><div class="sk-ic" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="24" fill="currentColor" opacity=".12"/><rect x="15" y="12" width="18" height="24" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.5 20h9M19.5 25h9M19.5 30h5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div><h3 class="sk-t">${$t("onbEnView.k1hfp7")}</h3><p class="sk-d">${$t("onbEnView.k1e2ie")}</p><button class="big sk-go" id="sk-no">${$t("onbEnView.k0d5wm")}</button><button class="sk-skip" id="sk-yes">${$t("onbEnView.k1dbea")}</button></div></div>`;
   const root = $(".oe"), vib = n => { try { navigator.vibrate?.(n); } catch {} };
   const finish = () => { if (g === view.gen) onbFinish(g); };
@@ -2778,7 +2778,9 @@ function onbEnView(g) {
     const i = Math.max(0, T.v.indexOf(T.d)); el.scrollTop = i * GW_H; WH[k].mark(i);
   };
   const goalFill = () => { const i = oeTier(A.exam, A.target), T = TG[A.exam];
-    $("#goal-n", root).textContent = CAPS[i][1].toLocaleString("en"); $("#goal-t", root).textContent = $t("goalFill.k1hpfx", { p: CAPS[i][0], p2: CAPS[i][1].toLocaleString("en") });
+    $("#goal-n", root).textContent = CAPS[i][1].toLocaleString("en"); // 他 12-19 15:14：「C4 · 前 N 名」那一行所有考试都不显示
+    // 他 12-19 15:04：国内五个考试的目标页加一行「＋ ××考纲词汇」（白名单默认带上这本考试词库）
+    const cn = ["zk", "gk", "cet4", "cet6", "ky"].includes(A.exam); $("#goal-p", root).hidden = !cn; if (cn) $("#goal-pw", root).textContent = $t("goalFill.plus", { p: T.z });
     $("#goal-x", root).textContent = `${T.z} ${A.target}${T.lv ? "" : ` ${$t("goalFill.k00xio")}`}`; };
   // 换页：旧页钉在原位 160ms 淡出放大到 1.04，之后新页 260ms 从 0.92 淡入；返回反过来；换页中 430ms 不接受点击
   const go = (id, back) => {

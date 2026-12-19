@@ -1935,3 +1935,7 @@ html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
 .q-box b{background:var(--btn);color:#fff;border-radius:6px;padding:1px 6px;font-size:13px}
 .q-op{display:inline-flex}
 .q-op .sm-plus{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center}
+/* #154 目标页「＋ ××考纲词汇」（他 12-19 15:22 试玩页） */
+.goal-plus{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;color:var(--c-pri);font-size:15px;font-weight:700}
+.goal-plus[hidden]{display:none}
+.gp-i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--c-chip)}

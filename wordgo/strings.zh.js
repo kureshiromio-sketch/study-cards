@@ -1932,9 +1932,9 @@ export default {
   // wordgo.js:4499
   "PB_GUIDES.k01322": "这里列出本阶段答错的单词。勾选的单词会加入「学习中」，之后可在主页「开始学习」中练习。点击单词可勾选或取消。",
   // wordgo.js:4500
-  "PB_GUIDES.k0paw7": "只学常用词",
+  "PB_GUIDES.k0paw7": "筛选范围",
   // wordgo.js:4500
-  "PB_GUIDES.k0t8qf": "开启后，只会自动加入词频上限以内的单词。拖动滑块可调整上限；超出上限的单词仍可手动勾选。",
+  "PB_GUIDES.k0t8qf": "答错的词里，词频在这个范围内、或者在你加上的考试词汇里的，才会自动加入学习中。",
   // wordgo.js:4501
   "PB_GUIDES.k1grcm": "A、B、C、D 代表什么",
   // wordgo.js:4502
@@ -1958,6 +1958,7 @@ export default {
   // wordgo.js:4553
   "goSummary.k1s2t8": "加入",
   "capNowHTML.rank": "词频前 {p} 名",
+  "goalFill.plus": "{p}考纲词汇",
   "capQSheet.fq": "词频前 {n} 名的词",
   "pbSettle.rg": "大约在 <b>{p}～{p2}</b> 之间",
   "pbSettle.chg": "比上一次 {p}",
@@ -2424,8 +2425,6 @@ export default {
   "onbEnView.k0d5wm": "继续回答",
   // wordgo.js:2756
   "onbEnView.k1dbea": "仍然跳过",
-  // wordgo.js:2778
-  "goalFill.k1hpfx": "{p} · 前 {p2} 名",
   // wordgo.js:2779
   "goalFill.k00xio": "分",
   // wordgo.js:2824
