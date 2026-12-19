@@ -1539,7 +1539,8 @@ export default {
   // wordgo.js:2784
   "moreSentHTML.k0q5u1": "正在生成…",
   // wordgo.js:2784
-  "moreSentHTML.k1hjob": "{plus}生成更多例句",
+  "moreSentHTML.k1hjob": "{plus}展开",
+  "exRowHTML.less": "收起",
   // wordgo.js:2795
   "step.k12fax": "生成失败，点按重试",
   // wordgo.js:1102
