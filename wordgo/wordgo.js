@@ -819,22 +819,23 @@ function sentPromptL(list, L) {
 For each target, write the number of different example sentences given in brackets:
 - use the target (any conjugated form is fine); cover its common meanings across the sentences, one clear meaning per sentence; each sentence in a different context;
 ${style}
-- "t": the ${lang} sentence; "m": the short ${langName(contentLang(), "enShort")} meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
+- "t": the ${lang} sentence; "m": the short ${langName(contentLang(), "enShort")} meaning of the target in THIS sentence (2–8 characters).
+- "zh": a natural ${langName(contentLang(), "enShort")} translation of the whole sentence.
 - "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
 - "word": copy the target's id exactly as given in [id: …].${L === "ko" ? `
 - "w": the dictionary (base) forms of EVERY content word in the sentence, in order (nouns, verbs and adjectives ending in 다, adverbs, determiners, pronouns, numbers); leave out particles and endings. Example: "저는 어제 친구를 만났어요." → ["저", "어제", "친구", "만나다"].` : ""}
-Return {"items":[{"word":"...","s":[{"t":"...","m":"...","p":"..."${L === "ko" ? ',"w":["..."]' : ""}}]}]}
+Return {"items":[{"word":"...","s":[{"t":"...","m":"...","zh":"...","p":"..."${L === "ko" ? ',"w":["..."]' : ""}}]}]}
 
 Targets:
 ${list.map((x, i) => { const e = entry(x.w); const rd = L === "ja" && e.ph && e.ph !== headOf(x.w) ? `（${e.ph}）` : ""; return `${i + 1}. ${headOf(x.w)}${rd}${shortMean(e) ? ` — ${shortMean(e)}` : ""} [id: ${x.w}] (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.map(headOf).join("、")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning or usage: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`; }).join("\n")}`;
 }
 function sentPrompt(list) {
-  return C.sentPromptEn(list.map(x => ({ ...x, mean: shortMean(entry(x.w)) })), { known: estimate() || 2000, level: levelWords(), lang: langName(contentLang(), "enShort") });
+  return C.sentPromptEn(list.map(x => ({ ...x, mean: shortMean(entry(x.w)) })), { known: estimate() || 2000, level: levelWords(), lang: langName(contentLang(), "enShort"), zh: true }); // 整句译文同一次写出（创始人 12-19：点开译文不用再等）
 }
 // 日语句子收下时就分好词（分词库在 genFor 开始前已载入）
 let jaTok = null, jaTokWait = false;
 const refreshWaits = () => $$(".gen-wait").forEach(el => { el.textContent = genWaitText(); });
-const cleanSent = (s, model) => ({ en: String(s.en ?? s.t).trim().slice(0, 300), ...(curLang === "ja" && jaTok ? { k: C.jaPack(jaTok.tokenize(String(s.en ?? s.t).trim().slice(0, 300))) } : {}), ...(curLang === "ko" && Array.isArray(s.w) ? { b: s.w.filter(x => typeof x === "string").map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 30) } : {}), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model, hl: contentLang() }); // hl：m（和以后补的译文）用的语言，#145
+const cleanSent = (s, model) => ({ en: String(s.en ?? s.t).trim().slice(0, 300), ...(curLang === "ja" && jaTok ? { k: C.jaPack(jaTok.tokenize(String(s.en ?? s.t).trim().slice(0, 300))) } : {}), ...(curLang === "ko" && Array.isArray(s.w) ? { b: s.w.filter(x => typeof x === "string").map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 30) } : {}), m: typeof s.m === "string" ? s.m.trim().slice(0, 20) : "", ...(typeof s.zh === "string" && s.zh.trim() ? { zh: s.zh.trim().slice(0, 300) } : {}), p: typeof s.p === "string" ? C.posGroup(s.p.trim()).slice(0, 6) : "", src: model, hl: contentLang() }); // hl：m（和以后补的译文）用的语言，#145
 // 回答里的 word → 请求里的词键：英语原样；日韩照抄了词键就用它，只写了词头（或读音）就按词头找回
 function sentWord(raw, list) {
   const w = normWord(raw); if (curLang === "en" || list.some(x => x.w === w)) return w;
@@ -854,7 +855,7 @@ async function aiSentences(list, onSentence) {
     }
   } : undefined;
   const L = curLang;
-  const { text, model } = await callAI(L === "en" ? SENT_SYS() : SENT_SYS_L(L), L === "en" ? sentPrompt(list) : sentPromptL(list, L), (L === "en" ? 400 : 600) + (L === "en" ? 90 : 140) * list.reduce((a, x) => a + x.n, 0), onText);
+  const { text, model } = await callAI(L === "en" ? SENT_SYS() : SENT_SYS_L(L), L === "en" ? sentPrompt(list) : sentPromptL(list, L), (L === "en" ? 400 : 600) + (L === "en" ? 150 : 200) * list.reduce((a, x) => a + x.n, 0), onText);
   const j = extractJSON(text);
   const out = new Map();
   for (const it of Array.isArray(j?.items) ? j.items : []) {
@@ -1007,13 +1008,29 @@ async function flushZh() {
 }
 // 译文的位置：有译文直接显示；没有的留空位，fillZh 负责请求和填入
 const zhHTML = (w, s, tag = "span", cls = "") => s.zh ? `<${tag} class="zh ${cls}">${esc(s.zh)}</${tag}>` : `<${tag} class="zh zh-wait ${cls}" data-w="${esc(w)}" data-en="${esc(s.en)}"></${tag}>`;
+// 本机缓存的共用句子缺译文：先重新读一次共用表（别人或补译文的程序可能已经补上了），读到就存回本机；表里也没有才走翻译（12-19）
+// 每个词这次打开 App 只重读一次；没设 AI 的登录用户也能这样看到表里的译文
+const zhRe = new Map(); let zhReT = 0;
+function rereadZh(w) {
+  zhRe.set(w, "busy"); clearTimeout(zhReT);
+  zhReT = setTimeout(async () => {
+    const batch = [...zhRe].filter(([, v]) => v === "busy").map(([k]) => k), ep = epoch, L = curLang;
+    try { if (sharedOn(L)) await readShared(batch, L, ep); } finally { batch.forEach(k => zhRe.set(k, "done")); if (ep === epoch) fillZh(); }
+  }, 50);
+}
+// 后台先翻译要满足的条件：和显示译文时一样（开着例句翻译、已登录、AI 可用）
+const zhAuto = () => settings.showZh !== false && !needLogin() && !aiConf().off && !aiConf().why;
+// 下一张单词卡的句子也先翻好（只预取下一张，不翻整组，省 AI 额度）
+function prefetchZh(w) { if (!w || !zhAuto()) return; for (const s of studySents(w)) if (!s.zh && !zh.mem.has(s.en)) wantZh(w, s.en); }
 function fillZh() {
   for (const el of $$(".zh-wait")) {
     const w = el.dataset.w, en = el.dataset.en;
     const s = sentencesOf(w).find(t => t.en === en);
     const z = s?.zh || zh.mem.get(en); // mem：刚翻译完、但这句已退役不在记录里（答题后本题句可能刚出满次数），不再重复请求
     if (z) { el.textContent = z; el.classList.remove("zh-wait", "zh-fail"); continue; }
-    if (el.closest("[hidden]")) continue; // 例句栏收起时不请求，点眼睛展开后才请求
+    if (zhRe.get(w) !== "done" && sharedOn(curLang) && sharedOf(w)?.s.some(t => t.en === en && !t.zh)) { if (!zhRe.has(w)) rereadZh(w); continue; } // 先等重读共用表
+    // 例句栏收起时不改显示；正在看的单词卡上的句子照样在后台先翻好（创始人 12-19：点开译文不用等），别处收起的不请求
+    if (el.closest("[hidden]")) { const card = el.closest("#view .word-card"); if (card && !card.querySelector(".gen-wait") && zhAuto()) wantZh(w, en); continue; } // 句子还在一句句生成时先不请求，生成完一起翻（一次请求）
     const force = el.classList.contains("zh-force");
     if (zh.failed.has(en)) { el.textContent = force ? $t("fillZh.k0pshj") : $t("fillZh.k1p6iu") + zh.failed.get(en); if (force) el.title = zh.failed.get(en); el.classList.add("zh-fail"); el.onclick = () => { zh.failed.clear(); $$(".zh-fail").forEach(x => { x.onclick = null; x.classList.remove("zh-fail"); }); fillZh(); }; continue; }
     if (settings.showZh === false && !force) continue;
@@ -1153,7 +1170,7 @@ async function readShared(words, L, ep) {
       if (ep !== epoch) return got;
       if (error || !Array.isArray(data)) continue;
       const now = Date.now(); part.forEach(w => shp.seen.set(L + ":" + w, now));
-      for (const r of data) if (r && typeof r.word === "string" && Array.isArray(r.sents)) { saveShared(L, r.word, r.sents); got.add(r.word); }
+      for (const r of data) if (r && typeof r.word === "string" && Array.isArray(r.sents)) { const old = sharedOf(r.word, L)?.s || []; saveShared(L, r.word, r.sents.map(t => (t && !t.zh && old.find(o => o.en === t.en)?.zh ? { ...t, zh: old.find(o => o.en === t.en).zh } : t))); got.add(r.word); } // 本机已有的译文（自己翻的）表里没有时保留
     } catch (e) { console.error(e); }
   }
   return got;
@@ -4562,6 +4579,7 @@ function showStudy() {
   const i = sess.si, w = sess.study[i], last = i === n - 1;
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
+  prefetchZh(sess.study[i + 1]);
   V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><button id="st-skipall" class="ghost bk-top" data-press="secondary"${last ? ` style="visibility:hidden" tabindex="-1"` : ""}>${IC_SKIPALL}${$t("showStudy.skipall")}</button><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "too-easy", false))}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n    </div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);

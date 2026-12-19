@@ -93,7 +93,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForTimeout(1500);
     const n = await wgsCount(p);
     ok('T12 打开首页：后台为接下来 10 个新词备好例句，另给刷词下一组前 12 个词备好（每词至少 4 句）', n === 12, `wgs=${n} calls=${st.calls}`);
-    ok('T12 按批请求（每批最多 4 个词），只要英文例句，不要求译文', st.calls >= 3 && st.bodies.every(b => (b.messages[1].content.match(/^\d+\. /gm) || []).length <= 4 && !/"zh"/.test(b.messages[1].content) && /Do not translate/.test(b.messages[1].content)), `calls=${st.calls}`);
+    ok('T12 按批请求（每批最多 4 个词），同一次写出整句译文（12-19 创始人）', st.calls >= 3 && st.bodies.every(b => (b.messages[1].content.match(/^\d+\. /gm) || []).length <= 4 && /"zh"/.test(b.messages[1].content) && !/Do not translate/.test(b.messages[1].content)), `calls=${st.calls}`);
     const saved = (await idbAll(p)).find(x => x.kind === 'wgs');
     ok('T12 存下来的例句没有译文字段（显示时才翻译）', saved.data.s.every(x => x.zh === undefined), JSON.stringify(saved.data.s[0]));
     const c0 = st.calls;
@@ -1145,19 +1145,19 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T34 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
-  // T35 例句翻译和生成分开（第 8 项）；#70 起卡片例句默认收起，点眼睛才请求译文，「例句翻译」开关只管答题后顶部题目句
+  // T35 例句翻译和生成分开（第 8 项）；#70 起卡片例句默认收起；12-19 起（创始人）：单词卡一出来就在后台先翻好这张卡（和下一张）的句子，点眼睛立刻显示；「例句翻译」开关只管答题后顶部题目句
   { const { c, p, st } = await ctx({ items: base([], 1), settings: { showZh: true } });
-    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s'); await p.waitForTimeout(800);
-    ok('T35 卡片例句收起时不请求翻译（「例句翻译」开着也一样）', st.trCalls === 0, `trCalls=${st.trCalls}`);
-    await p.click('.study-card .all-sents .s:nth-child(1) .s-eye');
-    await p.waitForSelector('.study-card .all-sents .s.open .zh:not(.zh-wait)', { timeout: 10000 }); await p.waitForTimeout(300);
-    ok('T35 点第 1 句的眼睛：只为这一句请求翻译并显示', st.trCalls === 1 && (await p.$$eval('.study-card .all-sents .zh', a => a.filter(x => /^译：/.test(x.textContent)).length)) === 1, `trCalls=${st.trCalls}`);
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .all-sents .s');
     const w = await p.textContent('.study-card .w');
-    await p.waitForFunction(w => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').get('wgs_en_' + w); q.onsuccess = () => res((q.result?.data.s || []).filter(x => x.zh).length === 1); }; }), w, { timeout: 15000 }).catch(() => {});
-    const d = (await idbAll(p)).find(x => x.id === 'wgs_en_' + w).data;
-    ok('T35 译文写回例句记录（缓存并同步），没展开的句子不翻译', d.s.filter(x => x.zh).length === 1 && d.s.length >= 4, JSON.stringify(d.s.map(x => !!x.zh)));
-    await p.reload(); await p.waitForSelector('.study-card .all-sents .s'); await p.click('.study-card .all-sents .s:nth-child(1) .s-eye'); await p.waitForTimeout(600);
-    ok('T35 已有译文的句子不再请求', st.trCalls === 1 && /译：/.test(await p.textContent('.study-card .all-sents .s.open')), `trCalls=${st.trCalls}`);
+    const zhN = w => p.evaluate(w => new Promise(res => { const r = indexedDB.open('study-cards'); r.onsuccess = () => { const q = r.result.transaction('items').objectStore('items').get('wgs_en_' + w); q.onsuccess = () => res((q.result?.data.st || []).filter(en => (q.result.data.s || []).some(x => x.en === en && x.zh)).length); }; }), w);
+    await p.waitForFunction(() => document.querySelectorAll('.study-card .all-sents .zh-wait').length === 0, null, { timeout: 15000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    const n0 = st.trCalls;
+    ok('T35 卡片例句收起时也在后台先翻好（不用点开）：这张卡 3 句都有译文，写回例句记录', n0 >= 1 && n0 <= 3 && (await zhN(w)) === 3, `trCalls=${n0} zh=${await zhN(w)}`);
+    await p.click('.study-card .all-sents .s:nth-child(1) .s-eye'); await p.waitForTimeout(150);
+    ok('T35 点第 1 句的眼睛：马上显示译文，不再请求', st.trCalls === n0 && /^译：/.test(await p.textContent('.study-card .all-sents .s.open .zh')), `trCalls=${st.trCalls}`);
+    await p.reload(); await p.waitForSelector('.study-card .all-sents .s'); await p.waitForTimeout(1500); await p.click('.study-card .all-sents .s:nth-child(1) .s-eye'); await p.waitForTimeout(300);
+    ok('T35 已有译文的句子不再请求', /译：/.test(await p.textContent('.study-card .all-sents .s.open')) && st.trCalls <= n0 + 1, `trCalls=${st.trCalls}`);
     await c.close(); }
   { const { c, p, st } = await ctx({ items: base([], 1), settings: { showZh: false } });
     await p.goto(BASE + '#/learn'); await answer(p, 3); await p.waitForTimeout(800);
@@ -1301,7 +1301,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.waitForFunction(() => /译：/.test(document.querySelector('.study-card .all-sents .s:nth-child(2) .s-zh')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
     const tr2 = (st.trCalls || 0) + (st.mtCalls || 0);
     const zh2 = await p.textContent('.study-card .all-sents .s:nth-child(2) .s-zh').catch(() => '');
-    ok('T44c 例句流式逐句到达（3 句）：例句收起时不请求翻译；点开第 2 句只请求 1 次', tr0 === 0 && tr1 === 0 && tr2 === 1 && /^译：/.test(zh2), JSON.stringify({ tr0, tr1, tr2, zh2 }));
+    ok('T44c 例句流式逐句到达（3 句）：不逐句请求翻译，后台一次翻好（例句收起也翻，12-19 创始人）；点开第 2 句马上显示、不再请求', tr0 <= 1 && tr1 === 1 && tr2 === 1 && /^译：/.test(zh2), JSON.stringify({ tr0, tr1, tr2, zh2 }));
     ok('T44c 没有脚本错误', p.errors.length === 0, p.errors.join(';'));
     await c.close(); }
 
@@ -1851,6 +1851,12 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     { const { c, p, st } = await ctx({ items: items(), noKey: true }); st.sb.wordNotes = new Map(); st.sb.wordSents = sents;
       await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .s', { timeout: 30000 });
       ok('T146b 登录但没设 AI 密钥：也能看到共用表里已有的例句', (await shown(p)).length >= 3 && st.calls === 0);
+      await c.close(); }
+    { const old = (sents.get('en|apple|zh-CN') || []).map(({ zh, ...r }) => r); // 本机缓存是表补译文之前存的（没有 zh）
+      const { c, p, st } = await ctx({ items: [...items(), item('wgp', 'wgp_en_apple', { s: old, hl: 'zh-CN', at: Date.now() })], noKey: true, settings: { showZh: true } }); st.sb.wordNotes = new Map(); st.sb.wordSents = sents;
+      await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .s', { timeout: 30000 }); await openEyes(p); await p.waitForTimeout(1500);
+      const up = (await idbAll(p)).find(x => x.id === 'wgp_en_apple');
+      ok('T146b 本机缓存的共用句缺译文：重新读表取到译文、存回本机（没设 AI 也能看到），不请求翻译', /译：/.test(await p.textContent('.study-card .all-sents')) && st.calls === 0 && st.trCalls === 0 && up.data.s.filter(x => x.zh).length >= 3, `${st.calls} ${st.trCalls} ${up && up.data.s.filter(x => x.zh).length}`);
       await c.close(); }
     { const { c, p, st } = await ctx({ items: items(), anon: true }); st.sb.wordNotes = new Map(); st.sb.wordSents = sents;
       await p.goto(BASE + '#/word/' + W); await p.waitForSelector('.study-card .all-sents .login-row', { timeout: 20000 }); await p.waitForTimeout(500);

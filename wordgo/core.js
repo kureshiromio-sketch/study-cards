@@ -492,15 +492,16 @@ export function lexFromRows(rows) {
   return { has: w => byWord.has(w), forms: w => forms.get(w) || [], get: w => byWord.get(w), size: byWord.size };
 }
 // list：[{ w, mean, n, avoid?, old? }]；known：学习者认识的词数；level：只用最常见的多少个词；lang：学习者母语（英文简称）
-export function sentPromptEn(list, { known, level, lang = "Chinese" }) {
+export function sentPromptEn(list, { known, level, lang = "Chinese", zh = false }) { // zh：同时写出整句译文（App 里现场生成时用；云端函数不传，照旧不写）
   return `The learner knows about ${known} English words — roughly only the ${level} most frequent words.
 For each target, write the number of different example sentences given in brackets:
 - use the target (any inflected form is fine); cover its common meanings across the sentences, one clear meaning per sentence;
 - 6 to 14 words, natural and everyday, concrete situations, each sentence in a different context;
 - every other word must be a very common word the learner surely knows; avoid rare words, idioms, slang and names of people or places;
-- "m": the short ${lang} meaning of the target in THIS sentence (2–8 characters). Do not translate the sentence.
+- "m": the short ${lang} meaning of the target in THIS sentence (2–8 characters).${zh ? `
+- "zh": a natural ${lang} translation of the whole sentence.` : " Do not translate the sentence."}
 - "p": the part of speech of the target in THIS sentence: n, v, adj, adv, prep, conj, pron, num or int.
-Return {"items":[{"word":"...","s":[{"en":"...","m":"...","p":"..."}]}]}
+Return {"items":[{"word":"...","s":[{"en":"...","m":"..."${zh ? ',"zh":"..."' : ""},"p":"..."}]}]}
 
 Targets:
 ${list.map((x, i) => `${i + 1}. ${x.w}${x.mean ? ` — ${x.mean}` : ""} (write ${x.n} sentences)${x.avoid?.length ? ` (do NOT use these words, they are too hard: ${x.avoid.join(", ")})` : ""}${x.old?.length ? ` (must differ from these and preferably show a different meaning, usage or collocation: ${x.old.map(s => `"${s}"`).join("; ")})` : ""}`).join("\n")}`;
