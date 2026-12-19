@@ -733,7 +733,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
         const say2 = await p.evaluate(() => window.__say);
         ok('T155c 播放设置改「英音」：改取 en-GB-Chirp3-HD-Puck；没生成的句子（404）退回手机语音', got.some(u => u.includes('/tts/en-GB-Chirp3-HD-Puck/')) && !got.some(u => u.includes('Aoede')) && say2.includes('I ate an apple after lunch.'), JSON.stringify({ got, say2 }));
         const rows = await p.evaluate(() => [...document.querySelectorAll('.wk-row > span:first-child')].map(x => x.textContent));
-        ok('T155c 英语播放设置有「口音」一行：跟词频 / 美音 / 英音', rows.includes('口音') && await p.evaluate(() => [...document.querySelectorAll('.wk-seg[data-o="acc"] button')].map(b => b.textContent).join('/')) === '跟词频/美音/英音', JSON.stringify(rows));
+        ok('T155c 英语播放设置最下面有「口音」一行（他 22:14 定）：跟词频 / 美音 / 英音', rows[rows.length - 1] === '口音' && await p.evaluate(() => [...document.querySelectorAll('.wk-seg[data-o="acc"] button')].map(b => b.textContent).join('/')) === '跟词频/美音/英音', JSON.stringify(rows));
       }
       await c.close();
     }
