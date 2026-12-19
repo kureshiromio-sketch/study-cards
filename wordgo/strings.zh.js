@@ -1183,17 +1183,11 @@ export default {
   "showStudy.k1lhzk": "开始练习",
   // wordgo.js:3088
   "showStudy.k0keuq": "下一个",
-  // wordgo.js:3083
-  "showStudy.k11pz0": "跳过学习",
-  // wordgo.js:3096
-  "onclick.k09d6t": "跳过本轮学习，直接开始练习？",
   "centerConfirm.ok": "确认",
   "showStudy.skipall": "全部跳过",
   "showStudy.skipallQ": "确认跳过学习？",
   "showQuiz.restudy": "再学一遍",
   "showQuiz.restudyQ": "确认再学一遍？",
-  // wordgo.js:3096
-  "onclick.k0gce9": "跳过",
   // wordgo.js:3096
   "onclick.k1589w": "取消",
   // wordgo.js:3103

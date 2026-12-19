@@ -474,7 +474,7 @@ html[data-skin="dog"] .book-card #book-more { width: 48px; height: 48px; }
 .q-prompt { margin: 0 0 10px; color: var(--muted); }
 .q-prompt .q-head { font-size: 22px; color: var(--text); margin-right: 4px; }
 /* 带 hidden 的元素一律不显示（#107：.wgrp .wsec > .wbody 的 display:block 曾盖掉 hidden，释义眼睛关不掉） */
-#view [hidden], .wsheet [hidden], .menu [hidden], .wsl [hidden] { display: none !important; }
+#view [hidden], .fly-out [hidden], .wsheet [hidden], .menu [hidden], .wsl [hidden] { display: none !important; }
 /* 新语言引导（#104）：欢迎页全屏蓝底，两句轮流淡入淡出；问题一屏一题 */
 body[data-page="hello"] #tabs, body[data-page="hello"] #menu-btn, body[data-page="hello"] #back, body[data-page="onb"] #tabs, body[data-page="onb"] #menu-btn { display: none !important; }
 /* 欢迎页三页（#121）：页面层在下，Start、页码、提示在上；大字和底纹不接收触摸；页面不做滚动容器（会吃横滑） */
