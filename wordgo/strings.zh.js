@@ -2458,4 +2458,12 @@ export default {
   "onclick.k0dcd4": "其他",
   // wordgo.js:4811
   "capHTML.k1fnlh": "白名单词库（可多选）",
+  // wordgo.js:4743
+  "CAPS.k17x19": "A1上",
+  // wordgo.js:4743
+  "CAPS.k17n1n": "A1下",
+  // wordgo.js:4743
+  "CAPS.k1e0vo": "A2上",
+  // wordgo.js:4743
+  "CAPS.k1eav9": "A2下",
 };

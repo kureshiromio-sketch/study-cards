@@ -2725,8 +2725,8 @@ const OE_TG = () => ({
 });
 const OE_TOEFL_OLD = () => ({ 1: $t("OE_TOEFL_OLD.k1bok3"), 1.5: $t("OE_TOEFL_OLD.k1aj7v"), 2: $t("OE_TOEFL_OLD.k15zp4"), 2.5: $t("OE_TOEFL_OLD.k1peye"), 3: $t("OE_TOEFL_OLD.k0ghc9"), 3.5: $t("OE_TOEFL_OLD.k1163n"), 4: $t("OE_TOEFL_OLD.k0mm3l"), 4.5: $t("OE_TOEFL_OLD.k0trur"), 5: $t("OE_TOEFL_OLD.k1hqas"), 5.5: $t("OE_TOEFL_OLD.k1lgyg"), 6: $t("OE_TOEFL_OLD.k1t849") });
 // 分数 → 词频上限档（CAPS 下标）：雅思（含 G 类）、托福按已定对照表；其他考试的对照还没定，返回 null（不出目标页，按默认）
-const OE_IELTS_HI = [4, 5, 5, 5.5, 5.5, 5.5, 6.5, 7, 7, 7.5, 8, 9, 9];
-const OE_TOEFL_HI = [2, 3, 3, 3.5, 3.5, 4, 4.5, 5, 5, 5.5, 5.5, 6, 6];
+const OE_IELTS_HI = [3.5, 4, 4.5, 5, 5, 5.5, 5.5, 5.5, 6.5, 7, 7, 7.5, 8, 9, 9];
+const OE_TOEFL_HI = [1.5, 2, 2.5, 3, 3, 3.5, 3.5, 4, 4.5, 5, 5, 5.5, 5.5, 6, 6];
 function oeTier(ex, t) {
   if (t == null) return null;
   const hi = ex === "ielts" || ex === "ieltsg" ? OE_IELTS_HI : ex === "toefl" ? OE_TOEFL_HI : null; if (!hi) return null;
@@ -2877,7 +2877,7 @@ function onbFinish(g) {
   // 英语（#154）：考试 + 目标分数定词频上限默认档（现在只有雅思、雅思 G 类、托福有对照）；没选考试按学习阶段（初中及以下 → 中考高分档，高中 → 高考高分档）；其他照旧（比词汇量高一档）
   const hiOf = ex => CN_LV[ex].findIndex(x => x >= 4);
   const capI = L !== "en" ? null : A.exam ? oeTier(A.exam, A.target) : A.stage === 0 ? hiOf("zk") : A.stage === 1 ? hiOf("gk") : null;
-  const en = L === "en" ? { bg: A.bg, bgSub: A.bgSub, exam: A.exam, target: A.target, capI } : {};
+  const en = L === "en" ? { bg: A.bg, bgSub: A.bgSub, exam: A.exam, target: A.target, capI, capV: 2 } : {};
   setConf({ book, round: L === "en" ? 7 : A.time || 10, r7: 1, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, ...en, rec, at: Date.now() } });
   if (freq.freq && freqStale()) freqReset();
   onb.a = null; onb.step = 0;
@@ -4740,10 +4740,11 @@ function pbCalc(bank) {
   P.page = "s" + k;
 }
 // 词频上限（档位 = 词频背单词的分册；∞ = 不限）。开关和档位存 wgconf.goCap，设一次以后都沿用；没设过 = 这次词汇量所在档的上一档
-const CAPS = [["A1", 1500], ["A2", 3000], ["B1", 3750], ["B2", 4500], ["B3", 5250], ["B4", 6000], ["C1", 6800], ["C2", 7600], ["C3", 8400], ["C4", 9200], ["C5", 10000], ["D1", 12000], ["D2", 14000], ["∞", Infinity]];
+const CAPS = [[$t("CAPS.k17x19"), 750], [$t("CAPS.k17n1n"), 1500], [$t("CAPS.k1e0vo"), 2250], [$t("CAPS.k1eav9"), 3000], ["B1", 3750], ["B2", 4500], ["B3", 5250], ["B4", 6000], ["C1", 6800], ["C2", 7600], ["C3", 8400], ["C4", 9200], ["C5", 10000], ["D1", 12000], ["D2", 14000], ["∞", Infinity]];
 const capDef = est => Math.min(CAPS.length - 1, Math.max(0, CAPS.findIndex(c => (est || 0) <= c[1])) + 1);
-const capOnb = est => { const k = conf().onb?.capI; return k != null && k >= 0 && k < CAPS.length && (est || 0) <= CAPS[k][1] ? k : capDef(est); }; // #154：引导答案定的档；摸底词汇量已经超过这档就照旧比词汇量高一档
-const capGet = est => { const c = conf().goCap; return c && c.i != null ? { on: c.on !== false, i: c.i } : { on: c ? c.on !== false : true, i: capOnb(est) }; };
+const capMig = (i, v) => i == null || v === 2 ? i : i === 0 ? 1 : i + 2; // 旧存法（A 段只有 A1、A2 两档）→ 新下标
+const capOnb = est => { const o = conf().onb, k = capMig(o?.capI, o?.capV); return k != null && k >= 0 && k < CAPS.length && (est || 0) <= CAPS[k][1] ? k : capDef(est); }; // #154：引导答案定的档；摸底词汇量已经超过这档就照旧比词汇量高一档
+const capGet = est => { const c = conf().goCap; return c && c.i != null ? { on: c.on !== false, i: Math.min(CAPS.length - 1, capMig(c.i, c.v)) } : { on: c ? c.on !== false : true, i: capOnb(est) }; };
 const capMaxOf = c => c.on ? CAPS[c.i][1] : Infinity;
 // 白名单词库（她 12-19 定，设计稿 词频上限-白名单词库-2026-12-19/）：名次在上限以内，或者在选中的考试词库里，都算白名单。存 wgconf.goWl（标签数组）；没设过 = 引导里选的考试（在这 8 个里才算）
 const wlGet = () => { const c = conf(); if (Array.isArray(c.goWl)) return c.goWl; const ex = c.onb?.exam; return TAGS.some(t => t[0] === ex) ? [ex] : []; };
@@ -4753,10 +4754,10 @@ const capRank = w => go?.ansX?.[w]?.r || dict.byWord.get(w)?.r || Infinity;
 const capNowHTML = i => i === CAPS.length - 1 ? `<span class="t">∞</span>${$t("capNowHTML.k1vqmc")}` : `<span class="t">${CAPS[i][0]}</span>${$t("capNowHTML.rank", { p: CAPS[i][1].toLocaleString() })}`;
 const capPos = i => ((i + 0.5) / (CAPS.length - 0.5) * 100) + "%";
 // 分数气泡和 A、B、C、D 表（数据同词汇量结果页的「水平解读」，按设计师规格）
-const TIER_SC = [[$t("TIER_SC.k1e6nh"), "1.5～2", "12～33", "225～545"], ["4.5～5", "2～3", "24～57", "550～780"], ["4.5～5", "2.5～3", "34～57", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5.5", "3.5～4", "58～78", "785～940"], ["6～6.5", "4～4.5", "72～93", "785～940"], ["6.5～7", "4.5～5", "86～101", "785～940"], ["7", "5", "95～101", $t("TIER_SC.k09nu1")], ["7～7.5", "5～5.5", "95～109", $t("TIER_SC.k09nu1")], ["7.5～8", "5.5", "107～113", $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")]].map(([ielts, toeflN, toeflO, toeic]) => ({ ielts, toeflN, toeflO, toeic }));
+const TIER_SC = [[$t("TIER_SC.k1e6nh"), "1.5～2", "12～33", "225～545"], ["4.5～5", "2～3", "24～57", "550～780"], ["4.5～5", "2.5～3", "34～57", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5～5.5", "3～3.5", "44～71", "550～780"], ["5.5", "3.5～4", "58～78", "785～940"], ["6～6.5", "4～4.5", "72～93", "785～940"], ["6.5～7", "4.5～5", "86～101", "785～940"], ["7", "5", "95～101", $t("TIER_SC.k09nu1")], ["7～7.5", "5～5.5", "95～109", $t("TIER_SC.k09nu1")], ["7.5～8", "5.5", "107～113", $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")], [$t("TIER_SC.k0zv3t"), "6", $t("TIER_SC.k1ljch"), $t("TIER_SC.k09nu1")]].flatMap((r, k) => k === 0 ? [r, r, r] : [r]).map(([ielts, toeflN, toeflO, toeic]) => ({ ielts, toeflN, toeflO, toeic }));
 const EXAMS = [["ielts", $t("EXAMS.k10rzh")], ["toeflN", $t("EXAMS.k0jqjg")], ["toeflO", $t("EXAMS.k0daym")], ["toeic", $t("EXAMS.k0bjbx")]];
 const CN_EX = [["gk", $t("CN_EX.k1b52r")], ["cet4", $t("CN_EX.k07g0q")], ["cet6", $t("CN_EX.k1834r")], ["tem8", $t("CN_EX.k1id9w")]];
-const CN_LV = { zk: [0, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4], ky: [0, 0, 0, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4], gk: [0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet4: [0, 0, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet6: [0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4], tem8: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4] }; // 五档（规格第 7 节第 4 条）：按每档覆盖该考试大纲词族的比例 80/90/98/99%
+const CN_LV = { zk: [0, 0, 0, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4], ky: [0, 0, 0, 0, 0, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4, 4], gk: [0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet4: [0, 0, 0, 0, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4], cet6: [0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 4, 4, 4, 4], tem8: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4] }; // 五档（规格第 7 节第 4 条）：按每档覆盖该考试大纲词族的比例 80/90/98/99%
 const CN_TX = () => [$t("CN_TX.k1wtt4"), $t("CN_TX.k1n0zv"), $t("CN_TX.k1c79j"), $t("CN_TX.k0pstt"), $t("CN_TX.k1a62m")];
 const LV_ROWS = () => [
   { k: "A", n: $t("LV_ROWS.k1oty7"), rg: "1～3,000", cn: $t("LV_ROWS.k17nra"), ielts: "4～5", toeflO: $t("LV_ROWS.k0bk4h"), toeflN: "1～2", toeic: $t("LV_ROWS.k1k5mg"), nat: $t("LV_ROWS.k0w1gf") },
@@ -4812,7 +4813,7 @@ const WL_CK = '<svg class="wl-ck" viewBox="0 0 24 24" width="14" height="14" fil
 // c = { on, i }（就地改）；改了开关或档位：存进设置、调 onChange
 function capBind(root, c, onChange) {
   root.dataset.i = c.i;
-  const body = $(".cap-body", root), save = () => setConf({ goCap: { on: c.on, i: c.i } });
+  const body = $(".cap-body", root), save = () => setConf({ goCap: { on: c.on, i: c.i, v: 2 } });
   body.addEventListener("transitionend", e => { if (e.propertyName === "height" && c.on) body.style.height = ""; }); // 高度平时用 auto，只在开关动画时临时写成数值
   $(".cap-on", root).onchange = e => { c.on = e.target.checked; save(); onChange(); body.style.height = body.scrollHeight + "px"; void body.offsetHeight; body.classList.toggle("off", !c.on); if (c.on) requestAnimationFrame(() => capTipPut(root, c.i)); };
   const sl = $(".cap-sl", root), n = CAPS.length;
