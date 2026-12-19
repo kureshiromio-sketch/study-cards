@@ -13,6 +13,7 @@
 //   { action: "submit", model, tag, words: [词…], per?: 每个请求几个词（默认 10）, effort?: 默认 "low" }
 //       → 建一个 batch，记进 sent_batch_jobs，返回 { id, n_requests }
 //   { action: "translate", model, tag, items: [{ id, word, en }…] } → 同一批句子只翻译（zh、m、p），返回 { id, n_requests }
+//   { action: "cancel", id } → 取消还没跑完的 batch
 //   { action: "collect", id } → batch 还没结束返回 { status }；结束了把每个结果写进 sent_batch_out，返回 { status, counts, usage }
 // @ts-nocheck
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -139,6 +140,12 @@ Deno.serve(async req => {
       const { error } = await db.from("sent_batch_jobs").insert({ id: b.id, model: body.model, tag: String(body.tag || "").slice(0, 40), n_requests: requests.length });
       if (error) return json(500, { id: b.id, error: "记录任务失败：" + error.message });
       return json(200, { id: b.id, n_requests: requests.length });
+    }
+
+    if (body.action === "cancel") {
+      const b = await ai.messages.batches.cancel(String(body.id || ""));
+      await db.from("sent_batch_jobs").update({ status: "canceled" }).eq("id", b.id);
+      return json(200, { status: b.processing_status, counts: b.request_counts });
     }
 
     if (body.action === "collect") {
