@@ -2132,3 +2132,18 @@ html[data-theme="dark"] .int-btn,html[data-theme="dark"] .int-menu{background:#1
 @media (prefers-reduced-motion:reduce){.int-menu,.int-cv{transition:none}}
 
 .ch-st .icd[hidden]{display:none}
+/* 词根块下面写意思；块下面一行整体解释（创始人 2026-12-19，设计规格/词根块意思和学习模式排版/） */
+.ety-root.ety-chips { align-items: flex-start; }
+.ec-b { display: inline-flex; flex-direction: column; align-items: center; }
+.ec-m { font-size: 11.5px; color: var(--c-sub); line-height: 1.25; white-space: nowrap; margin-top: 3px; }
+.ety-chips .ec-plus { line-height: 28px; }
+.ety-sum { margin-top: 6px; font-size: 13.5px; color: var(--c-ink); line-height: 1.5; }
+/* 学习模式：小卡在上、卡头在下；卡头左边 同族词 → 单词 → 词频，右边「加入学习中」在上、「熟词」+ 书签在下 */
+.word-card .wgrp + .wc-head.flip { margin-top: 14px; }
+.wc-head.flip .wc-l { justify-content: space-between; }
+.wc-head.flip .wc-l > .famx-btn { margin-top: 0; margin-bottom: 4px; }
+.wc-head.flip .wc-l > .w.say-w { margin-bottom: 2px; }
+.wc-head.flip .wc-l > .wc-rk { margin: 0; }
+.wc-head.flip .wc-r { grid-template-rows: minmax(32px, 52fr) minmax(30px, 48fr); }
+.wc-head.flip .wc-r .vb2 .b-vb { grid-row: 1; }
+.wc-head.flip .wc-r .act-known.b-kn, .wc-head.flip .wc-r .vb2 .b-nb { grid-row: 2; }

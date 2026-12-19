@@ -515,7 +515,7 @@ function openSearch() {
       const alive = () => my === cg && m.isConnected && openW === w;
       if (validSentences(w).length < 3) urgentSentences(w);
       { const sw = $(".say-w", card); if (sw) sw.onclick = () => say(w, false, sw); }
-      $("#wsl-known", card).onclick = () => { sfx("click"); buzz(); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); paint(); $("#wsl-known", list)?.classList.add("pop"); };
+      $("#wsl-known", card).onclick = () => { sfx("click"); buzz(); if (progOf(w)?.known) { unmarkKnown(w); toast($t("onclick.k0smvw")); } else { const back = knownSnap(w); markKnown(w); knownUndo(() => { back(); if (m.isConnected) paint(); }); } paint(); $("#wsl-known", list)?.classList.add("pop"); };
       bindVbBtn(w, "wsl-vb");
       renderSentList(w, null, alive, true);
       refreshNotes();
@@ -1129,8 +1129,8 @@ function notesHTML(w) {
     if (!root && !ety) return "";
     if (!root) return `<div class="wsec ws-ety"><div class="ety-txt">${esc(ety)}</div></div>`; // 词根拆不开：直接写词源，不放眼睛
     const open = !!settings.etyOpen;
-    const ch = etyChipsHTML(root, w); // 拆得开就改成一块块（词根白底线框、词缀浅蓝底，点了出词根卡/词缀卡；#156）
-    return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root${ch ? " ety-chips" : ""}">${ch || esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? $t("notesHTML.k19a20") : $t("notesHTML.k1k2gq")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
+    const ch = etyChipsHTML(root, w), sum = ch ? String(n.sum || "").trim() : ""; // 块下面一行整体解释（data.sum，词源缓存线程生成；没有就不显示） // 拆得开就改成一块块（词根白底线框、词缀浅蓝底，点了出词根卡/词缀卡；#156）
+    return `<div class="wsec ws-ety"><div class="ety-row"><div class="ety-root${ch ? " ety-chips" : ""}">${ch || esc(root)}</div>${ety ? `<button class="icon-btn s-btn ety-eye" aria-label="${open ? $t("notesHTML.k19a20") : $t("notesHTML.k1k2gq")}" aria-expanded="${open}">${open ? ICON.eyeOn : ICON.eyeOff}</button>` : ""}</div>${sum ? `<div class="ety-sum">${esc(sum)}</div>` : ""}${ety ? `<div class="ety-txt"${open ? "" : " hidden"}>${esc(ety)}</div>` : ""}</div>`;
   }
   if (!notesWanted()) return "";
   if (needLogin()) return `<div class="wsec ws-ety ws-notes"><div class="wbody">${loginRow($t("notesHTML.k0pnc5"))}</div></div>`;
@@ -1452,7 +1452,11 @@ function bindVb2(w, g) {
 }
 // 「标记为已掌握」（在词频那一行右边）：按下缩小、松手回弹、轻震（设计定稿 2026-12-19）
 // 「✓ 认识」（卡片右上角上排小按钮，#156；点了和原来的「标记为已掌握」一样）
-const knownBtnHTML = (w, id, on = !!progOf(w)?.known) => `<button id="${id}" class="act act-known b-kn${on ? " is-on" : ""}" aria-label="${on ? $t("knownBtnHTML.k19e9g") : $t("knownBtnHTML.k16goz")}" aria-pressed="${on}"><span class="ic">${IC2.check}</span>${$t("knownBtnHTML.k1bws9")}</button>`;
+const knownBtnHTML = (w, id, on = !!progOf(w)?.known) => `<button id="${id}" class="act act-known b-kn${on ? " is-on" : ""}" aria-label="${on ? $t("knownBtnHTML.k13u5j") : $t("knownBtnHTML.k0u4ee")}" aria-pressed="${on}"><span class="ic">${IC2.check}</span>${$t("knownBtnHTML.k1amja")}</button>`;
+// 标为熟词后底部「已标为熟词　撤回」停 4 秒（创始人 2026-12-19）；已是熟词再点 = 取消，不出撤回
+const knownUndo = undo => toastUndo($t("knownUndo.k002mh"), undo, 4000);
+// 标熟词前的进度记录拍一份，撤回时原样放回（原来没有记录就删掉），不走「取消已掌握」那条路（那条会变成重新学习）
+function knownSnap(w) { const p0 = progOf(w), c0 = store.ctx(), id = idOf("wgw", curLang, w); return () => inCtx(c0, () => { if (p0) put("wgw", id, { ...p0 }); else remove([id]); }); }
 function bindVbBtn(w, id = "to-vb") {
   const b = document.getElementById(id); if (!b) return;
   if (b.classList.contains("vb2")) return bindVb2(w, b);
@@ -3879,7 +3883,8 @@ function etyChipsHTML(root, w) {
   const out = [];
   for (const p of parts) { const m = p.match(/^([A-Za-z][A-Za-z'·-]*|-[A-Za-z]+)\s*[（(]([^）)]*)[）)]$/) || p.match(/^(-?[A-Za-z]+-?)$/); if (!m) return "";
     const k = m[1], t = k.endsWith("-") && !k.startsWith("-") ? "pre" : k.startsWith("-") ? "suf" : "root";
-    out.push(`<button class="ec" type="button" data-t="${t}" data-k="${esc(k)}" data-m="${esc(m[2] || "")}" data-w="${esc(w)}">${esc(k.replace(/^-|-$/g, ""))}</button>`); }
+    const sm = (m[2] || "").split("；")[0].trim(); // 块下小字：括号里的意思，遇到「；」截断
+    out.push(`<span class="ec-b"><button class="ec" type="button" data-t="${t}" data-k="${esc(k)}" data-m="${esc(m[2] || "")}" data-w="${esc(w)}">${esc(k.replace(/^-|-$/g, ""))}</button>${sm ? `<span class="ec-m">${esc(sm)}</span>` : ""}</span>`); }
   return out.join(`<i class="ec-plus">+</i>`);
 }
 // 纸页轻刷（试玩页 A）：带通噪声，展开 2400→1400Hz，词缀卡 3000→1800Hz；滤掉 450Hz 以下
@@ -3951,16 +3956,26 @@ function wordCardHTML(w, acts = "", o = {}) {
   // 卡片头部（#156 定稿）：左边一栏 = 词频标签、单词（自动字号）、同族词按钮；右边一整块 = 上排「✓ 认识」+ 书签，下排「＋ 加入学习中」。不放播放点和英语音标（定稿只看过英语卡；韩语标准发音照旧留在单词下面）；o.vb === false 不放右边按钮
   const rk = Number.isFinite(e?.rank) && e.rank > 0 && e.rank < 1e6 ? `<div class="wc-rk">${famTag(w)}<span>${$t("rankHTML.k1fcw6", { p: e.rank.toLocaleString("en-US") })}</span></div>` : "";
   const right = o.vb === false ? acts : acts + vb2HTML(w, o.vbId);
-  return `<div class="wc-head"><div class="wc-l">${rk}<b class="w say-w" role="button" tabindex="0" lang="${curLang}">${headHTML(w)}</b>${curLang === "ko" ? phHTML(e) : ""}${famBtnHTML(w)}</div>${right ? `<div class="wc-r${acts ? "" : " no-kn"}">${right}</div>` : ""}</div>
-    ${wgrpHTML(w, e, o)}`;
+  const wd = `<b class="w say-w" role="button" tabindex="0" lang="${curLang}">${headHTML(w)}</b>${curLang === "ko" ? phHTML(e) : ""}`;
+  // 学习模式（o.flip，创始人 2026-12-19）：小卡在上、卡头在下；卡头里同族词在单词上、词频在下，「加入学习中」在上、「熟词」+ 书签在下（CSS 对调）
+  const head = `<div class="wc-head${o.flip ? " flip" : ""}"><div class="wc-l">${o.flip ? famBtnHTML(w) + wd + rk : rk + wd + famBtnHTML(w)}</div>${right ? `<div class="wc-r${acts ? "" : " no-kn"}">${right}</div>` : ""}</div>`;
+  return o.flip ? `${wgrpHTML(w, e, o)}\n    ${head}` : `${head}\n    ${wgrpHTML(w, e, o)}`;
 }
-const wgrpHTML = (w, e, o) => `<div class="wgrp">
+const wgrpHTML = (w, e, o) => { const ex = o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`;
+  // 学习模式：例句 → 释义 → 词根词源 → 同族词展开清单（贴着下面卡头里的同族词按钮）
+  return o.flip ? `<div class="wgrp">
+      ${ex}
+      ${meanSecHTML(e, o)}
+      ${kanjiHTML(w)}
+      <div class="wnotes" data-w="${esc(w)}"></div>
+      ${famSecHTML(w)}
+    </div>` : `<div class="wgrp">
       ${famSecHTML(w)}
       ${meanSecHTML(e, o)}
       ${kanjiHTML(w)}
       <div class="wnotes" data-w="${esc(w)}"></div>
-      ${o.noEx ? "" : `<div class="wsec ws-ex"><div class="all-sents"></div></div>`}
-    </div>`;
+      ${ex}
+    </div>`; };
 // 学习段展示的例句：默认 3 句，「展开更多例句」每次多 3 句（N）；合格句有 4 句以上时先展示展示过的，留出没展示过的给刷题用。
 // 展示过的记在 wgs.st：只加不减（收起回 3 句时不删），退役的句子去掉
 function studySents(w, N = 3) {
@@ -4173,7 +4188,9 @@ async function wordView(g, raw) {
   const p = progOf(w);
   V().innerHTML = `<div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "w-known"), { vbId: "w-vb", vb2: true })}</div>`;
   { const sw = $(".say-w"); sw.onclick = () => say(w, false, sw); }
-  $("#w-known").onclick = () => { sfx("click"); buzz(); if (progOf(w)?.known) unmarkKnown(w); else markKnown(w); toast($t("onclick.k0smvw")); wordView(view.gen, w).then(() => $("#w-known")?.classList.add("pop")); };
+  $("#w-known").onclick = () => { sfx("click"); buzz(); const g0 = view.gen;
+    if (progOf(w)?.known) { unmarkKnown(w); toast($t("onclick.k0smvw")); } else { const back = knownSnap(w); markKnown(w); knownUndo(() => { back(); if (view.gen === g0) wordView(g0, w); }); }
+    wordView(view.gen, w).then(() => $("#w-known")?.classList.add("pop")); };
   bindVbBtn(w, "w-vb");
   renderSentList(w, null, alive, true);
   refreshNotes();
@@ -4356,8 +4373,8 @@ function rmRestore(ids) {
 // 撤回用：去除前这些词库的去除记录和 rmLast
 function rmSnap(ids) { return { last: conf().rmLast ?? null, k: ids.map(id => [id, get(idOf("wgk", curLang, id))?.data ?? null]) }; }
 function rmBack(sn, c0) { inCtx(c0, () => { for (const [id, d] of sn.k) put("wgk", idOf("wgk", curLang, id), d || { ...VP.removeRecord([]), t: [] }); setConf({ rmLast: sn.last }); }); lexRedraw(); toast($t("rmBack.k1ndey")); }
-function toastUndo(msg, undo) {
-  toast(msg, 6000);
+function toastUndo(msg, undo, ms = 6000) {
+  toast(msg, ms);
   const t = $("#toast"); t.classList.add("act"); t.innerHTML = `<span>${esc(msg)}</span><b role="button" tabindex="0">${$t("toastUndo.k0stug")}`;
   $("b", t).onclick = () => { clearTimeout(toast.t); t.classList.remove("show", "act"); undo(); };
 }
@@ -4580,7 +4597,7 @@ function showStudy() {
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
   prefetchZh(sess.study[i + 1]);
-  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><button id="st-skipall" class="ghost bk-top" data-press="secondary"${last ? ` style="visibility:hidden" tabindex="-1"` : ""}>${IC_SKIPALL}${$t("showStudy.skipall")}</button><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "too-easy", false))}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n    </div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><button id="st-skipall" class="ghost bk-top" data-press="secondary"${last ? ` style="visibility:hidden" tabindex="-1"` : ""}>${IC_SKIPALL}${$t("showStudy.skipall")}</button><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, knownBtnHTML(w, "too-easy", false), { flip: true })}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n    </div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
@@ -4593,8 +4610,11 @@ function showStudy() {
   };
   if (slideIn) { $(".study-card").classList.add("in-" + slideIn); slideIn = ""; }
   $("#too-easy").onclick = () => {
+    const s0 = sess, q0 = sess.q.slice(), st0 = sess.study.slice(), si0 = sess.si, r0 = sess.res[w], back = knownSnap(w);
     sfx("click"); markKnown(w); sess.q = sess.q.filter(y => y.w !== w); sess.res[w] = "known"; saveSess(sess.book, sess);
-    toast($t("onclick.k0bqwr")); if (!sess.q.length) return finishSession(); showCard();
+    // 撤回：取消熟词，回到这张卡（创始人 2026-12-19）
+    knownUndo(() => { back(); if (sess !== s0) return; sess.q = q0; sess.study = st0; sess.si = si0; sess.phase = "study"; if (r0 === undefined) delete sess.res[w]; else sess.res[w] = r0; saveSess(sess.book, sess); if (inLearn(cardGen)) showCard(); });
+    if (!sess.q.length) return finishSession(); showCard();
   };
   bindVbBtn(w);
   renderSentList(w, null, () => inLearn(my), true);
@@ -4745,8 +4765,10 @@ function answered(x, g, objective, s, my, pick) {
     refreshNotes(); fillZh();
     { const sw = $("#reveal .say-w"); sw.onclick = () => say(x.w, false, sw); }
     $("#too-easy").onclick = () => {
+      const s0 = sess, q0 = sess.q.slice(), r0 = sess.res[x.w], back = knownSnap(x.w);
       sfx("click"); markKnown(x.w); sess.q = sess.q.filter(y => y.w !== x.w); sess.res[x.w] = "known"; saveSess(sess.book, sess);
-      toast($t("onclick.k0bqwr")); showCard();
+      knownUndo(() => { back(); if (sess !== s0) return; sess.q = q0; if (r0 === undefined) delete sess.res[x.w]; else sess.res[x.w] = r0; saveSess(sess.book, sess); });
+      showCard();
     };
     bindVbBtn(x.w);
     $("#next").onclick = () => { flyCard($("#reveal .word-card"), 1); quizIn = true; showCard(); };

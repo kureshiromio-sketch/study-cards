@@ -3149,7 +3149,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       return { rkTop: rk && Math.round(rk.top), rTop: Math.round(r.top), rBot: Math.round(r.bottom), end: Math.round((fb || w).bottom), wRight: Math.round(w.right), rLeft: Math.round(r.left), fs: parseFloat(getComputedStyle(document.querySelector('.wc-l > .say-w')).fontSize), wrap: document.querySelector('.wc-l > .say-w').classList.contains('wl-wrap'), kn: document.querySelector('.wc-r .b-kn')?.textContent, vb: document.querySelector('.wc-r .b-vb')?.textContent, knH: Math.round(kn?.height || 0), vbH: Math.round(vb.height), ph: !!document.querySelector('.word-card .ws-ph'), pdot: !!document.querySelector('.word-card .say-w .pdot, .word-card .s-txt .pdot'), n: document.querySelector('.famx-n')?.textContent, chips: [...document.querySelectorAll('.ety-chips .ec')].map(e => e.dataset.t + ':' + e.textContent) }; });
     await p.goto(BASE + '#/word/believe'); await p.waitForSelector('.wc-head'); await p.waitForTimeout(700);
     const g1 = await geo();
-    ok(`T158 ${theme} ${W} believe：词频在单词上面，右边整块顶对词频、底对同族词，按钮和单词不重叠`, Math.abs(g1.rTop - g1.rkTop) <= 2 && Math.abs(g1.rBot - g1.end) <= 2 && g1.wRight <= g1.rLeft && g1.fs === 38 && g1.kn === '认识' && g1.vb === '加入学习中' && g1.n === '6', JSON.stringify(g1));
+    ok(`T158 ${theme} ${W} believe：词频在单词上面，右边整块顶对词频、底对同族词，按钮和单词不重叠`, Math.abs(g1.rTop - g1.rkTop) <= 2 && Math.abs(g1.rBot - g1.end) <= 2 && g1.wRight <= g1.rLeft && g1.fs === 38 && g1.kn === '熟词' && g1.vb === '加入学习中' && g1.n === '6', JSON.stringify(g1));
     ok(`T158 ${theme} ${W} 没有音标和播放点；词根词源是一块块（前缀 be + 词根 lieve）`, !g1.ph && !g1.pdot && g1.chips.join(',') === 'pre:be,root:lieve', JSON.stringify(g1));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${theme}-${W}-believe.png` });
     await p.tap('.famx-btn'); await p.waitForTimeout(700);
@@ -3172,6 +3172,42 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const g3 = await geo();
     ok(`T158 ${theme} ${W} 短词（无词根块时）右边整块不被压扁：两排都至少 30px`, g3.knH >= 30 && g3.vbH >= 32 && Math.abs(g3.rBot - g3.end) <= 2, JSON.stringify(g3));
     ok(`T158 ${theme} ${W} 无页面报错`, p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
+  // T159 词根块下写意思、整体解释、熟词撤回、学习模式排版对调（创始人 2026-12-19）
+  { const notes = [item('wgn', 'wgn_en_believe', { root: 'be-（加强；使）+ lieve（相信）', ety: '来自古英语。', sum: '加强 + 相信 → 真心相信 → 相信', src: 'm', at: 1, v: 3, hl: 'zh-CN' }), item('wgn', 'wgn_en_agree', { root: 'a-（向）+ gree（喜欢、乐意）', ety: '来自古法语。', src: 'm', at: 1, v: 3, hl: 'zh-CN' })];
+    const { c, p } = await ctx({ items: base(notes, 2), settings: { showEty: true }, mobile: 393 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE + '#/word/believe'); await p.waitForSelector('.ety-chips'); await p.waitForTimeout(400);
+    const e1 = await p.evaluate(() => ({ ms: [...document.querySelectorAll('.ety-chips .ec-b')].map(b => b.querySelector('.ec').textContent + '/' + (b.querySelector('.ec-m')?.textContent || '')), sum: document.querySelector('.ety-sum')?.textContent || '', kn: document.querySelector('#w-known').textContent }));
+    ok('T159 词根块下面写意思（遇到「；」截断），下一行整体解释；按钮写「熟词」', e1.ms.join(',') === 'be/加强,lieve/相信' && e1.sum === '加强 + 相信 → 真心相信 → 相信' && e1.kn === '熟词', JSON.stringify(e1));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/词根块-意思.png` });
+    await p.goto(BASE + '#/word/agree'); await p.waitForSelector('.ety-chips'); await p.waitForTimeout(300);
+    const e2 = await p.evaluate(() => ({ ms: [...document.querySelectorAll('.ety-chips .ec-m')].map(x => x.textContent), sum: !!document.querySelector('.ety-sum') }));
+    ok('T159 没有整体解释数据就不显示那一行；「、」保留', e2.ms.join(',') === '向,喜欢、乐意' && !e2.sum, JSON.stringify(e2));
+    await p.tap('#w-known'); await p.waitForTimeout(300);
+    const t1 = await p.evaluate(() => ({ t: document.querySelector('#toast').textContent, act: document.querySelector('#toast').classList.contains('act'), on: document.querySelector('#w-known').classList.contains('is-on') }));
+    ok('T159 点「熟词」：变绿，底部「已标为熟词 撤回」', /已标为熟词/.test(t1.t) && /撤回/.test(t1.t) && t1.act && t1.on, JSON.stringify(t1));
+    await p.tap('#toast b'); await p.waitForTimeout(400);
+    const t2 = await p.evaluate(() => document.querySelector('#w-known').classList.contains('is-on'));
+    const pg = (await idbAll(p)).find(x => x.id === 'wgw_en_agree');
+    ok('T159 点撤回：恢复原状（原来没有进度记录就删掉）', !t2 && (!pg || pg.deleted), JSON.stringify(pg));
+    await p.tap('#w-known'); await p.waitForTimeout(4300);
+    ok('T159 撤回提示停 4 秒后消失', !(await p.evaluate(() => document.querySelector('#toast').classList.contains('show'))));
+    await p.tap('#w-known'); await p.waitForTimeout(300);
+    ok('T159 已是熟词再点 = 取消，不出撤回', !(await p.evaluate(() => /已标为熟词/.test(document.querySelector('#toast').textContent) && document.querySelector('#toast').classList.contains('show'))));
+    // 学习模式
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .wc-head.flip'); await p.waitForTimeout(800);
+    const L = await p.evaluate(() => { const q = s => document.querySelector('.study-card ' + s), R = s => q(s)?.getBoundingClientRect();
+      const secs = [...document.querySelectorAll('.study-card .wgrp > .wsec, .study-card .wgrp > .wnotes')].map(x => x.className.replace('wsec ', '').split(' ')[0]);
+      return { grpAbove: R('.wgrp').bottom <= R('.wc-head').top, secs, famAbove: !q('.famx-btn') || R('.famx-btn').bottom <= R('.say-w').top + 1, rkBelow: !q('.wc-rk') || R('.wc-rk').top >= R('.say-w').bottom - 1, vbAbove: R('.b-vb').bottom <= R('.b-kn').top, w: q('.say-w').textContent }; });
+    ok('T159 学习模式：小卡在上（例句 → 释义 → 词根词源 → 同族词），卡头在下；同族词在单词上、词频在下，「加入学习中」在上、「熟词」在下', L.grpAbove && L.secs[0] === 'ws-ex' && L.secs[1] === 'ws-mean' && L.famAbove && L.rkBelow && L.vbAbove, JSON.stringify(L));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习模式.png` });
+    await p.tap('#too-easy'); await p.waitForTimeout(500);
+    const w2 = await p.$eval('.study-card .say-w', x => x.textContent);
+    await p.tap('#toast b'); await p.waitForTimeout(600);
+    const w3 = await p.$eval('.study-card .say-w', x => x.textContent);
+    ok('T159 学习模式标熟词换下一张，撤回回到这张', w2 !== L.w && w3 === L.w, JSON.stringify({ a: L.w, b: w2, c: w3 }));
+    ok('T159 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
   // T156 单词卡两个按钮（学习中 / 单词本）和单独的单词本（收藏）
   { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' })], 1), mobile: 390 });
@@ -3207,7 +3243,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const wv = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), inRk: !!document.querySelector('.study-card .wc-r #w-known') }));
     await p.tap('#w-known'); await p.waitForTimeout(400);
     const kn = await p.$eval('#w-known', b => ({ t: b.textContent, on: b.classList.contains('is-on') }));
-    ok('T156 #/word 单词卡：两个按钮，「认识」在右上整块里，点了变已掌握（浅绿，读屏「取消已掌握」）', wv.vb2 && wv.inRk && kn.t === '认识' && kn.on, JSON.stringify({ wv, kn }));
+    ok('T156 #/word 单词卡：两个按钮，「认识」在右上整块里，点了变已掌握（浅绿，读屏「取消已掌握」）', wv.vb2 && wv.inRk && kn.t === '熟词' && kn.on, JSON.stringify({ wv, kn }));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词卡页.png` });
     ok('T156 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }

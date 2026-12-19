@@ -1190,8 +1190,6 @@ export default {
   "showQuiz.restudyQ": "确认再学一遍？",
   // wordgo.js:3096
   "onclick.k1589w": "取消",
-  // wordgo.js:3103
-  "onclick.k0bqwr": "已标记为已掌握",
   // wordgo.js:3156
   "showQuiz.k1iydh": "新词",
   // wordgo.js:3156
@@ -2518,12 +2516,6 @@ export default {
   "html.k1yfff": "循环",
   // wordgo.js:2275
   "L.k0m5ed": "随身听",
-  // wordgo.js:1429
-  "knownBtnHTML.k19e9g": "取消已掌握",
-  // wordgo.js:1429
-  "knownBtnHTML.k16goz": "标记为已掌握",
-  // wordgo.js:1429
-  "knownBtnHTML.k1bws9": "认识",
   // wordgo.js:3471
   "AFX_INFO.k11yad": "不；相反",
   // wordgo.js:3471
@@ -2700,4 +2692,12 @@ export default {
   "top.k17xk2": "收起同族词",
   // wordgo.js:3615
   "top.k1fmtz": "显示同族词",
+  // wordgo.js:1455
+  "knownBtnHTML.k13u5j": "取消熟词",
+  // wordgo.js:1455
+  "knownBtnHTML.k0u4ee": "标为熟词",
+  // wordgo.js:1455
+  "knownBtnHTML.k1amja": "熟词",
+  // wordgo.js:1457
+  "knownUndo.k002mh": "已标为熟词",
 };
