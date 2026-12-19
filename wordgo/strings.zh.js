@@ -1696,7 +1696,7 @@ export default {
   // wordgo.js:1866
   "onK.k06ff5": "挑战开始",
   // wordgo.js:1885
-  "chDetailView.k08fmt": "单词挑战",
+  "chDetailView.k08fmt": "学习计划",
   // wordgo.js:1894
   "chDetailView.k0biig": "第",
   // wordgo.js:1894
@@ -2052,13 +2052,9 @@ export default {
   // wordgo.js:1592
   "lab.k04gr6": "暂时休息",
   // wordgo.js:1594
-  "goDailySheet.k0kch9": "目标天数",
-  // wordgo.js:1594
   "goDailySheet.k0cj6a": "每日新词",
-  // wordgo.js:1594
-  "goDailySheet.k14ias": "目标生词量",
   // wordgo.js:1965
-  "chStartView.k08fmt": "单词挑战",
+  "chStartView.k08fmt": "学习计划",
   // wordgo.js:1970
   "draw.k0jrbz": "词",
   // wordgo.js:1970
@@ -2079,8 +2075,20 @@ export default {
   "draw.k02u9h": "第 {d} 天",
   // wordgo.js:1971
   "draw.k1ofj0": "第 {p}～{d} 天",
-  // wordgo.js:1970
-  "draw.k1ozw9": "{p}，不学新词，抽查一半学过的词",
+  "draw.rvMany": "{p}，每天抽查约 {n} 个词",
+  "draw.rvOne": "{p}，抽查 {n} 个学过的词",
+  "chStartView.lvK": "学习强度",
+  "chMk.n": "{w} 词 {d} 天",
+  "CH_LV.xlo": "轻度",
+  "CH_LV.lo": "中度",
+  "CH_LV.mid": "高度",
+  "CH_LV.hi": "重度",
+  "CH_LV.xhi": "超重度",
+  "CH_LV.xxhi": "奇迹",
+  "planPillHTML.on": "第 <b>{i}</b> / {d} 天",
+  "planPillHTML.off": "当前无计划",
+  "planPillHTML.aOn": "当前计划 第 {i} 天，共 {d} 天",
+  "planPillHTML.aOff": "当前无计划，选择计划",
   // wordgo.js:1970
   "draw.k0ogul": "<b>出结果</b>",
   // wordgo.js:1970

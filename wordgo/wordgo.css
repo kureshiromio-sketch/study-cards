@@ -2092,3 +2092,43 @@ html[data-theme="dark"] .famx-body { background: rgba(143,184,255,.06); }
 .afx-sheet .ui-sheet-body { padding-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .pop .fx-row, .afx-ex.afx-in { animation: none; } .famx-btn .famx-chev, .famx-body { transition: none; } }
 .wc-l > .ws-ph { font-size: 13px; color: var(--c-sub); margin: 0 0 2px; }
+/* 学习计划入口（他 12-19 18:31 试玩页定，规格 设计规格/学习计划入口/规格.md） */
+.ch-st .ich{gap:8px;margin-top:0}
+.ch-st .icd{padding:10px 12px 9px}
+.ch-st .iw{margin:0 0 5px}
+.ch-st .wn{font-size:26px}
+.ch-st .wb{margin:0 0 7px}
+.ch-st .idl{margin-top:6px}
+.ch-st .it{margin-top:8px}
+.ch-st .it.card,.ch-st .tl{padding-top:12px;padding-bottom:10px}
+.ch-st .ist{padding-bottom:9px}
+.ch-st .ist b{font-size:14px;line-height:19px}
+.ch-st .ist span{line-height:17px}
+.ch-st .ist::before{top:4px}.ch-st .ist::after{top:18px}
+.ch-st .ib{padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.gd-one .gd-col[data-k=days],.gd-one .gd-col[data-k=total]{display:none}
+.gd-one .gd-w3 .gd-col[data-k=daily]{flex:1 1 auto}
+/* 他 12-19 17:40：主页顶端中间的计划胶囊 */
+.est-card.ht2{position:relative}
+.ht2 .ht-plan{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent;position:absolute;left:50%;top:var(--hp-top,15px);transform:translateX(-50%);z-index:2;display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 9px 0 11px;border-radius:16px;background:var(--ht-glass);color:var(--ht-t);font-size:13px;font-weight:700;white-space:nowrap;transition:transform 80ms ease-out,background-color .18s}
+.ht2 .ht-plan:active{transform:translateX(-50%) scale(.95);background:var(--ht-glass-on)}
+.ht2 .ht-plan .hp-chev{opacity:.7;margin-left:-1px}
+.ht2 .ht-plan.off .hp-t{opacity:.85;font-weight:600}
+.ht2 .ht-plan .hp-t b{font-weight:800;font-variant-numeric:tabular-nums}
+
+
+/* 他 12-19 17:59：学习强度下拉 */
+.int-row{position:relative;display:flex;justify-content:flex-start;margin:0 0 8px;z-index:5}
+.int-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 12px;border:0;border-radius:16px;background:var(--card,#fff);color:var(--text);font:inherit;font-size:13px;box-shadow:0 1px 3px rgba(10,40,100,.08);cursor:pointer}
+.int-k{color:var(--muted)}.int-v{font-weight:700;color:var(--c-pri)}.int-cv{color:var(--muted);transition:transform .18s}
+.int-btn[aria-expanded="true"] .int-cv{transform:rotate(180deg)}
+.int-menu{position:absolute;left:0;top:38px;min-width:240px;padding:6px;border-radius:14px;background:var(--card,#fff);box-shadow:0 8px 28px rgba(10,40,100,.18);opacity:0;transform:translateY(-6px) scale(.97);transform-origin:20px 0;transition:opacity .18s,transform .18s}
+.int-menu.open{opacity:1;transform:none}
+.int-menu button{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:10px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.int-menu button b{font-size:14px}.int-menu button span{grid-row:2;font-size:12px;color:var(--muted)}
+.int-ok{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;color:var(--c-pri);visibility:hidden}
+.int-menu button[aria-selected="true"] .int-ok{visibility:visible}.int-menu button[aria-selected="true"]{background:rgba(30,120,255,.07)}
+html[data-theme="dark"] .int-btn,html[data-theme="dark"] .int-menu{background:#16233F}
+@media (prefers-reduced-motion:reduce){.int-menu,.int-cv{transition:none}}
+
+.ch-st .icd[hidden]{display:none}

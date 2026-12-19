@@ -1830,6 +1830,21 @@ function goRingHTML() {
   const cel = !inf && !rst && n >= d && readLS(goCelKey()).d !== goDayKey(); // 今天第一次达标：放一次完成动画
   return `<div data-press="ring" class="go-ring${inf ? " inf" : ""}${rst ? " rst" : ""}${!inf && !rst && n >= d ? " done" : ""}" role="button" tabindex="0" aria-label="${$t("goRingHTML.k1b9fz")}" data-cel="${cel ? 1 : ""}"><div class="c"><span class="infr"></span><span class="gl"></span><span class="rip"></span><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="tr" cx="38" cy="38" r="33"/><circle class="pg" cx="38" cy="38" r="33" style="stroke-dasharray:${GR_C.toFixed(1)};stroke-dashoffset:${(GR_C * (1 - (cel ? Math.max(0, (n - 1) / d) : f))).toFixed(1)};stroke:${cel ? "#FFC531" : col}${n || inf ? "" : ";opacity:0"}"/></svg><div class="n">${rst ? $t("goRingHTML.k1rn0z") : inf ? n : `${Math.min(n, d)}<small>/${d}</small>`}</div></div><div class="lb">${$t("goRingHTML.k1bhrd")}</div></div>`;
 }
+// 主页顶区正中的「学习计划」胶囊（他 12-19 18:31 试玩页定）：和左边语言圆钮上下居中对齐
+const IC_CAL = '<svg class="hp-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
+function planPillHTML() {
+  if (curLang !== "en") return "";
+  const c = chActive(), D = c && chDef(c.id), i = c ? Math.min(chIdx(c), D.d) : 0;
+  return `<button class="ht-plan${c ? "" : " off"}" id="ht-plan" type="button" aria-label="${c ? $t("planPillHTML.aOn", { i, d: D.d }) : $t("planPillHTML.aOff")}">${IC_CAL}<span class="hp-t">${c ? $t("planPillHTML.on", { i, d: D.d }) : $t("planPillHTML.off")}</span><svg class="hp-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+}
+function planPillBind() {
+  const b = $("#ht-plan"); if (!b) return;
+  b.onclick = () => { try { navigator.vibrate?.(8); } catch {} location.hash = chActive() ? "#/chal" : "#/chal/start/d7"; };
+  const place = () => { const l = $("#lang-btn"), card = b.offsetParent; if (!l || !card || !b.isConnected) return; const k = card.offsetWidth / (card.getBoundingClientRect().width || 1) || 1;
+    card.style.setProperty("--hp-top", Math.round((l.getBoundingClientRect().top - card.getBoundingClientRect().top + (l.offsetHeight - 32) / 2) * k) + "px"); };
+  place(); requestAnimationFrame(place); document.fonts?.ready.then(place);
+}
+addEventListener("resize", () => { const b = $("#ht-plan"); if (b) planPillBind(); });
 function goRingBind() {
   const r = $(".go-ring"); if (!r) return;
   const open = e => { e.stopPropagation(); if (r.dataset.ch) location.hash = "#/chal"; else goDailySheet(); };
@@ -1856,7 +1871,7 @@ const GW_TOT = [...gwRng(300, 1000, 50), ...gwRng(1100, 3000, 100), ...gwRng(320
 function goDailySheet() {
   const lab = (v, days) => days && v === 365 ? $t("lab.k0oj8u") : v === 0 ? $t("lab.k04gr6") : v === Infinity ? "∞" : String(v);
   const m = document.createElement("div"); m.className = "gd-mask";
-  m.innerHTML = `<div class="gd-sheet" role="dialog" aria-label="${$t("goDailySheet.k1b9fz")}"><div class="gd-bar"></div><div class="gd-t">${$t("goDailySheet.k1b9fz")}</div><div class="gd-h"><span>${$t("goDailySheet.k0kch9")}</span><span>${$t("goDailySheet.k0cj6a")}</span><span>${$t("goDailySheet.k14ias")}</span></div><div class="gd-w gd-w3"><div class="gd-band"></div><div class="gd-col" data-k="days"></div><div class="gd-col" data-k="daily"></div><div class="gd-col" data-k="total"></div></div>${chEntryHTML()}<button class="gd-ok">${$t("goDailySheet.k0r7xf")}</button></div>`;
+  m.innerHTML = `<div class="gd-sheet gd-one" role="dialog" aria-label="${$t("goDailySheet.k1b9fz")}"><div class="gd-bar"></div><div class="gd-h"><span>${$t("goDailySheet.k0cj6a")}</span></div><div class="gd-w gd-w3"><div class="gd-band"></div><div class="gd-col" data-k="days"></div><div class="gd-col" data-k="daily"></div><div class="gd-col" data-k="total"></div></div><button class="gd-ok">${$t("goDailySheet.k0r7xf")}</button></div>`;
   document.body.appendChild(m);
   const near = (vals, x) => { let b = 0; vals.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(vals[b] - x)) b = i; }); return b; };
   const nearT = x => x > 10000 ? GW_TOT.length - 1 : near(GW_TOT.slice(0, -1), x);
@@ -1896,7 +1911,6 @@ function goDailySheet() {
   const close = (v, popped) => { if (shut) return; shut = true; m.classList.remove("on"); setTimeout(() => m.remove(), 280); if (!popped) rel?.();
     if (v) { setConf(v); if (view.name === "home") homeView(view.gen); } };
   rel = trackSheet(() => close(null, true));
-  chEntryBind(m, close);
   m.onclick = e => { if (e.target === m) close(null); };
   $(".gd-ok", m).onclick = () => { sfx("click"); const d = GW_DAILY[WH.daily.i]; close({ goDaily: d === Infinity ? -1 : d, goDays: GW_DAYS[WH.days.i] }); };
 }
@@ -1925,12 +1939,27 @@ function goSetSheet() {
 // 学新词期间照单词go 现行做法出词（新词进学习中）；复习日不出新词，做到期复习 + 挑战抽查（倒计时四选一，抽挑战词的一半，每词只算第一次作答）。
 // min = 每天大约几分钟（设计师试玩页的估计），漏学卡按「每天约 N 分钟」显示补完后的时间
 const CH_LIST = [
-  { id: "d7", n: $t("CH_LIST.k1sc0l"), w: 300, d: 7, learn: 6, rvEnd: 7, daily: 50, min: 22, poem: [$t("CH_LIST.k1hqtg"), $t("CH_LIST.k0mtwz")] },
-  { id: "m1", n: $t("CH_LIST.k03gp1"), w: 1000, d: 30, learn: 25, rvEnd: 30, daily: 40, min: 18, poem: [$t("CH_LIST.k0fk2p"), $t("CH_LIST.k0ktzk")] },
-  { id: "d100", n: $t("CH_LIST.k0qber"), w: 3000, d: 100, learn: 86, rvEnd: 99, daily: 35, min: 22, poem: [$t("CH_LIST.k1ds71"), $t("CH_LIST.k1ucgw")] },
-  { id: "y1", n: $t("CH_LIST.k0dqh7"), w: 10000, d: 365, learn: 334, rvEnd: 364, daily: 30, min: 20, poem: [$t("CH_LIST.k0dqh7"), $t("CH_LIST.k0ovyi")] },
+  { id: "d7", n: $t("CH_LIST.k1sc0l"), w: 300, d: 7, learn: 6, rvEnd: 7, daily: 50, min: 63, poem: [$t("CH_LIST.k1hqtg"), $t("CH_LIST.k0mtwz")] },
+  { id: "m1", n: $t("CH_LIST.k03gp1"), w: 1000, d: 30, learn: 25, rvEnd: 30, daily: 40, min: 61, poem: [$t("CH_LIST.k0fk2p"), $t("CH_LIST.k0ktzk")] },
+  { id: "d100", n: $t("CH_LIST.k0qber"), w: 3000, d: 100, learn: 86, rvEnd: 99, daily: 35, min: 62, poem: [$t("CH_LIST.k1ds71"), $t("CH_LIST.k1ucgw")] },
+  { id: "y1", n: $t("CH_LIST.k0dqh7"), w: 10000, d: 365, learn: 334, rvEnd: 364, daily: 30, min: 57, poem: [$t("CH_LIST.k0dqh7"), $t("CH_LIST.k0ovyi")] },
 ];
-const chDef = id => CH_LIST.find(x => x.id === id);
+// 每天分钟数（他 12-19 18:22 定）：当天新词 × 60 秒 + 当天要复习的词 × 10 秒（学会后第 1、2、4、7、15、30 天，复习日再加抽查数），取整个计划每天的平均；显示时取整到 5（chMin）
+// 算法脚本 设计规格/学习计划入口/每天分钟数算法.py。其他档位的计划名先写「1,000 词 30 天」（他还没定）
+const chMk = (lv, id, w, d, learn, daily, min) => { const h = CH_LIST.find(x => x.d === d); return { id, lv, n: $t("chMk.n", { w: w.toLocaleString(), d }), w, d, learn, rvEnd: h.rvEnd, daily, min, poem: h.poem }; };
+CH_LIST.forEach(x => x.lv = "hi");
+const CH_LV = () => [["xlo", $t("CH_LV.xlo"), 10], ["lo", $t("CH_LV.lo"), 20], ["mid", $t("CH_LV.mid"), 40], ["hi", $t("CH_LV.hi"), 60], ["xhi", $t("CH_LV.xhi"), 120], ["xxhi", $t("CH_LV.xxhi"), 210]];
+const CH_PLANS = {
+  xlo: [chMk("xlo", "xl7", 50, 7, 6, 9, 11), chMk("xlo", "xl30", 150, 30, 25, 6, 9), chMk("xlo", "xl100", 500, 100, 86, 6, 10), chMk("xlo", "xl365", 1500, 365, 334, 5, 9)],
+  lo: [chMk("lo", "lo7", 100, 7, 6, 17, 21), chMk("lo", "lo30", 300, 30, 25, 12, 18), chMk("lo", "lo100", 1000, 100, 86, 12, 21), chMk("lo", "lo365", 3000, 365, 334, 9, 17)],
+  mid: [chMk("mid", "mi7", 200, 7, 6, 34, 42), chMk("mid", "mi30", 650, 30, 25, 26, 40), chMk("mid", "mi100", 2000, 100, 86, 24, 41), chMk("mid", "mi365", 6000, 365, 334, 18, 34)],
+  hi: CH_LIST,
+  xhi: [chMk("xhi", "xh7", 600, 7, 6, 100, 126), chMk("xhi", "xh30", 2000, 30, 25, 80, 122)],
+  xxhi: [chMk("xxhi", "xx7", 1000, 7, 6, 167, 210), chMk("xxhi", "xx30", 3500, 30, 25, 140, 214)],
+};
+const CH_ALL = Object.values(CH_PLANS).flat();
+const chMin = m => Math.max(5, Math.round(m / 5) * 5);
+const chDef = id => CH_ALL.find(x => x.id === id);
 const chKey = () => lsKey("wg_chal", curLang, ownerKey());
 const chDayN = k => { const [y, m, d] = String(k).split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
 function chLoad() { if (curLang !== "en") return null; const c = readLS(chKey()); return c.id && chDef(c.id) ? c : null; }
@@ -2020,7 +2049,7 @@ function chHome() {
   }
   if (c.miss > 0 && i <= D.learn && bar) {
     const el = document.createElement("div"); el.className = "card ch-miss";
-    el.innerHTML = `<div class="t">${$t("chHome.k12ysi", { n: c.miss })}</div><div class="mo">${[1, 3, 7].filter(n => n === 1 || n <= D.learn - i + 1).map(n => `<button data-n="${n}"${n === 3 ? ' class="rec"' : ""}><b>${n === 1 ? $t("chHome.k1aoxk") : $t("chHome.k0939s", { n })}</b><span>${$t("chHome.k16ddb", { m: Math.round(D.min * (D.daily + Math.ceil(c.miss / Math.max(1, Math.min(n, D.learn - i + 1)))) / D.daily) })}</span></button>`).join("")}</div>`;
+    el.innerHTML = `<div class="t">${$t("chHome.k12ysi", { n: c.miss })}</div><div class="mo">${[1, 3, 7].filter(n => n === 1 || n <= D.learn - i + 1).map(n => `<button data-n="${n}"${n === 3 ? ' class="rec"' : ""}><b>${n === 1 ? $t("chHome.k1aoxk") : $t("chHome.k0939s", { n })}</b><span>${$t("chHome.k16ddb", { m: chMin(D.min * (D.daily + Math.ceil(c.miss / Math.max(1, Math.min(n, D.learn - i + 1)))) / D.daily) })}</span></button>`).join("")}</div>`;
     bar.after(el);
     el.onclick = e => { const b = e.target.closest("button[data-n]"); if (!b) return; try { navigator.vibrate?.(10); } catch {} const k = chSpread(chLoad(), +b.dataset.n); el.classList.add("gone"); toast(k === 1 ? $t("onclick.k1d5vw") : $t("onclick.k0niil", { k })); setTimeout(() => { if (view.name === "home") homeView(view.gen); }, 380); };
   }
@@ -2061,16 +2090,33 @@ function chDots(c, on) { // 每个点 = 一天：学新词蓝、复习日黄、�
     h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(d / 2).toFixed(2)}" fill="${on ? col : "var(--st-off)"}"${on ? ` style="animation-delay:${Math.round(i / n * 700)}ms"` : ""}/>`; }
   return `<svg class="dg${on ? " on" : ""}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${h}</svg>`;
 }
+// 介绍页换卡音（他 12-19 17:26 试玩页选 B 木质轻点）：1320Hz + 2.76 倍泛音（0.25），4ms 起、45ms 落，先过 450Hz 高通；音量跟设置，后台不出声
+function chCardSnd() {
+  try {
+    if (document.hidden) return; const vol = (settings.soundVolume ?? 30) / 30, AC = window.AudioContext || window.webkitAudioContext; if (!vol || !AC) return;
+    audioCtx ||= new AC();
+    const run = () => { const c = audioCtx, t = c.currentTime, out = c.createGain(), hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 450; out.gain.value = vol; hp.connect(out); out.connect(c.destination);
+      [[1320, 1], [1320 * 2.76, 0.25]].forEach(([fr, a]) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = fr; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08 * a, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045); o.connect(g); g.connect(hp); o.start(t); o.stop(t + 0.055); }); };
+    if (audioCtx.state === "suspended") audioCtx.resume().then(run).catch(() => {}); else run();
+  } catch {}
+}
 function chStartView(id) {
   setTop("#/", $t("chStartView.k08fmt")); setTab("home");
   if (curLang !== "en" || chActive()) { replaceHash("#/"); return; }
   document.body.classList.add("studying"); // 和设计稿一样不显示底部页签
-  let cur = Math.max(0, CH_LIST.findIndex(x => x.id === id));
-  const draw = roll => {
-    const D = CH_LIST[cur];
-    V().innerHTML = `<div class="ch-det ch-st"><div class="ich">${CH_LIST.map((x, i) => `<div class="icd${i === cur ? " on" : ""}" role="button" tabindex="0" data-i="${i}"><b>${esc(x.n)}</b><div class="iw"><span class="wn" data-n="${x.w}">${(roll && i === cur && !reduceMotion() ? 0 : x.w).toLocaleString()}</span><span class="wu">${$t("draw.k0jrbz")}</span></div><div class="wb"><i style="width:${Math.max(4, x.w / 100)}%"></i></div>${chDots(x, i === cur)}<div class="idl"><span>${$t("draw.k0iunu", { d: x.d })}</span>${$t("draw.k0ipcu", { min: x.min })}</div></div>`).join("")}</div>\n      <div class="card tl it"><div class="t">${esc(D.n)}</div><div class="itl"><div class="ist" style="--c:#7CBCFF">${$t("draw.k0im5h")}<span>${$t("draw.k1yeuq", { p: D.learn === 1 ? $t("draw.k0oqzw") : $t("draw.k1pi44", { learn: D.learn }), daily: D.daily })}</span></div><div class="ist" style="--c:#FFC531">${$t("draw.k0hu34")}<span>${$t("draw.k1ozw9", { p: D.learn + 1 === D.d ? $t("draw.k02u9h", { d: D.d }) : $t("draw.k1ofj0", { p: D.learn + 1, d: D.d }) })}</span></div><div class="ist" style="--c:#2BD18A">${$t("draw.k0ogul")}<span>${$t("draw.k0zzsp", { d: D.d })}</span></div></div></div>\n      <div class="ib"><button class="big" id="ch-go">${$t("draw.k1vqgy")}</button></div></div>`;
-    $$(".icd").forEach(e => { e.onclick = () => { const i = +e.dataset.i; if (i === cur) return; cur = i; try { navigator.vibrate?.(8); } catch {} draw(true); }; e.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); e.click(); } }; });
-    $("#ch-go").onclick = () => { sfx("click"); chStart(CH_LIST[cur].id); toast($t("onK.k06ff5")); goHome(); };
+  const d0 = chDef(id); let lv = d0?.lv || "hi", L = CH_PLANS[lv], cur = Math.max(0, L.findIndex(x => x.id === id));
+  const draw = (roll, menu) => {
+    const D = L[cur], LVS = CH_LV(), lt = LVS.find(x => x[0] === lv);
+    V().innerHTML = `<div class="ch-det ch-st"><div class="int-row"><button class="int-btn" id="int-btn" type="button" data-press="secondary" aria-haspopup="listbox" aria-expanded="${menu ? "true" : "false"}"><span class="int-k">${$t("chStartView.lvK")}</span><span class="int-v">${esc(lt[1])}</span><svg class="int-cv" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="int-menu${menu ? " open" : ""}" id="int-menu" role="listbox"${menu ? "" : " hidden"}>${LVS.map(([k, t, m]) => `<button type="button" role="option" data-lv="${k}" aria-selected="${k === lv}"><b>${esc(t)}</b><span>${$t("chHome.k16ddb", { m })}</span><i class="int-ok" aria-hidden="true">✓</i></button>`).join("")}</div></div><div class="ich">${L.map((x, i) => `<div class="icd${i === cur ? " on" : ""}" role="button" tabindex="0" data-i="${i}"><div class="iw"><span class="wn" data-n="${x.w}">${(roll && i === cur && !reduceMotion() ? 0 : x.w).toLocaleString()}</span><span class="wu">${$t("draw.k0jrbz")}</span></div><div class="wb"><i style="width:${Math.max(4, x.w / 100)}%"></i></div>${chDots(x, i === cur)}<div class="idl"><span>${$t("draw.k0iunu", { d: x.d })}</span>${$t("draw.k0ipcu", { min: chMin(x.min) })}</div></div>`).join("")}</div>\n      <div class="card tl it"><div class="itl"><div class="ist" style="--c:#7CBCFF">${$t("draw.k0im5h")}<span>${$t("draw.k1yeuq", { p: D.learn === 1 ? $t("draw.k0oqzw") : $t("draw.k1pi44", { learn: D.learn }), daily: D.daily })}</span></div><div class="ist" style="--c:#FFC531">${$t("draw.k0hu34")}<span>${D.d - D.learn > 1 ? $t("draw.rvMany", { p: $t("draw.k1ofj0", { p: D.learn + 1, d: D.d }), n: Math.ceil(D.w / 2 / (D.d - D.learn)) }) : $t("draw.rvOne", { p: D.learn + 1 === D.d ? $t("draw.k02u9h", { d: D.d }) : $t("draw.k1ofj0", { p: D.learn + 1, d: D.d }), n: Math.ceil(D.w / 2).toLocaleString() })}</span></div><div class="ist" style="--c:#2BD18A">${$t("draw.k0ogul")}<span>${$t("draw.k0zzsp", { d: D.d })}</span></div></div></div>\n      <div class="ib"><button class="big" id="ch-go">${$t("draw.k1vqgy")}</button></div></div>`;
+    $$(".icd").forEach(e => { e.onclick = () => { const i = +e.dataset.i; if (i === cur) return; cur = i; try { navigator.vibrate?.(8); } catch {} chCardSnd(); draw(true); }; e.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); e.click(); } }; });
+    $("#ch-go").onclick = () => { sfx("click"); chStart(L[cur].id); toast($t("onK.k06ff5")); goHome(); };
+    // 学习强度下拉：点按钮展开 / 收起，点一档换卡片数字（只有两张卡的档位，原来选第 3、4 张的改选最后一张），点别处收起
+    const btn = $("#int-btn"), mn = $("#int-menu");
+    const shut = () => { if (mn.hidden) return; mn.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); setTimeout(() => { if (!mn.classList.contains("open")) mn.hidden = true; }, 180); };
+    btn.onclick = e => { e.stopPropagation(); if (!mn.hidden && mn.classList.contains("open")) return shut(); mn.hidden = false; void mn.offsetWidth; mn.classList.add("open"); btn.setAttribute("aria-expanded", "true"); };
+    mn.onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; e.stopPropagation(); if (b.dataset.lv === lv) return shut();
+      try { navigator.vibrate?.(8); } catch {} chCardSnd(); lv = b.dataset.lv; L = CH_PLANS[lv]; if (cur >= L.length) cur = L.length - 1; draw(true); };
+    V().onclick = e => { if (!e.target.closest(".int-row")) shut(); };
     const el = $(".icd.on .wn");
     if (roll && el && !reduceMotion()) { const n = +el.dataset.n, t0 = performance.now(), f = t => { if (!el.isConnected) return; const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
   };
@@ -2311,14 +2357,14 @@ async function homeView(g) {
   const sV = loadSess(VBK);
   const vbN = vbOn() ? vbLearnWords().length : 0;
   const canNew = newLeft > 0 && st.left > 0;
-  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${searchBarHTML()}\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goStop() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goStop()}"><span class="go-set${goProbing() ? " gs-off" : ""}" id="go-set" role="button" tabindex="0" aria-disabled="${goProbing()}" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: roundLabel(c.round) })}">${roundLabel(c.round)}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
+  V().innerHTML = `\n    <div class="card est-card ht2">${langBtnTop()}${planPillHTML()}<img class="est-mascot" src="icons/dog/mascot.svg" alt="">${searchBarHTML()}\n      <div class="ht-box${t?.bands?.length || t?.v === 3 ? `" role="button" tabindex="0" data-list="vocab` : ""}"><div class="ht-l"><div class="est"><span>${$t("homeView.k191z2")}</span>${t?.bands?.length || t?.v === 3 ? "<b>" : !t ? `<b class="est-none">` : "<b>"}${!t ? $t("homeView.k1gtge") : rangeOnly(t) && t.lo != null ? `${t.lo.toLocaleString()}–${t.hi.toLocaleString()}` : t.est.toLocaleString()}</b></div>\n      <div class="small ht-meta ht-lrn">${$t("homeView.k0ioe8", { p: learnedCount().toLocaleString() })}</div></div>${goRingHTML()}\n</div></div>\n    <div id="go-go" class="go-main${goStop() ? " off" : ""}" role="button" tabindex="0" aria-disabled="${goStop()}"><span class="go-set${goProbing() ? " gs-off" : ""}" id="go-set" role="button" tabindex="0" aria-disabled="${goProbing()}" aria-label="${$t("homeView.k1dof0")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><span class="go-tx">${$t("homeView.k0obf3")}</span><span class="go-ic">GO</span></div>\n    <div class="card go-card vb-card">\n      <div class="stats big-stats"><span class="stat-btn due" role="button" tabindex="0" data-list="due">${$t("homeView.k0bvtx", { due: reviewingWords().length })}</span><span class="stat-btn" role="button" tabindex="0" id="vb-open" data-list="vb">${$t("homeView.k1yzy1", { vbN })}</span></div>\n      <div class="stats big-stats round-line"><span class="rd-lbl">${$t("homeView.k0gy2z")}</span><button id="round-edit" class="rd-chip" aria-label="${$t("homeView.k0mc19", { round: roundLabel(c.round) })}">${roundLabel(c.round)}${ICON_PEN}</button></div>\n      <button id="go-learn" class="big" ${sV || tc.due || vbN ? "" : "disabled"}>${$t("homeView.k0p447")}</button>\n    </div>${none ? `\n    <div class="card book-card bk-none" role="button" tabindex="0" id="bk-none"><span>${$t("homeView.k0m2bg")}</span>${ICON_DOWN}</div>` : `\n    <div class="card book-card">\n      <div class="book-head bk2">${bkCoversHTML(b)}<button class="bk-down" id="bk-change" aria-label="${$t("homeView.k0t3v0")}">${ICON_DOWN}</button><span class="grow"></span><button class="bk-learn2" id="bk-learn">${ICON_BOOK}${$t("homeView.k1tbv7")}</button></div>\n      <div class="progress"><div style="width:${st.total ? (st.mastered / st.total * 100).toFixed(1) : 0}%"></div><div class="lrn" style="width:${st.total ? (st.learning / st.total * 100).toFixed(1) : 0}%"></div></div>\n      <div class="stats"><span class="stat-btn" role="button" tabindex="0" data-list="total">${$t("homeView.k15d0j", { total: st.total })}</span><span class="stat-btn" role="button" tabindex="0" data-list="learning">${$t("homeView.k04c2m", { learning: st.learning })}</span><span class="stat-btn" role="button" tabindex="0" data-list="mastered">${$t("homeView.k0yfeo", { mastered: st.mastered })}</span><span class="stat-btn" role="button" tabindex="0" data-list="left">${$t("homeView.k0mct1", { p: st.left + st.skip })}</span>${st.removed ? `<span>${$t("homeView.k06559", { removed: st.removed })}</span>` : ""}</div>\n    </div>`}`;
   $("#go-learn").onclick = () => { location.hash = "#/learn/vb"; }; // 学习中卡：学「学习中」里的词（单词go 做错的词等）+ 到期复习
   if (none) { const el = $("#bk-none"); el.onclick = () => { location.hash = "#/lex"; }; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.onclick(); } }; }
   else $("#bk-learn").onclick = () => { location.hash = "#/learn"; };       // 词库卡：和原来的「继续学习」一样，从词库学
   bindLangBtn(); htPress($("#lang-btn"));
   $("#go-go").onclick = e => { if (e.target.closest("#go-set")) { e.stopPropagation(); if (goProbing()) return; sfx("click"); goSetSheet(); return; } if (goStop()) return; location.hash = "#/go"; };
   $("#go-go").onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.id === "go-go") { e.preventDefault(); if (!goStop()) location.hash = "#/go"; } };
-  goRingBind(); bindSearchBar();
+  goRingBind(); bindSearchBar(); planPillBind();
   if (chHome()) return;
   { const tx = $("#go-go .go-tx"); if (tx && !pbDoneHome()) tx.textContent = $t("homeView.k03o5u"); } // 第一次摸底做完前横条叫「摸底测试」（创始人 2026-12-18 10:39）
   homeIntroCheck();
