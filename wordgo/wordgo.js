@@ -2538,7 +2538,11 @@ function openListSheet(kind, bookId) {
     const rb = e.target.closest("[data-rb]"); if (rb) { const x = remBands().find(y => y.i === +rb.dataset.rb); if (x) { const c0 = store.ctx(); inCtx(c0, () => restoreWords(bookId, x.ws)); toast($t("onclick.k0ur91")); redraw(); } return; }
     if (isVb) { if (e.target.closest(".go-x")) return; // × 的点按在 pointerup 里处理
       disarmSw(); const r = e.target.closest(".lrow"); if (!r || r.dataset.swiped) return;
-      if (e.target.closest(".vb-wc")) { const w = r.dataset.w; say(w, false, $(".vb-w", r)); return; } }
+    }
+    // 学习中、复习中：点单词开底部单词卡，叠在清单上，关掉回清单（创始人 2026-12-19）
+    if ((isVb || kind === "due") && e.target.closest(".vb-wc")) { const r = e.target.closest(".lrow"), w = r.dataset.w;
+      const tk = document.createElement("span"); tk.dataset.k = w; tk.textContent = w;
+      openWordSheet(tk, null, { stack: true, onClose: () => { if (m.isConnected && !m.classList.contains("wsheet-mask-out") && !homeListWords(kind, bookId).includes(w)) redraw(); } }); return; } // 卡上移出了学习中就重画
     const act = e.target.closest(".ls-act");
     if (act) { const w = act.closest(".lrow").dataset.w, acts = wordActs(w, bookId), c0 = store.ctx();
       menuPick(`${w}  ${shortMean(entry(w))}`, acts.map(a => a[0])).then(i => { if (i < 0 || !m.isConnected) return; inCtx(c0, () => acts[i][1]()); if (acts[i][0] !== $t("wordActs.k1g89t")) { toast($t("onclick.k0smvw")); redraw(); } });
@@ -3904,8 +3908,8 @@ function bindLongPress(txt) {
   txt.addEventListener("contextmenu", e => e.preventDefault());
 }
 let closeSheet = null;
-function openWordSheet(tk, guard, so = {}) { // so.onClose：关掉后调用
-  closeBoxes();
+function openWordSheet(tk, guard, so = {}) { // so.onClose：关掉后调用；so.stack：叠在已打开的弹层上，不关它
+  const under = so.stack ? closeSheet : null; if (!so.stack) closeBoxes();
   $$(".tk.sel").forEach(x => x.classList.remove("sel")); tk.classList.add("sel");
   const raw = tk.dataset.b || tk.textContent.replace(/’/g, "'"); let w = tk.dataset.k || toWord(raw);
   if (curLang === "en" && !(w && dict.byWord.has(w))) { const b = C.tokens(raw)[0]?.base; if (b && b !== raw) w = toWord(b) || w; } // 缩写（It's、Don't、won't）查去掉缩写后的词（R55-15）
@@ -3919,7 +3923,7 @@ function openWordSheet(tk, guard, so = {}) { // so.onClose：关掉后调用
   const done = popped => { if (!m.isConnected || m.classList.contains("wsheet-mask-out")) return;
     const sh = $(".wsheet", m); m.className = "wsheet-mask-out"; if (sh) sh.className = "wsheet-out"; m.onclick = null;
     if (reduceMotion()) m.remove(); else setTimeout(() => m.remove(), 260);
-    openBoxes.delete(done); if (closeSheet === done) closeSheet = null; tk.classList.remove("sel"); if (popped !== true) rel?.(); so.onClose?.(); };
+    openBoxes.delete(done); if (closeSheet === done) closeSheet = under && openBoxes.has(under) ? under : null; tk.classList.remove("sel"); if (popped !== true) rel?.(); so.onClose?.(); };
   openBoxes.add(done); closeSheet = done;
   m.onclick = e => { if (e.target === m && !guard?.blocks(e)) done(); }; // 松手带出的点击落在遮罩上，不算点遮罩关闭
   // 查看完整卡片：用卡片页换掉弹层那条记录，卡片页返回直接回到原页面
