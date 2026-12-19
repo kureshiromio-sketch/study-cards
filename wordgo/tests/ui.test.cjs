@@ -2996,91 +2996,129 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T150 换成英国后打开单词go：读英国题库，摸底从头来（alog 清空、phase 不是 edge），已出过的词记录保留', got.includes('en-families.uk.json') && g.freq === 'uk' && g.phase !== 'edge' && !g.alog.length && g.seen.make === 1 && recsAvg === 'avg', JSON.stringify({ got, phase: g.phase, alog: g.alog.length, freq: g.freq, seen: g.seen, gno: g.gno, recsAvg }));
     ok('T150 单词go 没有脚本错误', !p.errors.length, p.errors.join(' | '));
     await c.close(); }
-  // T152 查单词（主页搜索栏 → 全屏搜索层 → 单词卡）
+  // T154 查单词（主页搜索栏 → 全屏搜索层 → 单词卡）
   for (const theme of ['light', 'dark']) {
     const { c, p } = await ctx({ items: base() }); await p.emulateMedia({ colorScheme: theme }); await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID); // 不弹主页介绍
     await p.goto(BASE); await p.waitForSelector('#ht-search');
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/主页-${theme}.png` });
     await p.click('#ht-search'); await p.waitForSelector('.wsl #wsl-q');
     const foc = await p.evaluate(() => document.activeElement?.id);
-    ok(`T152 ${theme} 点搜索栏打开搜索层并聚焦输入框`, foc === 'wsl-q', foc);
+    ok(`T154 ${theme} 点搜索栏打开搜索层并聚焦输入框`, foc === 'wsl-q', foc);
     await p.fill('#wsl-q', 'went'); await p.waitForSelector('.wsl-row');
     const r1 = await p.$$eval('.wsl-row', rs => rs.map(r => r.dataset.k));
-    ok(`T152 ${theme} 输入变形词 went 第一条是 go`, r1[0] === 'go', r1.join(','));
+    ok(`T154 ${theme} 输入变形词 went 第一条是 go`, r1[0] === 'go', r1.join(','));
     await p.fill('#wsl-q', 'appl'); await p.waitForTimeout(150);
     const r2 = await p.$$eval('.wsl-row', rs => rs.map(r => [r.dataset.k, r.querySelector('.wsl-m').textContent]));
-    ok(`T152 ${theme} 输入开头 appl 立即出候选（最多 8 条，含 apple），停 0.4 秒前不展开`, r2.length > 0 && r2.length <= 8 && r2.some(x => x[0] === 'apple') && !(await p.$('.wsl-card')), JSON.stringify(r2.slice(0, 3)));
+    ok(`T154 ${theme} 输入开头 appl 立即出候选（最多 8 条，含 apple），停 0.4 秒前不展开`, r2.length > 0 && r2.length <= 8 && r2.some(x => x[0] === 'apple') && !(await p.$('.wsl-card')), JSON.stringify(r2.slice(0, 3)));
     await p.waitForSelector('.wsl-card .all-sents', { timeout: 3000 }).catch(() => {});
     const order = () => p.$$eval('.wsl-list [data-k]', els => els.map(e => (e.classList.contains('wsl-card') ? '*' : '') + e.dataset.k));
     const o1 = await order();
-    ok(`T152 ${theme} 停止输入后第一条展开成完整单词卡（含例句区），其余一行一行`, o1[0] === '*apply' && o1.filter(x => x[0] === '*').length === 1 && o1.length === 8 && !!(await p.$('.wsl-card .all-sents')), o1.join(','));
+    ok(`T154 ${theme} 停止输入后第一条展开成完整单词卡（含例句区），其余一行一行`, o1[0] === '*apply' && o1.filter(x => x[0] === '*').length === 1 && o1.length === 8 && !!(await p.$('.wsl-card .all-sents')), o1.join(','));
     if (process.env.SHOT) { await p.waitForTimeout(800); await p.screenshot({ path: `${process.env.SHOT}/搜索层-首条展开-${theme}.png` }); }
     const w4 = o1[3];
     await p.click(`.wsl-row[data-k="${w4}"]`); await p.waitForTimeout(110);
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/搜索层-动画中间-${theme}.png` });
     await p.waitForTimeout(500);
     const o2 = await order();
-    ok(`T152 ${theme} 点第 4 条：原来那张收起，第 4 条原地展开，顺序不变、只有一张卡`, o2.join(',') === o1.map((x, i) => i === 3 ? '*' + x : x.replace('*', '')).join(',') && (await p.$$('.wsl-grp')).length === 2 && !(await p.$('.wsl-closing')), o2.join(','));
+    ok(`T154 ${theme} 点第 4 条：原来那张收起，第 4 条原地展开，顺序不变、只有一张卡`, o2.join(',') === o1.map((x, i) => i === 3 ? '*' + x : x.replace('*', '')).join(',') && (await p.$$('.wsl-grp')).length === 2 && !(await p.$('.wsl-closing')), o2.join(','));
     if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: `${process.env.SHOT}/搜索层-点第4条-${theme}.png` }); }
     await p.click('.wsl-card .wline', { timeout: 2000 }).catch(() => p.click('.wsl-card'));
     await p.waitForTimeout(350);
-    ok(`T152 ${theme} 点已展开的卡本身不收起`, (await order()).join(',') === o2.join(','));
+    ok(`T154 ${theme} 点已展开的卡本身不收起`, (await order()).join(',') === o2.join(','));
     await p.fill('#wsl-q', 'zzqqxx'); await p.waitForTimeout(200);
     const none = await p.$eval('.wsl-list', l => l.textContent);
-    ok(`T152 ${theme} 查不到写「没有找到」`, none.trim() === '没有找到', none);
+    ok(`T154 ${theme} 查不到写「没有找到」`, none.trim() === '没有找到', none);
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/搜索层-没结果-${theme}.png` });
     await p.click('.wsl-x'); const cl = await p.evaluate(() => ({ q: document.querySelector('#wsl-q').value, f: document.activeElement?.id, rows: document.querySelector('.wsl-list').children.length }));
-    ok(`T152 ${theme} 清除按钮清空、不失焦、列表空`, cl.q === '' && cl.f === 'wsl-q' && cl.rows === 0, JSON.stringify(cl));
+    ok(`T154 ${theme} 清除按钮清空、不失焦、列表空`, cl.q === '' && cl.f === 'wsl-q' && cl.rows === 0, JSON.stringify(cl));
     await p.goBack(); await p.waitForTimeout(500);
     const back2 = await p.evaluate(() => ({ wsl: !!document.querySelector('.wsl'), home: !!document.querySelector('#ht-search') }));
-    ok(`T152 ${theme} 再返回关掉搜索层回主页`, !back2.wsl && back2.home, JSON.stringify(back2));
-    ok(`T152 ${theme} 无页面报错`, p.errors.length === 0, p.errors.join(' | '));
+    ok(`T154 ${theme} 再返回关掉搜索层回主页`, !back2.wsl && back2.home, JSON.stringify(back2));
+    ok(`T154 ${theme} 无页面报错`, p.errors.length === 0, p.errors.join(' | '));
     await c.close();
   }
-  // T152 日语、韩语：汉字、假名读音、片假名、韩文都能查
+  // T154 日语、韩语：汉字、假名读音、片假名、韩文都能查
   { const { c, p } = await ctx({ items: base([item('wgt', 'wgt_ja', wgt(3000)), item('wgt', 'wgt_ko', wgt(3000))], 1) });
     const q = async s => { await p.fill('#wsl-q', s); await p.waitForTimeout(250); return p.$$eval('.wsl-row', rs => rs.map(r => r.dataset.k)); };
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ja'));
     await p.goto(BASE); await p.waitForSelector('#ht-search'); await p.click('#ht-search'); await p.waitForSelector('#wsl-q');
     const j1 = await q('思う'), j2 = await q('おもう'), j3 = await q('おも'), j4 = await q('コーヒー');
-    ok('T152 日语：汉字「思う」、假名「おもう」第一条都是 思う|おもう；「おも」开头有候选；片假名「コーヒー」能查到', j1[0] === '思う|おもう' && j2[0] === '思う|おもう' && j3.length === 8 && j3.includes('思う|おもう') && j4.length > 0, JSON.stringify({ j1: j1[0], j2: j2[0], j3: j3.slice(0, 3), j4: j4.slice(0, 2) }));
+    ok('T154 日语：汉字「思う」、假名「おもう」第一条都是 思う|おもう；「おも」开头有候选；片假名「コーヒー」能查到', j1[0] === '思う|おもう' && j2[0] === '思う|おもう' && j3.length === 8 && j3.includes('思う|おもう') && j4.length > 0, JSON.stringify({ j1: j1[0], j2: j2[0], j3: j3.slice(0, 3), j4: j4.slice(0, 2) }));
     if (process.env.SHOT) { await q('おも'); await p.screenshot({ path: `${process.env.SHOT}/搜索层-日语.png` }); }
     await p.goto(BASE + 'tests/blank.html'); await p.evaluate(() => localStorage.setItem('wg_lang', 'ko'));
     await p.goto(BASE); await p.waitForSelector('#ht-search'); await p.click('#ht-search'); await p.waitForSelector('#wsl-q');
     const k1 = await q('학교'), k2 = await q('학');
-    ok('T152 韩语：「학교」第一条是 학교，「학」开头有候选', /^학교(#|$)/.test(k1[0] || '') && k2.length === 8, JSON.stringify({ k1: k1.slice(0, 2), k2: k2.slice(0, 3) }));
-    ok('T152 日韩 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    ok('T154 韩语：「학교」第一条是 학교，「학」开头有候选', /^학교(#|$)/.test(k1[0] || '') && k2.length === 8, JSON.stringify({ k1: k1.slice(0, 2), k2: k2.slice(0, 3) }));
+    ok('T154 日韩 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
-  // T153 学习中清单（主页「学习中 N」）：浓缩释义、词频名次；点单词读音；左滑两次移出；单词本页同样显示浓缩释义和词频
+  // T155 学习中清单（主页「学习中 N」）：浓缩释义、词频名次；点单词读音；左滑两次移出；单词本页同样显示浓缩释义和词频
   { const vc = (w, i) => item('card', 'vocab_' + w, { type: 'flash', q: w, a: 'x', deckId: 'vocabulary-book', order: i });
-    const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vc('apply', 1), vc('tacit', 2), vc('jolly', 3)], 1), mobile: 390 });
+    const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' }), vc('apply', 1), vc('tacit', 2), vc('jolly', 3), item('wgb', 'wgb_en_apply', { w: 'apply', at: 2 }), item('wgb', 'wgb_en_tacit', { w: 'tacit', at: 1 })], 1), mobile: 390 });
     await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
     await p.goto(BASE); await p.waitForSelector('#vb-open');
     await p.evaluate(() => { window.__said = []; speechSynthesis.speak = u => { window.__said.push(u.text); }; });
     await p.click('#vb-open'); await p.waitForSelector('.lsheet .go-sw'); await p.waitForTimeout(800);
     const rows = await p.$$eval('.lsheet .lrow', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent, dots: !!r.querySelector('.ls-act'), x: !!r.querySelector('.go-x') })));
-    ok('T153 学习中清单：每行有词频名次和浓缩释义，没有「⋯」，右边是 ×', rows.length === 3 && rows.every(r => /^第 [\d,]+ 位$/.test(r.rk) && r.m && !r.dots && r.x) && rows.find(r => r.w === 'tacit').m === 'adj. 心照不宣的', JSON.stringify(rows));
+    ok('T155 学习中清单：每行有词频名次和浓缩释义，没有「⋯」，右边是 ×', rows.length === 3 && rows.every(r => /第 [\d,]+ 位$/.test(r.rk) && r.m && !r.dots && r.x) && rows.find(r => r.w === 'tacit').m === 'adj. 心照不宣的', JSON.stringify(rows));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单.png` });
     await p.tap('.lsheet .lrow[data-w="tacit"] .vb-w'); await p.waitForTimeout(300);
     const said = await p.evaluate(() => window.__said);
     const open = await p.$eval('.lsheet .lrow[data-w="tacit"]', r => r.classList.contains('open'));
-    ok('T153 点单词本身读音（不展开释义）', said.includes('tacit') && !open, JSON.stringify({ said, open }));
+    ok('T155 点单词本身读音（不展开释义）', said.includes('tacit') && !open, JSON.stringify({ said, open }));
     const sw = async (w, dx, steps, ms) => { const b = await (await p.$(`.lsheet .lrow[data-w="${w}"]`)).boundingBox(); const y = b.y + b.height / 2, x0 = b.x + b.width * 0.7;
       const cdp = await c.newCDPSession(p); const t = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       await t('touchStart', x0); for (let i = 1; i <= steps; i++) { await t('touchMove', x0 + dx * i / steps); await p.waitForTimeout(ms); } await t('touchEnd'); };
     await sw('jolly', -70, 7, 16); await p.waitForTimeout(400);
     const armed = await p.$eval('.lsheet .lrow[data-w="jolly"]', r => r.classList.contains('armed'));
-    ok('T153 第一次左滑：出现红色方框 ×，词还在', armed && (await p.$$('.lsheet .lrow')).length === 3, String(armed));
+    ok('T155 第一次左滑：出现红色方框 ×，词还在', armed && (await p.$$('.lsheet .lrow')).length === 3, String(armed));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单-左滑一次.png` });
     await sw('jolly', -160, 4, 8); await p.waitForTimeout(800);
     const left = await p.$$eval('.lsheet .lrow', rs => rs.map(r => r.dataset.w));
     const inVb = (await idbAll(p)).filter(x => x.kind === 'card' && !x.deleted && x.data.deckId === 'vocabulary-book').map(x => x.data.q);
-    ok('T153 第二次快速左滑：移出学习中（清单和数据都没有 jolly 了）', !left.includes('jolly') && left.length === 2 && !inVb.includes('jolly'), JSON.stringify({ left, inVb }));
+    ok('T155 第二次快速左滑：移出学习中（清单和数据都没有 jolly 了）', !left.includes('jolly') && left.length === 2 && !inVb.includes('jolly'), JSON.stringify({ left, inVb }));
     await p.goto(BASE + '#/books'); await p.waitForSelector('#view .vb-row');
     const br = await p.$$eval('#view .vb-row', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent })));
-    ok('T153 单词本页：每行有词频名次和浓缩释义', br.length === 2 && br.every(r => /^第 [\d,]+ 位$/.test(r.rk)) && br.find(r => r.w === 'tacit')?.m === 'adj. 心照不宣的', JSON.stringify(br));
+    ok('T155 单词本页（收藏，和学习中分开）：只列收藏的词，每行有词频名次和浓缩释义', br.length === 2 && br.every(r => /第 [\d,]+ 位$/.test(r.rk)) && br.find(r => r.w === 'tacit')?.m === 'adj. 心照不宣的', JSON.stringify(br));
     if (process.env.SHOT) { await p.evaluate(() => document.querySelector('#vb-all')?.click()); await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.SHOT}/单词本页.png` }); }
-    ok('T153 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    ok('T155 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
+  // T156 单词卡两个按钮（学习中 / 单词本）和单独的单词本（收藏）
+  { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' })], 1), mobile: 390 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE); await p.waitForSelector('#ht-search'); await p.tap('#ht-search'); await p.waitForSelector('#wsl-q');
+    await p.fill('#wsl-q', 'tacit'); await p.waitForSelector('.wsl-card .vb2', { timeout: 3000 });
+    const fq = await p.$$eval('.wsl-row .wsl-w', ws => ws.map(w => [w.textContent, !!w.querySelector('.fq')]));
+    const s0 = await p.$eval('.wsl-card', c => ({ vb: c.querySelector('.b-vb')?.textContent, vbOn: c.querySelector('.b-vb')?.classList.contains('on'), nb: !!c.querySelector('.b-nb'), nbOn: c.querySelector('.b-nb')?.classList.contains('on'), oldMark: !!c.querySelector('.vb-mark'), known: !!c.querySelector('.ws-rank .act-known') }));
+    ok('T156 展开卡右上是「学习中」文字钮和单词本书签钮，没有旧书签；「标记为已掌握」在词频那一行', s0.vb === '学习中' && !s0.vbOn && s0.nb && !s0.nbOn && !s0.oldMark && s0.known, JSON.stringify(s0));
+    ok('T156 查单词候选行单词后面有词频书标签', fq.length === 0 || fq.some(x => x[1]), JSON.stringify(fq));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/展开卡-两个按钮.png` });
+    await p.tap('.wsl-card .b-nb'); await p.waitForTimeout(200);
+    await p.tap('.wsl-card .b-vb'); await p.waitForTimeout(300);
+    const items = await idbAll(p);
+    const has = { nb: items.some(x => x.kind === 'wgb' && x.id === 'wgb_en_tacit' && !x.deleted), vb: items.some(x => x.kind === 'card' && !x.deleted && x.data.q === 'tacit' && x.data.deckId === 'vocabulary-book') };
+    const s1 = await p.$eval('.wsl-card', c => ({ vbOn: c.querySelector('.b-vb').classList.contains('on'), nbOn: c.querySelector('.b-nb').classList.contains('on') }));
+    ok('T156 点书签加进单词本（wgb），点「学习中」加进学习中，两个按钮都变成已加入', has.nb && has.vb && s1.vbOn && s1.nbOn, JSON.stringify({ has, s1 }));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/展开卡-两个都加入.png` });
+    await p.tap('.wsl-card .b-vb'); await p.waitForTimeout(300);
+    const items2 = await idbAll(p);
+    ok('T156 再点「学习中」只移出学习中，单词本里还在', !items2.some(x => x.kind === 'card' && !x.deleted && x.data.q === 'tacit') && items2.some(x => x.id === 'wgb_en_tacit' && !x.deleted));
+    await p.goto(BASE + '#/books'); await p.waitForSelector('#view .vb-row');
+    const rows = await p.$$eval('#view .vb-row', rs => rs.map(r => r.dataset.w));
+    ok('T156 底部「单词本」只列收藏的词', rows.join(',') === 'tacit', rows.join(','));
+    await p.tap('#view .vb-row[data-w="tacit"] .vb-w'); await p.waitForSelector('.wsheet .vb2');
+    const sh = await p.$eval('.wsheet', s => ({ nbOn: s.querySelector('.b-nb').classList.contains('on'), known: !!s.querySelector('.act-known'), ex: !!s.querySelector('.all-sents') }));
+    ok('T156 单词本点一行：底部单词卡带两个按钮，没有「标记为已掌握」和例句', sh.nbOn && !sh.known && !sh.ex, JSON.stringify(sh));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词本-底部卡.png` });
+    await p.tap('.wsheet .b-nb'); await p.waitForTimeout(200); await p.goBack(); await p.waitForTimeout(700);
+    const after = await p.evaluate(() => ({ sheet: !!document.querySelector('.wsheet-mask'), rows: document.querySelectorAll('#view .vb-row').length }));
+    ok('T156 在底部卡里移出单词本，关掉后单词本里没有了', !after.sheet && after.rows === 0, JSON.stringify(after));
+    await p.goto(BASE + '#/word/tacit'); await p.waitForSelector('#w-known');
+    const wv = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), inRk: !!document.querySelector('.study-card .ws-rank #w-known') }));
+    await p.tap('#w-known'); await p.waitForTimeout(400);
+    const kn = await p.$eval('#w-known', b => ({ t: b.textContent, on: b.classList.contains('is-on') }));
+    ok('T156 #/word 单词卡：两个按钮，「标记为已掌握」在词频那一行，点了变「取消已掌握」浅色', wv.vb2 && wv.inRk && kn.t === '取消已掌握' && kn.on, JSON.stringify({ wv, kn }));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词卡页.png` });
+    ok('T156 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);

@@ -985,8 +985,6 @@ export default {
   "booksView.k1yw46": "取消全选",
   // wordgo.js:2575
   "booksView.k1yb2s": "全选",
-  // wordgo.js:2575
-  "booksView.k0j3zr": "移出学习中（{size}）",
   // wordgo.js:2578
   "booksView.k0s0ym": "显示全部释义",
   // wordgo.js:2578
@@ -995,8 +993,6 @@ export default {
   "booksView.k0inpi": "显示释义",
   // wordgo.js:2579
   "booksView.k0aj4g": "（无释义）",
-  // wordgo.js:2586
-  "onclick.k06k1m": "确定将选中的 {size} 个单词移出学习中？",
   // wordgo.js:2586
   "onclick.k0ycmy": "移出",
   // wordgo.js:2590
@@ -2104,4 +2100,26 @@ export default {
   "draw.k0zzsp": "第 {d} 天做完",
   // wordgo.js:1970
   "draw.k1vqgy": "开始挑战",
+  // wordgo.js:3310
+  "booksView.k0j3zrv": "移出单词本（{size}）",
+  // wordgo.js:3318
+  "onclick.k06k1my": "确定将选中的 {size} 个单词移出单词本？",
+  // wordgo.js:1415
+  "vb2Inner.k0xc1d": "移出学习中",
+  // wordgo.js:1415
+  "vb2Inner.k0pwxo": "加入学习中",
+  // wordgo.js:1415
+  "vb2Inner.k1emap": "学习中",
+  // wordgo.js:1415
+  "vb2Inner.k1sx1p": "移出单词本",
+  // wordgo.js:1415
+  "vb2Inner.k0bfj8": "加入单词本",
+  // wordgo.js:1421
+  "onclick.k0giui": "已加入学习中",
+  // wordgo.js:1421
+  "onclick.k0fvec": "已移出学习中",
+  // wordgo.js:1422
+  "onclick.k155jm": "已加入单词本",
+  // wordgo.js:1422
+  "onclick.k101dan": "已移出单词本",
 };
