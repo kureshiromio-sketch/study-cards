@@ -1045,6 +1045,12 @@ html[data-theme="dark"] .all-sents .more-sent { color: #8FB8FF; }
 .all-sents .more-sent[disabled] { opacity: .5; }
 .all-sents .more-login { margin: 4px -12px -10px; border-top: 1px solid var(--c-line); }
 .all-sents .s.s-in { animation: s-in 200ms ease-out; }
+/* 例句框最后一行：超过 3 句时左「＋ 展开」、右「收起」（34%，左边细分隔线）；创始人 2026-12-19 定稿 */
+.all-sents .ex-row { display: flex; margin: 4px -12px -10px; border-top: 1px solid var(--c-line); }
+.all-sents .ex-row .more-sent, .all-sents .ex-row .more-login { flex: 1 1 0; min-width: 0; margin: 0; border-top: 0; }
+.all-sents .ex-row .ex-less { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; flex: 0 0 34%; display: flex; align-items: center; justify-content: center; gap: 4px; height: 44px; border-left: 1px solid var(--c-line); color: var(--c-sub); font-size: 14.5px; font-weight: 600; transition: background-color .12s; }
+.all-sents .ex-row .ex-less:only-child { flex: 1 1 auto; border-left: 0; }
+.all-sents .ex-row .ex-less:active { background: var(--accent-soft); }
 @keyframes s-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .all-sents .s.s-in { animation: none; } }
 /* A1上、A1下…：A1 和其他封面同字号，「上 / 下」小一号（设计师 2026-12-18） */

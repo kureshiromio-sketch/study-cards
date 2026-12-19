@@ -3680,7 +3680,7 @@ function renderSentList(w, cur, alive, study) {
   const pending = needsGen(w) && genPending(w) && ss.length < 3;
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
   const before = new Set($$(".s", box).map(el => el.dataset.en)), fresh = s => before.size && !before.has(s.en) ? " s-in" : "";
-  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + moreSentHTML(w, ss.length, validSentences(w).length > ss.length);
+  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${ICON.pdot}${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + exRowHTML(moreSentHTML(w, ss.length, validSentences(w).length > ss.length), ss.length > 3);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);
@@ -3698,14 +3698,51 @@ function renderSentList(w, cur, alive, study) {
   $(".retry-gen", box)?.addEventListener("click", () => { retryGen(w); renderSentList(w, cur, alive, study); });
   $(".more-sent", box)?.addEventListener("click", () => {
     const redraw = () => renderSentList(w, cur, alive, study);
-    box._n = N + 3;
+    buzz(6); box._n = N + 3;
     if (validSentences(w).length >= box._n || !aiUsable()) { redraw(); return; } // 已有的句子够，直接多显示 3 句，不请求生成
     moreSentences(w, box._n); redraw(); waitMore(w, redraw, alive);
   });
+  $(".ex-less", box)?.addEventListener("click", () => foldSents(box, () => { box._n = 3; renderSentList(w, cur, alive, study); }));
   fillZh();
   if (pending) waitGen().then(() => renderSentList(w, cur, alive, study));
 }
-// 「展开更多例句」按钮（创始人 2026-12-18 设计师规格，12-19 改名）：例句内框最后一行；还有没显示的句子时直接展开；
+// 例句框最后一行（创始人 12-19 定稿，设计规格「单词卡展开和收起例句」）：显示超过 3 句时分成两半，左「＋ 展开」、右「收起」（回到 3 句）
+const IC_LESS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg>';
+const exRowHTML = (more, less) => more || less ? `<div class="ex-row">${more}${less ? `<button class="ex-less" data-press="row">${IC_LESS}${$t("exRowHTML.less")}</button>` : ""}</div>` : "";
+// 收起：一段连续动作（280ms，全部同时开始同时结束）：例句框高度收到 3 句的高度、最后一行同步上移、被收起的句子用替身原地淡出、
+// 「收起」半边缩没；已展开、生成过的句子留着，再点「＋ 展开」直接显示。卡片顶部滚出屏幕时平滑滚回顶部。减少动态时直接收起
+function foldSents(box, rerender) {
+  if (box._folding) return;
+  buzz(6);
+  const card = box.closest(".word-card"); if (card && card.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: "smooth" });
+  const gone = $$(".s", box).slice(3), less0 = $(".ex-less", box), row0 = $(".ex-row", box);
+  if (!gone.length || !row0 || matchMedia("(prefers-reduced-motion: reduce)").matches) { rerender(); return; }
+  box._folding = true;
+  const pos0 = box.style.position; if (getComputedStyle(box).position === "static") box.style.position = "relative";
+  const oldH = box.offsetHeight, rowY0 = row0.getBoundingClientRect().top;
+  const ghosts = gone.map(x => { const g = x.cloneNode(true); g.classList.remove("s-in");
+    g.style.cssText = `position:absolute;left:${x.offsetLeft}px;top:${x.offsetTop}px;width:${x.offsetWidth}px;margin:0;pointer-events:none`; return g; });
+  const less = less0.cloneNode(true); less.disabled = true;
+  // 重画前先把高度固定在旧高度（顶对齐）：页面不会一下子变短，滚下去时浏览器不会突然把页面往上跳
+  box.style.height = oldH + "px"; box.style.alignContent = "start"; box.style.overflow = "hidden";
+  rerender();
+  const row = $(".ex-row", box);
+  const done = () => { box._folding = false; ghosts.forEach(g => g.remove()); less.remove(); box.style.overflow = box.style.alignContent = box.style.height = ""; box.style.position = pos0; };
+  if (!row) { done(); return; }
+  ghosts.forEach(g => box.append(g)); row.append(less);
+  // 新高度 = 最后一行底边 + 下边距和内边距（不放开高度去量，免得页面变短）；例句框是 grid，动画期间要顶对齐，不然各行会被拉开
+  const bs = getComputedStyle(box), newH = row.offsetTop + row.offsetHeight + parseFloat(getComputedStyle(row).marginBottom) + parseFloat(bs.paddingBottom) + parseFloat(bs.borderBottomWidth);
+  const dy = rowY0 - row.getBoundingClientRect().top, DUR = 280, EASE = "cubic-bezier(.4,0,.2,1)";
+  less.style.overflow = "hidden"; less.style.whiteSpace = "nowrap";
+  const anims = [
+    box.animate([{ height: oldH + "px" }, { height: newH + "px" }], { duration: DUR, easing: EASE }),
+    row.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: DUR, easing: EASE }),
+    ...ghosts.map(g => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" })),
+    less.animate([{ flexBasis: "34%", opacity: 1 }, { flexBasis: "0%", opacity: 0 }], { duration: DUR, easing: EASE, fill: "forwards" }),
+  ];
+  anims[0].finished.catch(() => {}).then(() => { done(); anims.forEach(a => a.cancel()); });
+}
+// 「＋ 展开」按钮（创始人 2026-12-18 设计师规格，12-19 改名）：例句内框最后一行；还有没显示的句子时直接展开；
 // 句子都显示了、要生成时：生成中变灰不能点，没登录写「未登录，无法生成例句」
 function moreSentHTML(w, shown, hasMore) {
   if (hasMore) return `<button class="more-sent" data-press="row">${$t("moreSentHTML.k1hjob", { plus: ICON.plus })}</button>`;
