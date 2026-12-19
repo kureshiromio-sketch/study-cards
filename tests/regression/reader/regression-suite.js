@@ -32,6 +32,8 @@ async function fresh(opts = {}) {
   };
   const pg = await ctx.newPage(); const errs = [];
   pg.on('dialog', d => d.accept().catch(() => {}));
+  // 确认和输入改成 App 自己的底部弹层（设计走查 2）：和原来自动点「确定」一样，弹层一出现就点主按钮
+  if (!opts.manualAsk) await ctx.addInitScript(() => { new MutationObserver(() => { const b = document.querySelector('.ui-mask:not(.ui-out) .rd-menu [data-ok]'); if (b && !b.dataset.auto) { b.dataset.auto = 1; setTimeout(() => b.click(), 30); } }).observe(document, { childList: true, subtree: true }); });
   pg.on('pageerror', e => errs.push(e.message));
   await pg.goto(BASE);
   await pg.evaluate(s => localStorage.setItem('sd_settings', JSON.stringify(s)), Object.assign({ target: 'zh', trMode: 'ondemand', budget: 200000, aiOn: true }, opts.settings || {}));
@@ -163,10 +165,11 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     ok('T07 预算到了就停', ai.calls.length - c2 === 2 && /已达上限/.test(st), `reqs=${ai.calls.length - c2} stat=${st}`);
     // pause
     await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.budget = 1e9; localStorage.sd_settings = JSON.stringify(s); });
+    await pg.emulateMedia({ reducedMotion: 'reduce' }); // 弹层不做出场动画，免得点「暂停」比第一批回答晚（只影响测试的时间）
     await pg.reload(); await pg.waitForTimeout(300); ai.delay = 800;
     const c3 = ai.calls.length;
     const id6 = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(500);
-    await pg.click('#trctl'); await pg.click('.menu button:has-text("暂停翻译")'); await pg.waitForTimeout(2500);
+    await pg.click('#trctl'); await pg.click('.rd-menu button:has-text("暂停翻译")'); await pg.waitForTimeout(2500);
     ok('T07 暂停后不再开新批次', ai.calls.length - c3 === 1 && /已暂停/.test(await pg.textContent('#rstat')), 'reqs=' + (ai.calls.length - c3));
     await ctx.close(); }
   // ---- T08 errors ----
@@ -187,13 +190,13 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
   // ---- T09 delete / edit during translate ----
   { const { ctx, pg, ai } = await fresh(); ai.delay = 1500;
     const id = await importText(pg, JA, { mode: 'full' }); await pg.waitForTimeout(400);
-    await pg.goto(BASE + '#/'); await pg.click(`.book-row[data-id="${id}"] .more-btn`); await pg.click('.menu button:has-text("删除")');
+    await pg.goto(BASE + '#/'); await pg.click(`.book-row[data-id="${id}"] .more-btn`); await pg.click('.rd-menu button:has-text("删除")');
     await pg.waitForTimeout(2500);
     const left = (await items(pg)).filter(i => i.id.includes(id) && !i.deleted);
     ok('T09 翻译中删书：不留孤立记录', left.length === 0, 'live=' + left.map(i => i.id).join(','));
     ai.delay = 1500;
     const id2 = await importText(pg, 'One. Two. Three. Four.', { mode: 'full' }); await pg.waitForTimeout(300);
-    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("与下一句合并")');
+    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.rd-menu button:has-text("与下一句合并")');
     await pg.waitForTimeout(4000);
     const its = (await items(pg)).filter(i => i.id.startsWith('rbx_' + id2) && !i.deleted).map(i => i.id.split('_').pop()).sort();
     ok('T09 翻译中合并句子：旧句不写入，新句重新翻译', JSON.stringify(its) === JSON.stringify(['2', '3', '4']), its.join(','));
@@ -201,7 +204,7 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
   // ---- T10 edit re-render, position ----
   { const { ctx, pg } = await fresh({ settings: { trMode: 'none' } });
     const id = await importText(pg, JA, { mode: 'none' }); await pg.waitForSelector('.sent[data-sid="0"] .t');
-    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.menu button:has-text("与下一句合并")'); await pg.waitForTimeout(800);
+    await pg.click('.sent[data-sid="0"] .smore'); await pg.click('.rd-menu button:has-text("与下一句合并")'); await pg.waitForTimeout(800);
     const clickable = await pg.locator('.sent').first().locator('.t').count();
     ok('T10 编辑后重渲染，词仍可点', clickable > 0, 'tokens=' + clickable);
     await pg.locator('.sent').nth(30).scrollIntoViewIfNeeded(); await pg.evaluate(() => window.scrollBy(0, 100)); await pg.waitForTimeout(1500);
@@ -222,13 +225,13 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.waitForTimeout(1500); // 启动后询问上传（对话框自动接受）
     const up = st.ai.keys['11111111-1111-4111-8111-111111111111']?.openai?.key;
     const local = await pg.evaluate(() => localStorage.getItem('sc_settings'));
-    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(800);
+    await pg.goto(BASE + '#/settings/account'); await pg.waitForTimeout(800);
     const eff = { ph: await pg.getAttribute('#ai-key', 'placeholder'), val: await pg.inputValue('#ai-key'), ksrc: await pg.$('#ksrc') };
     await pg.click('#ai-del'); await pg.waitForTimeout(600);
     await importText(pg, JA, { mode: 'ondemand' }); await pg.waitForTimeout(1200);
     const n1 = ai.calls.length; const eff2 = await pg.textContent('#rstat');
-    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(600); await pg.fill('#ai-key', 'sk-new5678abcd'); await pg.click('#ai-box #ai-save'); await pg.waitForTimeout(600);
-    await pg.uncheck('#aion'); await pg.waitForTimeout(300);
+    await pg.goto(BASE + '#/settings/account'); await pg.waitForTimeout(600); await pg.fill('#ai-key', 'sk-new5678abcd'); await pg.click('#ai-box #ai-save'); await pg.waitForTimeout(600);
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(400); await pg.uncheck('#aion'); await pg.waitForTimeout(300);
     await pg.goto(BASE + '#/'); await pg.click('.book'); await pg.waitForTimeout(1200);
     const n2 = ai.calls.length;
     await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(400); await pg.check('#aion'); await pg.click('#ai-test'); await pg.waitForTimeout(1200);
@@ -288,16 +291,18 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
   // ---- T17 settings hub & wording ----
   { const { ctx, pg, errs } = await fresh();
     await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300);
-    const rows = await pg.$$eval('.set-row', r => r.map(x => x.textContent.replace('›', '').trim()));
+    const rows = await pg.$$eval('.ui-setrow', r => r.map(x => x.textContent.replace('›', '').trim()));
     const hub = await pg.textContent('#view');
     const pages = {};
-    for (const sub of ['ai', 'sound', 'display', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { back: await pg.isVisible('#back'), text: await pg.textContent('#view') }; }
+    for (const sub of ['translate', 'sound', 'display', 'account']) { await pg.goto(BASE + '#/settings/' + sub); await pg.waitForTimeout(300); pages[sub] = { back: await pg.isVisible('.ui-back'), title: await pg.textContent('.ui-subtitle').catch(() => ''), text: await pg.textContent('#view') }; }
     await pg.goto(BASE + '#/import'); await pg.waitForTimeout(200); const imp = await pg.textContent('#view');
     const all = hub + Object.values(pages).map(p => p.text).join('') + imp;
     const banned = ['当前生效', '同步状态', '用哪家', 'Key 来源', '用什么语言', '翻译方式', '只发一个', '版本', '1.0', '刷题 App', '打开刷题', '识别为', '只存', '说明'].filter(w => all.includes(w));
-    ok('T17 设置首页只有分类入口', JSON.stringify(rows) === JSON.stringify(['AI 服务', '显示', '朗读与声音', '账号与同步']), JSON.stringify(rows));
-    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); const hubBack = await pg.isVisible('#back');
-    ok('T17 无标题栏、无同步状态点；二级页面有返回图标，首页没有', !(await pg.$('#bar')) && !(await pg.$('#sync-dot')) && !hubBack && Object.values(pages).every(p => p.back), JSON.stringify({ hubBack, sub: Object.values(pages).map(p => p.back) }));
+    ok('T17 设置首页只有分类入口', JSON.stringify(rows) === JSON.stringify(['翻译', '显示', '朗读与声音', '账号与同步']), JSON.stringify(rows));
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(200); const hubBack = await pg.isVisible('.ui-back');
+    ok('T17 无标题栏、无同步状态点；二级页面有返回图标，首页没有', !(await pg.$('#bar')) && !(await pg.$('#sync-dot')) && !hubBack && Object.values(pages).every(p => p.back) && Object.values(pages).map(p => p.title).join() === '翻译,朗读与声音,显示,账号与同步' && /AI 服务/.test(pages.account.text) && !/服务商/.test(pages.translate.text), JSON.stringify({ hubBack, sub: Object.values(pages).map(p => [p.back, p.title]) }));
+    await pg.goto(BASE + '#/settings/ai'); await pg.waitForTimeout(300);
+    ok('T17 旧地址 #/settings/ai 换到「翻译」，不多一条浏览记录（#30）', /#\/settings\/translate$/.test(pg.url()) && !!(await pg.$('#aion')), pg.url());
     ok('T17 无口语/说明/版本号/跨 App 链接', banned.length === 0 && errs.length === 0, 'found=' + banned.join(',') + ' errs=' + errs.join(';'));
     await ctx.close(); }
   // ---- T18 sound effects ----
@@ -305,8 +310,11 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.addInitScript(() => {
       window.__snd = [];
       class FakeAC { constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
-        createOscillator() { const o = { type: '', frequency: { setValueAtTime: f => o.f = f }, connect() {}, start: () => window.__snd.push(o.f), stop() {} }; return o; }
-        createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; } resume() { return Promise.resolve(); } }
+        createOscillator() { const o = { type: '', frequency: { setValueAtTime: f => o.f = f, exponentialRampToValueAtTime: f => o.f1 = f }, connect: g => o.g = g, start: t => { o.t0 = t; window.__snd.push(o.f); }, stop: t => { (window.__snd2 ||= []).push({ w: o.type, f0: o.f, f1: o.f1, v: o.g?.peak, dur: +(t - o.t0).toFixed(3) }); } }; return o; }
+        createGain() { const g = { gain: { value: 1, setValueAtTime: v => { if (g.peak == null) g.peak = v; }, exponentialRampToValueAtTime() {} }, connect() {} }; return g; } resume() { return Promise.resolve(); }
+        get sampleRate() { return 8000; } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } createBufferSource() { return { connect() {}, start() { window.__snd.push('noise'); }, stop() {} }; }
+        createBiquadFilter() { const p = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }); return { type: '', Q: p(), frequency: p(), connect() {} }; }
+        createDynamicsCompressor() { const p = () => ({ value: 0 }); return { threshold: p(), knee: p(), ratio: p(), attack: p(), release: p(), connect() {} }; } }
       window.AudioContext = FakeAC;
     });
     await pg.reload(); await pg.waitForTimeout(300);
@@ -320,16 +328,22 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const readUrl = pg.url(); await pg.click('#close'); await pg.waitForTimeout(300);
     const close = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
     await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300); await pg.evaluate(() => window.__snd.length = 0);
-    const backType = await pg.evaluate(() => document.querySelector('#back').dataset.press);
-    await pg.click('#back'); await pg.waitForTimeout(300);
+    const backType = await pg.evaluate(() => document.querySelector('.ui-back').dataset.press);
+    await pg.click('.ui-back'); await pg.waitForTimeout(300);
     const back = await pg.evaluate(() => window.__snd.slice()); await pg.evaluate(() => window.__snd.length = 0);
-    ok('T18 收起、返回只响一声翻页音（不再加点击音）；返回按钮是图标按钮', close.join() === '440' && back.join() === '440' && backType === 'icon', JSON.stringify({ close, back, backType }));
+    ok('T18 收起、返回不出声（#128）；返回按钮是图标按钮', close.length === 0 && back.length === 0 && backType === 'icon', JSON.stringify({ close, back, backType }));
     await pg.goto(readUrl); await pg.waitForSelector('.sent .t');
+    // #109 按钮互动四个音和试玩页一致（音量为默认 30 时）
+    const press = await pg.evaluate(() => { window.__snd2 = []; for (const k of ['click', 'tap', 'on', 'off', 'navigate', 'select']) window.__shudu.playSound(k, true); return window.__snd2.slice(); });
+    await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300); await pg.evaluate(() => window.__snd.length = 0);
+    await pg.evaluate(() => window.__sndLog = []); await pg.dispatchEvent('#sndvol', 'change'); await pg.waitForTimeout(200);
+    const preview = await pg.evaluate(() => (window.__sndLog || []).map(x => x.kind)); await pg.goto(readUrl); await pg.waitForSelector('.sent .t');
+    ok('T18 按钮、开关、导航、选中不出声；音量试听放 success（#128）', press.length === 0 && preview.join() === 'success', JSON.stringify({ press, preview }));
     await pg.evaluate(() => { const s = JSON.parse(localStorage.sd_settings); s.soundVolume = 0; localStorage.sd_settings = JSON.stringify(s); });
     await pg.reload(); await pg.waitForSelector('.sent .t'); await pg.evaluate(() => window.__snd.length = 0);
     await pg.locator('.sent .t').nth(2).click(); await pg.waitForTimeout(200);
     const muted = await pg.evaluate(() => window.__snd.length);
-    ok('T18 导入完成/点词/加入单词本有音效', afterImport.includes(1040) && tap.join() === '520' && add.join() === '660,880', JSON.stringify({ afterImport, tap, add }));
+    ok('T18 导入完成有音效（单词go 的「水晶」）；点词、加入单词本不出声（#128）', afterImport.includes(3136) && tap.length === 0 && add.length === 0, JSON.stringify({ afterImport, tap, add }));
     ok('T18 音量为 0 时不发声', muted === 0 && errs.length === 0, 'muted=' + muted + ' errs=' + errs.join(';'));
     await ctx.close(); }
   // ---- T19 ☰ 菜单、显示设置、禁用下拉刷新 ----
@@ -341,29 +355,30 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.setViewportSize({ width: 412, height: 860 });
     await pg.click('#qbtn'); await pg.waitForTimeout(200);
     const open1 = await pg.isVisible('#qmenu');
-    await pg.evaluate(() => { const r = document.querySelector('#q-size'); r.value = 26; r.dispatchEvent(new Event('input')); });
+    await pg.click('#q-size button[data-v="28"]');
     await pg.click('#q-tr');
     const st1 = await pg.evaluate(() => ({ size: getComputedStyle(document.documentElement).getPropertyValue('--r-size').trim(), hide: document.querySelector('#sents').classList.contains('hide-tr'), saved: JSON.parse(localStorage.sd_settings) }));
-    await pg.mouse.click(200, 700); await pg.waitForTimeout(150); const closedOut = !(await pg.isVisible('#qmenu'));
-    await pg.click('#qbtn'); await pg.waitForTimeout(150); await pg.click('#close'); await pg.waitForTimeout(300); const closedNav = !(await pg.isVisible('#qmenu'));
+    await pg.mouse.click(200, 700); await pg.waitForTimeout(250); const closedOut = !(await pg.isVisible('#qmenu'));
+    // 菜单开着时有遮罩（#43 共用 ☰ 外壳），点页面上的按钮先关菜单；换页用代码跳
+    await pg.click('#qbtn'); await pg.waitForTimeout(250); await pg.evaluate(() => { location.hash = '#/'; }); await pg.waitForTimeout(300); const closedNav = !(await pg.isVisible('#qmenu'));
     await pg.goto(BASE + '#/settings/display'); await pg.waitForTimeout(300);
     await pg.click('#qbtn'); await pg.waitForTimeout(150);
-    await pg.evaluate(() => { const r = document.querySelector('#q-size'); r.value = 22; r.dispatchEvent(new Event('input')); });
-    const mirrored = await pg.evaluate(() => ({ v: document.querySelector('#size').value, t: document.querySelector('#size-v').textContent }));
-    ok('T19 在显示页用 ☰ 改字号，页面上的字号同步更新（R27-15）', mirrored.v === '22' && mirrored.t === '22', JSON.stringify(mirrored));
+    await pg.click('#q-size button[data-v="24"]');
+    const mirrored = await pg.evaluate(() => document.querySelector('#ui-d-size button.on')?.dataset.v);
+    ok('T19 在显示页用 ☰ 改字号（四档），页面上的字号同步更新（R27-15）', mirrored === '24', JSON.stringify(mirrored));
     await pg.mouse.click(200, 700); await pg.waitForTimeout(100);
-    await pg.selectOption('#theme', 'dark'); await pg.selectOption('#font', 'serif');
-    await pg.evaluate(() => { const r = document.querySelector('#bright'); r.value = 70; r.dispatchEvent(new Event('input')); });
+    await pg.click('#ui-d-dark button[data-v="dark"]'); await pg.click('#ui-d-font button[data-v="serif"]');
+    await pg.evaluate(() => { const r = document.querySelector('#ui-d-br'); r.value = 70; r.dispatchEvent(new Event('input')); });
     await pg.reload(); await pg.waitForTimeout(400);
-    const st2 = await pg.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, serif: document.body.classList.contains('font-serif'), dim: document.querySelector('#dim').style.opacity }));
+    const st2 = await pg.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, serif: document.body.classList.contains('font-serif'), dim: document.querySelector('#ui-dim')?.style.opacity }));
     ok('T19 禁用下拉刷新', ob === 'none', ob);
     await pg.goto(BASE + '#/settings/reading'); await pg.waitForTimeout(300);
-    ok('T19 旧地址 #/settings/reading 跳到朗读与声音', /#\/settings\/sound$/.test(pg.url()) && !!(await pg.$('#voices')) && !!(await pg.$('#rate')) && !(await pg.$('#size')), pg.url());
+    ok('T19 旧地址 #/settings/reading 跳到朗读与声音', /#\/settings\/sound$/.test(pg.url()) && !!(await pg.$('#voices')) && !!(await pg.$('#rate')) && !(await pg.$('#ui-d-size')), pg.url());
     ok('T19 320 宽：翻译入口完整可见、不被 ☰ 挡住', !!narrow && narrow.a <= narrow.r && narrow.r <= narrow.qL, JSON.stringify(narrow));
     const widths = {};
-    for (const h of ['#/', '#/import', '#/settings', '#/settings/sound', '#/settings/display']) { await pg.goto(BASE + h); await pg.waitForTimeout(250); widths[h] = { w: await pg.$$eval('#view > .card', e => [...new Set(e.map(x => Math.round(x.getBoundingClientRect().width)))]), q: await pg.isVisible('#qbtn'), back: await pg.isVisible('#back') }; }
+    for (const h of ['#/', '#/import', '#/settings', '#/settings/sound', '#/settings/display']) { await pg.goto(BASE + h); await pg.waitForTimeout(250); widths[h] = { w: await pg.$$eval('#view > .card, #view > .ui-setlist', e => [...new Set(e.map(x => Math.round(x.getBoundingClientRect().width)))]), q: await pg.isVisible('#qbtn'), back: await pg.isVisible('.ui-back') }; }
     ok('T19 ☰ 每页右上角；每页卡片同宽；返回图标只在设置二级页', Object.entries(widths).every(([h, x]) => x.w.length === 1 && x.q && x.back === h.startsWith('#/settings/')), JSON.stringify(widths));
-    ok('T19 ☰ 菜单：打开、改字号/译文立即生效并保存、点外面或换页关闭', open1 && st1.size === '26px' && st1.hide && st1.saved.size === 26 && st1.saved.showTr === false && closedOut && closedNav, JSON.stringify({ open1, st1: { size: st1.size, hide: st1.hide }, closedOut, closedNav }));
+    ok('T19 ☰ 菜单：打开、改字号/译文立即生效并保存、点外面或换页关闭', open1 && st1.size === '28px' && st1.hide && st1.saved.size === 28 && st1.saved.showTr === false && closedOut && closedNav, JSON.stringify({ open1, st1: { size: st1.size, hide: st1.hide }, closedOut, closedNav }));
     ok('T19 显示：主题/字体/亮度生效且重开后保留', st2.theme === 'dark' && st2.bg === 'rgb(0, 0, 0)' && st2.serif && st2.dim === '0.3' && errs.length === 0, JSON.stringify(st2) + ' errs=' + errs.join(';'));
     await ctx.close(); }
   // ---- T20 审核第 2 轮：长文件名、状态分隔、同步失败重试 ----
@@ -416,6 +431,95 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     const btn2 = await pg.textContent('.addv'); const wg = (await items(pg)).find(i => i.id === 'vocab_ja_' + encodeURIComponent('明日'));
     ok('T22 单词go 加的卡（带 k）在书读里显示已加入，字段不被改动', /已加入/.test(btn2) && wg.data.k === '明日|あした' && wg.data.a === 'あした 明天', JSON.stringify({ btn2, wg: wg.data }));
     await ctx.close(); }
+  // ---- T25 #102：查询中「加入单词本」不可点（R98-2）；韩语原形带数字同形号时去掉（R98-3） ----
+  { const { ctx, pg, st, errs } = await fresh({ settings: { trMode: 'none' } });
+    st.aiRoute = async r => { await new Promise(res => setTimeout(res, 1200)); await r.fulfill({ json: { choices: [{ message: { content: JSON.stringify({ reading: 'bae', pos: '名词', base: '배01', def: '船', note: '' }) } }], usage: { prompt_tokens: 10, completion_tokens: 5 } } }); };
+    await importText(pg, '배가 항구에 왔다. 오늘은 날씨가 좋네요.', { mode: 'none' }); await pg.waitForSelector('.sent .t');
+    await pg.locator('.sent .t').nth(0).click(); await pg.waitForTimeout(300);
+    const during = await pg.isDisabled('.addv'); await pg.click('.addv', { force: true }).catch(() => {}); await pg.waitForTimeout(100);
+    const early = (await items(pg)).filter(i => i.kind === 'card' && !i.deleted).length;
+    await pg.waitForTimeout(1500); const afterOk = !(await pg.isDisabled('.addv'));
+    await pg.click('.addv'); await pg.waitForTimeout(300);
+    const cards = (await items(pg)).filter(i => i.kind === 'card' && !i.deleted).map(i => i.id);
+    ok('T25 查询中加入按钮不可点，回答后可点；韩语「배01」存为「배」，只有一张卡', during && early === 0 && afterOk && cards.join() === 'vocab_ko_' + encodeURIComponent('배') && errs.length === 0, JSON.stringify({ during, early, afterOk, cards }));
+    await ctx.close(); }
+  // ---- T26 #122：没登录时写明缺什么（译文、释义、翻译状态、测试连接），点了打开账号页，返回回到原页 ----
+  { const { ctx, pg, errs, ai } = await fresh({ anon: true });
+    const id = await importText(pg, '今日はいい天気ですね。明日は雨です。'); await pg.waitForSelector('.sent .t'); await pg.waitForTimeout(800);
+    const tr = await pg.evaluate(() => { const b = document.querySelector('.sent .tr'); return { text: b.textContent, link: b.classList.contains('login-link'), press: b.dataset.press || '', color: getComputedStyle(b).textDecorationLine }; });
+    const stat = await pg.textContent('#trctl');
+    await pg.locator('.sent .t').nth(1).click(); await pg.waitForTimeout(600);
+    const gl = await pg.evaluate(() => { const a = document.querySelector('.gl a.login-link'); return a ? { text: a.textContent, href: a.getAttribute('href') } : null; });
+    await pg.locator('.sent .tr').first().click(); await pg.waitForTimeout(400);
+    const toAcc = pg.url().endsWith('#/settings/account'); const form = !!(await pg.$('#acc #em'));
+    await pg.click('.ui-back'); await pg.waitForTimeout(500);
+    const backUrl = pg.url();
+    await pg.click('#trctl'); await pg.waitForTimeout(300); const statGo = pg.url().endsWith('#/settings/account');
+    await pg.goto(BASE + '#/settings/translate'); await pg.waitForTimeout(300); await pg.click('#ai-test'); await pg.waitForTimeout(800);
+    const toast = await pg.textContent('#toast');
+    const res = { tr, stat, gl, toAcc, form, backUrl, statGo, toast, calls: ai.calls.length };
+    ok('T26 未登录：译文写「未登录，无法显示译文」像链接可点、有按下反馈；状态写「未登录，无法翻译」；释义写「未登录，无法显示释义」', tr.text === '未登录，无法显示译文' && tr.link && tr.press === 'row' && /underline/.test(tr.color) && stat === '未登录，无法翻译' && gl?.text === '未登录，无法显示释义' && gl.href === '#/settings/account' && errs.length === 0, JSON.stringify(res));
+    ok('T26 点了打开账号登录页，返回回到原来的阅读页；测试连接提示「未登录，无法测试连接」；不发 AI 请求', toAcc && form && backUrl.endsWith('#/read/' + id) && statGo && /未登录，无法测试连接/.test(toast) && res.calls === 0, JSON.stringify(res));
+    await ctx.close(); }
+  // ---- T26b 已登录时显示不变 ----
+  { const { ctx, pg, errs } = await fresh();
+    await importText(pg, '今日はいい天気ですね。'); await pg.waitForSelector('.sent .t'); await pg.waitForTimeout(1500);
+    const r = await pg.evaluate(() => ({ tr: document.querySelector('.sent .tr').textContent, link: !!document.querySelector('.login-link') }));
+    ok('T26 已登录：译文照常显示，没有未登录提示', /^\[/.test(r.tr) && !r.link && errs.length === 0, JSON.stringify(r));
+    await ctx.close(); }
+  // ---- T27 #123：设置首页「从头开始（模拟刚安装）」只在 Demo 显示，确认后调用 reset ----
+  { const { ctx, pg, errs } = await fresh();
+    await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300); const prod = !!(await pg.$('#demo-reset'));
+    await pg.evaluate(() => { window.__DEMO_ENV__ = { reset: () => { window.__resetN = (window.__resetN || 0) + 1; } }; location.hash = '#/settings/display'; });
+    await pg.waitForTimeout(200); await pg.evaluate(() => { location.hash = '#/settings'; }); await pg.waitForTimeout(300);
+    const text = await pg.textContent('#demo-reset').catch(() => ''); await pg.click('#demo-reset'); await pg.waitForTimeout(200);
+    const n = await pg.evaluate(() => window.__resetN || 0);
+    ok('T27 正式版没有「从头开始」；Demo 有，点按确认后调用 reset 一次', !prod && text === '从头开始（模拟刚安装）' && n === 1 && errs.length === 0, JSON.stringify({ prod, text, n }));
+    await ctx.close(); }
+  // ---- T28 设计走查（2026-12-17）：底部弹层、系统弹窗、状态栏、深色主按钮、图标、阅读页顶栏、空书架、文字 ----
+  { const { ctx, pg, errs } = await fresh({ manualAsk: true }); const dialogs = []; pg.on('dialog', d => dialogs.push(d.message()));
+    const r = {};
+    await pg.goto(BASE + '#/'); await pg.waitForTimeout(300);
+    r.empty = await pg.evaluate(() => { const e = document.querySelector('.empty2'); return e ? { h: e.querySelector('h2')?.textContent, svg: !!e.querySelector('svg'), btn: e.querySelector('a.btn')?.getAttribute('href') } : null; });
+    r.bar = await pg.evaluate(() => document.querySelector('meta[name="theme-color"]').content);
+    const id = await importText(pg, '今日はいい天気ですね。明日は雨です。', { title: '散歩' }); await pg.waitForSelector('.sent .t');
+    r.read = await pg.evaluate(() => ({ back: !!document.querySelector('.rtools .ui-back'), close: /收起/.test(document.querySelector('.rtools').textContent), play: document.querySelector('#play').textContent.trim(), playSvg: !!document.querySelector('#play svg'),
+      pdot: document.querySelectorAll('.sent .pdot svg').length > 0, emoji: /🔊|⋯/.test(document.querySelector('#sents').textContent), qRight: document.querySelector('#qbtn').getBoundingClientRect().left, statRight: document.querySelector('#rstat').getBoundingClientRect().right }));
+    await pg.click('.rtools .ui-back'); await pg.waitForTimeout(400); r.backTo = pg.url().endsWith('#/');
+    // 快速点两下 ⋯：只开一个弹层；弹层在底栏之上；书菜单顶部只写书名
+    await pg.evaluate(() => { const b = document.querySelector('.book-row .more-btn'); b.click(); b.click(); }); await pg.waitForTimeout(500); // 同一瞬间连点两下
+    r.sheets = await pg.evaluate(() => document.querySelectorAll('.ui-mask .rd-menu').length);
+    r.title = await pg.textContent('.rd-menu .rd-title');
+    r.tabCovered = await pg.evaluate(() => { const t = document.querySelector('#tabs a').getBoundingClientRect(); const e = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2); return !e.closest('#tabs'); });
+    r.cancelVisible = await pg.evaluate(() => { const b = [...document.querySelectorAll('.rd-menu button')].find(x => x.textContent === '取消'); const rc = b.getBoundingClientRect(); const e = document.elementFromPoint(rc.left + rc.width / 2, rc.top + rc.height / 2); return e === b || b.contains(e); });
+    // 返回键先关弹层，页面不动
+    const before = pg.url(); await pg.goBack(); await pg.waitForTimeout(500);
+    r.backClose = { open: await pg.evaluate(() => !!document.querySelector('.ui-mask:not(.ui-out) .rd-menu')), same: pg.url() === before };
+    // 删除：App 自己的确认弹层，不用系统弹窗
+    await pg.locator('.book-row .more-btn').first().click(); await pg.waitForTimeout(450); await pg.click('.rd-menu button:has-text("删除")'); await pg.waitForTimeout(500);
+    r.ask = await pg.evaluate(() => ({ msg: document.querySelector('.rd-menu .rd-msg')?.textContent, ok: document.querySelector('.rd-menu [data-ok]')?.textContent }));
+    await pg.click('.rd-menu [data-ok]'); await pg.waitForTimeout(500);
+    r.deleted = !(await pg.$('.book-row'));
+    // 换页时弹层一起关掉
+    await importText(pg, 'Hello there. Bye now.'); await pg.waitForSelector('.sent .t');
+    await pg.click('.sent[data-sid="0"] .smore'); await pg.waitForTimeout(400);
+    await pg.evaluate(() => { location.hash = '#/import'; }); await pg.waitForTimeout(500);
+    r.navClose = await pg.evaluate(() => !document.querySelector('.ui-mask:not(.ui-out)'));
+    ok('T28 弹层：只开一层、在底栏之上、取消点得到、返回键先关、换页关闭；书菜单顶部只写书名；删除用 App 弹层、没有系统弹窗', r.sheets === 1 && r.title === '散歩' && r.tabCovered && r.cancelVisible && !r.backClose.open && r.backClose.same && /删除「散歩」/.test(r.ask.msg) && r.ask.ok === '删除' && r.deleted && r.navClose && dialogs.length === 0, JSON.stringify({ ...r, dialogs }));
+    ok('T28 阅读页：左上返回回书架、没有「收起」、朗读胶囊带图标、句首播放点、没有 🔊 和 ⋯ 字符、状态不压 ☰；空书架插图 +「暂无书籍」+ 导入；状态栏浅色 #f5f5f7', r.read.back && !r.read.close && r.read.play === '朗读' && r.read.playSvg && r.read.pdot && !r.read.emoji && r.read.statRight <= r.read.qRight && r.backTo && r.empty?.h === '暂无书籍' && r.empty.svg && r.empty.btn === '#/import' && r.bar === '#f5f5f7', JSON.stringify(r));
+    // 文字：翻译页改了立即生效、没有「保存」、「每本书用量上限」；声音页「音效音量」在第一行、叫「语速」；语音列表
+    await pg.goto(BASE + '#/settings/translate'); await pg.waitForTimeout(300);
+    await pg.selectOption('#trmode', 'manual'); await pg.waitForTimeout(100);
+    const tp = await pg.evaluate(() => ({ save: !!document.querySelector('#rd-save'), saved: JSON.parse(localStorage.sd_settings).trMode, label: [...document.querySelectorAll('label')].some(l => l.textContent === '每本书用量上限（tokens）') }));
+    await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300);
+    const sp = await pg.evaluate(() => ({ labels: [...document.querySelectorAll('#view .ui-slider-label, #view label')].map(l => l.textContent.trim()).filter(Boolean).slice(0, 3), voices: document.querySelector('#voices').textContent, selects: document.querySelectorAll('#voices select').length, noVoice: (document.querySelector('#voices').textContent.match(/无可用语音/g) || []).length }));
+    ok('T28 翻译页改了立即生效、去掉保存、「每本书用量上限」；声音页音效音量在第一行、叫「语速」；没有语音时只写一行', !tp.save && tp.saved === 'manual' && tp.label && /音效音量/.test(sp.labels[0]) && sp.labels.some(l => /^语速/.test(l)) && !sp.labels.some(l => /朗读语速/.test(l)) && sp.noVoice === 0 && (sp.selects > 0 || sp.voices.trim() === '未找到可用语音') && errs.length === 0, JSON.stringify({ tp, sp }));
+    // 深色：状态栏 #000000，主按钮黑字
+    await pg.goto(BASE + '#/settings/display'); await pg.waitForTimeout(300); await pg.click('#ui-d-dark button[data-v="dark"]'); await pg.waitForTimeout(200);
+    await pg.goto(BASE + '#/import'); await pg.waitForTimeout(300);
+    const dk = await pg.evaluate(() => ({ bar: document.querySelector('meta[name="theme-color"]').content, go: getComputedStyle(document.querySelector('#go')).color }));
+    ok('T28 深色：状态栏 #000000，主按钮黑字 #1c1c1e', dk.bar === '#000000' && dk.go === 'rgb(28, 28, 30)', JSON.stringify(dk));
+    await ctx.close(); }
   // ---- T24 #91 按钮按下反馈：类型标注、开关整行可点、按下变化 ----
   { const { ctx, pg, errs } = await fresh();
     await pg.goto(BASE + '#/settings/sound'); await pg.waitForTimeout(300);
@@ -426,10 +530,11 @@ const JA = Array.from({ length: 60 }, (_, i) => `これは${i}番目の文です
     await pg.goto(BASE + '#/import'); await pg.waitForTimeout(300);
     const types = await pg.evaluate(() => ({ go: document.querySelector('#go')?.dataset.press, q: document.querySelector('#qbtn')?.dataset.press, file: document.querySelector('.filepick .btn')?.dataset.press }));
     await pg.goto(BASE + '#/settings'); await pg.waitForTimeout(300);
-    types.row = await pg.evaluate(() => document.querySelector('.set-row')?.dataset.press);
+    types.row = await pg.evaluate(() => document.querySelector('.ui-setrow')?.dataset.press);
+    types.tab = await pg.evaluate(() => [...document.querySelectorAll('#tabs a')].map(a => a.dataset.press).join());
     const el = await pg.locator('#qbtn').boundingBox(); await pg.mouse.move(el.x + el.width / 2, el.y + el.height / 2); await pg.mouse.down(); await pg.waitForTimeout(120);
     const pressed = await pg.evaluate(() => document.querySelector('#qbtn').classList.contains('is-pressed')); await pg.mouse.up();
-    ok('T24 按钮类型：导入=主按钮、☰=图标、选择文件=次按钮、设置行=列表行；按住时有按下状态', types.go === 'primary' && types.q === 'icon' && types.file === 'secondary' && types.row === 'row' && pressed && errs.length === 0, JSON.stringify({ types, pressed, errs }));
+    ok('T24 按钮类型：导入=主按钮、☰=图标、选择文件=次按钮、设置行=列表行；按住时有按下状态', types.go === 'primary' && types.q === 'icon' && types.file === 'secondary' && types.row === 'row' && types.tab === 'row,row,row' && pressed && errs.length === 0, JSON.stringify({ types, pressed, errs }));
     await ctx.close(); }
   // ---- T23 #84：Claude 截断重试、重试失败的用量；日语词典失败后重试；英语书不等日语词典 ----
   for (const mode of ['trunc', 'fail2']) {

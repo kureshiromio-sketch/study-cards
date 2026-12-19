@@ -54,11 +54,11 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; log('FAIL', m); } else 
   await pg.goto(B + '#/k/lp-demo-boki3/lk_lp-demo-boki3_c1-k2'); await W(300);
   await pg.fill('[data-field=title]', '借方和贷方（改）'); await W(100);
   await pg.click('#back'); await W(300);
-  ok(await pg.locator('.modal').count() === 1, 'B11 leave guard shown');
-  await pg.click('.modal .c'); await W(200);
+  ok(await pg.locator('.ui-mask:not(.ui-out) .zw-ask').count() === 1, 'B11 leave guard shown');
+  await pg.click('.ui-mask:not(.ui-out) .zw-ask .c'); await W(200);
   ok((await pg.evaluate(() => location.hash)).startsWith('#/k/'), 'stayed on editor');
   const memTitle = await pg.evaluate(() => 1);
-  await pg.click('#back'); await W(200); await pg.click('.modal .o'); await W(300);
+  await pg.click('#back'); await W(200); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await W(300);
   ok((await getItem('lk_lp-demo-boki3_c1-k2')).data.title === '借方和贷方', 'B11 original untouched after leaving');
   await pg.goto(B + '#/k/lp-demo-boki3/lk_lp-demo-boki3_c1-k2'); await W(300);
   ok(await pg.inputValue('[data-field=title]') === '借方和贷方（改）', 'draft restored');
@@ -71,7 +71,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; log('FAIL', m); } else 
   // B08 reset
   await pg.goto(B + '#/pm/lp-demo-boki3'); await W(300);
   await pg.screenshot({ path: '/tmp/t/e-menu.png', fullPage: true });
-  await pg.click('#reset'); await W(100); await pg.click('.modal .o'); await W(300);
+  await pg.click('#reset'); await W(100); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await W(300);
   ok(!(await pg.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('zw_prac_lp-demo')))), 'B08 practice cache cleared');
   // Exam B12/B13/B04/B05/B09
   await pg.goto(B + '#/exam/lp-demo-boki3'); await W(300);
@@ -86,18 +86,18 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; log('FAIL', m); } else 
   await pg.goto(B + '#/exam/lp-demo-boki3/sheet'); await W(300);
   await pg.screenshot({ path: '/tmp/t/g-sheet.png' });
   await pg.click('#submit'); await W(200);
-  ok(await pg.locator('.modal').count() === 1, 'confirm open');
+  ok(await pg.locator('.ui-mask:not(.ui-out) .zw-ask').count() === 1, 'confirm open');
   await W(62000);
   ok((await pg.evaluate(() => location.hash)).endsWith('/result'), 'B04 auto-submitted on sheet page');
-  ok(await pg.locator('.modal').count() === 0, 'B05 confirm closed on auto submit');
+  ok(await pg.locator('.ui-mask:not(.ui-out) .zw-ask').count() === 0, 'B05 confirm closed on auto submit');
   st = (await getItem('lst_lp-demo-boki3')).data;
   ok(st.exams.length === 1, 'B05 one exam record: ' + st.exams.length);
   await pg.screenshot({ path: '/tmp/t/h-result.png', fullPage: true });
   // B09 snapshot: delete chapter 2 then open history
   const exId = st.exams[0].id;
   await pg.goto(B + '#/pm/lp-demo-boki3'); await W(300);
-  await pg.click('[data-del] >> nth=1'); await W(100); await pg.click('.modal .o'); await W(300);
-  await pg.click('[data-del] >> nth=0'); await W(100); await pg.click('.modal .o'); await W(300);
+  await pg.click('[data-del] >> nth=1'); await W(100); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await W(300);
+  await pg.click('[data-del] >> nth=0'); await W(100); await pg.click('.ui-mask:not(.ui-out) .zw-ask .o'); await W(300);
   await pg.goto(B + '#/exam/lp-demo-boki3/h/' + exId); await W(300);
   ok(await pg.locator('.res').count() === 3, 'B09 history shows 3 questions after content deleted');
   // Import tests

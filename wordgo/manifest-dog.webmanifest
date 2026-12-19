@@ -1,7 +1,7 @@
 {
   "id": "/study-cards/wordgo/",
-  "name": "单词go",
-  "short_name": "单词go",
+  "name": "单词GO",
+  "short_name": "单词GO",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

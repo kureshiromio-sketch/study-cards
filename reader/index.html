@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>书读</title>
-<meta name="theme-color" content="#c2410c">
+<meta name="theme-color" content="#f5f5f7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="书读">
@@ -12,22 +12,20 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="reader.css?v=0.01">
+<link rel="stylesheet" href="reader.css?v=0.02">
 <link rel="stylesheet" href="../shared/press.css">
+<link rel="stylesheet" href="../shared/ui.css">
 <script src="../config.js"></script>
 </head>
 <body>
-<button id="back" class="fab fab-l" aria-label="返回">‹</button>
-<button id="qbtn" class="fab fab-r" aria-label="菜单">☰</button>
-<div id="qmenu" class="qmenu" hidden></div>
-<div id="dim"></div>
+<button id="qbtn" class="ui-menu-btn" data-press="icon" aria-label="菜单" aria-haspopup="dialog" aria-expanded="false" data-i18n-attr="aria-label:index.k1yyx3"><span aria-hidden="true">☰</span></button>
 <main id="view"></main>
 <nav id="tabs">
-  <a href="#/" data-tab="home">📚<span>书架</span></a>
-  <a href="#/import" data-tab="import">➕<span>导入</span></a>
-  <a href="#/settings" data-tab="settings">⚙️<span>设置</span></a>
+  <a href="#/" data-tab="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7C9.5 5 6 4.5 3 5v13c3-.5 6.5 0 9 2 2.5-2 6-2.5 9-2V5c-3-.5-6.5 0-9 2z"/><path d="M12 7v13"/></svg><span data-i18n="index.k097fb">书架</span></a>
+  <a href="#/import" data-tab="import"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span data-i18n="index.k1m1mu">导入</span></a>
+  <a href="#/settings" data-tab="settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span data-i18n="index.k1vmub">设置</span></a>
 </nav>
 <div id="toast"></div>
-<script type="module" src="reader.js?v=0.01"></script>
+<script type="module" src="reader.js?v=0.02"></script>
 </body>
 </html>

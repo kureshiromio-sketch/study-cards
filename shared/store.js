@@ -10,10 +10,11 @@
 // - 同步：统一走 db-guard.syncItems，同一时间一个页面；失败按 5s、10s、20s… 最多 5 分钟退避重试。
 // - 启动超过 stallMs（默认 8 秒）还没完成、并且探测到数据库确实被别的页面占着：显示「本地数据正被其他页面占用」提示，回调 onStall(true/false)；不跳过等待。
 import * as G from "./db-guard.js";
+import { $t } from "./t.js";
 export { G };
 // 新 store.js 必须配第三版 db-guard.js；离线时缓存里可能混着旧版文件，混用会出错，直接停下来提示联网刷新
 export const STORE_VERSION = 3;
-if (G.GUARD_VERSION !== STORE_VERSION) throw new Error("App 文件版本不一致（共享数据模块是旧版缓存），请联网后刷新页面");
+if (G.GUARD_VERSION !== STORE_VERSION) throw new Error($t("top.k1xi4n"));
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
@@ -67,7 +68,7 @@ export function createStore(o) {
     if (blockedEl) return;
     blockedEl = document.createElement("div"); blockedEl.setAttribute("role", "alert");
     blockedEl.style.cssText = "position:fixed;inset:auto 8px 8px 8px;z-index:10000;background:#fdecea;color:#7f1d1d;border:1px solid #f5c2c0;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5";
-    blockedEl.textContent = "检测到旧版本的刷题/学习页面还开着。为了保护数据，请先关掉其他旧版页面（或把它们刷新），这里会自动继续。";
+    blockedEl.textContent = $t("blockedNotice.k0wbys");
     document.body.appendChild(blockedEl);
   }
   // 启动卡住提示：同源的另一个页面（别的学习 App、浏览器标签页，或被系统冻结在后台的旧窗口）一直占着数据库事务时，
@@ -82,7 +83,7 @@ export function createStore(o) {
     if (stallEl) return;
     stallEl = document.createElement("div"); stallEl.setAttribute("role", "alert"); stallEl.dataset.kind = "stall";
     stallEl.style.cssText = "position:fixed;inset:auto 8px 8px 8px;z-index:10000;background:#fdecea;color:#7f1d1d;border:1px solid #f5c2c0;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
-    stallEl.innerHTML = `<div>本地数据正被其他页面占用，暂时无法读取。请关闭其他学习 App 和相关的浏览器标签页，占用解除后会自动继续。</div><div style="margin-top:6px"><button data-k="reload" style="padding:4px 10px">重新加载</button></div>`;
+    stallEl.innerHTML = `<div>${$t("stallNotice.k1q7ld")}</div><div style="margin-top:6px"><button data-k="reload" style="padding:4px 10px">${$t("stallNotice.k1ghz5")}</button></div>`;
     stallEl.addEventListener("click", e => { if (e.target?.dataset?.k === "reload") location.reload(); });
     document.body.appendChild(stallEl);
   }
@@ -96,15 +97,15 @@ export function createStore(o) {
       banner = document.createElement("div"); banner.dataset.kind = "migrate";
       banner.setAttribute("role", "alert");
       banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fdecea;color:#7f1d1d;border:1px solid #f5c2c0;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
-      banner.innerHTML = `<div>本地数据升级失败，原有数据没有改动。为了保护旧数据，已暂停登录切换和同步。可以先关掉其他页面、腾出手机存储空间后重试。</div><div style="margin-top:6px"><button data-k="retry" style="padding:4px 10px">重试升级</button></div>`;
-      banner.addEventListener("click", async e => { if (e.target?.dataset?.k === "retry") { await S.retryMigration(); if (S.migrationFailed) toast("还是没有成功，数据仍保持原样", 4000); else toast("升级完成", 2500); } });
+      banner.innerHTML = `<div>${$t("paintBanner.k1nmpk")}</div><div style="margin-top:6px"><button data-k="retry" style="padding:4px 10px">${$t("paintBanner.k1hbcu")}</button></div>`;
+      banner.addEventListener("click", async e => { if (e.target?.dataset?.k === "retry") { await S.retryMigration(); if (S.migrationFailed) toast($t("paintBanner.k00j0d"), 4000); else toast($t("paintBanner.k0q9ux"), 2500); } });
       document.body.appendChild(banner);
     }
     if (!banner && kind === "stale") {
       banner = document.createElement("div"); banner.dataset.kind = "stale";
       banner.setAttribute("role", "alert");
       banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fff8e1;color:#5d4037;border:1px solid #ffcc80;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
-      banner.innerHTML = `<div>账号已在别的页面退出或更换。为了保护数据，这个页面已暂停，请刷新。</div><div style="margin-top:6px"><button data-k="reload" style="padding:4px 10px">刷新页面</button></div>`;
+      banner.innerHTML = `<div>${$t("paintBanner.k1pjf2")}</div><div style="margin-top:6px"><button data-k="reload" style="padding:4px 10px">${$t("paintBanner.k1a17f")}</button></div>`;
       banner.addEventListener("click", e => { if (e.target?.dataset?.k === "reload") location.reload(); });
       document.body.appendChild(banner);
     }
@@ -112,11 +113,11 @@ export function createStore(o) {
       banner = document.createElement("div"); banner.dataset.kind = "owner";
       banner.setAttribute("role", "alert");
       banner.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#fff8e1;color:#5d4037;border:1px solid #ffcc80;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.15)";
-      banner.innerHTML = `<div>这台设备上的学习数据属于一个已登录过的账号，需要重新登录才能查看和修改。</div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-k="login" style="padding:4px 10px">去登录</button><button data-k="anon" style="padding:4px 10px">不登录使用（那个账号的数据会保管好）</button></div>`;
+      banner.innerHTML = `<div>${$t("paintBanner.k0we5f")}</div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-k="login" style="padding:4px 10px">${$t("paintBanner.k0533b")}</button><button data-k="anon" style="padding:4px 10px">${$t("paintBanner.k10lxi")}</button></div>`;
       banner.addEventListener("click", async e => {
         const k = e.target?.dataset?.k;
         if (k === "login") location.hash = o.settingsHash || "#/settings";
-        if (k === "anon") { await S.enterAnon(); toast("已进入未登录状态；原账号的数据保管在这台设备上，重新登录后会回来", 5000); }
+        if (k === "anon") { await S.enterAnon(); toast($t("paintBanner.k1xmlm"), 5000); }
       });
       document.body.appendChild(banner);
     }
@@ -130,7 +131,7 @@ export function createStore(o) {
     try { await G.migrate(S.idb); } catch (e) { err = e; console.error("迁移失败（已回滚，数据未改动）", e); }
     let pending = true;
     try { pending = await G.migrationPending(S.idb); } catch (e) { err = err || e; }
-    S.migrationFailed = pending ? (err || new Error("迁移没有完成")) : null;
+    S.migrationFailed = pending ? (err || new Error($t("ensureMigrated.k1hq2x"))) : null;
     return !pending;
   }
   // 按当前会话确认本机数据归属（串行执行）
@@ -160,13 +161,13 @@ export function createStore(o) {
       if (r.changed) clearAccountLS();
       const n = await G.unclaimedCount(S.idb);
       if (n) {
-        const ask = o.confirmClaim || (k => Promise.resolve(confirm(`这台设备上有 ${k} 条登录前（或旧版本）产生、还没上传的记录。\n要把它们归入账号 ${S.user?.email || ""} 吗？\n\n选「取消」会继续单独保管，不会删除，下次登录时还会再问。`)));
+        const ask = o.confirmClaim || (k => Promise.resolve(confirm($t("ask.k12pq0", { k, p: S.user?.email || "" }))));
         if (await ask(n)) { const st = await G.getState(S.idb); if (st.owner === uid) await G.claimUnclaimed(S.idb, st); }
       }
     }
     await reload();
     o.onAccount?.({ user: S.user, owner: S.owner, locked: S.locked, changed: !!(r && (r.changed || r.restored)) });
-    if (r?.changed && S.ready) toast("本机数据已换成这个账号的", 3000);
+    if (r?.changed && S.ready) toast($t("adopt.k0c21m"), 3000);
   });
 
   // 邮件链接、Google 登录回跳时地址栏带着 #access_token=… 或 #error=…（Supabase 在 createClient 时读取）。
@@ -248,15 +249,15 @@ export function createStore(o) {
     S.idb = await G.openDB({
       // 旧版页面还开着，数据库升级被挡住：提示关掉旧页面（旧版不能再写入，避免绕过保护）
       onBlocked: () => { blockedNotice(true); },
-      onVersionChange: () => { cancel(); S.locked = true; S.items.clear(); toast("App 已在别的页面升级，请刷新这个页面", 8000); o.onData?.(null); },
+      onVersionChange: () => { cancel(); S.locked = true; S.items.clear(); toast($t("onVersionChange.k1vb8k"), 8000); o.onData?.(null); },
     });
     blockedNotice(false);
     await initAuth();
     await adopt(); // 先迁移；失败就锁定（见 ensureMigrated）
-    if (S.migrationFailed) toast("本地数据升级失败，已保持原样：" + (S.migrationFailed.message || S.migrationFailed), 5000);
+    if (S.migrationFailed) toast($t("startInner.k1djuh") + (S.migrationFailed.message || S.migrationFailed), 5000);
     S.ready = true;
     // 邮件链接过期、Google 登录被拒绝：回到设置页后提示原因（文字由 shared/account.js 翻译）
-    if (S.authError) { const m = S.authError; S.authError = null; import("./account.js").then(a => toast("登录失败：" + a.authMessage({ message: m }), 6000)).catch(() => toast("登录失败：" + m, 6000)); }
+    if (S.authError) { const m = S.authError; S.authError = null; import("./account.js").then(a => toast($t("startInner.k1gvq7") + a.authMessage({ message: m }), 6000)).catch(() => toast($t("startInner.k1gvq7") + m, 6000)); }
     G.onBroadcast(onMsg);
     addEventListener("online", () => S.syncNow());
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") S.schedule(500); });
@@ -285,16 +286,16 @@ export function createStore(o) {
   // 内存先更新（界面马上有反应），数据库事务核对账号和代次；被拒绝时内存回滚、提示，并返回 false
   S.write = (its, opts = {}) => {
     const c = opts.ctx || S.ctx();
-    if (S.locked) { toast("请先登录，这台设备上的数据属于另一个账号", 3500); return Promise.resolve(false); }
-    if (c.owner !== S.owner || c.epoch !== S.epoch) { toast("账号已经切换，这次修改没有保存", 4000); return Promise.resolve(false); }
+    if (S.locked) { toast($t("write.k0x8ui"), 3500); return Promise.resolve(false); }
+    if (c.owner !== S.owner || c.epoch !== S.epoch) { toast($t("write.k0tqr0"), 4000); return Promise.resolve(false); }
     for (const it of its) S.items.set(it.id, it);
     const p = G.writeItems(S.idb, c, its).then(async saved => {
-      if (!saved) { toast("账号已经切换，这次修改没有保存", 4000); await serial(reload); o.onData?.(null); return false; }
+      if (!saved) { toast($t("p.k0tqr0"), 4000); await serial(reload); o.onData?.(null); return false; }
       if (S.owner !== c.owner || S.epoch !== c.epoch) return true; // 写入已提交，但页面已换成别的账号：不放进内存
       for (const it of saved) { const m = S.items.get(it.id); if (m === undefined || m.updated_at <= it.updated_at) S.items.set(it.id, it); }
       if (saved.some(it => it.dirty && !it.local)) S.schedule(opts.delay);
       return true;
-    }, async e => { console.error(e); toast("保存失败：" + (e?.message || e), 4000); await serial(reload); o.onData?.(null); return false; });
+    }, async e => { console.error(e); toast($t("p.k0sjn4") + (e?.message || e), 4000); await serial(reload); o.onData?.(null); return false; });
     return p;
   };
   const mk = (kind, id, data, extra) => ({ id, kind, data, updated_at: Date.now(), deleted: false, dirty: true, ...(extra || {}) });
@@ -386,17 +387,17 @@ export function createStore(o) {
   const retryLater = () => { S.fails++; S.schedule(Math.min(300000, 5000 * 2 ** (S.fails - 1)) + Math.floor(Math.random() * 1000)); };
   // 返回 { ok, pulled, pushed, left } 或 { ok:false, reason }
   S.syncNow = async (manual = false) => {
-    if (!S.sb || !S.user || S.locked) { if (manual) toast(S.locked ? "请先重新登录" : "请先登录"); return { ok: false, reason: "no-user" }; }
+    if (!S.sb || !S.user || S.locked) { if (manual) toast(S.locked ? $t("syncNow.k1ow48") : "请先登录"); return { ok: false, reason: "no-user" }; }
     if (S.syncing) { S.schedule(2000); return { ok: false, reason: "busy" }; }
     const r = await G.withSyncLock(held => run(manual, held), S.idb);
-    if (r === false) { S.schedule(5000 + Math.floor(Math.random() * 3000)); if (manual) toast("另一个页面正在同步，稍后会自动再试"); return { ok: false, reason: "locked" }; }
+    if (r === false) { S.schedule(5000 + Math.floor(Math.random() * 3000)); if (manual) toast($t("syncNow.k1jk18")); return { ok: false, reason: "locked" }; }
     return r;
   };
   async function run(manual, held) {
     S.syncing = true; dot("busy");
     const uid = S.user.id; const c = S.ctx(); const gen = S.gen;
     try {
-      if (c.owner !== uid) { await adopt(); throw new Error("本机数据刚换了账号，稍后重新同步"); }
+      if (c.owner !== uid) { await adopt(); throw new Error($t("run.k1jb8r")); }
       const r = await G.syncItems({
         sb: S.sb, idb: S.idb, userId: uid, ctx: c, held,
         // 已提交到数据库的同步结果，核对页面仍是这个账号、这一代才放进内存
@@ -408,11 +409,11 @@ export function createStore(o) {
       S.fails = 0;
       if (r.left) S.schedule(2000);
       dot(r.left ? "busy" : "ok");
-      if (manual) toast(r.left ? `已同步，还有 ${r.left} 条刚修改的稍后上传` : "同步完成");
+      if (manual) toast(r.left ? $t("run.k0tm90", { left: r.left }) : $t("run.k0qjn2"));
       return { ok: true, ...r };
     } catch (e) {
       console.error(e); dot("err");
-      if (manual) toast("同步失败：" + (e.message || e), 4000);
+      if (manual) toast($t("run.k0csyq") + (e.message || e), 4000);
       retryLater();
       return { ok: false, reason: "error", error: e };
     } finally { S.syncing = false; }

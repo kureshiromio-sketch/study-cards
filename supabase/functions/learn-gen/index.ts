@@ -108,6 +108,9 @@ const AI_TIMEOUT = 110_000;
 const STEP_BUDGET = 60_000;           // 一次调用里连续执行多步的时间预算，超过就交给下一次自调用
 const MAX_FAILS = 3;
 const LANGS = { zh: "简体中文", ja: "日本語", en: "English" };
+// 生成的章节、知识点记录里用 hl 记下内容语言（#145，BCP 47 写法）；旧记录没有 hl，按简体中文
+const HL = { zh: "zh-CN", ja: "ja", en: "en" };
+const hlOf = job => HL[job.opts?.lang] || HL.zh;
 const LETTERS = "ABCDEFGH";
 
 // ---------- 资料分段 ----------
@@ -418,7 +421,7 @@ function createHandler(deps) {
       const list = (Array.isArray(r.chapters) ? r.chapters : []).map(c => ({ title: str(c?.title), intro: str(c?.intro), segs: normSegs(c?.segs, segs.length) })).filter(c => c.title).slice(0, 40);
       if (!list.length) throw new Error("AI 没有给出章节");
       const stamp = rid(); const puts = [];
-      list.forEach((c, i) => { const key = `g${stamp}${i + 1}`; const id = `lc_${job.project_id}_${key}`; plan.chapters[id] = { segs: c.segs }; puts.push({ id, kind: "lc", data: { projectId: job.project_id, key, order: i, title: c.title, intro: c.intro, practice: [], gen: { at: Date.now(), born: Date.now(), job: job.id } } }); }); // born：章节写入（替换）的时间，之后不再改写
+      list.forEach((c, i) => { const key = `g${stamp}${i + 1}`; const id = `lc_${job.project_id}_${key}`; plan.chapters[id] = { segs: c.segs }; puts.push({ id, kind: "lc", data: { projectId: job.project_id, key, order: i, title: c.title, intro: c.intro, practice: [], hl: hlOf(job), gen: { at: Date.now(), born: Date.now(), job: job.id } } }); }); // born：章节写入（替换）的时间，之后不再改写
       if (replacing) { for (const x of [...cs, ...ks]) puts.push({ id: x.id, kind: x.kind, data: x.data, deleted: true }); plan.replaced = true; }
       await putItems(job, puts);
       return { job: await update(job, { phase: "chapters_review", status: "waiting", plan, progress: { done: 1, total: 1, step: "chapters" } }, true), stop: true };
@@ -436,7 +439,7 @@ function createHandler(deps) {
       const list = (Array.isArray(r.points) ? r.points : []).map(k => ({ title: str(k?.title), summary: str(k?.summary), segs: normSegs(k?.segs, segs.length) })).filter(k => k.title).slice(0, 20);
       if (!list.length) throw new Error("AI 没有给出知识点");
       const ckey = c.data.key || c.id.replace(/^lc_[^_]*_/, "");
-      const puts = list.map((k, i) => { const key = `${ckey}k${i + 1}`; return { id: `lk_${job.project_id}_${key}`, kind: "lk", data: { projectId: job.project_id, chapterId: c.id, key, order: i, title: k.title, body: "", quiz: [], gen: { pending: true, summary: k.summary, segs: k.segs.length ? k.segs : segIdx } } }; });
+      const puts = list.map((k, i) => { const key = `${ckey}k${i + 1}`; return { id: `lk_${job.project_id}_${key}`, kind: "lk", data: { projectId: job.project_id, chapterId: c.id, key, order: i, title: k.title, body: "", quiz: [], hl: hlOf(job), gen: { pending: true, summary: k.summary, segs: k.segs.length ? k.segs : segIdx } } }; });
       await putItems(job, puts);
       plan.chapters[c.id] = { ...(plan.chapters[c.id] || {}), segs: segIdx, pointsDone: true };
       return { job: await update(job, { plan, progress: { done: done + 1, total: cs.length, step: "points" } }) };

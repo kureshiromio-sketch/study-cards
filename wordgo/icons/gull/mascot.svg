@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 200 200" role="img" aria-label="海鸥"><defs><filter id="wF" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter><filter id="fB" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter></defs><g filter="url(#wF)"><g filter="url(#fB)">
+<g stroke="#F2C443" stroke-width="5.5" stroke-linecap="round" fill="none"><path d="M98 146 L96 168 M118 146 L120 168"/><path d="M88 170 H102 M112 170 H126"/></g>
+<path d="M60 72 C66 76 88 76 96 74 C112 80 128 88 142 96 C154 104 170 108 186 110 C174 121 160 131 144 140 C126 150 98 154 78 143 C56 130 50 106 60 72 Z" fill="none" stroke="#C9D8EC" stroke-width="4"/><circle cx="78" cy="62" r="24" fill="none" stroke="#C9D8EC" stroke-width="4"/><path d="M60 72 C66 76 88 76 96 74 C112 80 128 88 142 96 C154 104 170 108 186 110 C174 121 160 131 144 140 C126 150 98 154 78 143 C56 130 50 106 60 72 Z" fill="#FFFFFF"/>
+<path d="M90 106 C110 92 138 96 156 112 C142 128 116 136 96 128 C86 122 82 112 90 106 Z" fill="#F4EFE4"/>
+<path d="M98 110 C112 104 128 106 140 112 M98 118 C112 112 128 114 142 120 M100 126 C112 121 124 122 134 126" stroke="#B9A57E" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+<path d="M156 112 C164 108 176 108 186 110 C176 118 166 124 156 126 Z" fill="#0F3F8F"/>
+<circle cx="78" cy="62" r="24" fill="#FFFFFF"/><g>
+<circle cx="65.4" cy="58.6" r="3.9" fill="#1E1E2C"/>
+<path d="M58.6 62.0 L58.6 73.4 L42.6 67.7 Z" fill="#F2C443"/></g>
+</g></g></svg>

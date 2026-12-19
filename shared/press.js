@@ -4,7 +4,8 @@
 // - 按住后手指移出元素 12px 以外、或页面开始滚动（pointercancel）：取消，不触发点击、不出声、不震动。
 // - 松开且没取消：照常触发 click；然后按类型出声：primary、secondary 用 "click"，icon 用 "tap"，开关用 "on" / "off"，row、card 不出声。
 //   sound(name) 由 App 传入，用它现有的互动音和音量设置（0 = 静音）。
-// - 震动：只给主按钮和开关，只在支持 navigator.vibrate 的浏览器（安卓）；iPhone 网页不支持，不做替代。
+// - 松手回弹（#128）：主按钮、次按钮、图标按钮松开且没取消时加 .is-released，CSS 做 scale .98 → 1.02 → 1（280ms）；减少动态效果时不回弹。
+// - 震动（#128）：主按钮、次按钮、图标按钮按下时 vibrate(8)，开关切换时 vibrate(6)；只在支持 navigator.vibrate 的浏览器（安卓），iPhone 网页不支持，不做替代。
 // - 不能点的（disabled、aria-disabled="true"）：不加 .is-pressed、不出声。
 // 开关整行：switchRow({ id, label, checked }) 返回一行 HTML；点这一行任何位置都切换，切换后在这一行上派发 change 事件（detail.checked）。
 //   键盘：空格、回车切换。读屏软件读作「开关」和开关状态（role="switch"、aria-checked），里面的圆钮只是显示（aria-hidden）。
@@ -17,7 +18,8 @@
 // quiet：选择器；匹配的按钮照常有按下反馈，但 press.js 不出点击音（点了之后 App 自己会放结果音的按钮，如「加入单词本」）。
 export const PRESS_CANCEL_PX = 12;
 const SOUND = { primary: "click", secondary: "click", icon: "tap" };
-const VIBRATE = new Set(["primary", "switch"]);
+const VIBRATE = { primary: 8, secondary: 8, icon: 8, switch: 6 };
+const BOUNCE = new Set(["primary", "secondary", "icon"]);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export function switchRow({ id = "", label = "", checked = false, disabled = false, cls = "" } = {}) {
@@ -51,7 +53,8 @@ export function installPress({ sound = () => {}, root = document, vibrate = true
   let suppress = null, suppressAt = 0; // 取消后紧跟着（600ms 内）的那次 click 不算
   const find = t => t?.closest?.(".press-switch, [data-press]") || null;
   const mark = () => { lastPressAt = Date.now(); };
-  const buzz = type => { if (vibrate && VIBRATE.has(type) && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") { try { navigator.vibrate(10); } catch {} } };
+  const buzz = type => { if (vibrate && VIBRATE[type] && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") { try { navigator.vibrate(VIBRATE[type]); } catch {} } };
+  const bounce = el => { el.classList.remove("is-released"); void el.offsetWidth; el.classList.add("is-released"); clearTimeout(el.__pressBounce); el.__pressBounce = setTimeout(() => el.classList.remove("is-released"), 320); };
   const play = name => { if (name) { try { sound(name); } catch (e) { console.error(e); } } };
   const release = () => { if (cur) { cur.el.classList.remove("is-pressed"); cur = null; } };
   const cancel = () => { if (!cur) return; cur.cancelled = true; suppress = cur.el; suppressAt = Date.now(); cur.el.classList.remove("is-pressed"); };
@@ -62,13 +65,14 @@ export function installPress({ sound = () => {}, root = document, vibrate = true
     release(); suppress = null;
     cur = { el, id: e.pointerId, x: e.clientX, y: e.clientY, rect: el.getBoundingClientRect(), cancelled: false };
     el.classList.add("is-pressed");
+    if (BOUNCE.has(typeOf(el))) buzz(typeOf(el)); // 按钮按下就震（开关在切换时震）
   };
   const move = e => {
     if (!cur || cur.cancelled || e.pointerId !== cur.id) return;
     const r = cur.rect, px = PRESS_CANCEL_PX;
     if (e.clientX < r.left - px || e.clientX > r.right + px || e.clientY < r.top - px || e.clientY > r.bottom + px) cancel();
   };
-  const up = e => { if (!cur || e.pointerId !== cur.id) return; if (!cur.cancelled) cur.el.classList.remove("is-pressed"); cur = null; };
+  const up = e => { if (!cur || e.pointerId !== cur.id) return; if (!cur.cancelled) { cur.el.classList.remove("is-pressed"); if (BOUNCE.has(typeOf(cur.el))) bounce(cur.el); } cur = null; };
   const pcancel = e => { if (!cur || e.pointerId !== cur.id) return; cancel(); cur = null; }; // 页面开始滚动等
   // 取消后浏览器可能仍派发 click（手指回到元素上松开、或滚动距离很短）：吃掉这一次
   const clickCapture = e => {
@@ -90,7 +94,7 @@ export function installPress({ sound = () => {}, root = document, vibrate = true
       el.dispatchEvent(new CustomEvent("change", { bubbles: true, detail: { checked: on } }));
       return;
     }
-    mark(); if (!(quiet && el.matches(quiet))) play(SOUND[type]); buzz(type);
+    mark(); if (!(quiet && el.matches(quiet))) play(SOUND[type]); if (!BOUNCE.has(type)) buzz(type);
   };
   const key = e => {
     const el = e.target?.classList?.contains("press-switch") ? e.target : null; if (!el || disabledEl(el)) return;

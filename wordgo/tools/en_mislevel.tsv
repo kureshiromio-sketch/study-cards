@@ -1,0 +1,1728 @@
+# 英语题库和词频背单词里归错级别的词（创始人 2026-12-17 定，只收清单里判为「明确」的，沾边的不动）。apply-mislevel.mjs 读这个文件
+# 列：类别<Tab>词<Tab>在哪（题 = 题库，词 = 词频背单词，两 = 两处都有）<Tab>…
+#   1 一看就懂的派生词：…<Tab>常用词（删掉，并进常用词那一族 / 那张卡）
+#   2 少见形式：…<Tab>常用形式<Tab>词性<Tab>释义<Tab>短句（换成常用形式；短句只给题库用，词频背单词里常用形式不在 en.json 时用这里的释义）
+#   3 排太后的常用词：…<Tab>新级别（往前挪）
+1	airline	两	air
+1	alongside	两	along
+1	chairman	两	chair
+1	disagree	两	agree
+1	eastern	两	east
+1	furthermore	两	further
+1	household	两	house
+1	importance	两	important
+1	independent	两	depend
+1	international	两	national
+1	laughter	两	laugh
+1	likeness	两	like
+1	moreover	两	more
+1	overseas	两	sea
+1	personality	两	personal
+1	presence	两	present
+1	racial	两	race
+1	shortly	两	short
+1	weigh	两	weight
+1	youth	两	young
+1	abnormal	两	normal
+1	aboard	两	board
+1	accountant	两	account
+1	activate	两	active
+1	alike	两	like
+1	applicable	两	apply
+1	applicant	两	apply
+1	await	两	wait
+1	basement	两	base
+1	beneficial	两	benefit
+1	boarder	两	board
+1	booking	两	book
+1	boxed	词	box
+1	capitalism	两	capital
+1	capitalist	词	capital
+1	closure	两	close
+1	commentator	两	comment
+1	comparative	两	compare
+1	copyright	两	right
+1	decisive	两	decide
+1	dependence	两	depend
+1	differentiate	两	different
+1	disadvantage	两	advantage
+1	enlarge	两	large
+1	enrich	两	rich
+1	evenly	两	even
+1	eyebrow	两	eye
+1	forehead	两	head
+1	foresee	两	see
+1	greenhouse	两	green
+1	guardian	两	guard
+1	impatient	两	patient
+1	inclusion	词	include
+1	indirect	两	direct
+1	keyboard	两	board
+1	kneel	两	knee
+1	likewise	两	like
+1	lively	两	live
+1	longing	两	long
+1	maximise	词	maximum
+1	nonsense	两	sense
+1	overnight	两	night
+1	patience	两	patient
+1	poster	两	post
+1	presidency	两	president
+1	privatise	词	private
+1	prolong	两	long
+1	publicity	两	public
+1	questionnaire	两	question
+1	refresh	两	fresh
+1	regain	词	gain
+1	repay	两	pay
+1	satisfactory	两	satisfy
+1	signature	两	sign
+1	socialist	两	social
+1	stuffed	词	stuff
+1	subjective	两	subject
+1	tablespoon	词	table
+1	trustee	词	trust
+1	upgrade	两	grade
+1	upwards	两	up
+1	waiter	两	wait
+1	advocacy	两	advocate
+1	aloud	两	loud
+1	beloved	两	love
+1	causal	两	cause
+1	chatter	两	chat
+1	communism	两	communist
+1	conclusive	两	conclude
+1	courtyard	两	court
+1	cowboy	两	boy
+1	definitive	两	definite
+1	dependency	词	depend
+1	diplomacy	两	diplomat
+1	disapprove	两	approve
+1	disarm	两	arm
+1	dissatisfy	两	satisfy
+1	diversify	两	diverse
+1	dominance	词	dominant
+1	drunken	词	drunk
+1	earthquake	两	earth
+1	empower	两	power
+1	facial	两	face
+1	factual	两	fact
+1	festive	两	festival
+1	generator	两	generate
+1	globe	两	global
+1	hatred	两	hate
+1	heighten	两	height
+1	highland	两	high
+1	horrified	词	horror
+1	ignorance	两	ignore
+1	incidental	词	incident
+1	inland	两	land
+1	innocence	两	innocent
+1	journalism	两	journalist
+1	mankind	两	man
+1	medication	词	medical
+1	memorable	两	memory
+1	migrant	两	migrate
+1	multinational	词	national
+1	nationality	两	national
+1	overview	词	view
+1	publicize	两	public
+1	rainbow	两	rain
+1	reluctance	词	reluctant
+1	reunion	两	union
+1	shorts	两	short
+1	simplicity	两	simple
+1	socialise	词	social
+1	socialism	两	social
+1	staircase	两	stair
+1	stepmother	词	mother
+1	sticky	两	stick
+1	surgical	词	surgery
+1	technician	两	technical
+1	teen	两	teenage
+1	therapeutic	两	therapy
+1	underestimate	两	estimate
+1	undergraduate	两	graduate
+1	underline	两	line
+1	usage	两	use
+1	winding	两	wind
+1	wireless	两	wire
+1	worthwhile	两	worth
+1	adequacy	词	adequate
+1	armchair	两	chair
+1	ashore	两	shore
+1	attentive	两	attention
+1	authoritative	两	authority
+1	beforehand	两	before
+1	breadth	两	broad
+1	chaotic	两	chaos
+1	columnist	词	column
+1	contented	两	content
+1	decency	两	decent
+1	decentralize	两	central
+1	deregulate	词	regulate
+1	devalue	词	value
+1	disconnect	两	connect
+1	dishonest	词	honest
+1	disproportion	词	proportion
+1	disqualify	词	qualify
+1	distrust	词	trust
+1	eldest	词	old
+1	elegance	两	elegant
+1	feminism	两	feminist
+1	firefight	词	fight
+1	firework	两	fire
+1	godfather	词	father
+1	handbook	两	hand
+1	heroine	两	hero
+1	hesitant	词	hesitate
+1	horrific	两	horror
+1	ignorant	两	ignore
+1	immoral	词	moral
+1	informative	两	inform
+1	involuntary	两	voluntary
+1	irritable	两	irritate
+1	justly	两	just
+1	locality	两	local
+1	locker	两	lock
+1	masterpiece	两	master
+1	materialize	两	material
+1	millionaire	两	million
+1	miraculous	两	miracle
+1	multicultural	词	cultural
+1	muscular	两	muscle
+1	mythology	两	myth
+1	necklace	两	neck
+1	nightclub	词	night
+1	outweigh	两	weigh
+1	overcrowd	词	crowd
+1	overhear	两	hear
+1	overweight	两	weight
+1	preview	两	view
+1	prominence	两	prominent
+1	provisional	两	provision
+1	purify	两	pure
+1	refund	两	fund
+1	secrecy	词	secret
+1	seizure	词	seize
+1	sensory	两	sense
+1	skinny	词	skin
+1	slippery	两	slip
+1	sophistication	两	sophisticated
+1	subdivide	两	divide
+1	theologian	词	theology
+1	twofold	词	two
+1	unsettle	两	settle
+1	vitality	两	vital
+1	angular	两	angle
+1	anonymity	两	anonymous
+1	apologetic	两	apology
+1	atop	词	top
+1	biotechnology	词	technology
+1	brilliance	两	brilliant
+1	clockwise	两	clock
+1	coexist	两	exist
+1	coherence	两	coherent
+1	compassionate	两	compassion
+1	contractual	词	contract
+1	decode	两	code
+1	defiance	两	defiant
+1	destabilize	词	stable
+1	discomfort	两	comfort
+1	discontinue	词	continue
+1	disinfect	两	infect
+1	divinity	词	divine
+1	electromagnetic	两	magnetic
+1	fraudulent	两	fraud
+1	governance	两	govern
+1	grammatical	两	grammar
+1	gravely	词	grave
+1	habitual	两	habit
+1	harmonise	词	harmony
+1	headlight	词	light
+1	hypertension	两	tension
+1	impersonal	两	personal
+1	inconsistency	词	inconsistent
+1	indebted	两	debt
+1	infinity	两	infinite
+1	invalid	两	valid
+1	inventive	词	invent
+1	liken	两	like
+1	luncheon	两	lunch
+1	mariner	两	marine
+1	maternity	两	maternal
+1	microprocessor	两	processor
+1	millimetre	两	metre
+1	misconception	两	conception
+1	misconduct	词	conduct
+1	misfortune	两	fortune
+1	misguided	词	guide
+1	misplace	词	place
+1	misrepresent	两	represent
+1	needy	两	need
+1	notification	两	notify
+1	orthodoxy	词	orthodox
+1	outnumber	词	number
+1	outstretched	词	stretch
+1	overdose	两	dose
+1	overdue	两	due
+1	overload	两	load
+1	overpower	两	power
+1	password	词	pass
+1	personalise	词	personal
+1	photocopy	两	copy
+1	populist	词	popular
+1	potency	词	potent
+1	predominate	两	dominate
+1	prehistoric	两	historic
+1	pronouncement	词	pronounce
+1	prophecy	两	prophet
+1	recapture	词	capture
+1	redesign	词	design
+1	repetitive	两	repetition
+1	reshape	两	shape
+1	socioeconomic	词	economic
+1	soundly	词	sound
+1	subconscious	词	conscious
+1	subtlety	词	subtle
+1	supernatural	两	natural
+1	systemic	词	system
+1	transnational	词	national
+1	transparency	词	transparent
+1	trendy	词	trend
+1	trooper	词	troop
+1	upland	两	land
+1	upstream	词	stream
+1	wooded	词	wood
+1	admissible	词	admission
+1	afloat	词	float
+1	anew	词	new
+1	apiece	词	piece
+1	appreciable	两	appreciate
+1	aromatic	两	aroma
+1	baggy	词	bag
+1	biochemical	词	chemical
+1	biodiversity	词	diversity
+1	biographer	两	biography
+1	cognition	词	cognitive
+1	consequential	两	consequence
+1	counteract	两	act
+1	courteous	两	courtesy
+1	deforest	两	forest
+1	disband	两	band
+1	discernible	两	discern
+1	disengage	两	engage
+1	disobedient	词	obedient
+1	disrespect	两	respect
+1	divisive	词	divide
+1	doctorate	两	doctor
+1	elective	词	elect
+1	electrify	词	electric
+1	empress	词	emperor
+1	entirety	两	entire
+1	evasion	两	evade
+1	fiver	词	five
+1	glacial	两	glacier
+1	inescapable	词	escape
+1	interdependent	两	depend
+1	interlock	两	lock
+1	intrusive	两	intrusion
+1	invasive	词	invasion
+1	inversion	词	invert
+1	legitimise	词	legitimate
+1	lemonade	两	lemon
+1	linguist	词	linguistic
+1	macroeconomic	词	economic
+1	malpractice	两	practice
+1	medic	词	medical
+1	mistrust	两	trust
+1	mockery	词	mock
+1	moderation	词	moderate
+1	multiparty	词	party
+1	naturalise	词	natural
+1	outdated	两	date
+1	overcoat	两	coat
+1	overdo	词	do
+1	overestimate	两	estimate
+1	overgrow	词	grow
+1	overheat	词	heat
+1	overrule	两	rule
+1	overstate	两	state
+1	overwork	词	work
+1	paraphrase	两	phrase
+1	pathological	两	pathology
+1	permanence	两	permanent
+1	permissible	两	permission
+1	postgraduate	两	graduate
+1	precondition	词	condition
+1	predetermine	词	determine
+1	proactive	词	active
+1	projector	两	project
+1	prophetic	两	prophet
+1	psychotherapy	词	therapy
+1	readership	词	reader
+1	realign	两	align
+1	reassert	词	assert
+1	recharge	词	charge
+1	registrar	两	register
+1	relive	词	live
+1	remodel	词	model
+1	reputable	词	reputation
+1	reset	词	set
+1	respectability	词	respect
+1	restate	词	state
+1	retrain	词	train
+1	skeletal	词	skeleton
+1	subcontract	词	contract
+1	subtitle	两	title
+1	surname	两	name
+1	sweatshirt	词	shirt
+1	trustworthy	两	trust
+1	upcoming	词	coming
+1	uproot	两	root
+1	afar	词	far
+1	affluence	两	affluent
+1	aggressor	两	aggressive
+1	armpit	词	arm
+1	atypical	词	typical
+1	awhile	词	while
+1	barbaric	词	barbarian
+1	befriend	词	friend
+1	bumpy	词	bump
+1	counterbalance	两	balance
+1	crystalline	两	crystal
+1	custodian	两	custody
+1	cylindrical	词	cylinder
+1	disbelieve	词	believe
+1	discolour	词	colour
+1	discontinuity	词	continuity
+1	dismount	词	mount
+1	disorganized	词	organize
+1	dispossess	词	possess
+1	disprove	两	prove
+1	disuse	词	use
+1	doctoral	词	doctor
+1	elemental	两	element
+1	emigrant	两	emigrate
+1	encamp	词	camp
+1	enslave	两	slave
+1	envious	两	envy
+1	envision	两	vision
+1	equivalence	词	equivalent
+1	eyelash	词	eye
+1	fateful	两	fate
+1	fearsome	词	fear
+1	fictitious	两	fiction
+1	flashy	两	flash
+1	forefinger	词	finger
+1	galactic	词	galaxy
+1	geophysics	词	physics
+1	greenery	词	green
+1	hyperactive	词	active
+1	idealistic	词	idealist
+1	immobilize	两	mobile
+1	impotence	两	impotent
+1	insecticide	两	insect
+1	interweave	两	weave
+1	intricacy	两	intricate
+1	irradiate	两	radiate
+1	kilowatt	两	watt
+1	malfunction	两	function
+1	malnutrition	两	nutrition
+1	microbiology	两	biology
+1	microcomputer	两	computer
+1	microorganism	两	organism
+1	mournful	两	mourn
+1	multidisciplinary	词	discipline
+1	notoriety	词	notorious
+1	nutritious	两	nutrition
+1	nutty	词	nut
+1	outgrow	两	grow
+1	patchy	词	patch
+1	permissive	两	permit
+1	pessimism	两	pessimistic
+1	piracy	两	pirate
+1	reflector	词	reflect
+1	refuel	词	fuel
+1	reissue	词	issue
+1	reshuffle	两	shuffle
+1	retrace	两	trace
+1	romanticism	词	romantic
+1	secondhand	两	second
+1	shoplift	两	shop
+1	sizeable	词	size
+1	sociable	两	social
+1	spontaneity	两	spontaneous
+1	stimulant	两	stimulate
+1	sunflower	两	flower
+1	tearful	词	tear
+1	tiresome	两	tire
+1	undervalue	词	value
+1	wavy	两	wave
+1	weaponry	词	weapon
+1	weighty	词	weight
+1	wishful	词	wish
+1	ablaze	两	blaze
+1	armoury	词	armour
+1	aromatherapy	词	therapy
+1	astrophysics	词	physics
+1	audiovisual	词	visual
+1	behead	词	head
+1	belittle	两	little
+1	billionaire	词	billion
+1	biochemistry	两	chemistry
+1	biomedical	词	medical
+1	brainstorm	词	brain
+1	comfy	词	comfort
+1	commonality	词	common
+1	cowardice	词	coward
+1	defraud	两	fraud
+1	demonstrable	词	demonstrate
+1	descriptor	词	describe
+1	disallow	两	allow
+1	disembark	词	embark
+1	dishonour	两	honour
+1	disincentive	词	incentive
+1	disloyal	词	loyal
+1	disobey	两	obey
+1	displease	两	please
+1	dynamism	词	dynamic
+1	eminence	两	eminent
+1	emotive	词	emotion
+1	evacuee	词	evacuate
+1	flammable	两	flame
+1	guarantor	词	guarantee
+1	hydroelectric	词	electric
+1	immunology	词	immune
+1	indecision	词	decision
+1	indignity	两	dignity
+1	indisputable	词	dispute
+1	irreverent	两	reverent
+1	joiner	词	join
+1	microfilm	两	film
+1	millisecond	词	second
+1	negotiable	两	negotiate
+1	objectify	词	object
+1	outdo	两	do
+1	outlive	词	live
+1	outperform	词	perform
+1	overburden	两	burden
+1	oversimplify	词	simplify
+1	oversized	词	size
+1	oxidation	词	oxide
+1	oxidise	词	oxide
+1	petrochemical	词	chemical
+1	physiotherapist	词	therapist
+1	preconception	词	conception
+1	predate	词	date
+1	prescriptive	词	prescribe
+1	prudential	词	prudent
+1	publicist	词	public
+1	radiotherapy	词	radio
+1	reassemble	词	assemble
+1	recast	两	cast
+1	refinance	词	finance
+1	rewind	两	wind
+1	sampler	两	sample
+1	sensitize	两	sensitive
+1	shortcut	两	short
+1	sketchy	两	sketch
+1	submissive	两	submission
+1	sufficiency	两	sufficient
+1	supercomputer	词	computer
+1	supposition	两	suppose
+1	technicality	词	technical
+1	thermodynamic	词	dynamic
+1	traumatise	词	trauma
+1	triplet	词	triple
+1	unanimity	两	unanimous
+1	underachieve	词	achieve
+1	underfund	词	fund
+1	underrate	两	rate
+1	upsurge	两	surge
+1	afresh	词	fresh
+1	appetizing	两	appetite
+1	asymptomatic	词	symptom
+1	aviator	两	aviation
+1	burdensome	两	burden
+1	byproduct	两	product
+1	cellphone	词	phone
+1	constancy	词	constant
+1	debrief	两	brief
+1	decommission	词	commission
+1	decompress	词	compress
+1	defrost	两	frost
+1	depopulate	词	population
+1	desegregate	词	segregate
+1	disassemble	词	assemble
+1	disentangle	两	entangle
+1	disinclined	词	inclined
+1	disown	两	own
+1	disservice	两	service
+1	embitter	两	bitter
+1	entrap	两	trap
+1	firsthand	词	first
+1	forefather	两	father
+1	foretell	两	tell
+1	foreword	两	word
+1	gated	词	gate
+1	geopolitics	词	politics
+1	governess	词	govern
+1	householder	词	household
+1	hygienic	词	hygiene
+1	hypersensitive	两	sensitive
+1	impertinent	两	pertinent
+1	inbreed	词	breed
+1	indigestion	两	digest
+1	indivisible	词	divide
+1	infantile	两	infant
+1	intercontinental	词	continental
+1	irreconcilable	两	reconcile
+1	irreducible	两	reduce
+1	irreparable	两	repair
+1	irritant	词	irritate
+1	metallurgy	两	metal
+1	microchip	词	chip
+1	minibus	两	bus
+1	multidimensional	词	dimension
+1	multiprocessor	词	processor
+1	multiracial	词	racial
+1	notional	词	notion
+1	oceanography	词	ocean
+1	outbuilding	词	building
+1	outlast	两	last
+1	outpace	词	pace
+1	outrun	词	run
+1	outsize	词	size
+1	outwit	两	wit
+1	overjoyed	词	joy
+1	overpay	词	pay
+1	overprice	词	price
+1	overspend	词	spend
+1	paternity	两	paternal
+1	pessimist	词	pessimistic
+1	populism	词	populist
+1	preconceived	词	conceive
+1	preeminent	两	eminent
+1	preset	两	set
+1	rearm	词	arm
+1	reconvene	词	convene
+1	refit	词	fit
+1	remix	词	mix
+1	revitalise	词	vital
+1	showy	两	show
+1	silverware	词	silver
+1	springy	词	spring
+1	stats	词	statistic
+1	subcontinent	词	continent
+1	superstructure	两	structure
+1	talkative	词	talk
+1	tracer	词	trace
+1	unionize	词	union
+1	uptown	词	town
+1	vaporize	两	vapour
+1	vengeful	两	vengeance
+1	aground	词	ground
+1	amoral	两	moral
+1	antibacterial	词	bacteria
+1	apolitical	词	political
+1	asexual	词	sexual
+1	audiotape	词	tape
+1	autocracy	两	autocrat
+1	biogeography	词	geography
+1	biomechanical	词	mechanical
+1	climatology	词	climate
+1	conjoin	两	join
+1	counterattack	词	attack
+1	counterweight	词	weight
+1	daresay	词	dare
+1	debug	词	bug
+1	decolonise	词	colony
+1	degenerative	词	degenerate
+1	desensitize	词	sensitive
+1	desertification	词	desert
+1	discontinuous	词	continuous
+1	disrepair	词	repair
+1	disreputable	两	reputable
+1	disrepute	两	repute
+1	dissension	两	dissent
+1	eardrum	词	ear
+1	efficacious	两	efficacy
+1	egocentric	两	ego
+1	electrostatic	词	static
+1	empiricism	两	empirical
+1	empiricist	词	empirical
+1	enfold	词	fold
+1	enthrone	词	throne
+1	extracurricular	两	curriculum
+1	forewarn	词	warn
+1	freebie	词	free
+1	hypertext	词	text
+1	impressionistic	词	impressionist
+1	inarticulate	词	articulate
+1	incalculable	词	calculate
+1	irrefutable	词	refute
+1	irresponsibility	词	responsibility
+1	irretrievably	词	retrieve
+1	kiddy	词	kid
+1	liven	词	live
+1	malnourished	词	nourish
+1	maltreat	两	treat
+1	matchstick	两	match
+1	microelectronics	词	electronics
+1	minutely	两	minute
+1	misappropriate	词	appropriate
+1	misdeed	两	deed
+1	monosyllable	词	syllable
+1	monotone	两	tone
+1	neurosurgery	词	surgery
+1	operable	词	operate
+1	outshine	两	shine
+1	outsource	词	source
+1	overcharge	两	charge
+1	overeat	词	eat
+1	overpopulated	词	populate
+1	overrated	词	rate
+1	overshoot	词	shoot
+1	oversize	词	size
+1	overstep	词	step
+1	postdoctoral	词	doctor
+1	predestined	词	destined
+1	prefabricated	两	fabricate
+1	pretence	两	pretend
+1	psychopathology	词	pathology
+1	rapturous	词	rapture
+1	relaunch	词	launch
+1	retroactive	两	active
+1	saboteur	两	sabotage
+1	scaly	词	scale
+1	solver	词	solve
+1	supranational	词	national
+1	systematize	两	system
+1	telemarketing	词	marketing
+1	thermonuclear	词	nuclear
+1	toxicology	词	toxic
+1	transactional	词	transaction
+1	tyrannical	两	tyranny
+1	underprivileged	词	privilege
+1	undersea	词	sea
+1	workaholic	词	work
+1	acquisitive	两	acquire
+1	agribusiness	词	business
+1	antimatter	词	matter
+1	bacteriology	词	bacteria
+1	biochemist	词	chemist
+1	biofuel	词	fuel
+1	buzzword	词	word
+1	cellist	两	cello
+1	combustible	两	combustion
+1	communicable	词	communicate
+1	counterclaim	词	claim
+1	declarative	词	declare
+1	decontaminate	词	contaminate
+1	disassociate	词	associate
+1	disequilibrium	词	equilibrium
+1	disfavour	词	favour
+1	disharmony	词	harmony
+1	disinformation	词	information
+1	disunity	词	unity
+1	drunkard	词	drunk
+1	ennoble	两	noble
+1	hideout	词	hide
+1	hypertensive	词	hypertension
+1	idiocy	两	idiot
+1	immunodeficiency	词	immune
+1	inertial	词	inert
+1	microeconomic	词	economic
+1	micrometre	词	metre
+1	mindset	词	mind
+1	minicomputer	词	computer
+1	musicology	词	music
+1	navigable	两	navigate
+1	neuropsychology	词	psychology
+1	neuroscience	词	science
+1	outermost	两	outer
+1	overgrazed	词	graze
+1	overplay	词	play
+1	overproduction	词	production
+1	overvalue	词	value
+1	overwinter	词	winter
+1	parametric	词	parameter
+1	paranormal	词	normal
+1	photogenic	词	photo
+1	photojournalist	词	journalist
+1	reforested	词	forest
+1	restock	词	stock
+1	retrovirus	词	virus
+1	rewire	词	wire
+1	sociolinguistic	词	linguistic
+1	stopwatch	两	watch
+1	superhero	词	hero
+1	telephony	词	telephone
+1	tricycle	词	cycle
+1	ubiquity	词	ubiquitous
+1	underemployed	词	employ
+1	underweight	词	weight
+1	worrisome	词	worry
+1	afire	词	fire
+1	aglow	两	glow
+1	alphanumeric	词	alphabet
+1	antacid	词	acid
+1	aplenty	词	plenty
+1	bluebird	词	blue
+1	classificatory	词	classification
+1	deactivate	两	activate
+1	declassify	两	classify
+1	depoliticize	词	politicize
+1	dietetic	两	diet
+1	disinherited	词	inherit
+1	electrochemical	词	chemical
+1	embryology	词	embryo
+1	enzymatic	词	enzyme
+1	essentialism	词	essential
+1	expiry	词	expire
+1	extramarital	词	marital
+1	fictive	词	fiction
+1	forethought	词	thought
+1	geochemical	词	chemical
+1	hydrostatic	词	static
+1	hydrothermal	词	thermal
+1	ingratitude	词	gratitude
+1	instalment	两	install
+1	interrogative	两	interrogate
+1	irredeemable	两	redeem
+1	landlocked	两	land
+1	luxuriate	词	luxury
+1	microgram	词	gram
+1	minivan	词	van
+1	misconceive	两	conceive
+1	monorail	词	rail
+1	multilevel	词	level
+1	multipurpose	词	purpose
+1	multitasking	词	task
+1	nanometre	词	metre
+1	neurobiology	词	biology
+1	neuromuscular	词	muscular
+1	neuroscientist	词	scientist
+1	operationalise	词	operation
+1	outbid	词	bid
+1	outclass	词	class
+1	outplay	词	play
+1	overdress	词	dress
+1	overfed	词	feed
+1	overstretch	词	stretch
+1	oversupply	词	supply
+1	oxidative	词	oxide
+1	phraseology	词	phrase
+1	psycholinguistic	两	linguistic
+1	reboot	词	boot
+1	recondition	词	condition
+1	redirection	词	direction
+1	riddance	词	rid
+1	sociopolitical	词	political
+1	speedometer	词	speed
+1	tactician	词	tactic
+1	tellingly	词	telling
+1	tracksuit	词	track
+1	underplay	两	play
+1	unisex	词	sex
+1	agrochemical	题	chemical
+1	atonal	题	tonal
+1	dozy	题	doze
+1	geomagnetic	题	magnetic
+1	herbivorous	题	herbivore
+1	microstructure	题	structure
+1	miniskirt	题	skirt
+1	subscript	题	script
+1	biotech	题	biotechnology
+1	electroplate	题	plate
+1	ferryman	题	ferry
+1	maladministration	题	administration
+1	microclimate	题	climate
+1	parapsychology	题	psychology
+1	seahorse	题	horse
+1	agroforestry	题	forestry
+1	baggie	题	bag
+1	biosensor	题	sensor
+1	disinvestment	题	investment
+1	elephantine	题	elephant
+1	embryologic	题	embryo
+1	kilobyte	题	byte
+1	metadata	题	data
+1	microsurgery	题	surgery
+1	photoelectric	题	electric
+1	psychoactive	题	active
+1	stepparent	题	parent
+1	bioscience	题	science
+1	calculable	题	calculate
+1	geoscience	题	science
+1	microcode	题	code
+1	microhabitat	题	habitat
+1	micronutrient	题	nutrient
+1	neurotoxin	题	toxin
+1	photomicrograph	题	photo
+1	tastebud	题	taste
+1	ultraconservative	题	conservative
+1	bilayer	题	layer
+1	biomarker	题	marker
+1	bitstream	题	stream
+1	depressurize	题	pressure
+1	endoskeleton	题	skeleton
+1	extralegal	题	legal
+1	gigahertz	题	hertz
+1	hireling	题	hire
+1	metanarrative	题	narrative
+1	neuropsychiatry	题	psychiatry
+1	photosensitive	题	sensitive
+1	protoplanet	题	planet
+1	supercontinent	题	continent
+1	superstardom	题	stardom
+1	ultramodern	题	modern
+1	bioaerosol	题	aerosol
+1	disarrange	题	arrange
+1	hyperlink	题	link
+1	metalanguage	题	language
+1	multicomponent	题	component
+1	nanomachine	题	machine
+1	sociobiological	题	biological
+1	thermoregulation	题	regulation
+1	tragicomic	题	comic
+1	trilingual	题	lingual
+1	avascular	题	vascular
+1	communicational	题	communication
+1	earsplitting	题	ear
+1	ethnocultural	题	cultural
+1	megapixel	题	pixel
+1	minidress	题	dress
+1	nanogram	题	gram
+1	nanowire	题	wire
+1	psychopathological	题	pathological
+1	biopolymer	题	polymer
+1	freeware	题	free
+1	hypercritical	题	critical
+1	hyperextension	题	extension
+1	megadose	题	dose
+1	microcassette	题	cassette
+1	micropayment	题	payment
+1	supercenter	题	center
+1	telescreen	题	screen
+1	trioxide	题	oxide
+1	aswirl	题	swirl
+1	awhirl	题	whirl
+1	deplane	题	plane
+1	ethnobotany	题	botany
+1	hyperinflationary	题	inflation
+1	orangeade	题	orange
+1	autosuggestion	题	suggestion
+1	lambkin	题	lamb
+1	mediagenic	题	media
+1	metamaterial	题	material
+1	thermomechanical	题	mechanical
+1	empurple	题	purple
+1	geochronology	题	chronology
+1	kilojoule	题	joule
+1	malodor	题	odor
+2	amaze	两	amazing	adj	adj. 令人惊异的	It was an amazing day.
+2	excite	两	excited	adj	adj. 兴奋的	The children were excited.
+2	fright	两	frightened	adj	adj. 害怕的，受惊的	The girl was frightened.
+2	thirst	两	thirsty	adj	adj. 口渴的	I am thirsty.
+2	amuse	两	amusing	adj	adj. 有趣的，好笑的	It was an amusing story.
+2	annoy	两	annoying	adj	adj. 恼人的，讨厌的	The noise is annoying.
+2	complicate	两	complicated	adj	adj. 复杂的	The plan is complicated.
+2	depress	两	depressed	adj	adj. 沮丧的，消沉的	He felt depressed.
+2	embarrass	两	embarrassing	adj	adj. 令人尴尬的	It was an embarrassing moment.
+2	fascinate	两	fascinating	adj	adj. 迷人的，极有趣的	It is a fascinating book.
+2	frustrate	两	frustrated	adj	adj. 沮丧的，失意的	She felt frustrated.
+2	grocer	两	grocery	n	n. 食品杂货店	We went to the grocery.
+2	pollute	两	polluted	adj	adj. 被污染的	The river is polluted.
+2	abort	两	abortion	n	n. 流产，堕胎	They talked about abortion.
+2	civilise	词	civilization	n	n. 文明	They studied an ancient civilization.
+2	consequent	两	consequently	adv	adv. 因此，所以	Consequently, we left early.
+2	inflate	两	inflation	n	n. 通货膨胀	Inflation is rising.
+2	innovate	两	innovation	n	n. 创新，革新	The company needs innovation.
+2	legislate	两	legislation	n	n. 法律，立法	The new legislation will help.
+2	narrate	两	narrative	n	n. 叙述，故事	It is a long narrative.
+2	radiate	两	radiation	n	n. 辐射	They measured the radiation.
+2	sculpt	两	sculpture	n	n. 雕塑，雕刻品	We saw a sculpture.
+2	transact	两	transaction	n	n. 交易，办理	The transaction took a minute.
+2	accustom	两	accustomed	adj	adj. 习惯了的	She is accustomed to the cold.
+2	appal	两	appalling	adj	adj. 骇人的，糟透的	The food was appalling.
+2	appraise	两	appraisal	n	n. 评估，估价	We need an appraisal.
+2	astonish	两	astonishing	adj	adj. 惊人的	It was an astonishing result.
+2	congregate	两	congregation	n	n. （教堂的）会众，集会	The congregation began to sing.
+2	demography	两	demographic	adj	adj. 人口统计的	They looked at the demographic data.
+2	federate	词	federation	n	n. 联邦，联合会	He works for the football federation.
+2	immigrate	两	immigration	n	n. 移民入境	They talked about immigration.
+2	inflame	两	inflammation	n	n. 炎症，发炎	The doctor found an inflammation.
+2	obsess	两	obsessed	adj	adj. 着迷的	He is obsessed with games.
+2	oppress	两	oppression	n	n. 压迫	The people fought oppression.
+2	preoccupy	词	preoccupied	adj	adj. 全神贯注的，心事重重的	She seemed preoccupied all day.
+2	recur	两	recurring	adj	adj. 反复出现的	It is a recurring problem.
+2	repress	两	repression	n	n. 压抑，镇压	They lived under repression.
+2	ail	两	ailing	adj	adj. 生病的，处境困难的	She looked after her ailing mother.
+2	arbitrate	两	arbitration	n	n. 仲裁	The case went to arbitration.
+2	bewilder	两	bewildered	adj	adj. 困惑的，不知所措的	He looked bewildered.
+2	burgle	词	burglar	n	n. 窃贼	The burglar broke a window.
+2	daunt	两	daunting	adj	adj. 令人畏惧的，令人却步的	It is a daunting task.
+2	embroider	两	embroidered	adj	adj. 绣花的	She wore an embroidered dress.
+2	litigate	词	litigation	n	n. 诉讼	The company faced years of litigation.
+2	toddle	两	toddler	n	n. 学步的幼儿	The toddler is asleep.
+2	ventilate	两	ventilation	n	n. 通风	The room has poor ventilation.
+2	accredit	两	accredited	adj	adj. 经认可的，获授权的	It is an accredited school.
+2	adjoin	两	adjoining	adj	adj. 相邻的，毗连的	We had adjoining rooms.
+2	assail	两	assailant	n	n. 攻击者	The police found the assailant.
+2	bobbed	词	bob	n	n. 短发	She had her hair cut in a bob.
+2	choreograph	两	choreography	n	n. 编舞，舞蹈设计	We liked the choreography.
+2	corrode	两	corrosion	n	n. 腐蚀	They found corrosion on the pipe.
+2	delude	两	delusion	n	n. 错觉，妄想	It was a delusion.
+2	dignify	两	dignified	adj	adj. 有尊严的，庄重的	She was calm and dignified.
+2	disproportion	词	disproportionate	adj	adj. 不成比例的	The punishment was disproportionate.
+2	distil	两	distilled	adj	adj. 蒸馏的	Use distilled water.
+2	equivocal	两	unequivocally	adv	adv. 明确地，毫不含糊地	He answered unequivocally.
+2	exasperate	两	exasperated	adj	adj. 恼怒的，气急败坏的	She was exasperated.
+2	explicable	两	inexplicable	adj	adj. 无法解释的，费解的	It was an inexplicable mistake.
+2	firefight	词	firefighter	n	n. 消防员	The firefighter saved the child.
+2	gratify	两	gratification	n	n. 满足，喜悦	He wanted instant gratification.
+2	impoverish	两	impoverished	adj	adj. 贫困的	It is an impoverished town.
+2	inadvertent	词	inadvertently	adv	adv. 无意中	He inadvertently deleted the file.
+2	incarnate	两	incarnation	n	n. 化身，（某一）世，前世	He believed in a past incarnation.
+2	incinerate	两	incinerator	n	n. 焚化炉	They built an incinerator.
+2	incubate	两	incubation	n	n. 孵化，潜伏期	The incubation took a week.
+2	induct	两	induction	n	n. 入职培训，就职	We had an induction on the first day.
+2	irrigate	两	irrigation	n	n. 灌溉	The farm needs irrigation.
+2	malign	两	malignant	adj	adj. 恶性的，恶意的	The doctor found a malignant growth.
+2	notate	两	notation	n	n. 符号，记号法	The book uses a simple notation.
+2	opportune	两	opportunistic	adj	adj. 投机取巧的，机会主义的	He is an opportunistic man.
+2	oscillate	两	oscillator	n	n. 振荡器	The radio has an oscillator.
+2	ostensible	两	ostensibly	adv	adv. 表面上，据说	He came, ostensibly to help.
+2	overcrowd	词	overcrowded	adj	adj. 过度拥挤的	The train was overcrowded.
+2	partiality	两	impartial	adj	adj. 公正的，不偏不倚的	The judge must be impartial.
+2	respirator	词	respiratory	adj	adj. 呼吸的	He has a respiratory illness.
+2	slop	词	sloppy	adj	adj. 马虎的，草率的	His work is sloppy.
+2	subdivide	两	subdivision	n	n. 细分，分支	It is a subdivision of the company.
+2	vaccinate	两	vaccination	n	n. 接种疫苗	The child needs a vaccination.
+2	wretch	词	wretched	adj	adj. 悲惨的，糟糕的	I felt wretched all week.
+2	abbreviate	两	abbreviated	adj	adj. 缩写的，简短的	It is an abbreviated name.
+2	aborigine	词	aboriginal	adj	adj. 原住民的	They visited an aboriginal community.
+2	burgeon	两	burgeoning	adj	adj. 迅速发展的	It is a burgeoning city.
+2	cervix	词	cervical	adj	adj. 宫颈的，颈部的	She had a cervical exam.
+2	conciliate	两	conciliatory	adj	adj. 安抚的，和解的	He wrote a conciliatory letter.
+2	convulse	两	convulsion	n	n. 抽搐，痉挛	The child had a convulsion.
+2	deconstruct	词	deconstruction	n	n. 解构	The book is a deconstruction of the myth.
+2	depreciate	两	depreciation	n	n. 贬值，折旧	We talked about the depreciation.
+2	disconcert	两	disconcerting	adj	adj. 令人不安的	It was a disconcerting silence.
+2	dislocate	两	dislocated	adj	adj. 脱臼的	He has a dislocated shoulder.
+2	disorientate	词	disoriented	adj	adj. 迷失方向的	I felt disoriented after the flight.
+2	ecclesiastic	词	ecclesiastical	adj	adj. 教会的	He studied ecclesiastical history.
+2	elongate	两	elongated	adj	adj. 细长的，拉长的	It has an elongated shape.
+2	emancipate	两	emancipation	n	n. 解放	They fought for emancipation.
+2	endoscope	词	endoscopy	n	n. 内窥镜检查	The doctor ordered an endoscopy.
+2	estrange	两	estranged	adj	adj. 疏远的，分居的	She is estranged from her family.
+2	extradite	两	extradition	n	n. 引渡	They asked for his extradition.
+2	fixate	两	fixation	n	n. 执念，痴迷	He has a fixation on money.
+2	fledge	两	fledged	adj	adj. 羽毛丰满的，成熟的	He is now a fully fledged doctor.
+2	gild	两	gilded	adj	adj. 镀金的	It was a gilded box.
+2	intone	词	intonation	n	n. 语调	Her intonation sounded natural.
+2	menstruate	词	menstrual	adj	adj. 月经的	She had menstrual pain.
+2	microbe	两	microbial	adj	adj. 微生物的	They studied microbial life.
+2	neurology	两	neurological	adj	adj. 神经（学）的	He has a neurological problem.
+2	prickle	两	prickly	adj	adj. 多刺的，带刺的	The plant is prickly.
+2	profuse	两	profusely	adv	adv. 大量地，极其	He thanked us profusely.
+2	repatriate	两	repatriation	n	n. 遣返回国	They talked about repatriation.
+2	rudiment	词	rudimentary	adj	adj. 基本的，初步的	He has a rudimentary knowledge of French.
+2	seclude	两	secluded	adj	adj. 僻静的，隐蔽的	We found a secluded beach.
+2	stratify	两	stratified	adj	adj. 分层的	It is a stratified society.
+2	tatter	词	tattered	adj	adj. 破烂的	He wore a tattered coat.
+2	transfuse	两	transfusion	n	n. 输血	He needed a transfusion.
+2	upholster	词	upholstery	n	n. 室内装潢材料，家具软垫	The car has leather upholstery.
+2	amalgamate	两	amalgamation	n	n. 合并	The amalgamation took a year.
+2	antic	两	antics	n	n. 滑稽动作，胡闹	We laughed at his antics.
+2	autocrat	两	autocratic	adj	adj. 专制的，独裁的	He was an autocratic leader.
+2	bemuse	两	bemused	adj	adj. 困惑的，茫然的	She looked bemused.
+2	blaspheme	词	blasphemy	n	n. 亵渎	He was accused of blasphemy.
+2	bloat	两	bloated	adj	adj. 肿胀的，发胀的	I feel bloated.
+2	collude	两	collusion	n	n. 勾结，串通	They denied any collusion.
+2	condescend	两	condescending	adj	adj. 居高临下的，有优越感的	He has a condescending manner.
+2	debilitate	两	debilitating	adj	adj. 使人虚弱的	It is a debilitating illness.
+2	defame	两	defamation	n	n. 诽谤，中伤	He sued for defamation.
+2	dehydrate	两	dehydration	n	n. 脱水	The child had dehydration.
+2	determinate	词	indeterminate	adj	adj. 不确定的	He was given an indeterminate sentence.
+2	domesticate	两	domesticated	adj	adj. 驯养的	It is a domesticated animal.
+2	elate	两	elated	adj	adj. 兴高采烈的	She was elated.
+2	fallible	两	infallible	adj	adj. 绝不会错的，绝对可靠的	No one is infallible.
+2	fetter	两	unfettered	adj	adj. 不受限制的，自由的	They had unfettered access.
+2	hallucinate	词	hallucination	n	n. 幻觉	The drug can cause a hallucination.
+2	incontinent	词	incontinence	n	n. 失禁	The medicine can cause incontinence.
+2	inextricable	词	inextricably	adv	adv. 密不可分地	The two problems are inextricably linked.
+2	inflect	词	inflection	n	n. 语调变化，屈折变化	His voice had no inflection.
+2	interlock	两	interlocking	adj	adj. 相互连接的，连锁的	It has interlocking parts.
+2	invigorate	两	invigorating	adj	adj. 令人精神焕发的	It was an invigorating walk.
+2	iterate	两	iteration	n	n. 迭代，（重复的）一次	This is the next iteration.
+2	miscarry	词	miscarriage	n	n. 流产	She had a miscarriage last year.
+2	overwork	词	overworked	adj	adj. 劳累过度的	The nurses are overworked.
+2	perforate	两	perforated	adj	adj. 有孔的，穿孔的	Tear along the perforated line.
+2	perspire	两	perspiration	n	n. 汗，出汗	His face was wet with perspiration.
+2	pollinate	两	pollination	n	n. 授粉	Bees help with pollination.
+2	predetermine	词	predetermined	adj	adj. 预先确定的	The price was predetermined.
+2	refract	词	refractory	adj	adj. 难治的，倔强的	The patient had refractory pain.
+2	shamble	两	shambles	n	n. 一片混乱	The room was a shambles.
+2	smoulder	词	smoldering	adj	adj. 闷燃的	The house was still smoldering.
+2	subcontract	词	subcontractor	n	n. 分包商	The builder hired a subcontractor.
+2	undulate	两	undulating	adj	adj. 起伏的，波浪形的	We walked over undulating hills.
+3	basketball	两	2
+3	cricket	两	2
+3	closet	两	3
+3	garbage	两	3
+3	makeup	两	3
+3	pastor	两	3
+3	rugby	两	3
+3	buffalo	两	4
+3	canyon	两	4
+3	cookie	两	4
+3	footage	词	4
+3	hispanic	词	4
+3	marijuana	词	4
+3	oversight	两	4
+3	subway	两	4
+3	trillion	两	4
+3	vanilla	两	4
+3	workout	词	4
+3	arsenal	两	4
+3	asteroid	两	5
+3	autopsy	两	5
+3	butler	词	4
+3	fetus	两	5
+3	freshman	词	4
+3	gasoline	两	4
+3	kindergarten	两	4
+3	metro	词	5
+3	nickel	两	5
+3	ordinance	两	5
+3	outreach	词	5
+3	podium	两	5
+3	pumpkin	两	4
+3	quarterback	词	4
+3	rookie	两	4
+3	roster	两	5
+3	soy	两	5
+3	upcoming	词	4
+3	yoga	两	5
+3	apparel	两	6
+3	asphalt	两	6
+3	avocado	词	6
+3	awhile	词	5
+3	brag	两	6
+3	cannabis	词	6
+3	collegiate	词	6
+3	crib	词	6
+3	doctoral	词	6
+3	flashlight	两	6
+3	freeway	两	5
+3	moose	词	5
+3	peacock	两	6
+3	playoff	词	3
+3	prom	词	6
+3	scam	词	6
+3	sitcom	词	6
+3	stellar	两	5
+3	tertiary	两	6
+3	upbeat	词	6
+3	volleyball	两	5
+3	whoa	词	5
+3	billionaire	词	6
+3	biomedical	词	7
+3	bison	两	7
+3	coaster	词	6
+3	cypress	两	7
+3	deity	两	6
+3	diaper	词	6
+3	diaspora	词	7
+3	dime	两	5
+3	elk	词	6
+3	hedgehog	两	7
+3	interstellar	两	7
+3	ketchup	词	7
+3	kosher	词	7
+3	mantra	词	6
+3	oversized	词	7
+3	porcelain	两	5
+3	savvy	两	6
+3	sedan	词	6
+3	semester	两	4
+3	shortcut	两	7
+3	tango	两	7
+3	testosterone	词	7
+3	twig	两	6
+3	ubiquitous	两	6
+3	varsity	词	7
+3	anthrax	词	8
+3	broadband	词	6
+3	cellphone	词	7
+3	centennial	两	7
+3	cheque	两	6
+3	cranky	两	8
+3	diva	两	8
+3	epiphany	词	8
+3	firsthand	词	7
+3	glitch	词	8
+3	janitor	两	8
+3	lieu	词	8
+3	macaroni	词	8
+3	pediatric	词	6
+3	retro	词	8
+3	rodeo	词	7
+3	sled	词	8
+3	taco	词	8
+3	tequila	词	8
+3	watermelon	两	7
+3	bagel	词	8
+3	banjo	词	9
+3	brunch	两	8
+3	cheesy	词	9
+3	concierge	词	9
+3	espresso	词	8
+3	extracurricular	两	8
+3	feisty	两	9
+3	geek	词	8
+3	marshmallow	词	9
+3	mozzarella	词	9
+3	pandemic	两	8
+3	paparazzi	词	9
+3	raccoon	词	7
+3	salsa	词	6
+3	sassy	词	9
+3	standoff	词	7
+3	sushi	词	7
+3	sync	词	8
+3	tofu	词	7
+3	trope	词	9
+3	aurora	两	10
+3	burnout	词	7
+3	cougar	两	7
+3	faucet	两	8
+3	hideout	词	10
+3	insofar	词	9
+3	kale	词	10
+3	lacrosse	词	8
+3	lupus	词	10
+3	nerd	词	8
+3	nuke	词	10
+3	outage	词	8
+3	papaya	词	10
+3	penitentiary	词	10
+3	ravioli	词	10
+3	softball	两	5
+3	superhero	词	10
+3	trimester	词	10
+3	worrisome	词	10
+3	apnea	词	10
+3	avatar	词	9
+3	blog	词	3
+3	burrito	词	8
+3	cilantro	词	8
+3	cortisol	词	10
+3	critter	词	11
+3	estrogen	词	6
+3	heist	词	11
+3	instalment	两	7
+3	kingpin	词	11
+3	lasagna	词	9
+3	minivan	词	7
+3	misdemeanor	词	6
+3	multipurpose	词	10
+3	osteoarthritis	词	11
+3	photovoltaic	词	10
+3	pinball	词	11
+3	pretzel	词	9
+3	sophomore	两	4
+3	triage	词	10
+3	yoghurt	两	9
+3	detox	题	9
+3	pesky	题	10
+3	scrimmage	题	9
+3	biotech	题	7
+3	candor	题	9
+3	nomenclature	题	9
+3	typo	题	10
+3	uptick	题	12
+3	latte	题	8
+3	liposuction	题	11
+3	neutron	题	6
+3	calamari	题	13
+3	granola	题	10
+3	hotdog	题	12
+3	wasabi	题	12
+3	wiki	题	8
+# 2026-12-17 重筛（创始人卡片选「重筛全部会出题的词」）新发现的明确
+1	pant	两	pants
+1	astronomical	两	astronomy
+1	supremacy	两	supreme
+1	erroneous	两	error
+1	perceptual	两	perception
+1	deceptive	两	deceive
+1	demolition	两	demolish
+1	deceit	两	deceive
+1	victor	两	victory
+1	ineffectual	两	effective
+1	illusory	两	illusion
+1	evasive	两	evade
+1	resonant	两	resonance
+1	irrepressible	两	repress
+1	topographical	两	topography
+1	embolden	两	bold
+1	insufferable	两	suffer
+1	ineptitude	两	inept
+1	opacity	两	opaque
+1	hilarity	两	hilarious
+1	frivolity	两	frivolous
+1	inimitable	两	imitate
+1	ethnology	两	ethnic
+1	gasification	两	gas
+1	meritorious	两	merit
+1	pizzeria	题	pizza
+1	comedienne	题	comedian
+1	sorceress	题	sorcerer
+1	exactitude	题	exact
+1	synchronise	题	synchronize
+1	exotica	题	exotic
+1	hieroglyphic	题	hieroglyph
+1	iniquitous	题	iniquity
+1	mythos	题	myth
+1	impiety	题	piety
+1	deodorize	题	odor
+1	whodunnit	题	whodunit
+1	superfluity	题	superfluous
+1	voracity	题	voracious
+1	garrulity	题	garrulous
+1	fatuity	题	fatuous
+1	ichthyosaurus	题	ichthyosaur
+1	aureola	题	aureole
+2	destine	题	destined	adj	adj. 注定的	They were destined to meet.
+# 2026-12-17 重筛 B 组（原来算沾边、这次看是明确；创始人 15:46 JST 卡片选「38 个全部照明确的改」）
+1	highway	两	high
+1	aircraft	两	air
+1	headquarters	两	head
+1	irresistible	两	resist
+1	harmonic	两	harmony
+1	fruitful	两	fruit
+1	ethic	两	ethics
+1	clientele	两	client
+1	steamer	两	steam
+1	perceptive	两	perception
+1	landlady	两	landlord
+1	liquefy	两	liquid
+1	locomotion	两	motion
+1	postscript	两	script
+2	tire	两	tired	adj	adj. 疲倦的	I was tired after work.
+2	wed	两	wedding	n	n. 婚礼	We went to her wedding.
+2	disappoint	两	disappointed	adj	adj. 失望的	He was disappointed with the result.
+2	approximate	两	approximately	adv	adv. 大约	It takes approximately two hours.
+2	incline	两	inclined	adj	adj. 倾向于…的	I am inclined to agree.
+2	optimist	两	optimistic	adj	adj. 乐观的	She is optimistic about the future.
+2	intersect	两	intersection	n	n. 十字路口，交叉点	Turn left at the intersection.
+2	saturate	两	saturated	adj	adj. 湿透的，饱和的	The ground was saturated after the rain.
+2	retaliate	两	retaliation	n	n. 报复	The attack was in retaliation for the bombing.
+2	segregate	两	segregation	n	n. 隔离，种族隔离	They fought against racial segregation.
+2	meditate	两	meditation	n	n. 冥想	She does meditation every morning.
+2	dazzle	两	dazzling	adj	adj. 耀眼的，令人惊叹的	The sun was dazzling.
+2	gymnasium	两	gym	n	n. 健身房，体育馆	He goes to the gym after work.
+2	mutate	两	mutation	n	n. 突变，变异	The disease is caused by a gene mutation.
+2	automate	两	automated	adj	adj. 自动化的	The factory uses an automated system.
+2	renown	两	renowned	adj	adj. 著名的	He is a renowned scientist.
+2	botany	两	botanical	adj	adj. 植物的	We visited the botanical garden.
+2	resurrect	两	resurrection	n	n. 复活，复兴	The film is about the resurrection of an old hero.
+2	disillusion	两	disillusioned	adj	adj. 幻想破灭的	Many voters felt disillusioned with politics.
+2	subsist	两	subsistence	n	n. 勉强维持生活	They lived by subsistence farming.
+2	fluff	两	fluffy	adj	adj. 毛茸茸的，松软的	The kitten was soft and fluffy.
+2	enchant	两	enchanted	adj	adj. 着迷的，施了魔法的	They walked into an enchanted forest.
+2	infringe	两	infringement	n	n. 侵犯，违反	It was a copyright infringement.
+2	chopstick	两	chopsticks	n	n. 筷子	She eats noodles with chopsticks.
+3	destined	题	7
+# 2026-12-17 所有词都出题（创始人定：只有人名、外语词、拼写错误、派生词不出）：原来范围外的词筛出来的
+# 类别 0 = 人名、外语词、品牌名、拼写不规范：从题库删掉、不出题、不算进每级词数（词频表不动）
+# 下面的派生词有 112 个也在词频表里，这次只改题库（词频表以前已筛过，没让动），所以都写「题」
+1	closed	题	close
+1	rights	题	right
+1	frankly	题	frank
+1	kindly	题	kind
+1	emphasise	题	emphasis
+1	disclosure	题	disclose
+1	plains	题	plain
+1	encode	题	code
+1	asymmetry	题	symmetry
+1	inseparable	题	separate
+1	penalise	题	penalty
+1	theorise	题	theory
+1	resonate	题	resonance
+1	autistic	题	autism
+1	pancreatic	题	pancreas
+1	syntactic	题	syntax
+1	epitomise	题	epitome
+1	catalyse	题	catalyst
+1	pragmatism	题	pragmatic
+1	ferocity	题	ferocious
+1	tubular	题	tube
+1	maximal	题	maximum
+1	hypnotise	题	hypnosis
+1	contraceptive	题	contraception
+1	pragmatist	题	pragmatic
+1	melodramatic	题	melodrama
+1	euphoric	题	euphoria
+1	suburbia	题	suburb
+1	paternalistic	题	paternalism
+1	evangelism	题	evangelist
+1	evangelise	题	evangelist
+1	pathogenic	题	pathogen
+1	toiletry	题	toilet
+1	stigmatise	题	stigma
+1	antagonise	题	antagonist
+1	adrenalin	题	adrenaline
+1	artefact	题	artifact
+1	hotelier	题	hotel
+1	obsolescence	题	obsolete
+1	sheik	题	sheikh
+1	dichotomous	题	dichotomy
+1	climactic	题	climax
+1	confidante	题	confidant
+1	savanna	题	savannah
+1	salivate	题	saliva
+1	funerary	题	funeral
+1	lunacy	题	lunatic
+1	episcopalian	题	episcopal
+1	epileptic	题	epilepsy
+1	artiste	题	artist
+1	phenotypic	题	phenotype
+1	gelatinous	题	gelatin
+1	acclimatise	题	acclimate
+1	naivete	题	naivety
+1	contagion	题	contagious
+1	laryngeal	题	larynx
+1	academe	题	academy
+1	machismo	题	macho
+1	musculature	题	muscular
+1	synergistic	题	synergy
+1	reductive	题	reduce
+1	gastronomic	题	gastronomy
+1	hydrological	题	hydrology
+1	ephemera	题	ephemeral
+1	masochistic	题	masochism
+1	epidermal	题	epidermis
+1	caffein	题	caffeine
+1	maxima	题	maximum
+1	metastases	题	metastasis
+1	egged	题	egg
+1	gorged	题	gorge
+1	pined	题	pine
+1	careering	题	career
+1	moonlighted	题	moonlight
+1	warding	题	ward
+1	caked	题	cake
+1	cowed	题	cow
+1	curated	题	curate
+1	interred	题	inter
+1	petered	题	peter
+1	shored	题	shore
+1	slights	题	slight
+1	vats	题	vat
+1	tolling	题	toll
+1	stubbed	题	stub
+1	fudging	题	fudge
+1	triangulated	题	triangular
+1	corned	题	corn
+1	monicker	题	moniker
+1	infamy	题	infamous
+1	prosthetics	题	prosthetic
+1	alchemical	题	alchemy
+1	vertiginous	题	vertigo
+1	masochist	题	masochism
+1	hieroglyphics	题	hieroglyph
+1	minima	题	minimum
+1	metabolise	题	metabolism
+1	complicit	题	complicity
+1	lasagne	题	lasagna
+1	demeanour	题	demeanor
+1	ballistics	题	ballistic
+1	therapeutics	题	therapeutic
+1	electromagnetism	题	electromagnetic
+1	dichotomize	题	dichotomy
+1	iconoclasm	题	iconoclast
+1	glaciation	题	glacial
+1	radiography	题	radiograph
+1	dematerialize	题	materialize
+1	anaesthetise	题	anaesthetist
+1	homolog	题	homology
+1	orthopaedic	题	orthopedic
+1	paediatric	题	pediatric
+1	haemoglobin	题	hemoglobin
+1	caesarean	题	cesarean
+1	ischaemia	题	ischemia
+1	coeliac	题	celiac
+1	oestrogen	题	estrogen
+1	mitre	题	miter
+1	aeon	题	eon
+1	aetiology	题	etiology
+1	foetus	题	fetus
+1	scrutinise	题	scrutinize
+1	foetal	题	fetal
+1	titre	题	titer
+1	dyspnoea	题	dyspnea
+1	misdemeanour	题	misdemeanor
+1	gonorrhoea	题	gonorrhea
+1	hypoglycaemia	题	hypoglycemia
+1	haemophilia	题	hemophilia
+1	anthropomorphise	题	anthropomorphize
+1	candour	题	candor
+1	hypercholesterolaemia	题	hypercholesterolemia
+1	aeolian	题	eolian
+1	haematoxylin	题	hematoxylin
+1	haemodynamic	题	hemodynamic
+1	haemodialysis	题	hemodialysis
+1	multicoloured	题	multicolored
+1	hyperglycaemia	题	hyperglycemia
+1	caesium	题	cesium
+1	haematoma	题	hematoma
+1	foetid	题	fetid
+1	haematite	题	hematite
+1	dioptre	题	diopter
+1	haem	题	hem
+1	homoeopath	题	homeopath
+1	praesidium	题	presidium
+1	glycaemic	题	glycemic
+1	multimillionaire	题	millionaire
+1	heuristics	题	heuristic
+1	hypochondria	题	hypochondriac
+1	quiescence	题	quiescent
+1	decrepitude	题	decrepit
+1	sagacity	题	sagacious
+1	catalysis	题	catalyst
+1	cytoplasmic	题	cytoplasm
+1	psychedelia	题	psychedelic
+1	gladiatorial	题	gladiator
+1	bipedalism	题	bipedal
+1	electrocardiograph	题	electrocardiogram
+1	stratigraphical	题	stratigraphy
+1	hydrolyse	题	hydrolysis
+1	metastasise	题	metastasis
+1	neoplasia	题	neoplasm
+1	atrophic	题	atrophy
+1	atherosclerotic	题	atherosclerosis
+1	genomics	题	genome
+1	ceramist	题	ceramic
+1	glycerin	题	glycerine
+1	liquefaction	题	liquid
+1	dermatological	题	dermatology
+1	neuropathic	题	neuropathy
+1	technocracy	题	technocrat
+1	dimorphic	题	dimorphism
+1	prototypic	题	prototype
+1	gelatine	题	gelatin
+1	valency	题	valence
+1	mannerist	题	mannerism
+1	homeopath	题	homeopathy
+1	tyrannosaur	题	tyrannosaurus
+1	homeostatic	题	homeostasis
+1	bejewelled	题	bejeweled
+1	hierarch	题	hierarchy
+1	matrilineage	题	matrilineal
+1	intemperance	题	temperance
+1	disapprobation	题	approbation
+1	vasculature	题	vascular
+1	axonal	题	axon
+1	pupal	题	pupae
+1	recuperative	题	recuperate
+1	endemism	题	endemic
+1	apoptotic	题	apoptosis
+1	breathalyse	题	breathalyzer
+1	hypothermic	题	hypothermia
+1	hypochondriacal	题	hypochondriac
+1	archaism	题	archaic
+1	teetotaller	题	teetotal
+1	dramaturgy	题	dramaturge
+1	synergism	题	synergy
+1	gastronome	题	gastronomy
+1	geometrics	题	geometric
+1	pixelated	题	pixel
+1	gobbledegook	题	gobbledygook
+1	protegee	题	protege
+1	denotative	题	denote
+1	multigenerational	题	generational
+1	karat	题	carat
+1	catsup	题	ketchup
+1	tailgater	题	tailgate
+1	dermatologic	题	dermatology
+1	patrilineage	题	patrilineal
+1	chocolatier	题	chocolate
+1	hypertrophied	题	hypertrophy
+1	laparoscope	题	laparoscopy
+1	aneurism	题	aneurysm
+1	absinth	题	absinthe
+1	cyclosporine	题	cyclosporin
+1	geomagnetism	题	geomagnetic
+1	barnstormer	题	barnstorm
+1	matzah	题	matzo
+1	kiwifruit	题	kiwi
+1	czarina	题	czar
+1	tsarina	题	tsar
+1	quadrupedal	题	quadruped
+1	amphibia	题	amphibian
+1	annuitant	题	annuity
+1	carousal	题	carouse
+1	dimerize	题	dimer
+1	diploidy	题	diploid
+1	allelopathic	题	allelopathy
+1	calcific	题	calcify
+1	halbert	题	halberd
+1	madrona	题	madrone
+1	chrysalid	题	chrysalis
+0	perestroika	题	外语词
+0	hoover	题	品牌名
+0	glasnost	题	外语词
+0	oeuvre	题	外语词
+0	palazzo	题	外语词
+0	barrio	题	外语词
+0	gendarme	题	外语词
+0	chevalier	题	外语词
+0	dawg	题	拼写不规范
+0	dacha	题	外语词
+0	souk	题	外语词
+0	autobahn	题	外语词
+0	amour	题	外语词
+0	nomenklatura	题	外语词
+0	seigneur	题	外语词
+0	sahib	题	外语词
+0	recherche	题	外语词
+0	voila	题	外语词
+0	livre	题	外语词
+0	bijou	题	外语词
+0	demoiselle	题	外语词
+0	dauphin	题	外语词
+0	taverna	题	外语词
+0	wunderkind	题	外语词
+0	trattoria	题	外语词
+0	arrondissement	题	外语词
+0	vino	题	外语词
+0	vaquero	题	外语词
+0	cacique	题	外语词
+0	fauve	题	外语词
+0	ceilidh	题	外语词
+0	putto	题	外语词
+0	gateau	题	外语词
+0	grinch	题	人名
+0	shtetl	题	外语词
+0	babushka	题	外语词
+0	samovar	题	外语词
+0	escargot	题	外语词
+0	chaebol	题	外语词
+0	maquis	题	外语词
+0	auberge	题	外语词
+0	flambeau	题	外语词
+0	verboten	题	外语词
+0	masa	题	外语词
+0	lederhosen	题	外语词
+0	pachinko	题	外语词
+0	arriviste	题	外语词
+0	jongleur	题	外语词
+0	bracero	题	外语词
+0	boudin	题	外语词
+0	andouille	题	外语词
+0	couvade	题	外语词
+0	felucca	题	外语词
+0	comprador	题	外语词
+0	svengali	题	人名
+0	mensch	题	外语词
+0	kolkhoz	题	外语词
+0	caudillo	题	外语词
+0	laager	题	外语词
+0	kraal	题	外语词
+0	tisane	题	外语词
+0	dreck	题	外语词
+0	kibitz	题	外语词
+0	minyan	题	外语词
+0	rebbe	题	外语词
+0	simpatico	题	外语词
+0	retsina	题	外语词
+0	raclette	题	外语词
+0	quenelle	题	外语词
+0	bateau	题	外语词
+0	vaporetto	题	外语词
+0	oubliette	题	外语词
+0	entrepot	题	外语词
+0	ultima	题	外语词
+0	canzone	题	外语词
+0	coiffeur	题	外语词
+0	soutane	题	外语词
+0	clachan	题	外语词
+0	kugel	题	外语词
+0	kilim	题	外语词
+0	oud	题	外语词
+0	raki	题	外语词
+0	mezuzah	题	外语词
+0	soupcon	题	外语词
+0	kopje	题	外语词
+0	rouille	题	外语词
+0	ayah	题	外语词
+0	baksheesh	题	外语词
+0	chevre	题	外语词
+0	dhobi	题	外语词
+0	franglais	题	外语词
+0	jalousie	题	外语词
+0	kanban	题	外语词
+0	longueur	题	外语词
+0	meze	题	外语词
+0	oyez	题	外语词
+0	poteen	题	外语词
+0	quaich	题	外语词
+0	shufti	题	外语词
+0	sjambok	题	外语词
+0	stalag	题	外语词
+0	stollen	题	外语词
+0	tache	题	外语词
+0	wurst	题	外语词
+0	zabaglione	题	外语词
+0	zouave	题	外语词
+0	pappardelle	题	外语词
+0	kaffiyeh	题	外语词
+0	spaetzle	题	外语词
+0	amoroso	题	外语词
+0	djellaba	题	外语词
+0	cioppino	题	外语词
+0	umeboshi	题	外语词
+0	mochi	题	外语词
+0	pakora	题	外语词
+0	lagniappe	题	外语词
+0	brandade	题	外语词
+0	raita	题	外语词
+0	tagine	题	外语词
+0	sgraffito	题	外语词
+0	hutong	题	外语词
+0	manzanilla	题	外语词
+0	amontillado	题	外语词
+0	kurta	题	外语词
+0	thali	题	外语词
+0	fynbos	题	外语词
+0	paneer	题	外语词
+0	danseuse	题	外语词
+0	digestif	题	外语词
+0	enceinte	题	外语词
+0	farceur	题	外语词
+0	farouche	题	外语词
+0	fiacre	题	外语词
+0	frappe	题	外语词
+0	roue	题	外语词
+0	haar	题	外语词
+0	kummel	题	外语词
+0	kvetch	题	外语词
+0	langlauf	题	外语词
+0	mangetout	题	外语词
+0	maestoso	题	外语词
+0	huarache	题	外语词
+0	entrechat	题	外语词
+0	knackwurst	题	外语词
+0	accouchement	题	外语词
+0	canaille	题	外语词
+0	caoutchouc	题	外语词
+0	cembalo	题	外语词
+0	hegira	题	外语词
+0	hoosegow	题	外语词
+0	kreutzer	题	外语词
+0	minnesinger	题	外语词
