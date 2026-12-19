@@ -2266,7 +2266,7 @@ function learnedCount() {
 // 主页右上角 ☰ 换成耳机（播放中变三条跳动的音柱），跟着主页一起滚走；其他页面仍是 ☰。点开底部弹层：今天到期复习的词在前、学习中的词在后，
 // 每个词 读单词 → 停 350ms → 例句（每句 1～3 遍，遍间停 300ms）→ 中文译文（只英语时不读）→ 停 900ms → 下一个。关弹层不停。
 const WK_HP = `<span class="wk-hpw"><svg class="wk-hp" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2z"/><path d="M20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z"/></svg></span><span class="wk-mp" aria-hidden="true"><span class="wk-mb" role="button" data-a="prev" aria-label="${$t("WK_HP.k13k7k")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></span><span class="wk-mb" role="button" data-a="pause" aria-label="${$t("WK_HP.k072ka")}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></span><span class="wk-mb" role="button" data-a="next" aria-label="${$t("WK_HP.k0keuq")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></span></span>`; // 播放中（弹层关着）右上角展开成播放条 ⏮ ⏸ ⏭（第二版，他 12-19 21:15 定；原来的音柱不用了）
-const wk = { opt: { lang: "enzh", rep: 1, rate: 1, end: "stop" }, list: [], idx: 0, playing: false, run: 0, L: null, rel: null, menu: null, optOpen: false, long: false }; // optOpen：播放设置展开着（只在这次打开 App 期间记住）
+const wk = { opt: { lang: "enzh", acc: "auto", rep: 1, rate: 1, end: "stop" }, list: [], idx: 0, playing: false, run: 0, L: null, rel: null, menu: null, optOpen: false, long: false }; // optOpen：播放设置展开着（只在这次打开 App 期间记住）
 function wkSync() { // 每次换页：主页显示耳机（播放中音柱），其他页面换回 ☰；离开主页时停下、关掉弹层
   const b = $("#menu-btn"); if (!b) return;
   if (!wk.menu) wk.menu = [b.innerHTML, b.getAttribute("aria-label")];
@@ -2287,7 +2287,37 @@ function wkItem(x) {
   return { ...x, head: headOf(x.w), ph, mean: searchMean(x.w), en: st?.en || "", tr };
 }
 const wkWait = ms => new Promise(r => setTimeout(r, ms));
-function wkSay(text, lang) { // 浏览器朗读；读完（或出错、或有的浏览器不报读完）再往下
+// 预生成真人音（Google Chirp 3 HD，只有 Demo 库有；他 12-19 21:30 定：美音 Aoede、英音 Puck，口音默认跟词频，英国词频读英音，美国/平均读美音）
+// 地址 = <SUPABASE_URL>/storage/v1/object/public/tts/<音色>/<h 前两位>/<h>.mp3，h = SHA-1(句子 NFC + 去首尾空格)。没生成的（400/404）记下，这次打开 App 期间改用手机自带语音
+const WK_VOICE = { us: "en-US-Chirp3-HD-Aoede", uk: "en-GB-Chirp3-HD-Puck" };
+const wkAcc = () => wk.opt.acc === "us" || wk.opt.acc === "uk" ? wk.opt.acc : freqNow() === "uk" ? "uk" : "us";
+const wkMiss = new Set();
+async function wkUrl(text) { // 返回 [地址, 记缺用的键]；不是英语、没有云端地址时返回空
+  if (curLang !== "en" || !text || !sbUrl() || !crypto?.subtle) return [];
+  const t = text.normalize("NFC").trim(), v = WK_VOICE[wkAcc()], k = v + "|" + t; if (wkMiss.has(k)) return [];
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(t))), h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  return [`${sbUrl().replace(/\/+$/, "")}/storage/v1/object/public/tts/${v}/${h.slice(0, 2)}/${h}.mp3`, k];
+}
+let wkAu = null; // 同一个 audio 元素反复用（手机上第一次播放要在点按里开始，之后换地址照样能播）
+function wkStop() { try { speechSynthesis.cancel(); } catch {} if (wkAu) { wkAu.onended = wkAu.onerror = null; try { wkAu.pause(); } catch {} wkAu._fin?.(); } }
+async function wkSay(text, lang) { // 先放预生成的真人音；没有就用浏览器朗读
+  const my = wk.run, [url, key] = lang.startsWith("zh") || document.hidden ? [] : await wkUrl(text).catch(() => []);
+  if (my !== wk.run) return;
+  if (url) {
+    const ok = await new Promise(res => {
+      const a = wkAu ||= new Audio(); a.preload = "auto";
+      let done = false; const fin = v => { if (!done) { done = true; a._fin = null; clearTimeout(tm); res(v); } };
+      a._fin = () => fin(true);
+      a.onended = () => fin(true); a.onerror = () => { wkMiss.add(key); fin(false); };
+      const tm = setTimeout(() => { if (a.paused || !a.currentTime) { wkMiss.add(key); try { a.pause(); } catch {} fin(false); } }, 6000); // 6 秒还没开始：当作没有
+      a.src = url; a.playbackRate = wk.opt.rate; a.preservesPitch = true;
+      a.play().catch(err => { if (err?.name !== "AbortError") wkMiss.add(key); fin(false); });
+    });
+    if (ok || my !== wk.run) return;
+  }
+  return wkTts(text, lang);
+}
+function wkTts(text, lang) { // 浏览器朗读；读完（或出错、或有的浏览器不报读完）再往下
   return new Promise(res => {
     const est = Math.max(700, text.length * (lang.startsWith("zh") ? 230 : 75) / wk.opt.rate);
     if (!text || document.hidden || !("speechSynthesis" in window)) return setTimeout(res, text ? est : 0);
@@ -2323,12 +2353,12 @@ async function wkLoop(my) {
 }
 function wkPlay(on) {
   if (on && !wk.list.length) return;
-  wk.playing = on; wk.run++; try { speechSynthesis.cancel(); } catch {}
+  wk.playing = on; wk.run++; wkStop();
   const p = wk.L && $("#wk-play", wk.L.el); if (p) { p.classList.toggle("on", on); p.setAttribute("aria-label", on ? $t("wkPlay.k072ka") : $t("wkPlay.k1w0he")); }
   wkSync();
   if (on) wkLoop(wk.run); else wkHl(null);
 }
-function wkJump(d, sw) { if (!wk.list.length) return; wk.idx = (wk.idx + d + wk.list.length) % wk.list.length; wkPaint(!sw); buzz(6); if (wk.playing) { wk.run++; try { speechSynthesis.cancel(); } catch {} wkLoop(wk.run); } }
+function wkJump(d, sw) { if (!wk.list.length) return; wk.idx = (wk.idx + d + wk.list.length) % wk.list.length; wkPaint(!sw); buzz(6); if (wk.playing) { wk.run++; wkStop(); wkLoop(wk.run); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden && wk.playing) wkPlay(false); }); // 后台不出声（bgQuiet）：切到后台就停下
 // 播放设置默认收起：点「播放设置」一行展开 / 收起，260ms 高度动画，箭头转 180°；轻震 6ms，不出声
 function wkOptBind(m) {
@@ -2374,7 +2404,8 @@ function openWalk() {
   if (curLang === "en" && !enBrief) loadEnBrief().then(() => wkPaint(false)).catch(() => {});
   const n = wk.list.length, O = wk.opt, seg = (k, opts) => `<div class="seg wk-seg" data-o="${k}">${opts.map(([v, t]) => `<button data-v="${v}"${String(O[k]) === String(v) ? ` class="on"` : ""}>${t}</button>`).join("")}</div>`;
   const html = `<div class="wk-hd">${$t("html.k0ag1v")}<span class="wk-scope">${$t("html.k1mobz", { n })}</span></div>\n    ${n ? `<div class="wk-now"><div class="wk-meta"><span class="wk-tag" id="wk-tag"></span><span class="wk-pos" id="wk-pos"></span></div><div class="wk-w" id="wk-w"></div><div class="wk-ph" id="wk-ph"></div><div class="wk-en" id="wk-en"></div><div class="wk-zh" id="wk-zh"></div><div class="wk-bar"><i id="wk-prog"></i></div></div>`
-      : `<div class="wk-now wk-none">${$t("html.k176i6")}</div>`}\n    <div class="wk-ctl"><button class="wk-c" id="wk-prev" aria-label="${$t("html.k1i8rj")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>\n    <button class="wk-c wk-play${wk.playing ? " on" : ""}" id="wk-play" aria-label="${wk.playing ? $t("html.k072ka") : $t("html.k1w0he")}"${n ? "" : " disabled"}><svg class="i-play" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>\n    <button class="wk-c" id="wk-next" aria-label="${$t("html.k145q7")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div>\n    <div class="wk-opts"><button class="wk-ot" id="wk-ot" type="button" aria-expanded="${wk.optOpen}" aria-controls="wk-ob">${$t("html.k1s7ts")}<svg class="wk-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="wk-ob" id="wk-ob"${wk.optOpen ? "" : " hidden"}><div class="wk-oin">\n    <div class="wk-row"><span>${$t("html.k0zjn8")}</span>${seg("lang", [["enzh", $t("html.k14p8l")], ["en", $t("html.k1da0h")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1j4z2")}</span>${seg("rep", [[1, $t("html.k0pvcn")], [2, $t("html.k1188o")], [3, $t("html.k1opzn")]])}</div>\n    <div class="wk-row"><span>${$t("html.k0r3x2")}</span>${seg("rate", [[0.8, $t("html.k1s9pd")], [1, $t("html.k0tt5v")], [1.2, $t("html.k0ulh7")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1962l")}</span>${seg("end", [["stop", $t("html.k1pnni")], ["loop", $t("html.k1yfff")]])}</div></div></div></div>`;
+      : `<div class="wk-now wk-none">${$t("html.k176i6")}</div>`}\n    <div class="wk-ctl"><button class="wk-c" id="wk-prev" aria-label="${$t("html.k1i8rj")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>\n    <button class="wk-c wk-play${wk.playing ? " on" : ""}" id="wk-play" aria-label="${wk.playing ? $t("html.k072ka") : $t("html.k1w0he")}"${n ? "" : " disabled"}><svg class="i-play" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>\n    <button class="wk-c" id="wk-next" aria-label="${$t("html.k145q7")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div>\n    <div class="wk-opts"><button class="wk-ot" id="wk-ot" type="button" aria-expanded="${wk.optOpen}" aria-controls="wk-ob">${$t("html.k1s7ts")}<svg class="wk-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="wk-ob" id="wk-ob"${wk.optOpen ? "" : " hidden"}><div class="wk-oin">\n    <div class="wk-row"><span>${$t("html.k0zjn8")}</span>${seg("lang", [["enzh", $t("html.k14p8l")], ["en", $t("html.k1da0h")]])}</div>\n    ${curLang === "en" ? `<div class="wk-row"><span>${$t("html.k0h3qc")}</span>${seg("acc", [["auto", $t("html.k1dk8t")], ["us", $t("html.k0vccv")], ["uk", $t("html.k19ws3")]])}</div>` : ""}
+    <div class="wk-row"><span>${$t("html.k1j4z2")}</span>${seg("rep", [[1, $t("html.k0pvcn")], [2, $t("html.k1188o")], [3, $t("html.k1opzn")]])}</div>\n    <div class="wk-row"><span>${$t("html.k0r3x2")}</span>${seg("rate", [[0.8, $t("html.k1s9pd")], [1, $t("html.k0tt5v")], [1.2, $t("html.k0ulh7")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1962l")}</span>${seg("end", [["stop", $t("html.k1pnni")], ["loop", $t("html.k1yfff")]])}</div></div></div></div>`;
   const L = openUISheet({ content: html, cls: "wk-sheet", label: $t("L.k0m5ed"), history: false, onClose: () => { wk.L = null; sfx("wkClose"); const r = wk.rel; wk.rel = null; r?.(); wkSync(); } });
   if (!L) return;
   wk.L = L; wk.rel = trackSheet(() => { wk.rel = null; L.close(); });
@@ -2388,7 +2419,7 @@ function openWalk() {
     const b = e.target.closest("button"); if (!b) return; $$("button", sg).forEach(x => x.classList.toggle("on", x === b));
     const k = sg.dataset.o, v = b.dataset.v; O[k] = k === "rep" || k === "rate" ? +v : v; buzz(6);
     if (k === "lang") $("#wk-zh", m)?.classList.toggle("dim", v === "en");
-    if (wk.playing && (k === "rate" || k === "lang")) { wk.run++; try { speechSynthesis.cancel(); } catch {} wkLoop(wk.run); } // 播放中改语速或内容：从当前词重新读
+    if (wk.playing && (k === "rate" || k === "lang" || k === "acc")) { wk.run++; wkStop(); wkLoop(wk.run); } // 播放中改语速或内容：从当前词重新读
   });
 }
 async function homeView(g) {
