@@ -4009,6 +4009,7 @@ function retryGen(w) { gen.failed.delete(w); gen.err = ""; gen.noKey = false; ur
 function renderSentList(w, cur, alive, study) {
   const box = $(".all-sents"); if (!box || !alive()) return;
   const curEn = cur?.en, N = box._n ||= 3;
+  const noMore = !!box.closest(".word-card")?.querySelector(".wc-head.flip"); // 学习模式不放「＋ 展开」（创始人 2026-12-19）
   let ss;
   if (study) ss = studySents(w, N);
   else {
@@ -4020,7 +4021,7 @@ function renderSentList(w, cur, alive, study) {
   const pending = needsGen(w) && genPending(w) && ss.length < 3;
   const open = new Set($$(".s.open", box).map(el => el.dataset.en)); // 重画（例句生成完）时保留已展开的
   const before = new Set($$(".s", box).map(el => el.dataset.en)), fresh = s => before.size && !before.has(s.en) ? " s-in" : "";
-  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + exRowHTML(moreSentHTML(w, ss.length, validSentences(w).length > ss.length), ss.length > 3);
+  box.innerHTML = ss.map(s => `<div class="s ${s.en === curEn ? "cur" : ""}${fresh(s)}" data-en="${esc(s.en)}">\n      <div class="s-row"><div class="s-txt" role="button">${boldTarget(s.en, w, s)}</div><button class="icon-btn s-btn s-eye" aria-label="${$t("renderSentList.k08vmx")}" aria-expanded="false">${ICON.eyeOff}</button></div>\n      ${s.en === curEn ? zhHTML(w, s, "div", "sent-zh") : ""}\n      <div class="s-more" hidden>${s.m ? `<div class="s-m">${$t("renderSentList.k12xqb", { m: esc(s.m) })}</div>` : ""}${zhHTML(w, s, "div", "s-zh zh-force")}</div>\n      ${glossHTML(s)}</div>`).join("") + (pending ? `<p class="muted gen-wait">${genWaitText()}</p>` : ss.length && !(ss.length < 3 && gen.failed.has(w)) ? "" : `${whyNoSentHTML(w, "gen-why")}${canRetryGen(w) ? `<button class="ghost small retry-gen">${$t("renderSentList.k0lswd")}</button>` : ""}`) + exRowHTML(noMore ? "" : moreSentHTML(w, ss.length, validSentences(w).length > ss.length), ss.length > 3);
   $$(".s", box).forEach((el, i) => {
     const s = ss[i];
     const txt = $(".s-txt", el); wrapTokens(txt);

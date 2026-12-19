@@ -3213,6 +3213,7 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       return { grpAbove: R('.wgrp').bottom <= R('.wc-head').top, secs, famAbove: !q('.famx-btn') || R('.famx-btn').bottom <= R('.say-w').top + 1, rkBelow: !q('.wc-rk') || R('.wc-rk').top >= R('.say-w').bottom - 1, vbAbove: R('.b-vb').bottom <= R('.b-kn').top, w: q('.say-w').textContent }; });
     ok('T159 学习模式：小卡在上（例句 → 释义 → 词根词源 → 同族词），卡头在下；同族词在单词上、词频在下，「加入学习中」在上、「熟词」在下', L.grpAbove && L.secs[0] === 'ws-ex' && L.secs[1] === 'ws-mean' && L.famAbove && L.rkBelow && L.vbAbove, JSON.stringify(L));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习模式.png` });
+    ok('T159 学习模式例句下面没有「＋ 展开」', !(await p.$('.study-card .more-sent, .study-card .ex-row')));
     await p.tap('#too-easy'); await p.waitForTimeout(500);
     const w2 = await p.$eval('.study-card .say-w', x => x.textContent);
     await p.tap('#toast b'); await p.waitForTimeout(600);
