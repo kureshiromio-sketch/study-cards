@@ -3221,6 +3221,34 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T159 学习模式标熟词换下一张，撤回回到这张', w2 !== L.w && w3 === L.w, JSON.stringify({ a: L.w, b: w2, c: w3 }));
     ok('T159 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
+  // T160 学习卡片左右滑手感 B「稍稳一点」（创始人 2026-12-19）：拖过卡宽 25% 换；或拖过 30px 且松手前快速一甩也换；慢慢拖一点弹回
+  { const { c, p } = await ctx({ items: base([], 4), mobile: 393 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .wc-head'); await p.waitForTimeout(800);
+    const cdp = await c.newCDPSession(p);
+    const tch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    const pos = () => p.$eval('.meta-row', x => (x.textContent.match(/(\d+) \/ \d+/) || [])[1]);
+    // 从 x0 拖 steps 步、每步 px、间隔 ms，返回飞出时长
+    const drag = async (px, steps, ms) => { const b = await (await p.$('.study-card')).boundingBox(); const x0 = b.x + b.width / 2, y = b.y + 80;
+      await p.evaluate(() => { window.__dur = null; const o = Element.prototype.animate; Element.prototype.animate = function (k, opt) { if (this.classList.contains('fly-out')) window.__dur = opt.duration; return o.call(this, k, opt); }; });
+      await tch('touchStart', x0, y); for (let k = 1; k <= steps; k++) { await p.waitForTimeout(ms); await tch('touchMove', x0 + px * k, y); } await tch('touchEnd'); await p.waitForTimeout(500); return p.evaluate(() => window.__dur); };
+    const W = (await (await p.$('.study-card')).boundingBox()).width;
+    const n0 = await pos();
+    await drag(-8, 5, 60); // 40px，慢（约 0.13 px/ms）
+    ok('T160 慢慢拖 40px 松手：弹回不换', (await pos()) === n0, n0);
+    const d1 = await drag(-25, 3, 0); // 75px（不到卡宽 25%），快
+    const n1 = await pos();
+    ok('T160 拖过 30px 快速一甩：换下一张，飞出时长 170～300ms', n1 === String(+n0 + 1) && d1 >= 170 && d1 <= 300, JSON.stringify({ n0, n1, d1 }));
+    const step = Math.ceil(W * 0.26 / 10);
+    const d2 = await drag(-step, 10, 60); // 拖过 25%，慢
+    ok('T160 慢慢拖过卡宽 25%：换下一张，慢放时长 300ms', (await pos()) === String(+n1 + 1) && d2 === 300, JSON.stringify({ d2, W }));
+    await drag(25, 3, 0);
+    ok('T160 往右快甩：回上一张', (await pos()) === n1);
+    await drag(25, 3, 0); // 回到第 1 张
+    const f = await pos(); await drag(25, 3, 0);
+    ok('T160 第一张往右甩：不翻页', (await pos()) === f && f === '1', f);
+    ok('T160 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
   // T156 单词卡两个按钮（学习中 / 单词本）和单独的单词本（收藏）
   { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' })], 1), mobile: 390 });
     await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);

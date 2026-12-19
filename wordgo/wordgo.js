@@ -4626,28 +4626,28 @@ function showStudy() {
 }
 let slideIn = ""; // 换卡后新卡从哪边滑入：next = 从右边，prev = 从左边
 // 学习卡片翻页 / 下一个（#128 ④）：当前卡向左（上一张向右）飞出并微微倾斜，下一张从下面浮上来。减少动态效果时直接切换
-function flyCard(c, d, fromX = 0) {
+function flyCard(c, d, fromX = 0, dur = 300) {
   if (!c || reduceMotion() || !c.animate) return;
   const r = c.getBoundingClientRect(), k = c.cloneNode(true);
   k.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); k.removeAttribute("id"); k.classList.remove("in-next", "in-prev"); k.classList.add("fly-out"); k.setAttribute("aria-hidden", "true");
   k.style.cssText = `position:fixed;left:${r.left - fromX}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:6;pointer-events:none;transition:none;box-sizing:border-box`;
   document.body.append(k);
   const W = r.width, sg = d > 0 ? -1 : 1;
-  k.animate([{ transform: `translateX(${fromX}px) rotate(${fromX * 0.03}deg)`, opacity: 1 }, { transform: `translateX(${sg * W * 1.15}px) rotate(${sg * 6}deg)`, opacity: 0.6 }], { duration: 300, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" }).onfinish = () => k.remove();
-  setTimeout(() => k.remove(), 400);
+  k.animate([{ transform: `translateX(${fromX}px) rotate(${fromX * 0.03}deg)`, opacity: 1 }, { transform: `translateX(${sg * W * 1.15}px) rotate(${sg * 6}deg)`, opacity: 0.6 }], { duration: dur, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" }).onfinish = () => k.remove();
+  setTimeout(() => k.remove(), dur + 100);
 }
-function studyMove(d, fromX = 0) {
+function studyMove(d, fromX = 0, dur = 300) {
   if (!sess || sess.phase !== "study") return;
   const i = sess.si + d;
   if (i < 0) return;
-  flyCard($(".study-card"), d, fromX); slideIn = d > 0 ? "next" : "prev";
+  flyCard($(".study-card"), d, fromX, dur); slideIn = d > 0 ? "next" : "prev";
   if (i >= sess.study.length) sess.phase = "quiz"; else sess.si = i;
   saveSess(sess.book, sess); showCard();
 }
 // 左滑下一张、右滑上一张（与刷题 App 一致）；刷题段只有答题后左滑进入下一个
-function onSwipe(dir, fromX = 0) {
+function onSwipe(dir, fromX = 0, dur = 300) {
   if (view.name !== "learn" || !sess || $(".menu")) return;
-  if (sess.phase === "study") studyMove(dir === "next" ? 1 : -1, fromX);
+  if (sess.phase === "study") studyMove(dir === "next" ? 1 : -1, fromX, dur);
   else if (dir === "next") $("#next")?.click();
 }
 // 出题用的例句：优先学习段没展示过的，其中出现次数最少的（次数相同按原顺序）
@@ -6088,31 +6088,38 @@ async function route() {
   // 左右滑动：横向超过 60px、明显比纵向大才算；输入控件上不处理。学习段卡片跟手移动，松手后滑出（#71）
   let touch = null;
   const card = () => (sess?.phase === "study" && view.name === "learn" && !$(".menu") ? $(".study-card") : null);
-  V().addEventListener("touchstart", e => { const t = e.touches[0]; touch = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target, h: false } : null; }, { passive: true });
+  // 学习卡片手感（创始人 12-19 定试玩页 B「稍稳一点」）：横向 >8px 且 >1.3 倍纵向就跟手；其他页面照旧 10px / 1.5 倍
+  V().addEventListener("touchstart", e => { const t = e.touches[0]; touch = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, el: e.target, h: false, pts: [[e.timeStamp, t.clientX]] } : null; }, { passive: true });
   V().addEventListener("touchmove", e => {
     if (!touch || touch.el.closest?.("input, textarea, select")) return;
     const t = e.touches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y;
-    if (!touch.h && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) touch.h = true;
+    touch.pts.push([e.timeStamp, t.clientX]); while (touch.pts.length > 2 && e.timeStamp - touch.pts[0][0] > 100) touch.pts.shift(); // 松手前约 100ms 的位置，用来算速度
+    const [lk, rt] = card() ? [8, 1.3] : [10, 1.5];
+    if (!touch.h && Math.abs(dx) > lk && Math.abs(dx) > Math.abs(dy) * rt) touch.h = true;
     const c = touch.h && card(); if (!c) return;
     const edge = (dx > 0 && !sess.si); // 第一张往右拉：只给一点阻力
     const x = edge ? dx / 4 : dx; c.style.transition = "none"; c.style.transform = `translateX(${x}px) rotate(${x * 0.03}deg)`; touch.x1 = x;
   }, { passive: true });
   V().addEventListener("touchend", e => {
     if (!touch) return;
-    const t = e.changedTouches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y; const from = touch.el, h = touch.h, x1 = touch.x1 || 0; touch = null;
+    const t = e.changedTouches[0]; const dx = t.clientX - touch.x, dy = t.clientY - touch.y; const from = touch.el, h = touch.h, x1 = touch.x1 || 0, pts = touch.pts; touch = null;
     const touch0x = () => x1; // 松手时卡片已经跟手移到的位置：从这里接着飞出
     const c = h && card();
     const go = !(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || from.closest?.("input, textarea, select"));
     const dir = dx < 0 ? "next" : "prev";
     if (c) {
-      // 卡片：拖过卡宽 25%（至少 60px）就飞出，否则带弹性弹回（#128 ④）
-      const far = go && Math.abs(dx) >= Math.max(60, c.offsetWidth * 0.25);
-      if (far && !(dir === "prev" && !sess.si)) onSwipe(dir, touch0x(c));
+      // 卡片（手感 B）：拖过卡宽 25% 就换；或拖过 30px 且松手前约 100ms 平均速度 ≥0.5 px/ms、方向一致也换；否则带弹性弹回（#128 ④）
+      const W = c.offsetWidth, p0 = pts[0], p1 = pts[pts.length - 1], v = (p1[1] - p0[1]) / Math.max(1, p1[0] - p0[0]);
+      const inp = from.closest?.("input, textarea, select");
+      const far = !inp && (Math.abs(dx) >= W * 0.25 || (Math.abs(dx) >= 30 && Math.abs(v) >= 0.5 && Math.sign(v) === Math.sign(dx)));
+      const dur = Math.round(Math.max(170, Math.min(300, (W * 1.15 - Math.abs(x1)) / Math.max(Math.abs(v), 1))));
+      if (far && !(dir === "prev" && !sess.si)) onSwipe(dir, touch0x(c), dur);
       else { c.style.transition = "transform 320ms cubic-bezier(.3,1.5,.5,1)"; c.style.transform = ""; }
       return;
     }
     if (go) onSwipe(dir);
   }, { passive: true });
+  V().addEventListener("touchcancel", () => { const c = touch?.h && card(); touch = null; if (c) { c.style.transition = "transform 320ms cubic-bezier(.3,1.5,.5,1)"; c.style.transform = ""; } }, { passive: true });
   route(); // 先只显示「正在加载」
   // 先确认这台设备上的数据属于谁，再读进内存、显示出来（shared/store.js）
   armStall();
