@@ -1413,7 +1413,7 @@ const IC2 = {
 };
 const vb2Inner = w => { const v = !!vocabCardOf(w), n = bookmarked(w);
   return `<button class="b-vb${v ? " on" : ""}" aria-label="${v ? $t("vb2Inner.k0xc1d") : $t("vb2Inner.k0pwxo")}"><span class="ic">${v ? IC2.check : IC2.plus}</span>${$t("vb2Inner.k1emap")}</button><button class="b-nb${n ? " on" : ""}" aria-label="${n ? $t("vb2Inner.k1sx1p") : $t("vb2Inner.k0bfj8")}"><span class="ic">${n ? IC2.nbOn : IC2.nbAdd}</span></button>`; };
-const vb2HTML = (w, id) => vbOn() ? `<span class="vb2 vC" id="${id}">${vb2Inner(w)}</span>` : "";
+const vb2HTML = (w, id = "to-vb") => vbOn() ? `<span class="vb2 vC" id="${id}">${vb2Inner(w)}</span>` : "";
 const buzz = (n = 10) => { try { navigator.vibrate?.(n); } catch {} };
 function bindVb2(w, g) {
   g.onclick = e => { const b = e.target.closest(".b-vb, .b-nb"); if (!b) return; e.stopPropagation(); sfx("click"); buzz();
@@ -3614,8 +3614,8 @@ function famHTML(w) {
 }
 function wordCardHTML(w, acts = "", o = {}) {
   const e = entry(w);
-  // o.vb2：右上两个按钮，「标记为已掌握」放进词频那一行右边（查单词展开卡、#/word 单词卡、单词本点开的底部卡）
-  if (o.vb2) { const rk = rankHTML(e), ka = acts ? `<div class="word-acts acts-r${rk ? " in-rk" : ""}">${acts}</div>` : "";
+  // 右上两个按钮（所有单词卡，创始人 2026-12-19「所有卡片都改成俩按钮」），「标记为已掌握」放进词频那一行右边；o.vb === false 不放按钮
+  if (o.vb !== false && o.vb2 !== false) { const rk = rankHTML(e), ka = acts ? `<div class="word-acts acts-r${rk ? " in-rk" : ""}">${acts}</div>` : "";
     return `<div class="wline pad-C"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${vb2HTML(w, o.vbId)}</div>${rk ? rk.replace(/<\/div>$/, ka + "</div>") : ka}
     ${wgrpHTML(w, e, o)}`; }
   return `<div class="wline"><b class="w say-w" role="button" tabindex="0">${ICON.pdot}${headHTML(w)}</b>${phHTML(e)}${o.vb === false ? "" : vbBtn(w, o.vbId)}</div>${rankHTML(e)}
@@ -3753,7 +3753,7 @@ function bindLongPress(txt) {
   txt.addEventListener("contextmenu", e => e.preventDefault());
 }
 let closeSheet = null;
-function openWordSheet(tk, guard, so = {}) { // so.vb2：右上两个按钮（单词本点开）；so.onClose：关掉后调用
+function openWordSheet(tk, guard, so = {}) { // so.onClose：关掉后调用
   closeBoxes();
   $$(".tk.sel").forEach(x => x.classList.remove("sel")); tk.classList.add("sel");
   const raw = tk.dataset.b || tk.textContent.replace(/’/g, "'"); let w = tk.dataset.k || toWord(raw);
@@ -3761,7 +3761,7 @@ function openWordSheet(tk, guard, so = {}) { // so.vb2：右上两个按钮（�
   const known = !!(w && dict.byWord.has(w));
   const m = document.createElement("div"); m.className = "wsheet-mask";
   m.innerHTML = `<div class="wsheet" role="dialog" aria-label="${esc(known ? w : raw)}"><div class="wsheet-bar"></div>
-    ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb", vb2: !!so.vb2 })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">${$t("openWordSheet.k1yavb")}</a>`
+    ${known ? `<div class="word-card wsheet-card">${wordCardHTML(w, "", { noEx: true, vbId: "sh-vb" })}</div><a class="sheet-more" href="#/word/${encodeURIComponent(w)}">${$t("openWordSheet.k1yavb")}</a>`
       : `<div class="wline"><b class="w">${esc(raw)}</b></div><p class="muted sheet-none">${$t("openWordSheet.k0qwh0")}</p>`}</div>`;
   // 关闭：弹层 200ms 滑出（滑出期间换成 -out 类名，不再算打开的弹层）；减少动态效果时直接去掉
   let rel = null;

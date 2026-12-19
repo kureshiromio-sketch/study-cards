@@ -1880,3 +1880,6 @@ html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
 .goal-ex{margin-top:10px;font-size:13px}
 .onb-goal:not([hidden]) .goal-box{animation:goalin 420ms 200ms cubic-bezier(.2,.8,.2,1) both}
 @keyframes goalin{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+/* 音标放不下折到第二行时，也缩进 40px，和单词、词频行对齐（设计师 2026-12-19 定 A）：整行左边留 40px，单词（含播放圆点）往回拉 40px */
+.word-card .wline.pad-C { padding-left: 40px; }
+.word-card .wline.pad-C > .say-w { margin-left: -40px; }
