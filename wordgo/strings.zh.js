@@ -2359,8 +2359,6 @@ export default {
   // wordgo.js:2718
   "OE_TG.k194mh": "700 以上",
   // wordgo.js:2719
-  "OE_TG.k06yd7": "英语和阅读平均，满分 36 分",
-  // wordgo.js:2719
   "OE_TG.k01l8t": "20 以下",
   // wordgo.js:2719
   "OE_TG.k09zbf": "32 以上",
@@ -2374,8 +2372,6 @@ export default {
   "OE_TG.k1cndw": "雅思 G 类",
   // wordgo.js:2722
   "OE_TG.k06fpy": "总分 10～90 分",
-  // wordgo.js:2722
-  "OE_TG.k0jky2": "79 以上",
   // wordgo.js:2723
   "OE_TG.k0awps": "剑桥商务英语",
   // wordgo.js:2723
@@ -2478,4 +2474,8 @@ export default {
   "capWlPaint.k1mhzg": "未选择",
   // wordgo.js:4872
   "capHTML.k0qlsw": "选择",
+  // wordgo.js:2719
+  "OE_TG.k1ei6h": "英语与阅读平均分，满分 36 分",
+  // wordgo.js:2722
+  "OE_TG.k18xt2": "24 以下",
 };

@@ -2716,10 +2716,10 @@ const OE_TG = () => ({
   ky: { z: $t("OE_TG.k1u0jq"), s: $t("OE_TG.k09mbc"), v: [$t("OE_TG.k18zly"), "50～59", "60～69", "70～79", $t("OE_TG.k1kmgn")], d: "70～79" },
   gre: { z: "GRE", s: $t("OE_TG.k09003"), v: [$t("OE_TG.k0o5v5"), "145～149", "150～154", "155～159", "160～164", $t("OE_TG.k1s2ws")], d: "155～159" },
   sat: { z: "SAT", s: $t("OE_TG.k10741"), v: [$t("OE_TG.k0gcpn"), "500～549", "550～599", "600～649", "650～699", $t("OE_TG.k194mh")], d: "650～699" },
-  act: { z: "ACT", s: $t("OE_TG.k06yd7"), v: [$t("OE_TG.k01l8t"), "20～23", "24～27", "28～31", $t("OE_TG.k09zbf")], d: "28～31" },
+  act: { z: "ACT", s: $t("OE_TG.k1ei6h"), v: [$t("OE_TG.k01l8t"), "20～23", "24～27", "28～31", $t("OE_TG.k09zbf")], d: "28～31" },
   gmat: { z: "GMAT", s: $t("OE_TG.k0u07l"), v: [$t("OE_TG.k0mbcx"), "555～604", "605～654", "655～704", $t("OE_TG.k0vz4a")], d: "655～704" },
   ieltsg: { z: $t("OE_TG.k1cndw"), v: oeRng(4, 9, .5).map(x => x.toFixed(1)), d: "6.5" },
-  pte: { z: "PTE", s: $t("OE_TG.k06fpy"), v: [$t("OE_TG.k18zly"), "50～57", "58～64", "65～78", $t("OE_TG.k0jky2")], d: "65～78" },
+  pte: { z: "PTE", s: $t("OE_TG.k06fpy"), v: [$t("OE_TG.k18xt2"), "24～30", "31～38", "39～46", "47～54", "55～62", "63～70", "71～78", "79～85", "86～90"], d: "55～62" }, // Pearson 2025-07 官方雅思对照（她 12-19 定）
   bec: { z: $t("OE_TG.k0awps"), v: [$t("OE_TG.k044aj"), $t("OE_TG.k1v587"), $t("OE_TG.k1kag3")], d: $t("OE_TG.k1v587"), lv: 1 },
   toeic: { z: $t("OE_TG.k0bjbx"), s: $t("OE_TG.k0slcr"), v: [$t("OE_TG.k0gcpn"), "500～599", "600～699", "700～799", "800～899", $t("OE_TG.k14fpa")], d: "800～899" },
 });
@@ -2727,8 +2727,11 @@ const OE_TOEFL_OLD = () => ({ 1: $t("OE_TOEFL_OLD.k1bok3"), 1.5: $t("OE_TOEFL_OL
 // 分数 → 词频上限档（CAPS 下标）：雅思（含 G 类）、托福按已定对照表；其他考试的对照还没定，返回 null（不出目标页，按默认）
 const OE_IELTS_HI = [3.5, 4, 4.5, 5, 5, 5.5, 5.5, 5.5, 6.5, 7, 7, 7.5, 8, 9, 9];
 const OE_TOEFL_HI = [1.5, 2, 2.5, 3, 3, 3.5, 3.5, 4, 4.5, 5, 5, 5.5, 5.5, 6, 6];
+// 其他考试：每个滚轮格对应的档（CAPS 下标），按对照表（Claude Doc「单词go 考试分数对照词汇量目标」，她 12-19 卡片定按 ChatGPT 审核建议）
+const OE_TIER = { zk: [1, 1, 2, 3, 4], gk: [1, 1, 2, 3, 4, 5, 6], cet4: [2, 2, 3, 4, 5, 7], cet6: [3, 3, 4, 5, 7, 9], ky: [3, 4, 5, 6, 8], gre: [6, 6, 7, 9, 11, 12], sat: [3, 6, 6, 7, 9, 10], act: [3, 6, 7, 9, 10], gmat: [4, 5, 6, 7, 8], pte: [0, 1, 1, 3, 6, 6, 7, 9, 10, 11], bec: [1, 5, 9], toeic: [0, 1, 2, 3, 5, 7] };
 function oeTier(ex, t) {
   if (t == null) return null;
+  if (OE_TIER[ex]) { const k = OE_TG()[ex]?.v.indexOf(t); return k >= 0 ? OE_TIER[ex][k] ?? null : null; }
   const hi = ex === "ielts" || ex === "ieltsg" ? OE_IELTS_HI : ex === "toefl" ? OE_TOEFL_HI : null; if (!hi) return null;
   const i = hi.findIndex(h => h >= +t); return i < 0 ? null : i;
 }
@@ -2875,7 +2878,7 @@ function onbFinish(g) {
   const book = bookById("tag:" + (tag || ONB_DEFAULT_BOOK[L])) ? "tag:" + (tag || ONB_DEFAULT_BOOK[L]) : DEF_BOOK[L];
   const freq = L === "en" && A.freq ? { freq: A.freq } : {}; // 没选（以后再说、跳过）不写，按默认 FREQ_DEF
   // 英语（#154）：考试 + 目标分数定词频上限默认档（现在只有雅思、雅思 G 类、托福有对照）；没选考试按学习阶段（初中及以下 → 中考高分档，高中 → 高考高分档）；其他照旧（比词汇量高一档）
-  const hiOf = ex => CN_LV[ex].findIndex(x => x >= 4);
+  const hiOf = ex => OE_TIER[ex].at(-1); // 没选考试：初中及以下 = 中考最高一段，高中 = 高考最高一段（按对照表）
   const capI = L !== "en" ? null : A.exam ? oeTier(A.exam, A.target) : A.stage === 0 ? hiOf("zk") : A.stage === 1 ? hiOf("gk") : null;
   const en = L === "en" ? { bg: A.bg, bgSub: A.bgSub, exam: A.exam, target: A.target, capI, capV: 2 } : {};
   setConf({ book, round: L === "en" ? 7 : A.time || 10, r7: 1, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, ...en, rec, at: Date.now() } });
