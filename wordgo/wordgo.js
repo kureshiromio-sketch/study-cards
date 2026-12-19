@@ -68,7 +68,7 @@ const SFX = {
 };
 // 音效改版（创始人 2026-12-16 选定，设计规格/音效改版/音效定稿.js）：click/tap = 纸感，navigate = 木质，wrong = 纸感，done = 水晶；on/off/correct 用上面的表不变
 // 每种：乘系数 SYN_GAIN → 乘设置音量 → 输出限幅（-6dB）→ 扬声器。主体都在 400Hz 以上（手机外放），click 的 220Hz 只是补充
-const SYN_GAIN = { click: 1.45, tap: 5.0, navigate: 1.3, wrong: 1.38, done: 0.84, brushKnown: 0.82, brushUnsure: 0.79, brushUnknown: 0.76 };
+const SYN_GAIN = { wkOpen: 1, wkClose: 1, click: 1.45, tap: 5.0, navigate: 1.3, wrong: 1.38, done: 0.84, brushKnown: 0.82, brushUnsure: 0.79, brushUnknown: 0.76 };
 let sfxLim = null;
 function synOsc(c, out, type, f, at, dur, peak, att = 0.003) { const t = c.currentTime + 0.01 + at, v = c.createOscillator(), g = c.createGain(); v.type = type; v.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); v.connect(g); g.connect(out); v.start(t); v.stop(t + dur + 0.02); }
 function synNz(c, out, ft, f, q, at, dur, peak, f2) { const t = c.currentTime + 0.01 + at, len = Math.ceil(c.sampleRate * (dur + 0.02)), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -76,7 +76,14 @@ function synNz(c, out, ft, f, q, at, dur, peak, f2) { const t = c.currentTime + 
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); n.connect(fl); fl.connect(g); g.connect(out); n.start(t); n.stop(t + dur + 0.02); }
 const synWood = (c, o, f, at, peak) => { synOsc(c, o, "sine", f, at, 0.05, peak, 0.001); synOsc(c, o, "sine", f * 1.58, at, 0.03, peak * 0.5, 0.001); synNz(c, o, "bandpass", f * 1.2, 4, at, 0.012, peak * 0.4); };
 const synBell = (c, o, f, at, dur, peak) => { synOsc(c, o, "sine", f, at, dur, peak, 0.002); synOsc(c, o, "sine", f * 2.76, at, dur * 0.45, peak * 0.4, 0.001); synOsc(c, o, "sine", f * 5.4, at, dur * 0.2, peak * 0.18, 0.001); };
+// 随身听弹层打开、关上（#155，照试玩页 A 纸页轻刷）：0.09 秒噪声平方衰减，带通 Q 1.4 扫频，过 450Hz 高通
+function synPage(c, o, f1, f2, gain) { const t = c.currentTime + 0.01, len = 0.09, b = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+  const n = c.createBufferSource(); n.buffer = b; const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4; bp.frequency.setValueAtTime(f1, t); bp.frequency.exponentialRampToValueAtTime(f2, t + len);
+  const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 450; const g = c.createGain(); g.gain.value = gain; n.connect(bp); bp.connect(hp); hp.connect(g); g.connect(o); n.start(t); }
 const SYN = {
+  wkOpen: (c, o) => synPage(c, o, 2400, 1400, 0.16),
+  wkClose: (c, o) => synPage(c, o, 1800, 1100, 0.10),
   click: (c, o) => { synNz(c, o, "bandpass", 900, 1, 0, 0.07, 0.5); synOsc(c, o, "triangle", 600, 0, 0.09, 0.22, 0.004); synOsc(c, o, "sine", 1200, 0, 0.04, 0.05, 0.002); synOsc(c, o, "sine", 220, 0, 0.08, 0.12, 0.004); }, // 主按钮、次按钮：纸感（合上厚书）
   tap: (c, o) => { synNz(c, o, "bandpass", 4200, 1.4, 0, 0.022, 0.4); },                                                       // 图标按钮、长按查词弹出：纸感（轻点纸面）
   navigate: (c, o) => { synWood(c, o, 1100, 0, 0.25); synNz(c, o, "bandpass", 2200, 1.4, 0, 0.08, 0.12, 3600); },           // 翻页、下一个：木质
@@ -89,7 +96,7 @@ const SYN = {
 };
 // fromPress：按下反馈（shared/press.js）自己出的声；App 里其他地方的「click」在 press 刚出过声后跳过，免得一次点击响两声
 // 只在学习结果处出声（创始人 2026-12-16，#128）：答对、答错、一轮完成（音量试听用答对音）；按钮、图标、开关、翻页不再出声，改用动效。欢迎页的声音另算（helloSnd）
-const SFX_ON = new Set(["correct", "wrong", "done", "brushKnown", "brushUnsure", "brushUnknown"]);
+const SFX_ON = new Set(["correct", "wrong", "done", "brushKnown", "brushUnsure", "brushUnknown", "wkOpen", "wkClose"]); // 随身听弹层开关音：她定「有动画就配音效」
 function sfx(kind, fromPress = false) {
   try {
     if (!SFX_ON.has(kind) || document.hidden) return; // 切到后台、锁屏时不出声（创始人 2026-12-18）
@@ -2183,6 +2190,95 @@ function learnedCount() {
   const G = go && go.owner === ownerKey() && go.lang === curLang ? go : readLS(goKey());
   for (const r of [...(G?.alog0 || []), ...(G?.alog || [])]) if (r[1] !== 0) set.add(r[0]); // alog0 = 「从头测」时留底的作答
   return set.size;
+}
+// ---------- 主页随身听（#155，创始人 2026-12-19 定；规格 设计规格/主页随身听/规格.md，照试玩页）----------
+// 主页右上角 ☰ 换成耳机（播放中变三条跳动的音柱），跟着主页一起滚走；其他页面仍是 ☰。点开底部弹层：今天到期复习的词在前、学习中的词在后，
+// 每个词 读单词 → 停 350ms → 例句（每句 1～3 遍，遍间停 300ms）→ 中文译文（只英语时不读）→ 停 900ms → 下一个。关弹层不停。
+const WK_HP = `<svg class="wk-hp" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2z"/><path d="M20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z"/></svg><span class="wk-eq" aria-hidden="true"><i></i><i></i><i></i></span>`;
+const wk = { opt: { lang: "enzh", rep: 1, rate: 1, end: "stop" }, list: [], idx: 0, playing: false, run: 0, L: null, rel: null, menu: null };
+function wkSync() { // 每次换页：主页显示耳机（播放中音柱），其他页面换回 ☰；离开主页时停下、关掉弹层
+  const b = $("#menu-btn"); if (!b) return;
+  if (!wk.menu) wk.menu = [b.innerHTML, b.getAttribute("aria-label")];
+  const home = document.body.dataset.page === "home";
+  if (!home) { if (wk.playing) wkPlay(false); wk.rel = null; wk.L?.close(); } // 换页时关弹层不再后退（这一步就是换页本身）
+  if (home !== b.classList.contains("wk-btn")) { b.innerHTML = home ? WK_HP : wk.menu[0]; b.classList.toggle("wk-btn", home); }
+  b.classList.toggle("on", home && wk.playing);
+  b.setAttribute("aria-label", !home ? wk.menu[1] : wk.playing ? $t("wkSync.k0mgz0") : $t("wkSync.k0m5ed"));
+}
+function wkWords() {
+  const rv = dueWords(), seen = new Set(rv), ln = (vbOn() ? vbLearnWords() : []).filter(w => !seen.has(w));
+  return [...rv.map(w => ({ w, k: "rv" })), ...ln.map(w => ({ w, k: "ln" }))];
+}
+function wkItem(x) {
+  const e = entry(x.w) || {}, st = studySents(x.w)[0] || validSentences(x.w)[0], tr = st ? st.zh || zh.mem.get(st.en) || "" : "";
+  const ph = e.ph && curLang !== "ja" ? (curLang === "ko" ? `[${e.ph}]` : `/${e.ph}/`) : "";
+  return { ...x, head: headOf(x.w), ph, mean: searchMean(x.w), en: st?.en || "", tr };
+}
+const wkWait = ms => new Promise(r => setTimeout(r, ms));
+function wkSay(text, lang) { // 浏览器朗读；读完（或出错、或有的浏览器不报读完）再往下
+  return new Promise(res => {
+    const est = Math.max(700, text.length * (lang.startsWith("zh") ? 230 : 75) / wk.opt.rate);
+    if (!text || document.hidden || !("speechSynthesis" in window)) return setTimeout(res, text ? est : 0);
+    const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = wk.opt.rate;
+    const vs = speechSynthesis.getVoices(), pre = lang.slice(0, 2), v = vs.find(v => v.lang?.replace("_", "-") === lang && v.localService) || vs.find(v => v.lang?.startsWith(pre)); if (v) u.voice = v;
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    u.onend = fin; u.onerror = fin; setTimeout(fin, est + 2500);
+    speechSynthesis.speak(u);
+  });
+}
+function wkHl(el) { const m = wk.L?.el; if (!m) return; $$(".say", m).forEach(x => x.classList.remove("say")); if (el) el.classList.add("say"); }
+function wkPaint(anim) {
+  const m = wk.L?.el; if (!m || !wk.list.length) return;
+  const x = wkItem(wk.list[wk.idx]), n = wk.list.length;
+  $("#wk-w", m).textContent = x.head; $("#wk-ph", m).textContent = [x.ph, x.mean].filter(Boolean).join(" · ");
+  $("#wk-en", m).innerHTML = x.en ? listSentHTML(x.en, x.w) : ""; $("#wk-zh", m).textContent = x.tr; $("#wk-zh", m).classList.toggle("dim", wk.opt.lang === "en");
+  const tg = $("#wk-tag", m); tg.textContent = x.k === "rv" ? $t("wkPaint.k1ibdn") : $t("wkPaint.k1emap"); tg.classList.toggle("lrn", x.k === "ln");
+  $("#wk-pos", m).textContent = `${wk.idx + 1} / ${n}`; $("#wk-prog", m).style.width = (wk.idx + 1) / n * 100 + "%";
+  wkHl(null);
+  const now = $(".wk-now", m); if (anim) { now.classList.remove("nx"); void now.offsetWidth; now.classList.add("nx"); now.onanimationend = () => now.classList.remove("nx"); } // 放完去掉：入场动画停在不透明会盖掉「只英语」时译文变淡
+}
+async function wkLoop(my) {
+  const lang = SPEECH_LANG[curLang] || "en-US";
+  while (wk.playing && my === wk.run) {
+    const x = wkItem(wk.list[wk.idx]), m = wk.L?.el, el = s => m && $(s, m);
+    wkHl(el("#wk-w")); await wkSay(curLang === "ja" && entry(x.w)?.ph || x.head, lang); if (my !== wk.run) return; await wkWait(350); if (my !== wk.run) return;
+    if (x.en) for (let r = 0; r < wk.opt.rep; r++) { wkHl(el("#wk-en")); await wkSay(x.en, lang); if (my !== wk.run) return; await wkWait(300); if (my !== wk.run) return; }
+    if (wk.opt.lang === "enzh" && x.tr) { wkHl(el("#wk-zh")); await wkSay(x.tr, "zh-CN"); if (my !== wk.run) return; }
+    wkHl(null); await wkWait(900); if (my !== wk.run) return;
+    if (wk.idx === wk.list.length - 1 && wk.opt.end === "stop") { wkPlay(false); wk.idx = 0; wkPaint(true); return; }
+    wk.idx = (wk.idx + 1) % wk.list.length; wkPaint(true);
+  }
+}
+function wkPlay(on) {
+  if (on && !wk.list.length) return;
+  wk.playing = on; wk.run++; try { speechSynthesis.cancel(); } catch {}
+  const p = wk.L && $("#wk-play", wk.L.el); if (p) { p.classList.toggle("on", on); p.setAttribute("aria-label", on ? $t("wkPlay.k072ka") : $t("wkPlay.k1w0he")); }
+  wkSync();
+  if (on) wkLoop(wk.run); else wkHl(null);
+}
+function wkJump(d) { if (!wk.list.length) return; wk.idx = (wk.idx + d + wk.list.length) % wk.list.length; wkPaint(true); buzz(6); if (wk.playing) { wk.run++; try { speechSynthesis.cancel(); } catch {} wkLoop(wk.run); } }
+document.addEventListener("visibilitychange", () => { if (document.hidden && wk.playing) wkPlay(false); }); // 后台不出声（bgQuiet）：切到后台就停下
+function openWalk() {
+  if (wk.L) return;
+  if (!wk.playing) { wk.list = wkWords(); wk.idx = Math.min(wk.idx, Math.max(0, wk.list.length - 1)); }
+  if (curLang === "en" && !enBrief) loadEnBrief().then(() => wkPaint(false)).catch(() => {});
+  const n = wk.list.length, O = wk.opt, seg = (k, opts) => `<div class="seg wk-seg" data-o="${k}">${opts.map(([v, t]) => `<button data-v="${v}"${String(O[k]) === String(v) ? ` class="on"` : ""}>${t}</button>`).join("")}</div>`;
+  const html = `<div class="wk-hd">${$t("html.k0ag1v")}<span class="wk-scope">${$t("html.k1mobz", { n })}</span></div>\n    ${n ? `<div class="wk-now"><div class="wk-meta"><span class="wk-tag" id="wk-tag"></span><span class="wk-pos" id="wk-pos"></span></div><div class="wk-w" id="wk-w"></div><div class="wk-ph" id="wk-ph"></div><div class="wk-en" id="wk-en"></div><div class="wk-zh" id="wk-zh"></div><div class="wk-bar"><i id="wk-prog"></i></div></div>`
+      : `<div class="wk-now wk-none">${$t("html.k176i6")}</div>`}\n    <div class="wk-ctl"><button class="wk-c" id="wk-prev" aria-label="${$t("html.k1i8rj")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>\n    <button class="wk-c wk-play${wk.playing ? " on" : ""}" id="wk-play" aria-label="${wk.playing ? $t("html.k072ka") : $t("html.k1w0he")}"${n ? "" : " disabled"}><svg class="i-play" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>\n    <button class="wk-c" id="wk-next" aria-label="${$t("html.k145q7")}"${n ? "" : " disabled"}><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button></div>\n    <div class="wk-opts"><div class="wk-ot">${$t("html.k1s7ts")}</div>\n    <div class="wk-row"><span>${$t("html.k0zjn8")}</span>${seg("lang", [["enzh", $t("html.k14p8l")], ["en", $t("html.k1da0h")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1j4z2")}</span>${seg("rep", [[1, $t("html.k0pvcn")], [2, $t("html.k1188o")], [3, $t("html.k1opzn")]])}</div>\n    <div class="wk-row"><span>${$t("html.k0r3x2")}</span>${seg("rate", [[0.8, $t("html.k1s9pd")], [1, $t("html.k0tt5v")], [1.2, $t("html.k0ulh7")]])}</div>\n    <div class="wk-row"><span>${$t("html.k1962l")}</span>${seg("end", [["stop", $t("html.k1pnni")], ["loop", $t("html.k1yfff")]])}</div></div>`;
+  const L = openUISheet({ content: html, cls: "wk-sheet", label: $t("L.k0m5ed"), history: false, onClose: () => { wk.L = null; sfx("wkClose"); const r = wk.rel; wk.rel = null; r?.(); } });
+  if (!L) return;
+  wk.L = L; wk.rel = trackSheet(() => { wk.rel = null; L.close(); });
+  sfx("wkOpen"); buzz(8); wkPaint(false);
+  const m = L.el;
+  $("#wk-play", m).onclick = () => { buzz(8); wkPlay(!wk.playing); };
+  $("#wk-prev", m).onclick = () => wkJump(-1);
+  $("#wk-next", m).onclick = () => wkJump(1);
+  $$(".wk-seg", m).forEach(sg => sg.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return; $$("button", sg).forEach(x => x.classList.toggle("on", x === b));
+    const k = sg.dataset.o, v = b.dataset.v; O[k] = k === "rep" || k === "rate" ? +v : v; buzz(6);
+    if (k === "lang") $("#wk-zh", m)?.classList.toggle("dim", v === "en");
+    if (wk.playing && (k === "rate" || k === "lang")) { wk.run++; try { speechSynthesis.cancel(); } catch {} wkLoop(wk.run); } // 播放中改语速或内容：从当前词重新读
+  });
 }
 async function homeView(g) {
   setTop(null); setTab("home");
@@ -5690,7 +5786,7 @@ async function route() {
   V().onpointerdown = V().onpointermove = V().onpointerup = V().onpointercancel = V().oncontextmenu = null;
   view.name = study ? "learn" : name || "home";
   document.body.dataset.page = !booted ? "loading" : locked && !(view.name === "settings" && (!arg || arg === "account")) ? "locked" : ["test", "books", "word", "lex", "plan", "book", "learn", "settings", "brush", "go", "vbcards", "chal", "chalq"].includes(view.name) ? view.name : "home";
-  applyChrome();
+  applyChrome(); wkSync();
   closeOpts?.(); closeSheet?.(); closeVtIntro?.(); closeLvd?.(); // 查词弹层、测试介绍开着时按返回或跳转：一起关掉
   V().onclick = V().onchange = null;
   window.scrollTo(0, 0);
@@ -5733,7 +5829,7 @@ async function route() {
       if (on && scrollY) scrollTo(0, 0); de.classList.toggle("fit-lock", on); };
     let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
     new ResizeObserver(later).observe(V()); addEventListener("resize", later); addEventListener("hashchange", later); }
-  $("#menu-btn").onclick = openMenu;
+  $("#menu-btn").onclick = () => document.body.dataset.page === "home" ? openWalk() : openMenu(); // 主页上是随身听（#155）
   // 左右滑动：横向超过 60px、明显比纵向大才算；输入控件上不处理。学习段卡片跟手移动，松手后滑出（#71）
   let touch = null;
   const card = () => (sess?.phase === "study" && view.name === "learn" && !$(".menu") ? $(".study-card") : null);

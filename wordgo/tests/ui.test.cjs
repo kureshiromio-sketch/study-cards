@@ -713,12 +713,51 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     await p.fill('#o-vol', '50'); await p.dispatchEvent('#o-vol', 'input');
     ok('T25 右上角菜单里调音效音量，立即保存', (await p.evaluate(() => JSON.parse(localStorage.getItem('wg_settings')).soundVolume)) === 50);
     await c.close(); }
+  // T155 主页随身听（#155，创始人 2026-12-19）：主页右上角耳机、底部弹层、到期复习在前学习中在后、播放设置、关弹层不停、空状态、其他页面仍是 ☰
+  { const now = Date.now(); const OUT = '/tmp/shots/';
+    const its = (on) => base(on ? [item('wgw', 'wgw_en_apple', { n: 1, iv: 1, ef: 2.5, lap: 0, first: now - 86400000, due: now - 1000 }), item('wgw', 'wgw_en_water', { n: 1, iv: 1, ef: 2.5, lap: 0, first: now - 86400000, due: now - 500 }),
+      item('wgs', 'wgs_en_apple', { s: [{ en: 'I ate an apple after lunch.', zh: '我午饭后吃了一个苹果。', m: '苹果', v: 2 }], at: 1 }), item('wgs', 'wgs_en_house', { s: [{ en: 'Their house is near the river.', m: '房子', v: 2 }], at: 1 }),
+      item('deck', 'vocabulary-book', { name: '单词本' }), item('card', 'vocab_house', { type: 'flash', q: 'house', a: 'x', deckId: 'vocabulary-book', order: 1 }), item('card', 'vocab_river', { type: 'flash', q: 'river', a: 'x', deckId: 'vocabulary-book', order: 2 })] : [], 1);
+    for (const [theme, on, w] of [['light', 1, 390], ['dark', 1, 390], ['light', 0, 390], ['light', 1, 360]]) {
+      const { c, p } = await ctx({ items: its(on), settings: { keyMode: 'off', theme }, mobile: w, roundList: true });
+      await c.addInitScript(() => { new MutationObserver(() => { const m = document.querySelector('.it-mask'); if (m) { m.remove(); document.body.classList.remove('gd-on'); } }).observe(document, { childList: true, subtree: true }); });
+      const tag = `${theme}-${on ? 'words' : 'empty'}-${w}`;
+      await p.goto(BASE); await p.waitForSelector('#bk-learn, .est-card', { timeout: 30000 }); await p.waitForTimeout(1200);
+      const b0 = await p.evaluate(() => { const b = document.querySelector('#menu-btn'); return { wk: b.classList.contains('wk-btn'), hp: !!b.querySelector('.wk-hp'), pos: getComputedStyle(b).position, al: b.getAttribute('aria-label') }; });
+      await p.click('#menu-btn'); await p.waitForSelector('.wk-sheet'); await p.waitForTimeout(600);
+      const s1 = await p.evaluate(() => ({ hd: document.querySelector('.wk-hd').textContent.replace(/\s+/g, ' '), tag: document.querySelector('#wk-tag')?.textContent, w: document.querySelector('#wk-w')?.textContent, ph: document.querySelector('#wk-ph')?.textContent, en: document.querySelector('#wk-en')?.innerHTML, zh: document.querySelector('#wk-zh')?.textContent, pos: document.querySelector('#wk-pos')?.textContent, none: document.querySelector('.wk-none')?.textContent, dis: document.querySelector('#wk-play').disabled, sw: document.documentElement.scrollWidth, sfx: (window.__sfx || []).join() }));
+      ok(`T155 ${tag} 主页右上角是耳机按钮（钉在主页顶部）`, b0.wk && b0.hp && b0.pos === 'absolute' && b0.al === '随身听', JSON.stringify(b0));
+      ok(`T155 ${tag} 打开随身听：标题、个数、开弹层音；${on ? '第一个是到期复习的词，单词、音标·释义、例句加粗、译文、1 / 4' : '没有词时写「暂无可播放的词」、播放键置灰'}；不横向溢出`, s1.hd.includes('随身听') && s1.hd.includes(on ? '4 个词' : '0 个词') && s1.sfx === 'wkOpen' && s1.sw <= w && (on ? s1.tag === '复习' && s1.w === 'apple' && /苹果/.test(s1.ph) && s1.en.includes('<b>apple</b>') && s1.zh && s1.pos === '1 / 4' && !s1.dis : s1.none === '暂无可播放的词' && s1.dis), JSON.stringify(s1));
+      await p.screenshot({ path: OUT + `弹层-${tag}.png` });
+      if (on && w === 390) {
+        await p.click('#wk-play'); await p.waitForTimeout(400);
+        const s2 = await p.evaluate(() => ({ say: document.querySelector('.wk-now .say')?.id, on: document.querySelector('#wk-play').classList.contains('on') }));
+        await p.screenshot({ path: OUT + `播放中-${tag}.png` });
+        await p.mouse.click(195, 40); await p.waitForTimeout(500);
+        const s3 = await p.evaluate(() => ({ sheet: !!document.querySelector('.wk-sheet'), eq: document.querySelector('#menu-btn').classList.contains('on'), sfx: (window.__sfx || []).join() }));
+        await p.screenshot({ path: OUT + `关弹层播放中-${tag}.png`, clip: { x: 0, y: 0, width: 390, height: 120 } });
+        await p.click('#menu-btn'); await p.waitForSelector('.wk-sheet'); await p.waitForTimeout(500);
+        const s4 = await p.evaluate(() => ({ w: document.querySelector('#wk-w')?.textContent, on: document.querySelector('#wk-play').classList.contains('on') }));
+        await p.click('#wk-next'); await p.waitForTimeout(300); const s5 = await p.evaluate(() => document.querySelector('#wk-w').textContent + ' ' + document.querySelector('#wk-pos').textContent);
+        await p.click('.wk-seg[data-o="lang"] button[data-v="en"]'); await p.waitForTimeout(200); await p.waitForTimeout(300); const s6 = await p.evaluate(() => [getComputedStyle(document.querySelector('#wk-zh')).opacity, document.querySelector('#wk-zh').className, document.querySelector('.wk-seg[data-o="lang"] .on').dataset.v]);
+        await p.mouse.click(195, 40); await p.waitForTimeout(500);
+        await p.evaluate(() => window.scrollTo(0, 300)); await p.waitForTimeout(200); const s7 = await p.evaluate(() => [document.querySelector('#menu-btn').getBoundingClientRect().top, scrollY, document.documentElement.scrollHeight, innerHeight]);
+        await p.evaluate(() => window.scrollTo(0, 0));
+        await p.click('#tabs a[data-tab="settings"]'); await p.waitForTimeout(900);
+        const s8 = await p.evaluate(() => ({ wk: document.querySelector('#menu-btn').classList.contains('wk-btn'), al: document.querySelector('#menu-btn').getAttribute('aria-label') }));
+        await p.click('#menu-btn'); await p.waitForTimeout(500); const s9 = !!(await p.$('.opts-box #o-rate'));
+        ok(`T155 ${tag} 播放：依次变蓝，播放键变暂停；关弹层不停、右上角变音柱、出关弹层音；再点打开仍在播`, s2.on && !!s2.say && !s3.sheet && s3.eq && s3.sfx === 'wkOpen,wkClose' && s4.on, JSON.stringify({ s2, s3, s4 }));
+        ok(`T155 ${tag} 下一句换词；只英语时译文变淡（.45）`, /\d \/ 4$/.test(s5) && s6[0] === '0.45', JSON.stringify({ s5, s6 }));
+        ok(`T155 ${tag} 其他页面右上角仍是 ☰，点开是原来的菜单`, !s8.wk && s8.al === '菜单' && s9, JSON.stringify({ s8, s9 }));
+      }
+      ok(`T155 ${tag} 没有脚本错误`, !p.errors.length, p.errors.join('|')); await c.close();
+    } }
   // T26 没有标题栏；右上角「☰」菜单：音效音量、字号、自动朗读、语速、例句翻译、生词释义、卡片显示项；字体、主题、亮度在设置「显示」页
   { const { c, p } = await ctx({ items: base([], 2), settings: { autoSay: false, autoSayV: undefined } });
     await p.goto(BASE); await p.waitForSelector('#go-learn');
     const shell = await p.evaluate(() => { const r = document.querySelector('#menu-btn').getBoundingClientRect(); const v = document.querySelector('#view > *').getBoundingClientRect();
       return { bar: !!document.querySelector('#bar, #title, #sync-dot'), fixed: getComputedStyle(document.querySelector('#menu-btn')).position, right: innerWidth - r.right, top: r.top, viewTop: v.top, back: document.querySelector('#back').hidden, osb: getComputedStyle(document.documentElement).overscrollBehaviorY, osb2: getComputedStyle(document.body).overscrollBehaviorY }; });
-    ok('T26 没有标题栏和同步状态点；「☰」固定在右上角，页面内容从顶部开始', !shell.bar && shell.fixed === 'fixed' && shell.right <= 28 && shell.top <= 24 && shell.viewTop < 24, JSON.stringify(shell));
+    ok('T26 没有标题栏和同步状态点；主页右上角是随身听按钮（#155，钉在主页顶部跟着滚走），页面内容从顶部开始', !shell.bar && shell.fixed === 'absolute' && shell.right <= 28 && shell.top <= 24 && shell.viewTop < 24, JSON.stringify(shell));
     ok('T26 底部 tab 页不显示返回按钮', shell.back === true);
     ok('T38 禁用浏览器下拉刷新（html、body 都是 overscroll-behavior-y: contain）', shell.osb === 'contain' && shell.osb2 === 'contain', `${shell.osb}/${shell.osb2}`);
     await p.screenshot({ path: '/tmp/wordgo-u-home.png' });

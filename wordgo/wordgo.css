@@ -1947,6 +1947,60 @@ html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
 .goal-plus{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;color:var(--c-pri);font-size:15px;font-weight:700}
 .goal-plus[hidden]{display:none}
 .gp-i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--c-chip)}
+/* 主页随身听（#155，照试玩页 设计稿/主页随身听-2026-12-19/add.css）：右上角按钮位置、大小、底色照 ☰；播放中耳机换成三条跳动的音柱 */
+.wk-btn .wk-eq { display: none; align-items: flex-end; gap: 2px; height: 16px; }
+.wk-btn .wk-eq i { display: block; width: 3px; border-radius: 2px; background: currentColor; height: 6px; animation: wkEq 900ms ease-in-out infinite; }
+.wk-btn .wk-eq i:nth-child(2) { animation-delay: -300ms; }
+.wk-btn .wk-eq i:nth-child(3) { animation-delay: -600ms; }
+@keyframes wkEq { 0%, 100% { height: 5px; } 50% { height: 16px; } }
+.wk-btn.on .wk-hp { display: none; }
+.wk-btn.on .wk-eq { display: flex; }
+@media (prefers-reduced-motion: reduce) { .wk-btn .wk-eq i { animation: none; height: 10px; } }
+#menu-btn.wk-btn { position: absolute; } /* 钉在主页顶部，跟着页面一起滚走 */
+.wk-sheet .ui-sheet-body { padding-bottom: 14px; }
+.wk-hd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 12px; }
+.wk-hd b { font-size: 20px; font-weight: 800; color: var(--c-ink); }
+.wk-scope { font-size: 13px; color: var(--c-sub); }
+.wk-scope em { font-style: normal; font-weight: 700; color: var(--c-ink); }
+.wk-now { border: 1px solid var(--c-grp); border-radius: 16px; background: var(--c-card); padding: 14px 16px; }
+.wk-now.wk-none { color: var(--c-sub); font-size: 15px; text-align: center; padding: 28px 16px; }
+.wk-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.wk-tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: rgba(20,80,200,.08); color: var(--c-acc); }
+.wk-tag.lrn { background: rgba(255,197,49,.2); color: #9A6A00; }
+html[data-theme="dark"] .wk-tag { background: rgba(143,184,255,.14); }
+html[data-theme="dark"] .wk-tag.lrn { background: rgba(255,197,49,.16); color: #FFD873; }
+.wk-pos { margin-left: auto; font-size: 12px; color: var(--c-sub); font-variant-numeric: tabular-nums; }
+.wk-w { font-size: 30px; font-weight: 800; color: var(--c-ink); line-height: 1.15; transition: color .2s; }
+.wk-ph { font-size: 14px; color: var(--c-sub); margin: 2px 0 10px; }
+.wk-en { font-size: 17px; line-height: 1.5; color: var(--c-ink); min-height: 1.5em; transition: color .2s, opacity .2s; }
+.wk-en b { color: var(--c-acc); }
+.wk-zh { font-size: 15px; line-height: 1.5; color: var(--c-sub); min-height: 1.5em; margin-top: 2px; transition: opacity .2s; }
+.wk-now .say { color: var(--c-acc); }
+.wk-zh.say { color: var(--c-ink); }
+.wk-now .dim { opacity: .45; }
+.wk-bar { height: 4px; border-radius: 2px; background: rgba(20,80,200,.08); margin-top: 12px; overflow: hidden; }
+html[data-theme="dark"] .wk-bar { background: rgba(143,184,255,.14); }
+.wk-bar i { display: block; height: 100%; width: 0; background: var(--c-pri, #1E8BFF); border-radius: 2px; transition: width 300ms ease-out; }
+.wk-now.nx .wk-w, .wk-now.nx .wk-ph, .wk-now.nx .wk-en, .wk-now.nx .wk-zh { animation: wkIn 280ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes wkIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wk-now.nx * { animation: none !important; } }
+.wk-ctl { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 16px 0 10px; }
+.wk-c { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; color: var(--c-ink); transition: transform 80ms ease-out, background-color .15s; }
+.wk-c:active { transform: scale(.9); background: var(--accent-soft); }
+.wk-c[disabled] { opacity: .35; cursor: default; }
+.wk-c[disabled]:active { transform: none; background: transparent; }
+.wk-play { width: 64px; height: 64px; background: var(--c-pri, #1E8BFF); color: #fff; box-shadow: 0 6px 16px rgba(30,139,255,.32); }
+.wk-play:active { background: var(--c-pri, #1E8BFF); }
+.wk-play[disabled], .wk-play[disabled]:active { background: var(--c-pri, #1E8BFF); box-shadow: none; }
+.wk-play .i-pause { display: none; }
+.wk-play.on .i-play { display: none; }
+.wk-play.on .i-pause { display: block; }
+html[data-theme="dark"] .wk-play { box-shadow: none; }
+.wk-opts { margin-top: 8px; border-top: 1px solid var(--c-line); padding-top: 12px; }
+.wk-ot { font-size: 13px; color: var(--c-sub); margin-bottom: 8px; }
+.wk-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.wk-row > span { flex: 0 0 2.6em; font-size: 14px; color: var(--c-ink); }
+.wk-seg { flex: 1; margin: 0; }
 /* 做题页「再学一遍」、单词卡页「全部跳过」（他 12-19 17:01 试玩页，规格 设计规格/做题页再学一遍/） */
 .meta-row .bk-top{margin:0 auto 0 8px;display:inline-flex;align-items:center;gap:4px;height:30px;min-height:30px;padding:0 11px 0 9px;border-radius:15px;font-size:13px;font-weight:600;background:var(--card);color:var(--c-acc,var(--accent));border:1px solid var(--c-line,var(--line));width:auto;flex:0 0 auto}
 .meta-row .bk-top:active{transform:scale(.95)}

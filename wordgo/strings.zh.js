@@ -2473,4 +2473,60 @@ export default {
   "OE_TG.k0sscf": "冲刺高分",
   // wordgo.js:2757
   "onbEnView.k13ico": "你的目标是？",
+  // wordgo.js:2204
+  "wkSync.k0mgz0": "随身听（播放中）",
+  // wordgo.js:2204
+  "wkSync.k0m5ed": "随身听",
+  // wordgo.js:2233
+  "wkPaint.k1ibdn": "复习",
+  // wordgo.js:2233
+  "wkPaint.k1emap": "学习中",
+  // wordgo.js:2253
+  "wkPlay.k072ka": "暂停",
+  // wordgo.js:2253
+  "wkPlay.k1w0he": "播放",
+  // wordgo.js:2264
+  "html.k0ag1v": "<b>随身听</b>",
+  // wordgo.js:2264
+  "html.k1mobz": "今天复习 + 学习中 · <em>{n}</em> 个词",
+  // wordgo.js:2266
+  "html.k176i6": "暂无可播放的词",
+  // wordgo.js:2264
+  "html.k1i8rj": "上一句",
+  // wordgo.js:2268
+  "html.k072ka": "暂停",
+  // wordgo.js:2268
+  "html.k1w0he": "播放",
+  // wordgo.js:2264
+  "html.k145q7": "下一句",
+  // wordgo.js:2264
+  "html.k1s7ts": "播放设置",
+  // wordgo.js:2264
+  "html.k0zjn8": "内容",
+  // wordgo.js:2271
+  "html.k14p8l": "英语 + 中文",
+  // wordgo.js:2271
+  "html.k1da0h": "只英语",
+  // wordgo.js:2264
+  "html.k1j4z2": "每句",
+  // wordgo.js:2272
+  "html.k0pvcn": "1 遍",
+  // wordgo.js:2272
+  "html.k1188o": "2 遍",
+  // wordgo.js:2272
+  "html.k1opzn": "3 遍",
+  // wordgo.js:2273
+  "html.k1s9pd": "慢",
+  // wordgo.js:2273
+  "html.k0tt5v": "正常",
+  // wordgo.js:2273
+  "html.k0ulh7": "快",
+  // wordgo.js:2264
+  "html.k1962l": "播完",
+  // wordgo.js:2274
+  "html.k1pnni": "停止",
+  // wordgo.js:2274
+  "html.k1yfff": "循环",
+  // wordgo.js:2275
+  "L.k0m5ed": "随身听",
 };
