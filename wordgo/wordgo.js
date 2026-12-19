@@ -5294,7 +5294,7 @@ let booted = false;
 // （把当时算好的样式写死在副本上，换页后 body 上的页面标记变了也不走样），副本放在一层铺满屏幕的固定层里做动画，放完再露出真页面。
 // 底部页签栏不进副本、不缩放；进没有页签的页面时往下滑走，回来滑上来。弹层、欢迎页、引导不在范围内。
 // 2026-12-19 她在安卓上看到换页后旧页面残留在新页面上，本机复现不出来：先关掉，换页照旧直接换（代码留着，查清后再开）
-const PG_ON = false;
+const PG_ON = true;
 const PG_EASE = "cubic-bezier(.2,.8,.2,1)";
 const PG_PROPS = ["display", "position", "top", "right", "bottom", "left", "width", "height", "box-sizing", "margin-top", "margin-right", "margin-bottom", "margin-left",
   "padding-top", "padding-right", "padding-bottom", "padding-left", "background-color", "background-image", "background-size", "background-position", "background-repeat", "color",
@@ -5316,7 +5316,9 @@ function pgShadow(host) { const sr = host.attachShadow({ mode: "closed" }), root
 function pgSnap(els) { // 当前界面拍成一层静态副本（固定铺满屏幕；里面固定定位的东西相对这一层，位置不变）
   const w = document.createElement("div"); w.className = "pg-snap"; w.setAttribute("aria-hidden", "true");
   // 副本放进封闭的影子 DOM：页面代码和测试按类名找元素时找不到副本，只会找到真页面；样式表也带进去，图标等伪元素照常显示
-  const root = pgShadow(w); root.style.cssText = "position:absolute;inset:0";
+  // 每页的副本都带自己的整页底色（和试玩页一样每页不透明）：新页淡入到不透明后就完全盖住旧页，不会透出旧页叠在一起
+  const bs = getComputedStyle(document.body), hs = getComputedStyle(document.documentElement), bg = bs.backgroundColor !== "rgba(0, 0, 0, 0)" ? bs.backgroundColor : hs.backgroundColor;
+  const root = pgShadow(w); root.style.cssText = `position:absolute;inset:0;background-color:${bg};background-image:${bs.backgroundImage}`;
   const bb = getComputedStyle(document.body, "::before"); // 主页顶上的蓝色底（body::before）也拍进去：换页时它跟着页面走
   if (bb.content !== "none" && bb.display !== "none") {
     const d = document.createElement("div"); d.style.cssText = PG_PROPS.map(k => `${k}:${bb.getPropertyValue(k)}`).join(";");
@@ -5345,9 +5347,7 @@ function pgStart(kind) {
   const reduce = reduceMotion(), t = { kind, reduce, t0: performance.now(), tabsFrom: pgTabsOn() };
   if (!reduce) {
     const old = pgSnap(pgLive()); if (!old) return;
-    old.style.zIndex = kind === "pop" ? 2 : 1; t.old = old; document.body.appendChild(old);
-    if (kind === "push") old.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }], { duration: 220, easing: "ease-in", fill: "both" });
-    if (kind === "pop") old.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.92)" }], { duration: 220, easing: "ease-in", fill: "both" });
+    old.style.zIndex = kind === "pop" ? 2 : 1; t.old = old; document.body.appendChild(old); // 旧页先原样留着，等新页面画好再一起开始（不会有一下空白）
     if (t.tabsFrom) { // 页签栏的副本：往下滑走用
       const tb = $("#tabs"), c = tb.cloneNode(true), h = document.createElement("div"); pgFreeze(tb, c); c.removeAttribute("id"); c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
       h.className = "pg-tabs"; h.setAttribute("aria-hidden", "true"); pgShadow(h).appendChild(c); t.tabsEl = h; t.tabsIn = c; }
@@ -5365,15 +5365,17 @@ function pgFinish() {
   if (wait > 600) { pgEnd(); return; }
   const nu = pgSnap(pgLive()); if (!nu) { pgEnd(); return; }
   nu.style.zIndex = t.kind === "pop" ? 1 : 2; t.nu = nu; document.body.appendChild(nu);
-  const dl = t.kind === "tab" ? 0 : Math.max(0, 40 - wait), D = t.kind === "tab" ? 240 : 300;
-  const kf = t.kind === "push" ? [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }]
-    : t.kind === "pop" ? [{ opacity: 0, transform: "scale(1.04)" }, { opacity: 1, transform: "none" }]
-    : [{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }];
-  nu.animate(kf, { duration: D, easing: PG_EASE, delay: dl, fill: "both" });
-  const sd = Math.min(D + dl, 280);
+  // 照试玩页 C：旧页 220ms ease-in 淡出，新页延迟 40ms 再 300ms 入场；页签之间旧页不动、新页 240ms。两段都从新页面画好的这一刻一起算（照试玩页的先后）
+  const [od, dl, nd] = t.kind === "tab" ? [0, 0, 240] : [220, 40, 300];
+  const big = [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(1.04)" }], small = [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }];
+  const outK = t.kind === "tab" ? [{ opacity: 1 }, { opacity: 0 }] : t.kind === "push" ? big : small.slice().reverse();
+  const inK = t.kind === "tab" ? [{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }] : t.kind === "push" ? small : big.slice().reverse();
+  if (od) t.old.animate(outK, { duration: od, easing: "ease-in", fill: "both" });
+  nu.animate(inK, { duration: nd, easing: PG_EASE, delay: dl, fill: "both" });
+  const D = Math.max(od, dl + nd), sd = Math.min(D, 280);
   if (t.tabsFrom && !tabsTo && t.tabsEl) { t.tabs = t.tabsEl; document.body.appendChild(t.tabs); t.tabsIn.animate([{ transform: "none" }, { transform: "translateY(110%)" }], { duration: sd, easing: PG_EASE, fill: "both" }); }
   if (!t.tabsFrom && tabsTo && tb) tb.animate([{ transform: "translateY(110%)" }, { transform: "none" }], { duration: sd, easing: PG_EASE, fill: "both" });
-  clearTimeout(t.timer); t.timer = setTimeout(pgEnd, D + dl + 20);
+  clearTimeout(t.timer); t.timer = setTimeout(pgEnd, D + 20);
 }
 
 async function route() {
