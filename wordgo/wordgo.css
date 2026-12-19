@@ -2164,9 +2164,9 @@ html[data-theme="dark"] .int-btn,html[data-theme="dark"] .int-menu{background:#1
 #menu-btn.wk-btn{overflow:hidden;border-radius:20px;width:40px;transition:width 280ms cubic-bezier(.2,.8,.2,1)}
 #menu-btn.wk-btn.mp{width:96px}
 .wk-btn .wk-eq{display:none!important}
-.wk-hpw{position:absolute;right:0;top:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;transition:opacity 160ms ease-out 120ms}
+.wk-hpw{position:absolute;right:0;top:0;bottom:0;width:40px;display:flex;align-items:center;justify-content:center;transition:opacity 160ms ease-out 120ms}
 .wk-btn.mp .wk-hpw{opacity:0;transition-delay:0ms;transition-duration:100ms}
-.wk-mp{position:absolute;right:3px;top:5px;display:flex;align-items:center;gap:2px;opacity:0;pointer-events:none;transition:opacity 120ms ease-out}
+.wk-mp{position:absolute;right:3px;top:0;bottom:0;display:flex;align-items:center;gap:2px;opacity:0;pointer-events:none;transition:opacity 120ms ease-out}
 .wk-btn.mp .wk-mp{opacity:1;pointer-events:auto;transition:opacity 180ms ease-out 140ms}
 .wk-mb{box-sizing:border-box;cursor:pointer;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;color:inherit;transition:transform 80ms ease-out,background-color .15s}
 .wk-mb:active{transform:scale(.9);background:rgba(255,255,255,.22)}
