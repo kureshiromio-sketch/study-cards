@@ -1812,3 +1812,6 @@ html[data-theme="dark"] { --nb: #FFC531; --nb-soft: rgba(255,197,49,.16); }
 /* 查单词候选行：单词后面只显示词频书，「第 N 位」展开后才显示 */
 .wsl-w .fq { display: inline-block; margin-left: 8px; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(20,80,200,.07); vertical-align: 2px; }
 html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
+/* 音标放不下折到第二行时，也缩进 40px，和单词、词频行对齐（设计师 2026-12-19 定 A）：整行左边留 40px，单词（含播放圆点）往回拉 40px */
+.word-card .wline.pad-C { padding-left: 40px; }
+.word-card .wline.pad-C > .say-w { margin-left: -40px; }
