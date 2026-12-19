@@ -1,4 +1,4 @@
--- 007 单词go 英语例句批量补写（创始人 2026-12-19 定）的暂存表。【只在 Demo 测试库执行，正式库不用】回滚：007-sent-batch.rollback.sql。
+-- 008 单词go 英语例句批量补写（创始人 2026-12-19 定）的暂存表。【只在 Demo 测试库执行，正式库不用】回滚：008-sent-batch.rollback.sql。
 -- 云端函数 sent-batch 把 Message Batches 的任务和原始结果写在这里；线程用管理接口读出、逐句检查后，合格的再经 word_sents_add 只填空写进共用表。
 -- 两张表只给 service_role 用：开 RLS、不建任何策略、不授权给 anon / authenticated。
 create table if not exists public.sent_batch_jobs (

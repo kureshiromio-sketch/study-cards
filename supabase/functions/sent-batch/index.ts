@@ -1,5 +1,5 @@
 // Supabase Edge Function「sent-batch」：单词go 英语例句批量补写（创始人 2026-12-19 定）。【只部署到 Demo 测试库】
-// 用 Message Batches 接口（半价）一次给很多词写例句，结果原样存进暂存表 sent_batch_out（迁移 007）。
+// 用 Message Batches 接口（半价）一次给很多词写例句，结果原样存进暂存表 sent_batch_out（迁移 008）。
 // 不直接写共用表 word_sents：线程读出后用和 App 同一套规则逐句检查，合格的再经 word_sents_add 只填空写入。
 //
 // 需要的环境变量：
