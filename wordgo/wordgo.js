@@ -1051,7 +1051,7 @@ const nfc = w => String(w).normalize("NFC");
 const notesShareable = A => A.p !== "custom" && (AI_PROVIDERS[A.p]?.models || []).some(m => m[0] === A.model);
 function saveSharedNote(L, r) {
   if (locked) return;
-  store.put("wgn", idOf("wgn", L, r.word), { ety: String(r.ety || ""), root: String(r.root || ""), src: String(r.model || ""), at: Date.now(), v: 3, hl: contentLang(), shared: true }, { local: true, ctx: opCtx || undefined });
+  store.put("wgn", idOf("wgn", L, r.word), { ety: String(r.ety || ""), root: String(r.root || ""), sum: String(r.sum || ""), src: String(r.model || ""), at: Date.now(), v: 3, hl: contentLang(), shared: true }, { local: true, ctx: opCtx || undefined });
   dirtyCaches("wgn");
 }
 // 云端函数 word-notes：返回 { items, personal, failed }；没部署（404）、服务器出错、网络不通时返回 null（调用方退回自己请 AI）
@@ -1081,7 +1081,7 @@ async function genNotes(words) {
     // 1. 共用表（登录用户可读）
     if (sb && sbUser) {
       try {
-        const { data, error } = await sb.from("word_notes").select("word,root,ety,model").eq("lang", L).eq("hl", contentLang()).in("word", rest.map(nfc));
+        const { data, error } = await sb.from("word_notes").select("word,root,ety,sum,model").eq("lang", L).eq("hl", contentLang()).in("word", rest.map(nfc));
         if (ep !== epoch) return;
         if (!error && Array.isArray(data)) { const got = new Set(); for (const r of data) { saveSharedNote(L, r); got.add(r.word); } rest = rest.filter(w => !got.has(nfc(w))); }
       } catch (e) { console.error(e); }
@@ -1113,7 +1113,7 @@ async function genPersonalNotes(words, L, ep) {
   const got = C.parseNotes(extractJSON(text), normWord);
   for (const w of words) {
     const it = got.get(w);
-    if (it) put("wgn", idOf("wgn", L, w), { ety: it.ety, root: it.root, src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
+    if (it) put("wgn", idOf("wgn", L, w), { ety: it.ety, root: it.root, sum: it.sum, src: model, at: Date.now(), v: 3, hl: contentLang() }, 8000);
     else notes.failed.set(w, $t("genPersonalNotes.k1g8wr"));
   }
 }
@@ -1121,7 +1121,8 @@ async function genPersonalNotes(words, L, ep) {
 const NO_ROOT = /^(?:单一词根|无法拆分|不可拆分|无词根|—|-)?$/;
 // 1.05 以前生成的解析里，拆不出词根时 root 是空的；卡片 v3 首行要写构词类型，这样的记录重新生成一次（v: 3 之后不再重来）
 // 内容语言变了（记录的 hl 和现在的不同；旧记录没有 hl，按简体中文）也重新生成
-const notesStale = w => { const n = notesOf(w); return !n || (n.v !== 3 && NO_ROOT.test((n.root || "").trim()) && !!(n.ety || "").trim()) || hlOf(n) !== contentLang(); };
+// 共用表读到的旧缓存没有 sum（词根块下面那一行，2026-12-19 加）：重新读一次共用表（不请 AI）
+const notesStale = w => { const n = notesOf(w); return !n || (n.shared && !("sum" in n)) || (n.v !== 3 && NO_ROOT.test((n.root || "").trim()) && !!(n.ety || "").trim()) || hlOf(n) !== contentLang(); };
 function notesHTML(w) {
   const n = notesOf(w);
   if (n) {

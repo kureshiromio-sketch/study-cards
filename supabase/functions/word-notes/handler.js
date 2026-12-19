@@ -159,7 +159,7 @@ export function createHandler(deps) {
     const { data: rows, error } = await deps.rpc("word_notes_get", { p_lang: lang, p_hl: hl, p_words: words });
     if (error) { log("notes lookup failed", scrub(error.message)); return fail(c, 503, "server", "服务暂不可用"); }
     const items = [], have = new Set();
-    for (const r of rows || []) { items.push({ word: r.word, root: r.root, ety: r.ety, model: r.model }); have.add(r.word); }
+    for (const r of rows || []) { items.push({ word: r.word, root: r.root, ety: r.ety, sum: r.sum || "", model: r.model }); have.add(r.word); }
     const missing = words.filter(w => !have.has(w));
     if (!missing.length) return json(c, 200, { items, personal: [], failed: [] });
     if (!shareable(provider, model)) return json(c, 200, { items, personal: missing, failed: [] });
@@ -171,10 +171,10 @@ export function createHandler(deps) {
     for (const w of inDict) {
       const n = got.get(normWord(w));
       if (!n) { failed.push({ word: w, msg: "AI 未返回内容" }); continue; }
-      const { data: saved, error: putErr } = await deps.rpc("word_notes_put", { p_lang: lang, p_word: w, p_hl: hl, p_root: n.root, p_ety: n.ety, p_model: model.slice(0, 100) });
+      const { data: saved, error: putErr } = await deps.rpc("word_notes_put", { p_lang: lang, p_word: w, p_hl: hl, p_root: n.root, p_ety: n.ety, p_model: model.slice(0, 100), p_sum: n.sum });
       const s = one(saved);
-      if (putErr || !s) { log("notes save failed", scrub(putErr?.message || "no row")); items.push({ word: w, root: n.root, ety: n.ety, model }); continue; } // 存不进去：这次照样返回，下次有人打开再存
-      items.push({ word: s.word, root: s.root, ety: s.ety, model: s.model });
+      if (putErr || !s) { log("notes save failed", scrub(putErr?.message || "no row")); items.push({ word: w, root: n.root, ety: n.ety, sum: n.sum, model }); continue; } // 存不进去：这次照样返回，下次有人打开再存
+      items.push({ word: s.word, root: s.root, ety: s.ety, sum: s.sum || "", model: s.model });
     }
     return json(c, 200, { items, personal, failed });
   }

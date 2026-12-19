@@ -214,13 +214,14 @@ export function normPos(mean) {
 // items：[{ w: 词, mean: 词库释义（已经 normPos）}]；langName / learner：输出语言的英文全称、简称（shared/i18n.js 的 langName，现在是 Simplified Chinese、Chinese）
 export const noteSys = (learner = "Chinese") => `You write concise vocabulary notes for ${learner} learners of English. Reply with JSON only.`;
 export const noteMean = mean => String(mean || "").replace(/\.{3,}/g, "…").split("\n")[0];
-export const notesMaxTokens = n => 300 + 200 * n;
+export const notesMaxTokens = n => 300 + 260 * n;
 export function notesPrompt(items, langName = "Simplified Chinese") {
   return `For each English word below, write in ${langName}:
 - "root": breakdown into prefix / root / suffix with the meaning of each part, e.g. "in-（不）+ cred（相信）+ -ible（能…的）"; if it cannot be broken down, write how the word was formed instead, e.g. "拟声词", "外来词（法语）", "复合词 boom + town", "缩写词", "源自人名" — never leave it empty;
-- "ety": its etymology — origin language and how the meaning developed (at most 60 characters).
+- "ety": its etymology — origin language and how the meaning developed (at most 60 characters);
+- "sum": only when "root" breaks the word into two or more parts: one line showing how the parts make the meaning, in the form "part meaning + part meaning + … → literal meaning → current meaning", e.g. "不 + 相信 + 能…的 → 不能相信的 → 难以置信的", "朝着 + 转 + 人 → 转过身来对着你的人 → 对手"; one short meaning per part, in the same order as "root"; if the literal meaning is already the current meaning, write "part + part → current meaning"; no labels, no full stop; otherwise "".
 Do not invent etymology; if it is unknown, use "".
-Return {"items":[{"word":"...","root":"...","ety":"..."}]}
+Return {"items":[{"word":"...","root":"...","ety":"...","sum":"..."}]}
 
 Words:
 ${items.map((it, i) => `${i + 1}. ${it.w}${it.mean ? ` — ${it.mean}` : ""}`).join("\n")}`;
@@ -228,7 +229,7 @@ ${items.map((it, i) => `${i + 1}. ${it.w}${it.mean ? ` — ${it.mean}` : ""}`).j
 // AI 返回的词根词源：按词取出，每项去空白、限 200 个字符。norm：词的归一写法（和 App 的 normWord 相同）
 export function parseNotes(j, norm) {
   const got = new Map(), str = v => (typeof v === "string" ? Array.from(v.trim()).slice(0, 200).join("") : ""); // 按字符截（不切开 emoji、生僻字）；和表上「200 字」的限制同一种数法
-  for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(norm(it.word), { root: str(it.root), ety: str(it.ety) });
+  for (const it of Array.isArray(j?.items) ? j.items : []) if (it && typeof it.word === "string") got.set(norm(it.word), { root: str(it.root), ety: str(it.ety), sum: /→/.test(str(it.sum)) ? str(it.sum) : "" }); // sum 没有「→」的不算
   return got;
 }
 // ---------- 词根词源指令结束 ----------

@@ -1822,6 +1822,17 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
       ok('T146 已有个人记录的词：照旧显示个人的，不查表、不生成', /个人的词根/.test(await p.textContent('.study-card')) && !st.sb.wordNotesReads && !st.sb.wordNotesCalls && !own.size);
       await c.close(); }
   }
+  // T146c 词根块下面的整体解释 sum（007）：本机旧的共用缓存没有 sum 时重新读一次共用表（不请 AI），读到的 sum 存进本机
+  { const shared = new Map([['en|apple|zh-CN', { lang: 'en', word: 'apple', hl: 'zh-CN', root: 'app（果）+ -le（小）', ety: '古英语', sum: '果 + 小 → 小果子 → 苹果', model: 'm' }]]);
+    const old = { ...item('wgn', 'wgn_en_apple', { root: 'app（果）+ -le（小）', ety: '古英语', src: 'm', at: 1, v: 3, hl: 'zh-CN', shared: true }), local: true, dirty: false };
+    const { c, p, st } = await ctx({ items: [item('wgt', 'wgt_en', wgt(3000)), item('wgconf', 'wgconf', { book: 'tag:cet4', daily: 1, qtypes: { choice: false, rate: true }, maxExtra: 0 }), item('wgs', 'wgs_en_apple', { s: [{ en: 'I ate an apple today.', m: '苹果', v: 2 }], at: 1 }), old], settings: { showEty: true } }); st.sb.wordNotes = shared;
+    await p.goto(BASE + '#/word/apple'); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 20000 }); await p.waitForTimeout(1500);
+    const up = (await idbAll(p)).find(x => x.id === 'wgn_en_apple');
+    ok('T146c 旧缓存没有 sum：重新读共用表补上，不请 AI', up?.data.sum === '果 + 小 → 小果子 → 苹果' && st.sb.wordNotesReads >= 1 && st.noteCalls === 0 && !st.sb.wordNotesCalls, JSON.stringify({ sum: up?.data.sum, r: st.sb.wordNotesReads, n: st.noteCalls }));
+    const r0 = st.sb.wordNotesReads; await p.reload(); await p.waitForSelector('.study-card .ws-ety:not(.ws-notes)', { timeout: 20000 }); await p.waitForTimeout(800);
+    ok('T146c 补上之后不再反复查表', st.sb.wordNotesReads === r0, `${r0}→${st.sb.wordNotesReads}`);
+    ok('T146c 没有脚本错误', !p.errors.length, p.errors.join(' | '));
+    await c.close(); }
   // T146b 英语例句全站共用（006）：设备甲经云端函数生成、写进共用表；只存本机、不上传成个人记录；译文经函数翻译一次存进表；
   // 设备乙直接读表（不请求 AI、不翻译）；登录但没设 AI 也能看到；未登录照旧提示登录、不读表
   { const sents = new Map(); const W = 'apple';

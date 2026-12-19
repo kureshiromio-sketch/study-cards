@@ -18,7 +18,7 @@ function setup(o = {}) {
     if (fn === "word_notes_put") {
       if (db.putFail) return { error: { message: "boom" } };
       const k = `${a.p_lang}|${a.p_word}|${a.p_hl}`;
-      if (!db.notes.has(k)) db.notes.set(k, { lang: a.p_lang, word: a.p_word, hl: a.p_hl, root: a.p_root, ety: a.p_ety, model: a.p_model });
+      if (!db.notes.has(k)) db.notes.set(k, { lang: a.p_lang, word: a.p_word, hl: a.p_hl, root: a.p_root, ety: a.p_ety, model: a.p_model, sum: a.p_sum ?? "" });
       return { data: [db.notes.get(k)] };
     }
     if (fn === "ai_usage_begin") { db.usage.push(a); return { data: [o.limit ? { ok: false, reason: o.limit, daily_requests: 200 } : { ok: true, res: "r" + db.usage.length }] }; }
@@ -140,6 +140,17 @@ const J = async r => ({ status: r.status, j: await r.json() });
   const s = setup();
   const a = await J(await s.req({ ...base, provider: "claude", model: known.claude.models[0], words: ["abandon"] }));
   ok("C1 Claude 生成", a.status === 200 && s.calls.ai[0].url === "https://api.anthropic.com/v1/messages" && s.calls.ai[0].headers["x-api-key"] === "sk-ant-x" && !s.calls.ai[0].body.response_format);
+}
+// 整体解释 sum（007）：一起生成、一起存；没有「→」的不算；指令里要求写 sum
+{
+  const s = setup({ aiReply: () => ({ items: [{ word: "abandon", root: "a-（处于）+ bandon（控制）", ety: "E", sum: "处于 + 控制 → 交出控制 → 放弃" }, { word: "satisfy", root: "satis（足够）+ -fy（使）", ety: "E", sum: "随便写的" }] }) });
+  const a = await J(await s.req({ ...base, words: ["abandon", "satisfy"] }));
+  const by = Object.fromEntries(a.j.items.map(x => [x.word, x]));
+  ok("S1 sum 一起返回并存进表", by.abandon.sum === "处于 + 控制 → 交出控制 → 放弃" && s.db.notes.get("en|abandon|zh-CN").sum === by.abandon.sum, JSON.stringify(a.j));
+  ok("S2 没有「→」的 sum 当空", by.satisfy.sum === "" && s.db.notes.get("en|satisfy|zh-CN").sum === "");
+  ok("S3 指令里要求写 sum", /"sum"/.test(s.calls.ai[0].body.messages[1].content) && /→ 难以置信的/.test(s.calls.ai[0].body.messages[1].content));
+  const b = await J(await s.req({ ...base, words: ["abandon"] }));
+  ok("S4 表里已有：照样返回 sum，不请 AI", b.j.items[0].sum === by.abandon.sum && s.calls.ai.length === 1);
 }
 ok("K1 normWord 和 App 一致", normWord(" Don’t  Stop ") === "don't stop");
 console.log(`word-notes handler: ${pass} passed, ${fail} failed`);
