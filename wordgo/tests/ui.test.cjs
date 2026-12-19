@@ -3061,10 +3061,13 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     const rows = await p.$$eval('.lsheet .lrow', rs => rs.map(r => ({ w: r.dataset.w, rk: r.querySelector('.vb-rk')?.textContent || '', m: r.querySelector('.vb-m').textContent, dots: !!r.querySelector('.ls-act'), x: !!r.querySelector('.go-x') })));
     ok('T155 学习中清单：每行有词频名次和浓缩释义，没有「⋯」，右边是 ×', rows.length === 3 && rows.every(r => /第 [\d,]+ 位$/.test(r.rk) && r.m && !r.dots && r.x) && rows.find(r => r.w === 'tacit').m === 'adj. 心照不宣的', JSON.stringify(rows));
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中清单.png` });
-    await p.tap('.lsheet .lrow[data-w="tacit"] .vb-w'); await p.waitForTimeout(300);
-    const said = await p.evaluate(() => window.__said);
-    const open = await p.$eval('.lsheet .lrow[data-w="tacit"]', r => r.classList.contains('open'));
-    ok('T155 点单词本身读音（不展开释义）', said.includes('tacit') && !open, JSON.stringify({ said, open }));
+    await p.tap('.lsheet .lrow[data-w="tacit"] .vb-w'); await p.waitForTimeout(500);
+    const card = await p.evaluate(() => ({ w: document.querySelector('.wsheet-card .w')?.textContent || '', vb2: !!document.querySelector('.wsheet-card .vb2'), list: !!document.querySelector('.lsheet'), open: document.querySelector('.lsheet .lrow[data-w="tacit"]').classList.contains('open') }));
+    ok('T155 点单词打开单词卡（叠在清单上，带两个按钮），不展开释义', /tacit/.test(card.w) && card.vb2 && card.list && !card.open, JSON.stringify(card));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习中点单词.png` });
+    await p.goBack(); await p.waitForTimeout(600);
+    const back = await p.evaluate(() => ({ card: !!document.querySelector('.wsheet-card'), list: !!document.querySelector('.lsheet'), n: document.querySelectorAll('.lsheet .lrow').length }));
+    ok('T155 返回关掉单词卡，回到学习中清单', !back.card && back.list && back.n === 3, JSON.stringify(back));
     const sw = async (w, dx, steps, ms) => { const b = await (await p.$(`.lsheet .lrow[data-w="${w}"]`)).boundingBox(); const y = b.y + b.height / 2, x0 = b.x + b.width * 0.7;
       const cdp = await c.newCDPSession(p); const t = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       await t('touchStart', x0); for (let i = 1; i <= steps; i++) { await t('touchMove', x0 + dx * i / steps); await p.waitForTimeout(ms); } await t('touchEnd'); };
@@ -3081,6 +3084,16 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     ok('T155 单词本页（收藏，和学习中分开）：只列收藏的词，每行有词频名次和浓缩释义', br.length === 2 && br.every(r => /第 [\d,]+ 位$/.test(r.rk)) && br.find(r => r.w === 'tacit')?.m === 'adj. 心照不宣的', JSON.stringify(br));
     if (process.env.SHOT) { await p.evaluate(() => document.querySelector('#vb-all')?.click()); await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.SHOT}/单词本页.png` }); }
     ok('T155 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
+  // T155b 复习中清单：点单词打开单词卡
+  { const { c, p } = await ctx({ items: base([item('wgw', 'wgw_en_tacit', { n: 2, iv: 1, ef: 2.5, lap: 0, first: 1, due: 1 })], 1), mobile: 390 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE); await p.waitForSelector('[data-list="due"]');
+    await p.click('[data-list="due"]'); await p.waitForSelector('.lsheet .lrow'); await p.waitForTimeout(500);
+    await p.tap('.lsheet .lrow[data-w="tacit"] .vb-w'); await p.waitForTimeout(500);
+    const card = await p.evaluate(() => ({ w: document.querySelector('.wsheet-card .w')?.textContent || '', list: !!document.querySelector('.lsheet') }));
+    ok('T155b 复习中清单点单词打开单词卡（叠在清单上）', /tacit/.test(card.w) && card.list, JSON.stringify(card));
+    ok('T155b 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
   // T156 单词卡两个按钮（学习中 / 单词本）和单独的单词本（收藏）
   { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' })], 1), mobile: 390 });
