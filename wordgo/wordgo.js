@@ -4744,12 +4744,19 @@ const CAPS = [[$t("CAPS.k17x19"), 750], [$t("CAPS.k17n1n"), 1500], [$t("CAPS.k1e
 const capDef = est => Math.min(CAPS.length - 1, Math.max(0, CAPS.findIndex(c => (est || 0) <= c[1])) + 1);
 const capMig = (i, v) => i == null || v === 2 ? i : i === 0 ? 1 : i + 2; // 旧存法（A 段只有 A1、A2 两档）→ 新下标
 const capOnb = est => { const o = conf().onb, k = capMig(o?.capI, o?.capV); return k != null && k >= 0 && k < CAPS.length && (est || 0) <= CAPS[k][1] ? k : capDef(est); }; // #154：引导答案定的档；摸底词汇量已经超过这档就照旧比词汇量高一档
-const capGet = est => { const c = conf().goCap; return c && c.i != null ? { on: c.on !== false, i: Math.min(CAPS.length - 1, capMig(c.i, c.v)) } : { on: c ? c.on !== false : true, i: capOnb(est) }; };
+// 他 12-19 定（白名单试玩页）：去掉「只学常用词」开关，拉到 ∞ 就等于关；以前关掉开关的人当成 ∞
+const capGet = est => { const c = conf().goCap; return c?.on === false ? { on: true, i: CAPS.length - 1 } : c && c.i != null ? { on: true, i: Math.min(CAPS.length - 1, capMig(c.i, c.v)) } : { on: true, i: capOnb(est) }; };
 const capMaxOf = c => c.on ? CAPS[c.i][1] : Infinity;
 // 白名单词库（她 12-19 定，设计稿 词频上限-白名单词库-2026-12-19/）：名次在上限以内，或者在选中的考试词库里，都算白名单。存 wgconf.goWl（标签数组）；没设过 = 引导里选的考试（在这 8 个里才算）
 const wlGet = () => { const c = conf(); if (Array.isArray(c.goWl)) return c.goWl; const ex = c.onb?.exam; return TAGS.some(t => t[0] === ex) ? [ex] : []; };
 const wlBits = () => wlGet().reduce((m, t) => { const i = TAGS.findIndex(x => x[0] === t); return i < 0 ? m : m | (1 << i); }, 0);
-const capIn = (w, mx) => capRank(w) <= mx || !!((dict.byWord.get(w)?.tags || 0) & wlBits());
+// 白名单里也可以选自建词库（存它的 id）；考试词库存标签（zk、gk…）
+const wlIsTag = x => TAGS.some(t => t[0] === x);
+const wlBooks = () => { const bs = books(); return wlGet().map(x => bs.find(b => b.id === (wlIsTag(x) ? "tag:" + x : x) && (b.bit || b.custom))).filter(Boolean); };
+let wlMemo = null;
+const wlWords = () => { const ids = wlGet().filter(x => !wlIsTag(x)), k = ids.join("|") + "#" + wordsCache.size; if (wlMemo?.k === k) return wlMemo.s;
+  const s = new Set(), bs = books(); for (const id of ids) if (bs.some(b => b.id === id && b.custom)) for (const x of bookEntries(id)) s.add(x.w); wlMemo = { k, s }; return s; };
+const capIn = (w, mx) => capRank(w) <= mx || !!((dict.byWord.get(w)?.tags || 0) & wlBits()) || wlWords().has(w);
 const capRank = w => go?.ansX?.[w]?.r || dict.byWord.get(w)?.r || Infinity;
 const capNowHTML = i => i === CAPS.length - 1 ? `<span class="t">∞</span>${$t("capNowHTML.k1vqmc")}` : `<span class="t">${CAPS[i][0]}</span>${$t("capNowHTML.rank", { p: CAPS[i][1].toLocaleString() })}`;
 // 滑杆下面的档名：A1、A2 各一个组名放在两档正中间，选中组里某档时换成全名（设计稿 词频上限-白名单词库-2026-12-19/app.js 的 LBS）
@@ -4807,17 +4814,72 @@ document.addEventListener("click", e => {
   m.onclick = ev => { const op = ev.target.closest(".lv-op"); if (!op) return; const k = op.dataset.ex; if (CN_LV[k]) capTipEx = k; else { capTipEx = null; capExam = k; } m.remove(); if (root) capTipPut(root, +root.dataset.i); };
   document.body.appendChild(m);
 }, true);
-document.addEventListener("click", e => { if (e.target.closest(".cap-q") && !document.body.classList.contains("gd-on")) { e.preventDefault(); e.stopPropagation(); lvSheet(); } }, true);
-function capHTML(c) {
-  return `<label class="row-switch" data-press="switch"><span class="grow">${$t("capHTML.k0paw7")}</span><input type="checkbox" class="cap-on" ${c.on ? "checked" : ""}></label>\n  <div class="cap-body ${c.on ? "" : "off"}"><div class="cap-now"><span class="cap-lb">${$t("capHTML.k0wewe")}<button class="cap-q" type="button" aria-label="${$t("capHTML.k1grcm")}">?</button></span><b>${capNowHTML(c.i)}</b></div>\n    <div class="cap-slw"><div class="cap-tip">${capTipHTML(c.i)}</div><div class="cap-sl"><div class="tr"></div><div class="fl" style="width:${capPos(c.i)}"></div>${CAPS.map((x, i) => `<i class="dt ${i <= c.i ? "in" : ""}" style="left:${capPos(i)}"></i>`).join("")}${CAP_LBS().map(([t, ix]) => { const on = ix.includes(c.i); return `<span class="lb${on ? " on" : ""}" style="left:calc((${capPos(ix[0])} + ${capPos(ix[ix.length - 1])}) / 2)">${on && ix.length > 1 ? CAPS[c.i][0] : t}</span>`; }).join("")}<div class="th" style="left:${capPos(c.i)}"></div></div></div>\n    <div class="wl"><div class="wl-h"><span class="cap-lb">${$t("capHTML.k1fnlh")}</span></div><div class="wl-chips">${TAGS.map(([k, z]) => { const on = wlGet().includes(k); return `<button class="wl-c${on ? " on" : ""}" type="button" data-ex="${k}" aria-pressed="${on}">${WL_CK}<span>${esc(z)}</span></button>`; }).join("")}</div></div>\n    <div class="cap-hint"></div></div>`;
+document.addEventListener("click", e => { const q = e.target.closest(".cap-q"); if (q && !document.body.classList.contains("gd-on")) { e.preventDefault(); e.stopPropagation(); try { navigator.vibrate?.(8); } catch {} capQSheet(q.closest(".cap-card")); } }, true);
+// 「?」弹层（他 12-19 15:01 试玩页）：先讲筛选范围怎么算（词频 + 白名单词库），再放原来的 A、B、C、D 表
+const SM_PLUS = '<span class="sm-plus" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></span>';
+function capQSheet(root) {
+  const i = root?.dataset.i != null ? +root.dataset.i : capGet(v3Tests()[0]?.est).i, inf = i === CAPS.length - 1, sel = wlBooks();
+  const fq = inf ? $t("fq.k07f0z") : $t("capQSheet.fq", { n: CAPS[i][1].toLocaleString() });
+  const tb = () => `<table class="gd-lv fx">${LV_COLS}${lvHead()}<tbody>${lvRows(LV_ROWS())}</tbody></table>${lvNote()}`;
+  const L = wgSheet($t("capHTML.k0wewe"), `<div class="q-sec"><h3>${$t("L.k1ow41")}</h3>
+    <div class="q-eq"><span class="q-box"><b>${CAPS[i][0]}</b>${fq}</span><span class="q-op">${SM_PLUS}</span><span class="q-box">${sel.length ? sel.map(b => esc(b.name)).join("、") : $t("L.k1cuty")}</span></div>
+    <p>${$t("L.k0eyln")}</p>
+    <p>${$t("L.k0dbj1")}</p></div>
+    <div class="q-sec"><h3>${$t("capHTML.k1grcm")}</h3><div class="lv-body">${tb()}</div></div>`, "lv-sheet");
+  L.el.closest?.(".ui-mask")?.classList.add("lv-mask"); L.el.classList.add("lv-mask");
+  L.el.addEventListener("click", e => { lvDDClick(e, L.el, () => { $(".lv-body", L.el).innerHTML = tb(); }); });
 }
+// 白名单词库选择弹层：考试 8 本按阶段分组（同「学词库」页），有自建词库列在后面；点一本选上 / 取消，可多选
+function openWl(root, onChange) {
+  const bs = books().filter(b => b.bit || b.custom), ids = () => wlBooks().map(b => b.id);
+  const row = b => { const short = String(b.name).replace(/词汇$/, ""), cjk = /[\u3040-\u9fff\uac00-\ud7af]/.test(short);
+    return `<div class="card bookrow ${ids().includes(b.id) ? "cur" : ""}" data-id="${esc(b.id)}" role="button" tabindex="0"><div class="bk-cover${cjk ? " cjk" : ""}"><span class="bg"></span><span class="fg"><b>${esc(short)}</b></span></div><div class="grow"><h3>${esc(b.name)}</h3></div><span class="wl-ck2">${IC_OK}</span></div>`; };
+  const L = wgSheet($t("capHTML.k1fnlh"), `<div class="wl-list">${curLang === "en" ? examStages(bs, row) : bs.map(row).join("")}</div><button class="big wl-done" type="button">${$t("L.k08cfj")}</button>`, "wl-sheet");
+  L.el.addEventListener("click", e => {
+    if (e.target.closest(".wl-done")) return L.close();
+    const r = e.target.closest(".bookrow"); if (!r) return; const id = r.dataset.id, on = !ids().includes(id);
+    const cur = wlBooks().map(b => b.id); const next = on ? [...cur, id] : cur.filter(x => x !== id);
+    setConf({ goWl: next.map(x => x.startsWith("tag:") ? x.slice(4) : x) }); r.classList.toggle("cur", on); try { navigator.vibrate?.(6); } catch {}
+    capWlPaint(root); onChange(); });
+}
+// 已选白名单词库：收起版下面那一行（加号 + 「××词汇」，放不下的收成 +N）；展开版「白名单词库 选择 ›」下面的标签（写考试名）
+function capWlPaint(root) {
+  if (!root) return; const sel = wlBooks(), nm = b => b.bit ? (TAGS.find(t => "tag:" + t[0] === b.id)?.[1] || b.name) : b.name;
+  const ws = $(".wl-sel", root); if (ws) ws.innerHTML = sel.length ? sel.map(b => `<button class="wl-c on ro" type="button">${WL_CK}<span>${esc(nm(b))}</span></button>`).join("") : `<span class="wl-none">${$t("capWlPaint.k1mhzg")}</span>`;
+  const sm = $(".cap-sum", root); if (sm) { sm.innerHTML = SM_PLUS + (sel.length ? sel.map(b => `<span class="sm-c">${esc(b.name)}</span>`).join("") + '<span class="sm-more" hidden></span>' : `<span class="wl-none">${$t("capWlPaint.k1mhzg")}</span>`); capFitSum(sm); }
+}
+function capFitSum(sm) { const cs = $$(".sm-c", sm), more = $(".sm-more", sm); if (!more || !sm.clientWidth) return;
+  cs.forEach(c => c.hidden = false); more.hidden = true; const W = sm.clientWidth, fits = () => sm.scrollWidth <= W + 1;
+  if (fits()) return; more.hidden = false;
+  for (let k = cs.length - 1; k >= 1; k--) { cs[k].hidden = true; more.textContent = "+" + (cs.length - k); if (fits()) return; } }
+addEventListener("resize", () => $$(".cap-sum").forEach(capFitSum));
+// 收起 / 展开词频滑杆（只摸底生词清单页的卡片有）：高度 260ms，箭头转 180°；anim false = 直接展开（引导用）
+function capFold(root, open, anim = true) {
+  const fx = $(".cap-fx", root), hd = $(".cap-hd", root); if (!fx || !hd || open === root.classList.contains("open")) return;
+  hd.setAttribute("aria-expanded", String(open)); root.classList.toggle("open", open);
+  if (!anim || reduceMotion()) { fx.classList.toggle("shut", !open); fx.style.height = ""; fx.style.overflow = ""; if (open) capTipPut(root, +root.dataset.i); return; }
+  const h = fx.firstElementChild.offsetHeight; fx.style.overflow = "hidden"; fx.style.height = (open ? 0 : h) + "px"; void fx.offsetHeight; fx.classList.toggle("shut", !open); fx.style.height = (open ? h : 0) + "px";
+  if (open) requestAnimationFrame(() => capTipPut(root, +root.dataset.i));
+}
+// fold = 摸底生词清单页里的卡片：默认收起，上面一行点了展开滑杆，下面一行（加号 + 已选词库）点了选白名单词库；弹层里的不收起（他 12-19 15:07 试玩页定）
+function capHTML(c, fold) {
+  return `<div class="cap-now${fold ? " cap-hd" : ""}"${fold ? ` role="button" tabindex="0" aria-expanded="false"` : ""}><span class="cap-lb">${$t("capHTML.k0wewe")}<button class="cap-q" type="button" aria-label="${$t("capHTML.k1grcm")}">?</button></span><b>${capNowHTML(c.i)}</b>${fold ? `<span class="cap-chev">${IC_DN}</span>` : ""}</div>
+  <div class="cap-fx${fold ? " shut" : ""}"><div class="cap-fx-in">
+    <div class="cap-slw"><div class="cap-tip">${capTipHTML(c.i)}</div><div class="cap-sl"><div class="tr"></div><div class="fl" style="width:${capPos(c.i)}"></div>${CAPS.map((x, i) => `<i class="dt ${i <= c.i ? "in" : ""}" style="left:${capPos(i)}"></i>`).join("")}${CAP_LBS().map(([t, ix]) => { const on = ix.includes(c.i); return `<span class="lb${on ? " on" : ""}" style="left:calc((${capPos(ix[0])} + ${capPos(ix[ix.length - 1])}) / 2)">${on && ix.length > 1 ? CAPS[c.i][0] : t}</span>`; }).join("")}<div class="th" style="left:${capPos(c.i)}"></div></div></div>
+${fold ? "" : `<div class="wl"><div class="wl-h"><span class="cap-lb">${$t("capHTML.k1fnlh")}</span><button class="wl-pick" type="button">${$t("capHTML.k0qlsw")}${IC_CHV}</button></div><div class="wl-sel"></div></div>`}</div></div>${fold ? `<div class="cap-sum" role="button" tabindex="0" aria-label="${$t("capHTML.k1fnlh")}"></div>` : ""}`;
+}
+const IC_CHV = '<svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
 const WL_CK = '<svg class="wl-ck" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // c = { on, i }（就地改）；改了开关或档位：存进设置、调 onChange
 function capBind(root, c, onChange) {
-  root.dataset.i = c.i;
-  const body = $(".cap-body", root), save = () => setConf({ goCap: { on: c.on, i: c.i, v: 2 } });
-  body.addEventListener("transitionend", e => { if (e.propertyName === "height" && c.on) body.style.height = ""; }); // 高度平时用 auto，只在开关动画时临时写成数值
-  $(".cap-on", root).onchange = e => { c.on = e.target.checked; save(); onChange(); body.style.height = body.scrollHeight + "px"; void body.offsetHeight; body.classList.toggle("off", !c.on); if (c.on) requestAnimationFrame(() => capTipPut(root, c.i)); };
+  root.dataset.i = c.i; const fold = !!$(".cap-hd", root);
+  root.classList.toggle("fold", fold); root.classList.toggle("open", !fold);
+  const save = () => setConf({ goCap: { on: true, i: c.i, v: 2 } });
+  const fx = $(".cap-fx", root);
+  fx.addEventListener("transitionend", e => { if (e.target === fx && e.propertyName === "height") { fx.style.height = ""; fx.style.overflow = ""; } });
+  $(".cap-hd", root)?.addEventListener("click", e => { if (e.target.closest(".cap-q")) return; try { navigator.vibrate?.(8); } catch {} capFold(root, !root.classList.contains("open")); });
+  $(".cap-sum", root)?.addEventListener("click", () => { try { navigator.vibrate?.(8); } catch {} openWl(root, onChange); });
+  $(".wl", root)?.addEventListener("click", e => { if (!e.target.closest(".wl-pick, .wl-c")) return; try { navigator.vibrate?.(8); } catch {} openWl(root, onChange); });
   const sl = $(".cap-sl", root), n = CAPS.length;
   const set = i => { i = Math.max(0, Math.min(n - 1, i)); const ch = i !== c.i; c.i = i; root.dataset.i = i; const p = capPos(i); $$(".dt", sl).forEach((d, j) => d.classList.toggle("in", j <= i));
     $(".th", sl).style.left = p; $(".fl", sl).style.width = p; { const LB = CAP_LBS(); $$(".lb", sl).forEach((l, j) => { const [t, ix] = LB[j], on = ix.includes(i); l.classList.toggle("on", on); l.textContent = on && ix.length > 1 ? CAPS[i][0] : t; }); }
@@ -4825,11 +4887,8 @@ function capBind(root, c, onChange) {
   const at = x => { const r = sl.getBoundingClientRect(); return Math.round((x - r.left) / r.width * (n - 0.5) - 0.5); };
   sl.addEventListener("pointerdown", e => { try { sl.setPointerCapture(e.pointerId); } catch {} sl.classList.add("drag"); set(at(e.clientX)); });
   sl.addEventListener("pointermove", e => { if (sl.classList.contains("drag")) set(at(e.clientX)); });
-  const up = () => sl.classList.remove("drag"); sl.addEventListener("pointerup", up); sl.addEventListener("pointercancel", up);
-  $(".wl-chips", root)?.addEventListener("click", e => { const b = e.target.closest(".wl-c"); if (!b) return; const on = !b.classList.contains("on");
-    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.classList.remove("pop"); if (on) { void b.offsetWidth; b.classList.add("pop"); }
-    try { navigator.vibrate?.(6); } catch {} setConf({ goWl: $$(".wl-c.on", root).map(x => x.dataset.ex) }); onChange(); });
-  requestAnimationFrame(() => capTipPut(root, c.i));
+  ["pointerup", "pointercancel"].forEach(t => sl.addEventListener(t, () => sl.classList.remove("drag")));
+  capWlPaint(root); requestAnimationFrame(() => { if (!fold) capTipPut(root, c.i); const sm = $(".cap-sum", root); if (sm) capFitSum(sm); });
 }
 const IC_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const IC_CUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16" stroke-dasharray="3 3"/></svg>';
@@ -4873,14 +4932,13 @@ function pbList() {
   if (curLang === "en" && !enBrief) loadEnBrief().then(() => { if (view.name === "go" && $(".bl-list")) draw(); });
   const first = k ? (P.res[k - 1]?.q ?? P.a[k]) + 1 : 1;
   V().innerHTML = `<div class="bl-h"><b>${$t("pbList.k17i0a")}</b><span class="muted">${$t("pbList.range", { a: Math.min(first, s.q), b: s.q })}</span></div>
-    <div class="card cap-card">${capHTML(c)}</div>
+    <div class="card cap-card">${capHTML(c, true)}</div>
     ${L.length ? `<div class="card rl-card bl-list"></div>` : `<div class="card center">${$t("pbList.k03hhe")}</div>`}
     <div class="nav-space"></div>${k < 2 ? `<div class="nav-space pb-sp2"></div>` : ""}<div class="study-nav rl-nav${k < 2 ? " pb-two" : ""}"><button id="pb-add" class="big"></button>${k < 2 ? `<button id="pb-later" class="secondary pb-later">${$t("pbList.k1gonv")}</button>` : ""}</div>`;
   const card = $(".cap-card");
   const draw = () => { const mx = capMaxOf(c); L.forEach(x => { x.in = capIn(x.w, mx); if (!x.man) x.on = x.in; }); L.sort((x, y) => (y.in - x.in) || x.r - y.r); // 白名单的词排前面
     const cut = L.findIndex(x => !x.in), box = $(".bl-list");
     if (box) box.innerHTML = L.map((x, i) => `${i === cut ? `<div class="bl-div">${IC_CUT}${$t("pbList.div", { t: CAPS[c.i][0], n: L.length - cut })}</div>` : ""}<div class="rl-row ${x.on ? "on" : ""} ${x.in ? "" : "over"}" data-i="${i}" role="button" tabindex="0"><span class="go-i">${i + 1}</span><span class="rl-w"><b>${headHTML(x.w)}</b>${famTag(x.w)}</span><span class="rl-s muted">${esc(listMean(x.w))}</span><span class="ck">${IC_OK}</span></div>`).join("");
-    $(".cap-hint", card).textContent = c.on ? (cut < 0 ? $t("draw.k0i7ka") : $t("pbList.hint", { n: L.length - cut })) : "";
     count(); };
   const count = () => { const n = L.filter(x => x.on).length; $("#pb-add").textContent = n ? $t("pbList.add", { n }) : $t("count.k0o8r0"); };
   capBind(card, c, draw); draw();
@@ -4937,7 +4995,7 @@ function pbGuide(t) {
     Object.assign(tap.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
     g.appendChild(tap); tap.onclick = () => { close(); b.click(); }; };
   let first = true; // 第一次出现：遮罩渐暗、亮框从外圈收拢、说明卡上浮淡入，配浮现音；之后步骤切换照旧滑动、不响
-  const show = () => { const [sel, h, p, isH] = GD[k], el = $(sel); if (!el) return close(); el.scrollIntoView({ block: "center", behavior: "instant" }); $$(".cap-body").forEach(b => b.scrollTop = 0);
+  const show = () => { const [sel, h, p, isH] = GD[k], el = $(sel); if (!el) return close(); if (el.closest(".cap-fx.shut")) capFold(el.closest(".cap-card"), true, false); el.scrollIntoView({ block: "center", behavior: "instant" }); $$(".cap-body").forEach(b => b.scrollTop = 0);
     setTimeout(() => { const r = el.getBoundingClientRect(), pad = 6, px = sel.includes("cap-slw") ? 14 : 6, H = innerHeight, hole = $(".hole", g);
       const tgt = { left: r.left - px + "px", top: r.top - pad + "px", width: r.width + px * 2 + "px", height: r.height + pad * 2 + "px" };
       if (first && !reduceMotion()) { const E = 28; Object.assign(hole.style, { transition: "none", left: r.left - px - E + "px", top: r.top - pad - E + "px", width: r.width + (px + E) * 2 + "px", height: r.height + (pad + E) * 2 + "px" }); void hole.offsetWidth; hole.style.transition = ""; }

@@ -1893,10 +1893,8 @@ export default {
   "lvNote.k0a3s1": "均为大约对照，数据同词汇量结果页的「水平解读」。",
   // wordgo.js:4391
   "L.k1grcm": "A、B、C、D 代表什么",
-  // wordgo.js:4408
-  "capHTML.k0paw7": "只学常用词",
   // wordgo.js:4409
-  "capHTML.k0wewe": "词频上限",
+  "capHTML.k0wewe": "筛选范围",
   // wordgo.js:4409
   "capHTML.k1grcm": "A、B、C、D 代表什么",
   // wordgo.js:4437
@@ -1913,8 +1911,6 @@ export default {
   "pbList.k03hhe": "这一段没有答错的词",
   // wordgo.js:4473
   "pbList.k1gonv": "剩下的明天再做",
-  // wordgo.js:4478
-  "draw.k0i7ka": "这段答错的词都在上限以内",
   // wordgo.js:4480
   "count.k0o8r0": "都不加，继续",
   // wordgo.js:4484
@@ -1962,13 +1958,13 @@ export default {
   // wordgo.js:4553
   "goSummary.k1s2t8": "加入",
   "capNowHTML.rank": "词频前 {p} 名",
+  "capQSheet.fq": "词频前 {n} 名的词",
   "pbSettle.rg": "大约在 <b>{p}～{p2}</b> 之间",
   "pbSettle.chg": "比上一次 {p}",
   "pbSettle.q": "已答 <b>{q}</b> / {n} 题",
   "pbSettle.ok": "答对 <b>{ok}</b>",
   "pbList.range": "第 {a}～{b} 题",
   "pbList.div": "超出上限（{t} 以后）{n} 个，默认不加",
-  "pbList.hint": "超出上限的 {n} 个词先不加，也可以手动勾上",
   "pbList.add": "加入学习中 {n} 个",
   "pbList.added": "已加入学习中 {n} 个",
   "goSummary.cap": "上限 {t}",
@@ -2457,7 +2453,7 @@ export default {
   // wordgo.js:2824
   "onclick.k0dcd4": "其他",
   // wordgo.js:4811
-  "capHTML.k1fnlh": "白名单词库（可多选）",
+  "capHTML.k1fnlh": "白名单词库",
   // wordgo.js:4743
   "CAPS.k17x19": "A1上",
   // wordgo.js:4743
@@ -2466,4 +2462,20 @@ export default {
   "CAPS.k1e0vo": "A2上",
   // wordgo.js:4743
   "CAPS.k1eav9": "A2下",
+  // wordgo.js:4825
+  "fq.k07f0z": "所有词",
+  // wordgo.js:4827
+  "L.k1ow41": "怎么筛选",
+  // wordgo.js:4828
+  "L.k1cuty": "白名单词库（未选择）",
+  // wordgo.js:4829
+  "L.k0eyln": "这两部分合在一起，就是你的筛选范围。词频决定常用到什么程度，白名单词库把考试要用、但不太常用的词也加进来。",
+  // wordgo.js:4830
+  "L.k0dbj1": "范围内的词答错了，会自动加入学习中；范围外的词也照样出题，答错了列在清单最后，默认不加，想学可以自己勾上。",
+  // wordgo.js:4840
+  "L.k08cfj": "完成",
+  // wordgo.js:4851
+  "capWlPaint.k1mhzg": "未选择",
+  // wordgo.js:4872
+  "capHTML.k0qlsw": "选择",
 };
