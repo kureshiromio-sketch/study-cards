@@ -4181,21 +4181,44 @@ function showRoundList() {
   if (rows.some(x => needsGen(x.w))) waitGen().then(() => { if (inLearn(my) && sess === s && s.phase === "list") showRoundList(); });
 }
 // 学习段：每词一张卡
+const studyKeep = w => sess.q.some(x => x.w === w) || (sess.res[w] && sess.res[w] !== "known"); // 还要做的题，或者已经答过（再学一遍时也要看）；点了「太简单」的不再出
+// 做题页「再学一遍」、单词卡页「全部跳过」（他 12-19 17:01 试玩页定，规格 设计规格/做题页再学一遍/规格.md）
+const IC_RESTUDY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="13" height="15" rx="2.5"/><path d="M8 2.8h9.5A2.5 2.5 0 0 1 20 5.3V17"/></svg>';
+const IC_SKIPALL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6l6 6-6 6"/><path d="M12 6l6 6-6 6"/></svg>';
+// 居中确认框（同放弃挑战那种 .ch-dm）：只有一句话 +「确认」「取消」，点遮罩 = 取消
+function centerConfirm(text) {
+  return new Promise(res => {
+    const m = document.createElement("div"); m.className = "ch-dm ch-cf";
+    m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><b>${esc(text)}</b><button class="k" data-v="1">${$t("centerConfirm.ok")}</button><button class="q plain" data-v="0">${$t("onclick.k1589w")}</button></div>`;
+    document.body.appendChild(m); requestAnimationFrame(() => m.classList.add("on"));
+    let shut = false, rel = null;
+    const done = (v, popped) => { if (shut) return; shut = true; m.classList.remove("on"); setTimeout(() => m.remove(), 200); if (!popped) rel?.(); res(v); };
+    rel = trackSheet(() => done(false, true));
+    m.onclick = e => { const b = e.target.closest("button[data-v]"); if (b) { try { navigator.vibrate?.(6); } catch {} done(b.dataset.v === "1"); } else if (e.target === m) done(false); };
+  });
+}
+function pgBackAnim() { if (reduceMotion()) return; const v = V(); v.classList.remove("pg-back"); void v.offsetWidth; v.classList.add("pg-back"); clearTimeout(v._pb); v._pb = setTimeout(() => v.classList.remove("pg-back"), 300); }
 function showStudy() {
-  sess.study = sess.study.filter(w => sess.q.some(x => x.w === w));
+  sess.study = sess.study.filter(studyKeep);
   if (!sess.study.length) { sess.phase = "quiz"; saveSess(sess.book, sess); return showCard(); }
   const my = ++cardGen; const n = sess.study.length;
   sess.si = Math.max(0, Math.min(n - 1, sess.si | 0));
   const i = sess.si, w = sess.study[i], last = i === n - 1;
   urgentSentences(w); topUp();
   genNotes(sess.study.slice(i, i + 4));
-  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">${$t("showStudy.k0524r")}</button>`)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
+  V().innerHTML = `<div class="meta-row"><span class="tag">${$t("showStudy.k1iydh")}</span><button id="st-skipall" class="ghost bk-top" data-press="secondary"${last ? ` style="visibility:hidden" tabindex="-1"` : ""}>${IC_SKIPALL}${$t("showStudy.skipall")}</button><span class="muted">${i + 1} / ${n}</span></div>\n    <div class="progress"><div style="width:${((i + 1) / n * 100).toFixed(1)}%"></div></div>\n    <div class="card word-card study-card">${wordCardHTML(w, `<button id="too-easy" class="act act-known">${$t("showStudy.k0524r")}</button>`)}</div>\n    <div class="nav-space"></div>\n    <div class="study-nav">\n      <div class="nav-row"><button id="st-prev" class="nav-fab" aria-label="${$t("showStudy.k13k7k")}" ${i ? "" : "disabled"}>${ICON.prev}</button><button id="st-next" class="nav-fab${last ? " wide" : ""}" aria-label="${last ? $t("showStudy.k1lhzk") : $t("showStudy.k0keuq")}">${last ? $t("showStudy.k1lhzk") : ICON.next}</button></div>\n      <button id="st-skip" class="ghost skip-study" ${last ? `style="visibility:hidden" tabindex="-1"` : ""}>${$t("showStudy.k11pz0")}</button>\n    </div>`;
   { const sw = $(".study-card .say-w"); sw.onclick = () => say(w, false, sw); }
   $("#st-prev").onclick = () => studyMove(-1);
   $("#st-next").onclick = () => studyMove(1);
   // 跳过本轮剩下的学习卡片，直接进入练习（跳过的词照常出题）
   $("#st-skip").onclick = async () => {
     if (!(await confirmBox($t("onclick.k09d6t"), $t("onclick.k0gce9"), $t("onclick.k1589w")))) return;
+    if (!inLearn(my) || !sess || sess.phase !== "study") return;
+    sfx("navigate"); sess.phase = "quiz"; saveSess(sess.book, sess); showCard();
+  };
+  $("#st-skipall").onclick = async () => {
+    try { navigator.vibrate?.(8); } catch {}
+    if (!(await centerConfirm($t("showStudy.skipallQ")))) return;
     if (!inLearn(my) || !sess || sess.phase !== "study") return;
     sfx("navigate"); sess.phase = "quiz"; saveSess(sess.book, sess); showCard();
   };
@@ -4259,7 +4282,7 @@ function showQuiz() {
   const vbRound = vbOn() && vocabCardOf(x.w) ? Math.min(VB_DAY_OK, ((p => (p?.dc?.[0] === dayKey() ? p.dc[1] : 0))(progOf(x.w))) + 1) : 0;
   // 按间隔回来复习的词：写「第 1 / 3 / 8 / 19 / 47 天复习」（这次复习距上次的间隔天数，创始人 2026-12-17）
   const revDay = !x.isNew && !vbRound ? ((p => (p?.n > 0 && p.iv > 0 ? (p.st != null ? C.REV_NODES[p.st] : p.iv) : 0))(progOf(x.w))) : 0;
-  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : revDay ? $t("showQuiz.k11iwa", { revDay }) : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span><span class="muted">${done} / ${total}</span></div>
+  V().innerHTML = `<div class="meta-row"><span class="tag ${x.isNew && !vbRound ? "" : "okt"}">${vbRound ? $t("showQuiz.k1q4tw", { p: $t("showQuiz.k0rnt5")[vbRound - 1] }) : `${x.isNew ? $t("showQuiz.k1iydh") : revDay ? $t("showQuiz.k11iwa", { revDay }) : $t("showQuiz.k1ibdn")}${sess.tries[x.w] ? ` ${$t("showQuiz.k0tpbv")}` : ""}`}</span>${(sess.study || []).some(studyKeep) ? `<button id="q-restudy" class="ghost bk-top" data-press="secondary">${IC_RESTUDY}${$t("showQuiz.restudy")}</button>` : ""}<span class="muted">${done} / ${total}</span></div>
     <div class="progress"><div style="width:${total ? (done / total * 100).toFixed(1) : 0}%"></div></div>
     <div class="card sent-card">
       ${s ? `<div class="sent-en" role="button">${ICON.pdot}${boldTarget(s.en, x.w, s)}</div>${glossHTML(s)}`
@@ -4267,7 +4290,13 @@ function showQuiz() {
     </div>
     <div class="card" id="qbox"></div>
     <div id="reveal"></div>`;
-  if (quizIn) { quizIn = false; if (!reduceMotion()) $$(".sent-card, #qbox", V()).forEach(e => e.classList.add("q-float")); } // 下一题从下面浮上来（#128 ④）
+  if (quizIn) { quizIn = false; if (!reduceMotion()) $$(".sent-card, #qbox", V()).forEach(e => e.classList.add("q-float")); }
+  $("#q-restudy")?.addEventListener("click", async () => { // 回到本轮第一张卡；学完接着还没答的题，已经答过的照算
+    try { navigator.vibrate?.(8); } catch {}
+    if (!(await centerConfirm($t("showQuiz.restudyQ")))) return;
+    if (!inLearn(my) || !sess || sess.phase !== "quiz") return;
+    sess.phase = "study"; sess.si = 0; saveSess(sess.book, sess); showCard(); pgBackAnim();
+  }); // 下一题从下面浮上来（#128 ④）
   // 点题目句子朗读（不放喇叭，与学习卡片一致；R55-12）；读音题作答前不朗读
   { const se = $(".sent-card .sent-en"); se.onclick = () => { if (!$(".sent-card.hide-rt")) say(s ? s.en : x.w, false, se); }; }
   $("#retry-gen")?.addEventListener("click", () => { retryGen(x.w); showCard(); });

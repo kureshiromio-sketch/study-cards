@@ -1939,3 +1939,12 @@ html[data-theme="dark"] .wsl-w .fq { background: rgba(143,184,255,.12); }
 .goal-plus{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;color:var(--c-pri);font-size:15px;font-weight:700}
 .goal-plus[hidden]{display:none}
 .gp-i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--c-chip)}
+/* 做题页「再学一遍」、单词卡页「全部跳过」（他 12-19 17:01 试玩页，规格 设计规格/做题页再学一遍/） */
+.meta-row .bk-top{margin:0 auto 0 8px;display:inline-flex;align-items:center;gap:4px;height:30px;min-height:30px;padding:0 11px 0 9px;border-radius:15px;font-size:13px;font-weight:600;background:var(--card);color:var(--c-acc,var(--accent));border:1px solid var(--c-line,var(--line));width:auto;flex:0 0 auto}
+.meta-row .bk-top:active{transform:scale(.95)}
+.ch-cf .dlg>b{margin:6px 0 16px}
+#view.pg-back>*{animation:pgBackIn 260ms cubic-bezier(.2,.8,.2,1) both}
+#view.pg-back>.study-nav{animation:pgBackFade 260ms ease-out both}
+@keyframes pgBackIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+@keyframes pgBackFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){#view.pg-back>*{animation:none!important}}
