@@ -80,7 +80,7 @@ Deno.serve(async req => {
   try {
     if (body.action === "submit") {
       if (!MODELS.includes(body.model)) return json(400, { error: "model" });
-      const dict = await (dictP ||= loadDict());
+      const dict = await (dictP ||= loadDict().catch(e => { dictP = null; throw e; })); // 取词库失败不缓存失败结果
       const words = (Array.isArray(body.words) ? body.words : []).filter(w => typeof w === "string" && dict.byWord.has(w));
       if (!words.length || words.length > 20000) return json(400, { error: "words" });
       const per = Math.min(Math.max(body.per | 0 || 10, 1), 25);
