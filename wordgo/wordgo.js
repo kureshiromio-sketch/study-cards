@@ -1926,7 +1926,7 @@ function chLoad() { if (curLang !== "en") return null; const c = readLS(chKey())
 const chActive = () => { const c = chLoad(); return c && !c.fin ? c : null; };
 const chSave = c => writeLS(chKey(), c);
 const chIdx = c => chDayN(goDayKey()) - chDayN(c.s) + 1; // 第几天（凌晨 5 点换天，同每日新词）
-const chWords = c => [...new Set(Object.values(c.dw || {}).flat())]; // 挑战里学的词 = 各学新词日新加进学习中的词
+const chWords = c => [...new Set(Object.values(c.dw || {}).flat())]; // 挑战里学的词 = 各学新词日学会的词
 // 今天的新词目标：每天固定数 + 漏学摊过来的；最后一个学新词日补齐到总词数
 function chQuota(c, i = chIdx(c)) {
   const D = chDef(c.id); if (i > D.learn || i < 1) return 0;
@@ -1937,11 +1937,11 @@ function chQuota(c, i = chIdx(c)) {
 function chStart(id) {
   writeLS(chKey(), { id, s: goDayKey(), at: Date.now(), pre: [...goTodayWords()], preL: goLearnedToday().length, dw: {}, ex: {}, seen: 1, miss: 0, sec: 0, act: [] });
 }
-// 单词go 每次存进度时记下今天新加进学习中的词（第 1 天不算开始挑战前已经加的）
+// 单词挑战每天记下的「这天学的词」= 这天学会的词（同一天连对 3 次，goLearnedToday；她 12-19 卡片定，原来是这天新加进学习中的词）；第 1 天不算开始挑战前已经学会的
 function chSnap() {
-  const c = chActive(); if (!c || !go || go.lang !== curLang || go.owner !== ownerKey()) return;
-  const i = chIdx(c); if (i > chDef(c.id).learn || go.day?.d !== goDayKey()) return;
-  const ws = i === 1 ? go.day.ws.filter(w => !(c.pre || []).includes(w)) : go.day.ws;
+  const c = chActive(); if (!c) return;
+  const i = chIdx(c); if (i > chDef(c.id).learn) return;
+  const L = goLearnedToday(), ws = i === 1 ? L.slice(c.preL || 0) : L;
   if (JSON.stringify(c.dw?.[i] || []) === JSON.stringify(ws)) return;
   (c.dw ||= {})[i] = [...ws]; chSave(c);
 }
@@ -4473,7 +4473,7 @@ const GO_STOP = false; // 创始人 2026-12-18 13:21：达到每日新词后「�
 const goStop = () => GO_STOP && goReached();
 const goLearnedKey = () => lsKey("wg_golearned", curLang, ownerKey());
 const goLearnedToday = () => { const r = readLS(goLearnedKey()); return r.d === goDayKey() ? r.ws || [] : []; };
-const goLearnedAdd = w => { const ws = goLearnedToday(); if (!ws.includes(w)) writeLS(goLearnedKey(), { d: goDayKey(), ws: [...ws, w] }); };
+const goLearnedAdd = w => { const ws = goLearnedToday(); if (!ws.includes(w)) { writeLS(goLearnedKey(), { d: goDayKey(), ws: [...ws, w] }); chSnap(); } };
 const goUncount = w => { if (!go) return; const D = goDayOf(go); D.ws = D.ws.filter(x => x !== w); };
 // 换了词频：摸底和估词汇量从头来，以前那套词频下的作答不再用来算词汇量（创始人 2026-12-17 卡片）；学过的词、错词复习照旧
 function goFreqCheck() {
