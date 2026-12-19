@@ -2314,28 +2314,10 @@ export default {
   "OE_TG.k0mn63": "按新版分数（1～6 分）",
   // wordgo.js:2712
   "OE_TG.k1b52r": "高考",
-  // wordgo.js:2712
-  "OE_TG.k01l85": "满分 150 分",
-  // wordgo.js:2712
-  "OE_TG.k0ww9d": "90 以下",
-  // wordgo.js:2712
-  "OE_TG.k1wwzl": "140 以上",
   // wordgo.js:2713
   "OE_TG.k1kk26": "中考",
-  // wordgo.js:2713
-  "OE_TG.k0rx28": "按满分 120 分",
-  // wordgo.js:2713
-  "OE_TG.k1vn3p": "72 以下",
-  // wordgo.js:2713
-  "OE_TG.k1b0ge": "108 以上",
   // wordgo.js:2714
   "OE_TG.k07g0q": "四级",
-  // wordgo.js:2714
-  "OE_TG.k01fto": "满分 710 分",
-  // wordgo.js:2714
-  "OE_TG.k1t923": "425 以下",
-  // wordgo.js:2714
-  "OE_TG.k1id4b": "600 以上",
   // wordgo.js:2715
   "OE_TG.k1834r": "六级",
   // wordgo.js:2716
@@ -2478,4 +2460,12 @@ export default {
   "OE_TG.k1ei6h": "英语与阅读平均分，满分 36 分",
   // wordgo.js:2722
   "OE_TG.k18xt2": "24 以下",
+  // wordgo.js:2712
+  "OE_TG.k19sod": "稳稳过线",
+  // wordgo.js:2712
+  "OE_TG.k0sojo": "中等偏上",
+  // wordgo.js:2712
+  "OE_TG.k0sscf": "冲刺高分",
+  // wordgo.js:2757
+  "onbEnView.k00n8y": "{z}想冲哪一段？",
 };

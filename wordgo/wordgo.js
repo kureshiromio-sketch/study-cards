@@ -2709,10 +2709,10 @@ const oeRng = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s
 const OE_TG = () => ({
   ielts: { z: $t("OE_TG.k10rzh"), v: oeRng(4, 9, .5).map(x => x.toFixed(1)), d: "6.5" },
   toefl: { z: $t("OE_TG.k157cn"), s: $t("OE_TG.k0mn63"), v: oeRng(1, 6, .5).map(String), d: "4.5" },
-  gk: { z: $t("OE_TG.k1b52r"), s: $t("OE_TG.k01l85"), v: [$t("OE_TG.k0ww9d"), "90～99", "100～109", "110～119", "120～129", "130～139", $t("OE_TG.k1wwzl")], d: "120～129" },
-  zk: { z: $t("OE_TG.k1kk26"), s: $t("OE_TG.k0rx28"), v: [$t("OE_TG.k1vn3p"), "72～83", "84～95", "96～107", $t("OE_TG.k1b0ge")], d: "96～107" },
-  cet4: { z: $t("OE_TG.k07g0q"), s: $t("OE_TG.k01fto"), v: [$t("OE_TG.k1t923"), "425～449", "450～499", "500～549", "550～599", $t("OE_TG.k1id4b")], d: "500～549" },
-  cet6: { z: $t("OE_TG.k1834r"), s: $t("OE_TG.k01fto"), v: [$t("OE_TG.k1t923"), "425～449", "450～499", "500～549", "550～599", $t("OE_TG.k1id4b")], d: "500～549" },
+  gk: { z: $t("OE_TG.k1b52r"), v: [$t("OE_TG.k19sod"), $t("OE_TG.k0sojo"), $t("OE_TG.k0sscf")], d: $t("OE_TG.k0sojo"), lv: 2 },
+  zk: { z: $t("OE_TG.k1kk26"), v: [$t("OE_TG.k19sod"), $t("OE_TG.k0sojo"), $t("OE_TG.k0sscf")], d: $t("OE_TG.k0sojo"), lv: 2 },
+  cet4: { z: $t("OE_TG.k07g0q"), v: [$t("OE_TG.k19sod"), $t("OE_TG.k0sojo"), $t("OE_TG.k0sscf")], d: $t("OE_TG.k0sojo"), lv: 2 },
+  cet6: { z: $t("OE_TG.k1834r"), v: [$t("OE_TG.k19sod"), $t("OE_TG.k0sojo"), $t("OE_TG.k0sscf")], d: $t("OE_TG.k0sojo"), lv: 2 },
   ky: { z: $t("OE_TG.k1u0jq"), s: $t("OE_TG.k09mbc"), v: [$t("OE_TG.k18zly"), "50～59", "60～69", "70～79", $t("OE_TG.k1kmgn")], d: "70～79" },
   gre: { z: "GRE", s: $t("OE_TG.k09003"), v: [$t("OE_TG.k0o5v5"), "145～149", "150～154", "155～159", "160～164", $t("OE_TG.k1s2ws")], d: "155～159" },
   sat: { z: "SAT", s: $t("OE_TG.k10741"), v: [$t("OE_TG.k0gcpn"), "500～549", "550～599", "600～649", "650～699", $t("OE_TG.k194mh")], d: "650～699" },
@@ -2727,8 +2727,8 @@ const OE_TOEFL_OLD = () => ({ 1: $t("OE_TOEFL_OLD.k1bok3"), 1.5: $t("OE_TOEFL_OL
 // 分数 → 词频上限档（CAPS 下标）：雅思（含 G 类）、托福按已定对照表；其他考试的对照还没定，返回 null（不出目标页，按默认）
 const OE_IELTS_HI = [3.5, 4, 4.5, 5, 5, 5.5, 5.5, 5.5, 6.5, 7, 7, 7.5, 8, 9, 9];
 const OE_TOEFL_HI = [1.5, 2, 2.5, 3, 3, 3.5, 3.5, 4, 4.5, 5, 5, 5.5, 5.5, 6, 6];
-// 其他考试：每个滚轮格对应的档（CAPS 下标），按对照表（Claude Doc「单词go 考试分数对照词汇量目标」，她 12-19 卡片定按 ChatGPT 审核建议）
-const OE_TIER = { zk: [1, 1, 2, 3, 4], gk: [1, 1, 2, 3, 4, 5, 6], cet4: [2, 2, 3, 4, 5, 7], cet6: [3, 3, 4, 5, 7, 9], ky: [3, 4, 5, 6, 8], gre: [6, 6, 7, 9, 11, 12], sat: [3, 6, 6, 7, 9, 10], act: [3, 6, 7, 9, 10], gmat: [4, 5, 6, 7, 8], pte: [0, 1, 1, 3, 6, 6, 7, 9, 10, 11], bec: [1, 5, 9], toeic: [0, 1, 2, 3, 5, 7] };
+// 其他考试：每个滚轮格对应的档（CAPS 下标，A 段四档以后的新下标）。中考、高考、四级、六级不问分数，只问想冲哪一段（她 12-19 14:54 定，依据是培训机构的经验说法）；考研没定，只记分数、不出目标页
+const OE_TIER = { zk: [1, 2, 3], gk: [3, 4, 6], cet4: [3, 4, 5], cet6: [5, 5, 7], gre: [8, 8, 9, 11, 13, 14], sat: [5, 8, 8, 9, 11, 12], act: [5, 8, 9, 11, 12], gmat: [6, 7, 8, 9, 10], pte: [1, 3, 3, 5, 8, 8, 9, 11, 12, 13], bec: [3, 7, 11], toeic: [1, 3, 4, 5, 7, 9] };
 function oeTier(ex, t) {
   if (t == null) return null;
   if (OE_TIER[ex]) { const k = OE_TG()[ex]?.v.indexOf(t); return k >= 0 ? OE_TIER[ex][k] ?? null : null; }
@@ -2754,7 +2754,7 @@ function onbEnView(g) {
   P.push(page("stage", 60, $t("onbView.k1dh5q"), ONB_STAGE.map((t, i) => opt(i, t)).join("") + later(ONB_STAGE.length)));
   const GR = OE_GR();
   P.push(page("exam", 80, $t("onbEnView.k0zzet"), GR.map(([k, t, xs], n) => grp(k, n, t, xs.map(([e, z]) => `<button class="chip" data-ex="${e}">${esc(z)}</button>`).join(""))).join("") + opt(GR.length, $t("onbEnView.k0w9x5"), "", "data-none") + later(GR.length + 1)));
-  for (const [k, T] of Object.entries(TG)) P.push(page("t-" + k, 100, T.lv ? $t("onbEnView.k13jw8", { z: T.z }) : $t("onbEnView.k162ef", { z: T.z, p: /^[A-Z]/.test(T.z) ? " " : "" }), `${T.s ? `<p class="muted small">${T.s}</p>` : ""}<div class="tg-w gd-w"><div class="gd-band"></div><div class="gd-col" data-k="${k}"></div></div><div class="tg-old muted" data-k="${k}"></div><button class="big tg-next">${$t("onbEnView.k04nmr")}</button>` + later(0), " onb-tg"));
+  for (const [k, T] of Object.entries(TG)) P.push(page("t-" + k, 100, T.lv === 2 ? $t("onbEnView.k00n8y", { z: T.z }) : T.lv ? $t("onbEnView.k13jw8", { z: T.z }) : $t("onbEnView.k162ef", { z: T.z, p: /^[A-Z]/.test(T.z) ? " " : "" }), `${T.s ? `<p class="muted small">${T.s}</p>` : ""}<div class="tg-w gd-w"><div class="gd-band"></div><div class="gd-col" data-k="${k}"></div></div><div class="tg-old muted" data-k="${k}"></div><button class="big tg-next">${$t("onbEnView.k04nmr")}</button>` + later(0), " onb-tg"));
   P.push(`<div class="onb onb-goal" data-s="goal" hidden>${head(100, true, false)}<h2>${$t("onbEnView.k16518")}</h2><div class="goal-box"><div class="goal-num"><b id="goal-n"></b><span>${$t("onbEnView.k0vpak")}</span></div><div class="goal-tier" id="goal-t"></div><div class="goal-ex muted" id="goal-x"></div></div><button class="big goal-ok">GO</button></div>`);
   V().innerHTML = `<div class="oe">${P.join("")}</div><div class="gd-mask sk-mask" id="m-skip" hidden><div class="gd-sheet sk-sheet" role="dialog" aria-label="${$t("onbEnView.k1hfp7")}"><div class="gd-bar"></div><div class="sk-ic" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="24" fill="currentColor" opacity=".12"/><rect x="15" y="12" width="18" height="24" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M19.5 20h9M19.5 25h9M19.5 30h5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div><h3 class="sk-t">${$t("onbEnView.k1hfp7")}</h3><p class="sk-d">${$t("onbEnView.k1e2ie")}</p><button class="big sk-go" id="sk-no">${$t("onbEnView.k0d5wm")}</button><button class="sk-skip" id="sk-yes">${$t("onbEnView.k1dbea")}</button></div></div>`;
   const root = $(".oe"), vib = n => { try { navigator.vibrate?.(n); } catch {} };
@@ -2878,7 +2878,7 @@ function onbFinish(g) {
   const book = bookById("tag:" + (tag || ONB_DEFAULT_BOOK[L])) ? "tag:" + (tag || ONB_DEFAULT_BOOK[L]) : DEF_BOOK[L];
   const freq = L === "en" && A.freq ? { freq: A.freq } : {}; // 没选（以后再说、跳过）不写，按默认 FREQ_DEF
   // 英语（#154）：考试 + 目标分数定词频上限默认档（现在只有雅思、雅思 G 类、托福有对照）；没选考试按学习阶段（初中及以下 → 中考高分档，高中 → 高考高分档）；其他照旧（比词汇量高一档）
-  const hiOf = ex => OE_TIER[ex].at(-1); // 没选考试：初中及以下 = 中考最高一段，高中 = 高考最高一段（按对照表）
+  const hiOf = ex => OE_TIER[ex].at(-1); // 没选考试：初中及以下 = 中考「冲刺高分」，高中 = 高考「冲刺高分」
   const capI = L !== "en" ? null : A.exam ? oeTier(A.exam, A.target) : A.stage === 0 ? hiOf("zk") : A.stage === 1 ? hiOf("gk") : null;
   const en = L === "en" ? { bg: A.bg, bgSub: A.bgSub, exam: A.exam, target: A.target, capI, capV: 2 } : {};
   setConf({ book, round: L === "en" ? 7 : A.time || 10, r7: 1, ...freq, onb: { v: 1, book, level: A.level, goals: A.goals, exams: A.exams, time: A.time, stage: A.stage, freq: A.freq || null, ...en, rec, at: Date.now() } });
