@@ -3120,6 +3120,22 @@ const swipe = (p, dx) => p.evaluate(dx => { const el = document.querySelector('.
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/单词卡页.png` });
     ok('T156 无页面报错', p.errors.length === 0, p.errors.join(' | '));
     await c.close(); }
+  // T157 学习卡、做题后的卡也是两个按钮（创始人 2026-12-19「所有卡片都改成俩按钮」）
+  { const { c, p } = await ctx({ items: base([item('deck', 'vocabulary-book', { name: '单词本' })], 2), mobile: 390 });
+    await p.evaluate(u => localStorage.setItem('wg_homeintro_' + u, JSON.stringify({ done: 1 })), UID);
+    await p.goto(BASE + '#/learn'); await p.waitForSelector('.study-card .vb2', { timeout: 20000 });
+    await p.waitForTimeout(800);
+    const s = await p.evaluate(() => ({ vb2: !!document.querySelector('.study-card .vb2'), old: !!document.querySelector('.study-card .vb-mark'), easy: !!document.querySelector('.study-card .ws-rank #too-easy, .study-card .word-acts #too-easy') }));
+    ok('T157 学习卡：两个按钮，没有旧书签', s.vb2 && !s.old && s.easy, JSON.stringify(s));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/学习卡.png` });
+    await p.tap('.study-card .b-nb'); await p.waitForTimeout(300);
+    ok('T157 学习卡点书签加进单词本', (await idbAll(p)).some(x => x.kind === 'wgb' && !x.deleted));
+    await toQuiz(p); await p.waitForSelector('button[data-x="dunno"]', { timeout: 20000 }); await p.click('button[data-x="dunno"]'); await p.waitForSelector('#reveal .vb2', { timeout: 8000 }).catch(() => {});
+    const r = await p.evaluate(() => ({ vb2: !!document.querySelector('#reveal .vb2'), old: !!document.querySelector('#reveal .vb-mark') }));
+    ok('T157 做题后的卡：两个按钮', r.vb2 && !r.old, JSON.stringify(r));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/做题后卡.png` });
+    ok('T157 无页面报错', p.errors.length === 0, p.errors.join(' | '));
+    await c.close(); }
   const f = results.filter(r => !r.c);
   console.log(`\n共 ${results.length} 项：PASS ${results.length - f.length} / FAIL ${f.length}`);
   await browser.close();
