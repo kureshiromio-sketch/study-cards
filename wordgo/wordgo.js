@@ -5278,6 +5278,8 @@ let booted = false;
 // 页面里有固定定位的东西（学习页底部按钮等），直接给 #view 加 transform 会让它们跑位：所以新旧两页都拍成静态副本
 // （把当时算好的样式写死在副本上，换页后 body 上的页面标记变了也不走样），副本放在一层铺满屏幕的固定层里做动画，放完再露出真页面。
 // 底部页签栏不进副本、不缩放；进没有页签的页面时往下滑走，回来滑上来。弹层、欢迎页、引导不在范围内。
+// 2026-12-19 她在安卓上看到换页后旧页面残留在新页面上，本机复现不出来：先关掉，换页照旧直接换（代码留着，查清后再开）
+const PG_ON = false;
 const PG_EASE = "cubic-bezier(.2,.8,.2,1)";
 const PG_PROPS = ["display", "position", "top", "right", "bottom", "left", "width", "height", "box-sizing", "margin-top", "margin-right", "margin-bottom", "margin-left",
   "padding-top", "padding-right", "padding-bottom", "padding-left", "background-color", "background-image", "background-size", "background-position", "background-repeat", "color",
@@ -5369,7 +5371,7 @@ async function route() {
   stampNav();
   const tabRoot = !name || name === "home" || name === "books" || (name === "settings" && !arg);
   let pgKind = null; // 换界面动效：进入下一层 push / 返回 pop / 页签之间 tab；同一条记录换网址（replace）照旧不放
-  if (booted && prevAt != null && location.hash !== prevAt && !document.hidden && navIdx !== prevIdx && name !== "hello" && !["hello", "onb", "loading", "locked"].includes(prevPage))
+  if (PG_ON && booted && prevAt != null && location.hash !== prevAt && !document.hidden && navIdx !== prevIdx && name !== "hello" && !["hello", "onb", "loading", "locked"].includes(prevPage))
     pgKind = prevTab && tabRoot ? "tab" : navIdx > prevIdx ? "push" : "pop";
   view.tabRoot = tabRoot;
   if (pgKind) pgStart(pgKind); else pgEnd();
